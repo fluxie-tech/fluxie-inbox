@@ -236,7 +236,9 @@ class TicketDetailsBlocksTest extends TestCase
         $this->assertStringContainsString('Encerrado em', $html);
         $this->assertStringContainsString('Resumo do atendimento', $html);
         $this->assertStringContainsString('Cliente atendido.', $html);
-        $this->assertStringNotContainsString('Responsável', $html);
+        // Só o painel: o selo de responsável do cabeçalho da conversa também diz "Responsável".
+        $this->assertSame(1, preg_match('/<aside[^>]*id="ticket-details".*?<\/aside>/s', $html, $aside));
+        $this->assertStringNotContainsString('Responsável', $aside[0]);
         $this->assertStringContainsString('<dt class="text-xs text-ink-3">Telefone</dt>', $html);
     }
 

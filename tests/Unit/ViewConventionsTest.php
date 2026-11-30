@@ -170,13 +170,13 @@ class ViewConventionsTest extends TestCase
     public function test_font_mono_so_nas_views_aprovadas(): void
     {
         $allowed = [
+            'components/conversation-header-line.blade.php' => 'protocolo na linha do cabeçalho da conversa',
             'components/ticket-details.blade.php' => 'protocolo na linha do Ticket',
             'components/link-card.blade.php' => 'título do cartão é o protocolo',
             'layouts/app/sidebar.blade.php' => 'atalho "Ctrl K"',
             'livewire/audit/index.blade.php' => 'protocolo do chamado',
             'livewire/audit/system-log.blade.php' => 'IP',
             'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
-            'livewire/history/index.blade.php' => 'protocolo',
             'livewire/inbox/inbox.blade.php' => 'protocolo',
             'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
             'livewire/inbox/transcript.blade.php' => 'rótulos de autor/estado em caixa-alta na bolha e "Antes:"',

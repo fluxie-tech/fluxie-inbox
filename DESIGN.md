@@ -301,7 +301,7 @@ não é alvo.
   O conteúdo da conversa (transcrição e composer) fica numa coluna de leitura de até 860 px centralizada na área da conversa;
   o cabeçalho e as faixas ocupam a largura toda e a barra de rolagem fica na borda da área.
   Painel de detalhes, em ordem de uso: Etiquetas, Observações, Atendimentos anteriores, Contato e Ticket. O Ticket é uma linha
-  (protocolo em mono e "aberto dd/mm HH:mm"); canal, setor e responsável ficam só no cabeçalho.
+  (protocolo em mono e "aberto dd/mm HH:mm"); canal, setor e responsável ficam só no cabeçalho. O Inbox e o Histórico desenham o cabeçalho da conversa com o mesmo componente (`x-conversation-header-line`: selos de setor e responsável e a linha protocolo · telefone · canal).
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.

@@ -3,6 +3,7 @@
 namespace App\Livewire\History;
 
 use App\Enums\TicketStatus;
+use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -125,6 +126,7 @@ class Index extends Component
 
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),
+            'showChannel' => Channel::query()->where('active', true)->count() >= 2,
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),
             // Setor apagado que já teve ticket continua filtrável; o que nunca teve não polui a lista.

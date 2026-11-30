@@ -119,8 +119,10 @@
                 <x-avatar :src="$ticket->contact->avatarUrl()" :name="$ticket->contact->label()" shape="round" size="lg" decorative />
 
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm font-semibold text-ink">{{ $ticket->contact->label() }}</p>
-                    <p class="truncate text-xs text-ink-3"><span class="font-mono">{{ $ticket->protocol }}</span> · <span class="tabular-nums">{{ $ticket->contact->phoneLabel() }}</span></p>
+                    <p data-testid="header-title" class="truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
+                    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" />
+                    </div>
                     <x-contact-chips :contact="$ticket->contact" testid="history-panel-chip" class="mt-0.5" />
                 </div>
 

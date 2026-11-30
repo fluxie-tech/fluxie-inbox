@@ -80,6 +80,35 @@ class HistoryPageTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $aberto);
     }
 
+    public function test_o_cabecalho_do_historico_tem_nome_base_setor_responsavel_e_a_linha_do_inbox(): void
+    {
+        $ticket = $this->closed('Maria', ['assigned_user_id' => $this->agent->id]);
+
+        $html = $this->page()->set('ticketId', $ticket->id)->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $text = fn (string $id) => trim($xpath->query("//*[@data-testid=\"{$id}\"]")->item(0)?->textContent ?? '');
+
+        $this->assertStringContainsString($this->mine->name, $text('header-sector'));
+        $this->assertStringContainsString($this->agent->name, $text('header-assignee'));
+        $this->assertStringContainsString((string) $ticket->protocol, $text('header-line'));
+        $this->assertStringContainsString('text-base', $xpath->query('//*[@data-testid="header-title"]')->item(0)?->getAttribute('class') ?? '');
+    }
+
+    public function test_o_cabecalho_do_historico_sem_setor_e_sem_responsavel_mostra_fila_geral_e_nao_atribuido(): void
+    {
+        $ticket = $this->closed('Joana', ['sector_id' => null, 'assigned_user_id' => null]);
+
+        $html = $this->page(User::factory()->create(['role' => UserRole::ADMIN]))->set('ticketId', $ticket->id)->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $this->assertStringContainsString('Fila geral', $xpath->query('//*[@data-testid="header-sector"]')->item(0)?->textContent ?? '');
+        $this->assertStringContainsString('Não atribuído', $xpath->query('//*[@data-testid="header-assignee"]')->item(0)?->textContent ?? '');
+    }
+
     public function test_a_transcricao_do_historico_fica_na_coluna_de_leitura_de_860px(): void
     {
         $ticket = $this->closed('Maria');
