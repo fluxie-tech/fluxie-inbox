@@ -29,7 +29,6 @@
     x-on:conversation-menu-open.window="closeUnless($event)"
     x-on:scroll.window.capture="open = false"
     x-on:resize.window="open = false"
-    class="space-y-2"
 >
     <div data-selection-menu x-ref="menu" x-cloak x-show="open" x-bind:style="style" x-bind:class="placed ? 'opacity-100 scale-100' : 'opacity-0 scale-95'" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="open = false" x-on:click="open = false" role="menu" class="fixed z-50 min-w-36 rounded-md border border-line bg-surface p-1 text-xs shadow-md transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]">
         <button type="button" role="menuitem" x-on:click="copySelection()" class="flex w-full items-center gap-2 rounded px-2 py-1 text-start hover:bg-canvas"><svg class="size-4 text-ink-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 3.5A1.5 1.5 0 0 1 8.5 2h6A1.5 1.5 0 0 1 16 3.5v8a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 7 11.5v-8Z"/><path d="M4 6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 17h6a1.5 1.5 0 0 0 1.5-1.5V15H8.5A3.5 3.5 0 0 1 5 11.5V6H4Z"/></svg>Copiar</button>
@@ -37,14 +36,14 @@
 
 @foreach ($timeline as $row)
     @if ($row->kind === 'day')
-        <div data-testid="day-separator" role="separator" class="flex justify-center py-1">
+        <div data-testid="day-separator" role="separator" class="flex justify-center py-1 {{ $loop->first ? '' : 'mt-2' }}">
             <span class="rounded-full border border-line bg-surface px-2.5 text-xs text-ink-2">{{ $row->dayLabel }}</span>
         </div>
         @continue
     @endif
 
     @if ($row->kind === 'note')
-        @include('livewire.inbox.note', ['note' => $row->item])
+        @include('livewire.inbox.note', ['note' => $row->item, 'first' => $loop->first])
         @continue
     @endif
 
@@ -83,10 +82,10 @@
     @endphp
 
     @if ($row->author)
-        <p data-testid="author-line" class="-mb-1 flex px-1 text-xs text-ink-3 {{ $out ? 'justify-end' : 'justify-start' }}"><span class="font-semibold text-ink-2">{{ $row->author }}</span></p>
+        <p data-testid="author-line" class="flex px-1 text-xs text-ink-3 {{ $loop->first ? '' : 'mt-2' }} {{ $out ? 'justify-end' : 'justify-start' }}"><span class="font-semibold text-ink-2">{{ $row->author }}</span></p>
     @endif
 
-    <div wire:key="message-{{ $message->id }}" id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5!' : '' }}">
+    <div wire:key="message-{{ $message->id }}" id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->author ? 'mt-1' : ($loop->first ? '' : ($row->continues ? 'mt-0.5' : 'mt-2')) }}">
         <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-xl px-3 py-2 {{ $row->continues ? ($out ? 'rounded-se-sm' : 'rounded-ss-sm') : '' }} text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
             // Cada tipo tem a sua cara: cliente (branca com borda), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
             // (tracejada). O âmbar fica só para nota interna e aviso.

@@ -1,5 +1,5 @@
 {{-- Nota interna: só a equipe vê, nunca vai ao WhatsApp. Cartão amarelo de nota (token `warn-soft`) no fluxo da conversa, sem tiques. --}}
-<div wire:key="note-{{ $note->id }}" id="note-{{ $note->id }}" data-testid="note-card" class="group/note rounded-xl border border-warn-line bg-warn-soft px-3 py-2 text-sm text-ink">
+<div wire:key="note-{{ $note->id }}" id="note-{{ $note->id }}" data-testid="note-card" class="group/note {{ ($first ?? false) ? '' : 'mt-2' }} rounded-xl border border-warn-line bg-warn-soft px-3 py-2 text-sm text-ink">
     <p class="mb-0.5 flex items-center gap-1 font-mono text-xs tracking-wide text-warn uppercase">
         <flux:icon.lock-closed class="size-3" />
         Nota interna · {{ $note->origin === \App\Enums\NoteOrigin::EQUIPE ? ($note->author?->name ?? 'Usuário removido') : $note->origin->label() }} · {{ $note->created_at->timezone(config('app.display_timezone'))->format('d/m H:i') }}

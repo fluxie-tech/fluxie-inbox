@@ -95,9 +95,28 @@ class InboxTranscriptTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
         $this->assertSame(1, substr_count($html, 'data-continues="1"'));
-        // A linha de autor é o cabeçalho da bolha: 4 px dela (8 px do espaçamento da lista menos 4 px), não 8.
-        $this->assertStringContainsString('data-testid="author-line" class="-mb-1 ', $html);
         $this->assertStringContainsString('Joaquim Silva', $html);
+    }
+
+    public function test_espaco_entre_itens_vem_da_margem_de_cima_de_cada_um_e_nao_do_conteiner(): void
+    {
+        $this->travelTo('2026-11-30 18:00:00');
+        [$me, $ticket] = $this->mine();
+        Message::factory()->for($ticket)->create(['body' => 'de ontem', 'sent_at' => '2026-11-29 15:00:00']);
+        Message::factory()->for($ticket)->create(['body' => 'primeira', 'sent_at' => '2026-11-30 15:00:00']);
+        Message::factory()->for($ticket)->create(['body' => 'segunda', 'sent_at' => '2026-11-30 15:01:00']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe', 'sent_at' => '2026-11-30 15:02:00']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertStringNotContainsString('space-y-2', $html);
+        $this->assertStringNotContainsString('-mb-1', $html);
+        $this->assertStringNotContainsString('mt-0.5!', $html);
+        $this->assertMatchesRegularExpression('/data-testid="day-separator"[^>]*class="[^"]*\bmt-2\b/', $html);
+        $this->assertMatchesRegularExpression('/data-testid="author-line"[^>]*class="[^"]*\bmt-2\b/', $html);
+        // Bolha logo depois da linha de autor: 4 px; a que continua o grupo: 2 px.
+        $this->assertMatchesRegularExpression('/id="message-\d+" class="[^"]*\bmt-1\b[^"]*"/', $html);
+        $this->assertMatchesRegularExpression('/id="message-\d+" class="[^"]*\bmt-0\.5\b[^"]*"/', $html);
     }
 
     public function test_mensagem_do_proprio_usuario_mostra_voce(): void
