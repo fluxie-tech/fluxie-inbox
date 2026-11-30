@@ -216,6 +216,18 @@ class ClosingPageTest extends TestCase
         $this->assertFalse($key());
     }
 
+    public function test_interruptor_recusado_recebe_o_foco_de_volta(): void
+    {
+        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page->call('setActive', $this->reason('Resolvido')->id, false)->call('setActive', $this->reason('Sem resposta')->id, false);
+        $last = $this->reason('Cliente pediu');
+
+        $this->assertSame(0, substr_count($page->html(), 'data-refocus'));
+        $page->call('setActive', $last->id, false);
+        $this->assertSame(1, substr_count($page->html(), 'data-refocus'));
+        $this->assertMatchesRegularExpression('/wire:key="active-'.$last->id.'-1"[^>]*data-refocus/', $page->html());
+    }
+
     public function test_setas_do_primeiro_e_do_ultimo_ficam_desativadas(): void
     {
         $html = Livewire::actingAs($this->admin())->test(Closing::class)->html();

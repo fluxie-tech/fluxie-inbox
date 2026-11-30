@@ -6,9 +6,6 @@
                     <flux:input wire:model="newName" label="Nome" placeholder="Ex.: Logística" maxlength="60" autocomplete="off" />
                 </div>
                 <flux:button type="submit" variant="primary" size="sm" icon="plus">Criar setor</flux:button>
-                @error('newName')
-                    <p class="basis-full text-xs text-danger" role="alert">{{ $message }}</p>
-                @enderror
             </form>
         </x-panel>
 

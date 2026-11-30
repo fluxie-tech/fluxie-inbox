@@ -88,6 +88,11 @@ class SectorsCrudTest extends TestCase
         $this->assertSame('Alfa', $a->fresh()?->name);
     }
 
+    public function test_erro_do_novo_setor_aparece_uma_vez_so(): void
+    {
+        $this->assertSame(1, substr_count($this->page()->call('create', '')->html(), 'role="alert"'));
+    }
+
     public function test_apagar_sem_uso_funciona_e_solta_os_usuarios(): void
     {
         $sector = Sector::factory()->create();

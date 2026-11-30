@@ -35,7 +35,7 @@
                             <div wire:key="summary-{{ $reason->id }}-{{ $refusals }}">
                                 <flux:switch :checked="$reason->requires_summary" wire:click="toggleSummary({{ $reason->id }}, {{ $reason->requires_summary ? 'false' : 'true' }})" label="Pede resumo" />
                             </div>
-                            <div wire:key="active-{{ $reason->id }}-{{ $refusals }}">
+                            <div wire:key="active-{{ $reason->id }}-{{ $refusals }}" @if ($refocus === 'active.'.$reason->id) data-refocus x-init="$nextTick(() => $el.querySelector('[data-flux-switch]')?.focus())" @endif>
                                 <flux:switch :checked="$reason->active" wire:click="setActive({{ $reason->id }}, {{ $reason->active ? 'false' : 'true' }})" label="Ativo" />
                             </div>
 

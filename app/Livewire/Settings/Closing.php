@@ -19,6 +19,9 @@ class Closing extends Component
     /** Sobe a cada recusa: troca a chave dos interruptores para o navegador redesenhá-los com o estado do servidor. */
     public int $refusals = 0;
 
+    /** Chave do erro da última recusa: o interruptor recriado dessa linha pega o foco de volta. */
+    public string $refocus = '';
+
     public function mount(): void
     {
         $this->authorize('admin');
@@ -103,6 +106,7 @@ class Closing extends Component
         } catch (CloseReasonRejected $e) {
             $this->addError($errorKey, $e->getMessage());
             $this->refusals++;
+            $this->refocus = $errorKey;
 
             return false;
         }
