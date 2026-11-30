@@ -136,6 +136,44 @@ class TicketDetailsBlocksTest extends TestCase
         $this->assertGreaterThan(strpos($html, 'Salvar contato'), strpos($html, 'data-testid="details-ticket"'));
     }
 
+    /**
+     * O morph do Livewire só preserva o conteúdo do slot quando o marcador de início do slot antigo e o novo caem na mesma posição
+     * do DOM; se o filho re-renderiza sozinho (Editar contato, Cancelar), o slot volta vazio. Por isso o slot é filho direto da raiz
+     * do cartão, logo depois de um único elemento de modo, nos dois modos.
+     */
+    public function test_marcador_do_slot_e_filho_direto_da_raiz_logo_apos_o_elemento_do_modo(): void
+    {
+        $this->actingAs($this->admin());
+        $contact = Contact::factory()->create();
+
+        foreach ([false, true] as $editing) {
+            $html = Blade::render(
+                '<livewire:contacts.contact-card :contact-id="$id" :compact="true" :editing="$editing"><div data-testid="details-ticket"></div></livewire:contacts.contact-card>',
+                ['id' => $contact->id, 'editing' => $editing],
+            );
+            $dom = new \DOMDocument;
+            @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+            $root = (new \DOMXPath($dom))->query('//*[@x-data="focusTagPicker"]')->item(0);
+            $this->assertNotNull($root);
+
+            $before = [];
+            $found = false;
+            foreach ($root->childNodes as $node) {
+                if ($node->nodeType === XML_COMMENT_NODE && str_starts_with(trim($node->textContent), '[if FRAGMENT')) {
+                    $found = true;
+                    break;
+                }
+                if ($node->nodeType === XML_ELEMENT_NODE) {
+                    $before[] = $node;
+                }
+            }
+
+            $mode = $editing ? 'edição' : 'compacto';
+            $this->assertTrue($found, "marcador do slot não é filho direto da raiz ({$mode})");
+            $this->assertCount(1, $before, "um só elemento antes do slot ({$mode})");
+        }
+    }
+
     /** @param  list<string>  $testids */
     private function assertSeeInOrder(array $testids, string $html): void
     {
