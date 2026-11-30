@@ -3,24 +3,6 @@
 @php($tz = config()->string('app.display_timezone'))
 @if ($compact && ! $editing)
     <div class="contents text-sm">
-        {{-- O telefone já está no cabeçalho da conversa; só o Histórico (somente leitura, sem esse cabeçalho) o mostra aqui. --}}
-        <x-disclosure title="Contato" testid="details-contact">
-        <dl class="space-y-2.5">
-            @foreach (array_filter([
-                'Nome' => $contact->label(),
-                'Empresa' => $contact->company,
-                'Cargo' => $contact->job_title,
-                'Telefone' => $readonly ? $contact->phoneLabel() : null,
-                'E-mail' => $contact->email,
-            ], fn ($value) => $value !== null && $value !== '') as $label => $value)
-                <div class="space-y-0.5">
-                    <dt class="text-xs text-ink-3">{{ $label }}</dt>
-                    <dd @class(['text-sm font-medium break-words text-ink', 'tabular-nums' => $label === 'Telefone'])>{{ $value }}</dd>
-                </div>
-            @endforeach
-        </dl>
-        </x-disclosure>
-
         {{-- Um bloco só: a linha "Conversa" (as etiquetas do ticket) e a linha "Contato". --}}
         <x-disclosure title="Etiquetas" testid="details-tags">
         <div class="space-y-3">
@@ -68,6 +50,24 @@
             @endif
         </x-disclosure>
 
+        {{-- O telefone já está no cabeçalho da conversa; só o Histórico (somente leitura, sem esse cabeçalho) o mostra aqui. --}}
+        <x-disclosure title="Contato" testid="details-contact">
+        <dl class="space-y-2.5">
+            @foreach (array_filter([
+                'Nome' => $contact->label(),
+                'Empresa' => $contact->company,
+                'Cargo' => $contact->job_title,
+                'Telefone' => $readonly ? $contact->phoneLabel() : null,
+                'E-mail' => $contact->email,
+            ], fn ($value) => $value !== null && $value !== '') as $label => $value)
+                <div class="space-y-0.5">
+                    <dt class="text-xs text-ink-3">{{ $label }}</dt>
+                    <dd @class(['text-sm font-medium break-words text-ink', 'tabular-nums' => $label === 'Telefone'])>{{ $value }}</dd>
+                </div>
+            @endforeach
+        </dl>
+        </x-disclosure>
+
         @if ($google['error'])
             <div class="flex items-start justify-between gap-2 text-xs text-danger" role="alert">
                 <span>{{ $google['text'] }}</span>
@@ -78,7 +78,7 @@
         @if ($canChat || ! $readonly)
             {{-- Rodapé fixo do painel: separador e grupo de botões do Flux (as variantes `filled`/`outline` se colam). `-bottom-4 -mx-4 -mb-4` acertam o `p-4` do
                  `aside` (ticket-details); `mt-auto` o leva ao fim do painel quando há pouco conteúdo. --}}
-            <div data-testid="contact-actions" class="sticky -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-4">
+            <div data-testid="contact-actions" class="sticky order-last -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-4">
                 <flux:separator class="mb-3" />
                 <flux:button.group>
                     @if ($canChat)

@@ -300,6 +300,8 @@ não é alvo.
   320 px (largura ajustável pela variável `--details-w`). O Histórico usa a mesma grade. Cada coluna rola por conta própria.
   O conteúdo da conversa (transcrição e composer) fica numa coluna de leitura de até 860 px centralizada na área da conversa;
   o cabeçalho e as faixas ocupam a largura toda e a barra de rolagem fica na borda da área.
+  Painel de detalhes, em ordem de uso: Etiquetas, Observações, Atendimentos anteriores, Contato e Ticket. O Ticket é uma linha
+  (protocolo em mono e "aberto dd/mm HH:mm"); canal, setor e responsável ficam só no cabeçalho.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.

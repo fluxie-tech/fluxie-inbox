@@ -596,6 +596,6 @@
 
     {{-- Detalhes --}}
     @if ($ticket)
-        <x-ticket-details :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" />
+        <x-ticket-details :ticket="$ticket" :tz="$tz" />
     @endif
 </div>

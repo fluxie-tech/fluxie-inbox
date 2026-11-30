@@ -170,6 +170,7 @@ class ViewConventionsTest extends TestCase
     public function test_font_mono_so_nas_views_aprovadas(): void
     {
         $allowed = [
+            'components/ticket-details.blade.php' => 'protocolo na linha do Ticket',
             'components/link-card.blade.php' => 'título do cartão é o protocolo',
             'layouts/app/sidebar.blade.php' => 'atalho "Ctrl K"',
             'livewire/audit/index.blade.php' => 'protocolo do chamado',

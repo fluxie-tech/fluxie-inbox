@@ -70,20 +70,52 @@ class TicketDetailsBlocksTest extends TestCase
         $this->assertStringContainsString('wire:ignore.self', $this->tag($this->historyHtml(), 'details-timeline'));
     }
 
-    public function test_painel_do_inbox_tem_o_bloco_ticket(): void
+    public function test_painel_do_inbox_tem_o_bloco_ticket_numa_linha_sem_canal_setor_e_responsavel(): void
     {
-        $html = $this->inboxHtml();
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
+        $ticket->forceFill(['opened_at' => '2026-11-30 18:00:00'])->save();
+        $html = Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)->html();
 
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $labels = [];
-        foreach ((new \DOMXPath($dom))->query('//details[@data-testid="details-ticket"]//dl/div') as $row) {
-            $this->assertNotSame('', trim($row->getElementsByTagName('dd')->item(0)->textContent));
-            $labels[] = trim($row->getElementsByTagName('dt')->item(0)->textContent);
-        }
+        $xpath = new \DOMXPath($dom);
+        $line = trim(preg_replace('/\s+/', ' ', $xpath->query('//details[@data-testid="details-ticket"]//*[@data-testid="details-ticket-line"]')->item(0)?->textContent ?? ''));
+        $panel = $xpath->query('//aside[@id="ticket-details"]')->item(0)->textContent;
 
-        $this->assertSame(['Canal', 'Setor', 'Responsável', 'Aberto em'], $labels);
+        $this->assertSame($ticket->protocol.' aberto 30/11 15:00', $line);
+        $this->assertSame(0, $xpath->query('//details[@data-testid="details-ticket"]//dl')->length);
+        foreach (['Canal', 'Setor', 'Responsável'] as $label) {
+            $this->assertStringNotContainsString($label, $panel);
+        }
         $this->assertStringContainsString('data-testid="header-line"', $html);
+    }
+
+    public function test_blocos_do_painel_do_inbox_na_ordem_de_uso(): void
+    {
+        $this->assertSeeInOrder(['details-tags', 'details-notes', 'details-history', 'details-contact', 'details-ticket'], $this->inboxHtml());
+    }
+
+    /** Sem observação nem atendimento anterior não sobra bloco sem título: todo `<details>` do painel tem `<summary>`. */
+    public function test_contato_sem_historico_nem_observacao_nao_deixa_bloco_sem_titulo(): void
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->inboxHtml(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $this->assertGreaterThan(0, $xpath->query('//aside[@id="ticket-details"]//details')->length);
+        $this->assertSame(0, $xpath->query('//aside[@id="ticket-details"]//details[not(summary)]')->length);
+    }
+
+    /** @param  list<string>  $testids */
+    private function assertSeeInOrder(array $testids, string $html): void
+    {
+        $last = -1;
+        foreach ($testids as $testid) {
+            $at = strpos($html, 'data-testid="'.$testid.'"');
+            $this->assertNotFalse($at, "bloco {$testid} ausente");
+            $this->assertGreaterThan($last, $at, "bloco {$testid} fora de ordem");
+            $last = $at;
+        }
     }
 
     public function test_aviso_de_sla_no_painel_so_com_ticket_esperando(): void
@@ -165,11 +197,16 @@ class TicketDetailsBlocksTest extends TestCase
 
     public function test_painel_do_historico_mantem_o_bloco_ticket_com_encerrado_em_e_motivo(): void
     {
-        $html = $this->historyHtml();
+        $ticket = $this->ticket(TicketStatus::ENCERRADO);
+        $ticket->forceFill(['close_summary' => 'Cliente atendido.'])->save();
+        $html = Livewire::actingAs($this->admin())->test(History::class)->call('select', $ticket->id)->html();
 
         $this->tag($html, 'details-ticket');
+        $this->assertStringContainsString('data-testid="details-ticket-line"', $html);
         $this->assertStringContainsString('Encerrado em', $html);
-        $this->assertStringContainsString('Responsável', $html);
+        $this->assertStringContainsString('Resumo do atendimento', $html);
+        $this->assertStringContainsString('Cliente atendido.', $html);
+        $this->assertStringNotContainsString('Responsável', $html);
         $this->assertStringContainsString('<dt class="text-xs text-ink-3">Telefone</dt>', $html);
     }
 
