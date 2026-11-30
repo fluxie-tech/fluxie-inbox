@@ -41,12 +41,12 @@ class TranscriptTimelineTest extends TestCase
     /** @param array<string, mixed> $attributes */
     private function msg(string $at, array $attributes = [], string $tz = self::TZ): Message
     {
-        return Message::factory()->for($this->ticket)->create($attributes + ['sent_at' => CarbonImmutable::parse($at, $tz)]);
+        return Message::factory()->for($this->ticket)->create($attributes + ['sent_at' => CarbonImmutable::parse($at, $tz)->utc()]);
     }
 
     private function note(string $at): TicketNote
     {
-        return TicketNote::factory()->for($this->ticket)->create(['created_at' => CarbonImmutable::parse($at, self::TZ)]);
+        return TicketNote::factory()->for($this->ticket)->create(['created_at' => CarbonImmutable::parse($at, self::TZ)->utc()]);
     }
 
     /**
@@ -155,5 +155,39 @@ class TranscriptTimelineTest extends TestCase
         ]));
 
         $this->assertSame([null, null], array_map(fn (TimelineRow $r) => $r->author, $items));
+    }
+
+    public function test_mesmo_autor_na_virada_do_dia_abre_grupo_novo_com_separador(): void
+    {
+        $rows = $this->build([$this->msg('2026-11-29 23:58'), $this->msg('2026-11-30 00:01')]);
+
+        $this->assertSame(['day', 'message', 'day', 'message'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
+        $this->assertFalse($rows[3]->continues);
+        $this->assertNotNull($rows[3]->author);
+    }
+
+    public function test_limite_de_300_segundos_continua_e_301_nao(): void
+    {
+        $items = $this->items($this->build([$this->msg('2026-11-30 10:00:00'), $this->msg('2026-11-30 10:05:00')]));
+        $this->assertTrue($items[1]->continues);
+
+        $items = $this->items($this->build([$this->msg('2026-11-30 11:00:00'), $this->msg('2026-11-30 11:05:01')]));
+        $this->assertFalse($items[1]->continues);
+    }
+
+    public function test_direcao_ou_origem_diferente_nao_continua_mesmo_com_o_mesmo_autor(): void
+    {
+        $user = User::factory()->create();
+        $panel = ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $user->id];
+        $phone = ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL, 'author_user_id' => $user->id];
+        $in = ['direction' => MessageDirection::IN, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $user->id];
+
+        $items = $this->items($this->build([
+            $this->msg('2026-11-30 10:00', $panel),
+            $this->msg('2026-11-30 10:01', $phone),
+            $this->msg('2026-11-30 10:02', $in),
+        ]));
+
+        $this->assertSame([false, false, false], array_map(fn (TimelineRow $r) => $r->continues, $items));
     }
 }
