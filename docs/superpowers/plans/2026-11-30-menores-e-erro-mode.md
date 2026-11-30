@@ -62,6 +62,10 @@ automática". Ajustar os testes que conferem o texto.
 casamento não muda (mesmo contato, mesmo texto, linha ainda sem id do WhatsApp). Teste: o eco de um aviso 2 h depois é
 adotado pela linha existente e não vira mensagem "fora do painel".
 
+Adendo da revisão final: a janela vale para toda mensagem de origem BOT (resposta fora do horário, menus, aviso, despedida).
+Com 24 h, um eco podia casar com uma linha idêntica mais antiga que falhou "sem resposta" em vez da que acabou de sair. Por isso
+o casamento passou a preferir a linha em envio (`delivery_status` nulo) antes da mais antiga (commit `bb763b0`).
+
 ### Task 6: estado parcial se o envio falhar depois da decisão
 
 `AutoCloseRun` grava a marca do aviso (ou encerra) numa transação e só depois cria a mensagem em `AutoCloseMessages::send`. Se
