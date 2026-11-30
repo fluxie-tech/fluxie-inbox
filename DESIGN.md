@@ -79,6 +79,11 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: "1rem"
+  code:
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 400
+    lineHeight: "1rem"
 rounded:
   sm: "4px"
   md: "6px"
@@ -128,6 +133,7 @@ components:
   panel:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
+    typography: "{typography.title-lg}"
     rounded: "{rounded.xl}"
   stat:
     backgroundColor: "{colors.surface}"
@@ -185,8 +191,9 @@ escuro). Nada pede atenção até algo precisar dela. Quando precisa, a cor apar
 índigo da Automação) e sempre acompanhada de texto.
 
 A densidade é de ferramenta, não de vitrine: texto de corpo em 14 px, metadados em 12 px, botões de 32 px, colunas fixas na
-caixa de entrada. Números (contadores, hora, data, telefone, valores de relatório) ficam em Inter com `tabular-nums`; JetBrains Mono é só
-para código (protocolo, versão, sessão, URL, identificador técnico, nome de arquivo) e para o rótulo de autor das bolhas. A profundidade vem de tom e borda, não de sombra; o que flutua ganha sombra.
+caixa de entrada. Números (contadores, hora, data, telefone, valores de relatório) ficam em Inter com `tabular-nums`;
+JetBrains Mono é só para código (protocolo, versão, sessão, URL, identificador técnico, nome de arquivo) e para o rótulo de
+autor das bolhas. A profundidade vem de tom e borda, não de sombra; o que flutua ganha sombra.
 
 Os componentes são discretos e firmes: pouco peso em repouso, resposta clara ao foco e ao clique, uma ação primária por
 contexto. O sistema é Flux 2 (versão grátis) sobre Tailwind 4; componente próprio só quando o Flux grátis não tem. Há tema claro
@@ -266,13 +273,14 @@ variantes `cv05` e `cv08` ligadas no corpo); JetBrains Mono aparece só onde o c
   sistema e o piso: nada abaixo de 12 px.
 - **Numeric** (Inter 500, 24 px, `tabular-nums`): valor de resumo nos relatórios. **Numeric inline** (Inter 400, 12–14 px,
   `tabular-nums`): contadores das abas, selo de não lidas, hora, data, telefone, valores das tabelas de relatório e auditoria.
-- **Code** (JetBrains Mono 400, 12–14 px): protocolo, versão, sessão, URL, identificador técnico, nome de arquivo, atalho de
+- **Code** (JetBrains Mono 400, 12 px, 16 px; `typography.code`): protocolo, versão, sessão, URL, identificador técnico, nome de arquivo, atalho de
   teclado ("Ctrl K") e o rótulo de autor ou estado da bolha.
 
 ### Named Rules
 **The Mono Is Code Rule.** JetBrains Mono é só para código: protocolo, versão, sessão, URL do webhook, identificador técnico e
-nome de arquivo. Hora, data, telefone, contadores e valores de tabela ou card usam Inter com `tabular-nums`. O único rótulo em mono é o de autor ou estado da bolha, em caixa-alta e 12 px ("Automação ·
-resposta automática", nota interna, enviada pelo celular, falha no envio). Nunca para texto corrido, nunca como estilo.
+nome de arquivo. Hora, data, telefone, contadores e valores de tabela ou card usam Inter com `tabular-nums`. O único rótulo
+em mono é o de autor ou estado da bolha, em caixa-alta e 12 px ("Automação · resposta automática", nota interna, enviada pelo
+celular, falha no envio). Nunca para texto corrido, nunca como estilo.
 
 **The Quiet Caps Rule.** Caixa-alta em Inter, 12 px e espaçada fica para títulos de seção técnica (seções do simulador da
 Automação, título de `x-disclosure`). Não se espalha para títulos de página nem de painel.
@@ -343,9 +351,9 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   (`tone()`), fonte única.
 
 ### Cards / Containers
-- **Painel** (`x-panel`): cantos de 12 px, borda `line`, fundo `surface`, sem sombra. Faixa de cabeçalho com título 14 px/600,
+- **Painel** (`x-panel`): cantos de 12 px, borda `line`, fundo `surface`, sem sombra. Faixa de cabeçalho com título 16 px/600,
   subtítulo 12 px em `ink-3` e ações à direita, separada por borda.
-- **Resumo** (`x-stat`): mesmo contêiner, 16 px de respiro, rótulo 12 px e valor em JetBrains Mono 24 px (vermelho só quando o valor
+- **Resumo** (`x-stat`): mesmo contêiner, 16 px de respiro, rótulo 12 px e valor em Inter 24 px com `tabular-nums` (vermelho só quando o valor
   é atraso).
 - **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação opcional.
 
@@ -365,7 +373,7 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
 - **Cliente:** bolha `surface` com borda `line`; no escuro fica vazada (fundo `canvas`, só a borda desenha a bolha).
 - **Equipe:** bolha `bubble-out`, sem borda.
 - **Automação:** bolha com 15 % de índigo sobre `canvas` e o rótulo "Automação · resposta automática" em JetBrains Mono 12 px,
-  caixa-alta, índigo.
+  caixa-alta, índigo (`typography.code`).
 - **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
 - **Separador de dia:** pílula centrada (`surface`, borda `line`, `rounded-full`, 12 px `ink-2`) com "Hoje", "Ontem", dia da semana e data, ou a data completa em outro ano.
@@ -379,7 +387,8 @@ respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (
 ### Card da fila (signature)
 Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
 chips de setor e etiquetas em 12 px, prévia da última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o
-número em JetBrains Mono. Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador em mono.
+número em Inter com `tabular-nums`. Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador
+em Inter com `tabular-nums`.
 
 ## Do's and Don'ts
 
@@ -388,14 +397,14 @@ número em JetBrains Mono. Abas da fila (Todos, Aguardando, Meus, Mais) em contr
 - **Do** medir em `ThemeTokensTest` todo par novo de texto e fundo (4,5:1 para texto, AA).
 - **Do** manter 12 px como menor texto e 24 px como menor alvo de clique.
 - **Do** dar texto a todo estado (selo, ponto de SLA com `sr-only`, tique de lida).
-- **Do** usar JetBrains Mono para contador, protocolo, hora, data, telefone, valor e rótulo de autor da bolha.
+- **Do** usar Inter com `tabular-nums` para número, hora, data, telefone e valor; JetBrains Mono só para código e rótulo de bolha.
 - **Do** usar o Flux grátis antes de criar componente próprio; os próprios (`x-panel`, `x-stat`, `x-status-badge`) imitam o
   desenho do Flux.
 - **Do** manter uma só ação primária por contexto.
 
 ### Don't:
 - **Don't** virar SaaS colorido de CRM: nada de gradiente, ilustração decorativa, card colorido ou cor de marca forte.
-- **Don't** virar terminal: JetBrains Mono e caixa-alta não são estilo; fora de dado, rótulo de bolha e título de seção técnica,
+- **Don't** virar terminal: JetBrains Mono e caixa-alta não são estilo; fora de código, rótulo de bolha e título de seção técnica,
   não entram.
 - **Don't** usar vermelho para destacar algo que não é atraso, erro ou destruição.
 - **Don't** usar âmbar fora de nota interna e aviso.

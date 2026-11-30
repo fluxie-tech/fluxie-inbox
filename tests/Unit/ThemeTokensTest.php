@@ -31,7 +31,10 @@ class ThemeTokensTest extends TestCase
 
     public function test_corpo_ativa_as_variantes_cv05_e_cv08_da_inter(): void
     {
-        $this->assertStringContainsString('font-feature-settings: "cv05", "cv08";', $this->css());
+        $css = $this->css();
+
+        $this->assertMatchesRegularExpression('/body\s*\{[^}]*font-feature-settings:\s*"cv05",\s*"cv08";/', $css);
+        $this->assertMatchesRegularExpression('/\.font-mono[^{]*\{[^}]*font-feature-settings:\s*normal;/', $css);
     }
 
     private function css(): string
