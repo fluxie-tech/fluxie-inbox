@@ -95,6 +95,8 @@ class InboxTranscriptTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
         $this->assertSame(1, substr_count($html, 'data-continues="1"'));
+        // A linha de autor é o cabeçalho da bolha: 4 px dela (8 px do espaçamento da lista menos 4 px), não 8.
+        $this->assertStringContainsString('data-testid="author-line" class="-mb-1 ', $html);
         $this->assertStringContainsString('Joaquim Silva', $html);
     }
 
@@ -105,7 +107,8 @@ class InboxTranscriptTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        $this->assertMatchesRegularExpression('/data-testid="author-line"[^>]*>.*?Você/s', $html);
+        preg_match('/data-testid="author-line"[^>]*><span[^>]*>([^<]*)<\/span><\/p>/', $html, $author);
+        $this->assertSame('Você', $author[1] ?? null);
     }
 
     public function test_mostra_as_200_ultimas_mensagens_em_ordem(): void

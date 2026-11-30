@@ -210,7 +210,8 @@ class HistoryPageTest extends TestCase
 
         $html = $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('select', $ticket->id)->html();
 
-        $this->assertMatchesRegularExpression('/data-testid="author-line"[^>]*>.*?Marina Alves/s', $html);
+        preg_match('/data-testid="author-line"[^>]*><span[^>]*>([^<]*)<\/span><\/p>/', $html, $author);
+        $this->assertSame('Marina Alves', $author[1] ?? null);
         $this->assertStringNotContainsString('Você', $html);
     }
 

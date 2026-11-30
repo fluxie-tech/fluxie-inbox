@@ -83,7 +83,7 @@
     @endphp
 
     @if ($row->author)
-        <p data-testid="author-line" class="flex px-1 text-xs text-ink-3 {{ $out ? 'justify-end' : 'justify-start' }}"><span class="font-semibold text-ink-2">{{ $row->author }}</span></p>
+        <p data-testid="author-line" class="-mb-1 flex px-1 text-xs text-ink-3 {{ $out ? 'justify-end' : 'justify-start' }}"><span class="font-semibold text-ink-2">{{ $row->author }}</span></p>
     @endif
 
     <div wire:key="message-{{ $message->id }}" id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5!' : '' }}">
