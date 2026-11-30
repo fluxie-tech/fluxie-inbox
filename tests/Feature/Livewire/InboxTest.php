@@ -105,6 +105,18 @@ class InboxTest extends TestCase
         $this->assertSame($me->id, $ticket->fresh()->assigned_user_id);
     }
 
+    public function test_rodape_do_ticket_muda_de_chave_quando_o_atendente_ganha_ou_perde_o_direito_de_responder(): void
+    {
+        $me = $this->user();
+        $ticket = $this->ticket();
+
+        $tela = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
+        $this->assertStringContainsString('wire:key="footer-'.$ticket->id.'-read"', $tela->html());
+
+        $tela->call('claim');
+        $this->assertStringContainsString('wire:key="footer-'.$ticket->id.'-reply"', $tela->html());
+    }
+
     public function test_dois_usuarios_assumindo_o_mesmo_ticket_apenas_um_vence_e_o_outro_ve_aviso(): void
     {
         [$a, $b] = [$this->user(), $this->user()];
