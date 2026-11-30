@@ -260,8 +260,8 @@ Se a cor não muda o que a pessoa vai fazer, não entra.
 **Body Font:** Inter (400, 500, 600), com `ui-sans-serif, system-ui, sans-serif`
 **Code Font:** JetBrains Mono (400, 500), com `ui-monospace, monospace`
 
-**Character:** Inter neutra e legível em tamanho pequeno carrega todo o texto e todos os números (com `tabular-nums` para alinhar em
-coluna, variantes `cv05` e `cv08` ligadas no corpo); JetBrains Mono aparece só onde o conteúdo é código.
+**Character:** Inter neutra e legível em tamanho pequeno carrega todo o texto e todos os números (com `tabular-nums` para
+alinhar em coluna, variantes `cv05` e `cv08` ligadas no corpo); JetBrains Mono aparece só onde o conteúdo é código.
 
 ### Hierarchy
 - **Headline** (500, 24 px, 32 px): título da página no cabeçalho (`flux:heading size="xl"`), um por tela.
@@ -355,7 +355,8 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   subtítulo 12 px em `ink-3` e ações à direita, separada por borda.
 - **Resumo** (`x-stat`): mesmo contêiner, 16 px de respiro, rótulo 12 px e valor em Inter 24 px com `tabular-nums`
   (vermelho só quando o valor é atraso).
-- **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação opcional.
+- **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação
+  opcional.
 
 ### Inputs / Fields
 - **Style:** campos do Flux no tamanho padrão (40 px, cantos de 8 px, 14 px de texto), borda zinco com fundo `surface`. O tamanho
@@ -376,10 +377,12 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
   caixa-alta, índigo (`typography.code`).
 - **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
-- **Separador de dia:** pílula centrada (`surface`, borda `line`, `rounded-full`, 12 px `ink-2`) com "Hoje", "Ontem", dia da semana e data, ou a data completa em outro ano.
-- **Agrupamento:** mensagens seguidas do mesmo autor, direção e origem em até 5 minutos formam um grupo. Só a primeira leva a linha de autor
-  (12 px `ink-3`, nome em `ink-2` semibold, do lado da bolha; "Você" para o próprio usuário); as seguintes ficam a 2 px da anterior, com o
-  canto do lado do autor menor. Hora e tiques seguem em cada bolha. Automação e mensagem do celular não levam linha de autor.
+- **Separador de dia:** pílula centrada (`surface`, borda `line`, `rounded-full`, 12 px `ink-2`) com "Hoje", "Ontem", dia da
+  semana e data, ou a data completa em outro ano.
+- **Agrupamento:** mensagens seguidas do mesmo autor, direção e origem em até 5 minutos formam um grupo. Só a primeira leva a
+  linha de autor (12 px `ink-3`, nome em `ink-2` semibold, do lado da bolha; "Você" para o próprio usuário); as seguintes
+  ficam a 2 px da anterior, com o canto do lado do autor menor. Hora e tiques seguem em cada bolha. Automação e mensagem do
+  celular não levam linha de autor.
 
 Bolhas ocupam até 75 % da largura e no máximo 68 caracteres (`max-w-[min(75%,68ch)]`, medida de leitura), 8 × 12 px de
 respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
