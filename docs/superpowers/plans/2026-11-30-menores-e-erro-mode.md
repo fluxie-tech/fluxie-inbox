@@ -7,7 +7,7 @@ no código de hoje e continuam lá.
 Decisões do dono (30/11): eco tardio da mensagem automática com janela de 24 h; renomear corrigido nas duas telas (Setores e
 Encerramento).
 
-## Tarefa 1: erro "Undefined variable: mode" (uma tarefa e um commit só para ele)
+### Task 1: erro "Undefined variable: mode" (uma tarefa e um commit só para ele)
 
 Causa, reproduzida no navegador (servidor local, ticket 2):
 
@@ -34,7 +34,7 @@ Prova:
 - No navegador, a sequência de três passos (Assumir, perder o direito com `$refresh`, Assumir de novo) sem erro no console.
   O compositor continua igual: rascunho volta, Alt+P alterna uma vez.
 
-## Tarefa 2: renomear fecha mesmo recusado (Setores e Encerramento)
+### Task 2: renomear fecha mesmo recusado (Setores e Encerramento)
 
 `resources/js/settings-ui.js` (`sectorRow.save`) fecha o campo depois de qualquer resposta de `rename`. Recusado o nome, o erro
 aparece sob o nome antigo.
@@ -43,7 +43,7 @@ aparece sob o nome antigo.
 - `sectorRow.save` fecha só com `true`. Recusado, o campo continua aberto com o que foi digitado e o erro embaixo.
 - Testes: os dois `rename` devolvem falso com nome repetido e verdadeiro com nome válido.
 
-## Tarefa 3: foco depois de recusa no Encerramento e erro duplicado no Novo setor
+### Task 3: foco depois de recusa no Encerramento e erro duplicado no Novo setor
 
 - `resources/views/livewire/settings/closing.blade.php:35-39`: depois de uma recusa os interruptores se recriam (`wire:key` com
   `$refusals`) e o foco cai no `body`. Devolver o foco ao interruptor clicado depois do morph.
@@ -51,18 +51,18 @@ aparece sob o nome antigo.
   mostra. Apagar o manual, como na tela Encerramento. Teste: o erro aparece uma vez só.
 - Conferência no navegador das duas telas.
 
-## Tarefa 4: texto do cancelamento
+### Task 4: texto do cancelamento
 
 `app/Services/Inbox/SendFailure.php:65` diz "o aviso", mas o corte vale para qualquer `auto_reply`. Trocar por "a mensagem
 automática". Ajustar os testes que conferem o texto.
 
-## Tarefa 5: eco tardio da mensagem automática
+### Task 5: eco tardio da mensagem automática
 
 `app/Services/Inbox/PanelEcho.php`: `BOT_ECHO_WINDOW_SECONDS` vai de 600 s para 24 h, o prazo da caixa de saída. O resto do
 casamento não muda (mesmo contato, mesmo texto, linha ainda sem id do WhatsApp). Teste: o eco de um aviso 2 h depois é
 adotado pela linha existente e não vira mensagem "fora do painel".
 
-## Tarefa 6: estado parcial se o envio falhar depois da decisão
+### Task 6: estado parcial se o envio falhar depois da decisão
 
 `AutoCloseRun` grava a marca do aviso (ou encerra) numa transação e só depois cria a mensagem em `AutoCloseMessages::send`. Se
 a criação falhar no meio, fica a marca sem o aviso (o chamado encerra em Y sem o cliente ter sido avisado) ou o chamado
