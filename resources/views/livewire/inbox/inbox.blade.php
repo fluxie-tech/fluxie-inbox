@@ -174,8 +174,8 @@
                                     <x-status-badge :status="$item->status" data-testid="card-status" />
                                     <span data-testid="card-protocol" class="shrink-0 font-mono text-xs text-ink-3">{{ $item->protocol }}</span>
                                     @if ($showAssignee)
-                                        {{-- Só o atendente fica à direita da linha do selo, que nunca quebra. --}}
-                                        <span data-testid="card-extras" class="ms-auto flex shrink-0 items-center justify-end gap-2">
+                                        {{-- Só o atendente fica à direita da linha do selo, que nunca quebra. Abaixo de 15rem (selo longo, protocolo e foto não cabem) o grupo some em vez de estourar a coluna; o responsável segue no painel de detalhes. --}}
+                                        <span data-testid="card-extras" class="ms-auto hidden shrink-0 items-center justify-end gap-2 @[15rem]:flex">
                                             @php
                                                 $fullName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $item->assignee->name));
                                             @endphp

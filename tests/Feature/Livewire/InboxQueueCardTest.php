@@ -170,6 +170,22 @@ class InboxQueueCardTest extends TestCase
         $this->assertSame(1, $xpath->query('//*[@data-testid="card-assignee-name"]')->length);
     }
 
+    /**
+     * Em 1280 a coluna da fila tem 320px (212 úteis no card) e "Em atendimento" (121) + protocolo (79) + foto (24) + folgas somam 240:
+     * a linha estoura e a lista ganha rolagem horizontal. A linha não quebra, então o grupo do atendente só aparece com 15rem.
+     */
+    public function test_grupo_do_atendente_so_aparece_quando_o_card_tem_15rem(): void
+    {
+        $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()->create(['name' => 'Marina Souza'])->id]);
+
+        $extras = $this->xpath($this->html())->query('//*[@data-testid="card-extras"]')->item(0);
+        $classes = explode(' ', (string) $extras?->getAttribute('class'));
+
+        $this->assertContains('hidden', $classes);
+        $this->assertContains('@[15rem]:flex', $classes);
+        $this->assertNotContains('flex', $classes);
+    }
+
     public function test_atendente_mostra_so_o_primeiro_nome_truncado_e_o_nome_completo_no_title(): void
     {
         $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()->create(['name' => 'Marina Souza Albuquerque'])->id]);
