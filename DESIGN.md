@@ -260,8 +260,8 @@ Se a cor não muda o que a pessoa vai fazer, não entra.
 **Body Font:** Inter (400, 500, 600), com `ui-sans-serif, system-ui, sans-serif`
 **Code Font:** JetBrains Mono (400, 500), com `ui-monospace, monospace`
 
-**Character:** Inter neutra e legível em tamanho pequeno carrega todo o texto e todos os números (com `tabular-nums` para alinhar em coluna,
-variantes `cv05` e `cv08` ligadas no corpo); JetBrains Mono aparece só onde o conteúdo é código.
+**Character:** Inter neutra e legível em tamanho pequeno carrega todo o texto e todos os números (com `tabular-nums` para alinhar em
+coluna, variantes `cv05` e `cv08` ligadas no corpo); JetBrains Mono aparece só onde o conteúdo é código.
 
 ### Hierarchy
 - **Headline** (500, 24 px, 32 px): título da página no cabeçalho (`flux:heading size="xl"`), um por tela.
@@ -273,8 +273,8 @@ variantes `cv05` e `cv08` ligadas no corpo); JetBrains Mono aparece só onde o c
   sistema e o piso: nada abaixo de 12 px.
 - **Numeric** (Inter 500, 24 px, `tabular-nums`): valor de resumo nos relatórios. **Numeric inline** (Inter 400, 12–14 px,
   `tabular-nums`): contadores das abas, selo de não lidas, hora, data, telefone, valores das tabelas de relatório e auditoria.
-- **Code** (JetBrains Mono 400, 12 px, 16 px; `typography.code`): protocolo, versão, sessão, URL, identificador técnico, nome de arquivo, atalho de
-  teclado ("Ctrl K") e o rótulo de autor ou estado da bolha.
+- **Code** (JetBrains Mono 400, 12 px, 16 px; `typography.code`): protocolo, versão, sessão, URL, identificador técnico, nome
+  de arquivo, atalho de teclado ("Ctrl K") e o rótulo de autor ou estado da bolha.
 
 ### Named Rules
 **The Mono Is Code Rule.** JetBrains Mono é só para código: protocolo, versão, sessão, URL do webhook, identificador técnico e
@@ -353,8 +353,8 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
 ### Cards / Containers
 - **Painel** (`x-panel`): cantos de 12 px, borda `line`, fundo `surface`, sem sombra. Faixa de cabeçalho com título 16 px/600,
   subtítulo 12 px em `ink-3` e ações à direita, separada por borda.
-- **Resumo** (`x-stat`): mesmo contêiner, 16 px de respiro, rótulo 12 px e valor em Inter 24 px com `tabular-nums` (vermelho só quando o valor
-  é atraso).
+- **Resumo** (`x-stat`): mesmo contêiner, 16 px de respiro, rótulo 12 px e valor em Inter 24 px com `tabular-nums`
+  (vermelho só quando o valor é atraso).
 - **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação opcional.
 
 ### Inputs / Fields
@@ -397,7 +397,8 @@ em Inter com `tabular-nums`.
 - **Do** medir em `ThemeTokensTest` todo par novo de texto e fundo (4,5:1 para texto, AA).
 - **Do** manter 12 px como menor texto e 24 px como menor alvo de clique.
 - **Do** dar texto a todo estado (selo, ponto de SLA com `sr-only`, tique de lida).
-- **Do** usar Inter com `tabular-nums` para número, hora, data, telefone e valor; JetBrains Mono só para código e rótulo de bolha.
+- **Do** usar Inter com `tabular-nums` para número, hora, data, telefone e valor; JetBrains Mono só para código e rótulo de
+  bolha.
 - **Do** usar o Flux grátis antes de criar componente próprio; os próprios (`x-panel`, `x-stat`, `x-status-badge`) imitam o
   desenho do Flux.
 - **Do** manter uma só ação primária por contexto.

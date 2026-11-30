@@ -34,7 +34,7 @@ class ThemeTokensTest extends TestCase
         $css = $this->css();
 
         $this->assertMatchesRegularExpression('/body\s*\{[^}]*font-feature-settings:\s*"cv05",\s*"cv08";/', $css);
-        $this->assertMatchesRegularExpression('/\.font-mono[^{]*\{[^}]*font-feature-settings:\s*normal;/', $css);
+        $this->assertMatchesRegularExpression('/\.font-mono,\s*code,\s*kbd,\s*samp,\s*pre\s*\{[^}]*font-feature-settings:\s*normal;/', $css);
     }
 
     private function css(): string
