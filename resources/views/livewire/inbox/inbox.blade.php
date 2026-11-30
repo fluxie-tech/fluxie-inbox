@@ -172,20 +172,13 @@
                                 @endif
                                 <span class="mt-1 flex min-w-0 items-center gap-x-2">
                                     <x-status-badge :status="$item->status" data-testid="card-status" />
-                                    <span data-testid="card-protocol" class="shrink-0 font-mono text-xs text-ink-3">{{ $item->protocol }}</span>
                                     @if ($showAssignee)
-                                        {{-- Só o atendente fica à direita da linha do selo, que nunca quebra. Abaixo de 15rem (selo longo, protocolo e foto não cabem) o grupo some em vez de estourar a coluna; o responsável segue no painel de detalhes. --}}
-                                        <span data-testid="card-extras" class="ms-auto hidden shrink-0 items-center justify-end gap-2 @[15rem]:flex">
-                                            @php
-                                                $fullName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $item->assignee->name));
-                                            @endphp
-                                            <span title="{{ $fullName }}" class="inline-flex max-w-24 items-center gap-1 text-xs text-ink-2">
-                                                <x-avatar :src="$item->assignee->avatarUrl()" :name="$item->assignee->name" shape="round" size="xs" decorative />
-                                                <span class="sr-only">Atendente: {{ $fullName }}</span>
-                                                {{-- Coluna estreita: só a foto, para o atendente não descer sozinho para outra linha (17rem cabe selo, protocolo, foto e nome). --}}
-                                                <span data-testid="card-assignee-name" aria-hidden="true" title="{{ $item->assignee->name }}" class="hidden max-w-16 truncate @[17rem]:inline">{{ preg_split('/[\s\x{00A0}]+/u', $fullName)[0] ?: $fullName }}</span>
-                                            </span>
-                                        </span>
+                                        @php
+                                            $fullName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $item->assignee->name));
+                                        @endphp
+                                        {{-- Só o selo e, à direita, o primeiro nome do atendente; a linha não quebra e o nome é o único que encolhe (reticências). --}}
+                                        <span class="sr-only">Atendente: {{ $fullName }}</span>
+                                        <span data-testid="card-assignee-name" aria-hidden="true" title="{{ $fullName }}" class="ms-auto min-w-0 truncate text-xs text-ink-2">{{ preg_split('/[\s\x{00A0}]+/u', $fullName)[0] ?: $fullName }}</span>
                                     @endif
                                 </span>
                             </span>

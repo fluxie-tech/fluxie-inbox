@@ -401,7 +401,8 @@ leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um t
 ### Card da fila (signature)
 Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
 chips de setor e etiquetas em 12 px, prévia da última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o
-número em Inter com `tabular-nums`. Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador
+número em Inter com `tabular-nums`. A linha do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`,
+cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador
 em Inter com `tabular-nums`.
 
 ## Do's and Don'ts
