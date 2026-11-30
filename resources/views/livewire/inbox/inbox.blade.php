@@ -239,8 +239,8 @@
                                 @endif
                             </span>
                         @endif
-                        <span data-testid="header-sector" class="shrink-0 rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $ticket->sector?->name ?? 'Fila geral' }}</span>
-                        <span data-testid="header-assignee" class="shrink-0 rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $ticket->assignee?->name ?? 'Não atribuído' }}</span>
+                        <span data-testid="header-sector" title="Setor: {{ $ticket->sector?->name ?? 'Fila geral' }}" class="max-w-full shrink-0 truncate rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2"><span class="sr-only">Setor: </span>{{ $ticket->sector?->name ?? 'Fila geral' }}</span>
+                        <span data-testid="header-assignee" title="Responsável: {{ $ticket->assignee?->name ?? 'Não atribuído' }}" class="max-w-full shrink-0 truncate rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2"><span class="sr-only">Responsável: </span>{{ $ticket->assignee?->name ?? 'Não atribuído' }}</span>
                         {{-- `div`, não `p`: o conteúdo do tooltip do Flux é um bloco, e bloco dentro de `p` faz o navegador fechar o `p` antes dele. --}}
                         <div data-testid="header-line" data-line="{{ $line }}" title="{{ $line }}" class="min-w-24 flex-1 font-mono text-xs truncate text-ink-3">
                             <flux:tooltip content="Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y H:i') }}"><span tabindex="0">{{ $ticket->protocol }}</span></flux:tooltip>

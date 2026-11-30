@@ -58,8 +58,8 @@ class InboxHeaderLineTest extends TestCase
         ]);
 
         $this->assertSame("{$ticket->protocol} · {$contact->phoneLabel()} · Balcão", $this->line($ticket));
-        $this->assertSame('Vendas', $this->text($ticket, 'header-sector'));
-        $this->assertSame('Ana Souza', $this->text($ticket, 'header-assignee'));
+        $this->assertSame('Setor: Vendas', $this->text($ticket, 'header-sector'));
+        $this->assertSame('Responsável: Ana Souza', $this->text($ticket, 'header-assignee'));
     }
 
     public function test_sem_setor_e_sem_responsavel_os_selos_dizem_fila_geral_e_nao_atribuido(): void
@@ -69,8 +69,27 @@ class InboxHeaderLineTest extends TestCase
         $ticket = Ticket::factory()->create(['contact_id' => $contact->id, 'channel_id' => $channel->id, 'sector_id' => null, 'assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO]);
 
         $this->assertSame("{$ticket->protocol} · {$contact->phoneLabel()} · Balcão", $this->line($ticket));
-        $this->assertSame('Fila geral', $this->text($ticket, 'header-sector'));
-        $this->assertSame('Não atribuído', $this->text($ticket, 'header-assignee'));
+        $this->assertSame('Setor: Fila geral', $this->text($ticket, 'header-sector'));
+        $this->assertSame('Responsável: Não atribuído', $this->text($ticket, 'header-assignee'));
+    }
+
+    public function test_selos_truncam_em_coluna_estreita_e_tem_title_e_prefixo_para_leitor_de_tela(): void
+    {
+        $ana = User::factory()->create(['name' => 'Ana Souza']);
+        $ticket = Ticket::factory()->create([
+            'sector_id' => Sector::factory()->create(['name' => 'Vendas'])->id,
+            'assigned_user_id' => $ana->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+        ]);
+
+        foreach (['header-sector' => ['Setor', 'Vendas'], 'header-assignee' => ['Responsável', 'Ana Souza']] as $testid => [$label, $value]) {
+            $chip = $this->node($ticket, $testid);
+
+            $this->assertMatchesRegularExpression('/\bmax-w-full\b.*\btruncate\b|\btruncate\b.*\bmax-w-full\b/', $chip->getAttribute('class'));
+            $this->assertSame("{$label}: {$value}", $chip->getAttribute('title'));
+            $this->assertSame("{$label}: ", $chip->getElementsByTagName('span')->item(0)?->textContent);
+            $this->assertSame('sr-only', $chip->getElementsByTagName('span')->item(0)?->getAttribute('class'));
+        }
     }
 
     public function test_nome_do_contato_no_cabecalho_tem_16px(): void
