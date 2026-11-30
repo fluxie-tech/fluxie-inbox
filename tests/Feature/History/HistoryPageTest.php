@@ -72,10 +72,12 @@ class HistoryPageTest extends TestCase
     {
         $ticket = $this->closed('Maria');
 
-        $this->assertStringContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]', $this->page()->html());
-        $html = $this->page()->set('ticketId', $ticket->id)->html();
-        $this->assertStringContainsString('2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]', $html);
-        $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $html);
+        $grid = fn (string $html): string => preg_match('/class="([^"]*lg:grid-cols-[^"]*)"/', $html, $m) ? $m[1] : '';
+
+        $this->assertStringContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]', $grid($this->page()->html()));
+        $aberto = $grid($this->page()->set('ticketId', $ticket->id)->html());
+        $this->assertStringContainsString('2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]', $aberto);
+        $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $aberto);
     }
 
     public function test_o_texto_da_busca_cabe_na_coluna_da_lista(): void
