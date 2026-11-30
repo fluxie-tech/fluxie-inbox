@@ -75,10 +75,13 @@
             </div>
         @endif
 
+        {{-- Slot do `ticket-details`: Ticket e Linha do tempo, antes do rodapé, para a ordem do DOM ser a da tela. --}}
+        {{ $slot }}
+
         @if ($canChat || ! $readonly)
             {{-- Rodapé fixo do painel: separador e grupo de botões do Flux (as variantes `filled`/`outline` se colam). `-bottom-4 -mx-4 -mb-4` acertam o `p-4` do
                  `aside` (ticket-details); `mt-auto` o leva ao fim do painel quando há pouco conteúdo. --}}
-            <div data-testid="contact-actions" class="sticky order-last -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-4">
+            <div data-testid="contact-actions" class="sticky -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-4">
                 <flux:separator class="mb-3" />
                 <flux:button.group>
                     @if ($canChat)
@@ -243,5 +246,6 @@
         @endif
     </div>
 </form>
+{{ $slot }}
 @endif
 </div>

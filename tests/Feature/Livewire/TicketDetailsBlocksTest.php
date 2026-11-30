@@ -95,15 +95,29 @@ class TicketDetailsBlocksTest extends TestCase
         $this->assertSeeInOrder(['details-tags', 'details-notes', 'details-history', 'details-contact', 'details-ticket'], $this->inboxHtml());
     }
 
-    /** Sem observação nem atendimento anterior não sobra bloco sem título: todo `<details>` do painel tem `<summary>`. */
-    public function test_contato_sem_historico_nem_observacao_nao_deixa_bloco_sem_titulo(): void
+    /** Sem observação nem atendimento anterior os blocos fechados dizem isso em vez de ficar vazios. */
+    public function test_contato_sem_historico_nem_observacao_nao_deixa_bloco_vazio(): void
     {
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->inboxHtml(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($dom);
+        $text = fn (string $testid): string => trim(preg_replace('/\s+/', ' ', $xpath->query('//details[@data-testid="'.$testid.'"]/div')->item(0)->textContent));
 
-        $this->assertGreaterThan(0, $xpath->query('//aside[@id="ticket-details"]//details')->length);
-        $this->assertSame(0, $xpath->query('//aside[@id="ticket-details"]//details[not(summary)]')->length);
+        $this->assertSame('Nenhuma observação.', $text('details-notes'));
+        $this->assertSame('Nenhum atendimento ainda.', $text('details-history'));
+    }
+
+    /** A ordem de tabulação é a do DOM: o rodapé de ações (Chat, Editar contato) vem depois do Ticket e da Linha do tempo. */
+    public function test_rodape_de_acoes_vem_depois_do_ticket_e_da_linha_do_tempo_no_dom(): void
+    {
+        $ticket = $this->ticket(TicketStatus::ENCERRADO);
+        $html = Livewire::actingAs($this->admin())->test(History::class)->call('select', $ticket->id)->html();
+        $this->assertSeeInOrder(['details-contact', 'details-ticket', 'details-timeline'], $html);
+
+        $inbox = $this->inboxHtml();
+        $this->assertSeeInOrder(['details-ticket', 'contact-actions'], $inbox);
+        $this->assertStringNotContainsString('order-1', $inbox);
+        $this->assertStringNotContainsString('order-last', $inbox);
     }
 
     /** @param  list<string>  $testids */
