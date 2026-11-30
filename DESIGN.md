@@ -295,9 +295,9 @@ não é alvo.
 
 - **Moldura:** menu lateral fixo e recolhível (Flux sidebar, fundo `canvas`, borda à direita) e a área principal em `surface`.
   Busca global no menu com atalho Ctrl K.
-- **Caixa de entrada:** grade de colunas fixas que ocupa a altura da janela (`100dvh`). Em `lg`: fila de 340 px e conversa
-  flexível. Em `2xl` (1536 px): fila de 380 px, conversa e painel de detalhes de 280 px (largura ajustável pela variável
-  `--details-w`). Cada coluna rola por conta própria.
+- **Caixa de entrada:** grade de colunas fixas que ocupa a altura da janela (`100dvh`). A fila acompanha a tela, de 320 a 420 px
+  (`clamp(320px,22vw,420px)`) a partir de `lg`, e a conversa é flexível. Em `2xl` (1536 px): conversa e painel de detalhes de
+  320 px (largura ajustável pela variável `--details-w`). O Histórico usa a mesma grade. Cada coluna rola por conta própria.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.

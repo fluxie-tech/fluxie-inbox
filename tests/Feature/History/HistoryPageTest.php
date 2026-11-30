@@ -68,6 +68,16 @@ class HistoryPageTest extends TestCase
         $this->assertStringContainsString('var(--details-w', $this->page()->set('ticketId', $ticket->id)->html());
     }
 
+    public function test_a_fila_do_historico_acompanha_a_largura_e_o_painel_tem_320px(): void
+    {
+        $ticket = $this->closed('Maria');
+
+        $this->assertStringContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]', $this->page()->html());
+        $html = $this->page()->set('ticketId', $ticket->id)->html();
+        $this->assertStringContainsString('2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]', $html);
+        $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $html);
+    }
+
     public function test_o_texto_da_busca_cabe_na_coluna_da_lista(): void
     {
         $html = $this->page()->html();
