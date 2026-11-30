@@ -29,6 +29,19 @@ class QueueItemTest extends TestCase
         $screen->call('$refresh')->assertDontSeeHtml('data-test="sla-badge"')->assertSeeHtml('data-test="queue-badge"');
     }
 
+    public function test_contadores_do_menu_tem_numeros_tabulares(): void
+    {
+        Ticket::factory()->for(Channel::factory()->connected()->create())->create([
+            'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
+        ]);
+        $this->actingAs(User::factory()->create());
+
+        $html = Livewire::test(QueueItem::class)->html();
+
+        $this->assertMatchesRegularExpression('/data-test="queue-badge"[^>]*tabular-nums|tabular-nums[^>]*data-test="queue-badge"/', $html);
+        $this->assertMatchesRegularExpression('/data-test="sla-badge"[^>]*tabular-nums|tabular-nums[^>]*data-test="sla-badge"/', $html);
+    }
+
     public function test_escuta_o_que_muda_a_fila_e_os_alertas(): void
     {
         $user = User::factory()->create();

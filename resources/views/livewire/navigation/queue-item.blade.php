@@ -15,7 +15,7 @@
         @endphp
         <flux:sidebar.item :href="route($item->route)" :current="$current" aria-label="{{ $name }}" wire:navigate
             :badge="$counts['waiting'] ?: null" badge-color="yellow"
-            badge:data-test="queue-badge">
+            badge:data-test="queue-badge" badge:class="tabular-nums">
             {{-- Fechada, o Flux esconde badge e selo: o estado da Fila vai num ponto sobre o ícone (vermelho só com SLA estourado). --}}
             <x-slot:icon>
                 <flux:icon :icon="$item->icon" class="size-4" />
@@ -25,7 +25,7 @@
             </x-slot:icon>
             @if ($counts['breached'] > 0)
                 <x-slot:icon-trailing>
-                    <span data-test="sla-badge" aria-label="{{ $counts['breached'] }} com SLA estourado" class="rounded-full bg-danger px-1.5 text-xs font-semibold text-surface in-data-flux-sidebar-collapsed-desktop:hidden">{{ $counts['breached'] }}</span>
+                    <span data-test="sla-badge" aria-label="{{ $counts['breached'] }} com SLA estourado" class="rounded-full bg-danger px-1.5 text-xs tabular-nums font-semibold text-surface in-data-flux-sidebar-collapsed-desktop:hidden">{{ $counts['breached'] }}</span>
                 </x-slot:icon-trailing>
             @endif
             {{ $item->label }}
