@@ -5,6 +5,13 @@ import { centerScrollLeft } from './scroll-center.js';
 import { shown } from './shown.js';
 
 document.addEventListener('alpine:init', () => {
+    // Interruptor recusado e recriado pelo servidor: devolve o foco a ele (Encerramento).
+    window.Alpine.data('refocusSwitch', () => ({
+        init() {
+            this.$nextTick(() => this.$el.querySelector('[data-flux-switch]')?.focus());
+        },
+    }));
+
     // Menu de Configuração abaixo de lg rola na horizontal: o item atual nasce no meio da vista (e a barra de rolagem
     // acompanha). Roda a cada carga, inclusive após wire:navigate, que monta o menu de novo. No lg nada rola e nada muda.
     window.Alpine.data('currentInView', () => ({
