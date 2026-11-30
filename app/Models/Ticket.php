@@ -98,6 +98,12 @@ class Ticket extends Model
         ];
     }
 
+    /** Em triagem automática: só neste estado o bot conduz a conversa. */
+    public function inBotTriage(): bool
+    {
+        return $this->status === TicketStatus::PENDENTE;
+    }
+
     /**
      * @param  Builder<Ticket>  $query
      */
