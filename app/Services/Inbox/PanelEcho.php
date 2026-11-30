@@ -17,7 +17,7 @@ class PanelEcho
     private const ECHO_WINDOW_SECONDS = 60;
 
     /** A resposta automática tem texto fixo e ninguém a digita no celular: casa pelo prazo da caixa de saída (24 h), para o eco tardio não virar "fora do painel" e parar o relógio de SLA. */
-    private const BOT_ECHO_WINDOW_SECONDS = 86400;
+    private const BOT_ECHO_WINDOW_SECONDS = DrainOutbox::EXPIRES_AFTER_HOURS * 3600;
 
     /**
      * A linha do painel que este eco `fromMe` representa. Anexo casa por tipo e legenda, não pelo tipo do arquivo: o

@@ -23,7 +23,10 @@ class AutoCloseMessages
         return $channel !== null && $channel->active && $channel->status === ChannelStatus::WORKING;
     }
 
-    /** Cria a mensagem do passo dado (dentro da transação da decisão) e põe o envio na fila depois do commit; falso se o passo não manda nada (despedida desligada ou canal parado). */
+    /**
+     * Cria a mensagem do passo dado (dentro da transação da decisão) e põe o envio na fila depois do commit; falso se o passo
+     * não manda nada (despedida desligada ou canal parado).
+     */
     public function send(AutoCloseStep $step, Ticket $ticket, AutoCloseSnapshot $config): bool
     {
         $template = match (true) {

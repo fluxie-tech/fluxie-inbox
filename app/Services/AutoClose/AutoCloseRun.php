@@ -10,7 +10,8 @@ use Throwable;
 
 /**
  * Uma rodada do encerramento automático: avisa e encerra os chamados parados, até o limite de avisos e de despedidas por rodada.
- * O relógio (`AutoCloseClock`) decide; `AutoCloseDecision` grava a marca do aviso ou encerra; aqui estão o travamento e o envio.
+ * O relógio (`AutoCloseClock`) decide; `AutoCloseDecision` grava a marca do aviso ou encerra;
+ * aqui estão o travamento e a contagem.
  */
 class AutoCloseRun
 {
