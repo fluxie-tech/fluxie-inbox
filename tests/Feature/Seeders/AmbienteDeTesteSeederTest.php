@@ -247,10 +247,26 @@ class AmbienteDeTesteSeederTest extends TestCase
 
         $ticket = Ticket::query()->whereHas('contact', fn ($q) => $q->where('name', 'Maria Souza'))->firstOrFail();
         $fuso = config('app.display_timezone');
-        $dias = $ticket->messages()->get()->map(fn (Message $m) => $m->sent_at->setTimezone($fuso)->toDateString())->unique();
-        $this->assertCount(2, $dias);
-        $this->assertTrue($ticket->messages()->where('origin', MessageOrigin::BOT)->exists());
-        $this->assertTrue(TicketNote::query()->where('ticket_id', $ticket->id)->exists());
-        $this->assertSame(2, $ticket->messages()->whereNotNull('author_user_id')->distinct()->count('author_user_id'));
+        $mensagens = $ticket->messages()->orderBy('sent_at')->get();
+        $tipo = fn (Message $m): string => match (true) {
+            $m->origin === MessageOrigin::BOT => 'bot',
+            $m->direction === MessageDirection::IN => 'cliente',
+            default => 'equipe',
+        };
+        $dia = fn (Message $m): string => $m->sent_at->setTimezone($fuso)->toDateString();
+
+        $ontem = $mensagens->filter(fn (Message $m) => $dia($m) === now($fuso)->subDay()->toDateString());
+        $hoje = $mensagens->filter(fn (Message $m) => $dia($m) === now($fuso)->toDateString());
+        $this->assertCount(7, $ontem->merge($hoje));
+        $this->assertSame(['cliente', 'cliente', 'equipe'], $ontem->map($tipo)->values()->all());
+        $this->assertSame(['cliente', 'equipe', 'equipe', 'bot'], $hoje->map($tipo)->values()->all());
+
+        $equipeHoje = $hoje->filter(fn (Message $m) => $tipo($m) === 'equipe')->values();
+        $this->assertNotSame($equipeHoje[0]->author_user_id, $equipeHoje[1]->author_user_id);
+        $this->assertNotNull($equipeHoje[0]->author_user_id);
+        $this->assertNotNull($equipeHoje[1]->author_user_id);
+
+        $nota = TicketNote::query()->where('ticket_id', $ticket->id)->firstOrFail();
+        $this->assertTrue($nota->created_at->gt($equipeHoje[0]->sent_at) && $nota->created_at->lt($equipeHoje[1]->sent_at));
     }
 }
