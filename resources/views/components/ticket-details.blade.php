@@ -52,17 +52,17 @@
 
         @if ($events !== null && $timeline !== null)
             <x-disclosure title="Linha do tempo" :open="false" testid="details-timeline">
-            <ol class="space-y-2 text-xs">
-                @forelse ($events as $event)
-                    <li wire:key="event-{{ $event->id }}">
-                        <span class="tabular-nums text-xs text-ink-3">{{ $event->created_at->timezone($tz)->format('d/m H:i') }}</span>
-                        <span class="text-ink">{{ $timeline->sentence($event) }}</span>
-                    </li>
-                @empty
-                    <li class="text-ink-3">Nada registrado.</li>
-                @endforelse
-            </ol>
-            </x-disclosure>
+                <ol class="space-y-2 text-xs">
+                    @forelse ($events as $event)
+                        <li wire:key="event-{{ $event->id }}">
+                            <span class="tabular-nums text-xs text-ink-3">{{ $event->created_at->timezone($tz)->format('d/m H:i') }}</span>
+                            <span class="text-ink">{{ $timeline->sentence($event) }}</span>
+                        </li>
+                    @empty
+                        <li class="text-ink-3">Nada registrado.</li>
+                    @endforelse
+                </ol>
+                </x-disclosure>
         @endif
     </livewire:contacts.contact-card>
 </aside>

@@ -13,6 +13,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -118,6 +119,21 @@ class TicketDetailsBlocksTest extends TestCase
         $this->assertSeeInOrder(['details-ticket', 'contact-actions'], $inbox);
         $this->assertStringNotContainsString('order-1', $inbox);
         $this->assertStringNotContainsString('order-last', $inbox);
+    }
+
+    /** Em edição o cartão não é `contents`: o slot (Ticket e Linha do tempo) segue desenhado, depois do formulário. */
+    public function test_slot_do_cartao_aparece_abaixo_do_formulario_em_edicao(): void
+    {
+        $this->actingAs($this->admin());
+        $contact = Contact::factory()->create();
+
+        $html = Blade::render(
+            '<livewire:contacts.contact-card :contact-id="$id" :compact="true" :editing="true"><div data-testid="details-ticket"></div></livewire:contacts.contact-card>',
+            ['id' => $contact->id],
+        );
+
+        $this->assertStringContainsString('Salvar contato', $html);
+        $this->assertGreaterThan(strpos($html, 'Salvar contato'), strpos($html, 'data-testid="details-ticket"'));
     }
 
     /** @param  list<string>  $testids */
