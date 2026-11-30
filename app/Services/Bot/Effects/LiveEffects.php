@@ -2,6 +2,7 @@
 
 namespace App\Services\Bot\Effects;
 
+use App\Enums\TicketStatus;
 use App\Models\BotSession;
 use App\Models\Sector;
 use App\Models\Tag;
@@ -98,6 +99,14 @@ final class LiveEffects implements BotEffects
             }
 
             $this->ticket->refresh();
+
+            // O ticket saiu da triagem por outro caminho (transferido ou reatribuído no painel): o bot larga a conversa.
+            if ($this->ticket->status !== TicketStatus::PENDENTE) {
+                $locked->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null]);
+
+                return;
+            }
+
             $work();
         });
 
