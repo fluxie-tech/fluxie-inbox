@@ -1,6 +1,6 @@
 <x-settings-page route="configuracoes.canais" title="Canais" subtitle="Conexão do WhatsApp" width="wide">
-    <div class="mt-6 space-y-5">
-        <div class="flex gap-3 rounded-xl border border-warn-line bg-warn-soft px-4 py-3 text-warn" role="note">
+    <div data-testid="split-grid" class="mt-6 grid gap-5 2xl:grid-cols-2 2xl:items-start">
+        <div class="2xl:col-span-2 flex gap-3 rounded-xl border border-warn-line bg-warn-soft px-4 py-3 text-warn" role="note">
             <flux:icon.exclamation-triangle class="mt-0.5 size-4 shrink-0" />
             <div class="text-xs leading-relaxed">
                 <p class="text-sm font-semibold">Sem failover entre números</p>
@@ -8,7 +8,7 @@
             </div>
         </div>
 
-        <div class="grid items-start gap-5 xl:grid-cols-2">
+        <div class="2xl:col-span-2 grid items-start gap-5 xl:grid-cols-2">
             @foreach ($channels as $channel)
                 <livewire:settings.channel-card :channel="$channel" :key="'channel-'.$channel->id" />
             @endforeach
@@ -60,14 +60,14 @@
             </form>
         </x-panel>
 
-        <x-panel title="Webhook de entrada">
+        <x-panel class="2xl:col-span-2" title="Webhook de entrada">
             <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <p class="min-w-0 break-all font-mono text-xs text-ink-2">{{ $webhookUrl }}</p>
                 <x-status-badge :tone="$receiving ? 'ok' : 'neutral'">{{ $receiving ? 'recebendo' : 'sem eventos recentes' }}</x-status-badge>
             </div>
         </x-panel>
 
-        <x-panel title="Últimos eventos">
+        <x-panel class="2xl:col-span-2" title="Últimos eventos">
             @if ($lastEvents === [])
                 <p class="px-4 py-3 text-xs text-ink-3">Nenhum evento recebido ainda.</p>
             @else

@@ -306,6 +306,11 @@ não é alvo.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.
+  A partir de `2xl`, as páginas com vários painéis independentes (Sistema, Horário e SLA, Meus alertas, Segurança, Backup, Canais e
+  Relatórios) põem os painéis numa grade de duas colunas (`grid gap-5 2xl:grid-cols-2 2xl:items-start`; nos Relatórios, Volume por
+  setor e Desempenho por atendente) e as de formulário alargam a seção para `max-w-7xl` (`x-settings-page width="split"`). Painel de
+  tabela, lista longa ou formulário de campos lado a lado ocupa as duas colunas (`2xl:col-span-2`). Abaixo de `2xl` nada muda de
+  lugar: toda classe da grade leva o prefixo `2xl:`. Páginas de um painel só continuam numa coluna.
 - **Editor de Automação:** tela cheia, canvas com grade de pontos de 24 px, minimapa só a partir de 1100 px.
 - **Ritmo:** escala de 4 px. Os passos reais: 4, 8, 12, 16, 24, 32 px. Cabeçalho de painel com 16 × 14 px; card de resumo com
   16 px; estado vazio com 32 px (24 × 16 px na versão compacta).

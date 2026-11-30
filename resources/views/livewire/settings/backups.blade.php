@@ -1,5 +1,5 @@
 <x-settings-page route="configuracoes.backups" title="Backup do banco" subtitle="Cópia diária do banco (conversas, tickets, contatos e configuração), guardada no RustFS. Os anexos têm cópia à parte." width="wide">
-<div class="mt-6 space-y-5" @if ($manual['status'] === 'running') wire:poll.3s @endif>
+<div data-testid="split-grid" class="mt-6 grid gap-5 2xl:grid-cols-2 2xl:items-start" @if ($manual['status'] === 'running') wire:poll.3s @endif>
     <x-panel title="Situação">
         <dl class="text-sm">
             <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
@@ -28,14 +28,14 @@
     </x-panel>
 
     @if ($lastError !== null)
-        <div role="alert" class="rounded-xl border border-line bg-surface p-4">
+        <div role="alert" class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="danger">Última tentativa falhou</x-status-badge>
             <p class="mt-2 text-sm break-words text-ink-2">{{ $lastError }}</p>
         </div>
     @endif
 
     @if ($restoring)
-        <div role="status" class="rounded-xl border border-line bg-surface p-4">
+        <div role="status" class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="warn">Restauração em andamento</x-status-badge>
             <p class="mt-2 text-sm text-ink-2"><a href="{{ route('restauracao') }}" class="font-medium text-accent-content underline">Acompanhar o andamento</a></p>
         </div>
@@ -55,21 +55,21 @@
     </x-panel>
 
     @if ($unreadable)
-        <div role="alert" class="rounded-xl border border-line bg-surface p-4">
+        <div role="alert" class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="warn">Bucket ilegível</x-status-badge>
             <p class="mt-2 text-sm text-ink-2">Não foi possível ler o bucket de backups. Confira `BACKUP_BUCKET` e as chaves do RustFS; o motivo está no log do app.</p>
         </div>
     @endif
 
     @if ($problem !== null)
-        <div role="alert" data-restore-problem class="rounded-xl border border-line bg-surface p-4">
+        <div role="alert" data-restore-problem class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="danger">Não foi possível seguir</x-status-badge>
             <p class="mt-2 text-sm break-words text-ink-2">{{ $problem }}</p>
         </div>
     @endif
 
     @if ($source !== null || $target !== null)
-        <x-panel :title="$target !== null ? 'Voltar para o banco guardado' : 'Conferência antes de restaurar'" title-id="restore-check" role="region" aria-labelledby="restore-check">
+        <x-panel class="2xl:col-span-2" :title="$target !== null ? 'Voltar para o banco guardado' : 'Conferência antes de restaurar'" title-id="restore-check" role="region" aria-labelledby="restore-check">
             <div class="p-4">
                 <dl class="divide-y divide-line text-sm">
                     <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">{{ $target !== null ? 'Banco' : 'Arquivo' }}</dt><dd class="font-mono break-all text-ink">{{ $info['name'] ?? '' }}</dd></div>
@@ -111,7 +111,7 @@
     @endif
 
     @if (count($files) > 0 || ! $unreadable)
-        <x-panel title="Backups guardados">
+        <x-panel class="2xl:col-span-2" title="Backups guardados">
             @forelse ($files as $file)
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0">
                     <div class="min-w-0">

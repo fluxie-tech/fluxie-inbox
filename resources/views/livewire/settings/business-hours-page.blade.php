@@ -1,11 +1,11 @@
-<x-settings-page route="configuracoes.horario" title="Horário e SLA" subtitle="Faixas por dia, feriados, resposta fora do horário e prazo de primeira resposta">
+<x-settings-page route="configuracoes.horario" width="split" title="Horário e SLA" subtitle="Faixas por dia, feriados, resposta fora do horário e prazo de primeira resposta">
     @php
         // Em `@php` o `{{` fica literal; num atributo de componente o Blade o tomaria por eco.
         $afterHoursSubtitle = 'Enviada uma vez por ticket, só quando o cliente escreve primeiro e ninguém da equipe respondeu. Variáveis: {{horario}} e {{proximo_horario}}.';
     @endphp
 
-    <div class="mt-6 space-y-5">
-        <x-panel title="Faixas de atendimento" subtitle="Várias faixas no mesmo dia permitem pausa de almoço. Dia sem faixa fica fechado. Sem nenhuma faixa, o atendimento conta como sempre aberto.">
+    <div data-testid="split-grid" class="mt-6 grid gap-5 2xl:grid-cols-2 2xl:items-start">
+        <x-panel class="2xl:col-span-2" title="Faixas de atendimento" subtitle="Várias faixas no mesmo dia permitem pausa de almoço. Dia sem faixa fica fechado. Sem nenhuma faixa, o atendimento conta como sempre aberto.">
             <form wire:submit="saveHours">
                 @foreach (\App\Livewire\Settings\BusinessHoursPage::WEEKDAYS as $weekday => $label)
                     <div class="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-t-0" wire:key="day-{{ $weekday }}">
@@ -41,7 +41,9 @@
             </form>
         </x-panel>
 
-        <livewire:settings.holidays />
+        <div class="2xl:col-span-2">
+            <livewire:settings.holidays />
+        </div>
 
         <x-panel title="Prazo de primeira resposta (SLA)" subtitle="Minutos de funcionamento até a primeira resposta humana. Aparece nos relatórios e nos alertas de espera.">
             <form wire:submit="saveSla">

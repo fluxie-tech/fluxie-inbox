@@ -61,55 +61,57 @@
         @endif
     </div>
 
-    <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
-        <div class="border-b border-line px-4 py-3.5">
-            <h2 class="text-base font-semibold text-ink">Volume por setor</h2>
+    <div data-testid="split-grid" class="grid gap-6 2xl:grid-cols-2 2xl:items-start">
+        <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
+            <div class="border-b border-line px-4 py-3.5">
+                <h2 class="text-base font-semibold text-ink">Volume por setor</h2>
+            </div>
+            <div class="p-4">
+                @if ($data['by_sector'] === [])
+                    <x-empty-state icon="chart-bar" title="Nenhum ticket no período." />
+                @else
+                    <x-bar-chart caption="Volume por setor" :rows="collect($data['by_sector'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
+                @endif
+            </div>
         </div>
-        <div class="p-4">
-            @if ($data['by_sector'] === [])
-                <x-empty-state icon="chart-bar" title="Nenhum ticket no período." />
-            @else
-                <x-bar-chart caption="Volume por setor" :rows="collect($data['by_sector'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
-            @endif
-        </div>
-    </div>
 
-    <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
-        <div class="border-b border-line px-4 py-3.5">
-            <h2 class="text-base font-semibold text-ink">Desempenho por atendente</h2>
-            <p class="text-xs text-ink-3">Assumidos, primeira resposta e encerrados no período.</p>
-        </div>
-        <div class="overflow-x-auto">
-            <flux:table class="w-full min-w-[40rem]">
-                <caption class="sr-only">Desempenho por atendente</caption>
-                <flux:table.columns class="bg-canvas">
-                    <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Atendente</span></flux:table.column>
-                    <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Assumidos</span></flux:table.column>
-                    <flux:table.column align="end" class="w-44 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">1ª resposta (mediana)</span></flux:table.column>
-                    <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrados</span></flux:table.column>
-                </flux:table.columns>
-                <flux:table.rows>
-                    @forelse ($data['by_agent'] as $row)
-                        <flux:table.row>
-                            <flux:table.cell class="px-4! py-[11px] border-line!">
-                                <span class="flex min-w-0 items-center gap-2">
-                                    <x-avatar :name="$row['name']" size="xs" decorative />
-                                    <span class="truncate text-sm text-ink" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
-                                </span>
-                            </flux:table.cell>
-                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['assigned'] }}</span></flux:table.cell>
-                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ \App\Livewire\Reports\Index::duration($row['median_seconds']) }}</span></flux:table.cell>
-                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['closed'] }}</span></flux:table.cell>
-                        </flux:table.row>
-                    @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="4" class="whitespace-normal border-line!">
-                                <x-empty-state icon="chart-bar" title="Nenhum atendimento no período." />
-                            </flux:table.cell>
-                        </flux:table.row>
-                    @endforelse
-                </flux:table.rows>
-            </flux:table>
+        <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
+            <div class="border-b border-line px-4 py-3.5">
+                <h2 class="text-base font-semibold text-ink">Desempenho por atendente</h2>
+                <p class="text-xs text-ink-3">Assumidos, primeira resposta e encerrados no período.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <flux:table class="w-full min-w-[40rem]">
+                    <caption class="sr-only">Desempenho por atendente</caption>
+                    <flux:table.columns class="bg-canvas">
+                        <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Atendente</span></flux:table.column>
+                        <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Assumidos</span></flux:table.column>
+                        <flux:table.column align="end" class="w-44 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">1ª resposta (mediana)</span></flux:table.column>
+                        <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrados</span></flux:table.column>
+                    </flux:table.columns>
+                    <flux:table.rows>
+                        @forelse ($data['by_agent'] as $row)
+                            <flux:table.row>
+                                <flux:table.cell class="px-4! py-[11px] border-line!">
+                                    <span class="flex min-w-0 items-center gap-2">
+                                        <x-avatar :name="$row['name']" size="xs" decorative />
+                                        <span class="truncate text-sm text-ink" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
+                                    </span>
+                                </flux:table.cell>
+                                <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['assigned'] }}</span></flux:table.cell>
+                                <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ \App\Livewire\Reports\Index::duration($row['median_seconds']) }}</span></flux:table.cell>
+                                <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['closed'] }}</span></flux:table.cell>
+                            </flux:table.row>
+                        @empty
+                            <flux:table.row>
+                                <flux:table.cell colspan="4" class="whitespace-normal border-line!">
+                                    <x-empty-state icon="chart-bar" title="Nenhum atendimento no período." />
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @endforelse
+                    </flux:table.rows>
+                </flux:table>
+            </div>
         </div>
     </div>
 </section>
