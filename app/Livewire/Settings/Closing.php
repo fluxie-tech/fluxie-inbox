@@ -19,6 +19,9 @@ class Closing extends Component
     /** Sobe a cada recusa: troca a chave dos interruptores para o navegador redesenhá-los com o estado do servidor. */
     public int $refusals = 0;
 
+    /** Chave do erro da última recusa: o interruptor recriado dessa linha pega o foco de volta. */
+    public string $refocus = '';
+
     public function mount(): void
     {
         $this->authorize('admin');
@@ -35,12 +38,13 @@ class Closing extends Component
         });
     }
 
-    public function rename(int $id, string $name, SaveCloseReason $save): void
+    /** Verdadeiro só se gravou: o campo da tela fecha com isso. */
+    public function rename(int $id, string $name, SaveCloseReason $save): bool
     {
         $this->authorize('admin');
         $this->resetErrorBag();
 
-        $this->attempt('rename.'.$id, fn () => $save->rename(CloseReason::query()->findOrFail($id), $name));
+        return $this->attempt('rename.'.$id, fn () => $save->rename(CloseReason::query()->findOrFail($id), $name));
     }
 
     public function toggleSummary(int $id, bool $required): void
@@ -93,13 +97,18 @@ class Closing extends Component
         });
     }
 
-    private function attempt(string $errorKey, callable $action): void
+    private function attempt(string $errorKey, callable $action): bool
     {
         try {
             $action();
+
+            return true;
         } catch (CloseReasonRejected $e) {
             $this->addError($errorKey, $e->getMessage());
             $this->refusals++;
+            $this->refocus = $errorKey;
+
+            return false;
         }
     }
 

@@ -30,7 +30,7 @@ class InboxComposerModeTest extends TestCase
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
             ->assertSeeHtml('x-data="composerMode($wire, '.$ticket->id.', '.$me->id.')"')
-            ->assertSeeHtml('wire:key="footer-'.$ticket->id.'"')
+            ->assertSeeHtml('wire:key="footer-'.$ticket->id.'-reply"')
             ->assertSeeHtml('data-testid="mode-reply"')
             ->assertSeeHtml('data-testid="mode-note"')
             ->assertSee('Nota privada')

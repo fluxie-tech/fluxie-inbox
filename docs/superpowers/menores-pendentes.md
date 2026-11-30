@@ -52,18 +52,13 @@ Nenhum pendente. Os três foram fechados na leva 4 (`fix/menores-leva-4`, 22/11)
 
 Branch `feat/encerramento-atendimento`.
 
-- `resources/js/settings-ui.js` (`sectorRow.save`): o campo de renomear fecha mesmo quando o servidor recusa o nome, e o erro aparece sob o nome antigo. É código compartilhado com Setores; decidir junto.
-- `resources/views/livewire/settings/closing.blade.php:35-39`: depois de uma recusa (desativar o último motivo ativo), os interruptores são recriados (`wire:key` com `$refusals`) e o foco do teclado cai no `body`. Devolver o foco ao interruptor depois do morph.
-- `resources/views/livewire/settings/sectors.blade.php:9-11`: provável erro duplicado no "Novo setor" (`@error('newName')` manual ao lado do `flux:input`, que já mostra o erro), o mesmo defeito corrigido na tela Encerramento. Conferir no navegador.
+Nenhum pendente.
 
 ## Menores adiados do encerramento, parte 3 (26/11/2026)
 
 Branch `feat/encerramento-automatico`.
 
-- Adoção do eco `fromMe` (`app/Services/Inbox/`) e `app/Services/AutoClose/AutoCloseMessages.php`: o eco de um aviso ou de uma despedida que chega fora da janela de 600 s não é adotado pela linha que criamos. Vira mensagem `fora_do_painel`, que conta como nossa e faz o aviso se repetir a cada X. No caso da despedida, com o chamado já encerrado, o eco abre um chamado novo só com a nossa despedida. Raro (o eco costuma chegar em segundos).
-- `app/Services/AutoClose/AutoCloseRun.php:51-59` e `AutoCloseMessages.php:39`: se o envio falhar depois do commit da decisão, fica estado parcial. No aviso, a marca fica gravada sem a mensagem e o chamado encerra em Y sem o cliente ter sido avisado. Na despedida, o chamado fica encerrado sem ela. O erro vai para o log. Saída: gravar a mensagem dentro da mesma transação da marca.
-- `app/Services/Inbox/SendFailure.php:65`: o motivo da mensagem automática cancelada diz "o aviso", mas o corte vale para qualquer `auto_reply`, inclusive a resposta fora do horário. Trocar por "a mensagem automática".
-- `app/Services/Inbox/SendTicketMessage.php:137`: um aviso parado na caixa de saída de um chamado que foi encerrado e depois reaberto não é cortado, porque o status voltou a ser aberto, e sai atrasado. É raro (canal parado e reabertura ao mesmo tempo).
+Nenhum pendente. O chamado encerrado e depois reaberto saiu sem código: um chamado encerrado não volta a aberto no código atual, então o caminho que atrasava o aviso não existe.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 

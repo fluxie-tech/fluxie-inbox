@@ -106,10 +106,10 @@ class ClosingPageTest extends TestCase
         $id = $this->reason('Sem resposta')->id;
         $page = Livewire::actingAs($this->admin())->test(Closing::class);
 
-        $page->call('rename', $id, 'Sumiu')->assertHasNoErrors();
+        $page->call('rename', $id, 'Sumiu')->assertReturned(fn ($v) => $v === true)->assertHasNoErrors();
         $this->assertSame('Sumiu', CloseReason::query()->findOrFail($id)->name);
 
-        $page->call('rename', $id, 'RESOLVIDO')->assertHasErrors(['rename.'.$id => 'Já existe um motivo com esse nome.']);
+        $page->call('rename', $id, 'RESOLVIDO')->assertReturned(fn ($v) => $v === false)->assertHasErrors(['rename.'.$id => 'Já existe um motivo com esse nome.']);
         $page->call('rename', $id, 'sumiu')->assertHasNoErrors();
     }
 
@@ -214,6 +214,18 @@ class ClosingPageTest extends TestCase
         $this->assertTrue($key());
         $page->call('setActive', $last->id, false)->assertHasErrors('active.'.$last->id);
         $this->assertFalse($key());
+    }
+
+    public function test_interruptor_recusado_recebe_o_foco_de_volta(): void
+    {
+        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page->call('setActive', $this->reason('Resolvido')->id, false)->call('setActive', $this->reason('Sem resposta')->id, false);
+        $last = $this->reason('Cliente pediu');
+
+        $this->assertSame(0, substr_count($page->html(), 'data-refocus'));
+        $page->call('setActive', $last->id, false);
+        $this->assertSame(1, substr_count($page->html(), 'data-refocus'));
+        $this->assertMatchesRegularExpression('/wire:key="active-'.$last->id.'-1"[^>]*data-refocus/', $page->html());
     }
 
     public function test_setas_do_primeiro_e_do_ultimo_ficam_desativadas(): void

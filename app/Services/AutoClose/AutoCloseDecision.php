@@ -19,9 +19,10 @@ class AutoCloseDecision
     ) {}
 
     /**
-     * O envio fica para depois da transação. Devolve o passo dado e o ticket, ou nulo se nada foi feito.
+     * A mensagem nasce dentro da transação, junto da marca ou do encerramento: se ela falhar, tudo se desfaz. O job de envio sai
+     * só depois do commit. Devolve o passo dado, o ticket e se uma mensagem foi criada, ou nulo se nada foi feito.
      *
-     * @return array{AutoCloseStep, Ticket}|null
+     * @return array{AutoCloseStep, Ticket, bool}|null
      */
     public function __invoke(int $id, AutoCloseClock $clock, AutoCloseSnapshot $config, CarbonImmutable $now, bool $canWarn, bool $canFarewell): ?array
     {
@@ -36,14 +37,14 @@ class AutoCloseDecision
             $step = $clock->step($ticket, $now, $canMessage);
 
             if ($step === AutoCloseStep::WARN && $canWarn && $this->mark($ticket, $now)) {
-                return [$step, $ticket];
+                return [$step, $ticket, $this->messages->send($step, $ticket, $config)];
             }
 
             // Com despedida ligada e o limite dela esgotado o chamado espera a próxima rodada, para não sair sem despedida.
             $waitsForFarewell = $canMessage && $config->farewellEnabled && ! $canFarewell;
 
             if ($step === AutoCloseStep::CLOSE && ! $waitsForFarewell && ($this->close)($ticket, null, ClosedReason::INATIVIDADE)) {
-                return [$step, $ticket];
+                return [$step, $ticket, $this->messages->send($step, $ticket, $config)];
             }
 
             return null;

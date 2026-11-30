@@ -81,11 +81,16 @@ class SectorsCrudTest extends TestCase
         $a = Sector::factory()->create(['name' => 'Alfa']);
         Sector::factory()->create(['name' => 'Beta']);
 
-        $this->page()->call('rename', $a->id, 'Beta')->assertHasErrors('rename.'.$a->id);
+        $this->page()->call('rename', $a->id, 'Beta')->assertReturned(fn ($v) => $v === false)->assertHasErrors('rename.'.$a->id);
         $this->page()->call('rename', $a->id, '')->assertHasErrors('rename.'.$a->id);
-        $this->page()->call('rename', $a->id, 'Alfa')->assertHasNoErrors();
+        $this->page()->call('rename', $a->id, 'Alfa')->assertReturned(fn ($v) => $v === true)->assertHasNoErrors();
 
         $this->assertSame('Alfa', $a->fresh()?->name);
+    }
+
+    public function test_erro_do_novo_setor_aparece_uma_vez_so(): void
+    {
+        $this->assertSame(1, substr_count($this->page()->call('create', '')->html(), 'role="alert"'));
     }
 
     public function test_apagar_sem_uso_funciona_e_solta_os_usuarios(): void

@@ -16,6 +16,7 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\OutgoingMessages;
 use App\Settings\AutoCloseSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
@@ -292,6 +293,42 @@ class CloseInactiveTicketsTest extends TestCase
         $lock = Cache::lock('bot-ticket-'.$broken->id, 5);
         $this->assertTrue($lock->get());
         $lock->release();
+    }
+
+    public function test_falha_ao_criar_o_aviso_desfaz_a_marca_e_o_evento(): void
+    {
+        Exceptions::fake();
+        Queue::fake();
+        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60]);
+        $ticket = $this->ticket();
+        $this->ours($ticket, 61);
+        $this->mock(OutgoingMessages::class)->shouldReceive('create')->andThrow(new RuntimeException('falhou ao criar'));
+
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
+
+        $this->assertNull($ticket->fresh()?->auto_close_warned_at);
+        $this->assertSame(0, $ticket->events()->where('type', 'auto_close_warned')->count());
+        $this->assertSame(0, $this->autoReplies($ticket));
+        Queue::assertNothingPushed();
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'falhou ao criar');
+    }
+
+    public function test_falha_ao_criar_a_despedida_desfaz_o_encerramento(): void
+    {
+        Exceptions::fake();
+        Queue::fake();
+        AutoCloseSettings::save(['farewell_enabled' => true]);
+        $ticket = $this->ticket();
+        $this->ours($ticket, 25 * 60);
+        $this->mock(OutgoingMessages::class)->shouldReceive('create')->andThrow(new RuntimeException('falhou ao criar'));
+
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
+
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
+        $this->assertSame(0, $ticket->events()->where('type', 'closed')->count());
+        $this->assertSame(0, $this->autoReplies($ticket));
+        Queue::assertNothingPushed();
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'falhou ao criar');
     }
 
     public function test_chamado_com_o_travamento_do_bot_ocupado_espera_a_proxima_rodada_e_nao_conta(): void

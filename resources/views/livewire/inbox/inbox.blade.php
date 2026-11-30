@@ -382,7 +382,7 @@
 
             {{-- Modo Responder/Nota privada e rascunhos por modo: ver resources/js/composer-mode.js --}}
             <footer
-                wire:key="footer-{{ $ticket->id }}"
+                wire:key="footer-{{ $ticket->id }}-{{ $canReply ? 'reply' : 'read' }}"
                 @if ($canReply)
                     x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }})"
                     x-on:keydown.alt.p.window.prevent="toggle()"
