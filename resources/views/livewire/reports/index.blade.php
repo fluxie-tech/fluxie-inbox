@@ -23,7 +23,7 @@
     {{-- Células com `px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela encosta nas bordas do painel. --}}
     <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
         <div class="border-b border-line px-4 py-3.5">
-            <h2 class="text-sm font-semibold text-ink">Aguardando resposta além do SLA</h2>
+            <h2 class="text-base font-semibold text-ink">Aguardando resposta além do SLA</h2>
             <p class="text-xs text-ink-3">Clientes esperando resposta humana, perto de estourar ou já estourados (só conta o horário de funcionamento).</p>
         </div>
 
@@ -63,7 +63,7 @@
 
     <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
         <div class="border-b border-line px-4 py-3.5">
-            <h2 class="text-sm font-semibold text-ink">Volume por setor</h2>
+            <h2 class="text-base font-semibold text-ink">Volume por setor</h2>
         </div>
         <div class="p-4">
             @if ($data['by_sector'] === [])
@@ -76,7 +76,7 @@
 
     <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
         <div class="border-b border-line px-4 py-3.5">
-            <h2 class="text-sm font-semibold text-ink">Desempenho por atendente</h2>
+            <h2 class="text-base font-semibold text-ink">Desempenho por atendente</h2>
             <p class="text-xs text-ink-3">Assumidos, primeira resposta e encerrados no período.</p>
         </div>
         <div class="overflow-x-auto">

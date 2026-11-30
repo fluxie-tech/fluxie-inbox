@@ -29,6 +29,15 @@ class ReportsMarkupTest extends TestCase
         $this->assertSame(0, $xpath->query('//dl/div/*[not(self::dt or self::dd)]')->length);
     }
 
+    public function test_titulos_dos_paineis_tem_16px(): void
+    {
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->html();
+
+        foreach (['Aguardando resposta além do SLA', 'Volume por setor', 'Desempenho por atendente'] as $titulo) {
+            $this->assertMatchesRegularExpression('/<h2 class="text-base font-semibold [^"]*">'.$titulo.'<\/h2>/u', $html);
+        }
+    }
+
     private function page(): \DOMXPath
     {
         $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->html();
