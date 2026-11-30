@@ -384,8 +384,8 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
   ficam a 2 px da anterior, com o canto do lado do autor menor. Hora e tiques seguem em cada bolha. Automação e mensagem do
   celular não levam linha de autor.
 
-Bolhas ocupam até 75 % da largura e no máximo 68ch, cerca de 75 caracteres de texto (`max-w-[min(75%,68ch)]`, medida de leitura), 8 × 12 px de
-respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
+Bolhas ocupam até 75 % da largura e no máximo 68ch, cerca de 75 caracteres de texto (`max-w-[min(75%,68ch)]`, medida de
+leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
 
 ### Card da fila (signature)
 Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,

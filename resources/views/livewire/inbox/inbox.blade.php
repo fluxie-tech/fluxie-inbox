@@ -223,7 +223,9 @@
                         <x-status-badge :status="$ticket->status" class="shrink-0" />
                     </div>
                     @php
-                        $line = $ticket->protocol.' · '.$ticket->contact->phoneLabel().' · '.$ticket->channel->name.($showChannel ? ' · '.($ticket->channel->phoneLabel() ?? 'sem número') : '');
+                        $phone = $ticket->contact->phoneLabel();
+                        $channelPart = $ticket->channel->name.($showChannel ? ' · '.($ticket->channel->phoneLabel() ?? 'sem número') : '');
+                        $line = $ticket->protocol.' · '.$phone.' · '.$channelPart;
                     @endphp
                     {{-- SLA no começo da linha de baixo (Pencil). Coluna estreita: o protocolo desce de linha (min-w-24) em vez de sumir; o SLA quebra o texto em vez de estourar a largura. --}}
                     <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -244,9 +246,9 @@
                         {{-- `div`, não `p`: o conteúdo do tooltip do Flux é um bloco, e bloco dentro de `p` faz o navegador fechar o `p` antes dele. --}}
                         <div data-testid="header-line" data-line="{{ $line }}" title="{{ $line }}" class="flex flex-1 items-baseline gap-1 text-xs text-ink-3 tabular-nums">
                             <flux:tooltip content="Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y H:i') }}"><span tabindex="0" class="shrink-0 font-mono whitespace-nowrap">{{ $ticket->protocol }}</span></flux:tooltip>
-                            <span data-testid="header-line-phone" class="shrink-0 whitespace-nowrap">· {{ $ticket->contact->phoneLabel() }}</span>
-                            {{-- Protocolo e telefone nunca cortam; em coluna estreita (abaixo de @xl) o canal sai da linha e fica no `title`, no card da fila e nos detalhes. --}}
-                            <span data-testid="header-line-channel" class="hidden min-w-0 truncate @xl:block">· {{ mb_substr($line, mb_strlen($ticket->protocol.' · '.$ticket->contact->phoneLabel().' · ')) }}</span>
+                            <span data-testid="header-line-phone" class="shrink-0 whitespace-nowrap">· {{ $phone }}</span>
+                            {{-- Protocolo e telefone nunca cortam; em coluna estreita (abaixo de @xl) o canal sai da vista (`sr-only`, o leitor de tela ainda o lê) e fica no `title`, no card da fila e nos detalhes. --}}
+                            <span data-testid="header-line-channel" class="min-w-0 truncate @max-xl:sr-only">· {{ $channelPart }}</span>
                         </div>
                     </div>
                     @if ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)

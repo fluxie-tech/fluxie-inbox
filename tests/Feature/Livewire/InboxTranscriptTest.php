@@ -106,17 +106,36 @@ class InboxTranscriptTest extends TestCase
         Message::factory()->for($ticket)->create(['body' => 'primeira', 'sent_at' => '2026-11-30 15:00:00']);
         Message::factory()->for($ticket)->create(['body' => 'segunda', 'sent_at' => '2026-11-30 15:01:00']);
         Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe', 'sent_at' => '2026-11-30 15:02:00']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::BOT, 'body' => 'da automacao', 'sent_at' => '2026-11-30 15:03:00']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL, 'body' => 'do celular', 'sent_at' => '2026-11-30 15:04:00']);
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
         $this->assertStringNotContainsString('space-y-2', $html);
         $this->assertStringNotContainsString('-mb-1', $html);
         $this->assertStringNotContainsString('mt-0.5!', $html);
-        $this->assertMatchesRegularExpression('/data-testid="day-separator"[^>]*class="[^"]*\bmt-2\b/', $html);
-        $this->assertMatchesRegularExpression('/data-testid="author-line"[^>]*class="[^"]*\bmt-2\b/', $html);
-        // Bolha logo depois da linha de autor: 4 px; a que continua o grupo: 2 px.
-        $this->assertMatchesRegularExpression('/id="message-\d+" class="[^"]*\bmt-1\b[^"]*"/', $html);
-        $this->assertMatchesRegularExpression('/id="message-\d+" class="[^"]*\bmt-0\.5\b[^"]*"/', $html);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $classes = fn (string $query): array => array_map(fn (\DOMElement $n) => preg_split('/\s+/', trim($n->getAttribute('class'))), iterator_to_array($xpath->query($query)));
+        $row = fn (string $texto): string => '//div[starts-with(@id, "message-")][.//*[contains(text(), "'.$texto.'")]]';
+
+        // O primeiro item (o separador de ontem) não tem margem de cima; o segundo separador tem 8 px.
+        $separators = $classes('//*[@data-testid="day-separator"]');
+        $this->assertNotContains('mt-2', $separators[0]);
+        $this->assertContains('mt-2', $separators[1]);
+        // Linha de autor: 8 px, e a bolha logo depois dela, 4 px (a do cliente e a da equipe).
+        foreach ($classes('//*[@data-testid="author-line"]') as $author) {
+            $this->assertContains('mt-2', $author);
+        }
+        $this->assertContains('mt-1', $classes($row('primeira'))[0]);
+        $this->assertContains('mt-1', $classes($row('da equipe'))[0]);
+        // Bolha que continua o grupo: 2 px.
+        $this->assertContains('mt-0.5', $classes($row('segunda'))[0]);
+        // Automação e celular não levam linha de autor: a bolha abre o grupo com 8 px.
+        $this->assertContains('mt-2', $classes($row('da automacao'))[0]);
+        $this->assertContains('mt-2', $classes($row('do celular'))[0]);
     }
 
     public function test_mensagem_do_proprio_usuario_mostra_voce(): void

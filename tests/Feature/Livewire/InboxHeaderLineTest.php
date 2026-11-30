@@ -128,8 +128,9 @@ class InboxHeaderLineTest extends TestCase
         $this->assertSame(1, $xpath->query('//*[@data-testid="header-line"]//*[@data-testid="header-line-phone"]')->length);
         $channel = $xpath->query('//*[@data-testid="header-line"]//*[@data-testid="header-line-channel"]')->item(0);
         $this->assertInstanceOf(\DOMElement::class, $channel);
-        $this->assertMatchesRegularExpression('/(^|\s)hidden(\s|$)/', $channel->getAttribute('class'));
-        $this->assertMatchesRegularExpression('/(^|\s)@xl:block(\s|$)/', $channel->getAttribute('class'));
+        // Sai da vista, mas continua para o leitor de tela (`sr-only`, não `hidden`).
+        $this->assertMatchesRegularExpression('/(^|\s)@max-xl:sr-only(\s|$)/', $channel->getAttribute('class'));
+        $this->assertDoesNotMatchRegularExpression('/(^|\s)hidden(\s|$)/', $channel->getAttribute('class'));
         $this->assertStringContainsString($ticket->channel->name, $channel->textContent);
         $this->assertStringContainsString($ticket->channel->name, $xpath->query('//*[@data-testid="header-line"]')->item(0)->getAttribute('title'));
     }
