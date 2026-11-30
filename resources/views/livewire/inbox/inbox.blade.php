@@ -218,12 +218,12 @@
                 <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative />
 
                 <div class="min-w-0 flex-1 basis-56 xl:basis-0">
-                    <div data-testid="header-title" class="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink xl:flex-nowrap">
+                    <div data-testid="header-title" class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-ink xl:flex-nowrap">
                         <span class="max-w-full min-w-0 truncate">{{ $name }}</span>
                         <x-status-badge :status="$ticket->status" class="shrink-0" />
                     </div>
                     @php
-                        $line = $ticket->protocol.' · '.$ticket->contact->phoneLabel().' · '.$ticket->channel->name.($showChannel ? ' · '.($ticket->channel->phoneLabel() ?? 'sem número') : '').' · '.($ticket->sector?->name ?? 'Fila geral').' · '.($ticket->assignee?->name ?? 'Não atribuído');
+                        $line = $ticket->protocol.' · '.$ticket->contact->phoneLabel().' · '.$ticket->channel->name.($showChannel ? ' · '.($ticket->channel->phoneLabel() ?? 'sem número') : '');
                     @endphp
                     {{-- SLA no começo da linha de baixo (Pencil). Coluna estreita: o protocolo desce de linha (min-w-24) em vez de sumir; o SLA quebra o texto em vez de estourar a largura. --}}
                     <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -239,6 +239,8 @@
                                 @endif
                             </span>
                         @endif
+                        <span data-testid="header-sector" class="shrink-0 rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $ticket->sector?->name ?? 'Fila geral' }}</span>
+                        <span data-testid="header-assignee" class="shrink-0 rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $ticket->assignee?->name ?? 'Não atribuído' }}</span>
                         {{-- `div`, não `p`: o conteúdo do tooltip do Flux é um bloco, e bloco dentro de `p` faz o navegador fechar o `p` antes dele. --}}
                         <div data-testid="header-line" data-line="{{ $line }}" title="{{ $line }}" class="min-w-24 flex-1 font-mono text-xs truncate text-ink-3">
                             <flux:tooltip content="Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y H:i') }}"><span tabindex="0">{{ $ticket->protocol }}</span></flux:tooltip>
