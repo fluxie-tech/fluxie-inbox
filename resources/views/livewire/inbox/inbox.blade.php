@@ -242,9 +242,11 @@
                         <span data-testid="header-sector" title="Setor: {{ $ticket->sector?->name ?? 'Fila geral' }}" class="max-w-full shrink-0 truncate rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2"><span class="sr-only">Setor: </span>{{ $ticket->sector?->name ?? 'Fila geral' }}</span>
                         <span data-testid="header-assignee" title="Responsável: {{ $ticket->assignee?->name ?? 'Não atribuído' }}" class="max-w-full shrink-0 truncate rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2"><span class="sr-only">Responsável: </span>{{ $ticket->assignee?->name ?? 'Não atribuído' }}</span>
                         {{-- `div`, não `p`: o conteúdo do tooltip do Flux é um bloco, e bloco dentro de `p` faz o navegador fechar o `p` antes dele. --}}
-                        <div data-testid="header-line" data-line="{{ $line }}" title="{{ $line }}" class="min-w-24 flex-1 text-xs truncate text-ink-3 tabular-nums">
-                            <flux:tooltip content="Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y H:i') }}"><span tabindex="0" class="font-mono">{{ $ticket->protocol }}</span></flux:tooltip>
-                            <span>{{ mb_substr($line, mb_strlen($ticket->protocol)) }}</span>
+                        <div data-testid="header-line" data-line="{{ $line }}" title="{{ $line }}" class="flex flex-1 items-baseline gap-1 text-xs text-ink-3 tabular-nums">
+                            <flux:tooltip content="Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y H:i') }}"><span tabindex="0" class="shrink-0 font-mono whitespace-nowrap">{{ $ticket->protocol }}</span></flux:tooltip>
+                            <span data-testid="header-line-phone" class="shrink-0 whitespace-nowrap">· {{ $ticket->contact->phoneLabel() }}</span>
+                            {{-- Protocolo e telefone nunca cortam; em coluna estreita (abaixo de @xl) o canal sai da linha e fica no `title`, no card da fila e nos detalhes. --}}
+                            <span data-testid="header-line-channel" class="hidden min-w-0 truncate @xl:block">· {{ mb_substr($line, mb_strlen($ticket->protocol.' · '.$ticket->contact->phoneLabel().' · ')) }}</span>
                         </div>
                     </div>
                     @if ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)

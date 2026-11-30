@@ -165,7 +165,7 @@ class InboxHeaderTest extends TestCase
         $sla = $xpath->query('//*[@data-testid="header-sla"]')->item(0);
 
         $this->assertMatchesRegularExpression('/(^|\s)flex-wrap(\s|$)/', $line->parentNode->getAttribute('class'));
-        $this->assertStringContainsString('min-w-24', $line->getAttribute('class'));
+        $this->assertStringNotContainsString('truncate', $line->getAttribute('class'));
         $this->assertStringContainsString('min-w-0', $sla->getAttribute('class'));
         $this->assertStringNotContainsString('shrink-0', $sla->getAttribute('class'));
     }
@@ -203,7 +203,6 @@ class InboxHeaderTest extends TestCase
         $title = $xpath->query('//*[@data-testid="header-title"]')->item(0);
         $this->assertMatchesRegularExpression('/(^|\s)xl:flex-nowrap/', $title->getAttribute('class'));
         $this->assertStringContainsString('shrink-0', $xpath->query('//*[@data-testid="header-title"]/*[2]')->item(0)->getAttribute('class'));
-        $this->assertStringContainsString('truncate', $line->getAttribute('class'));
         $this->assertStringNotContainsString('break-words', $line->getAttribute('class'));
     }
 

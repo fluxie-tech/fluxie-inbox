@@ -113,15 +113,25 @@ class InboxHeaderLineTest extends TestCase
         $this->assertSame($node->getAttribute('data-line'), $node->getAttribute('title'));
     }
 
-    /** A linha fica sempre numa linha só, cortada com reticências (decisão do dono, B3): em coluna estreita quebrar a desfigurava. */
-    public function test_a_linha_fica_numa_linha_so_com_reticencias(): void
+    /** Protocolo e telefone nunca são cortados (decisão do dono, 30/11); o canal sai da linha em coluna estreita e continua no `title`. */
+    public function test_protocolo_e_telefone_nao_cortam_e_o_canal_sai_em_coluna_estreita(): void
     {
         $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
         $html = Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
 
-        $this->assertMatchesRegularExpression('/data-testid="header-line"[^>]*class="[^"]*\btruncate\b/', $html);
-        $this->assertDoesNotMatchRegularExpression('/data-testid="header-line"[^>]*class="[^"]*\bbreak-words\b/', $html);
+        $this->assertSame(0, $xpath->query('//*[@data-testid="header-line"]/descendant-or-self::*[contains(concat(" ", normalize-space(@class), " "), " truncate ")][not(@data-testid="header-line-channel")]')->length);
+        $this->assertSame(0, $xpath->query('//*[@data-testid="header-line"]/ancestor::*[contains(concat(" ", normalize-space(@class), " "), " truncate ")]')->length);
+        $this->assertSame(1, $xpath->query('//*[@data-testid="header-line"]//*[@data-testid="header-line-phone"]')->length);
+        $channel = $xpath->query('//*[@data-testid="header-line"]//*[@data-testid="header-line-channel"]')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $channel);
+        $this->assertMatchesRegularExpression('/(^|\s)hidden(\s|$)/', $channel->getAttribute('class'));
+        $this->assertMatchesRegularExpression('/(^|\s)@xl:block(\s|$)/', $channel->getAttribute('class'));
+        $this->assertStringContainsString($ticket->channel->name, $channel->textContent);
+        $this->assertStringContainsString($ticket->channel->name, $xpath->query('//*[@data-testid="header-line"]')->item(0)->getAttribute('title'));
     }
 
     public function test_aberto_em_fica_no_tooltip_do_protocolo(): void
