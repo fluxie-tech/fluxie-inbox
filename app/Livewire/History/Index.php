@@ -126,7 +126,7 @@ class Index extends Component
 
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),
-            'showChannel' => Channel::query()->where('active', true)->count() >= 2,
+            'showChannel' => Channel::showsNumberInHeader(),
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),
             // Setor apagado que já teve ticket continua filtrável; o que nunca teve não polui a lista.

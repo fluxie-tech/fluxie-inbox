@@ -80,33 +80,53 @@ class HistoryPageTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $aberto);
     }
 
+    /** O elemento com esse `data-testid` na página renderizada, ou null. */
+    private function node(string $html, string $testid): ?\DOMElement
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $node = (new \DOMXPath($dom))->query("//*[@data-testid=\"{$testid}\"]")->item(0);
+
+        return $node instanceof \DOMElement ? $node : null;
+    }
+
+    private function headerHtml(Ticket $ticket, ?User $user = null): string
+    {
+        return $this->page($user)->set('ticketId', $ticket->id)->html();
+    }
+
     public function test_o_cabecalho_do_historico_tem_nome_base_setor_responsavel_e_a_linha_do_inbox(): void
     {
         $ticket = $this->closed('Maria', ['assigned_user_id' => $this->agent->id]);
+        $html = $this->headerHtml($ticket);
 
-        $html = $this->page()->set('ticketId', $ticket->id)->html();
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
-        $text = fn (string $id) => trim($xpath->query("//*[@data-testid=\"{$id}\"]")->item(0)?->textContent ?? '');
-
-        $this->assertStringContainsString($this->mine->name, $text('header-sector'));
-        $this->assertStringContainsString($this->agent->name, $text('header-assignee'));
-        $this->assertStringContainsString((string) $ticket->protocol, $text('header-line'));
-        $this->assertStringContainsString('text-base', $xpath->query('//*[@data-testid="header-title"]')->item(0)?->getAttribute('class') ?? '');
+        $this->assertStringContainsString($this->mine->name, $this->node($html, 'header-sector')?->textContent ?? '');
+        $this->assertStringContainsString($this->agent->name, $this->node($html, 'header-assignee')?->textContent ?? '');
+        $this->assertStringContainsString((string) $ticket->protocol, $this->node($html, 'header-line')?->textContent ?? '');
+        $this->assertStringContainsString('text-base', $this->node($html, 'header-title')?->getAttribute('class') ?? '');
     }
 
     public function test_o_cabecalho_do_historico_sem_setor_e_sem_responsavel_mostra_fila_geral_e_nao_atribuido(): void
     {
         $ticket = $this->closed('Joana', ['sector_id' => null, 'assigned_user_id' => null]);
+        $html = $this->headerHtml($ticket, User::factory()->create(['role' => UserRole::ADMIN]));
 
-        $html = $this->page(User::factory()->create(['role' => UserRole::ADMIN]))->set('ticketId', $ticket->id)->html();
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
+        $this->assertStringContainsString('Fila geral', $this->node($html, 'header-sector')?->textContent ?? '');
+        $this->assertStringContainsString('Não atribuído', $this->node($html, 'header-assignee')?->textContent ?? '');
+    }
 
-        $this->assertStringContainsString('Fila geral', $xpath->query('//*[@data-testid="header-sector"]')->item(0)?->textContent ?? '');
-        $this->assertStringContainsString('Não atribuído', $xpath->query('//*[@data-testid="header-assignee"]')->item(0)?->textContent ?? '');
+    public function test_a_linha_do_cabecalho_do_historico_mostra_o_canal_com_dois_canais_ativos_e_cede_a_coluna_estreita(): void
+    {
+        $ticket = $this->closed('Maria');
+        $semNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
+        Channel::factory()->create(['active' => true, 'waha_session' => 'segundo']);
+        $comNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
+
+        $this->assertStringNotContainsString('sem número', $semNumero);
+        $this->assertStringContainsString('sem número', $comNumero);
+        $html = $this->headerHtml($ticket);
+        $this->assertStringContainsString('@max-xl:sr-only', $this->node($html, 'header-line-channel')?->getAttribute('class') ?? '');
+        $this->assertStringContainsString('tabular-nums', $this->node($html, 'header-line')?->getAttribute('class') ?? '');
     }
 
     public function test_a_transcricao_do_historico_fica_na_coluna_de_leitura_de_860px(): void
