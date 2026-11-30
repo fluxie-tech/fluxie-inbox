@@ -1,0 +1,716 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T17:58:31+00:00",
+  "title": "Design System: Fluxie Inbox",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Tinta (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Tinta Média",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Tinta Média (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Tinta Clara",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "ink-3-dark": {
+        "role": "neutral",
+        "displayName": "Tinta Clara (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Linha",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Linha (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Bancada",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "canvas-dark": {
+        "role": "neutral",
+        "displayName": "Bancada (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Folha",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Folha (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Recuo",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Recuo (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Grafite de Marca",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "accent-dark": {
+        "role": "primary",
+        "displayName": "Grafite de Marca (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "accent-foreground": {
+        "role": "primary",
+        "displayName": "Texto sobre a Marca",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "accent-foreground-dark": {
+        "role": "primary",
+        "displayName": "Texto sobre a Marca (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Zinco Suave",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "accent-soft-dark": {
+        "role": "primary",
+        "displayName": "Zinco Suave (escuro)",
+        "tonalRamp": [
+          "#09090b",
+          "#18181b",
+          "#27272a",
+          "#3f3f46",
+          "#52525b",
+          "#71717a",
+          "#d4d4d8",
+          "#fafafa"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "warn-dark": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota (escuro)",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "warn-soft": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota (fundo)",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "warn-soft-dark": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota (fundo) (escuro)",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "warn-line": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota (borda)",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "warn-line-dark": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota (borda) (escuro)",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Vermelho de Atraso",
+        "tonalRamp": [
+          "#7f1d1d",
+          "#991b1b",
+          "#b91c1c",
+          "#dc2626",
+          "#f87171",
+          "#fca5a5",
+          "#fee2e2",
+          "#fef2f2"
+        ]
+      },
+      "danger-dark": {
+        "role": "tertiary",
+        "displayName": "Vermelho de Atraso (escuro)",
+        "tonalRamp": [
+          "#7f1d1d",
+          "#991b1b",
+          "#b91c1c",
+          "#dc2626",
+          "#f87171",
+          "#fca5a5",
+          "#fee2e2",
+          "#fef2f2"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Verde de Pronto",
+        "tonalRamp": [
+          "#14532d",
+          "#166534",
+          "#15803d",
+          "#16a34a",
+          "#4ade80",
+          "#86efac",
+          "#dcfce7",
+          "#f0fdf4"
+        ]
+      },
+      "ok-dark": {
+        "role": "tertiary",
+        "displayName": "Verde de Pronto (escuro)",
+        "tonalRamp": [
+          "#14532d",
+          "#166534",
+          "#15803d",
+          "#16a34a",
+          "#4ade80",
+          "#86efac",
+          "#dcfce7",
+          "#f0fdf4"
+        ]
+      },
+      "bot": {
+        "role": "tertiary",
+        "displayName": "Índigo da Automação",
+        "tonalRamp": [
+          "#312e81",
+          "#3730a3",
+          "#4338ca",
+          "#4f46e5",
+          "#818cf8",
+          "#a5b4fc",
+          "#e0e7ff",
+          "#eef2ff"
+        ]
+      },
+      "bot-dark": {
+        "role": "tertiary",
+        "displayName": "Índigo da Automação (escuro)",
+        "tonalRamp": [
+          "#312e81",
+          "#3730a3",
+          "#4338ca",
+          "#4f46e5",
+          "#818cf8",
+          "#a5b4fc",
+          "#e0e7ff",
+          "#eef2ff"
+        ]
+      },
+      "read": {
+        "role": "tertiary",
+        "displayName": "Céu de Lida",
+        "tonalRamp": [
+          "#0c4a6e",
+          "#075985",
+          "#0369a1",
+          "#0284c7",
+          "#38bdf8",
+          "#7dd3fc",
+          "#e0f2fe",
+          "#f0f9ff"
+        ]
+      },
+      "read-dark": {
+        "role": "tertiary",
+        "displayName": "Céu de Lida (escuro)",
+        "tonalRamp": [
+          "#0c4a6e",
+          "#075985",
+          "#0369a1",
+          "#0284c7",
+          "#38bdf8",
+          "#7dd3fc",
+          "#e0f2fe",
+          "#f0f9ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título da página, um por tela."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Título de painel, nome do contato, título de estado vazio."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Mensagens, campos, botões, texto de painel."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Texto dos botões do Flux."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Metadado, hora, selos, chips, abas; o piso de 12 px."
+      },
+      "numeric": {
+        "displayName": "Numeric",
+        "purpose": "Valor de resumo nos relatórios."
+      },
+      "numeric-inline": {
+        "displayName": "Numeric inline",
+        "purpose": "Contadores, não lidas, protocolo, atalho de teclado."
+      }
+    },
+    "shadows": [
+      {
+        "name": "flow-node",
+        "value": "0 1px 3px rgb(0 0 0 / 0.12)",
+        "purpose": "Bloco do editor em repouso no canvas."
+      },
+      {
+        "name": "flow-node-selected",
+        "value": "0 0 0 3px color-mix(in srgb, var(--color-accent) 40%, transparent)",
+        "purpose": "Bloco selecionado."
+      },
+      {
+        "name": "flow-node-invalid",
+        "value": "0 0 0 3px color-mix(in srgb, var(--color-danger) 30%, transparent)",
+        "purpose": "Bloco inválido."
+      },
+      {
+        "name": "flow-node-active",
+        "value": "0 0 0 4px color-mix(in srgb, var(--color-ok) 35%, transparent)",
+        "purpose": "Bloco ativo na simulação."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-base",
+        "value": "200ms",
+        "purpose": "Duração padrão das transições."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Saída rápida, chegada suave."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Toda animação e transição com prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "flow-minimap",
+        "value": "1100px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A ação principal da tela ou seção; no máximo uma por contexto.",
+      "html": "<button class=\"ds-btn-primary\">Assumir</button>",
+      "css": ".ds-btn-primary{height:32px;padding:0 12px;border:0;border-radius:6px;background:var(--color-accent);color:var(--color-accent-foreground);font:500 14px/20px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background 200ms cubic-bezier(0.22,1,0.36,1),color 200ms cubic-bezier(0.22,1,0.36,1),opacity 200ms cubic-bezier(0.22,1,0.36,1)}.ds-btn-primary:hover{opacity:.9}.ds-btn-primary:focus-visible{outline:2px solid var(--color-accent-content);outline-offset:2px}.ds-btn-primary:active{opacity:.8}"
+    },
+    {
+      "name": "Botão discreto",
+      "kind": "button",
+      "refersTo": "button-subtle",
+      "description": "Ação secundária discreta: cancelar, filtros, linhas densas.",
+      "html": "<button class=\"ds-btn-subtle\">Cancelar</button>",
+      "css": ".ds-btn-subtle{height:32px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--color-ink-2);font:500 14px/20px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background 200ms cubic-bezier(0.22,1,0.36,1),color 200ms cubic-bezier(0.22,1,0.36,1),opacity 200ms cubic-bezier(0.22,1,0.36,1)}.ds-btn-subtle:hover{background:var(--color-muted);color:var(--color-ink)}.ds-btn-subtle:focus-visible{outline:2px solid var(--color-accent-content);outline-offset:2px}"
+    },
+    {
+      "name": "Botão de perigo",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Só ação destrutiva ou SLA estourado.",
+      "html": "<button class=\"ds-btn-danger\">Apagar</button>",
+      "css": ".ds-btn-danger{height:32px;padding:0 12px;border:0;border-radius:6px;background:#dc2626;color:#fff;font:500 14px/20px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background 200ms cubic-bezier(0.22,1,0.36,1),color 200ms cubic-bezier(0.22,1,0.36,1),opacity 200ms cubic-bezier(0.22,1,0.36,1)}.ds-btn-danger:hover{background:#b91c1c}.ds-btn-danger:focus-visible{outline:2px solid var(--color-accent-content);outline-offset:2px}"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo do Flux no tamanho padrão (40 px); sm (32 px) só em linhas densas.",
+      "html": "<input class=\"ds-input\" placeholder=\"Buscar na fila\">",
+      "css": ".ds-input{height:40px;width:240px;padding:8px 12px;border:1px solid var(--color-line);border-radius:8px;background:var(--color-surface);color:var(--color-ink);font:400 14px/22px Inter,ui-sans-serif,system-ui,sans-serif;box-shadow:0 1px 2px rgb(0 0 0/.05)}.ds-input::placeholder{color:var(--color-ink-3)}.ds-input:focus{outline:none;box-shadow:0 0 0 2px var(--color-surface),0 0 0 4px var(--color-accent)}"
+    },
+    {
+      "name": "Selos de status",
+      "kind": "chip",
+      "refersTo": "status-badge",
+      "description": "Estado com texto e ponto decorativo; um tom por estado.",
+      "html": "<span class=\"ds-badges\"><span class=\"ds-badge ds-ok\"><i></i>Conectado</span><span class=\"ds-badge ds-warn\"><i></i>Perto de estourar</span><span class=\"ds-badge ds-danger\"><i></i>SLA estourado</span><span class=\"ds-badge ds-bot\"><i></i>Automação</span><span class=\"ds-badge ds-neutral\"><i></i>Encerrado</span></span>",
+      "css": ".ds-badges{display:flex;flex-wrap:wrap;gap:8px}.ds-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:9999px;font:500 12px/16px Inter,ui-sans-serif,system-ui,sans-serif;white-space:nowrap}.ds-badge i{width:6px;height:6px;border-radius:9999px;background:currentColor}.ds-ok{background:color-mix(in srgb,var(--color-ok) 10%,transparent);color:var(--color-ok)}.ds-warn{background:var(--color-warn-soft);color:var(--color-warn)}.ds-danger{background:color-mix(in srgb,var(--color-danger) 10%,transparent);color:var(--color-danger)}.ds-bot{background:color-mix(in srgb,var(--color-bot) 10%,transparent);color:var(--color-bot)}.ds-neutral{background:var(--color-canvas);color:var(--color-ink-2);box-shadow:inset 0 0 0 1px var(--color-line)}"
+    },
+    {
+      "name": "Etiquetas",
+      "kind": "chip",
+      "refersTo": "tag-chip-contact",
+      "description": "Contato: cheia e quadrada. Conversa: redonda e translúcida.",
+      "html": "<span class=\"ds-tags\"><span class=\"ds-tag-contact\">Cliente VIP</span><span class=\"ds-tag-conv\">Orçamento</span></span>",
+      "css": ".ds-tags{display:flex;gap:8px}.ds-tag-contact,.ds-tag-conv{display:inline-flex;align-items:center;padding:2px 8px;font:500 12px/1.25 Inter,ui-sans-serif,system-ui,sans-serif}.ds-tag-contact{border-radius:4px;background:#dbeafe;color:#1e40af}.ds-tag-conv{border-radius:9999px;border:1px solid rgb(13 148 136/.5);background:rgb(13 148 136/.15);color:#115e59}"
+    },
+    {
+      "name": "Painel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Contêiner das configurações e relatórios: borda, sem sombra, faixa de cabeçalho.",
+      "html": "<section class=\"ds-panel\"><header><div><h2>Respostas rápidas</h2><p>Atalhos que o atendente insere na conversa</p></div><button class=\"ds-panel-btn\">Nova resposta</button></header><div class=\"ds-panel-body\">Conteúdo do painel.</div></section>",
+      "css": ".ds-panel{max-width:520px;overflow:hidden;border:1px solid var(--color-line);border-radius:12px;background:var(--color-surface);color:var(--color-ink);font-family:Inter,ui-sans-serif,system-ui,sans-serif}.ds-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--color-line)}.ds-panel h2{margin:0;font-size:14px;font-weight:600;line-height:20px}.ds-panel p{margin:0;font-size:12px;line-height:16px;color:var(--color-ink-3)}.ds-panel-body{padding:16px;font-size:14px;line-height:20px;color:var(--color-ink-2)}.ds-panel-btn{height:32px;padding:0 12px;border:0;border-radius:6px;background:var(--color-accent);color:var(--color-accent-foreground);font:500 14px/20px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background 200ms cubic-bezier(0.22,1,0.36,1),color 200ms cubic-bezier(0.22,1,0.36,1),opacity 200ms cubic-bezier(0.22,1,0.36,1)}.ds-panel-btn:hover{opacity:.9}.ds-panel-btn:focus-visible{outline:2px solid var(--color-accent-content);outline-offset:2px}"
+    },
+    {
+      "name": "Resumo numérico",
+      "kind": "card",
+      "refersTo": "stat",
+      "description": "Número de relatório em JetBrains Mono; vermelho só quando é atraso.",
+      "html": "<dl class=\"ds-stats\"><div class=\"ds-stat\"><dt>Atendimentos hoje</dt><dd>128</dd></div><div class=\"ds-stat\"><dt>SLA estourado</dt><dd class=\"ds-late\">3</dd></div></dl>",
+      "css": ".ds-stats{display:flex;gap:12px;margin:0}.ds-stat{min-width:160px;padding:16px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-surface)}.ds-stat dt{font:400 12px/16px Inter,ui-sans-serif,system-ui,sans-serif;color:var(--color-ink-3)}.ds-stat dd{margin:4px 0 0;font:500 24px/32px 'JetBrains Mono',ui-monospace,monospace;color:var(--color-ink)}.ds-stat dd.ds-late{color:var(--color-danger)}"
+    },
+    {
+      "name": "Conversa",
+      "kind": "custom",
+      "refersTo": "bubble-customer",
+      "description": "Autor pela forma e pelo tom: cliente, Automação, equipe e nota interna.",
+      "html": "<div class=\"ds-chat\"><div class=\"ds-b ds-in\">Bom dia, vocês têm o item em estoque?</div><div class=\"ds-b ds-bot\"><span>Automação · resposta automática</span>Escolha o setor: 1. Vendas 2. Financeiro</div><div class=\"ds-b ds-out\">Temos sim, separo para retirada hoje.</div><div class=\"ds-note\">Nota interna: cliente pediu nota com CNPJ novo.</div></div>",
+      "css": ".ds-chat{display:flex;flex-direction:column;gap:8px;max-width:520px;padding:16px;background:var(--color-surface);font:400 14px/20px Inter,ui-sans-serif,system-ui,sans-serif;color:var(--color-ink)}.ds-b{max-width:75%;padding:8px 12px;border-radius:12px}.ds-in{align-self:flex-start;border:1px solid var(--color-line);background:var(--color-surface)}.ds-out{align-self:flex-end;background:var(--color-accent-soft)}.ds-bot{align-self:flex-end;background:color-mix(in oklab,var(--color-bot) 15%,var(--color-canvas))}.ds-bot span{display:block;margin-bottom:2px;font:400 12px/16px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.025em;text-transform:uppercase;color:var(--color-bot)}.ds-note{padding:8px 12px;border:1px solid var(--color-warn-line);border-radius:12px;background:var(--color-warn-soft)}"
+    },
+    {
+      "name": "Card da fila",
+      "kind": "custom",
+      "refersTo": "unread-badge",
+      "description": "Linha densa da fila: avatar com ponto de SLA, nome, setor, prévia e não lidas.",
+      "html": "<a class=\"ds-qcard\" href=\"#\"><span class=\"ds-av\">MS<i title=\"Perto de estourar\"></i></span><span class=\"ds-qmain\"><span class=\"ds-qname\">Maria Souza</span><span class=\"ds-qsector\">Vendas</span><span class=\"ds-qprev\"><span>Pode mandar o orçamento?</span><b>3</b></span></span></a>",
+      "css": ".ds-qcard{display:flex;gap:12px;width:340px;padding:12px 16px;border-bottom:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);text-decoration:none;font-family:Inter,ui-sans-serif,system-ui,sans-serif;transition:background 200ms cubic-bezier(0.22,1,0.36,1)}.ds-qcard:hover{background:var(--color-muted)}.ds-qcard:focus-visible{outline:2px solid var(--color-accent-content);outline-offset:-2px}.ds-av{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9999px;background:var(--color-muted);color:var(--color-ink-2);font-size:12px;font-weight:600}.ds-av i{position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:9999px;background:var(--color-warn);box-shadow:0 0 0 2px var(--color-surface)}.ds-qmain{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.ds-qname{font-size:14px;font-weight:600;line-height:20px}.ds-qsector{align-self:flex-start;padding:2px 6px;border-radius:4px;background:var(--color-canvas);color:var(--color-ink-2);font-size:12px;line-height:16px}.ds-qprev{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--color-ink-2)}.ds-qprev span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-qprev b{min-width:20px;padding:0 6px;border-radius:9999px;background:var(--color-accent);color:var(--color-accent-foreground);text-align:center;font:600 12px/16px 'JetBrains Mono',ui-monospace,monospace}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Mesa de Turno",
+    "overview": "**Creative North Star: \"A Mesa de Turno\"**\n\nUma bancada de trabalho para o expediente inteiro. O atendente passa oito horas aqui, então a superfície é neutra e densa e não chama atenção para si: tudo é zinco, do grafite ao branco, e a marca é o próprio neutro (grafite no tema claro, branco no escuro). Nada pede atenção até algo precisar dela. Quando precisa, a cor aparece como sinal de estado (verde, âmbar, vermelho, índigo da Automação) e sempre acompanhada de texto.\n\nA densidade é de ferramenta, não de vitrine: texto de corpo em 14 px, metadados em 12 px, botões de 32 px, colunas fixas na caixa de entrada. Dados (contadores, protocolo, hora, data, telefone, valores de relatório, identificadores técnicos) e o rótulo de autor das bolhas usam JetBrains Mono para lerem como dado. A profundidade vem de tom e borda, não de sombra; o que flutua ganha sombra.\n\nOs componentes são discretos e firmes: pouco peso em repouso, resposta clara ao foco e ao clique, uma ação primária por contexto. O sistema é Flux 2 (versão grátis) sobre Tailwind 4; componente próprio só quando o Flux grátis não tem. Há tema claro e escuro, escolhidos pela pessoa (Claro, Escuro, Sistema); todo token tem par nos dois, e os pares de texto têm contraste medido em teste (`tests/Unit/ThemeTokensTest.php`). O movimento é curto e funcional: 200 ms com `cubic-bezier(0.22, 1, 0.36, 1)`, e com `prefers-reduced-motion: reduce` toda animação e transição cai para 0,01 ms.\n\nAnti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de terminal (monoespaçada como estilo, caixa-alta espalhada).",
+    "keyCharacteristics": [
+      "Neutro zinco do começo ao fim; a marca não tem matiz.",
+      "Cor só para estado, sempre com texto.",
+      "Densidade de ferramenta: 14 px de corpo, 12 px de metadado, 32 px de botão.",
+      "Inter para ler, JetBrains Mono para contar.",
+      "Plano por tom e borda; sombra no que flutua.",
+      "Dois temas com contraste medido em teste."
+    ],
+    "rules": [
+      {
+        "name": "The Color Is Signal Rule",
+        "body": "Verde, âmbar, vermelho, índigo e céu marcam estado; nunca enfeitam, nunca viram destaque de marca. Se a cor não muda o que a pessoa vai fazer, não entra.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Means Late Rule",
+        "body": "Vermelho é só SLA estourado, erro e ação destrutiva. O botão `danger` não serve de \"chamar atenção\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber Is Private Rule",
+        "body": "Âmbar é nota interna, aviso e SLA perto de estourar. Nenhuma bolha de mensagem é âmbar.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Only Color Rule",
+        "body": "Todo estado tem texto (ou `sr-only`); o ponto colorido é decorativo.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Counts Rule",
+        "body": "JetBrains Mono é para dado: número, data, hora, protocolo, telefone e identificador técnico (versão, sessão, arquivo, URL do webhook). O único rótulo em mono é o de autor ou estado da bolha, em caixa-alta e 12 px (\"Automação · resposta automática\", nota interna, enviada pelo celular, falha no envio). Nunca para texto corrido, nunca como estilo.",
+        "section": "typography"
+      },
+      {
+        "name": "The Quiet Caps Rule",
+        "body": "Caixa-alta em Inter, 12 px e espaçada fica para títulos de seção técnica (seções do simulador da Automação, título de `x-disclosure`). Não se espalha para títulos de página nem de painel.",
+        "section": "typography"
+      },
+      {
+        "name": "The Twelve Floor Rule",
+        "body": "12 px é o menor texto do sistema. `text-[10px]` e `text-[11px]` foram removidos pela auditoria e não voltam.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "**Do** usar os tokens (`ink`, `line`, `surface`, `accent`...) e nunca a cor zinco crua; cada token tem par no tema escuro.",
+      "**Do** medir em `ThemeTokensTest` todo par novo de texto e fundo (4,5:1 para texto, AA).",
+      "**Do** manter 12 px como menor texto e 24 px como menor alvo de clique.",
+      "**Do** dar texto a todo estado (selo, ponto de SLA com `sr-only`, tique de lida).",
+      "**Do** usar JetBrains Mono para contador, protocolo, hora, data, telefone, valor e rótulo de autor da bolha.",
+      "**Do** usar o Flux grátis antes de criar componente próprio; os próprios (`x-panel`, `x-stat`, `x-status-badge`) imitam o desenho do Flux.",
+      "**Do** manter uma só ação primária por contexto."
+    ],
+    "donts": [
+      "**Don't** virar SaaS colorido de CRM: nada de gradiente, ilustração decorativa, card colorido ou cor de marca forte.",
+      "**Don't** virar terminal: JetBrains Mono e caixa-alta não são estilo; fora de dado, rótulo de bolha e título de seção técnica, não entram.",
+      "**Don't** usar vermelho para destacar algo que não é atraso, erro ou destruição.",
+      "**Don't** usar âmbar fora de nota interna e aviso.",
+      "**Don't** usar cor de estado (verde, âmbar, vermelho, índigo, céu) como enfeite ou para separar seção.",
+      "**Don't** pôr texto abaixo de 12 px (`text-[10px]`, `text-[11px]`)."
+    ]
+  }
+}

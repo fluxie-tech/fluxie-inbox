@@ -1,0 +1,389 @@
+---
+name: Fluxie Inbox
+description: Central de atendimento por WhatsApp para o expediente inteiro; neutra, densa e com cor só para estado.
+colors:
+  ink: "#18181b"
+  ink-2: "#52525b"
+  ink-3: "#71717a"
+  line: "#e4e4e7"
+  canvas: "#fafafa"
+  surface: "#ffffff"
+  muted: "#f4f4f5"
+  accent: "#27272a"
+  accent-foreground: "#ffffff"
+  accent-soft: "#e4e4e7"
+  warn: "#92400e"
+  warn-soft: "#fffbeb"
+  warn-line: "#fcd34d"
+  danger: "#b42318"
+  ok: "#166534"
+  bot: "#4338ca"
+  read: "#0369a1"
+  ink-dark: "#fafafa"
+  ink-2-dark: "#d4d4d8"
+  ink-3-dark: "#a1a1aa"
+  line-dark: "#3f3f46"
+  canvas-dark: "#18181b"
+  surface-dark: "#27272a"
+  muted-dark: "#303036"
+  accent-dark: "#ffffff"
+  accent-foreground-dark: "#27272a"
+  accent-soft-dark: "#3f3f46"
+  warn-dark: "#fbbf24"
+  warn-soft-dark: "#3b2f0d"
+  warn-line-dark: "#78561a"
+  danger-dark: "#f87171"
+  ok-dark: "#4ade80"
+  bot-dark: "#a5b4fc"
+  read-dark: "#7dd3fc"
+typography:
+  headline:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 500
+    lineHeight: "2rem"
+  title:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 600
+    lineHeight: "1.25rem"
+  body:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: "1.25rem"
+  button:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 500
+    lineHeight: "1.25rem"
+  label:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: "1rem"
+  numeric:
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "1.5rem"
+    fontWeight: 500
+    lineHeight: "2rem"
+  numeric-inline:
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 400
+    lineHeight: "1rem"
+rounded:
+  sm: "4px"
+  md: "6px"
+  lg: "8px"
+  xl: "12px"
+  full: "9999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "24px"
+  2xl: "32px"
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-foreground}"
+    typography: "{typography.button}"
+    rounded: "{rounded.md}"
+    height: "32px"
+    padding: "0 12px"
+  button-subtle:
+    textColor: "{colors.ink-2}"
+    typography: "{typography.button}"
+    rounded: "{rounded.md}"
+    height: "32px"
+    padding: "0 12px"
+  button-danger:
+    backgroundColor: "#dc2626"
+    textColor: "#ffffff"
+    typography: "{typography.button}"
+    rounded: "{rounded.md}"
+    height: "32px"
+    padding: "0 12px"
+  input:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.lg}"
+    height: "40px"
+  input-sm:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: "32px"
+  panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.xl}"
+  stat:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.numeric}"
+    rounded: "{rounded.xl}"
+    padding: "16px"
+  status-badge:
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    padding: "2px 8px"
+  tag-chip-contact:
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-chip-conversation:
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    padding: "2px 8px"
+  unread-badge:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-foreground}"
+    typography: "{typography.numeric-inline}"
+    rounded: "{rounded.full}"
+    padding: "0 6px"
+  bubble-customer:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.xl}"
+    padding: "8px 12px"
+  bubble-team:
+    backgroundColor: "{colors.accent-soft}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.xl}"
+    padding: "8px 12px"
+  note:
+    backgroundColor: "{colors.warn-soft}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.xl}"
+    padding: "8px 12px"
+---
+
+# Design System: Fluxie Inbox
+
+## Overview
+
+**Creative North Star: "A Mesa de Turno"**
+
+Uma bancada de trabalho para o expediente inteiro. O atendente passa oito horas aqui, então a superfície é neutra e densa e
+não chama atenção para si: tudo é zinco, do grafite ao branco, e a marca é o próprio neutro (grafite no tema claro, branco no
+escuro). Nada pede atenção até algo precisar dela. Quando precisa, a cor aparece como sinal de estado (verde, âmbar, vermelho,
+índigo da Automação) e sempre acompanhada de texto.
+
+A densidade é de ferramenta, não de vitrine: texto de corpo em 14 px, metadados em 12 px, botões de 32 px, colunas fixas na
+caixa de entrada. Dados (contadores, protocolo, hora, data, telefone, valores de relatório, identificadores técnicos) e o rótulo
+de autor das bolhas usam JetBrains Mono para lerem como dado. A profundidade vem de tom e borda, não de sombra; o que flutua ganha sombra.
+
+Os componentes são discretos e firmes: pouco peso em repouso, resposta clara ao foco e ao clique, uma ação primária por
+contexto. O sistema é Flux 2 (versão grátis) sobre Tailwind 4; componente próprio só quando o Flux grátis não tem. Há tema claro
+e escuro, escolhidos pela pessoa (Claro, Escuro, Sistema); todo token tem par nos dois, e os pares de texto têm contraste medido
+em teste (`tests/Unit/ThemeTokensTest.php`). O movimento é curto e funcional: 200 ms com `cubic-bezier(0.22, 1, 0.36, 1)`, e
+com `prefers-reduced-motion: reduce` toda animação e transição cai para 0,01 ms.
+
+Anti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de
+terminal (monoespaçada como estilo, caixa-alta espalhada).
+
+**Key Characteristics:**
+- Neutro zinco do começo ao fim; a marca não tem matiz.
+- Cor só para estado, sempre com texto.
+- Densidade de ferramenta: 14 px de corpo, 12 px de metadado, 32 px de botão.
+- Inter para ler, JetBrains Mono para contar.
+- Plano por tom e borda; sombra no que flutua.
+- Dois temas com contraste medido em teste.
+
+## Colors
+
+Uma escala zinco completa para estrutura e texto, mais cinco cores de estado que só aparecem quando há algo a dizer.
+
+### Primary
+- **Grafite de Marca** (`accent`; branco no escuro): botão primário, selo de não lidas, borda do bloco selecionado no editor.
+  É a marca, e a marca é neutra. `accent-content` (mesmo valor) é o texto e o anel de foco de marca.
+- **Zinco Suave** (`accent-soft`): fundo da bolha da equipe e do selo `accent`. A mensagem "nossa" é um neutro mais escuro que o
+  fundo, nunca uma cor.
+
+### Tertiary
+Cores de estado:
+- **Âmbar de Nota** (`warn`, `warn-soft`, `warn-line`): SLA perto de estourar, faixa de aviso e nota interna.
+- **Vermelho de Atraso** (`danger`): SLA estourado, erro, ação destrutiva, bloco inválido no editor.
+- **Verde de Pronto** (`ok`): conectado, concluído, bloco ativo na simulação.
+- **Índigo da Automação** (`bot`): tudo que a Automação disse ou fez (bolha com 15 % de índigo sobre `canvas`, rótulo, selo).
+- **Céu de Lida** (`read`): só o tique de "Lida", como no WhatsApp.
+
+### Neutral
+- **Tinta** (`ink`): texto principal, títulos, nome do contato.
+- **Tinta Média** (`ink-2`): texto secundário, prévia da mensagem, subtítulos.
+- **Tinta Clara** (`ink-3`): metadado, hora, rótulo de campo, título de grupo do menu. Passa 4,5:1 sobre `canvas` e `surface`.
+- **Linha** (`line`): toda borda de 1 px e divisória.
+- **Bancada** (`canvas`): fundo do menu lateral, cabeçalho dos blocos do editor, fundo de selo neutro e do chip de setor.
+- **Folha** (`surface`): fundo das colunas de trabalho, painéis, cards, campos e bolha do cliente.
+- **Recuo** (`muted`): fundo discreto que precisa aparecer sobre `surface` (ícone do estado vazio, linha em destaque).
+
+Etiquetas têm paleta própria de 11 tons (azul, céu, anil, violeta, lilás, fúcsia, rosa, turquesa, ciano, ardósia, pedra) em
+`resources/css/app.css` (`.tag-<tom>`), cada um com fundo, texto e contorno nos dois temas. É a única cor livre do sistema e é
+escolha do usuário, não do design. O editor de Automação tem cores de categoria de bloco (`--flow-cat-*`) que aparecem só no
+ícone do bloco.
+
+### Named Rules
+**The Color Is Signal Rule.** Verde, âmbar, vermelho, índigo e céu marcam estado; nunca enfeitam, nunca viram destaque de marca.
+Se a cor não muda o que a pessoa vai fazer, não entra.
+
+**The Red Means Late Rule.** Vermelho é só SLA estourado, erro e ação destrutiva. O botão `danger` não serve de "chamar atenção".
+
+**The Amber Is Private Rule.** Âmbar é nota interna, aviso e SLA perto de estourar. Nenhuma bolha de mensagem é âmbar.
+
+**The Never Only Color Rule.** Todo estado tem texto (ou `sr-only`); o ponto colorido é decorativo.
+
+## Typography
+
+**Body Font:** Inter (400, 500, 600), com `ui-sans-serif, system-ui, sans-serif`
+**Label/Mono Font:** JetBrains Mono (400, 500), com `ui-monospace, monospace`
+
+**Character:** Inter neutra e legível em tamanho pequeno carrega todo o texto; JetBrains Mono aparece onde o conteúdo é um dado, para
+que contador, protocolo, hora e telefone leiam como dado e alinhem em coluna.
+
+### Hierarchy
+- **Headline** (500, 24 px, 32 px): título da página no cabeçalho (`flux:heading size="xl"`), um por tela.
+- **Title** (600, 14 px, 20 px): título de painel, nome do contato no card e no topo da conversa, título de estado vazio.
+- **Body** (400, 14 px, 20 px): mensagens, campos, texto de painel.
+- **Button** (500, 14 px, 20 px): texto dos botões do Flux.
+- **Label** (400–500, 12 px, 16 px): metadado, hora, prévia, selos, chips, abas da fila, legendas. É o tamanho mais usado do
+  sistema e o piso: nada abaixo de 12 px.
+- **Numeric** (JetBrains Mono 500, 24 px): valor de resumo nos relatórios. **Numeric inline** (JetBrains Mono 400, 12–14 px):
+  contadores das abas, selo de não lidas, protocolo, hora, data, telefone, valores das tabelas de relatório e auditoria, atalho de
+  teclado ("Ctrl K").
+
+### Named Rules
+**The Mono Counts Rule.** JetBrains Mono é para dado: número, data, hora, protocolo, telefone e identificador técnico (versão,
+sessão, arquivo, URL do webhook). O único rótulo em mono é o de autor ou estado da bolha, em caixa-alta e 12 px ("Automação ·
+resposta automática", nota interna, enviada pelo celular, falha no envio). Nunca para texto corrido, nunca como estilo.
+
+**The Quiet Caps Rule.** Caixa-alta em Inter, 12 px e espaçada fica para títulos de seção técnica (seções do simulador da
+Automação, título de `x-disclosure`). Não se espalha para títulos de página nem de painel.
+
+**The Twelve Floor Rule.** 12 px é o menor texto do sistema. `text-[10px]` e `text-[11px]` foram removidos pela auditoria e não
+voltam.
+
+## Layout
+
+Aplicação de desktop, conferida em 720p, 1080p e 2K. Abaixo de `lg` (1024 px) o menu lateral vira cabeçalho com gaveta; o celular
+não é alvo.
+
+- **Moldura:** menu lateral fixo e recolhível (Flux sidebar, fundo `canvas`, borda à direita) e a área principal em `surface`.
+  Busca global no menu com atalho Ctrl K.
+- **Caixa de entrada:** grade de colunas fixas que ocupa a altura da janela (`100dvh`). Em `lg`: fila de 340 px e conversa
+  flexível. Em `2xl` (1536 px): fila de 380 px, conversa e painel de detalhes de 280 px (largura ajustável pela variável
+  `--details-w`). Cada coluna rola por conta própria.
+- **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
+  na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
+  para o bloco centralizado não pular entre páginas.
+- **Editor de Automação:** tela cheia, canvas com grade de pontos de 24 px, minimapa só a partir de 1100 px.
+- **Ritmo:** escala de 4 px. Os passos reais: 4, 8, 12, 16, 24, 32 px. Cabeçalho de painel com 16 × 14 px; card de resumo com
+  16 px; estado vazio com 32 px (24 × 16 px na versão compacta).
+
+## Elevation & Depth
+
+Plano por padrão, sem dogma. A profundidade vem de três tons (`canvas` atrás, `surface` à frente, `muted` recuado) e da borda de
+1 px em `line`. Sombra aparece no que flutua sobre o resto: menus, popovers, modais (as do Flux) e os blocos do editor, que se
+arrastam sobre o canvas.
+
+### Shadow Vocabulary
+- **Bloco do editor** (`box-shadow: 0 1px 3px rgb(0 0 0 / 0.12)`): bloco em repouso no canvas.
+- **Anel de estado do bloco** (`box-shadow: 0 0 0 3px color-mix(in srgb, <estado> 40%, transparent)`): selecionado (`accent`),
+  inválido (`danger`, 30 %), ativo na simulação (`ok`, 4 px, 35 %).
+- **Flutuantes do Flux** (`shadow-xs` a `shadow-xl` do Tailwind): botões `outline`, campos, menus, dropdowns e modais, como o Flux
+  entrega.
+
+## Shapes
+
+Cantos suaves e consistentes por tamanho do objeto: quanto maior o contêiner, maior o raio.
+
+- **4 px:** chip de etiqueta do contato, chip de setor no card da fila.
+- **6 px:** botões no tamanho padrão de tela (`sm`, 32 px) e `xs` (24 px); campos `sm` em linhas densas.
+- **8 px:** campos no tamanho padrão do Flux (40 px) e botões no tamanho base (40 px, só formulário de página inteira, como o
+  login); cabeçalho do bloco do editor.
+- **10–12 px:** painéis, cards de resumo, bolhas de mensagem, nota interna, bloco do editor (10 px).
+- **Redondo:** selo de status, chip de etiqueta da conversa, avatar, selo de não lidas, ponto de SLA.
+
+Borda é sempre 1 px em `line`, exceto o bloco do editor (1,5 px) e a bolha enviada pelo celular (tracejada em `ink-3`).
+
+## Components
+
+### Buttons
+Só `flux:button`; regras completas em `docs/ui-botoes.md`.
+- **Shape:** cantos de 6 px no tamanho de tela (32 px de altura); 8 px no tamanho base (40 px).
+- **Primary:** fundo Grafite de Marca, texto branco (invertido no escuro). No máximo um por contexto.
+- **Filled / Subtle / Ghost:** secundário com peso, secundário discreto (cancelar, filtros) e terciário sem borda.
+- **Danger:** fundo vermelho com texto branco, só para destrutivo e SLA estourado. O vermelho do Flux sobe um degrau
+  (`--color-red-500: #dc2626`, `--color-red-600: #b91c1c`) para passar AA.
+- **Ícone sem texto:** sempre com `aria-label` e, quando couber, `tooltip`.
+- **Carregando:** o spinner do próprio Flux; ações vizinhas em `flux:button.group`.
+
+### Chips
+- **Etiqueta do contato:** cheia, cantos de 4 px, fundo e texto do tom (`--tag-bg`, `--tag-fg`).
+- **Etiqueta da conversa:** redonda, translúcida, contorno do tom a 50 % e fundo a 15 % (`--tag-line`).
+- **Selo de status** (`x-status-badge`): redondo, 12 px, ponto colorido decorativo + texto. Fundos: `ok`, `danger` e `bot` a 10 %
+  da própria cor; `warn` em `warn-soft`; `accent` em `accent-soft`; `neutral` em `canvas` com contorno `line`. O tom vem do enum
+  (`tone()`), fonte única.
+
+### Cards / Containers
+- **Painel** (`x-panel`): cantos de 12 px, borda `line`, fundo `surface`, sem sombra. Faixa de cabeçalho com título 14 px/600,
+  subtítulo 12 px em `ink-3` e ações à direita, separada por borda.
+- **Resumo** (`x-stat`): mesmo contêiner, 16 px de respiro, rótulo 12 px e valor em JetBrains Mono 24 px (vermelho só quando o valor
+  é atraso).
+- **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação opcional.
+
+### Inputs / Fields
+- **Style:** campos do Flux no tamanho padrão (40 px, cantos de 8 px, 14 px de texto), borda zinco com fundo `surface`. O tamanho
+  `sm` (32 px, cantos de 6 px) fica para linhas densas e filtros.
+- **Focus:** anel de 2 px na cor de marca com 2 px de afastamento sobre `surface`.
+- **Error:** borda vermelha do Flux e mensagem abaixo do campo.
+
+### Navigation
+- **Menu lateral:** itens do Flux sidebar com ícone de 16 px, grupos com título em `ink-3` (o zinc-400 do Flux não passava
+  contraste), Configuração separada no fim, recolhível para só ícones. Item ativo pelo estado do Flux.
+- **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
+
+### Conversa (signature)
+A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de marca:
+- **Cliente:** bolha `surface` com borda `line`.
+- **Equipe:** bolha `accent-soft`, sem borda.
+- **Automação:** bolha com 15 % de índigo sobre `canvas` e o rótulo "Automação · resposta automática" em JetBrains Mono 12 px,
+  caixa-alta, índigo.
+- **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
+- **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
+
+Bolhas ocupam até 75 % da largura, 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio
+(`docs/automacao-e-ia.md`).
+
+### Card da fila (signature)
+Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
+chips de setor e etiquetas em 12 px, prévia da última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o
+número em JetBrains Mono. Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador em mono.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** usar os tokens (`ink`, `line`, `surface`, `accent`...) e nunca a cor zinco crua; cada token tem par no tema escuro.
+- **Do** medir em `ThemeTokensTest` todo par novo de texto e fundo (4,5:1 para texto, AA).
+- **Do** manter 12 px como menor texto e 24 px como menor alvo de clique.
+- **Do** dar texto a todo estado (selo, ponto de SLA com `sr-only`, tique de lida).
+- **Do** usar JetBrains Mono para contador, protocolo, hora, data, telefone, valor e rótulo de autor da bolha.
+- **Do** usar o Flux grátis antes de criar componente próprio; os próprios (`x-panel`, `x-stat`, `x-status-badge`) imitam o
+  desenho do Flux.
+- **Do** manter uma só ação primária por contexto.
+
+### Don't:
+- **Don't** virar SaaS colorido de CRM: nada de gradiente, ilustração decorativa, card colorido ou cor de marca forte.
+- **Don't** virar terminal: JetBrains Mono e caixa-alta não são estilo; fora de dado, rótulo de bolha e título de seção técnica,
+  não entram.
+- **Don't** usar vermelho para destacar algo que não é atraso, erro ou destruição.
+- **Don't** usar âmbar fora de nota interna e aviso.
+- **Don't** usar cor de estado (verde, âmbar, vermelho, índigo, céu) como enfeite ou para separar seção.
+- **Don't** pôr texto abaixo de 12 px (`text-[10px]`, `text-[11px]`).
