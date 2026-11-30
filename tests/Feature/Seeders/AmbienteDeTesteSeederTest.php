@@ -240,4 +240,17 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertGreaterThanOrEqual(2, Ticket::query()->where('contact_id', $resolvido->contact_id)->count());
         $this->assertSame(EncerradosComMotivo::NOME_DO_CONTATO, $resolvido->contact->name);
     }
+
+    public function test_cria_a_conversa_de_dois_dias_da_maria_souza(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $ticket = Ticket::query()->whereHas('contact', fn ($q) => $q->where('name', 'Maria Souza'))->firstOrFail();
+        $fuso = config('app.display_timezone');
+        $dias = $ticket->messages()->get()->map(fn (Message $m) => $m->sent_at->setTimezone($fuso)->toDateString())->unique();
+        $this->assertCount(2, $dias);
+        $this->assertTrue($ticket->messages()->where('origin', MessageOrigin::BOT)->exists());
+        $this->assertTrue(TicketNote::query()->where('ticket_id', $ticket->id)->exists());
+        $this->assertSame(2, $ticket->messages()->whereNotNull('author_user_id')->distinct()->count('author_user_id'));
+    }
 }

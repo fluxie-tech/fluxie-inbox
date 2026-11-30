@@ -7,6 +7,7 @@ use Database\Seeders\Cenarios\AlertasDoSino;
 use Database\Seeders\Cenarios\BolhasDeTamanhosVariados;
 use Database\Seeders\Cenarios\CanalConectado;
 use Database\Seeders\Cenarios\ConversaDaAutomacao;
+use Database\Seeders\Cenarios\ConversaDeDoisDias;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
 use Database\Seeders\Cenarios\EtiquetasDosDoisEscopos;
 use Database\Seeders\Cenarios\NomesLongos;
@@ -43,6 +44,7 @@ class AmbienteDeTesteSeeder extends Seeder
             EtiquetasDosDoisEscopos::class,
             NotaInterna::class,
             ConversaDaAutomacao::class,
+            ConversaDeDoisDias::class,
             AlertasDoSino::class,
             TicketsComSla::class,
             EncerradosComMotivo::class,
