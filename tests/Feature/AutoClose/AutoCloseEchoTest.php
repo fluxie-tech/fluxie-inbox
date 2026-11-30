@@ -61,4 +61,30 @@ class AutoCloseEchoTest extends TestCase
         $this->assertSame('W1', $warning->wa_message_id);
         $this->assertTrue($client->is((new LastCountingMessage)->for($ticket)));
     }
+
+    public function test_eco_tardio_do_aviso_de_duas_horas_atras_e_adotado_pela_linha_existente(): void
+    {
+        Queue::fake();
+        Channel::factory()->connected()->create(['waha_session' => 'main']);
+        app(IngestMessage::class)($this->event([
+            'id' => 'false_'.self::PEER.'_IN', 'from' => self::PEER, 'fromMe' => false,
+            'body' => 'Oi', 'timestamp' => now()->subHours(3)->timestamp, 'hasMedia' => false,
+        ]));
+        $ticket = Ticket::query()->sole();
+
+        $warning = Message::factory()->create([
+            'ticket_id' => $ticket->id, 'channel_id' => $ticket->channel_id, 'contact_id' => $ticket->contact_id,
+            'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::BOT, 'auto_reply' => true,
+            'body' => 'Ainda está por aí?', 'wa_message_id' => null, 'sent_at' => now()->subHours(2),
+        ]);
+        Message::query()->whereKey($warning->id)->update(['updated_at' => now()->subHours(2)]);
+
+        (new HandleWahaEvent($this->event([
+            'id' => 'true_'.self::PEER.'_W2', 'from' => '5516999990001@c.us', 'to' => self::PEER, 'fromMe' => true,
+            'body' => 'Ainda está por aí?', 'timestamp' => now()->timestamp, 'hasMedia' => false, 'source' => 'api',
+        ])->id))->handle();
+
+        $this->assertSame(2, Message::query()->count());
+        $this->assertSame('W2', $warning->refresh()->wa_message_id);
+    }
 }

@@ -16,8 +16,8 @@ class PanelEcho
     /** Janela para casar o eco `fromMe` com a mensagem que o painel gravou antes de enviar. */
     private const ECHO_WINDOW_SECONDS = 60;
 
-    /** A resposta automática tem texto fixo e ninguém a digita no celular: casa por mais tempo, para o eco tardio não virar "fora do painel" e parar o relógio de SLA. */
-    private const BOT_ECHO_WINDOW_SECONDS = 600;
+    /** A resposta automática tem texto fixo e ninguém a digita no celular: casa pelo prazo da caixa de saída (24 h), para o eco tardio não virar "fora do painel" e parar o relógio de SLA. */
+    private const BOT_ECHO_WINDOW_SECONDS = 86400;
 
     /**
      * A linha do painel que este eco `fromMe` representa. Anexo casa por tipo e legenda, não pelo tipo do arquivo: o
