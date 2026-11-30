@@ -241,6 +241,25 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertSame(EncerradosComMotivo::NOME_DO_CONTATO, $resolvido->contact->name);
     }
 
+    public function test_encerrado_do_cliente_com_historico_tem_conversa_em_dois_dias(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $fuso = config('app.display_timezone');
+        $ticket = Ticket::query()->whereHas('contact', fn ($q) => $q->where('name', EncerradosComMotivo::NOME_DO_CONTATO))
+            ->whereNotNull('close_summary')->firstOrFail();
+        $mensagens = $ticket->messages()->orderBy('sent_at')->get();
+
+        $this->assertSame(
+            [now($fuso)->subDay()->toDateString(), now($fuso)->toDateString()],
+            $mensagens->map(fn (Message $m) => $m->sent_at->setTimezone($fuso)->toDateString())->unique()->values()->all(),
+        );
+        $this->assertTrue($mensagens->contains(fn (Message $m) => $m->direction === MessageDirection::IN));
+        $autores = $mensagens->where('direction', MessageDirection::OUT)->pluck('author_user_id')->unique();
+        $this->assertCount(2, $autores);
+        $this->assertTrue($mensagens->every(fn (Message $m) => $m->sent_at->lessThanOrEqualTo(now())));
+    }
+
     public function test_cria_a_conversa_de_dois_dias_da_maria_souza(): void
     {
         $this->seed(AmbienteDeTesteSeeder::class);
