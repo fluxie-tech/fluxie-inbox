@@ -124,7 +124,7 @@ class UserAvatarTest extends TestCase
             ->assertSee('BC');
     }
 
-    public function test_card_da_fila_mostra_a_foto_do_responsavel(): void
+    public function test_card_da_fila_mostra_o_nome_do_responsavel_e_nao_a_foto(): void
     {
         $owner = $this->withPhoto(User::factory()->create(['role' => UserRole::ATENDENTE]));
         Ticket::factory()->create([
@@ -133,6 +133,8 @@ class UserAvatarTest extends TestCase
             'assigned_user_id' => $owner->id,
         ]);
 
-        Livewire::actingAs($owner)->test(Inbox::class)->assertSee('/avatares/users/'.$owner->id, false);
+        Livewire::actingAs($owner)->test(Inbox::class)
+            ->assertSee('data-testid="card-assignee-name"', false)
+            ->assertDontSee('/avatares/users/'.$owner->id, false);
     }
 }
