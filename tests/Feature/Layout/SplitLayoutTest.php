@@ -3,8 +3,11 @@
 namespace Tests\Feature\Layout;
 
 use App\Enums\UserRole;
+use App\Livewire\Settings\Backups;
+use App\Livewire\Settings\System;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -64,14 +67,37 @@ class SplitLayoutTest extends TestCase
     #[DataProvider('paginas')]
     public function test_a_secao_so_alarga_em_2xl_nas_paginas_split(string $url, bool $split): void
     {
+        $xpath = $this->xpath($url);
+
         if (! $split) {
-            $this->assertTrue(true);
+            $this->assertSame(0, $xpath->query('//section[contains(@class, "2xl:max-w-7xl")]')->length);
 
             return;
         }
 
-        $secao = $this->xpath($url)->query('//section[contains(@class, "max-w-4xl")]');
+        $secao = $xpath->query('//section[contains(@class, "max-w-4xl")]');
         $this->assertSame(1, $secao->length);
         $this->assertStringContainsString('2xl:max-w-7xl', $secao->item(0)?->getAttribute('class') ?? '');
+    }
+
+    /** @return array<string, array{class-string, string, string}> */
+    public static function condicionais(): array
+    {
+        return [
+            'sistema com problema' => [System::class, 'problem', '//p[@role="alert"]'],
+            'backup com problema de restauração' => [Backups::class, 'problem', '//*[@data-restore-problem]'],
+        ];
+    }
+
+    #[DataProvider('condicionais')]
+    public function test_painel_condicional_ocupa_as_duas_colunas_em_2xl(string $componente, string $prop, string $query): void
+    {
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test($componente)->set($prop, 'Falhou.')->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $alvo = (new \DOMXPath($dom))->query($query);
+
+        $this->assertSame(1, $alvo->length);
+        $this->assertStringContainsString('2xl:col-span-2', $alvo->item(0)?->getAttribute('class') ?? '');
     }
 }
