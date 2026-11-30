@@ -44,6 +44,11 @@ typography:
     fontSize: "1.5rem"
     fontWeight: 500
     lineHeight: "2rem"
+  title-lg:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 600
+    lineHeight: "1.5rem"
   title:
     fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.875rem"
@@ -65,12 +70,12 @@ typography:
     fontWeight: 500
     lineHeight: "1rem"
   numeric:
-    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.5rem"
     fontWeight: 500
     lineHeight: "2rem"
   numeric-inline:
-    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: "1rem"
@@ -180,8 +185,8 @@ escuro). Nada pede atenção até algo precisar dela. Quando precisa, a cor apar
 índigo da Automação) e sempre acompanhada de texto.
 
 A densidade é de ferramenta, não de vitrine: texto de corpo em 14 px, metadados em 12 px, botões de 32 px, colunas fixas na
-caixa de entrada. Dados (contadores, protocolo, hora, data, telefone, valores de relatório, identificadores técnicos) e o rótulo
-de autor das bolhas usam JetBrains Mono para lerem como dado. A profundidade vem de tom e borda, não de sombra; o que flutua ganha sombra.
+caixa de entrada. Números (contadores, hora, data, telefone, valores de relatório) ficam em Inter com `tabular-nums`; JetBrains Mono é só
+para código (protocolo, versão, sessão, URL, identificador técnico, nome de arquivo) e para o rótulo de autor das bolhas. A profundidade vem de tom e borda, não de sombra; o que flutua ganha sombra.
 
 Os componentes são discretos e firmes: pouco peso em repouso, resposta clara ao foco e ao clique, uma ação primária por
 contexto. O sistema é Flux 2 (versão grátis) sobre Tailwind 4; componente próprio só quando o Flux grátis não tem. Há tema claro
@@ -196,7 +201,7 @@ terminal (monoespaçada como estilo, caixa-alta espalhada).
 - Neutro zinco do começo ao fim; a marca não tem matiz.
 - Cor só para estado, sempre com texto.
 - Densidade de ferramenta: 14 px de corpo, 12 px de metadado, 32 px de botão.
-- Inter para ler, JetBrains Mono para contar.
+- Inter para ler e para contar (`tabular-nums`); JetBrains Mono só para código.
 - Plano por tom e borda; sombra no que flutua.
 - Dois temas com contraste medido em teste.
 
@@ -246,25 +251,27 @@ Se a cor não muda o que a pessoa vai fazer, não entra.
 ## Typography
 
 **Body Font:** Inter (400, 500, 600), com `ui-sans-serif, system-ui, sans-serif`
-**Label/Mono Font:** JetBrains Mono (400, 500), com `ui-monospace, monospace`
+**Code Font:** JetBrains Mono (400, 500), com `ui-monospace, monospace`
 
-**Character:** Inter neutra e legível em tamanho pequeno carrega todo o texto; JetBrains Mono aparece onde o conteúdo é um dado, para
-que contador, protocolo, hora e telefone leiam como dado e alinhem em coluna.
+**Character:** Inter neutra e legível em tamanho pequeno carrega todo o texto e todos os números (com `tabular-nums` para alinhar em coluna,
+variantes `cv05` e `cv08` ligadas no corpo); JetBrains Mono aparece só onde o conteúdo é código.
 
 ### Hierarchy
 - **Headline** (500, 24 px, 32 px): título da página no cabeçalho (`flux:heading size="xl"`), um por tela.
-- **Title** (600, 14 px, 20 px): título de painel, nome do contato no card e no topo da conversa, título de estado vazio.
+- **Title large** (600, 16 px, 24 px): título de painel (`x-panel`) e nome do contato no topo da conversa.
+- **Title** (600, 14 px, 20 px): nome do contato no card, título de estado vazio.
 - **Body** (400, 14 px, 20 px): mensagens, campos, texto de painel.
 - **Button** (500, 14 px, 20 px): texto dos botões do Flux.
 - **Label** (400–500, 12 px, 16 px): metadado, hora, prévia, selos, chips, abas da fila, legendas. É o tamanho mais usado do
   sistema e o piso: nada abaixo de 12 px.
-- **Numeric** (JetBrains Mono 500, 24 px): valor de resumo nos relatórios. **Numeric inline** (JetBrains Mono 400, 12–14 px):
-  contadores das abas, selo de não lidas, protocolo, hora, data, telefone, valores das tabelas de relatório e auditoria, atalho de
-  teclado ("Ctrl K").
+- **Numeric** (Inter 500, 24 px, `tabular-nums`): valor de resumo nos relatórios. **Numeric inline** (Inter 400, 12–14 px,
+  `tabular-nums`): contadores das abas, selo de não lidas, hora, data, telefone, valores das tabelas de relatório e auditoria.
+- **Code** (JetBrains Mono 400, 12–14 px): protocolo, versão, sessão, URL, identificador técnico, nome de arquivo, atalho de
+  teclado ("Ctrl K") e o rótulo de autor ou estado da bolha.
 
 ### Named Rules
-**The Mono Counts Rule.** JetBrains Mono é para dado: número, data, hora, protocolo, telefone e identificador técnico (versão,
-sessão, arquivo, URL do webhook). O único rótulo em mono é o de autor ou estado da bolha, em caixa-alta e 12 px ("Automação ·
+**The Mono Is Code Rule.** JetBrains Mono é só para código: protocolo, versão, sessão, URL do webhook, identificador técnico e
+nome de arquivo. Hora, data, telefone, contadores e valores de tabela ou card usam Inter com `tabular-nums`. O único rótulo em mono é o de autor ou estado da bolha, em caixa-alta e 12 px ("Automação ·
 resposta automática", nota interna, enviada pelo celular, falha no envio). Nunca para texto corrido, nunca como estilo.
 
 **The Quiet Caps Rule.** Caixa-alta em Inter, 12 px e espaçada fica para títulos de seção técnica (seções do simulador da

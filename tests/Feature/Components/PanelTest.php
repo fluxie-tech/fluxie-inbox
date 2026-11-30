@@ -30,6 +30,14 @@ class PanelTest extends TestCase
         $this->assertSame(1, $xpath->query('.//*[@data-test="corpo"]', $root)->length);
     }
 
+    public function test_titulo_do_painel_em_16_px(): void
+    {
+        $classes = $this->xpath((string) $this->blade('<x-panel title="Conexão">x</x-panel>'))->query('//*[@data-panel]//h2')->item(0)?->getAttribute('class') ?? '';
+
+        $this->assertStringContainsString('text-base', $classes);
+        $this->assertStringNotContainsString('text-sm', $classes);
+    }
+
     public function test_titulo_longo_sem_espaco_quebra_em_vez_de_cortar(): void
     {
         $title = str_repeat('canal', 12);

@@ -29,6 +29,11 @@ class ThemeTokensTest extends TestCase
         $this->assertSame([], $unused, 'token definido e nunca usado: remova do CSS e da lista');
     }
 
+    public function test_corpo_ativa_as_variantes_cv05_e_cv08_da_inter(): void
+    {
+        $this->assertStringContainsString('font-feature-settings: "cv05", "cv08";', $this->css());
+    }
+
     private function css(): string
     {
         return (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css');

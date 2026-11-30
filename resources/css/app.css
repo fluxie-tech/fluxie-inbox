@@ -135,6 +135,13 @@ select:focus[data-flux-control] {
     }
 }
 
+/* Variantes da Inter: cv05 (l com rabo) e cv08 (I maiúsculo com serifa) separam l, I e 1 em nomes e protocolos. */
+@layer base {
+    body {
+        font-feature-settings: "cv05", "cv08";
+    }
+}
+
 /* Anel de foco do teclado: a cor de texto da marca (legível nos dois temas). Em `base` para os utilitários do Flux (`outline-hidden`) ainda vencerem. */
 @layer base {
     :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
