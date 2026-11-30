@@ -42,6 +42,10 @@ class SendFailureTest extends TestCase
         $this->assertStringContainsString('não reinicie a sessão', SendFailure::reason(SendFailure::RATE_LIMIT, new RuntimeException('x')));
         $this->assertSame('recipient is not on WhatsApp', SendFailure::reason(SendFailure::REFUSED, new WahaRequestException(500, 'recipient is not on WhatsApp')));
         $this->assertStringContainsString('24 h', SendFailure::reason(SendFailure::EXPIRED, new RuntimeException('x')));
+        $this->assertSame(
+            'Não foi enviada: o atendimento foi encerrado antes de a mensagem automática sair.',
+            SendFailure::reason(SendFailure::CANCELLED, new RuntimeException('x')),
+        );
     }
 
     public function test_so_nao_confirma_antes_de_reenviar_o_que_certamente_nao_saiu_ou_expirou(): void
