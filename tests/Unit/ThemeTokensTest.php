@@ -140,6 +140,14 @@ class ThemeTokensTest extends TestCase
         }
     }
 
+    /** O único link com cor própria dentro da bolha é o "Conversar" do contato (`text-accent-content`); os demais herdam `ink`, coberto acima. Teste de caracterização. */
+    public function test_link_dentro_da_bolha_da_equipe_tem_contraste(): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['accent-content'], $t['bubble-out']), "{$theme}: accent-content sobre bubble-out");
+        }
+    }
+
     public function test_hora_do_card_selecionado_passa_sobre_muted(): void
     {
         foreach ($this->themes() as $theme => $t) {

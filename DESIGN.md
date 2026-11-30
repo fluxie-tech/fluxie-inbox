@@ -362,8 +362,8 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
 - **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
 
-Bolhas ocupam até 75 % da largura e no máximo 68 caracteres (`max-w-[min(75%,68ch)]`, medida de leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio
-(`docs/automacao-e-ia.md`).
+Bolhas ocupam até 75 % da largura e no máximo 68 caracteres (`max-w-[min(75%,68ch)]`, medida de leitura), 8 × 12 px de
+respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
 
 ### Card da fila (signature)
 Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
