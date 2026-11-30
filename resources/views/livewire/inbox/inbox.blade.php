@@ -379,14 +379,14 @@
             @endif
 
             <div class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-4">
-              {{-- Coluna de leitura: a rolagem fica na área toda, o conteúdo numa coluna de 860 px centralizada. --}}
-              <div data-testid="reading-column" class="flex flex-col-reverse mx-auto w-full max-w-[860px]">
-                {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
-                <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2" role="status" aria-live="polite">
-                    <div class="animate-pulse rounded-xl bg-surface px-3 py-2 text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
+                {{-- Coluna de leitura: a rolagem fica na área toda, o conteúdo numa coluna de 860 px centralizada. --}}
+                <div data-testid="reading-column" class="flex flex-col-reverse mx-auto w-full max-w-[860px]">
+                    {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
+                    <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2" role="status" aria-live="polite">
+                        <div class="animate-pulse rounded-xl bg-surface px-3 py-2 text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
+                    </div>
+                    <livewire:inbox.transcript :ticket-id="$ticket->id" :key="'transcript-'.$ticket->id" />
                 </div>
-                <livewire:inbox.transcript :ticket-id="$ticket->id" :key="'transcript-'.$ticket->id" />
-              </div>
             </div>
 
             {{-- Modo Responder/Nota privada e rascunhos por modo: ver resources/js/composer-mode.js --}}
@@ -402,168 +402,168 @@
                 @endif
                 class="border-t p-3 {{ $canReply ? '' : 'border-line bg-surface' }}"
             >
-              <div data-testid="composer-column" class="mx-auto w-full max-w-[860px]">
-                @if ($replyTo)
-                    <div @if ($canReply) x-show="mode === 'reply'" @endif class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-accent bg-canvas px-3 py-2 text-xs" role="status">
-                        <div class="min-w-0 flex-1">
-                            @include('livewire.inbox.quote-preview', ['quote' => $replyTo, 'heading' => 'Respondendo a '.$replyTo['author']])
+                <div data-testid="composer-column" class="mx-auto w-full max-w-[860px]">
+                    @if ($replyTo)
+                        <div @if ($canReply) x-show="mode === 'reply'" @endif class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-accent bg-canvas px-3 py-2 text-xs" role="status">
+                            <div class="min-w-0 flex-1">
+                                @include('livewire.inbox.quote-preview', ['quote' => $replyTo, 'heading' => 'Respondendo a '.$replyTo['author']])
+                            </div>
+                            <flux:button type="button" size="xs" variant="ghost" icon="x-mark" wire:click="cancelReply" aria-label="Cancelar resposta" />
                         </div>
-                        <flux:button type="button" size="xs" variant="ghost" icon="x-mark" wire:click="cancelReply" aria-label="Cancelar resposta" />
-                    </div>
-                @endif
+                    @endif
 
-                @if ($canReply && $ticket->channel->status !== \App\Enums\ChannelStatus::WORKING)
-                    <p class="mb-1.5 truncate rounded-md bg-warn-soft px-3 py-1.5 text-xs text-warn" role="status" title="O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).">O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).</p>
-                @endif
+                    @if ($canReply && $ticket->channel->status !== \App\Enums\ChannelStatus::WORKING)
+                        <p class="mb-1.5 truncate rounded-md bg-warn-soft px-3 py-1.5 text-xs text-warn" role="status" title="O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).">O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).</p>
+                    @endif
 
-                @if ($canReply)
+                    @if ($canReply)
 
-                    <div
-                        wire:key="composer-{{ $ticket->id }}"
-                        x-data="attachTray($wire, {{ $ticket->id }})"
-                        x-on:dragover.prevent="dragging = true"
-                        x-on:dragleave.prevent="dragging = false"
-                        x-on:drop.prevent="drop($event)"
-                        x-on:paste="paste($event)"
-                        x-on:voice-phase.window="voiceBusy = $event.detail !== 'idle'"
-                        x-bind:class="dragging ? 'rounded-md ring-2 ring-accent' : ''"
-                    >
-                        @if ($attachments !== [])
-                            {{-- O servidor insere a bandeja já pronta: `revealOnInsert` abre o `x-collapse` logo depois de inserida (attach-tray.js). --}}
-                            <div x-data="revealOnInsert" x-show="shown" x-cloak x-collapse.duration.200ms>
-                                <ul x-show="!voiceBusy" class="mb-2 flex flex-wrap gap-2" aria-label="Arquivos para enviar">
-                                    @foreach ($attachments as $index => $file)
-                                        <li wire:key="attachment-{{ $index }}-{{ $file->getFilename() }}" class="flex items-center gap-2 rounded-md border border-line bg-canvas px-2 py-1 text-xs">
-                                            <flux:icon.paper-clip class="size-3.5 text-ink-3" />
-                                            <span class="max-w-40 truncate text-ink">{{ $file->getClientOriginalName() }}</span>
-                                            <span class="tabular-nums text-ink-3">{{ \Illuminate\Support\Number::fileSize($file->getSize(), 1) }}</span>
-                                            <flux:button type="button" size="xs" variant="ghost" icon="x-mark" wire:click="removeAttachment({{ $index }})" aria-label="Remover {{ $file->getClientOriginalName() }}" />
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @endif
-
-                        <p x-show="uploading > 0" x-cloak class="mb-2 text-xs text-ink-3" role="status">Enviando arquivo…</p>
-                        <p x-show="notice" x-cloak x-text="notice" class="mb-2 text-xs text-danger" role="alert"></p>
-                        @error('attachments')
-                            <p class="mb-2 text-xs text-danger" role="alert">{{ $message }}</p>
-                        @enderror
-
-                        {{-- Gravador de voz: o estado vive no Alpine (wire:ignore); ver resources/js/voice-recorder.js --}}
-                        <div wire:ignore x-data="voiceRecorder($wire, {{ $ticket->id }})" x-on:voice-start.window="start()">
-                            <p x-show="error" x-cloak x-text="error" class="mb-2 text-xs text-danger" role="alert"></p>
-
-                            <div x-show="phase === 'recording'" x-cloak x-collapse.duration.200ms>
-                                <div class="mb-2 flex items-center gap-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2">
-                                    <span class="size-2 animate-pulse rounded-full bg-danger" aria-hidden="true"></span>
-                                    <span class="tabular-nums text-sm text-ink" x-text="clock" role="timer"></span>
-                                    <span class="flex-1 text-xs text-ink-2">Gravando… o cliente vê "gravando áudio"</span>
-                                    <flux:button type="button" size="xs" variant="subtle" x-on:click="discard()">Descartar</flux:button>
-                                    <flux:button type="button" size="xs" variant="primary" x-on:click="stop()">Parar</flux:button>
-                                </div>
-                            </div>
-
-                            <div x-show="phase === 'preview'" x-cloak x-collapse.duration.200ms>
-                                <div class="mb-2 flex items-center gap-2 rounded-md border border-line bg-canvas px-3 py-2">
-                                    <audio x-bind:src="url" controls class="h-9 min-w-0 flex-1"></audio>
-                                    <flux:button type="button" size="xs" variant="subtle" x-on:click="rerecord()" x-bind:disabled="sending">Regravar</flux:button>
-                                    <flux:button type="button" size="xs" variant="subtle" x-on:click="discard()" x-bind:disabled="sending">Descartar</flux:button>
-                                    <flux:button type="button" size="xs" variant="primary" x-on:click="send()" x-bind:disabled="sending">Enviar</flux:button>
-                                </div>
-                            </div>
-                        </div>
-
-                        @error('voice')
-                            <p class="mb-2 text-xs text-danger" role="alert">{{ $message }}</p>
-                        @enderror
-
-                        <form data-testid="composer-form" x-on:submit.prevent="uploading === 0 && submit()" x-on:input="onInput($event)" class="flex flex-col gap-2" x-show="!voiceBusy">
-                            <input
-                                type="file"
-                                multiple
-                                class="hidden"
-                                x-ref="picker"
-                                aria-label="Escolher arquivos"
-                                accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.mp3,.ogg,.m4a,.mp4"
-                                x-on:change="pickFiles($event)"
-                            >
-                            {{-- Linha 1: abas Responder/Nota. Linha 2: ferramentas, campo e mic (vira Enviar com texto ou arquivo). --}}
-                            <div data-testid="composer-modes">
-                                <div class="inline-flex rounded-md border border-line bg-canvas p-0.5 text-xs font-medium" role="tablist" aria-label="Tipo de envio">
-                                    <button type="button" role="tab" data-testid="mode-reply" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-sm' : 'text-ink-3 hover:text-ink'" class="rounded px-3 py-1">Responder</button>
-                                    <button type="button" role="tab" data-testid="mode-note" x-on:click="toggle('note')" x-bind:aria-selected="mode === 'note'" x-bind:class="mode === 'note' ? 'bg-warn-soft text-warn shadow-sm' : 'text-ink-3 hover:text-ink'" class="flex items-center gap-1 rounded px-3 py-1"><flux:icon.lock-closed class="size-3" />Nota privada</button>
-                                </div>
-                            </div>
-                            {{-- Coluna larga (@md): uma linha só. Coluna estreita (1280 px com o painel de contato aberto): o campo ocupa a linha de cima e as ferramentas ficam embaixo. --}}
-                            <div data-testid="composer-tools" class="flex flex-wrap items-end gap-2">
-                            {{-- Seletor de emoji: o elemento vive no Alpine (wire:ignore); ver resources/js/emoji-picker.js --}}
-                            <div class="relative" wire:ignore x-data="emojiPicker" x-on:keydown.escape="close(true)" x-on:click.outside="close()">
-                                <flux:button type="button" variant="subtle" icon="face-smile" aria-label="Emoji" title="Emoji" aria-haspopup="dialog" x-bind:aria-expanded="open.toString()" x-on:click="toggle()" />
-                                <div x-ref="panel" x-show="open" x-cloak x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" role="dialog" aria-label="Seletor de emoji" class="origin-bottom-left absolute bottom-full start-0 z-20 mb-2 overflow-hidden rounded-lg border border-line shadow-lg"></div>
-                            </div>
-                            <flux:button type="button" variant="subtle" icon="paper-clip" aria-label="Anexar arquivo" title="Anexar arquivo" x-show="mode === 'reply'" x-on:click="$refs.picker.click()" />
-
-                            <div class="relative" x-on:keydown.escape.window="closeQuickReplies()" x-on:click.outside="$wire.showQuickReplies && $wire.set('showQuickReplies', false)">
-                                {{-- Coluna muito estreita (celular): o gatilho vira "+", e a lista é a mesma. --}}
-                                <flux:button type="button" variant="subtle" icon="bolt" class="@max-sm:hidden" aria-label="Respostas rápidas" title="Respostas rápidas" aria-haspopup="true" aria-expanded="{{ $showQuickReplies ? 'true' : 'false' }}" wire:click="toggleQuickReplies" />
-                                <flux:button type="button" variant="subtle" icon="plus" class="@sm:hidden" aria-label="Mais ações do compositor" title="Mais ações: respostas rápidas" aria-haspopup="true" aria-expanded="{{ $showQuickReplies ? 'true' : 'false' }}" wire:click="toggleQuickReplies" />
-                                @if ($showQuickReplies)
-                                    <div data-testid="quick-replies-popover" class="absolute bottom-full start-0 z-20 mb-2 w-72 max-w-[80vw] overflow-hidden rounded-lg border border-line bg-surface text-sm shadow-lg">
-                                        <p class="border-b border-line px-3 py-2 text-xs font-semibold text-ink-2">Respostas rápidas</p>
-                                        @forelse ($this->allQuickReplies() as $reply)
-                                            <button type="button" data-body="{{ $reply->body }}" class="flex w-full gap-2 px-3 py-2 text-start hover:bg-surface-2 focus-visible:bg-surface-2" wire:key="qr-all-{{ $reply->id }}" x-on:click="insertQuickReply($el.dataset.body)">
-                                                <code class="shrink-0 font-semibold">/{{ $reply->shortcut }}</code>
-                                                <span class="truncate text-ink-2">{{ $reply->body }}</span>
-                                            </button>
-                                        @empty
-                                            <p class="px-3 py-3 text-ink-3">Nenhuma resposta rápida. Cadastre em Configuração.</p>
-                                        @endforelse
-                                    </div>
-                                @endif
-                            </div>
-
-                            <div class="min-w-0 flex-1 order-first basis-full @md:order-none @md:basis-0" x-data="typingPresence($wire, {{ $ticket->id }})" x-on:composer-mode.window="$event.detail === 'note' && stop()">
-                                @if (str_starts_with($draft, '/') && ($suggestions = $this->quickReplies())->isNotEmpty())
-                                    <ul class="mb-2 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface text-sm" role="listbox" aria-label="Respostas rápidas">
-                                        @foreach ($suggestions as $suggestion)
-                                            <li wire:key="qr-{{ $suggestion->id }}">
-                                                <button type="button" class="flex w-full gap-2 px-3 py-2 text-start hover:bg-surface-2" wire:click="useQuickReply({{ $suggestion->id }})">
-                                                    <code class="shrink-0 font-semibold">/{{ $suggestion->shortcut }}</code>
-                                                    <span class="truncate text-ink-2">{{ $suggestion->body }}</span>
-                                                </button>
+                        <div
+                            wire:key="composer-{{ $ticket->id }}"
+                            x-data="attachTray($wire, {{ $ticket->id }})"
+                            x-on:dragover.prevent="dragging = true"
+                            x-on:dragleave.prevent="dragging = false"
+                            x-on:drop.prevent="drop($event)"
+                            x-on:paste="paste($event)"
+                            x-on:voice-phase.window="voiceBusy = $event.detail !== 'idle'"
+                            x-bind:class="dragging ? 'rounded-md ring-2 ring-accent' : ''"
+                        >
+                            @if ($attachments !== [])
+                                {{-- O servidor insere a bandeja já pronta: `revealOnInsert` abre o `x-collapse` logo depois de inserida (attach-tray.js). --}}
+                                <div x-data="revealOnInsert" x-show="shown" x-cloak x-collapse.duration.200ms>
+                                    <ul x-show="!voiceBusy" class="mb-2 flex flex-wrap gap-2" aria-label="Arquivos para enviar">
+                                        @foreach ($attachments as $index => $file)
+                                            <li wire:key="attachment-{{ $index }}-{{ $file->getFilename() }}" class="flex items-center gap-2 rounded-md border border-line bg-canvas px-2 py-1 text-xs">
+                                                <flux:icon.paper-clip class="size-3.5 text-ink-3" />
+                                                <span class="max-w-40 truncate text-ink">{{ $file->getClientOriginalName() }}</span>
+                                                <span class="tabular-nums text-ink-3">{{ \Illuminate\Support\Number::fileSize($file->getSize(), 1) }}</span>
+                                                <flux:button type="button" size="xs" variant="ghost" icon="x-mark" wire:click="removeAttachment({{ $index }})" aria-label="Remover {{ $file->getClientOriginalName() }}" />
                                             </li>
                                         @endforeach
                                     </ul>
-                                @endif
-                                <flux:textarea wire:model="draft" rows="auto" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
-                                @error('draft')
-                                    <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                                @enderror
-                            </div>
-                            @if ($attachments === [])
-                                <flux:button type="button" variant="subtle" icon="microphone" class="@max-md:ms-auto" aria-label="Gravar áudio" title="Gravar áudio" x-show="mode === 'reply' && !filled" x-on:click="$dispatch('voice-start')" />
-                                <flux:button type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply' && filled" x-bind:disabled="uploading > 0" />
-                            @else
-                                <flux:button type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply'" x-bind:disabled="uploading > 0" />
+                                </div>
                             @endif
-                            <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto rounded-md bg-warn px-3 py-2 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
+
+                            <p x-show="uploading > 0" x-cloak class="mb-2 text-xs text-ink-3" role="status">Enviando arquivo…</p>
+                            <p x-show="notice" x-cloak x-text="notice" class="mb-2 text-xs text-danger" role="alert"></p>
+                            @error('attachments')
+                                <p class="mb-2 text-xs text-danger" role="alert">{{ $message }}</p>
+                            @enderror
+
+                            {{-- Gravador de voz: o estado vive no Alpine (wire:ignore); ver resources/js/voice-recorder.js --}}
+                            <div wire:ignore x-data="voiceRecorder($wire, {{ $ticket->id }})" x-on:voice-start.window="start()">
+                                <p x-show="error" x-cloak x-text="error" class="mb-2 text-xs text-danger" role="alert"></p>
+
+                                <div x-show="phase === 'recording'" x-cloak x-collapse.duration.200ms>
+                                    <div class="mb-2 flex items-center gap-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2">
+                                        <span class="size-2 animate-pulse rounded-full bg-danger" aria-hidden="true"></span>
+                                        <span class="tabular-nums text-sm text-ink" x-text="clock" role="timer"></span>
+                                        <span class="flex-1 text-xs text-ink-2">Gravando… o cliente vê "gravando áudio"</span>
+                                        <flux:button type="button" size="xs" variant="subtle" x-on:click="discard()">Descartar</flux:button>
+                                        <flux:button type="button" size="xs" variant="primary" x-on:click="stop()">Parar</flux:button>
+                                    </div>
+                                </div>
+
+                                <div x-show="phase === 'preview'" x-cloak x-collapse.duration.200ms>
+                                    <div class="mb-2 flex items-center gap-2 rounded-md border border-line bg-canvas px-3 py-2">
+                                        <audio x-bind:src="url" controls class="h-9 min-w-0 flex-1"></audio>
+                                        <flux:button type="button" size="xs" variant="subtle" x-on:click="rerecord()" x-bind:disabled="sending">Regravar</flux:button>
+                                        <flux:button type="button" size="xs" variant="subtle" x-on:click="discard()" x-bind:disabled="sending">Descartar</flux:button>
+                                        <flux:button type="button" size="xs" variant="primary" x-on:click="send()" x-bind:disabled="sending">Enviar</flux:button>
+                                    </div>
+                                </div>
                             </div>
-                            <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. (Alt+P alterna)</p>
-                        </form>
-                    </div>
-                @elseif ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
-                    <p class="text-center text-sm text-ink-3">Ticket encerrado. Somente leitura.</p>
-                @elseif (! $ticket->channel->active)
-                    <p class="text-center text-sm text-ink-3" role="status">Canal desativado. Reative para responder.</p>
-                @elseif ($ticket->status === \App\Enums\TicketStatus::PENDENTE)
-                    <p class="text-center text-sm text-ink-3" role="status">Em triagem automática. Transfira para um setor para um atendente responder.</p>
-                @elseif ($ticket->assigned_user_id === null)
-                    <p class="text-center text-sm text-ink-3">Assuma o ticket para responder.</p>
-                @else
-                    <p class="text-center text-sm text-ink-3">Só o responsável responde este ticket.</p>
-                @endif
-              </div>
+
+                            @error('voice')
+                                <p class="mb-2 text-xs text-danger" role="alert">{{ $message }}</p>
+                            @enderror
+
+                            <form data-testid="composer-form" x-on:submit.prevent="uploading === 0 && submit()" x-on:input="onInput($event)" class="flex flex-col gap-2" x-show="!voiceBusy">
+                                <input
+                                    type="file"
+                                    multiple
+                                    class="hidden"
+                                    x-ref="picker"
+                                    aria-label="Escolher arquivos"
+                                    accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.mp3,.ogg,.m4a,.mp4"
+                                    x-on:change="pickFiles($event)"
+                                >
+                                {{-- Linha 1: abas Responder/Nota. Linha 2: ferramentas, campo e mic (vira Enviar com texto ou arquivo). --}}
+                                <div data-testid="composer-modes">
+                                    <div class="inline-flex rounded-md border border-line bg-canvas p-0.5 text-xs font-medium" role="tablist" aria-label="Tipo de envio">
+                                        <button type="button" role="tab" data-testid="mode-reply" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-sm' : 'text-ink-3 hover:text-ink'" class="rounded px-3 py-1">Responder</button>
+                                        <button type="button" role="tab" data-testid="mode-note" x-on:click="toggle('note')" x-bind:aria-selected="mode === 'note'" x-bind:class="mode === 'note' ? 'bg-warn-soft text-warn shadow-sm' : 'text-ink-3 hover:text-ink'" class="flex items-center gap-1 rounded px-3 py-1"><flux:icon.lock-closed class="size-3" />Nota privada</button>
+                                    </div>
+                                </div>
+                                {{-- Coluna larga (@md): uma linha só. Coluna estreita (1280 px com o painel de contato aberto): o campo ocupa a linha de cima e as ferramentas ficam embaixo. --}}
+                                <div data-testid="composer-tools" class="flex flex-wrap items-end gap-2">
+                                {{-- Seletor de emoji: o elemento vive no Alpine (wire:ignore); ver resources/js/emoji-picker.js --}}
+                                <div class="relative" wire:ignore x-data="emojiPicker" x-on:keydown.escape="close(true)" x-on:click.outside="close()">
+                                    <flux:button type="button" variant="subtle" icon="face-smile" aria-label="Emoji" title="Emoji" aria-haspopup="dialog" x-bind:aria-expanded="open.toString()" x-on:click="toggle()" />
+                                    <div x-ref="panel" x-show="open" x-cloak x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" role="dialog" aria-label="Seletor de emoji" class="origin-bottom-left absolute bottom-full start-0 z-20 mb-2 overflow-hidden rounded-lg border border-line shadow-lg"></div>
+                                </div>
+                                <flux:button type="button" variant="subtle" icon="paper-clip" aria-label="Anexar arquivo" title="Anexar arquivo" x-show="mode === 'reply'" x-on:click="$refs.picker.click()" />
+
+                                <div class="relative" x-on:keydown.escape.window="closeQuickReplies()" x-on:click.outside="$wire.showQuickReplies && $wire.set('showQuickReplies', false)">
+                                    {{-- Coluna muito estreita (celular): o gatilho vira "+", e a lista é a mesma. --}}
+                                    <flux:button type="button" variant="subtle" icon="bolt" class="@max-sm:hidden" aria-label="Respostas rápidas" title="Respostas rápidas" aria-haspopup="true" aria-expanded="{{ $showQuickReplies ? 'true' : 'false' }}" wire:click="toggleQuickReplies" />
+                                    <flux:button type="button" variant="subtle" icon="plus" class="@sm:hidden" aria-label="Mais ações do compositor" title="Mais ações: respostas rápidas" aria-haspopup="true" aria-expanded="{{ $showQuickReplies ? 'true' : 'false' }}" wire:click="toggleQuickReplies" />
+                                    @if ($showQuickReplies)
+                                        <div data-testid="quick-replies-popover" class="absolute bottom-full start-0 z-20 mb-2 w-72 max-w-[80vw] overflow-hidden rounded-lg border border-line bg-surface text-sm shadow-lg">
+                                            <p class="border-b border-line px-3 py-2 text-xs font-semibold text-ink-2">Respostas rápidas</p>
+                                            @forelse ($this->allQuickReplies() as $reply)
+                                                <button type="button" data-body="{{ $reply->body }}" class="flex w-full gap-2 px-3 py-2 text-start hover:bg-surface-2 focus-visible:bg-surface-2" wire:key="qr-all-{{ $reply->id }}" x-on:click="insertQuickReply($el.dataset.body)">
+                                                    <code class="shrink-0 font-semibold">/{{ $reply->shortcut }}</code>
+                                                    <span class="truncate text-ink-2">{{ $reply->body }}</span>
+                                                </button>
+                                            @empty
+                                                <p class="px-3 py-3 text-ink-3">Nenhuma resposta rápida. Cadastre em Configuração.</p>
+                                            @endforelse
+                                        </div>
+                                    @endif
+                                </div>
+
+                                <div class="min-w-0 flex-1 order-first basis-full @md:order-none @md:basis-0" x-data="typingPresence($wire, {{ $ticket->id }})" x-on:composer-mode.window="$event.detail === 'note' && stop()">
+                                    @if (str_starts_with($draft, '/') && ($suggestions = $this->quickReplies())->isNotEmpty())
+                                        <ul class="mb-2 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface text-sm" role="listbox" aria-label="Respostas rápidas">
+                                            @foreach ($suggestions as $suggestion)
+                                                <li wire:key="qr-{{ $suggestion->id }}">
+                                                    <button type="button" class="flex w-full gap-2 px-3 py-2 text-start hover:bg-surface-2" wire:click="useQuickReply({{ $suggestion->id }})">
+                                                        <code class="shrink-0 font-semibold">/{{ $suggestion->shortcut }}</code>
+                                                        <span class="truncate text-ink-2">{{ $suggestion->body }}</span>
+                                                    </button>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
+                                    <flux:textarea wire:model="draft" rows="auto" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
+                                    @error('draft')
+                                        <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                                @if ($attachments === [])
+                                    <flux:button type="button" variant="subtle" icon="microphone" class="@max-md:ms-auto" aria-label="Gravar áudio" title="Gravar áudio" x-show="mode === 'reply' && !filled" x-on:click="$dispatch('voice-start')" />
+                                    <flux:button type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply' && filled" x-bind:disabled="uploading > 0" />
+                                @else
+                                    <flux:button type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply'" x-bind:disabled="uploading > 0" />
+                                @endif
+                                <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto rounded-md bg-warn px-3 py-2 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
+                                </div>
+                                <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. (Alt+P alterna)</p>
+                            </form>
+                        </div>
+                    @elseif ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
+                        <p class="text-center text-sm text-ink-3">Ticket encerrado. Somente leitura.</p>
+                    @elseif (! $ticket->channel->active)
+                        <p class="text-center text-sm text-ink-3" role="status">Canal desativado. Reative para responder.</p>
+                    @elseif ($ticket->status === \App\Enums\TicketStatus::PENDENTE)
+                        <p class="text-center text-sm text-ink-3" role="status">Em triagem automática. Transfira para um setor para um atendente responder.</p>
+                    @elseif ($ticket->assigned_user_id === null)
+                        <p class="text-center text-sm text-ink-3">Assuma o ticket para responder.</p>
+                    @else
+                        <p class="text-center text-sm text-ink-3">Só o responsável responde este ticket.</p>
+                    @endif
+                </div>
             </footer>
         @else
             @php
