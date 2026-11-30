@@ -146,10 +146,11 @@ class TicketDetailsBlocksTest extends TestCase
         $this->actingAs($this->admin());
         $contact = Contact::factory()->create();
 
-        foreach ([false, true] as $editing) {
+        // [compact, editing]: o painel da Inbox (leitura e edição) e a gaveta de Contatos (leitura e edição).
+        foreach ([[true, false], [true, true], [false, false], [false, true]] as [$compact, $editing]) {
             $html = Blade::render(
-                '<livewire:contacts.contact-card :contact-id="$id" :compact="true" :editing="$editing"><div data-testid="details-ticket"></div></livewire:contacts.contact-card>',
-                ['id' => $contact->id, 'editing' => $editing],
+                '<livewire:contacts.contact-card :contact-id="$id" :compact="$compact" :editing="$editing"><div data-testid="details-ticket"></div></livewire:contacts.contact-card>',
+                ['id' => $contact->id, 'compact' => $compact, 'editing' => $editing],
             );
             $dom = new \DOMDocument;
             @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -157,20 +158,23 @@ class TicketDetailsBlocksTest extends TestCase
             $this->assertNotNull($root);
 
             $before = [];
+            $after = [];
             $found = false;
             foreach ($root->childNodes as $node) {
                 if ($node->nodeType === XML_COMMENT_NODE && str_starts_with(trim($node->textContent), '[if FRAGMENT')) {
                     $found = true;
-                    break;
-                }
-                if ($node->nodeType === XML_ELEMENT_NODE) {
-                    $before[] = $node;
+                } elseif ($node->nodeType === XML_ELEMENT_NODE) {
+                    $found ? $after[] = $node : $before[] = $node;
                 }
             }
 
-            $mode = $editing ? 'edição' : 'compacto';
+            $mode = ($compact ? 'compacto' : 'gaveta').($editing ? ' em edição' : '');
             $this->assertTrue($found, "marcador do slot não é filho direto da raiz ({$mode})");
             $this->assertCount(1, $before, "um só elemento antes do slot ({$mode})");
+
+            // O rodapé é só do painel compacto em leitura: filho direto da raiz, depois do slot (nunca dentro do `div.contents`).
+            $footers = array_filter($after, fn (\DOMNode $n): bool => $n instanceof \DOMElement && $n->getAttribute('data-testid') === 'contact-actions');
+            $this->assertCount($compact && ! $editing ? 1 : 0, $footers, "rodapé depois do slot, filho direto da raiz ({$mode})");
         }
     }
 
