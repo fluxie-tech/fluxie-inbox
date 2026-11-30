@@ -77,6 +77,20 @@ encerrado sem a despedida.
 - `AutoCloseRun` continua contando avisos e despedidas a partir do retorno da decisão.
 - Teste: falha na criação da mensagem desfaz a marca do aviso (e o encerramento, no caso da despedida).
 
+### Task 7: interruptor ligado pelo teclado não grava (Encerramento e Feriados)
+
+Achado na conferência visual (30/11), já na `main`; o dono pediu a correção nesta leva. Pelo teclado (Espaço no `keyup`, Enter
+no `keydown`) o `ui-switch` do Flux chama `press()` direto, sem `click`, e só dispara `input` e `change`
+(`vendor/livewire/flux/dist/flux-lite.min.js`). Os interruptores ligados por `wire:click` mudam na tela e não chamam o servidor.
+Com o mouse o clique também passa por `press()` e dispara `change`.
+
+- `resources/views/livewire/settings/closing.blade.php` ("Pede resumo" e "Ativo") e
+  `resources/views/livewire/settings/holidays.blade.php` ("A empresa fecha"): `wire:click` vira `wire:change`, com a mesma
+  chamada e os mesmos argumentos.
+- Teste de guarda, no molde do `tests/Unit/AlpineCspSubsetTest.php`: nenhuma view tem `flux:switch` com `wire:click`.
+- Prova no navegador: Tab + Espaço e clique de mouse gravam nas duas telas; a recusa do "Ativo" continua voltando o interruptor
+  e o foco.
+
 ## Item fechado sem código
 
 "Aviso parado na caixa de saída de chamado encerrado e depois reaberto" (`SendTicketMessage.php:137`): no código de hoje um
