@@ -444,7 +444,7 @@ class InboxQueueCardTest extends TestCase
         $this->assertStringNotContainsString('data-testid="card-protocol"', $html, 'o número do ticket já aparece em outros lugares da tela');
     }
 
-    /** Nada some: sem espaço ao lado do selo, o protocolo desce de linha em vez de ser cortado (na fila e no histórico recente). */
+    /** Nada some: sem espaço ao lado do selo, o protocolo desce de linha em vez de ser cortado (só o card do histórico recente, Mais > Encerrados). */
     public function test_protocolo_desce_de_linha_em_vez_de_ser_cortado(): void
     {
         $this->ticket();

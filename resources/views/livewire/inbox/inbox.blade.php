@@ -135,8 +135,7 @@
                                 @endif
                             </span>
 
-                            {{-- `@container`: a linha do selo decide pela largura do próprio card se o atendente mostra o nome ou só a foto. --}}
-                            <span class="@container min-w-0 flex-1">
+                            <span class="min-w-0 flex-1">
                                 <span class="flex items-baseline justify-between gap-2">
                                     <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
                                     <span data-testid="card-time" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
