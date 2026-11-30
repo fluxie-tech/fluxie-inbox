@@ -23,7 +23,7 @@ class AutoCloseMessages
         return $channel !== null && $channel->active && $channel->status === ChannelStatus::WORKING;
     }
 
-    /** Cria a mensagem do passo dado e a põe na fila; falso se o passo não manda nada (despedida desligada ou canal parado). */
+    /** Cria a mensagem do passo dado (dentro da transação da decisão) e põe o envio na fila depois do commit; falso se o passo não manda nada (despedida desligada ou canal parado). */
     public function send(AutoCloseStep $step, Ticket $ticket, AutoCloseSnapshot $config): bool
     {
         $template = match (true) {
@@ -37,7 +37,7 @@ class AutoCloseMessages
         }
 
         $message = $this->messages->create($ticket, null, AutoCloseSettings::render($template, $ticket), MessageOrigin::BOT, autoReply: true);
-        SendTicketMessageJob::dispatch($message->id);
+        SendTicketMessageJob::dispatch($message->id)->afterCommit();
 
         if ($step === AutoCloseStep::CLOSE) {
             // A despedida sai depois do CloseTicket: grava no evento de encerramento recém-criado que ela foi enviada.

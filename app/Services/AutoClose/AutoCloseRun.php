@@ -21,7 +21,6 @@ class AutoCloseRun
     public function __construct(
         private readonly AutoCloseCandidates $candidates,
         private readonly LastCountingMessage $last,
-        private readonly AutoCloseMessages $messages,
         private readonly AutoCloseDecision $decision,
     ) {}
 
@@ -50,7 +49,6 @@ class AutoCloseRun
 
             try {
                 $done = ($this->decision)($id, $clock, $config, $now, $count['warned'] < self::MAX_WARNINGS, $farewells < self::MAX_FAREWELLS);
-                $sent = $done !== null && $this->messages->send($done[0], $done[1], $config);
             } catch (Throwable $e) {
                 // Um chamado com problema não pode travar os seguintes a cada minuto: registra e segue.
                 Context::scope(fn () => report($e), ['auto_close_ticket_id' => $id]);
@@ -63,7 +61,7 @@ class AutoCloseRun
             if ($done !== null) {
                 $warning = $done[0] === AutoCloseStep::WARN;
                 $count[$warning ? 'warned' : 'closed']++;
-                $farewells += ! $warning && $sent ? 1 : 0;
+                $farewells += ! $warning && $done[2] ? 1 : 0;
             }
         }
 
