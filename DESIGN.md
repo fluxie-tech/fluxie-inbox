@@ -361,6 +361,10 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
   caixa-alta, índigo.
 - **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
+- **Separador de dia:** pílula centrada (`surface`, borda `line`, `rounded-full`, 12 px `ink-2`) com "Hoje", "Ontem", dia da semana e data, ou a data completa em outro ano.
+- **Agrupamento:** mensagens seguidas do mesmo autor, direção e origem em até 5 minutos formam um grupo. Só a primeira leva a linha de autor
+  (12 px `ink-3`, nome em `ink-2` semibold, do lado da bolha; "Você" para o próprio usuário); as seguintes ficam a 2 px da anterior, com o
+  canto do lado do autor menor. Hora e tiques seguem em cada bolha. Automação e mensagem do celular não levam linha de autor.
 
 Bolhas ocupam até 75 % da largura e no máximo 68 caracteres (`max-w-[min(75%,68ch)]`, medida de leitura), 8 × 12 px de
 respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).

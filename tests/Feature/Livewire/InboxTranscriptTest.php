@@ -70,6 +70,44 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringNotContainsString('max-w-[75%]', $html);
     }
 
+    public function test_conversa_de_dois_dias_tem_um_separador_por_dia(): void
+    {
+        $this->travelTo('2026-11-30 18:00:00');
+        [$me, $ticket] = $this->mine();
+        Message::factory()->for($ticket)->create(['body' => 'de ontem', 'sent_at' => '2026-11-29 15:00:00']);
+        Message::factory()->for($ticket)->create(['body' => 'de hoje', 'sent_at' => '2026-11-30 15:00:00']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(2, substr_count($html, 'data-testid="day-separator"'));
+        $this->assertSame(2, substr_count($html, 'role="separator"'));
+        $this->assertMatchesRegularExpression('/Ontem.*Hoje/s', $html);
+    }
+
+    public function test_primeira_bolha_do_grupo_tem_linha_de_autor_e_as_seguintes_nao(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $ticket->contact->update(['name' => 'Joaquim Silva']);
+        Message::factory()->for($ticket)->create(['body' => 'primeira', 'sent_at' => now()->subMinutes(2)]);
+        Message::factory()->for($ticket)->create(['body' => 'segunda', 'sent_at' => now()->subMinute()]);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
+        $this->assertSame(1, substr_count($html, 'data-continues="1"'));
+        $this->assertStringContainsString('Joaquim Silva', $html);
+    }
+
+    public function test_mensagem_do_proprio_usuario_mostra_voce(): void
+    {
+        [$me, $ticket] = $this->mine();
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'minha']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertMatchesRegularExpression('/data-testid="author-line"[^>]*>.*?Você/s', $html);
+    }
+
     public function test_mostra_as_200_ultimas_mensagens_em_ordem(): void
     {
         $ticket = $this->ticket();

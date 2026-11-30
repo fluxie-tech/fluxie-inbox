@@ -27,7 +27,7 @@ final class TranscriptQuery
             return ['messages' => new Collection, 'notes' => new Collection];
         }
 
-        $messages = $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'contact'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::LIMIT)->get()->reverse()->values();
+        $messages = $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'contact', 'author'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::LIMIT)->get()->reverse()->values();
 
         // Só as notas desde a mensagem mais antiga da página, para a conversa não ganhar notas soltas do passado.
         $oldest = $messages->first()?->sent_at;

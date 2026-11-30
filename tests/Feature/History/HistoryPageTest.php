@@ -200,6 +200,20 @@ class HistoryPageTest extends TestCase
             ->assertDontSeeHtml('wire:submit="send"');
     }
 
+    public function test_colega_ve_o_nome_do_atendente_e_nao_voce_na_linha_de_autor(): void
+    {
+        $author = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Marina Alves']);
+        $ticket = $this->closed('Joaquim', ['assigned_user_id' => $author->id]);
+        Message::factory()->for($ticket)->create([
+            'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $author->id, 'body' => 'Atendido',
+        ]);
+
+        $html = $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('select', $ticket->id)->html();
+
+        $this->assertMatchesRegularExpression('/data-testid="author-line"[^>]*>.*?Marina Alves/s', $html);
+        $this->assertStringNotContainsString('Você', $html);
+    }
+
     public function test_ticket_de_outro_setor_responde_403_ao_selecionar_e_na_midia(): void
     {
         Storage::fake('local');

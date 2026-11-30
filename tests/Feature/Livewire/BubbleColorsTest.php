@@ -63,7 +63,7 @@ class BubbleColorsTest extends TestCase
         $client = $this->bubble($html, 'Oi do cliente');
         $this->assertStringContainsString('[--bubble-bg:var(--color-surface)]', $client);
         $this->assertStringContainsString('border-line', $client);
-        $this->assertStringContainsString('[--bubble-bg:var(--color-accent-soft)]', $this->bubble($html, 'Resposta do atendente'));
+        $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $this->bubble($html, 'Resposta do atendente'));
     }
 
     public function test_bolha_do_bot_tem_o_tom_do_bot_e_o_rotulo_no_mesmo_tom(): void

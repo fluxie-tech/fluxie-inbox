@@ -14,10 +14,8 @@
 @endphp
 
 @php
-    // Notas internas (só no Inbox; o Histórico não passa `$notes`) entram na conversa pelo horário.
-    $timeline = $messages->concat($notes ?? collect())
-        ->sortBy(fn ($item) => $item instanceof \App\Models\TicketNote ? $item->created_at : $item->sent_at)
-        ->values();
+    // Notas internas (só no Inbox; o Histórico não passa `$notes`) entram na conversa pelo horário, com separador de dia e grupos por autor.
+    $timeline = app(\App\Services\Inbox\TranscriptTimeline::class)->build($messages, $notes ?? collect(), $tz, now(), auth()->id());
 @endphp
 
 {{-- Botão direito (resources/js/conversation-context-menu.js): na bolha com menu abre o da setinha; no texto selecionado, o "Copiar" daqui.
@@ -37,13 +35,21 @@
         <button type="button" role="menuitem" x-on:click="copySelection()" class="flex w-full items-center gap-2 rounded px-2 py-1 text-start hover:bg-canvas"><svg class="size-4 text-ink-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 3.5A1.5 1.5 0 0 1 8.5 2h6A1.5 1.5 0 0 1 16 3.5v8a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 7 11.5v-8Z"/><path d="M4 6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 17h6a1.5 1.5 0 0 0 1.5-1.5V15H8.5A3.5 3.5 0 0 1 5 11.5V6H4Z"/></svg>Copiar</button>
     </div>
 
-@foreach ($timeline as $message)
-    @if ($message instanceof \App\Models\TicketNote)
-        @include('livewire.inbox.note', ['note' => $message])
+@foreach ($timeline as $row)
+    @if ($row->kind === 'day')
+        <div data-testid="day-separator" role="separator" class="flex justify-center py-1">
+            <span class="rounded-full border border-line bg-surface px-2.5 text-xs text-ink-2">{{ $row->dayLabel }}</span>
+        </div>
+        @continue
+    @endif
+
+    @if ($row->kind === 'note')
+        @include('livewire.inbox.note', ['note' => $row->item])
         @continue
     @endif
 
     @php
+        $message = $row->item;
         $out = $message->direction === \App\Enums\MessageDirection::OUT;
         $outside = $message->origin === \App\Enums\MessageOrigin::FORA_DO_PAINEL;
         $tick = match ($message->delivery_status) {
@@ -76,15 +82,19 @@
             : 'none';
     @endphp
 
-    <div wire:key="message-{{ $message->id }}" id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }}">
-        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-xl px-3 py-2 text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
+    @if ($row->author)
+        <p data-testid="author-line" class="flex px-1 text-xs text-ink-3 {{ $out ? 'justify-end' : 'justify-start' }}"><span class="font-semibold text-ink-2">{{ $row->author }}</span></p>
+    @endif
+
+    <div wire:key="message-{{ $message->id }}" id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5!' : '' }}">
+        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-xl px-3 py-2 {{ $row->continues ? ($out ? 'rounded-se-sm' : 'rounded-ss-sm') : '' }} text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
             // Cada tipo tem a sua cara: cliente (branca com borda), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
             // (tracejada). O âmbar fica só para nota interna e aviso.
             $outside => 'border border-dashed border-ink-3 bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
             $message->origin === \App\Enums\MessageOrigin::BOT => 'bg-(--bubble-bg) [--bubble-bg:color-mix(in_oklab,var(--color-bot)_15%,var(--color-canvas))]',
             $out => 'bg-(--bubble-bg) [--bubble-bg:var(--color-bubble-out)]',
             default => 'border border-line bg-(--bubble-bg) [--bubble-bg:var(--color-surface)] dark:[--bubble-bg:var(--color-canvas)]',
-        } }}" @if ($hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @endif>
+        } }}" @if ($row->continues) data-continues="1" @endif @if ($hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @endif>
             @if ($message->origin === \App\Enums\MessageOrigin::BOT)
                 <p class="mb-0.5 font-mono text-xs tracking-wide text-bot uppercase">Automação · resposta automática</p>
             @endif
