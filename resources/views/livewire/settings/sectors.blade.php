@@ -21,7 +21,7 @@
 
                             <div class="min-w-36 flex-1" x-data="sectorRow(@js($sector->name))">
                                 <p x-show="! editing" class="flex items-center gap-1 text-sm font-semibold text-ink">
-                                    <span class="me-1 font-mono text-xs text-ink-3">{{ $loop->iteration }}</span>
+                                    <span class="me-1 tabular-nums text-xs text-ink-3">{{ $loop->iteration }}</span>
                                     <span class="truncate">{{ $sector->name }}</span>
                                     <flux:button size="xs" variant="subtle" icon="pencil-square" class="min-h-6! min-w-6!" x-on:click="start()" aria-label="Renomear {{ $sector->name }}" />
                                 </p>

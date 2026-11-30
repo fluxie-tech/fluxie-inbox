@@ -52,6 +52,6 @@
     {{-- A duração fica à esquerda; a hora e os tiques da bolha ficam à direita da mesma linha (`message-time`, modo `audio`, que o
          `media.blade.php` põe fora deste `wire:ignore` para os tiques seguirem atualizando). --}}
     <div data-testid="audio-meta" class="col-start-2 flex items-center">
-        <span class="font-mono text-xs leading-4 text-ink-2 tabular-nums" x-text="timeLabel">0:00</span>
+        <span class="text-xs leading-4 text-ink-2 tabular-nums" x-text="timeLabel">0:00</span>
     </div>
 </div>

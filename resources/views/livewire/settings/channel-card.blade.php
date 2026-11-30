@@ -50,7 +50,7 @@
                 <div class="flex justify-between gap-3"><dt class="text-ink-3">Sessão</dt><dd class="truncate font-mono text-ink-2">{{ $channel->waha_session }}</dd></div>
                 <div class="flex justify-between gap-3">
                     <dt class="text-ink-3">Último evento</dt>
-                    <dd class="font-mono text-ink-2">{{ $channel->last_event_at?->timezone(config('app.display_timezone'))->format('d/m/Y H:i:s') ?? '—' }}</dd>
+                    <dd class="tabular-nums text-ink-2">{{ $channel->last_event_at?->timezone(config('app.display_timezone'))->format('d/m/Y H:i:s') ?? '—' }}</dd>
                 </div>
             </dl>
         </div>
@@ -243,7 +243,7 @@
                     </div>
 
                     @if ($sentMessage)
-                        <p class="mt-3 font-mono text-xs text-ok">{{ $sentMessage }}</p>
+                        <p class="mt-3 text-xs text-ok">{{ $sentMessage }}</p>
                     @endif
                 </div>
             @endif

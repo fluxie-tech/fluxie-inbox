@@ -19,7 +19,7 @@
                     <rect width="100" height="8" rx="2" class="fill-line" />
                     <rect width="{{ $row['value'] > 0 ? max(1, round($row['value'] / $max * 100)) : 0 }}" height="8" rx="2" class="fill-accent" />
                 </svg>
-                <span class="text-end font-mono text-ink">{{ $row['value'] }}</span>
+                <span class="text-end tabular-nums text-ink">{{ $row['value'] }}</span>
             </li>
         @endforeach
     </ul>

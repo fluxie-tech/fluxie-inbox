@@ -4,24 +4,24 @@
         <dl class="text-sm">
             <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                 <dt class="text-ink-2">Último backup bom</dt>
-                <dd class="font-mono text-xs text-ink">{{ $lastSuccess?->format('d/m/Y H:i') ?? 'Nunca' }}</dd>
+                <dd class="tabular-nums text-xs text-ink">{{ $lastSuccess?->format('d/m/Y H:i') ?? 'Nunca' }}</dd>
             </div>
             <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                 <dt class="text-ink-2">Backup automático</dt>
-                <dd class="font-mono text-xs text-ink">todo dia às {{ $hour }}</dd>
+                <dd class="tabular-nums text-xs text-ink">todo dia às {{ $hour }}</dd>
             </div>
             <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                 <dt class="text-ink-2">Guardados</dt>
-                <dd class="text-right font-mono text-xs text-ink">{{ $keep['diario'] }} diários, {{ $keep['semanal'] }} semanais e {{ $keep['manual'] }} manuais</dd>
+                <dd class="text-right tabular-nums text-xs text-ink">{{ $keep['diario'] }} diários, {{ $keep['semanal'] }} semanais e {{ $keep['manual'] }} manuais</dd>
             </div>
             <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                 <dt class="text-ink-2">Espaço usado</dt>
-                <dd class="text-right font-mono text-xs text-ink">{{ number_format($bytes / 1_000_000, 1, ',', '.') }} MB em {{ count($files) }} {{ count($files) === 1 ? 'arquivo' : 'arquivos' }}</dd>
+                <dd class="text-right tabular-nums text-xs text-ink">{{ number_format($bytes / 1_000_000, 1, ',', '.') }} MB em {{ count($files) }} {{ count($files) === 1 ? 'arquivo' : 'arquivos' }}</dd>
             </div>
             @if ($lastRestore !== null)
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Última restauração</dt>
-                    <dd class="text-right font-mono text-xs break-all text-ink">{{ $lastRestore['at']->format('d/m/Y H:i') }} · {{ $lastRestore['file'] }} · {{ $lastRestore['actor'] }}</dd>
+                    <dd class="text-right tabular-nums text-xs break-all text-ink">{{ $lastRestore['at']->format('d/m/Y H:i') }} · <span class="font-mono">{{ $lastRestore['file'] }}</span> · {{ $lastRestore['actor'] }}</dd>
                 </div>
             @endif
         </dl>
@@ -73,13 +73,13 @@
             <div class="p-4">
                 <dl class="divide-y divide-line text-sm">
                     <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">{{ $target !== null ? 'Banco' : 'Arquivo' }}</dt><dd class="font-mono break-all text-ink">{{ $info['name'] ?? '' }}</dd></div>
-                    <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">{{ $target !== null ? 'Guardado em' : 'Criado em' }}</dt><dd class="font-mono text-ink">{{ $info['created'] ?? '' }}</dd></div>
+                    <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">{{ $target !== null ? 'Guardado em' : 'Criado em' }}</dt><dd class="tabular-nums text-ink">{{ $info['created'] ?? '' }}</dd></div>
                     @if ($source !== null)
                         <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">Banco de origem</dt><dd class="font-mono text-ink">{{ $info['database'] ?? '' }}</dd></div>
                         <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">Versões (servidor / pg_dump)</dt><dd class="font-mono text-ink">{{ $info['server'] ?? '' }} / {{ $info['dump'] ?? '' }}</dd></div>
                         <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">Compressão</dt><dd class="font-mono text-ink">{{ $info['compression'] ?? '' }}</dd></div>
                     @endif
-                    <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">Tamanho</dt><dd class="font-mono text-ink">{{ $info['size'] ?? '' }}</dd></div>
+                    <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">Tamanho</dt><dd class="tabular-nums text-ink">{{ $info['size'] ?? '' }}</dd></div>
                 </dl>
 
                 <div class="mt-4 rounded-lg bg-canvas p-3 text-xs text-ink-2">

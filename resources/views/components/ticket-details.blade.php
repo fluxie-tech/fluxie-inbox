@@ -52,7 +52,7 @@
         <ol class="space-y-2 text-xs">
             @forelse ($events as $event)
                 <li wire:key="event-{{ $event->id }}">
-                    <span class="font-mono text-xs text-ink-3">{{ $event->created_at->timezone($tz)->format('d/m H:i') }}</span>
+                    <span class="tabular-nums text-xs text-ink-3">{{ $event->created_at->timezone($tz)->format('d/m H:i') }}</span>
                     <span class="text-ink">{{ $timeline->sentence($event) }}</span>
                 </li>
             @empty

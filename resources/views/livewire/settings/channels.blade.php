@@ -80,12 +80,12 @@
                                 <th class="px-4 py-2 font-semibold">Hora</th>
                             </tr>
                         </thead>
-                        <tbody class="font-mono text-ink-2">
+                        <tbody class="text-ink-2">
                             @foreach ($lastEvents as $event)
                                 <tr class="border-t border-line">
-                                    <td class="px-4 py-2">{{ $event['event'] }}</td>
-                                    <td class="px-4 py-2">{{ $event['session'] ?? '—' }}</td>
-                                    <td class="px-4 py-2 whitespace-nowrap">{{ $event['at'] ?? '—' }}</td>
+                                    <td class="px-4 py-2 font-mono">{{ $event['event'] }}</td>
+                                    <td class="px-4 py-2 font-mono">{{ $event['session'] ?? '—' }}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap tabular-nums">{{ $event['at'] ?? '—' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

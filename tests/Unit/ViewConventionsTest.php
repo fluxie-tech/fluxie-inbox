@@ -165,4 +165,59 @@ class ViewConventionsTest extends TestCase
 
         $this->assertSame($aprovado, $atual, 'botão de ação é <flux:button>; <button> cru só para gatilho interno aprovado (docs/ui-botoes.md)');
     }
+
+    /** Mono só em código (DESIGN.md, "The Mono Is Code Rule", papel `typography.code`): cada view com `font-mono` está aqui com o motivo. */
+    public function test_font_mono_so_nas_views_aprovadas(): void
+    {
+        $allowed = [
+            'components/link-card.blade.php' => 'título do cartão é o protocolo',
+            'layouts/app/sidebar.blade.php' => 'atalho "Ctrl K"',
+            'livewire/audit/index.blade.php' => 'protocolo do chamado',
+            'livewire/audit/system-log.blade.php' => 'IP',
+            'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
+            'livewire/history/index.blade.php' => 'protocolo',
+            'livewire/inbox/inbox.blade.php' => 'protocolo',
+            'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
+            'livewire/inbox/transcript.blade.php' => 'rótulos de autor/estado em caixa-alta na bolha e "Antes:"',
+            'livewire/settings/backups.blade.php' => 'nome de arquivo e de banco, versões, compressão',
+            'livewire/settings/channel-card.blade.php' => 'engine, sessão e código de pareamento',
+            'livewire/settings/channels.blade.php' => 'URL do webhook, evento e sessão',
+            'livewire/settings/company.blade.php' => 'botão "Monoespaçado" da assinatura',
+            'livewire/settings/system.blade.php' => 'versão e variáveis de ambiente',
+            'pages/settings/two-factor/⚡recovery-codes.blade.php' => 'códigos de recuperação do 2FA',
+        ];
+
+        foreach ($this->views() as $path => $html) {
+            if ($path === 'welcome.blade.php' || ! str_contains($html, 'font-mono')) {
+                continue;
+            }
+
+            $this->assertArrayHasKey($path, $allowed, "{$path}: font-mono só para código; número e data usam tabular-nums");
+        }
+    }
+
+    public function test_hora_contadores_e_valores_sao_inter_com_tabular_nums(): void
+    {
+        $views = $this->views();
+        $classes = [
+            'message-time' => $views['livewire/inbox/message-time.blade.php'],
+            'card-time' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-time"'),
+            'card-unread' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-unread"'),
+            'aba aguardando' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], "\$tabCounts['aguardando']))<span"),
+            'aba meus' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], "\$tabCounts['meus']))<span"),
+            'x-stat' => $this->classeDe($views['components/stat.blade.php'], 'data-stat-value'),
+        ];
+
+        foreach ($classes as $nome => $trecho) {
+            $this->assertStringNotContainsString('font-mono', $trecho, $nome);
+            $this->assertStringContainsString('tabular-nums', $trecho, $nome);
+        }
+    }
+
+    private function classeDe(string $html, string $ancora): string
+    {
+        $this->assertSame(1, preg_match('/'.preg_quote($ancora, '/').'.*?class="([^"]*)"|class="([^"]*)"[^>]*?'.preg_quote($ancora, '/').'/', $html, $m), $ancora);
+
+        return $m[1] !== '' ? $m[1] : $m[2];
+    }
 }

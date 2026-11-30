@@ -10,7 +10,7 @@
             <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-medium text-ink">{{ $contact['name'] }}</p>
                 @foreach ($contact['phones'] as $phone)
-                    <p class="truncate font-mono text-xs text-ink-2">{{ $phone }}</p>
+                    <p class="truncate tabular-nums text-xs text-ink-2">{{ $phone }}</p>
                 @endforeach
                 @if ($waId !== null)
                     @if ($readonly ?? false)

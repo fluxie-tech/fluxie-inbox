@@ -24,7 +24,7 @@
         @forelse ($holidays as $holiday)
             <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 last:border-b-0" wire:key="holiday-{{ $holiday->id }}">
                 <span class="min-w-0 flex-1">
-                    <span class="font-mono text-xs text-ink-3">{{ $holiday->date->format('d/m/Y') }} {{ $weekdays[$holiday->date->dayOfWeek] }}</span> · {{ $holiday->name }}
+                    <span class="tabular-nums text-xs text-ink-3">{{ $holiday->date->format('d/m/Y') }} {{ $weekdays[$holiday->date->dayOfWeek] }}</span> · {{ $holiday->name }}
                 </span>
                 <x-status-badge :status="$holiday->kind" />
                 <flux:switch :checked="$holiday->closes" wire:change="setCloses({{ $holiday->id }}, {{ $holiday->closes ? 'false' : 'true' }})" label="A empresa fecha" aria-label="A empresa fecha em {{ $holiday->name }} ({{ $holiday->date->format('d/m/Y') }})" />
@@ -92,7 +92,7 @@
                         <tbody>
                             @foreach ($preview as $line)
                                 <tr class="border-t border-line" wire:key="preview-{{ $loop->index }}">
-                                    <td class="whitespace-nowrap py-1.5 pr-3 font-mono text-xs text-ink-3">{{ $line['date'] }} {{ $line['weekday'] }}</td>
+                                    <td class="whitespace-nowrap py-1.5 pr-3 tabular-nums text-xs text-ink-3">{{ $line['date'] }} {{ $line['weekday'] }}</td>
                                     <td class="py-1.5 pr-3">{{ $line['name'] }}</td>
                                     <td class="py-1.5 pr-3">
                                         @if ($line['kind'] !== '')

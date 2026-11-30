@@ -15,7 +15,7 @@
             ], fn ($value) => $value !== null && $value !== '') as $label => $value)
                 <div class="space-y-0.5">
                     <dt class="text-xs text-ink-3">{{ $label }}</dt>
-                    <dd @class(['text-sm font-medium break-words text-ink', 'font-mono' => $label === 'Telefone'])>{{ $value }}</dd>
+                    <dd @class(['text-sm font-medium break-words text-ink', 'tabular-nums' => $label === 'Telefone'])>{{ $value }}</dd>
                 </div>
             @endforeach
         </dl>
@@ -100,7 +100,7 @@
             {{-- `pe-8`: o X do flyout é absoluto no canto e o nome longo não passa por baixo dele. --}}
             <div class="min-w-0 pe-8">
                 <h2 class="text-base font-semibold break-words text-ink">{{ $contact->label() }}</h2>
-                <p class="font-mono text-ink-2">{{ $contact->phoneLabel() }}</p>
+                <p class="tabular-nums text-ink-2">{{ $contact->phoneLabel() }}</p>
             </div>
         </div>
 
@@ -197,7 +197,7 @@
 <form wire:submit="save" class="space-y-3 text-sm">
     <div>
         <h2 class="text-xs font-semibold text-ink-3">Contato</h2>
-        <p class="mt-1 font-mono text-ink">{{ $contact->phoneLabel() }}</p>
+        <p class="mt-1 tabular-nums text-ink">{{ $contact->phoneLabel() }}</p>
     </div>
 
     <flux:input size="sm" label="Nome" wire:model="form.name" />

@@ -15,9 +15,9 @@
             @endif
 
             <dl class="grid grid-cols-1 gap-3 p-4 text-sm sm:grid-cols-3">
-                <div><dt class="text-xs text-ink-3">Enviados</dt><dd class="font-mono text-xs text-ink">{{ $synced }} sincronizado{{ $synced === 1 ? '' : 's' }}</dd></div>
-                <div><dt class="text-xs text-ink-3">Na fila</dt><dd class="font-mono text-xs text-ink">{{ $pending }} pendente{{ $pending === 1 ? '' : 's' }}</dd></div>
-                <div><dt class="text-xs text-ink-3">Com erro</dt><dd class="font-mono text-xs text-ink">{{ $failed }}</dd></div>
+                <div><dt class="text-xs text-ink-3">Enviados</dt><dd class="tabular-nums text-xs text-ink">{{ $synced }} sincronizado{{ $synced === 1 ? '' : 's' }}</dd></div>
+                <div><dt class="text-xs text-ink-3">Na fila</dt><dd class="tabular-nums text-xs text-ink">{{ $pending }} pendente{{ $pending === 1 ? '' : 's' }}</dd></div>
+                <div><dt class="text-xs text-ink-3">Com erro</dt><dd class="tabular-nums text-xs text-ink">{{ $failed }}</dd></div>
             </dl>
 
             <div data-panel-footer class="flex flex-wrap gap-2 border-t border-line px-4 py-3">

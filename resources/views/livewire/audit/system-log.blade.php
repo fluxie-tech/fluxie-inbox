@@ -36,7 +36,7 @@
                 <flux:table.rows>
                     @forelse ($logs as $log)
                         <flux:table.row wire:key="log-{{ $log->id }}">
-                            <flux:table.cell class="px-4! py-[11px] border-line!"><span class="font-mono text-sm whitespace-nowrap text-ink-2">{{ $log->created_at->timezone(config()->string('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
+                            <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm whitespace-nowrap text-ink-2">{{ $log->created_at->timezone(config()->string('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] border-line!"><x-status-badge tone="neutral">{{ \App\Enums\AuditAction::tryFrom($log->action)?->label() ?? $log->action }}</x-status-badge></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] whitespace-normal border-line!"><span class="text-sm break-words text-ink-2">{{ \App\Support\AuditLogText::sentence($log) }}</span></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] border-line!"><span class="font-mono text-sm text-ink-2">{{ $log->ip ?? '—' }}</span></flux:table.cell>

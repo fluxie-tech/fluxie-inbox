@@ -98,7 +98,7 @@ new #[Title('Meus alertas')] class extends Component {
                     <label for="alert-volume" class="text-sm text-ink-2">Volume</label>
                     <div class="flex items-center gap-3">
                         <input id="alert-volume" type="range" min="0" max="100" step="5" wire:model.live.debounce.300ms="volume" class="h-6 w-full accent-accent" />
-                        <span class="w-10 text-end font-mono text-xs font-semibold text-ink">{{ $volume }}%</span>
+                        <span class="w-10 text-end tabular-nums text-xs font-semibold text-ink">{{ $volume }}%</span>
                     </div>
                     <flux:error name="volume" />
                 </div>

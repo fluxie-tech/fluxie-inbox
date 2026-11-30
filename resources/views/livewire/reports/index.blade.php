@@ -48,8 +48,8 @@
                                 <flux:table.cell class="px-4! py-[11px] border-line!"><a href="{{ route('inbox') }}" wire:navigate class="block min-h-6 truncate text-sm leading-6 text-ink underline-offset-2 hover:underline" title="{{ $row['contact'] }}">{{ $row['contact'] }}</a></flux:table.cell>
                                 <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink-2" title="{{ $row['sector'] ?? 'Fila geral' }}">{{ $row['sector'] ?? 'Fila geral' }}</span></flux:table.cell>
                                 <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink-2" title="{{ $row['agent'] ?? '—' }}">{{ $row['agent'] ?? '—' }}</span></flux:table.cell>
-                                <flux:table.cell class="px-4! py-[11px] border-line!"><span class="font-mono text-sm text-ink-2">{{ $row['since']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
-                                <flux:table.cell class="px-4! py-[11px] border-line!"><span class="font-mono text-sm text-ink-2">{{ $row['due']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
+                                <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink-2">{{ $row['since']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
+                                <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink-2">{{ $row['due']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
                                 <flux:table.cell class="px-4! py-[11px] border-line!">
                                     <x-status-badge :tone="$row['state'] === 'estourou' ? 'danger' : 'warn'">{{ $row['state'] === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</x-status-badge>
                                 </flux:table.cell>
@@ -97,9 +97,9 @@
                                     <span class="truncate text-sm text-ink" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
                                 </span>
                             </flux:table.cell>
-                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="font-mono text-sm text-ink">{{ $row['assigned'] }}</span></flux:table.cell>
-                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="font-mono text-sm text-ink">{{ \App\Livewire\Reports\Index::duration($row['median_seconds']) }}</span></flux:table.cell>
-                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="font-mono text-sm text-ink">{{ $row['closed'] }}</span></flux:table.cell>
+                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['assigned'] }}</span></flux:table.cell>
+                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ \App\Livewire\Reports\Index::duration($row['median_seconds']) }}</span></flux:table.cell>
+                            <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['closed'] }}</span></flux:table.cell>
                         </flux:table.row>
                     @empty
                         <flux:table.row>

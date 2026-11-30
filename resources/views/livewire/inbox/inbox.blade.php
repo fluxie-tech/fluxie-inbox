@@ -37,8 +37,8 @@
             <div class="mt-3 flex items-center gap-2">
                 <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" class="min-w-0 flex-1" aria-label="Visão da fila">
                     <flux:radio value="todos" data-testid="tab-todos" class="min-w-0! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Todos</flux:radio>
-                    <flux:radio value="aguardando" data-testid="tab-aguardando" class="min-w-0! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Aguardando @if (! empty($tabCounts['aguardando']))<span class="font-mono text-ink-2">{{ $tabCounts['aguardando'] }}</span>@endif</flux:radio>
-                    <flux:radio value="meus" data-testid="tab-meus" class="min-w-0! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Meus @if (! empty($tabCounts['meus']))<span class="font-mono text-ink-2">{{ $tabCounts['meus'] }}</span>@endif</flux:radio>
+                    <flux:radio value="aguardando" data-testid="tab-aguardando" class="min-w-0! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Aguardando @if (! empty($tabCounts['aguardando']))<span class="tabular-nums text-ink-2">{{ $tabCounts['aguardando'] }}</span>@endif</flux:radio>
+                    <flux:radio value="meus" data-testid="tab-meus" class="min-w-0! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Meus @if (! empty($tabCounts['meus']))<span class="tabular-nums text-ink-2">{{ $tabCounts['meus'] }}</span>@endif</flux:radio>
                 </flux:radio.group>
 
                 <flux:dropdown position="bottom" align="end">
@@ -78,7 +78,7 @@
                         <span class="min-w-0 flex-1">
                             <span class="flex items-baseline justify-between gap-2">
                                 <span data-testid="closed-card-name" class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                                <span data-testid="closed-card-time" class="shrink-0 whitespace-nowrap font-mono text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m H:i') }}</span>
+                                <span data-testid="closed-card-time" class="shrink-0 whitespace-nowrap tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m H:i') }}</span>
                             </span>
                             <span class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
                                 <x-status-badge :status="$item->status" data-testid="card-status" />
@@ -139,7 +139,7 @@
                             <span class="@container min-w-0 flex-1">
                                 <span class="flex items-baseline justify-between gap-2">
                                     <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                                    <span data-testid="card-time" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 font-mono text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                                    <span data-testid="card-time" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                                 </span>
                                 @if ($chips->isNotEmpty() || $showSectorChip)
                                     <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
@@ -160,13 +160,13 @@
                                         <span x-show="! $store.clientPresence.label({{ $item->id }})">{{ \App\Support\WhatsAppText::html((string) $item->preview) }}</span>
                                     </span>
                                     @if ($unread > 0)
-                                        <span data-testid="card-unread" class="min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center font-mono text-xs font-semibold text-accent-foreground"><span aria-hidden="true">{{ $unread > 99 ? '99+' : $unread }}</span><span class="sr-only">mensagens não lidas: {{ $unread }}</span></span>
+                                        <span data-testid="card-unread" class="min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center tabular-nums text-xs font-semibold text-accent-foreground"><span aria-hidden="true">{{ $unread > 99 ? '99+' : $unread }}</span><span class="sr-only">mensagens não lidas: {{ $unread }}</span></span>
                                     @endif
                                 </span>
                                 @if ($hasMeta)
                                     <span data-testid="card-meta" class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-ink-3">
                                         @if ($showChannel)
-                                            <span class="truncate font-mono text-xs">{{ $item->channel->name }} · {{ $item->channel->phoneLabel() ?? 'sem número' }}</span>
+                                            <span class="truncate text-xs tabular-nums">{{ $item->channel->name }} · {{ $item->channel->phoneLabel() ?? 'sem número' }}</span>
                                         @endif
                                     </span>
                                 @endif
@@ -242,8 +242,8 @@
                         <span data-testid="header-sector" title="Setor: {{ $ticket->sector?->name ?? 'Fila geral' }}" class="max-w-full shrink-0 truncate rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2"><span class="sr-only">Setor: </span>{{ $ticket->sector?->name ?? 'Fila geral' }}</span>
                         <span data-testid="header-assignee" title="Responsável: {{ $ticket->assignee?->name ?? 'Não atribuído' }}" class="max-w-full shrink-0 truncate rounded-sm bg-canvas px-1.5 py-0.5 text-xs text-ink-2"><span class="sr-only">Responsável: </span>{{ $ticket->assignee?->name ?? 'Não atribuído' }}</span>
                         {{-- `div`, não `p`: o conteúdo do tooltip do Flux é um bloco, e bloco dentro de `p` faz o navegador fechar o `p` antes dele. --}}
-                        <div data-testid="header-line" data-line="{{ $line }}" title="{{ $line }}" class="min-w-24 flex-1 font-mono text-xs truncate text-ink-3">
-                            <flux:tooltip content="Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y H:i') }}"><span tabindex="0">{{ $ticket->protocol }}</span></flux:tooltip>
+                        <div data-testid="header-line" data-line="{{ $line }}" title="{{ $line }}" class="min-w-24 flex-1 text-xs truncate text-ink-3 tabular-nums">
+                            <flux:tooltip content="Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y H:i') }}"><span tabindex="0" class="font-mono">{{ $ticket->protocol }}</span></flux:tooltip>
                             <span>{{ mb_substr($line, mb_strlen($ticket->protocol)) }}</span>
                         </div>
                     </div>
@@ -428,7 +428,7 @@
                                         <li wire:key="attachment-{{ $index }}-{{ $file->getFilename() }}" class="flex items-center gap-2 rounded-md border border-line bg-canvas px-2 py-1 text-xs">
                                             <flux:icon.paper-clip class="size-3.5 text-ink-3" />
                                             <span class="max-w-40 truncate text-ink">{{ $file->getClientOriginalName() }}</span>
-                                            <span class="font-mono text-ink-3">{{ \Illuminate\Support\Number::fileSize($file->getSize(), 1) }}</span>
+                                            <span class="tabular-nums text-ink-3">{{ \Illuminate\Support\Number::fileSize($file->getSize(), 1) }}</span>
                                             <flux:button type="button" size="xs" variant="ghost" icon="x-mark" wire:click="removeAttachment({{ $index }})" aria-label="Remover {{ $file->getClientOriginalName() }}" />
                                         </li>
                                     @endforeach
@@ -449,7 +449,7 @@
                             <div x-show="phase === 'recording'" x-cloak x-collapse.duration.200ms>
                                 <div class="mb-2 flex items-center gap-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2">
                                     <span class="size-2 animate-pulse rounded-full bg-danger" aria-hidden="true"></span>
-                                    <span class="font-mono text-sm text-ink" x-text="clock" role="timer"></span>
+                                    <span class="tabular-nums text-sm text-ink" x-text="clock" role="timer"></span>
                                     <span class="flex-1 text-xs text-ink-2">Gravando… o cliente vê "gravando áudio"</span>
                                     <flux:button type="button" size="xs" variant="subtle" x-on:click="discard()">Descartar</flux:button>
                                     <flux:button type="button" size="xs" variant="primary" x-on:click="stop()">Parar</flux:button>
@@ -563,15 +563,15 @@
             <div data-testid="queue-summary" class="grid flex-1 place-items-center p-6">
                 <div class="w-full max-w-sm space-y-4 text-center">
                     <div class="flex items-center justify-center gap-8 text-sm text-ink-2">
-                        <p>Aguardando <span data-testid="summary-waiting" class="ms-1 font-mono text-base font-semibold text-ink">{{ $summary['waiting'] }}</span></p>
-                        <p>Meus <span data-testid="summary-mine" class="ms-1 font-mono text-base font-semibold text-ink">{{ $summary['mine'] }}</span></p>
+                        <p>Aguardando <span data-testid="summary-waiting" class="ms-1 tabular-nums text-base font-semibold text-ink">{{ $summary['waiting'] }}</span></p>
+                        <p>Meus <span data-testid="summary-mine" class="ms-1 tabular-nums text-base font-semibold text-ink">{{ $summary['mine'] }}</span></p>
                     </div>
 
                     @if ($nearest)
                         <flux:button data-testid="summary-nearest" variant="filled" class="h-auto! w-full justify-start! py-2!" wire:click="select({{ $nearest->id }})">
                             <span class="flex min-w-0 flex-col items-start gap-0.5 text-start">
                                 <span class="text-xs text-ink-3">SLA mais perto de estourar</span>
-                                <span class="max-w-full truncate font-mono text-sm text-ink">{{ $nearest->protocol }} · {{ $nearest->contact->label() }}</span>
+                                <span class="max-w-full truncate text-sm text-ink"><span class="font-mono">{{ $nearest->protocol }}</span> · {{ $nearest->contact->label() }}</span>
                                 <span class="text-xs {{ $nearest->sla_due_at->isPast() ? 'text-danger' : 'text-ink-2' }}">{{ $nearest->sla_due_at->isPast() ? 'Venceu ' : 'Responder até ' }}{{ app(\App\Services\Inbox\BusinessHours::class)->whenLabel($nearest->sla_due_at, now()) }}</span>
                             </span>
                         </flux:button>
