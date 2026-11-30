@@ -57,13 +57,13 @@ class ConversaDeDoisDias extends Seeder
     /** Ontem em horário de parede no fuso de exibição. */
     private function ontem(int $hora, int $minuto): CarbonImmutable
     {
-        return now(config('app.display_timezone'))->toImmutable()->subDay()->setTime($hora, $minuto);
+        return now(config()->string('app.display_timezone'))->toImmutable()->subDay()->setTime($hora, $minuto);
     }
 
     /** Hoje, `$segundosAtras` antes de agora (nunca no futuro), sem passar da meia-noite: logo depois dela as mensagens empatam no início do dia. */
     private function hoje(int $segundosAtras): CarbonImmutable
     {
-        $agora = now(config('app.display_timezone'))->toImmutable();
+        $agora = now(config()->string('app.display_timezone'))->toImmutable();
 
         return $agora->subSeconds($segundosAtras)->max($agora->startOfDay());
     }
