@@ -106,10 +106,10 @@ class ClosingPageTest extends TestCase
         $id = $this->reason('Sem resposta')->id;
         $page = Livewire::actingAs($this->admin())->test(Closing::class);
 
-        $page->call('rename', $id, 'Sumiu')->assertHasNoErrors();
+        $page->call('rename', $id, 'Sumiu')->assertReturned(true)->assertHasNoErrors();
         $this->assertSame('Sumiu', CloseReason::query()->findOrFail($id)->name);
 
-        $page->call('rename', $id, 'RESOLVIDO')->assertHasErrors(['rename.'.$id => 'Já existe um motivo com esse nome.']);
+        $page->call('rename', $id, 'RESOLVIDO')->assertReturned(false)->assertHasErrors(['rename.'.$id => 'Já existe um motivo com esse nome.']);
         $page->call('rename', $id, 'sumiu')->assertHasNoErrors();
     }
 

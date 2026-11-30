@@ -40,8 +40,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         save(id) {
-            return this.$wire.rename(id, this.name).then(() => {
-                this.editing = false;
+            return this.$wire.rename(id, this.name).then((saved) => {
+                // Recusado o nome, o campo segue aberto com o digitado e o erro embaixo.
+                if (saved === true) {
+                    this.editing = false;
+                }
             });
         },
     }));

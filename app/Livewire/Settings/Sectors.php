@@ -65,7 +65,8 @@ class Sectors extends Component
         $this->newName = '';
     }
 
-    public function rename(int $id, string $name): void
+    /** Verdadeiro só se gravou: o campo da tela fecha com isso. */
+    public function rename(int $id, string $name): bool
     {
         $this->authorize('admin');
         $this->resetErrorBag();
@@ -78,14 +79,18 @@ class Sectors extends Component
         if ($error !== null) {
             $this->addError('rename.'.$id, $error);
 
-            return;
+            return false;
         }
 
         try {
             DB::transaction(fn () => $sector->update(['name' => $name]));
         } catch (UniqueConstraintViolationException) {
             $this->addError('rename.'.$id, self::DUPLICATE_MESSAGE);
+
+            return false;
         }
+
+        return true;
     }
 
     public function remove(int $id, DeleteSector $delete): void
