@@ -14,11 +14,11 @@
                 </div>
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Última consulta</dt>
-                    <dd class="text-right tabular-nums text-xs text-ink">
+                    <dd class="text-right text-xs text-ink">
                         @if ($lastCheck === null)
                             Nunca
                         @else
-                            {{ $lastCheck['at'] }}@if (! $lastCheck['ok']) · falhou: {{ $lastCheck['error'] }}@endif
+                            <span class="tabular-nums">{{ $lastCheck['at'] }}</span>@if (! $lastCheck['ok']) · falhou: {{ $lastCheck['error'] }}@endif
                         @endif
                     </dd>
                 </div>
@@ -90,7 +90,7 @@
                     @foreach ($steps as $step)
                         <li data-step data-state="{{ $step['state'] }}" class="flex items-center justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                             <span class="text-ink">{{ $step['label'] }}</span>
-                            <span class="tabular-nums text-xs {{ match ($step['state']) { 'done' => 'text-ok', 'running' => 'text-accent-content', default => 'text-ink-3' } }}">
+                            <span class="text-xs {{ match ($step['state']) { 'done' => 'text-ok', 'running' => 'text-accent-content', default => 'text-ink-3' } }}">
                                 {{ match ($step['state']) { 'done' => 'feito', 'running' => 'em andamento…', default => 'aguardando' } }}
                             </span>
                         </li>

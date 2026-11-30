@@ -200,11 +200,11 @@ class ViewConventionsTest extends TestCase
     {
         $views = $this->views();
         $classes = [
-            'message-time' => $views['livewire/inbox/message-time.blade.php'],
+            'message-time' => $this->classeDoClass($views['livewire/inbox/message-time.blade.php'], 'data-testid="message-time"'),
             'card-time' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-time"'),
             'card-unread' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-unread"'),
-            'aba aguardando' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], "\$tabCounts['aguardando']))<span"),
-            'aba meus' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], "\$tabCounts['meus']))<span"),
+            'aba aguardando' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-aguardando"'),
+            'aba meus' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-meus"'),
             'x-stat' => $this->classeDe($views['components/stat.blade.php'], 'data-stat-value'),
         ];
 
@@ -212,6 +212,14 @@ class ViewConventionsTest extends TestCase
             $this->assertStringNotContainsString('font-mono', $trecho, $nome);
             $this->assertStringContainsString('tabular-nums', $trecho, $nome);
         }
+    }
+
+    /** Como `classeDe`, para elemento cujas classes vêm de `@class([...])`. */
+    private function classeDoClass(string $html, string $ancora): string
+    {
+        $this->assertSame(1, preg_match('/'.preg_quote($ancora, '/').'.*?@class\(\[(.*?)\]\)>/s', $html, $m), $ancora);
+
+        return $m[1];
     }
 
     private function classeDe(string $html, string $ancora): string

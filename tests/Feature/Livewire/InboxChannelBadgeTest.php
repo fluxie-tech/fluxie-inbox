@@ -51,11 +51,13 @@ class InboxChannelBadgeTest extends TestCase
 
         $screen = Livewire::actingAs($this->admin())->test(Inbox::class);
 
-        $screen->assertSee('Comercial · (16) 99999-0001')->assertSee('Suporte · (16) 98888-7777');
+        $list = preg_replace('/\s+/', ' ', strip_tags($screen->html()));
+        $this->assertStringContainsString('Comercial · (16) 99999-0001', $list);
+        $this->assertStringContainsString('Suporte · (16) 98888-7777', $list);
 
         $header = $screen->call('select', $ticket->id)->html();
         $this->assertStringContainsString($ticket->protocol.' ·', $header);
         // Só o texto visível (atributos como `data-line` e `title` repetem a linha): o item da lista, o cabeçalho e o bloco Ticket do painel.
-        $this->assertSame(3, preg_match_all('/Suporte · \(16\) 98888-7777/', strip_tags($header)), 'item da lista, cabeçalho e painel');
+        $this->assertSame(3, preg_match_all('/Suporte · \(16\) 98888-7777/', preg_replace('/\s+/', ' ', strip_tags($header))), 'item da lista, cabeçalho e painel');
     }
 }
