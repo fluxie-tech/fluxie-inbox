@@ -33,10 +33,10 @@
                             </div>
 
                             <div wire:key="summary-{{ $reason->id }}-{{ $refusals }}">
-                                <flux:switch :checked="$reason->requires_summary" wire:click="toggleSummary({{ $reason->id }}, {{ $reason->requires_summary ? 'false' : 'true' }})" label="Pede resumo" />
+                                <flux:switch :checked="$reason->requires_summary" wire:change="toggleSummary({{ $reason->id }}, {{ $reason->requires_summary ? 'false' : 'true' }})" label="Pede resumo" />
                             </div>
                             <div wire:key="active-{{ $reason->id }}-{{ $refusals }}" @if ($refocus === 'active.'.$reason->id) data-refocus x-data="refocusSwitch" @endif>
-                                <flux:switch :checked="$reason->active" wire:click="setActive({{ $reason->id }}, {{ $reason->active ? 'false' : 'true' }})" label="Ativo" />
+                                <flux:switch :checked="$reason->active" wire:change="setActive({{ $reason->id }}, {{ $reason->active ? 'false' : 'true' }})" label="Ativo" />
                             </div>
 
                             <flux:button size="xs" variant="subtle" icon="trash" wire:click="remove({{ $reason->id }})" aria-label="Apagar {{ $reason->name }}" />
