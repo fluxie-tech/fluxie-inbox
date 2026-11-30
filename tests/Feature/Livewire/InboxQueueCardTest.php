@@ -411,6 +411,17 @@ class InboxQueueCardTest extends TestCase
         $this->assertStringContainsString('x-data="relativeTime(', $html);
     }
 
+    public function test_hora_do_card_selecionado_usa_ink_2_e_a_dos_outros_ink_3(): void
+    {
+        $selected = $this->ticket();
+        $this->ticket();
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->set('ticketId', $selected->id)->html();
+
+        $this->assertSame(1, preg_match_all('/data-testid="card-time"[^>]*text-ink-2/', $html));
+        $this->assertSame(1, preg_match_all('/data-testid="card-time"[^>]*text-ink-3/', $html));
+    }
+
     public function test_so_o_tempo_nao_cria_a_linha_de_meta(): void
     {
         $this->ticket(['waiting_since' => now()->subMinutes(5)]);

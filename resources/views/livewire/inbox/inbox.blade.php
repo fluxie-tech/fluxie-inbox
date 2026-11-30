@@ -139,7 +139,7 @@
                             <span class="@container min-w-0 flex-1">
                                 <span class="flex items-baseline justify-between gap-2">
                                     <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                                    <span data-testid="card-time" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 font-mono text-xs text-ink-3">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                                    <span data-testid="card-time" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 font-mono text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                                 </span>
                                 @if ($chips->isNotEmpty() || $showSectorChip)
                                     <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">

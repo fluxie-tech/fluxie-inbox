@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 class ThemeTokensTest extends TestCase
 {
-    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'danger-foreground', 'warn-foreground'];
+    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'danger-foreground', 'warn-foreground'];
 
     public function test_todo_token_tem_algum_uso(): void
     {
@@ -21,7 +21,7 @@ class ThemeTokensTest extends TestCase
         $css = (string) file_get_contents($root.'/resources/css/app.css');
         $unused = array_values(array_filter(self::TOKENS, function (string $token) use ($sources, $css): bool {
             $usage = '/(?:bg|text|border|ring|fill|stroke|from|to|via|outline|divide|placeholder|decoration|shadow|accent|caret)-'.preg_quote($token, '/').'(?![a-z0-9-])/';
-            $used = preg_match($usage, $sources) === 1 || preg_match($usage, $css) === 1 || str_contains($css, 'var(--color-'.$token.')');
+            $used = preg_match($usage, $sources) === 1 || preg_match($usage, $css) === 1 || str_contains($css, 'var(--color-'.$token.')') || str_contains($sources, 'var(--color-'.$token.')');
 
             return ! $used;
         }));
@@ -129,10 +129,28 @@ class ThemeTokensTest extends TestCase
         }
     }
 
+    public function test_bolha_da_equipe_tem_token_proprio_e_texto_legivel(): void
+    {
+        $themes = $this->themes();
+        $this->assertSame('#e4e4e7', $themes['light']['bubble-out'] ?? null);
+        $this->assertSame('#52525b', $themes['dark']['bubble-out'] ?? null);
+
+        foreach ($themes as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink'], $t['bubble-out']), "{$theme}: ink sobre bubble-out");
+        }
+    }
+
+    public function test_hora_do_card_selecionado_passa_sobre_muted(): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $t['muted']), "{$theme}: ink-2 sobre muted");
+        }
+    }
+
     /** Os fundos tingidos das bolhas (nossa, bot, aviso) onde o texto secundário e o tique de lido aparecem. */
     private function bubbleGrounds(array $t): array
     {
-        return ['accent-soft' => $t['accent-soft'], 'bot/15' => $this->mix($t['bot'], $t['surface'], 0.15), 'warn-soft' => $t['warn-soft'], 'surface' => $t['surface'], 'canvas' => $t['canvas']];
+        return ['accent-soft' => $t['accent-soft'], 'bot/15' => $this->mix($t['bot'], $t['surface'], 0.15), 'bubble-out' => $t['bubble-out'], 'warn-soft' => $t['warn-soft'], 'surface' => $t['surface'], 'canvas' => $t['canvas']];
     }
 
     /** `ink-3` não chega sobre bolha tingida (3,8:1): o texto secundário dentro delas usa `ink-2`, que passa em todos os fundos. */

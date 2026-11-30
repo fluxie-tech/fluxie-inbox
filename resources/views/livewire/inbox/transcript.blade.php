@@ -77,13 +77,13 @@
     @endphp
 
     <div wire:key="message-{{ $message->id }}" id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }}">
-        <div x-data="messageEdit" class="group relative max-w-[75%] rounded-xl px-3 py-2 text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
+        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-xl px-3 py-2 text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
             // Cada tipo tem a sua cara: cliente (branca com borda), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
             // (tracejada). O âmbar fica só para nota interna e aviso.
             $outside => 'border border-dashed border-ink-3 bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
             $message->origin === \App\Enums\MessageOrigin::BOT => 'bg-(--bubble-bg) [--bubble-bg:color-mix(in_oklab,var(--color-bot)_15%,var(--color-canvas))]',
-            $out => 'bg-(--bubble-bg) [--bubble-bg:var(--color-accent-soft)]',
-            default => 'border border-line bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
+            $out => 'bg-(--bubble-bg) [--bubble-bg:var(--color-bubble-out)]',
+            default => 'border border-line bg-(--bubble-bg) [--bubble-bg:var(--color-surface)] dark:[--bubble-bg:var(--color-canvas)]',
         } }}" @if ($hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @endif>
             @if ($message->origin === \App\Enums\MessageOrigin::BOT)
                 <p class="mb-0.5 font-mono text-xs tracking-wide text-bot uppercase">Automação · resposta automática</p>

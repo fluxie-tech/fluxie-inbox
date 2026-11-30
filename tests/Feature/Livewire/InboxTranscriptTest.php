@@ -56,6 +56,20 @@ class InboxTranscriptTest extends TestCase
         return [$me, $ticket];
     }
 
+    public function test_bolha_da_equipe_usa_o_token_e_a_do_cliente_fica_vazada_no_escuro(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'do cliente');
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $html);
+        $this->assertStringContainsString('dark:[--bubble-bg:var(--color-canvas)]', $html);
+        $this->assertStringContainsString('max-w-[min(75%,68ch)]', $html);
+        $this->assertStringNotContainsString('max-w-[75%]', $html);
+    }
+
     public function test_mostra_as_200_ultimas_mensagens_em_ordem(): void
     {
         $ticket = $this->ticket();

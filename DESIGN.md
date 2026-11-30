@@ -12,6 +12,7 @@ colors:
   accent: "#27272a"
   accent-foreground: "#ffffff"
   accent-soft: "#e4e4e7"
+  bubble-out: "#e4e4e7"
   warn: "#92400e"
   warn-soft: "#fffbeb"
   warn-line: "#fcd34d"
@@ -29,6 +30,7 @@ colors:
   accent-dark: "#ffffff"
   accent-foreground-dark: "#27272a"
   accent-soft-dark: "#3f3f46"
+  bubble-out-dark: "#52525b"
   warn-dark: "#fbbf24"
   warn-soft-dark: "#3b2f0d"
   warn-line-dark: "#78561a"
@@ -153,7 +155,7 @@ components:
     rounded: "{rounded.xl}"
     padding: "8px 12px"
   bubble-team:
-    backgroundColor: "{colors.accent-soft}"
+    backgroundColor: "{colors.bubble-out}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.xl}"
@@ -205,8 +207,9 @@ Uma escala zinco completa para estrutura e texto, mais cinco cores de estado que
 ### Primary
 - **Grafite de Marca** (`accent`; branco no escuro): botão primário, selo de não lidas, borda do bloco selecionado no editor.
   É a marca, e a marca é neutra. `accent-content` (mesmo valor) é o texto e o anel de foco de marca.
-- **Zinco Suave** (`accent-soft`): fundo da bolha da equipe e do selo `accent`. A mensagem "nossa" é um neutro mais escuro que o
-  fundo, nunca uma cor.
+- **Zinco Suave** (`accent-soft`): fundo do selo `accent`.
+- **Bolha da equipe** (`bubble-out`; zinc-200 no claro, zinc-600 no escuro): fundo da bolha da equipe, token próprio para o escuro
+  não depender do `accent-soft`. A mensagem "nossa" é um neutro mais escuro que o fundo, nunca uma cor.
 
 ### Tertiary
 Cores de estado:
@@ -352,14 +355,14 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
 
 ### Conversa (signature)
 A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de marca:
-- **Cliente:** bolha `surface` com borda `line`.
-- **Equipe:** bolha `accent-soft`, sem borda.
+- **Cliente:** bolha `surface` com borda `line`; no escuro fica vazada (fundo `canvas`, só a borda desenha a bolha).
+- **Equipe:** bolha `bubble-out`, sem borda.
 - **Automação:** bolha com 15 % de índigo sobre `canvas` e o rótulo "Automação · resposta automática" em JetBrains Mono 12 px,
   caixa-alta, índigo.
 - **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
 
-Bolhas ocupam até 75 % da largura, 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio
+Bolhas ocupam até 75 % da largura e no máximo 68 caracteres (`max-w-[min(75%,68ch)]`, medida de leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio
 (`docs/automacao-e-ia.md`).
 
 ### Card da fila (signature)
