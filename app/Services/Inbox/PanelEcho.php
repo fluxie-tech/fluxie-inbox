@@ -38,6 +38,8 @@ class PanelEcho
                 ->orWhere(fn ($failed) => $failed->where('delivery_status', DeliveryStatus::FAILED->value)->where('failure_code', SendFailure::UNKNOWN)))
             ->where('type', $incoming->type)
             ->where('body', $incoming->body)
+            // A linha em envio (status nulo) antes da "sem resposta" antiga: senão o eco da nova vai para a velha e o `wa_message_id` colide.
+            ->orderByRaw('delivery_status is not null')
             ->oldest('id')
             ->first();
     }
