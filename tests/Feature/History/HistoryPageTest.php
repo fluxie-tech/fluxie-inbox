@@ -80,6 +80,19 @@ class HistoryPageTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $aberto);
     }
 
+    public function test_a_transcricao_do_historico_fica_na_coluna_de_leitura_de_860px(): void
+    {
+        $ticket = $this->closed('Maria');
+
+        $html = $this->page()->set('ticketId', $ticket->id)->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $column = (new \DOMXPath($dom))->query('//*[@data-testid="reading-column"]')->item(0);
+
+        $this->assertNotNull($column);
+        $this->assertStringContainsString('mx-auto w-full max-w-[860px]', $column->getAttribute('class'));
+    }
+
     public function test_o_texto_da_busca_cabe_na_coluna_da_lista(): void
     {
         $html = $this->page()->html();

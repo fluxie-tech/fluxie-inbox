@@ -219,4 +219,19 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(1, $xpath->query('//header//button[@aria-controls="ticket-details"][contains(concat(" ",@class," ")," 2xl:hidden ")]')->length);
         $this->assertSame(1, $xpath->query('//header//button[@aria-controls="ticket-details"][contains(@class,"max-2xl:hidden")]')->length);
     }
+
+    /** Transcrição e composer ficam numa coluna de 860 px centralizada; o cabeçalho segue na largura toda. */
+    public function test_transcricao_e_composer_ficam_na_coluna_de_leitura_de_860px(): void
+    {
+        $xpath = $this->xpath();
+        $classes = fn (string $query): string => $xpath->query($query)->item(0)?->getAttribute('class') ?? '';
+
+        foreach (['reading-column', 'composer-column'] as $id) {
+            $column = $classes('//*[@data-testid="'.$id.'"]');
+            $this->assertStringContainsString('mx-auto w-full max-w-[860px]', $column, $id);
+        }
+        $this->assertStringNotContainsString('max-w-[860px]', $classes('//*[@data-testid="conversation-column"]//header'));
+        $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/*[@role="status"]')->length, 'o "digitando…" fica dentro da coluna');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/ancestor::div[contains(@class,"overflow-y-auto")]')->length);
+    }
 }
