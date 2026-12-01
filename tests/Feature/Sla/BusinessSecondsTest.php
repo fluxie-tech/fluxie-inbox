@@ -115,6 +115,64 @@ class BusinessSecondsTest extends TestCase
         $this->assertSame('2026-10-30 13:20:00', $result->format('Y-m-d H:i:s'), '10h20 de Brasília é 13h20 UTC');
     }
 
+    private function between(string $from, string $to): int
+    {
+        return (new BusinessHours)->businessSecondsBetween($this->sp($from), $this->sp($to));
+    }
+
+    public function test_entre_dois_instantes_conta_so_o_expediente(): void
+    {
+        $this->schedule();
+        BusinessHour::where('weekday', 6)->delete();
+
+        $this->assertSame(7200, $this->between('2026-10-26 11:00', '2026-10-26 14:00'), 'segunda 11h a 14h: 1h + 1h, sem o almoço');
+        $this->assertSame(7200, $this->between('2026-10-30 17:00', '2026-11-02 09:00'), 'sexta 17h a segunda 9h: 1h + 1h, sem sábado');
+        $this->assertSame(0, $this->between('2026-11-01 10:00', '2026-11-01 11:00'), 'domingo fechado');
+    }
+
+    public function test_entre_dois_instantes_pula_feriado(): void
+    {
+        $this->schedule();
+        BusinessHour::where('weekday', 6)->delete();
+        Holiday::create(['date' => '2026-11-02', 'name' => 'Finados']);
+
+        $this->assertSame(7200, $this->between('2026-10-30 17:00', '2026-11-03 09:00'), '1h na sexta e 1h na terça; a segunda fechou');
+    }
+
+    public function test_entre_dois_instantes_com_fim_antes_do_inicio_ou_igual_e_zero(): void
+    {
+        $this->schedule();
+
+        $this->assertSame(0, $this->between('2026-10-30 10:00', '2026-10-30 09:00'));
+        $this->assertSame(0, $this->between('2026-10-30 10:00', '2026-10-30 10:00'));
+    }
+
+    public function test_entre_dois_instantes_sem_faixa_e_a_diferenca_simples(): void
+    {
+        $this->assertSame(3600, $this->between('2026-10-31 23:00', '2026-11-01 00:00'));
+    }
+
+    public function test_entre_dois_instantes_desfaz_o_add_business_seconds(): void
+    {
+        $this->schedule();
+        Holiday::create(['date' => '2026-11-02', 'name' => 'Finados']);
+        $hours = (new BusinessHours)->snapshot();
+
+        foreach (['2026-10-27 22:00', '2026-10-30 11:50', '2026-10-30 17:55', '2026-10-31 11:50', '2026-11-01 10:00'] as $from) {
+            foreach ([0, 60, 1200, 3 * 3600, 20 * 3600] as $seconds) {
+                $this->assertSame($seconds, $hours->businessSecondsBetween($this->sp($from), $hours->addBusinessSeconds($this->sp($from), $seconds)), "$from + $seconds s");
+            }
+        }
+    }
+
+    public function test_entre_dois_instantes_longos_passam_dos_60_dias(): void
+    {
+        $this->schedule();
+
+        // 70 dias a partir de segunda 26/10 08h: 10 semanas fechadas, cada uma com 5 x 9 h + 4 h no sábado = 49 h.
+        $this->assertSame(10 * 49 * 3600, $this->between('2026-10-26 08:00', '2027-01-04 08:00'));
+    }
+
     public function test_when_label_hoje_amanha_e_dia_da_semana(): void
     {
         $now = $this->sp('2026-10-30 10:00');
