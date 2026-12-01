@@ -24,9 +24,12 @@ use App\Services\Setup\DefaultSectors;
 use Database\Seeders\AmbienteDeTesteSeeder;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
 use Database\Seeders\Cenarios\EtiquetasDosDoisEscopos;
+use Database\Seeders\Cenarios\FilaCheia;
 use Database\Seeders\Cenarios\UsuariosDeTeste;
+use Database\Seeders\TagSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\BroadcastNotificationCreated;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
@@ -340,5 +343,43 @@ class AmbienteDeTesteSeederTest extends TestCase
         $medianas = array_filter(array_column(app(AttendanceReport::class)->for(now()->subDays(30), now(), 10)['by_agent'], 'median_seconds'), fn ($m) => $m !== null);
         $this->assertNotEmpty(array_filter($medianas, fn (int $m) => $m > 600));
         $this->assertNotEmpty(array_filter($medianas, fn (int $m) => $m <= 600));
+    }
+
+    public function test_fila_cheia_tem_quarenta_conversas_abertas_com_dois_atendentes(): void
+    {
+        $this->seed([TagSeeder::class, UsuariosDeTeste::class, FilaCheia::class]);
+
+        $this->assertSame(FilaCheia::AGUARDANDO, Ticket::query()->where('status', TicketStatus::AGUARDANDO)->count());
+        $this->assertSame(FilaCheia::EM_ATENDIMENTO, Ticket::query()->where('status', TicketStatus::EM_ATENDIMENTO)->count());
+        $this->assertSame(FilaCheia::PENDENTE, Ticket::query()->where('status', TicketStatus::PENDENTE)->count());
+        $this->assertSame(40, Ticket::query()->count());
+
+        $emAtendimento = Ticket::query()->where('status', TicketStatus::EM_ATENDIMENTO);
+        $this->assertSame(2, (clone $emAtendimento)->distinct()->count('assigned_user_id'));
+        $this->assertSame(6, (clone $emAtendimento)->where('assigned_user_id', UsuariosDeTeste::admin()->id)->count());
+        $this->assertSame(2, (clone $emAtendimento)->whereNotNull('auto_close_paused_at')->count());
+
+        $this->assertGreaterThanOrEqual(1, Ticket::query()->slaOverdue(now())->count());
+        $this->assertGreaterThanOrEqual(1, Ticket::query()->slaNear(now())->count());
+        $this->assertGreaterThanOrEqual(8, Ticket::query()->whereHas('tags', fn ($q) => $q->where('scope', TagScope::CONVERSA))->count());
+
+        $atendente = User::query()->where('email', AmbienteDeTesteSeeder::ATENDENTE_EMAIL)->firstOrFail();
+        $setoresDele = $atendente->sectors()->pluck('sectors.id')->all();
+        $this->assertSame(0, Ticket::query()->where('assigned_user_id', $atendente->id)->whereNotIn('sector_id', $setoresDele)->count());
+        $this->assertSame(0, Ticket::query()->whereDoesntHave('messages')->count());
+
+        foreach (Ticket::query()->where('status', TicketStatus::AGUARDANDO)->get() as $t) {
+            $this->assertEquals($t->waiting_since->addMinutes(35), $t->sla_warn_at);
+            $this->assertEquals($t->waiting_since->addMinutes(45), $t->sla_due_at);
+            $this->assertEquals($t->waiting_since, $t->first_wait_started_at);
+        }
+
+        foreach (Ticket::query()->with('messages')->get() as $t) {
+            $ultima = $t->messages->where('direction', MessageDirection::IN)->max('sent_at');
+            $this->assertEquals($ultima, $t->last_inbound_at);
+        }
+
+        $this->assertGreaterThanOrEqual(4, DB::table('ticket_tag')->distinct()->count('tag_id'));
+        $this->assertSame(0, Ticket::query()->whereNotNull('auto_close_paused_at')->where('status', '!=', TicketStatus::EM_ATENDIMENTO)->count());
     }
 }

@@ -166,13 +166,68 @@ class ViewConventionsTest extends TestCase
             'livewire/contacts/index.blade.php' => 1, // linha da lista de contatos
             'livewire/history/index.blade.php' => 1, // linha da lista do Histórico
             'livewire/inbox/audio-player.blade.php' => 2, // controles do player
-            'livewire/inbox/inbox.blade.php' => 7, // cartões da fila (2), abas Responder/Nota (2), itens de resposta rápida (sugestão do / e lista do botão), Salvar nota (colorido do modo nota)
+            'livewire/inbox/inbox.blade.php' => 6, // cartão de Encerrados, abas Responder/Nota (2), itens de resposta rápida (sugestão do / e lista do botão), Salvar nota (colorido do modo nota)
             'livewire/inbox/media.blade.php' => 2, // abrir a foto e fechar a prévia (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
-            'livewire/inbox/transcript.blade.php' => 12, // citação clicável, menu da mensagem e seus itens, reações, item do menu Copiar da seleção
+            'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
+            'livewire/inbox/transcript.blade.php' => 11, // citação clicável, menu da mensagem (chevron que se funde à bolha) e seus itens, emojis da reação, item do menu Copiar da seleção
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
             'pages/settings/⚡two-factor-setup-modal.blade.php' => 1, // copiar dentro do campo
         ];
+    }
+
+    /**
+     * Altura dos botões por contexto (docs/ui-botoes.md): `sm` (32 px) em toda tela do app, `xs` em linha densa e faixa. Sem `size`
+     * (40 px) só nas telas de entrada, de instalação e de erro, e no compositor da conversa (acompanha o campo de texto).
+     */
+    public function test_botao_de_40px_so_onde_a_regra_permite(): void
+    {
+        $permitidos = ['pages/auth/', 'livewire/setup/', 'errors/', 'components/passkey-verify.blade.php'];
+        $fora = [];
+
+        foreach ($this->views() as $path => $html) {
+            if (str_starts_with($path, 'vendor/') || array_filter($permitidos, fn (string $p): bool => str_starts_with($path, $p)) !== []) {
+                continue;
+            }
+
+            array_push($fora, ...$this->botoesSemSize($path, $html));
+        }
+
+        $this->assertSame([], $fora, 'botão sem size (40 px) fora das telas de entrada, instalação e erro');
+    }
+
+    /**
+     * Botões sem `size` (40 px) de uma view. Na inbox só o compositor (ícones e Enviar, que acompanham o campo de texto) e o cartão
+     * "Próximo a atender" (altura própria) são isentos, por elemento e não pelo arquivo inteiro.
+     *
+     * @return list<string>
+     */
+    private function botoesSemSize(string $path, string $html): array
+    {
+        $isentos = $path === 'livewire/inbox/inbox.blade.php'
+            ? '/data-testid="summary-nearest"|aria-label="(Emoji|Anexar arquivo|Respostas rápidas|Mais ações do compositor|Gravar áudio|Enviar)"/u'
+            : null;
+        $fora = [];
+
+        preg_match_all('/<flux:button(?![.\w-])((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/s', $html, $tags);
+
+        foreach ($tags[1] as $attrs) {
+            if (preg_match('/(^|\s):?size=/', $attrs) || ($isentos !== null && preg_match($isentos, $attrs))) {
+                continue;
+            }
+
+            $fora[] = $path.': '.trim(mb_substr((string) preg_replace('/\s+/', ' ', $attrs), 0, 80));
+        }
+
+        return $fora;
+    }
+
+    public function test_botao_de_40px_novo_na_inbox_seria_pego(): void
+    {
+        $path = 'livewire/inbox/inbox.blade.php';
+
+        $this->assertSame([], $this->botoesSemSize($path, '<flux:button aria-label="Enviar" icon="paper-airplane" /><flux:button data-testid="summary-nearest" variant="filled">x</flux:button>'));
+        $this->assertCount(1, $this->botoesSemSize($path, '<flux:button variant="subtle" icon="star" aria-label="Favoritar" />'));
     }
 
     public function test_botoes_crus_restantes_sao_os_aprovados(): void
@@ -230,7 +285,7 @@ class ViewConventionsTest extends TestCase
         $views = $this->views();
         $classes = [
             'message-time' => $this->classeDoClass($views['livewire/inbox/message-time.blade.php'], 'data-testid="message-time"'),
-            'card-time' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-time"'),
+            'card-time' => $this->classeDe($views['livewire/inbox/queue-card.blade.php'], 'data-testid="card-time"'),
             'card-unread' => $this->classeDe($views['components/unread-badge.blade.php'], 'data-testid="card-unread"'),
             'aba aguardando' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-aguardando"'),
             'aba meus' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-meus"'),

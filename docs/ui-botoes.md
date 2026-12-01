@@ -1,6 +1,6 @@
 # Botões da interface
 
-Só `flux:button` (Flux 2.21, grátis). O `x-ui.button` próprio foi removido; um teste (`tests/Unit/ViewConventionsTest.php`) impede a volta.
+Só `flux:button` (Flux grátis; o botão do Pro é o mesmo). O `x-ui.button` próprio foi removido; um teste (`tests/Unit/ViewConventionsTest.php`) impede a volta.
 
 ## Quando usar cada variante
 
@@ -14,11 +14,27 @@ Só `flux:button` (Flux 2.21, grátis). O `x-ui.button` próprio foi removido; u
 
 Vermelho é só para SLA estourado e erro: `danger` não serve de "destaque".
 
-## Tamanho
+## Tamanho (decidido em 01/12/2026)
 
-- `sm` é o padrão de tela (32px).
-- `xs` em faixas de aviso, linhas densas e grupos no painel de detalhes.
-- Tamanho base (40px) só em formulário de página inteira, como o login.
+- **`sm` (32 px) em toda tela do app**, inclusive a ação principal ("Novo contato", "Salvar alterações", "Nova conversa").
+- **`xs` (24 px)** só em ação de linha de lista densa (subir, descer, renomear, apagar) e em faixas de aviso.
+- **Sem `size` (40 px)** só nas telas de entrada (`pages/auth`), de instalação (`livewire/setup`), de erro e no compositor da
+  conversa, onde o botão acompanha o campo de texto. `ViewConventionsTest::test_botao_de_40px_so_onde_a_regra_permite` trava isso.
+
+## Campo na mesma linha de um botão
+
+Campo e select que dividem a linha com um botão usam `size="sm"` (32 px, raio 6), a altura do botão: "Criar setor", "Adicionar"
+(feriado), painéis Transferir/Encerrar/Passar, busca de Contatos. Formulário de página inteira, sem botão na linha, mantém o campo de
+40 px. Ícone de 24 px numa linha de campos de 32 fica centrado (`items-center`).
+
+## Ícone
+
+- Botão só de ícone é sempre quadrado (o Flux faz sozinho sem texto; com texto curto como "B", usar `square`), `subtle`, 32 px em
+  barras e 24 px em linhas, com `aria-label` e dica no mouse (`title` ou `tooltip`; nunca `tooltip` em gatilho de `flux:dropdown`,
+  que dá `InvalidStateError` no Esc).
+- Nada de ícone desenhado como texto ("+", "−"): usar `icon="plus"`/`icon="minus"`.
+- Lixeira e outras ações destrutivas de linha: cinza em repouso e vermelha ao apontar ou focar
+  (`class="hover:text-danger! focus-visible:text-danger!"`); a confirmação continua.
 
 ## Regras
 
@@ -28,6 +44,11 @@ Vermelho é só para SLA estourado e erro: `danger` não serve de "destaque".
 - **Destrutivo** pede confirmação (`wire:confirm`) e usa o texto do que será perdido.
 - Mantém `wire:click`, `wire:confirm`, `x-on:click`, `data-testid`/`data-test` ao trocar o componente.
 - `<button>` cru só para **gatilho interno** (abas `role="tab"`, itens de menu e de lista selecionável, controles do Alpine). Os que sobram estão listados em `ViewConventionsTest` com o motivo; mudar a lista é uma decisão, não um acaso.
+- Cru que precisa parecer Flux copia as proporções do componente grátis equivalente (ex.: "Responder | Nota privada" usa o desenho do
+  `flux:radio.group variant="segmented"`: trilho `h-8 rounded-lg bg-muted p-[3px]`, opção `rounded-md px-3 text-sm font-medium`,
+  escolhida em `bg-surface shadow-xs`). Os componentes Pro (fluxui.dev) servem só de referência visual; nunca copiar o código deles.
+- Arquivo: `<x-file-picker>` (botão `outline sm` + nome do arquivo em português), nunca o `input type="file"` nativo, que mostra o
+  rótulo na língua do navegador ("Choose file").
 
 ## Migração do `x-ui.button`
 

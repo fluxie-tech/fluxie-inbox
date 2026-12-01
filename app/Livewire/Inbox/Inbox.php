@@ -5,7 +5,6 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
-use App\Enums\QueueDensity;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
@@ -15,6 +14,7 @@ use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketPanel;
 use App\Services\Inbox\TicketQueueQuery;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
@@ -88,8 +88,9 @@ class Inbox extends Component
         app(OpenTicketForAgent::class)($ticket, $this->user());
 
         if ($this->ticketId !== $ticketId) {
-            // Abrir outro ticket (um encerrado, por exemplo) não pode fazer o atual sumir sem volta.
-            $this->previousTicketId = $this->ticketId ?? $this->previousTicketId;
+            // Abrir um encerrado (do histórico ou de "Atendimentos anteriores") não pode fazer o atual sumir sem volta. Trocar de card na
+            // fila é navegação comum: não deixa "Voltar ao ticket anterior" na tela.
+            $this->previousTicketId = $ticket->isClosed() ? ($this->ticketId ?? $this->previousTicketId) : null;
             // O campo é um só: o texto de um ticket não pode aparecer (nem ser enviado) em outro. O rascunho fica no navegador.
             $this->reset('draft', 'showQuickReplies');
         }
@@ -120,7 +121,12 @@ class Inbox extends Component
 
         if (! $this->user()->can('claim', $ticket) || ! (new ClaimTicket)($ticket, $this->user())) {
             $this->notice = 'Outra pessoa assumiu este ticket antes de você.';
+
+            return;
         }
+
+        // O card muda para "Em atendimento", às vezes muito abaixo: a lista rola até ele para não sumir de vista.
+        $this->dispatch('queue-reveal', id: $ticket->id);
     }
 
     /**
@@ -194,7 +200,7 @@ class Inbox extends Component
 
         $reassigned = $this->ticketPanel()->reassign($ticket, $this->user(), (int) $this->reassignUserId);
 
-        $this->notice = $reassigned ? null : 'Não foi possível reatribuir: essa pessoa não atende este setor ou já está com o ticket.';
+        $this->notice = $reassigned ? null : 'Não foi possível passar o ticket: essa pessoa não atende este setor ou já está com ele.';
         $this->closePanel();
     }
 
@@ -216,9 +222,19 @@ class Inbox extends Component
         $this->validate(TicketPanel::closeRules((int) $this->closeReasonId), TicketPanel::CLOSE_MESSAGES);
 
         $closed = $this->ticketPanel()->close($ticket, $this->user(), (int) $this->closeReasonId, $this->closeSummary);
-
-        $this->notice = $closed ? null : self::ALREADY_CLOSED;
         $this->closePanel();
+
+        if (! $closed) {
+            $this->notice = self::ALREADY_CLOSED;
+
+            return;
+        }
+
+        // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
+        Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success');
+        $this->notice = null;
+        $this->reset('ticketId', 'draft', 'replyToId', 'showQuickReplies');
+        $this->discardAttachments();
     }
 
     /**
@@ -305,7 +321,7 @@ class Inbox extends Component
 
         return view('livewire.inbox.inbox', [
             ...app(TicketQueueQuery::class)->snapshot($user, $this->tab, $this->tagId, $this->search, $ticket),
-            'compact' => $user->queue_density === QueueDensity::COMPACTO,
+            'compact' => $user->prefersCompactQueue(),
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),

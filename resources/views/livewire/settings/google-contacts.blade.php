@@ -21,14 +21,14 @@
             </dl>
 
             <div data-panel-footer class="flex flex-wrap gap-2 border-t border-line px-4 py-3">
-                <flux:button :href="route('configuracoes.google.redirect')" icon="arrow-path">Reconectar</flux:button>
-                <flux:button variant="danger" wire:click="disconnect" data-confirm="Desconectar o Google? O que já foi enviado continua lá." data-confirm-label="Desconectar" data-confirm-tone="danger">Desconectar</flux:button>
+                <flux:button size="sm" :href="route('configuracoes.google.redirect')" icon="arrow-path">Reconectar</flux:button>
+                <flux:button size="sm" variant="danger" wire:click="disconnect" data-confirm="Desconectar o Google? O que já foi enviado continua lá." data-confirm-label="Desconectar" data-confirm-tone="danger">Desconectar</flux:button>
             </div>
         @else
             <p class="p-4 text-sm text-ink-2">Nenhuma conta conectada.</p>
 
             <div data-panel-footer class="border-t border-line px-4 py-3">
-                <flux:button variant="primary" icon="link" :href="route('configuracoes.google.redirect')">Conectar conta Google</flux:button>
+                <flux:button size="sm" variant="primary" icon="link" :href="route('configuracoes.google.redirect')">Conectar conta Google</flux:button>
             </div>
         @endif
     </x-panel>

@@ -22,6 +22,7 @@ import './confirm-dialog';
 import './command-palette';
 import './alert-dismiss';
 import './queue-search';
+import './inbox-panel';
 import './message-menu';
 import './conversation-context-menu';
 import './settings-ui';

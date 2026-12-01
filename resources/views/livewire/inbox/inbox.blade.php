@@ -74,7 +74,7 @@
                         class="flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
                     >
                         <span class="shrink-0 self-center">
-                            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
+                            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
                         </span>
 
                         <span class="min-w-0 flex-1">
@@ -101,110 +101,31 @@
 
                 <p class="p-4 text-center text-xs"><a href="{{ route('historico') }}" wire:navigate class="text-accent-content underline">Busca completa</a></p>
             @else
-            @foreach ([['Pendente', $pending, 'text-ink-3'], ['Aguardando', $waiting, 'text-warn'], ['Em atendimento', $active, 'text-accent-content']] as [$heading, $group, $tone])
+            @php
+                // Quem espera gente vem primeiro; a triagem do bot fica no fim, recolhida (na visão "Pendentes" ela é a lista inteira).
+                $botInline = $tab === 'pendentes';
+                $sections = array_filter([['Aguardando', $waiting], ['Em atendimento', $active], $botInline ? ['Pendente', $pending] : null]);
+            @endphp
+            @foreach ($sections as [$heading, $group])
                 @if ($group->isNotEmpty())
-                    <p class="px-4 pt-4 pb-1 text-xs uppercase tracking-wider font-bold {{ $tone }}">
+                    {{-- Fixo no topo ao rolar: a seção continua nomeada no meio de uma fila longa. Neutro: cor fica para o estado (o âmbar é só "perto de estourar"). --}}
+                    <h2 class="sticky top-0 z-10 bg-surface px-4 pt-2 pb-2 text-xs font-bold tracking-wider text-ink-2 uppercase {{ $loop->first ? '' : 'mt-4' }}">
                         {{ $heading }} · {{ $group->count() }}
-                    </p>
+                    </h2>
 
                     @foreach ($group as $item)
-                        <button
-                            type="button"
-                            wire:click="select({{ $item->id }})"
-                            wire:key="ticket-{{ $item->id }}"
-                            wire:transition="card-{{ $item->id }}"
-                            class="flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
-                        >
-                            @php
-                                $sla = $item->slaState();
-                                $chips = \App\Models\Tag::sortedByName($item->contact->tags)->concat(\App\Models\Tag::sortedByName($item->tags))->values();
-                                $maxChips = 6;
-                                $chipsShown = $chips->take($maxChips);
-                                $chipsRest = $chips->slice($maxChips);
-                                $hasMeta = $showChannel;
-                                $at = $item->waiting_since ?? $item->last_inbound_at ?? $item->opened_at;
-                                $unread = (int) $item->getAttribute('unread');
-                                $showSectorChip = $showSector && $item->sector;
-                                $showAssignee = $item->assignee && $tab !== 'meus';
-                            @endphp
-                            <span class="relative shrink-0 self-center">
-                                <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
-                                <span data-testid="card-channel-icon" class="absolute {{ $compact ? '-end-[3px] -bottom-[3px] size-3 ring-1' : '-end-1 -bottom-1 size-4 ring-2' }} grid place-items-center rounded-full bg-surface text-ink-2 ring-surface">
-                                    <svg viewBox="0 0 24 24" class="{{ $compact ? 'size-2' : 'size-3' }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
-                                    <span class="sr-only">{{ $item->channel->kind->label() }}</span>
-                                </span>
-                                @if ($sla)
-                                    <span data-testid="card-sla" title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" class="absolute -end-0.5 -top-0.5 block {{ $compact ? 'size-2' : 'size-2.5' }} rounded-full ring-2 ring-surface {{ $sla === 'estourou' ? 'bg-danger' : 'bg-warn' }}"><span class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span></span>
-                                @endif
-                            </span>
-
-                            <span class="min-w-0 flex-1">
-                                <span class="flex items-baseline justify-between gap-2">
-                                    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                                    @if ($compact)
-                                        {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). --}}
-                                        <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>
-                                        @if ($item->auto_close_paused_at)
-                                            <x-keep-open-lock class="self-center" />
-                                        @endif
-                                        <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
-                                        @if ($unread > 0)
-                                            <x-unread-badge :count="$unread" />
-                                        @endif
-                                    @else
-                                        @if ($item->auto_close_paused_at)
-                                            <x-keep-open-lock class="self-center" />
-                                        @endif
-                                        <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
-                                    @endif
-                                </span>
-                                @if ($chips->isNotEmpty() || $showSectorChip)
-                                    <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
-                                        @if ($showSectorChip)
-                                            <span data-testid="card-sector" class="max-w-24 truncate rounded bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
-                                        @endif
-                                        @foreach ($chipsShown as $tag)
-                                            <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" />
-                                        @endforeach
-                                        @if ($chipsRest->isNotEmpty())
-                                            <span data-testid="card-tags-more" class="shrink-0 text-xs text-ink-3"><span aria-hidden="true" title="{{ $chipsRest->pluck('name')->join(', ') }}">+{{ $chipsRest->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsRest->pluck('name')->join(', ') }}</span></span>
-                                        @endif
-                                    </span>
-                                @endif
-                                @unless ($compact)
-                                    <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-ink-2">
-                                        <span class="min-w-0 flex-1 truncate">
-                                            <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="font-medium text-accent-content"></span>
-                                            <span x-show="! $store.clientPresence.label({{ $item->id }})">{{ \App\Support\WhatsAppText::html((string) $item->preview) }}</span>
-                                        </span>
-                                        @if ($unread > 0)
-                                            <x-unread-badge :count="$unread" />
-                                        @endif
-                                    </span>
-                                @endunless
-                                @if ($hasMeta)
-                                    <span data-testid="card-meta" class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-ink-3">
-                                        @if ($showChannel)
-                                            <span class="truncate text-xs"><span>{{ $item->channel->name }}</span> · <span class="tabular-nums">{{ $item->channel->phoneLabel() ?? 'sem número' }}</span></span>
-                                        @endif
-                                    </span>
-                                @endif
-                                <span class="mt-1 flex min-w-0 items-center gap-x-2">
-                                    <x-status-badge :status="$item->status" data-testid="card-status" />
-                                    @if ($showAssignee)
-                                        @php
-                                            $fullName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $item->assignee->name));
-                                        @endphp
-                                        {{-- Só o selo e, à direita, o primeiro nome do atendente; a linha não quebra e o nome é o único que encolhe (reticências). --}}
-                                        <span class="sr-only">Atendente: {{ $fullName }}</span>
-                                        <span data-testid="card-assignee-name" aria-hidden="true" title="{{ $fullName }}" class="ms-auto min-w-0 truncate text-xs text-ink-2">{{ preg_split('/[\s\x{00A0}]+/u', $fullName)[0] ?: $fullName }}</span>
-                                    @endif
-                                </span>
-                            </span>
-                        </button>
+                        @include('livewire.inbox.queue-card')
                     @endforeach
                 @endif
             @endforeach
+
+            @if (! $botInline && $pending->isNotEmpty())
+                <x-disclosure :open="$searching || ($ticketId && $pending->contains(fn ($p) => $p->id === $ticketId))" testid="queue-bot-section" :title="'Na automação · '.$pending->count()" class="mt-4 [&>summary]:px-4">
+                    @foreach ($pending as $item)
+                        @include('livewire.inbox.queue-card')
+                    @endforeach
+                </x-disclosure>
+            @endif
 
             @if ($pending->isEmpty() && $waiting->isEmpty() && $active->isEmpty())
                 @if ($searching)
@@ -225,13 +146,13 @@
                 $name = $ticket->contact->label();
             @endphp
 
-            <header class="flex flex-wrap items-center xl:flex-nowrap gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2">
+            <header class="flex flex-wrap items-center 2xl:flex-nowrap gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2">
                 <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="$set('ticketId', null)" aria-label="Voltar para a lista" />
                 <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative />
 
-                <div class="min-w-0 flex-1 basis-56 xl:basis-0">
-                    <div data-testid="header-title" class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-ink xl:flex-nowrap">
-                        <span class="max-w-full min-w-0 truncate">{{ $name }}</span>
+                <div class="min-w-0 flex-1 basis-56 2xl:basis-0">
+                    <div data-testid="header-title" class="flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink">
+                        <span class="max-w-full min-w-0 truncate" title="{{ $name }}">{{ $name }}</span>
                         <x-status-badge :status="$ticket->status" class="shrink-0" />
                         @if ($ticket->auto_close_paused_at)
                             <x-keep-open-lock />
@@ -265,14 +186,14 @@
                     @endif
                 </div>
 
-                {{-- Abaixo de xl as ações descem para a linha de baixo, à direita; em xl+ ficam na linha do nome (que trunca), para não pularem ao abrir Detalhes. --}}
-                <div class="ms-auto flex flex-wrap items-center justify-end gap-2 xl:shrink-0">
+                {{-- Abaixo de 2xl as ações ficam sempre na própria linha: o nome tem a largura toda e a altura não muda quando o Assumir some. Em 2xl+ ficam na linha do nome, para não pularem quando os Detalhes abrem ao lado. --}}
+                <div class="ms-auto flex flex-wrap items-center justify-end gap-2 max-2xl:basis-full 2xl:shrink-0">
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
 
-                    {{-- Transferir avulso só com a coluna larga; estreita, fica no "…". --}}
+                    {{-- Transferir (para outro setor) é ação central do atendente: visível em toda largura; as ações quebram de linha antes de sumir. --}}
                     @if ($canTransfer)
-                        <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" class="@max-3xl:hidden" wire:click="openPanel('transfer')">Transferir</flux:button>
+                        <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" wire:click="openPanel('transfer')">Transferir</flux:button>
                     @endif
 
                     @if ($canClaim)
@@ -283,21 +204,17 @@
                         <flux:button size="sm" icon="arrow-uturn-left" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Tomar este ticket de {{ $ticket->assignee?->name }}?" data-confirm-label="Tomar" data-confirm-tone="primary">Tomar</flux:button>
                     @endif
 
-                    {{-- Ações menos frequentes num menu: Reatribuir sempre; Transferir só com a coluna estreita. Sem Reatribuir, o "…" some na coluna larga. Cada item respeita a mesma permissão de antes. --}}
+                    {{-- Ações menos frequentes num menu: passar o ticket para outra pessoa (supervisor e admin) e "Não fecha sozinho". Cada item respeita a mesma permissão de antes. --}}
                     @php
                         $canPauseAutoClose = $canClose && \App\Settings\AutoCloseSettings::enabled();
                     @endphp
-                    @if ($canTransfer || $canReassign || $canPauseAutoClose)
-                        <flux:dropdown position="bottom" align="end" @class(['@3xl:hidden' => ! $canReassign && ! $canPauseAutoClose])>
-                            <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" tooltip="Mais ações" />
+                    @if ($canReassign || $canPauseAutoClose)
+                        <flux:dropdown position="bottom" align="end">
+                            <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" title="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
-                                @if ($canTransfer)
-                                    <flux:menu.item icon="arrows-right-left" class="@3xl:hidden" wire:click="openPanel('transfer')">Transferir</flux:menu.item>
-                                @endif
-
                                 @if ($canReassign)
-                                    <flux:menu.item icon="user-plus" wire:click="openPanel('reassign')">Reatribuir</flux:menu.item>
+                                    <flux:menu.item icon="user-plus" wire:click="openPanel('reassign')">Passar para outra pessoa</flux:menu.item>
                                 @endif
 
                                 @if ($canPauseAutoClose)
@@ -312,15 +229,16 @@
                     @endif
 
                     @if ($canClose)
-                        <flux:button size="sm" wire:click="openPanel('close')">Encerrar</flux:button>
+                        {{-- Afastado das outras ações: encerrar não é vizinho de transferir. --}}
+                        <flux:button size="sm" class="ms-3" wire:click="openPanel('close')">Encerrar</flux:button>
                     @endif
                 </div>
             </header>
 
             @if ($panel === 'transfer')
-                <form wire:submit="transfer" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
+                <form wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     <div class="w-48">
-                        <flux:select wire:model="transferSectorId" label="Transferir para o setor">
+                        <flux:select size="sm" wire:model="transferSectorId" label="Transferir para o setor">
                             <flux:select.option value="">Escolha o setor</flux:select.option>
                             @foreach ($sectors as $sector)
                                 <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>
@@ -328,52 +246,50 @@
                         </flux:select>
                     </div>
                     <div class="min-w-48 flex-1">
-                        <flux:input wire:model="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
-                        @error('transferNote')
-                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                        @enderror
+                        <flux:input size="sm" wire:model="transferNote" name="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
                     </div>
                     <flux:button type="submit" variant="primary" size="sm">Transferir</flux:button>
-                    <flux:button type="button" size="sm" variant="subtle" wire:click="closePanel">Cancelar</flux:button>
+                    <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                 </form>
             @elseif ($panel === 'close')
-                <form wire:submit="close" class="space-y-3 border-b border-line bg-surface px-4 py-3">
+                {{-- Uma linha (motivo + botões) para não engolir a conversa; o resumo abre sozinho quando o motivo exige e, nos outros casos,
+                     fica a um clique ("Adicionar resumo"). --}}
+                <form wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="space-y-2 border-b border-line bg-surface px-4 py-3">
                     <p class="text-xs text-ink-3">Encerrar {{ $ticket->protocol }}. A próxima mensagem do cliente abre um ticket novo.</p>
-                    <div class="w-56">
-                        <flux:select wire:model.live="closeReasonId" label="Motivo do encerramento">
-                            <flux:select.option value="">Escolha o motivo</flux:select.option>
-                            @foreach ($closeReasons as $closeReason)
-                                <flux:select.option :value="$closeReason->id">{{ $closeReason->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-                        @error('closeReasonId')
-                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                        @enderror
-                    </div>
-                    <div>
-                        <flux:textarea wire:model="closeSummary" rows="3" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" />
-                        <p class="mt-1 text-xs text-ink-3">{{ $summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional.' }} Aparece no histórico do contato e na auditoria.</p>
-                        @error('closeSummary')
-                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                        @enderror
-                    </div>
-                    <div class="flex gap-2">
-                        <flux:button type="submit" variant="primary" size="sm">Encerrar ticket</flux:button>
-                        <flux:button type="button" size="sm" variant="subtle" wire:click="closePanel">Cancelar</flux:button>
+                    <div x-data="{ summary: false }" class="space-y-2">
+                        <div class="flex flex-wrap items-start gap-2">
+                            <div class="w-56">
+                                <flux:select size="sm" wire:model.live="closeReasonId" aria-label="Motivo do encerramento">
+                                    <flux:select.option value="">Motivo do encerramento</flux:select.option>
+                                    @foreach ($closeReasons as $closeReason)
+                                        <flux:select.option :value="$closeReason->id">{{ $closeReason->name }}</flux:select.option>
+                                    @endforeach
+                                </flux:select>
+                                <flux:error name="closeReasonId" />
+                            </div>
+                            <flux:button type="submit" variant="primary" size="sm">Encerrar ticket</flux:button>
+                            <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
+                            @unless ($summaryRequired)
+                                <flux:button type="button" size="sm" variant="ghost" icon="plus" x-show="! summary" x-on:click="summary = true" class="ms-auto">Adicionar resumo</flux:button>
+                            @endunless
+                        </div>
+                        <div data-testid="close-summary" @unless ($summaryRequired || $errors->has('closeSummary')) x-show="summary" x-cloak @endunless>
+                            <flux:textarea wire:model="closeSummary" rows="2" resize="vertical" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" :description:trailing="($summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional.').' Aparece no histórico do contato e na auditoria.'" />
+                        </div>
                     </div>
                 </form>
             @elseif ($panel === 'reassign')
-                <form wire:submit="reassign" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
+                <form wire:submit="reassign" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     <div class="w-64">
-                        <flux:select wire:model="reassignUserId" label="Reatribuir para">
+                        <flux:select size="sm" wire:model="reassignUserId" label="Passar o ticket para">
                             <flux:select.option value="">Escolha a pessoa</flux:select.option>
                             @foreach ($candidates as $candidate)
                                 <flux:select.option :value="$candidate->id">{{ $candidate->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
                     </div>
-                    <flux:button type="submit" variant="primary" size="sm">Reatribuir</flux:button>
-                    <flux:button type="button" size="sm" variant="subtle" wire:click="closePanel">Cancelar</flux:button>
+                    <flux:button type="submit" variant="primary" size="sm">Passar</flux:button>
+                    <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                 </form>
             @endif
 
@@ -503,9 +419,10 @@
                                 >
                                 {{-- Linha 1: abas Responder/Nota. Linha 2: ferramentas, campo e mic (vira Enviar com texto ou arquivo). --}}
                                 <div data-testid="composer-modes">
-                                    <div class="inline-flex rounded-md border border-line bg-canvas p-0.5 text-xs font-medium" role="tablist" aria-label="Tipo de envio">
-                                        <button type="button" role="tab" data-testid="mode-reply" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-sm' : 'text-ink-3 hover:text-ink'" class="rounded px-3 py-1">Responder</button>
-                                        <button type="button" role="tab" data-testid="mode-note" x-on:click="toggle('note')" x-bind:aria-selected="mode === 'note'" x-bind:class="mode === 'note' ? 'bg-warn-soft text-warn shadow-sm' : 'text-ink-3 hover:text-ink'" class="flex items-center gap-1 rounded px-3 py-1"><flux:icon.lock-closed class="size-3" />Nota privada</button>
+                                    {{-- Mesmo desenho do controle segmentado do Flux (abas da fila): trilho h-8, opção escolhida em superfície; o modo Nota fica âmbar. --}}
+                                    <div class="inline-flex h-8 rounded-lg bg-muted p-[3px]" role="tablist" aria-label="Tipo de envio">
+                                        <button type="button" role="tab" data-testid="mode-reply" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:text-ink'" class="flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap">Responder</button>
+                                        <button type="button" role="tab" data-testid="mode-note" x-on:click="toggle('note')" x-bind:aria-selected="mode === 'note'" x-bind:class="mode === 'note' ? 'bg-warn-soft text-warn shadow-xs ring-1 ring-warn-line' : 'text-ink-2 hover:text-ink'" class="flex items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap"><flux:icon.lock-closed variant="micro" class="size-3.5" />Nota privada</button>
                                     </div>
                                 </div>
                                 {{-- Coluna larga (@md): uma linha só. Coluna estreita (1280 px com o painel de contato aberto): o campo ocupa a linha de cima e as ferramentas ficam embaixo. --}}
@@ -549,7 +466,8 @@
                                             @endforeach
                                         </ul>
                                     @endif
-                                    <flux:textarea wire:model="draft" rows="auto" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
+                                    {{-- 40 px numa linha, a altura dos botões ao lado (alinhados pela base); cresce sozinho com o texto, sem alça de redimensionar. --}}
+                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
                                     @error('draft')
                                         <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                                     @enderror
@@ -560,7 +478,7 @@
                                 @else
                                     <flux:button type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply'" x-bind:disabled="uploading > 0" />
                                 @endif
-                                <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto rounded-md bg-warn px-3 py-2 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
+                                <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-lg bg-warn px-4 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
                                 </div>
                                 <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. (Alt+P alterna)</p>
                             </form>
@@ -592,7 +510,7 @@
                     @if ($nearest)
                         <flux:button data-testid="summary-nearest" variant="filled" class="h-auto! w-full justify-start! py-2!" wire:click="select({{ $nearest->id }})">
                             <span class="flex min-w-0 flex-col items-start gap-0.5 text-start">
-                                <span class="text-xs text-ink-3">SLA mais perto de estourar</span>
+                                <span class="text-xs text-ink-3">Próximo a atender</span>
                                 <span class="max-w-full truncate text-sm text-ink"><span class="font-mono">{{ $nearest->protocol }}</span> · {{ $nearest->contact->label() }}</span>
                                 <span class="text-xs {{ $nearest->sla_due_at->isPast() ? 'text-danger' : 'text-ink-2' }}">{{ $nearest->sla_due_at->isPast() ? 'Venceu ' : 'Responder até ' }}{{ app(\App\Services\Inbox\BusinessHours::class)->whenLabel($nearest->sla_due_at, now()) }}</span>
                             </span>

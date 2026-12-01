@@ -4,7 +4,7 @@
             <div class="p-4">
                 <x-avatar-uploader model="photo" action="saveLogo" :current="\App\Settings\CompanySettings::logoUrl()" :name="$name" shape="rounded" single accent>
                     @if (\App\Settings\CompanySettings::logoUrl())
-                        <flux:button size="sm" type="button" variant="ghost" icon="trash" wire:click="removeLogo" data-confirm="Remover o logotipo da empresa?" data-confirm-label="Remover" data-confirm-tone="danger">Remover</flux:button>
+                        <flux:button size="sm" type="button" variant="ghost" icon="trash" wire:click="removeLogo" data-confirm="Remover o logotipo da empresa?" data-confirm-label="Remover" data-confirm-tone="danger" class="hover:text-danger! focus-visible:text-danger!">Remover</flux:button>
                     @endif
                 </x-avatar-uploader>
             </div>
@@ -26,10 +26,10 @@
 
                 <div x-data="signatureToolbar" class="border-b border-line p-4">
                     <div class="mb-1 flex gap-1" role="toolbar" aria-label="Formatação">
-                        <flux:button type="button" size="sm" variant="subtle" x-on:click="wrap('*')" aria-label="Negrito"><span class="font-bold">B</span></flux:button>
-                        <flux:button type="button" size="sm" variant="subtle" x-on:click="wrap('_')" aria-label="Itálico"><span class="italic">I</span></flux:button>
-                        <flux:button type="button" size="sm" variant="subtle" x-on:click="wrap('~')" aria-label="Tachado"><span class="line-through">S</span></flux:button>
-                        <flux:button type="button" size="sm" variant="subtle" x-on:click="wrap('```')" aria-label="Monoespaçado"><span class="font-mono">M</span></flux:button>
+                        <flux:button type="button" size="sm" variant="subtle" square x-on:click="wrap('*')" aria-label="Negrito"><span class="font-bold">B</span></flux:button>
+                        <flux:button type="button" size="sm" variant="subtle" square x-on:click="wrap('_')" aria-label="Itálico"><span class="italic">I</span></flux:button>
+                        <flux:button type="button" size="sm" variant="subtle" square x-on:click="wrap('~')" aria-label="Tachado"><span class="line-through">S</span></flux:button>
+                        <flux:button type="button" size="sm" variant="subtle" square x-on:click="wrap('```')" aria-label="Monoespaçado"><span class="font-mono">M</span></flux:button>
                     </div>
                     <div x-ref="template"><flux:textarea rows="3" aria-label="Modelo da assinatura" wire:model.live.debounce.300ms="signatureTemplate" /></div>
                     <p class="mt-1 text-xs text-ink-3">Variáveis: <code>@{{atendente}}</code> <code>@{{setor}}</code> <code>@{{empresa}}</code>. O WhatsApp não tem sublinhado.</p>
@@ -65,7 +65,7 @@
                 </div>
 
                 <div data-panel-footer class="flex items-center gap-3 border-t border-line px-4 py-3">
-                    <flux:button type="submit" variant="primary">Salvar alterações</flux:button>
+                    <flux:button size="sm" type="submit" variant="primary">Salvar alterações</flux:button>
                     @if ($saved)
                         <p class="text-sm text-ink-2" role="status">Salvo.</p>
                     @endif

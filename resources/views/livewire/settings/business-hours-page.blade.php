@@ -14,10 +14,10 @@
                         <div data-day-windows class="order-last w-full min-w-0 space-y-2 sm:order-none sm:w-auto sm:flex-1">
                             @forelse ($days[$weekday] ?? [] as $index => $window)
                                 <div class="flex items-center gap-2" wire:key="day-{{ $weekday }}-{{ $index }}">
-                                    <flux:input type="time" wire:model="days.{{ $weekday }}.{{ $index }}.opens" aria-label="{{ $label }}: abre às" />
+                                    <flux:input size="sm" type="time" wire:model="days.{{ $weekday }}.{{ $index }}.opens" aria-label="{{ $label }}: abre às" />
                                     <span class="text-xs text-ink-3">até</span>
-                                    <flux:input type="time" wire:model="days.{{ $weekday }}.{{ $index }}.closes" aria-label="{{ $label }}: fecha às" />
-                                    <flux:button type="button" size="xs" variant="subtle" icon="x-mark" wire:click="removeWindow({{ $weekday }}, {{ $index }})" aria-label="Remover faixa" />
+                                    <flux:input size="sm" type="time" wire:model="days.{{ $weekday }}.{{ $index }}.closes" aria-label="{{ $label }}: fecha às" />
+                                    <flux:button type="button" size="xs" variant="subtle" icon="x-mark" class="shrink-0" wire:click="removeWindow({{ $weekday }}, {{ $index }})" aria-label="Remover faixa" title="Remover faixa" />
                                 </div>
                             @empty
                                 <p class="pt-1.5 text-xs text-ink-3">Fechado</p>

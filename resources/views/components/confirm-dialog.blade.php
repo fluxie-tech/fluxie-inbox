@@ -8,9 +8,9 @@
         </div>
 
         <div class="flex justify-end gap-2">
-            <flux:button type="submit" value="cancel" variant="subtle">Cancelar</flux:button>
-            <flux:button type="submit" value="ok" variant="primary" data-confirm-ok="primary">Confirmar</flux:button>
-            <flux:button type="submit" value="ok" variant="danger" data-confirm-ok="danger" hidden>Confirmar</flux:button>
+            <flux:button size="sm" type="submit" value="cancel" variant="subtle">Cancelar</flux:button>
+            <flux:button size="sm" type="submit" value="ok" variant="primary" data-confirm-ok="primary">Confirmar</flux:button>
+            <flux:button size="sm" type="submit" value="ok" variant="danger" data-confirm-ok="danger" hidden>Confirmar</flux:button>
         </div>
     </form>
 </dialog>

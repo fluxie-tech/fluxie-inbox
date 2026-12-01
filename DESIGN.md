@@ -443,19 +443,24 @@ leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um t
 
 ### Card da fila (signature)
 Linha densa com avatar no meio da altura do card (`self-center`, nos dois modos e em Encerrados; ícone do canal no canto de
-baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600, chips de setor e etiquetas em 12 px, prévia da
-última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o número em Inter com `tabular-nums`. A linha
-do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`, cortado com reticências (`title` com o
-nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Ticket marcado como "Não fecha sozinho" ganha
+baixo; sem ponto de SLA no avatar), nome 14 px/600, chips de setor e etiquetas em 12 px, prévia da
+última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o número em Inter com `tabular-nums`. O tempo
+de espera é o único sinal de SLA no card: `danger` semibold no estourado, `warn` perto de estourar, `ink-3` no resto (`title` e
+`sr-only` com o estado). Sem selo de status
+visível (o rótulo da seção já diz o estado; o card o leva em `sr-only`). Com atendente, uma linha só com o primeiro nome em
+`ink-2`, cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra.
+Seções na ordem Aguardando, Em atendimento e, no fim, "Na automação · N" recolhida (`x-disclosure`; na visão Pendentes é a lista
+inteira). Rótulos de seção em `h2` neutros (`ink-2`), fixos no topo ao rolar (`sticky`, fundo `surface`), 16 px a mais acima de cada grupo. A lista
+segue o início da espera (`waiting_since`, o mesmo instante do card): quem espera há mais tempo fica em cima. Ticket marcado como "Não fecha sozinho" ganha
 um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois modos, centralizado na vertical da linha
 (`self-center`). Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador em Inter com
 `tabular-nums`. As três abas não encolhem abaixo do rótulo.
 O "Mais" com visão escolhida (Pendentes ou Encerrados) perde o chevron em qualquer largura: a variante preenchida já marca o
 escolhido e o botão segue abrindo o menu.
 
-Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): avatar de 28 px (`size-7`,
-monograma de 12 px), selo do canal de 12 px (`ring-1`, ícone de 8 px) a 3 px da borda (a proporção do Confortável) e ponto de SLA
-de 8 px, respiro `py-2`, sem a linha da prévia. O selo de não lidas sobe para a linha do nome, depois da hora, e nunca some;
+Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): a foto e o selo do canal ficam
+do tamanho do Confortável (pedido do dono: a foto não encolhe); muda só o respiro (`py-2`) e some a linha da
+prévia. O selo de não lidas sobe para a linha do nome, depois da hora, e nunca some;
 o "digitando…" toma o lugar da hora enquanto durar. O Confortável é o descrito acima.
 
 ## Do's and Don'ts

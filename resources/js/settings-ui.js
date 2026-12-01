@@ -5,6 +5,20 @@ import { centerScrollLeft } from './scroll-center.js';
 import { shown } from './shown.js';
 
 document.addEventListener('alpine:init', () => {
+    // Seletor de arquivo (components/file-picker.blade.php): o botão nativo fala a língua do navegador ("Choose file"); este mostra
+    // o rótulo em português e o nome do arquivo escolhido ao lado.
+    window.Alpine.data('filePicker', () => ({
+        name: '',
+
+        picked(event) {
+            this.name = event.target.files?.[0]?.name ?? '';
+        },
+
+        get shown() {
+            return this.name || this.$root.dataset.empty;
+        },
+    }));
+
     // Cartão do canal: Cancelar a confirmação some com o aviso (e com o botão focado); o foco volta ao menu "Mais ações".
     window.Alpine.data('channelActions', () => ({
         focusMore() {

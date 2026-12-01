@@ -1,483 +1,637 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T17:58:31+00:00",
+  "generatedAt": "2026-12-01T12:00:00+00:00",
   "title": "Design System: Fluxie Inbox",
   "extensions": {
     "colorMeta": {
       "ink": {
         "role": "neutral",
         "displayName": "Tinta",
+        "canonical": "#18181b",
         "tonalRamp": [
-          "#09090b",
           "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "ink-dark": {
-        "role": "neutral",
-        "displayName": "Tinta (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#3c3c44",
+          "#54545e",
+          "#6c6c7a",
+          "#8e8e9a",
+          "#b3b3bc",
+          "#d7d7db",
+          "#f2f2f3"
         ]
       },
       "ink-2": {
         "role": "neutral",
         "displayName": "Tinta Média",
+        "canonical": "#52525b",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
+          "#252527",
+          "#3c3c43",
           "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "ink-2-dark": {
-        "role": "neutral",
-        "displayName": "Tinta Média (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#6d6d79",
+          "#8e8e99",
+          "#b4b4bb",
+          "#d7d7db",
+          "#f2f2f3"
         ]
       },
       "ink-3": {
         "role": "neutral",
         "displayName": "Tinta Clara",
+        "canonical": "#71717a",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
+          "#252527",
+          "#3d3d42",
+          "#56565d",
           "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "ink-3-dark": {
-        "role": "neutral",
-        "displayName": "Tinta Clara (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#909098",
+          "#b5b5ba",
+          "#d7d7da",
+          "#f2f2f3"
         ]
       },
       "line": {
         "role": "neutral",
         "displayName": "Linha",
+        "canonical": "#e4e4e7",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "line-dark": {
-        "role": "neutral",
-        "displayName": "Linha (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#252528",
+          "#3c3c43",
+          "#54545e",
+          "#6c6c79",
+          "#8e8e9a",
+          "#b3b3bc",
+          "#d7d7db",
+          "#e4e4e7"
         ]
       },
       "canvas": {
         "role": "neutral",
         "displayName": "Bancada",
+        "canonical": "#fafafa",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "canvas-dark": {
-        "role": "neutral",
-        "displayName": "Bancada (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#b8b8b8",
+          "#d9d9d9",
           "#fafafa"
         ]
       },
       "surface": {
         "role": "neutral",
         "displayName": "Folha",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "surface-dark": {
-        "role": "neutral",
-        "displayName": "Folha (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#b8b8b8",
+          "#d9d9d9",
+          "#ffffff"
         ]
       },
       "muted": {
         "role": "neutral",
         "displayName": "Recuo",
+        "canonical": "#f4f4f5",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "muted-dark": {
-        "role": "neutral",
-        "displayName": "Recuo (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#252527",
+          "#3d3d43",
+          "#55555e",
+          "#6d6d78",
+          "#8f8f99",
+          "#b4b4bb",
+          "#d7d7db",
+          "#f4f4f5"
         ]
       },
       "accent": {
         "role": "primary",
         "displayName": "Grafite de Marca",
+        "canonical": "#27272a",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
           "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "accent-dark": {
-        "role": "primary",
-        "displayName": "Grafite de Marca (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#3d3d42",
+          "#56565d",
+          "#6f6f77",
+          "#909098",
+          "#b5b5ba",
+          "#d7d7da",
+          "#f2f2f3"
         ]
       },
       "accent-foreground": {
         "role": "primary",
         "displayName": "Texto sobre a Marca",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
-        ]
-      },
-      "accent-foreground-dark": {
-        "role": "primary",
-        "displayName": "Texto sobre a Marca (escuro)",
-        "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#b8b8b8",
+          "#d9d9d9",
+          "#ffffff"
         ]
       },
       "accent-soft": {
         "role": "primary",
         "displayName": "Zinco Suave",
+        "canonical": "#e4e4e7",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#252528",
+          "#3c3c43",
+          "#54545e",
+          "#6c6c79",
+          "#8e8e9a",
+          "#b3b3bc",
+          "#d7d7db",
+          "#e4e4e7"
         ]
       },
-      "accent-soft-dark": {
+      "bubble-out": {
         "role": "primary",
-        "displayName": "Zinco Suave (escuro)",
+        "displayName": "Bolha da Equipe",
+        "canonical": "#e4e4e7",
         "tonalRamp": [
-          "#09090b",
-          "#18181b",
-          "#27272a",
-          "#3f3f46",
-          "#52525b",
-          "#71717a",
-          "#d4d4d8",
-          "#fafafa"
+          "#252528",
+          "#3c3c43",
+          "#54545e",
+          "#6c6c79",
+          "#8e8e9a",
+          "#b3b3bc",
+          "#d7d7db",
+          "#e4e4e7"
         ]
       },
       "warn": {
         "role": "tertiary",
         "displayName": "Âmbar de Nota",
+        "canonical": "#92400e",
         "tonalRamp": [
-          "#78350f",
+          "#392213",
+          "#74330b",
           "#92400e",
-          "#b45309",
-          "#d97706",
-          "#fbbf24",
-          "#fcd34d",
-          "#fef3c7",
-          "#fffbeb"
-        ]
-      },
-      "warn-dark": {
-        "role": "tertiary",
-        "displayName": "Âmbar de Nota (escuro)",
-        "tonalRamp": [
-          "#78350f",
-          "#92400e",
-          "#b45309",
-          "#d97706",
-          "#fbbf24",
-          "#fcd34d",
-          "#fef3c7",
-          "#fffbeb"
+          "#d15c14",
+          "#ec7e3c",
+          "#f3a97d",
+          "#f8d1b9",
+          "#f9f1ec"
         ]
       },
       "warn-soft": {
         "role": "tertiary",
         "displayName": "Âmbar de Nota (fundo)",
+        "canonical": "#fffbeb",
         "tonalRamp": [
-          "#78350f",
-          "#92400e",
-          "#b45309",
-          "#d97706",
-          "#fbbf24",
-          "#fcd34d",
-          "#fef3c7",
-          "#fffbeb"
-        ]
-      },
-      "warn-soft-dark": {
-        "role": "tertiary",
-        "displayName": "Âmbar de Nota (fundo) (escuro)",
-        "tonalRamp": [
-          "#78350f",
-          "#92400e",
-          "#b45309",
-          "#d97706",
-          "#fbbf24",
-          "#fcd34d",
-          "#fef3c7",
+          "#3d340f",
+          "#806600",
+          "#b38f00",
+          "#e6b800",
+          "#ffd429",
+          "#ffe270",
+          "#fff0b3",
           "#fffbeb"
         ]
       },
       "warn-line": {
         "role": "tertiary",
         "displayName": "Âmbar de Nota (borda)",
+        "canonical": "#fcd34d",
         "tonalRamp": [
-          "#78350f",
-          "#92400e",
-          "#b45309",
-          "#d97706",
-          "#fbbf24",
+          "#3c3210",
+          "#7d6102",
+          "#b08703",
+          "#e2ae04",
           "#fcd34d",
-          "#fef3c7",
-          "#fffbeb"
-        ]
-      },
-      "warn-line-dark": {
-        "role": "tertiary",
-        "displayName": "Âmbar de Nota (borda) (escuro)",
-        "tonalRamp": [
-          "#78350f",
-          "#92400e",
-          "#b45309",
-          "#d97706",
-          "#fbbf24",
-          "#fcd34d",
-          "#fef3c7",
-          "#fffbeb"
+          "#fddc73",
+          "#feecb4",
+          "#faf6eb"
         ]
       },
       "danger": {
         "role": "tertiary",
         "displayName": "Vermelho de Atraso",
+        "canonical": "#b42318",
         "tonalRamp": [
-          "#7f1d1d",
-          "#991b1b",
-          "#b91c1c",
-          "#dc2626",
-          "#f87171",
-          "#fca5a5",
-          "#fee2e2",
-          "#fef2f2"
-        ]
-      },
-      "danger-dark": {
-        "role": "tertiary",
-        "displayName": "Vermelho de Atraso (escuro)",
-        "tonalRamp": [
-          "#7f1d1d",
-          "#991b1b",
-          "#b91c1c",
-          "#dc2626",
-          "#f87171",
-          "#fca5a5",
-          "#fee2e2",
-          "#fef2f2"
+          "#381715",
+          "#71160f",
+          "#9e1f15",
+          "#b42318",
+          "#e64e42",
+          "#ee8981",
+          "#f6c0bb",
+          "#f8edec"
         ]
       },
       "ok": {
         "role": "tertiary",
         "displayName": "Verde de Pronto",
+        "canonical": "#166534",
         "tonalRamp": [
-          "#14532d",
+          "#183523",
           "#166534",
-          "#15803d",
-          "#16a34a",
-          "#4ade80",
-          "#86efac",
-          "#dcfce7",
-          "#f0fdf4"
-        ]
-      },
-      "ok-dark": {
-        "role": "tertiary",
-        "displayName": "Verde de Pronto (escuro)",
-        "tonalRamp": [
-          "#14532d",
-          "#166534",
-          "#15803d",
-          "#16a34a",
-          "#4ade80",
-          "#86efac",
-          "#dcfce7",
-          "#f0fdf4"
+          "#20934b",
+          "#29bc61",
+          "#4fd983",
+          "#8ae5ad",
+          "#c0f1d3",
+          "#edf7f1"
         ]
       },
       "bot": {
         "role": "tertiary",
         "displayName": "Índigo da Automação",
+        "canonical": "#4338ca",
         "tonalRamp": [
-          "#312e81",
-          "#3730a3",
+          "#1b1934",
+          "#201b65",
+          "#2d268d",
           "#4338ca",
-          "#4f46e5",
-          "#818cf8",
-          "#a5b4fc",
-          "#e0e7ff",
-          "#eef2ff"
-        ]
-      },
-      "bot-dark": {
-        "role": "tertiary",
-        "displayName": "Índigo da Automação (escuro)",
-        "tonalRamp": [
-          "#312e81",
-          "#3730a3",
-          "#4338ca",
-          "#4f46e5",
-          "#818cf8",
-          "#a5b4fc",
-          "#e0e7ff",
-          "#eef2ff"
+          "#5f56d2",
+          "#948ee1",
+          "#c6c3ef",
+          "#eeeef7"
         ]
       },
       "read": {
         "role": "tertiary",
         "displayName": "Céu de Lida",
+        "canonical": "#0369a1",
         "tonalRamp": [
-          "#0c4a6e",
-          "#075985",
+          "#102d3c",
+          "#02527d",
           "#0369a1",
-          "#0284c7",
-          "#38bdf8",
-          "#7dd3fc",
-          "#e0f2fe",
-          "#f0f9ff"
+          "#0493e1",
+          "#2db2fb",
+          "#73ccfc",
+          "#b4e3fe",
+          "#ebf4fa"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Tinta (escuro)",
+        "canonical": "#fafafa",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#b8b8b8",
+          "#d9d9d9",
+          "#fafafa"
+        ]
+      },
+      "ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Tinta Média (escuro)",
+        "canonical": "#d4d4d8",
+        "tonalRamp": [
+          "#252527",
+          "#3d3d43",
+          "#55555e",
+          "#6d6d78",
+          "#8f8f99",
+          "#b4b4bb",
+          "#d4d4d8",
+          "#f2f2f3"
+        ]
+      },
+      "ink-3-dark": {
+        "role": "neutral",
+        "displayName": "Tinta Clara (escuro)",
+        "canonical": "#a1a1aa",
+        "tonalRamp": [
+          "#252527",
+          "#3d3d43",
+          "#55555e",
+          "#6d6d79",
+          "#a1a1aa",
+          "#b4b4bb",
+          "#d7d7db",
+          "#f2f2f3"
+        ]
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Linha (escuro)",
+        "canonical": "#3f3f46",
+        "tonalRamp": [
+          "#252527",
+          "#3f3f46",
+          "#55555e",
+          "#6d6d79",
+          "#8e8e9a",
+          "#b4b4bb",
+          "#d7d7db",
+          "#f2f2f3"
+        ]
+      },
+      "canvas-dark": {
+        "role": "neutral",
+        "displayName": "Bancada (escuro)",
+        "canonical": "#18181b",
+        "tonalRamp": [
+          "#18181b",
+          "#3c3c44",
+          "#54545e",
+          "#6c6c7a",
+          "#8e8e9a",
+          "#b3b3bc",
+          "#d7d7db",
+          "#f2f2f3"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Folha (escuro)",
+        "canonical": "#27272a",
+        "tonalRamp": [
+          "#27272a",
+          "#3d3d42",
+          "#56565d",
+          "#6f6f77",
+          "#909098",
+          "#b5b5ba",
+          "#d7d7da",
+          "#f2f2f3"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Recuo (escuro)",
+        "canonical": "#303036",
+        "tonalRamp": [
+          "#252528",
+          "#303036",
+          "#54545e",
+          "#6c6c7a",
+          "#8e8e9a",
+          "#b3b3bc",
+          "#d7d7db",
+          "#f2f2f3"
+        ]
+      },
+      "accent-dark": {
+        "role": "primary",
+        "displayName": "Grafite de Marca (escuro)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#b8b8b8",
+          "#d9d9d9",
+          "#ffffff"
+        ]
+      },
+      "accent-foreground-dark": {
+        "role": "primary",
+        "displayName": "Texto sobre a Marca (escuro)",
+        "canonical": "#27272a",
+        "tonalRamp": [
+          "#27272a",
+          "#3d3d42",
+          "#56565d",
+          "#6f6f77",
+          "#909098",
+          "#b5b5ba",
+          "#d7d7da",
+          "#f2f2f3"
+        ]
+      },
+      "accent-soft-dark": {
+        "role": "primary",
+        "displayName": "Zinco Suave (escuro)",
+        "canonical": "#3f3f46",
+        "tonalRamp": [
+          "#252527",
+          "#3f3f46",
+          "#55555e",
+          "#6d6d79",
+          "#8e8e9a",
+          "#b4b4bb",
+          "#d7d7db",
+          "#f2f2f3"
+        ]
+      },
+      "bubble-out-dark": {
+        "role": "primary",
+        "displayName": "Bolha da Equipe (escuro)",
+        "canonical": "#52525b",
+        "tonalRamp": [
+          "#252527",
+          "#3c3c43",
+          "#52525b",
+          "#6d6d79",
+          "#8e8e99",
+          "#b4b4bb",
+          "#d7d7db",
+          "#f2f2f3"
+        ]
+      },
+      "warn-dark": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota (escuro)",
+        "canonical": "#fbbf24",
+        "tonalRamp": [
+          "#3c3010",
+          "#7d5b02",
+          "#af7f03",
+          "#e1a404",
+          "#fbbf24",
+          "#fcd673",
+          "#fee9b4",
+          "#faf6eb"
+        ]
+      },
+      "warn-soft-dark": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota (fundo) (escuro)",
+        "canonical": "#3b2f0d",
+        "tonalRamp": [
+          "#3b2f0d",
+          "#685317",
+          "#927520",
+          "#bc9629",
+          "#d8b54f",
+          "#e5cd8a",
+          "#f1e4c0",
+          "#f7f5ed"
+        ]
+      },
+      "warn-line-dark": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Nota (borda) (escuro)",
+        "canonical": "#78561a",
+        "tonalRamp": [
+          "#352a17",
+          "#78561a",
+          "#936920",
+          "#bd8729",
+          "#d9a74f",
+          "#e6c48a",
+          "#f1e0c0",
+          "#f7f4ed"
+        ]
+      },
+      "danger-dark": {
+        "role": "tertiary",
+        "displayName": "Vermelho de Atraso (escuro)",
+        "canonical": "#f87171",
+        "tonalRamp": [
+          "#3b1111",
+          "#7a0606",
+          "#aa0808",
+          "#db0b0b",
+          "#f53333",
+          "#f87171",
+          "#fbb6b6",
+          "#f9ebeb"
+        ]
+      },
+      "ok-dark": {
+        "role": "tertiary",
+        "displayName": "Verde de Pronto (escuro)",
+        "canonical": "#4ade80",
+        "tonalRamp": [
+          "#163622",
+          "#146c34",
+          "#1c9749",
+          "#23c25d",
+          "#4ade80",
+          "#86e9aa",
+          "#bef3d2",
+          "#edf8f1"
+        ]
+      },
+      "bot-dark": {
+        "role": "tertiary",
+        "displayName": "Índigo da Automação (escuro)",
+        "canonical": "#a5b4fc",
+        "tonalRamp": [
+          "#11183c",
+          "#04197b",
+          "#0623ad",
+          "#072cde",
+          "#3052f8",
+          "#758cfa",
+          "#a5b4fc",
+          "#ebeef9"
         ]
       },
       "read-dark": {
         "role": "tertiary",
         "displayName": "Céu de Lida (escuro)",
+        "canonical": "#7dd3fc",
         "tonalRamp": [
-          "#0c4a6e",
-          "#075985",
-          "#0369a1",
-          "#0284c7",
-          "#38bdf8",
+          "#102e3c",
+          "#03557d",
+          "#0477ae",
+          "#059ae0",
+          "#2eb8fa",
           "#7dd3fc",
-          "#e0f2fe",
-          "#f0f9ff"
+          "#b4e6fd",
+          "#ebf5fa"
+        ]
+      },
+      "accent-content": {
+        "role": "primary",
+        "displayName": "Texto de Marca",
+        "canonical": "#27272a",
+        "tonalRamp": [
+          "#27272a",
+          "#3d3d42",
+          "#56565d",
+          "#6f6f77",
+          "#909098",
+          "#b5b5ba",
+          "#d7d7da",
+          "#f2f2f3"
+        ]
+      },
+      "warn-foreground": {
+        "role": "tertiary",
+        "displayName": "Texto sobre Âmbar",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#b8b8b8",
+          "#d9d9d9",
+          "#ffffff"
+        ]
+      },
+      "danger-foreground": {
+        "role": "tertiary",
+        "displayName": "Texto sobre Vermelho",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#b8b8b8",
+          "#d9d9d9",
+          "#ffffff"
+        ]
+      },
+      "accent-content-dark": {
+        "role": "primary",
+        "displayName": "Texto de Marca (escuro)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#b8b8b8",
+          "#d9d9d9",
+          "#ffffff"
+        ]
+      },
+      "warn-foreground-dark": {
+        "role": "tertiary",
+        "displayName": "Texto sobre Âmbar (escuro)",
+        "canonical": "#18181b",
+        "tonalRamp": [
+          "#18181b",
+          "#3c3c44",
+          "#54545e",
+          "#6c6c7a",
+          "#8e8e9a",
+          "#b3b3bc",
+          "#d7d7db",
+          "#f2f2f3"
+        ]
+      },
+      "danger-foreground-dark": {
+        "role": "tertiary",
+        "displayName": "Texto sobre Vermelho (escuro)",
+        "canonical": "#18181b",
+        "tonalRamp": [
+          "#18181b",
+          "#3c3c44",
+          "#54545e",
+          "#6c6c7a",
+          "#8e8e9a",
+          "#b3b3bc",
+          "#d7d7db",
+          "#f2f2f3"
         ]
       }
     },
@@ -486,13 +640,17 @@
         "displayName": "Headline",
         "purpose": "Título da página, um por tela."
       },
+      "title-lg": {
+        "displayName": "Title large",
+        "purpose": "Título de painel e nome do contato no topo da conversa."
+      },
       "title": {
         "displayName": "Title",
-        "purpose": "Título de painel, nome do contato, título de estado vazio."
+        "purpose": "Nome do contato no card, título de estado vazio."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Mensagens, campos, botões, texto de painel."
+        "purpose": "Mensagens, campos, texto de painel."
       },
       "button": {
         "displayName": "Button",
@@ -504,11 +662,15 @@
       },
       "numeric": {
         "displayName": "Numeric",
-        "purpose": "Valor de resumo nos relatórios."
+        "purpose": "Valor de resumo nos relatórios, em Inter com tabular-nums."
       },
       "numeric-inline": {
         "displayName": "Numeric inline",
-        "purpose": "Contadores, não lidas, protocolo, atalho de teclado."
+        "purpose": "Contadores, não lidas, hora, data, telefone, em Inter com tabular-nums."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "JetBrains Mono para protocolo, versão, sessão, URL, identificador técnico, atalho de teclado e rótulo de autor da bolha."
       }
     },
     "shadows": [
@@ -545,9 +707,14 @@
         "purpose": "Saída rápida, chegada suave."
       },
       {
-        "name": "reduced-motion",
-        "value": "0.01ms",
-        "purpose": "Toda animação e transição com prefers-reduced-motion: reduce."
+        "name": "bubble-in",
+        "value": "vt-bolha-nova 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Bolha ou card novo sobe 8 px com opacidade de 0 a 1 (View Transitions do Livewire, só quando chega mensagem)."
+      },
+      {
+        "name": "bubble-in",
+        "value": "vt-bolha-nova 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Bolha ou card novo sobe 8 px com opacidade de 0 a 1 (View Transitions do Livewire, só quando chega mensagem)."
       }
     ],
     "breakpoints": [
@@ -626,9 +793,9 @@
       "name": "Resumo numérico",
       "kind": "card",
       "refersTo": "stat",
-      "description": "Número de relatório em JetBrains Mono; vermelho só quando é atraso.",
+      "description": "Número de relatório em Inter com tabular-nums; vermelho só quando é atraso.",
       "html": "<dl class=\"ds-stats\"><div class=\"ds-stat\"><dt>Atendimentos hoje</dt><dd>128</dd></div><div class=\"ds-stat\"><dt>SLA estourado</dt><dd class=\"ds-late\">3</dd></div></dl>",
-      "css": ".ds-stats{display:flex;gap:12px;margin:0}.ds-stat{min-width:160px;padding:16px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-surface)}.ds-stat dt{font:400 12px/16px Inter,ui-sans-serif,system-ui,sans-serif;color:var(--color-ink-3)}.ds-stat dd{margin:4px 0 0;font:500 24px/32px 'JetBrains Mono',ui-monospace,monospace;color:var(--color-ink)}.ds-stat dd.ds-late{color:var(--color-danger)}"
+      "css": ".ds-stats{display:flex;gap:12px;margin:0}.ds-stat{min-width:160px;padding:16px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-surface)}.ds-stat dt{font:400 12px/16px Inter,ui-sans-serif,system-ui,sans-serif;color:var(--color-ink-3)}.ds-stat dd{margin:4px 0 0;font:500 24px/32px Inter,ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--color-ink)}.ds-stat dd.ds-late{color:var(--color-danger)}"
     },
     {
       "name": "Conversa",
@@ -636,25 +803,25 @@
       "refersTo": "bubble-customer",
       "description": "Autor pela forma e pelo tom: cliente, Automação, equipe e nota interna.",
       "html": "<div class=\"ds-chat\"><div class=\"ds-b ds-in\">Bom dia, vocês têm o item em estoque?</div><div class=\"ds-b ds-bot\"><span>Automação · resposta automática</span>Escolha o setor: 1. Vendas 2. Financeiro</div><div class=\"ds-b ds-out\">Temos sim, separo para retirada hoje.</div><div class=\"ds-note\">Nota interna: cliente pediu nota com CNPJ novo.</div></div>",
-      "css": ".ds-chat{display:flex;flex-direction:column;gap:8px;max-width:520px;padding:16px;background:var(--color-surface);font:400 14px/20px Inter,ui-sans-serif,system-ui,sans-serif;color:var(--color-ink)}.ds-b{max-width:75%;padding:8px 12px;border-radius:12px}.ds-in{align-self:flex-start;border:1px solid var(--color-line);background:var(--color-surface)}.ds-out{align-self:flex-end;background:var(--color-accent-soft)}.ds-bot{align-self:flex-end;background:color-mix(in oklab,var(--color-bot) 15%,var(--color-canvas))}.ds-bot span{display:block;margin-bottom:2px;font:400 12px/16px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.025em;text-transform:uppercase;color:var(--color-bot)}.ds-note{padding:8px 12px;border:1px solid var(--color-warn-line);border-radius:12px;background:var(--color-warn-soft)}"
+      "css": ".ds-chat{display:flex;flex-direction:column;gap:8px;max-width:520px;padding:16px;background:var(--color-surface);font:400 14px/20px Inter,ui-sans-serif,system-ui,sans-serif;color:var(--color-ink)}.ds-b{max-width:75%;padding:8px 12px;border-radius:12px}.ds-in{align-self:flex-start;border:1px solid var(--color-line);background:var(--color-surface)}.ds-out{align-self:flex-end;background:var(--color-bubble-out)}.ds-bot{align-self:flex-end;background:color-mix(in oklab,var(--color-bot) 15%,var(--color-canvas))}.ds-bot span{display:block;margin-bottom:2px;font:400 12px/16px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.025em;text-transform:uppercase;color:var(--color-bot)}.ds-note{padding:8px 12px;border:1px solid var(--color-warn-line);border-radius:12px;background:var(--color-warn-soft)}"
     },
     {
       "name": "Card da fila",
       "kind": "custom",
       "refersTo": "unread-badge",
-      "description": "Linha densa da fila: avatar com ponto de SLA, nome, setor, prévia e não lidas.",
-      "html": "<a class=\"ds-qcard\" href=\"#\"><span class=\"ds-av\">MS<i title=\"Perto de estourar\"></i></span><span class=\"ds-qmain\"><span class=\"ds-qname\">Maria Souza</span><span class=\"ds-qsector\">Vendas</span><span class=\"ds-qprev\"><span>Pode mandar o orçamento?</span><b>3</b></span></span></a>",
-      "css": ".ds-qcard{display:flex;gap:12px;width:340px;padding:12px 16px;border-bottom:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);text-decoration:none;font-family:Inter,ui-sans-serif,system-ui,sans-serif;transition:background 200ms cubic-bezier(0.22,1,0.36,1)}.ds-qcard:hover{background:var(--color-muted)}.ds-qcard:focus-visible{outline:2px solid var(--color-accent-content);outline-offset:-2px}.ds-av{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9999px;background:var(--color-muted);color:var(--color-ink-2);font-size:12px;font-weight:600}.ds-av i{position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:9999px;background:var(--color-warn);box-shadow:0 0 0 2px var(--color-surface)}.ds-qmain{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.ds-qname{font-size:14px;font-weight:600;line-height:20px}.ds-qsector{align-self:flex-start;padding:2px 6px;border-radius:4px;background:var(--color-canvas);color:var(--color-ink-2);font-size:12px;line-height:16px}.ds-qprev{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--color-ink-2)}.ds-qprev span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-qprev b{min-width:20px;padding:0 6px;border-radius:9999px;background:var(--color-accent);color:var(--color-accent-foreground);text-align:center;font:600 12px/16px 'JetBrains Mono',ui-monospace,monospace}"
+      "description": "Linha densa da fila: avatar com ponto de SLA, nome com cadeado de ticket fixo, setor, prévia e não lidas em Inter tabular-nums.",
+      "html": "<a class=\"ds-qcard\" href=\"#\"><span class=\"ds-av\">MS<i title=\"Perto de estourar\"></i></span><span class=\"ds-qmain\"><span class=\"ds-qname\">Maria Souza<svg viewBox=\"0 0 16 16\" fill=\"currentColor\" role=\"img\" aria-label=\"Não fecha sozinho\"><path fill-rule=\"evenodd\" d=\"M8 1a3.5 3.5 0 0 0-3.5 3.5V7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7V4.5A3.5 3.5 0 0 0 8 1Zm2 6V4.5a2 2 0 1 0-4 0V7h4Z\" clip-rule=\"evenodd\"/></svg></span><span class=\"ds-qsector\">Vendas</span><span class=\"ds-qprev\"><span>Pode mandar o orçamento?</span><b>3</b></span></span></a>",
+      "css": ".ds-qcard{display:flex;gap:12px;width:340px;padding:12px 16px;border-bottom:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink);text-decoration:none;font-family:Inter,ui-sans-serif,system-ui,sans-serif;transition:background 200ms cubic-bezier(0.22,1,0.36,1)}.ds-qcard:hover{background:var(--color-muted)}.ds-qcard:focus-visible{outline:2px solid var(--color-accent-content);outline-offset:-2px}.ds-av{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9999px;background:var(--color-muted);color:var(--color-ink-2);font-size:12px;font-weight:600}.ds-av i{position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:9999px;background:var(--color-warn);box-shadow:0 0 0 2px var(--color-surface)}.ds-qmain{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.ds-qname{font-size:14px;font-weight:600;line-height:20px}.ds-qsector{align-self:flex-start;padding:2px 6px;border-radius:4px;background:var(--color-canvas);color:var(--color-ink-2);font-size:12px;line-height:16px}.ds-qprev{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--color-ink-2)}.ds-qprev span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-qprev b{min-width:20px;padding:0 6px;border-radius:9999px;background:var(--color-accent);color:var(--color-accent-foreground);text-align:center;font:600 12px/16px Inter,ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-qname{display:flex;align-items:center;gap:4px}.ds-qname svg{width:12px;height:12px;color:var(--color-ink-3)}"
     }
   ],
   "narrative": {
     "northStar": "A Mesa de Turno",
-    "overview": "**Creative North Star: \"A Mesa de Turno\"**\n\nUma bancada de trabalho para o expediente inteiro. O atendente passa oito horas aqui, então a superfície é neutra e densa e não chama atenção para si: tudo é zinco, do grafite ao branco, e a marca é o próprio neutro (grafite no tema claro, branco no escuro). Nada pede atenção até algo precisar dela. Quando precisa, a cor aparece como sinal de estado (verde, âmbar, vermelho, índigo da Automação) e sempre acompanhada de texto.\n\nA densidade é de ferramenta, não de vitrine: texto de corpo em 14 px, metadados em 12 px, botões de 32 px, colunas fixas na caixa de entrada. Dados (contadores, protocolo, hora, data, telefone, valores de relatório, identificadores técnicos) e o rótulo de autor das bolhas usam JetBrains Mono para lerem como dado. A profundidade vem de tom e borda, não de sombra; o que flutua ganha sombra.\n\nOs componentes são discretos e firmes: pouco peso em repouso, resposta clara ao foco e ao clique, uma ação primária por contexto. O sistema é Flux 2 (versão grátis) sobre Tailwind 4; componente próprio só quando o Flux grátis não tem. Há tema claro e escuro, escolhidos pela pessoa (Claro, Escuro, Sistema); todo token tem par nos dois, e os pares de texto têm contraste medido em teste (`tests/Unit/ThemeTokensTest.php`). O movimento é curto e funcional: 200 ms com `cubic-bezier(0.22, 1, 0.36, 1)`, e com `prefers-reduced-motion: reduce` toda animação e transição cai para 0,01 ms.\n\nAnti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de terminal (monoespaçada como estilo, caixa-alta espalhada).",
+    "overview": "**Creative North Star: \"A Mesa de Turno\"**\n\nUma bancada de trabalho para o expediente inteiro. O atendente passa oito horas aqui, então a superfície é neutra e densa e não chama atenção para si: tudo é zinco, do grafite ao branco, e a marca é o próprio neutro (grafite no tema claro, branco no escuro). Nada pede atenção até algo precisar dela. Quando precisa, a cor aparece como sinal de estado (verde, âmbar, vermelho, índigo da Automação) e sempre acompanhada de texto.\n\nA densidade é de ferramenta, não de vitrine: texto de corpo em 14 px, metadados em 12 px, botões de 32 px, colunas fixas na caixa de entrada. Números (contadores, hora, data, telefone, valores de relatório) ficam em Inter com `tabular-nums`; JetBrains Mono é só para código (protocolo, versão, sessão, URL, identificador técnico, nome de arquivo) e para o rótulo de autor das bolhas. A profundidade vem de tom e borda, não de sombra; o que flutua ganha sombra.\n\nOs componentes são discretos e firmes: pouco peso em repouso, resposta clara ao foco e ao clique, uma ação primária por contexto. O sistema é Flux 2 (versão grátis) sobre Tailwind 4; componente próprio só quando o Flux grátis não tem. Há tema claro e escuro, escolhidos pela pessoa (Claro, Escuro, Sistema); todo token tem par nos dois, e os pares de texto têm contraste medido em teste (`tests/Unit/ThemeTokensTest.php`). O movimento é curto e funcional: 200 ms com `cubic-bezier(0.22, 1, 0.36, 1)`, e com `prefers-reduced-motion: reduce` toda animação e transição cai para 0,01 ms. A fila e a conversa só se movem quando chega mensagem (View Transitions do Livewire; `skipTransition()` em toda outra requisição): o card que recebe mensagem desliza para o novo lugar e a bolha nova sobe 8 px com opacidade de 0 a 1, em 200 ms. Cada lista rolável é um grupo contido (`view-transition-group: contain`, `overflow: clip`), a raiz fica sem nome e sem clique. A resposta do próprio atendente também anima: bolha nova é bolha nova, de quem for.\n\nAnti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de terminal (monoespaçada como estilo, caixa-alta espalhada).",
     "keyCharacteristics": [
       "Neutro zinco do começo ao fim; a marca não tem matiz.",
       "Cor só para estado, sempre com texto.",
       "Densidade de ferramenta: 14 px de corpo, 12 px de metadado, 32 px de botão.",
-      "Inter para ler, JetBrains Mono para contar.",
+      "Inter para ler e para contar (`tabular-nums`); JetBrains Mono só para código.",
       "Plano por tom e borda; sombra no que flutua.",
       "Dois temas com contraste medido em teste."
     ],
@@ -680,8 +847,8 @@
         "section": "colors"
       },
       {
-        "name": "The Mono Counts Rule",
-        "body": "JetBrains Mono é para dado: número, data, hora, protocolo, telefone e identificador técnico (versão, sessão, arquivo, URL do webhook). O único rótulo em mono é o de autor ou estado da bolha, em caixa-alta e 12 px (\"Automação · resposta automática\", nota interna, enviada pelo celular, falha no envio). Nunca para texto corrido, nunca como estilo.",
+        "name": "The Mono Is Code Rule",
+        "body": "JetBrains Mono é só para código: protocolo, versão, sessão, URL do webhook, identificador técnico e nome de arquivo. Hora, data, telefone, contadores e valores de tabela ou card usam Inter com `tabular-nums`. O único rótulo em mono é o de autor ou estado da bolha, em caixa-alta e 12 px (\"Automação · resposta automática\", nota interna, enviada pelo celular, falha no envio). Nunca para texto corrido, nunca como estilo.",
         "section": "typography"
       },
       {
@@ -700,13 +867,13 @@
       "**Do** medir em `ThemeTokensTest` todo par novo de texto e fundo (4,5:1 para texto, AA).",
       "**Do** manter 12 px como menor texto e 24 px como menor alvo de clique.",
       "**Do** dar texto a todo estado (selo, ponto de SLA com `sr-only`, tique de lida).",
-      "**Do** usar JetBrains Mono para contador, protocolo, hora, data, telefone, valor e rótulo de autor da bolha.",
-      "**Do** usar o Flux grátis antes de criar componente próprio; os próprios (`x-panel`, `x-stat`, `x-status-badge`) imitam o desenho do Flux.",
+      "**Do** usar Inter com `tabular-nums` para número, hora, data, telefone e valor; JetBrains Mono só para código e rótulo de   bolha.",
+      "**Do** usar o Flux grátis antes de criar componente próprio; os próprios (`x-panel`, `x-stat`, `x-status-badge`) imitam o   desenho do Flux.",
       "**Do** manter uma só ação primária por contexto."
     ],
     "donts": [
       "**Don't** virar SaaS colorido de CRM: nada de gradiente, ilustração decorativa, card colorido ou cor de marca forte.",
-      "**Don't** virar terminal: JetBrains Mono e caixa-alta não são estilo; fora de dado, rótulo de bolha e título de seção técnica, não entram.",
+      "**Don't** virar terminal: JetBrains Mono e caixa-alta não são estilo; fora de código, rótulo de bolha e título de seção técnica,   não entram.",
       "**Don't** usar vermelho para destacar algo que não é atraso, erro ou destruição.",
       "**Don't** usar âmbar fora de nota interna e aviso.",
       "**Don't** usar cor de estado (verde, âmbar, vermelho, índigo, céu) como enfeite ou para separar seção.",

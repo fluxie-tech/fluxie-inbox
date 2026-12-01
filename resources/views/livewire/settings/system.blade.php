@@ -34,8 +34,8 @@
 
         <x-panel title="Consulta de novas versões" subtitle="O sistema pergunta ao GitHub, uma vez por dia, se há uma Release nova. Nenhum dado desta instalação é enviado.">
             <div class="flex flex-wrap gap-2 p-4">
-                <flux:button wire:click="toggleCheck">{{ $checkEnabled ? 'Desligar a consulta' : 'Ligar a consulta' }}</flux:button>
-                <flux:button wire:click="checkNow" wire:loading.attr="disabled" wire:target="checkNow">Consultar agora</flux:button>
+                <flux:button size="sm" wire:click="toggleCheck">{{ $checkEnabled ? 'Desligar a consulta' : 'Ligar a consulta' }}</flux:button>
+                <flux:button size="sm" wire:click="checkNow" wire:loading.attr="disabled" wire:target="checkNow">Consultar agora</flux:button>
             </div>
         </x-panel>
 
@@ -49,15 +49,15 @@
                         @endif
                         <flux:input wire:model="tokenInput" label="{{ $tokenSaved ? 'Trocar o token' : 'Token da API' }}" type="password" autocomplete="off" />
                         <div class="flex flex-wrap gap-2">
-                            <flux:button type="submit" variant="primary">Salvar</flux:button>
+                            <flux:button size="sm" type="submit" variant="primary">Salvar</flux:button>
                             @if ($tokenSaved)
-                                <flux:button type="button" wire:click="removeToken" data-confirm="Remover o token do Coolify? A atualização pelo app para de funcionar até colar outro." data-confirm-label="Remover" data-confirm-tone="danger">Remover o token</flux:button>
+                                <flux:button size="sm" type="button" wire:click="removeToken" data-confirm="Remover o token do Coolify? A atualização pelo app para de funcionar até colar outro." data-confirm-label="Remover" data-confirm-tone="danger">Remover o token</flux:button>
                             @endif
                         </div>
                     </form>
 
                     <div class="mt-4">
-                        <flux:button wire:click="testConnection" wire:loading.attr="disabled" wire:target="testConnection">Testar conexão</flux:button>
+                        <flux:button size="sm" wire:click="testConnection" wire:loading.attr="disabled" wire:target="testConnection">Testar conexão</flux:button>
                         @if ($connectionMessage !== null)
                             <p class="mt-3 text-sm text-ok" role="status">{{ $connectionMessage }}</p>
                         @endif
@@ -125,13 +125,13 @@
                             <flux:input wire:model.live.debounce.250ms="confirm" label="Digite {{ $confirmWord }} para confirmar" autocomplete="off" />
                         </div>
                         <div class="mt-4 flex flex-wrap gap-2">
-                            <flux:button variant="danger" wire:click="update" wire:loading.attr="disabled" wire:target="update" :disabled="$confirm !== $confirmWord">Atualizar agora</flux:button>
-                            <flux:button wire:click="cancelUpdate">Cancelar</flux:button>
+                            <flux:button size="sm" variant="danger" wire:click="update" wire:loading.attr="disabled" wire:target="update" :disabled="$confirm !== $confirmWord">Atualizar agora</flux:button>
+                            <flux:button size="sm" wire:click="cancelUpdate">Cancelar</flux:button>
                         </div>
                     </div>
                 </x-panel>
             @else
-                <flux:button class="justify-self-start 2xl:col-span-2" variant="primary" wire:click="askUpdate" wire:loading.attr="disabled" wire:target="askUpdate">Atualizar para {{ $target }}</flux:button>
+                <flux:button size="sm" class="justify-self-start 2xl:col-span-2" variant="primary" wire:click="askUpdate" wire:loading.attr="disabled" wire:target="askUpdate">Atualizar para {{ $target }}</flux:button>
             @endif
         @endif
 
@@ -153,12 +153,12 @@
                         <flux:input wire:model="resetPassword" label="Sua senha" type="password" autocomplete="current-password" />
                     </div>
                     <div class="mt-4 flex flex-wrap gap-2">
-                        <flux:button variant="danger" wire:click="resetSystem" wire:loading.attr="disabled" wire:target="resetSystem" :disabled="! $resetAgree || ! $resetNameOk">Zerar sistema</flux:button>
-                        <flux:button wire:click="cancelReset">Cancelar</flux:button>
+                        <flux:button size="sm" variant="danger" wire:click="resetSystem" wire:loading.attr="disabled" wire:target="resetSystem" :disabled="! $resetAgree || ! $resetNameOk">Zerar sistema</flux:button>
+                        <flux:button size="sm" wire:click="cancelReset">Cancelar</flux:button>
                     </div>
                 @else
                     <p class="mb-3 text-sm text-ink-2">Apaga todos os dados e todos os backups e deixa o sistema como recém-instalado.</p>
-                    <flux:button variant="danger" wire:click="askReset" wire:loading.attr="disabled" wire:target="askReset">Zerar sistema</flux:button>
+                    <flux:button size="sm" variant="danger" wire:click="askReset" wire:loading.attr="disabled" wire:target="askReset">Zerar sistema</flux:button>
                 @endif
             </div>
         </x-panel>

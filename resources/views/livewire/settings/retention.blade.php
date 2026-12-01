@@ -23,7 +23,7 @@
 
         <x-panel :title="'Apagar agora a mídia com mais de '.$days.' dias'" subtitle="Não afeta texto, protocolos nem relatórios. Cada arquivo apagado fica registrado na auditoria.">
             <div class="p-4">
-                <flux:button variant="danger" wire:click="purgeNow" data-confirm="Apagar agora os anexos com mais de {{ $days }} dias? Isso não pode ser desfeito." data-confirm-label="Apagar agora" data-confirm-tone="danger">Executar expurgo agora</flux:button>
+                <flux:button size="sm" variant="danger" wire:click="purgeNow" data-confirm="Apagar agora os anexos com mais de {{ $days }} dias? Isso não pode ser desfeito." data-confirm-label="Apagar agora" data-confirm-tone="danger">Executar expurgo agora</flux:button>
                 @if ($result !== '')
                     <p class="mt-3 text-sm text-ink-2" role="status">{{ $result }}</p>
                 @endif

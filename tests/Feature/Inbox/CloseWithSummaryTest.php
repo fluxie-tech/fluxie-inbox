@@ -13,6 +13,7 @@ use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -142,6 +143,38 @@ class CloseWithSummaryTest extends TestCase
         $this->assertSame(1, $this->ticket->events()->where('type', 'closed')->count());
         $this->assertSame('Primeiro resumo', $this->ticket->fresh()?->close_summary);
         $this->assertSame($this->reason('Resolvido')->id, $this->ticket->fresh()?->close_reason_id);
+    }
+
+    public function test_encerrar_sem_motivo_mostra_a_mensagem_de_erro_uma_vez(): void
+    {
+        $html = $this->inbox()->call('openPanel', 'close')->call('close')->html();
+
+        $this->assertSame(1, substr_count($html, 'Escolha o motivo do encerramento.'));
+    }
+
+    public function test_erro_do_resumo_fica_visivel_mesmo_quando_o_motivo_nao_o_exige(): void
+    {
+        $component = $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id);
+
+        $this->assertStringContainsString('x-show="summary"', $component->html());
+
+        $html = $component->set('closeSummary', 'ab')->call('close')->assertHasErrors(['closeSummary'])->html();
+
+        preg_match('/<div data-testid="close-summary"[^>]*>/', $html, $m);
+        $this->assertNotEmpty($m);
+        $this->assertStringNotContainsString('x-show', $m[0]);
+    }
+
+    public function test_encerrar_descarta_os_anexos_pendentes_do_compositor(): void
+    {
+        $component = $this->inbox()
+            ->set('upload', UploadedFile::fake()->createWithContent('foto.jpg', "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"))
+            ->call('commitUpload', $this->ticket->id)
+            ->assertCount('attachments', 1)
+            ->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id)
+            ->call('close');
+
+        $component->assertSet('ticketId', null)->assertCount('attachments', 0);
     }
 
     public function test_resumo_so_com_espacos_nao_conta_como_texto(): void

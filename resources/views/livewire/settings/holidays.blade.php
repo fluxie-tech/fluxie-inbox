@@ -1,13 +1,13 @@
 <x-panel title="Feriados" subtitle="Nas datas em que a empresa fecha o atendimento fica fechado o dia todo.">
     <form wire:submit="addHoliday" class="flex flex-wrap items-end gap-2 border-b border-line p-4">
         <div>
-            <flux:input type="date" wire:model="holidayDate" label="Data" />
+            <flux:input size="sm" type="date" wire:model="holidayDate" label="Data" />
             @error('holidayDate')
                 <p class="mt-1 text-xs text-danger">{{ $message }}</p>
             @enderror
         </div>
         <div class="min-w-40 flex-1">
-            <flux:input wire:model="holidayName" label="Nome" maxlength="120" />
+            <flux:input size="sm" wire:model="holidayName" label="Nome" maxlength="120" />
             @error('holidayName')
                 <p class="mt-1 text-xs text-danger">{{ $message }}</p>
             @enderror
@@ -28,7 +28,7 @@
                 </span>
                 <x-status-badge :status="$holiday->kind" />
                 <flux:switch :checked="$holiday->closes" wire:change="setCloses({{ $holiday->id }}, {{ $holiday->closes ? 'false' : 'true' }})" label="A empresa fecha" aria-label="A empresa fecha em {{ $holiday->name }} ({{ $holiday->date->format('d/m/Y') }})" />
-                <flux:button type="button" size="xs" variant="subtle" icon="trash" wire:click="removeHoliday({{ $holiday->id }})" data-confirm="Remover este feriado?" data-confirm-label="Remover" data-confirm-tone="danger" aria-label="Remover feriado" />
+                <flux:button type="button" size="xs" variant="subtle" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="removeHoliday({{ $holiday->id }})" data-confirm="Remover este feriado?" data-confirm-label="Remover" data-confirm-tone="danger" aria-label="Remover feriado" />
             </li>
         @empty
             <li class="px-4 py-3 text-xs text-ink-3">Nenhum feriado cadastrado.</li>
@@ -62,7 +62,7 @@
 
         <div class="space-y-2">
             <p class="text-xs text-ink-3">2. Cole o prompt em qualquer IA gratuita, salve a resposta como arquivo .json e envie aqui.</p>
-            <flux:input type="file" accept=".json,application/json" wire:model="importFile" aria-label="Arquivo de feriados" />
+            <x-file-picker accept=".json,application/json" wire:model="importFile" aria-label="Arquivo de feriados" />
             @error('importFile')
                 <p class="text-xs text-danger">{{ $message }}</p>
             @enderror

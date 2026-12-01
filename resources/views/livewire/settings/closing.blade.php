@@ -3,7 +3,7 @@
         <x-panel title="Novo motivo">
             <form wire:submit="create($wire.newName)" class="flex flex-wrap items-end gap-2 p-4">
                 <div class="min-w-48 flex-1">
-                    <flux:input wire:model="newName" label="Nome" placeholder="Ex.: Orçamento enviado" maxlength="60" autocomplete="off" />
+                    <flux:input size="sm" wire:model="newName" label="Nome" placeholder="Ex.: Orçamento enviado" maxlength="60" autocomplete="off" />
                 </div>
                 <flux:button type="submit" variant="primary" size="sm" icon="plus">Criar motivo</flux:button>
             </form>
@@ -39,7 +39,7 @@
                                 <flux:switch :checked="$reason->active" wire:change="setActive({{ $reason->id }}, {{ $reason->active ? 'false' : 'true' }})" label="Ativo" />
                             </div>
 
-                            <flux:button size="xs" variant="subtle" icon="trash" wire:click="remove({{ $reason->id }})" aria-label="Apagar {{ $reason->name }}" />
+                            <flux:button size="xs" variant="subtle" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="remove({{ $reason->id }})" aria-label="Apagar {{ $reason->name }}" />
                         </div>
 
                         @foreach (['rename', 'active', 'remove'] as $key)

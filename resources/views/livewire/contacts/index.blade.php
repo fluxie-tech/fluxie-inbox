@@ -1,14 +1,14 @@
 <section class="mx-auto grid w-full max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-6 p-6">
     <div>
         <x-page-header title="Contatos" subtitle="Quem fala com a empresa. Edite o nome e os dados; contatos editados vão para o Google Contacts.">
-            <flux:button variant="primary" icon="plus" wire:click="$toggle('showNew')">Novo contato</flux:button>
+            <flux:button size="sm" variant="primary" icon="plus" wire:click="$toggle('showNew')">Novo contato</flux:button>
         </x-page-header>
 
         @if ($showNew)
             <form wire:submit="createContact" class="mt-4 grid gap-3 rounded-[14px] border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <flux:input label="Telefone" placeholder="(16) 99752-4950" wire:model="newPhone" />
                 <flux:input label="Nome" wire:model="newName" />
-                <flux:button type="submit" variant="primary">Cadastrar</flux:button>
+                <flux:button size="sm" type="submit" variant="primary">Cadastrar</flux:button>
                 @error('newPhone')
                     <p class="text-xs text-danger sm:col-span-3" role="alert">{{ $message }}</p>
                 @enderror
@@ -23,7 +23,7 @@
         @endif
 
         <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-            <flux:input icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
+            <flux:input size="sm" icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
             @if ($tags->isNotEmpty())
                 <div class="sm:w-80 sm:flex-none">
                     <x-tag-picker :tags="$tags" label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />

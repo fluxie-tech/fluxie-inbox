@@ -125,8 +125,19 @@ class InboxTest extends TestCase
         $lento = Livewire::actingAs($b)->test(Inbox::class)->call('select', $ticket->id);
         Livewire::actingAs($a)->test(Inbox::class)->call('select', $ticket->id)->call('claim');
 
-        $lento->call('claim')->assertSee('Outra pessoa assumiu');
+        $lento->call('claim')->assertSee('Outra pessoa assumiu')->assertNotDispatched('queue-reveal');
         $this->assertSame($a->id, $ticket->fresh()->assigned_user_id);
+    }
+
+    /** Ao assumir, o card troca de seção (às vezes muito abaixo): a tela pede para a lista rolar até ele. */
+    public function test_assumir_pede_para_a_lista_mostrar_o_card(): void
+    {
+        $ticket = $this->ticket();
+
+        Livewire::actingAs($this->user())->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('claim')
+            ->assertDispatched('queue-reveal', id: $ticket->id);
     }
 
     public function test_enviar_despacha_job_e_limpa_rascunho(): void
@@ -198,7 +209,8 @@ class InboxTest extends TestCase
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
-    public function test_encerrar_remove_da_fila_e_mostra_somente_leitura(): void
+    /** Fim do atendimento: confirma numa linha (toast) e volta ao resumo da fila, com o próximo cliente em destaque. */
+    public function test_encerrar_confirma_e_volta_ao_resumo_da_fila(): void
     {
         $me = $this->user();
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $me);
@@ -208,7 +220,9 @@ class InboxTest extends TestCase
             ->call('openPanel', 'close')
             ->set('closeReasonId', (string) CloseReason::query()->where('name', 'Resolvido')->value('id'))
             ->call('close')
-            ->assertSee('Somente leitura')
+            ->assertDispatched('toast-show')
+            ->assertSet('ticketId', null)
+            ->assertSeeHtml('data-testid="queue-summary"')
             ->assertDontSee('Escreva uma resposta');
 
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()->status);

@@ -59,30 +59,31 @@ class InboxHeaderTest extends TestCase
         return $items;
     }
 
-    public function test_transferir_e_reatribuir_ficam_no_menu_mais_acoes_e_nao_avulsos(): void
+    /** Transferir (para setor) é botão avulso; passar para outra pessoa fica no menu, com o destino no rótulo. */
+    public function test_transferir_e_avulso_e_passar_para_outra_pessoa_fica_no_menu(): void
     {
-        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Reatribuir
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Passar para outra pessoa
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);
 
-        $this->assertNotNull($xpath->query('//header//button[@aria-label="Mais ações"]')->item(0));
-        $this->assertSame(['Transferir', 'Reatribuir'], $this->menuItems($xpath));
-        $this->assertSame(0, $xpath->query('//header//button[@aria-label="Transferir" or @aria-label="Reatribuir"]')->length);
+        $this->assertNotNull($xpath->query('//header//button[@data-testid="header-transfer"]')->item(0));
+        $this->assertSame(['Passar para outra pessoa'], $this->menuItems($xpath));
     }
 
     /** O responsável com a opção "pode transferir" ligada transfere, mas só supervisor e admin reatribuem. */
-    public function test_quem_so_pode_transferir_ve_so_transferir_no_menu(): void
+    public function test_quem_so_pode_transferir_ve_o_botao_e_nenhum_menu(): void
     {
-        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Reatribuir
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Passar para outra pessoa
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => true]);
 
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
 
-        $this->assertSame(['Transferir'], $this->menuItems($xpath));
+        $this->assertNotNull($xpath->query('//header//button[@data-testid="header-transfer"]')->item(0));
+        $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]')->length);
     }
 
     public function test_sem_permissao_de_transferir_nem_reatribuir_nao_ha_menu_mas_o_encerrar_fica(): void
     {
-        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Reatribuir
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Passar para outra pessoa
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => false]);
 
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
@@ -103,8 +104,8 @@ class InboxHeaderTest extends TestCase
         }
     }
 
-    /** Com o Transferir avulso, o "…" só sobra em coluna larga se tiver Reatribuir. */
-    public function test_transferir_e_botao_na_coluna_larga_e_item_do_menu_na_estreita(): void
+    /** O Transferir fica visível em qualquer largura: as ações quebram de linha em vez de esconder a ação central. */
+    public function test_transferir_e_botao_visivel_em_qualquer_largura_e_nao_repete_no_menu(): void
     {
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);
 
@@ -112,30 +113,9 @@ class InboxHeaderTest extends TestCase
         $this->assertNotNull($button);
         $this->assertSame("openPanel('transfer')", $button->getAttribute('wire:click'));
         $this->assertSame('Transferir', trim($button->textContent));
-        // `hidden` puro perde para o `inline-flex` de base do flux:button (vem depois no CSS); a variante de container ganha.
-        $this->assertStringContainsString('@max-3xl:hidden', $button->getAttribute('class'));
-        $this->assertDoesNotMatchRegularExpression('/(^|\s)hidden(\s|$)/', $button->getAttribute('class'));
-
-        $item = $xpath->query('//header//*[@data-testid="header-more-menu"]//*[@data-flux-menu-item][normalize-space(.)="Transferir"]')->item(0);
-        $this->assertNotNull($item);
-        $this->assertStringContainsString('@3xl:hidden', $item->getAttribute('class'));
-
-        $reassign = $xpath->query('//header//*[@data-testid="header-more-menu"]//*[@data-flux-menu-item][normalize-space(.)="Reatribuir"]')->item(0);
-        $this->assertNotNull($reassign);
-        $this->assertStringNotContainsString('@3xl:hidden', $reassign->getAttribute('class'));
-        // Com Reatribuir, o gatilho do "…" fica em qualquer largura.
-        $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]/ancestor-or-self::*[contains(@class,"@3xl:hidden")]')->length);
-    }
-
-    public function test_menu_mais_some_na_coluna_larga_quando_so_tem_transferir(): void
-    {
-        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Reatribuir
-        $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => true]);
-
-        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
-
-        $this->assertNotNull($xpath->query('//header//button[@aria-label="Mais ações"]')->item(0));
-        $this->assertSame(1, $xpath->query('//header//button[@aria-label="Mais ações"]/ancestor-or-self::*[contains(@class,"@3xl:hidden")]')->length);
+        $this->assertDoesNotMatchRegularExpression('/(^|\s)(@max-[a-z0-9]+:)?hidden(\s|$)/', $button->getAttribute('class'));
+        $this->assertSame(0, $xpath->query('//header//*[@data-testid="header-more-menu"]//*[@data-flux-menu-item][normalize-space(.)="Transferir"]')->length);
+        $this->assertSame(0, $xpath->query('//header//*[contains(@class,"@3xl:hidden")]')->length);
     }
 
     public function test_ordem_das_acoes_do_cabecalho(): void
@@ -191,10 +171,11 @@ class InboxHeaderTest extends TestCase
         $xpath = $this->xpath(TicketStatus::ENCERRADO);
 
         $this->assertSame(0, $xpath->query('//*[@data-testid="header-sla"]')->length);
-        $this->assertSame(0, $xpath->query('//header//button[@aria-label="Transferir" or @aria-label="Reatribuir" or @aria-label="Mais ações"]')->length);
+        $this->assertSame(0, $xpath->query('//header//button[@data-testid="header-transfer" or @aria-label="Mais ações"]')->length);
     }
 
-    public function test_cabecalho_nao_quebra_linha_em_lg_para_as_acoes_nao_descerem_ao_abrir_detalhes(): void
+    /** Em 2xl os Detalhes abrem ao lado e estreitam a conversa: a linha não quebra para as ações não pularem. Abaixo disso (Detalhes por cima) as ações descem e o nome fica com a linha inteira. */
+    public function test_cabecalho_so_trava_a_linha_em_2xl_e_abaixo_disso_o_nome_fica_com_a_linha(): void
     {
         $xpath = $this->xpath();
         $header = $xpath->query('//header[.//*[@data-testid="header-title"]]')->item(0);
@@ -203,13 +184,14 @@ class InboxHeaderTest extends TestCase
         $actions = $xpath->query('.//button[@aria-controls="ticket-details"]/..', $header)->item(0);
         $line = $xpath->query('//*[@data-testid="header-line"]')->item(0);
 
-        $this->assertStringContainsString('xl:flex-nowrap', $header->getAttribute('class'));
-        $this->assertStringContainsString('xl:basis-0', $text->getAttribute('class'));
-        $this->assertStringContainsString('xl:shrink-0', $actions->getAttribute('class'));
+        $this->assertStringContainsString('2xl:flex-nowrap', $header->getAttribute('class'));
+        $this->assertStringContainsString('2xl:basis-0', $text->getAttribute('class'));
+        $this->assertStringContainsString('2xl:shrink-0', $actions->getAttribute('class'));
         $title = $xpath->query('//*[@data-testid="header-title"]')->item(0);
-        $this->assertMatchesRegularExpression('/(^|\s)xl:flex-nowrap/', $title->getAttribute('class'));
+        $this->assertMatchesRegularExpression('/(^|\s)flex-nowrap/', $title->getAttribute('class'), 'a linha do nome não quebra: o selo não desce ao assumir');
         $this->assertStringContainsString('shrink-0', $xpath->query('//*[@data-testid="header-title"]/*[2]')->item(0)->getAttribute('class'));
         $this->assertStringNotContainsString('break-words', $line->getAttribute('class'));
+        $this->assertDoesNotMatchRegularExpression('/(^|\s)xl:(flex-nowrap|basis-0|shrink-0)/', $header->getAttribute('class').' '.$text->getAttribute('class').' '.$actions->getAttribute('class'));
     }
 
     /** Detalhes lado a lado só a partir de 2xl; abaixo disso abre por cima da conversa (sheet), como abaixo de lg. */
@@ -363,6 +345,17 @@ class InboxHeaderTest extends TestCase
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $agent->id], $agent);
 
         $this->assertSame(['Não fecha sozinho'], $this->menuItems($xpath));
-        $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]/ancestor-or-self::*[contains(@class,"@3xl:hidden")]')->length);
+    }
+
+    /** Tooltip no gatilho do menu ⋯ faz o Esc fechar o menu com InvalidStateError (showPopover); o title dá o mesmo aviso sem popover. */
+    public function test_gatilho_do_menu_mais_acoes_usa_title_e_nao_tooltip(): void
+    {
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importa o gatilho do menu
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);
+
+        $trigger = $xpath->query('//header//button[@aria-label="Mais ações"]')->item(0);
+        $this->assertNotNull($trigger);
+        $this->assertSame(0, $xpath->query('ancestor::*[name()="ui-tooltip"]', $trigger)->length);
+        $this->assertSame('Mais ações', $trigger->getAttribute('title'));
     }
 }

@@ -1,6 +1,6 @@
 <x-settings-page route="configuracoes.respostas" title="Respostas rápidas" subtitle="Digite / na mensagem para inserir. O texto entra editável: leia o histórico antes de enviar valores ou prazos." width="wide">
     <x-slot:actions>
-        <flux:button variant="primary" icon="plus" wire:click="newReply">Nova resposta</flux:button>
+        <flux:button size="sm" variant="primary" icon="plus" wire:click="newReply">Nova resposta</flux:button>
     </x-slot:actions>
 
     <div class="mt-6 space-y-5">
@@ -25,8 +25,8 @@
                         @endforeach
                     </div>
                     <div class="flex gap-2 border-t border-line px-4 py-3">
-                        <flux:button type="submit" variant="primary">Salvar</flux:button>
-                        <flux:button type="button" variant="ghost" wire:click="cancel">Cancelar</flux:button>
+                        <flux:button size="sm" type="submit" variant="primary">Salvar</flux:button>
+                        <flux:button size="sm" type="button" variant="ghost" wire:click="cancel">Cancelar</flux:button>
                     </div>
                 </form>
             </x-panel>
@@ -41,7 +41,7 @@
                             <p class="mt-1 text-sm whitespace-pre-wrap text-ink-2">{{ $reply->body }}</p>
                         </div>
                         <flux:button size="xs" variant="subtle" icon="pencil-square" wire:click="edit({{ $reply->id }})" aria-label="Editar /{{ $reply->shortcut }}" />
-                        <flux:button size="xs" variant="subtle" icon="trash" wire:click="delete({{ $reply->id }})" data-confirm="Apagar esta resposta rápida?" data-confirm-label="Apagar" data-confirm-tone="danger" aria-label="Apagar /{{ $reply->shortcut }}" />
+                        <flux:button size="xs" variant="subtle" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="delete({{ $reply->id }})" data-confirm="Apagar esta resposta rápida?" data-confirm-label="Apagar" data-confirm-tone="danger" aria-label="Apagar /{{ $reply->shortcut }}" />
                     </li>
                 @empty
                     <li><x-empty-state icon="chat-bubble-bottom-center-text" title="Nenhuma resposta cadastrada." description="Cadastre atalhos para as respostas mais comuns." /></li>

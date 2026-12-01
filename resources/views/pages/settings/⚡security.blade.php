@@ -299,7 +299,7 @@ new #[Title('Segurança')] class extends Component {
                                     icon="trash"
                                     icon:variant="outline"
                                     wire:click="confirmDelete({{ $passkey['id'] }})"
-                                    class="text-danger hover:bg-danger/10"
+                                    class="hover:text-danger! focus-visible:text-danger!"
                                 />
                             </div>
                         @empty
@@ -332,13 +332,13 @@ new #[Title('Segurança')] class extends Component {
             </div>
 
             <div class="flex gap-3 justify-end">
-                <flux:button
+                <flux:button size="sm"
                     variant="outline"
                     wire:click="closeDeleteModal"
                 >
                     {{ __('Cancel') }}
                 </flux:button>
-                <flux:button
+                <flux:button size="sm"
                     variant="danger"
                     wire:click="deletePasskey"
                 >

@@ -1,6 +1,6 @@
 <x-settings-page route="configuracoes.etiquetas" title="Etiquetas" subtitle="Etiqueta do contato diz quem é o cliente e acompanha o contato (VIP, revenda); etiqueta da conversa diz o assunto do atendimento. A Automação aplica as duas (bloco Etiquetar) e a fila filtra por elas. Apagar uma etiqueta a remove de todos." width="wide">
     <x-slot:actions>
-        <flux:button variant="primary" icon="plus" wire:click="newTag('conversa')">Nova etiqueta</flux:button>
+        <flux:button size="sm" variant="primary" icon="plus" wire:click="newTag('conversa')">Nova etiqueta</flux:button>
     </x-slot:actions>
 
     <div class="mt-6 space-y-5">
@@ -35,8 +35,8 @@
                         @endforeach
                     </div>
                     <div class="flex gap-2 border-t border-line px-4 py-3">
-                        <flux:button type="submit" variant="primary">Salvar</flux:button>
-                        <flux:button type="button" variant="ghost" wire:click="cancel">Cancelar</flux:button>
+                        <flux:button size="sm" type="submit" variant="primary">Salvar</flux:button>
+                        <flux:button size="sm" type="button" variant="ghost" wire:click="cancel">Cancelar</flux:button>
                     </div>
                 </form>
             </x-panel>
@@ -54,7 +54,7 @@
                             <x-tag-chip :tag="$tag" :conversation="$group['scope'] === 'conversa'" :title="$tag->name" />
                             <p class="min-w-0 flex-1 text-xs text-ink-3">{{ $tag->{$group['uses']} }} {{ $tag->{$group['uses']} === 1 ? $group['unit'][0] : $group['unit'][1] }}</p>
                             <flux:button size="xs" variant="subtle" icon="pencil-square" wire:click="edit({{ $tag->id }})" aria-label="Editar {{ $tag->name }}" />
-                            <flux:button size="xs" variant="subtle" icon="trash" wire:click="delete({{ $tag->id }})" data-confirm="Apagar a etiqueta {{ $tag->name }}?" data-confirm-label="Apagar" data-confirm-tone="danger" aria-label="Apagar {{ $tag->name }}" />
+                            <flux:button size="xs" variant="subtle" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="delete({{ $tag->id }})" data-confirm="Apagar a etiqueta {{ $tag->name }}?" data-confirm-label="Apagar" data-confirm-tone="danger" aria-label="Apagar {{ $tag->name }}" />
                         </li>
                     @empty
                         <li><x-empty-state compact icon="tag" :title="$group['empty']" /></li>

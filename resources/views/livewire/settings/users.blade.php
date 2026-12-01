@@ -11,7 +11,7 @@
                         <div class="border-b border-line p-4">
                             <x-avatar-uploader model="photo" action="saveAvatar" :current="$editing->avatarUrl()" :name="$editing->name" shape="round">
                                 @if ($editing->avatar_path)
-                                    <flux:button size="sm" type="button" variant="ghost" icon="trash" wire:click="removeAvatar" data-confirm="Remover a foto de {{ $editing->name }}?" data-confirm-label="Remover" data-confirm-tone="danger">Remover</flux:button>
+                                    <flux:button size="sm" type="button" variant="ghost" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="removeAvatar" data-confirm="Remover a foto de {{ $editing->name }}?" data-confirm-label="Remover" data-confirm-tone="danger">Remover</flux:button>
                                 @endif
                             </x-avatar-uploader>
                         </div>
