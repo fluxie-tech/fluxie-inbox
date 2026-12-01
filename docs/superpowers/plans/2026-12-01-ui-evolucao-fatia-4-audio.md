@@ -140,6 +140,33 @@ Comportamento:
 
 ---
 
+### Task 4: Cenário de áudio para a conferência
+
+Acrescentada pela controladora em 01/12 (revisão do advisor): o seed não tem nenhum áudio, então a conferência visual não teria
+como tocar o player.
+
+**Files:**
+- Create: `database/seeders/Cenarios/AudiosDaConversa.php` (chamado pelo agregador `AmbienteDeTesteSeeder`)
+- Test: `tests/Feature/Seeders/AmbienteDeTesteSeederTest.php` (ou onde o teste do agregador estiver; achar com `codegraph_explore`)
+
+**Interfaces:**
+- Produces: num ticket aberto do seed, duas mensagens de áudio com arquivo real no disco de mídia (`Message::mediaDisk()`):
+  uma do cliente (`direction` IN) e uma da equipe (OUT), `type = 'media'`, `media_mime = 'audio/wav'`, `media_path` gravado,
+  `media_size` certo.
+
+O arquivo é gerado pelo próprio cenário (sem binário no repositório): WAV PCM 16 bits, mono, 8 kHz, ~6 s, com trechos de "fala"
+(senoides com envelope) e um estalo curto de amplitude máxima perto dos 4 s — o mesmo caso do artefato aprovado, em que a onda pelo
+pico achata o resto e a onda pela média não. Idempotente como os outros cenários.
+
+- [ ] **Step 1: Teste que falha:** depois do seed, existem as duas mensagens de áudio, o arquivo do cliente existe no disco de mídia,
+  começa com `RIFF`/`WAVE`, tem tamanho igual a `media_size` e mais de 40 KB.
+- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 3: Implementar** o cenário e chamá-lo no agregador.
+- [ ] **Step 4: Rodar e ver passar.**
+- [ ] **Step 5: Commit** — `test: cenário de áudios recebido e enviado para a conferência visual`
+
+---
+
 ## Fim da fatia
 
 Portão 7 (Pint, Larastan, PHPMD, `node --test tests/js`, `npm run build`, suíte com Redis) e conferência do `conferente-visual` em
