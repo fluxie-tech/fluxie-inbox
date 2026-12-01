@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\QueueDensity;
 use App\Enums\UserRole;
 use App\Models\Concerns\HasAvatar;
 use App\Support\AlertSettings;
@@ -30,6 +31,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property bool $can_transfer
  * @property bool $sign_messages sem uso desde que a assinatura ficou sempre ativa (a coluna fica, sem migração destrutiva)
  * @property array<string, mixed>|null $alert_settings
+ * @property QueueDensity $queue_density
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -37,12 +39,15 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'role', 'active'])]
+#[Fillable(['name', 'email', 'password', 'role', 'active', 'queue_density'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasAvatar, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['queue_density' => 'confortavel'];
 
     protected function avatarPrefix(): string
     {
@@ -64,6 +69,7 @@ class User extends Authenticatable implements PasskeyUser
             'can_transfer' => 'boolean',
             'sign_messages' => 'boolean',
             'alert_settings' => 'array',
+            'queue_density' => QueueDensity::class,
         ];
     }
 
