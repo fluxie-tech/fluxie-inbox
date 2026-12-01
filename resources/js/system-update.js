@@ -1,34 +1,53 @@
-// Tela Sistema: no reinício da atualização o app some por alguns minutos (502/503/504 do proxy, 404 ou sem rede). O `wire:poll` da
-// tela segue tentando; aqui só se troca o modal de erro do Livewire por um aviso calmo e, quando o app responde de novo, recarrega a
-// página (os assets podem ser de outra versão).
+// Reinício do sistema (Atualizar ou reinício do Coolify): o app some por alguns minutos e a próxima chamada do Livewire recebe
+// 502/503/504, o "404 page not found" do proxy (text/plain) ou falha de rede. Em vez do modal de erro do Livewire, mostra o aviso
+// calmo (`data-restart-overlay`, em todas as telas logadas) e, quando o `/up` responde, recarrega a página uma vez (os assets
+// podem ser de outra versão).
 
-/** Status que querem dizer "o app ainda está subindo". Livewire 4.4.8 entrega falha de rede ao hook `request` como 503. */
-export function isComingUp(status) {
-    return [0, 404, 502, 503, 504].includes(status);
+/** O app está subindo? O 404 do próprio app vem em HTML/JSON; o do proxy, em text/plain. */
+export function isComingUp(status, contentType) {
+    if (status === 404) {
+        return !/^(text\/html|application\/json)/i.test(contentType ?? '');
+    }
+
+    return [0, 502, 503, 504].includes(status);
 }
 
 if (typeof document !== 'undefined') {
-    const lost = () => document.querySelector('[data-update-lost]');
+    let watching = false;
 
-    document.addEventListener('livewire:init', () => {
-        // O hook `request` (não o `commit`) é o que recebe o status e o `preventDefault` que segura o modal de erro do Livewire.
-        window.Livewire.hook('request', ({ succeed, fail }) => {
-            if (!document.querySelector('[data-system-update]')) {
-                return;
-            }
+    const watchUp = () => {
+        if (watching) {
+            return;
+        }
 
-            succeed(() => {
-                if (lost() && !lost().hidden) {
+        watching = true;
+        const timer = setInterval(async () => {
+            try {
+                const response = await fetch('/up', { cache: 'no-store' });
+
+                if (response.ok) {
+                    clearInterval(timer);
                     window.location.reload();
                 }
-            });
-            fail(({ status, preventDefault }) => {
-                if (!isComingUp(status)) {
-                    return;
-                }
+            } catch {
+                // Ainda sem rede: tenta de novo no próximo ciclo.
+            }
+        }, 3000);
+    };
 
-                preventDefault();
-                lost()?.removeAttribute('hidden');
+    const show = () => {
+        document.querySelector('[data-restart-overlay]')?.removeAttribute('hidden');
+        watchUp();
+    };
+
+    document.addEventListener('livewire:init', () => {
+        window.Livewire.interceptRequest(({ onError, onFailure }) => {
+            onFailure(show);
+            onError(({ response, preventDefault }) => {
+                if (isComingUp(response.status, response.headers.get('content-type'))) {
+                    preventDefault();
+                    show();
+                }
             });
         });
     });

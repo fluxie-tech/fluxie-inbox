@@ -1,11 +1,5 @@
 <x-settings-page route="configuracoes.sistema" width="split" title="Sistema" subtitle="Versão instalada, novas versões e atualização pelo app.">
     <div data-testid="split-grid" class="mt-6 grid gap-5 2xl:grid-cols-2 2xl:items-start" @if ($open) wire:poll.3s data-system-update @endif>
-        @if ($open)
-            <div data-update-lost hidden role="status" aria-live="polite" class="sticky top-0 z-10 2xl:col-span-2 rounded-xl border border-line bg-surface p-4 text-sm text-ink-2 shadow-sm">
-                Atualizando. A página volta sozinha quando o sistema subir.
-            </div>
-        @endif
-
         <x-panel title="Versão">
             <dl class="text-sm">
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
