@@ -198,7 +198,8 @@ class InboxTest extends TestCase
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
-    public function test_encerrar_remove_da_fila_e_mostra_somente_leitura(): void
+    /** Fim do atendimento: confirma numa linha (toast) e volta ao resumo da fila, com o próximo cliente em destaque. */
+    public function test_encerrar_confirma_e_volta_ao_resumo_da_fila(): void
     {
         $me = $this->user();
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $me);
@@ -208,7 +209,9 @@ class InboxTest extends TestCase
             ->call('openPanel', 'close')
             ->set('closeReasonId', (string) CloseReason::query()->where('name', 'Resolvido')->value('id'))
             ->call('close')
-            ->assertSee('Somente leitura')
+            ->assertDispatched('toast-show')
+            ->assertSet('ticketId', null)
+            ->assertSeeHtml('data-testid="queue-summary"')
             ->assertDontSee('Escreva uma resposta');
 
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()->status);

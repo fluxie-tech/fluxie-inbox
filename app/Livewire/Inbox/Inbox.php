@@ -15,6 +15,7 @@ use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketPanel;
 use App\Services\Inbox\TicketQueueQuery;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
@@ -194,7 +195,7 @@ class Inbox extends Component
 
         $reassigned = $this->ticketPanel()->reassign($ticket, $this->user(), (int) $this->reassignUserId);
 
-        $this->notice = $reassigned ? null : 'Não foi possível reatribuir: essa pessoa não atende este setor ou já está com o ticket.';
+        $this->notice = $reassigned ? null : 'Não foi possível passar o ticket: essa pessoa não atende este setor ou já está com ele.';
         $this->closePanel();
     }
 
@@ -216,9 +217,18 @@ class Inbox extends Component
         $this->validate(TicketPanel::closeRules((int) $this->closeReasonId), TicketPanel::CLOSE_MESSAGES);
 
         $closed = $this->ticketPanel()->close($ticket, $this->user(), (int) $this->closeReasonId, $this->closeSummary);
-
-        $this->notice = $closed ? null : self::ALREADY_CLOSED;
         $this->closePanel();
+
+        if (! $closed) {
+            $this->notice = self::ALREADY_CLOSED;
+
+            return;
+        }
+
+        // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
+        Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success');
+        $this->notice = null;
+        $this->reset('ticketId', 'draft', 'replyToId', 'showQuickReplies');
     }
 
     /**

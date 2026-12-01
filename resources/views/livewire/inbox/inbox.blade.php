@@ -509,7 +509,7 @@
                     @if ($nearest)
                         <flux:button data-testid="summary-nearest" variant="filled" class="h-auto! w-full justify-start! py-2!" wire:click="select({{ $nearest->id }})">
                             <span class="flex min-w-0 flex-col items-start gap-0.5 text-start">
-                                <span class="text-xs text-ink-3">SLA mais perto de estourar</span>
+                                <span class="text-xs text-ink-3">Próximo a atender</span>
                                 <span class="max-w-full truncate text-sm text-ink"><span class="font-mono">{{ $nearest->protocol }}</span> · {{ $nearest->contact->label() }}</span>
                                 <span class="text-xs {{ $nearest->sla_due_at->isPast() ? 'text-danger' : 'text-ink-2' }}">{{ $nearest->sla_due_at->isPast() ? 'Venceu ' : 'Responder até ' }}{{ app(\App\Services\Inbox\BusinessHours::class)->whenLabel($nearest->sla_due_at, now()) }}</span>
                             </span>
