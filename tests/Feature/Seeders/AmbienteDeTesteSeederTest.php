@@ -29,6 +29,7 @@ use Database\Seeders\Cenarios\UsuariosDeTeste;
 use Database\Seeders\TagSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\BroadcastNotificationCreated;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
@@ -366,5 +367,19 @@ class AmbienteDeTesteSeederTest extends TestCase
         $setoresDele = $atendente->sectors()->pluck('sectors.id')->all();
         $this->assertSame(0, Ticket::query()->where('assigned_user_id', $atendente->id)->whereNotIn('sector_id', $setoresDele)->count());
         $this->assertSame(0, Ticket::query()->whereDoesntHave('messages')->count());
+
+        foreach (Ticket::query()->where('status', TicketStatus::AGUARDANDO)->get() as $t) {
+            $this->assertEquals($t->waiting_since->addMinutes(35), $t->sla_warn_at);
+            $this->assertEquals($t->waiting_since->addMinutes(45), $t->sla_due_at);
+            $this->assertEquals($t->waiting_since, $t->first_wait_started_at);
+        }
+
+        foreach (Ticket::query()->with('messages')->get() as $t) {
+            $ultima = $t->messages->where('direction', MessageDirection::IN)->max('sent_at');
+            $this->assertEquals($ultima, $t->last_inbound_at);
+        }
+
+        $this->assertGreaterThanOrEqual(4, DB::table('ticket_tag')->distinct()->count('tag_id'));
+        $this->assertSame(0, Ticket::query()->whereNotNull('auto_close_paused_at')->where('status', '!=', TicketStatus::EM_ATENDIMENTO)->count());
     }
 }

@@ -71,7 +71,7 @@ class FilaCheia extends Seeder
                 $espera = 2 + (int) round($i * 58 / (self::AGUARDANDO - 1)); // 2 a 60 min: passa do aviso (35) e do prazo (45)
                 $desde = $agora->subMinutes($espera);
                 $ticket = $this->ticket($canal->id, [
-                    'sector_id' => $setores[$i % count($setores)], 'status' => TicketStatus::AGUARDANDO, 'waiting_since' => $desde,
+                    'sector_id' => $setores[$i % count($setores)], 'status' => TicketStatus::AGUARDANDO, 'waiting_since' => $desde, 'first_wait_started_at' => $desde,
                     'sla_warn_at' => $desde->addMinutes(35), 'sla_due_at' => $desde->addMinutes(45),
                 ], $desde, $i, $etiquetas);
                 $this->perguntas($ticket, $desde, mt_rand(1, 3));
@@ -82,7 +82,7 @@ class FilaCheia extends Seeder
                 $abriu = $agora->subMinutes(20 + $i * 7);
                 $resposta = $abriu->addMinutes(3);
                 $ticket = $this->ticket($canal->id, [
-                    'sector_id' => $dono->is($admin) ? $setores[$i % count($setores)] : $dele[$i % count($dele)],
+                    'sector_id' => $dono->is($admin) ? $setores[intdiv($i, 2) % count($setores)] : $dele[intdiv($i, 2) % count($dele)],
                     'assigned_user_id' => $dono->id, 'status' => TicketStatus::EM_ATENDIMENTO,
                     'first_wait_started_at' => $abriu, 'first_human_reply_at' => $resposta, 'last_outbound_at' => $resposta,
                     'auto_close_paused_at' => $i < 2 ? $resposta : null,
@@ -90,6 +90,7 @@ class FilaCheia extends Seeder
                 $this->perguntas($ticket, $abriu, 1);
                 $this->mensagem($ticket, MessageDirection::OUT, MessageOrigin::PAINEL, self::RESPOSTAS[$i % count(self::RESPOSTAS)], $resposta, $dono->id);
 
+                // Cliente volta depois da resposta; `waiting_since` fica nulo de propósito: conversa com dono não entra na espera do SLA da fila.
                 if ($i % 3 === 0) {
                     $this->mensagem($ticket, MessageDirection::IN, MessageOrigin::CONTATO, self::PERGUNTAS[($i + 5) % count(self::PERGUNTAS)], $resposta->addMinutes(2));
                 }
@@ -110,10 +111,10 @@ class FilaCheia extends Seeder
      */
     private function ticket(int $canal, array $atributos, CarbonImmutable $abriu, int $n, array $etiquetas): Ticket
     {
-        $ticket = Ticket::factory()->create(['channel_id' => $canal, 'opened_at' => $abriu, 'last_inbound_at' => $abriu, ...$atributos]);
+        $ticket = Ticket::factory()->create(['channel_id' => $canal, 'opened_at' => $abriu, ...$atributos]);
 
         if ($etiquetas !== [] && $n % 4 === 1) {
-            $ticket->tags()->attach($etiquetas[$n % count($etiquetas)]);
+            $ticket->tags()->attach($etiquetas[intdiv($n, 4) % count($etiquetas)]);
         }
 
         return $ticket;
@@ -129,5 +130,9 @@ class FilaCheia extends Seeder
     private function mensagem(Ticket $ticket, MessageDirection $direcao, MessageOrigin $origem, string $texto, CarbonImmutable $quando, ?int $autor = null): void
     {
         Message::factory()->create(['ticket_id' => $ticket->id, 'direction' => $direcao, 'origin' => $origem, 'body' => $texto, 'sent_at' => $quando, 'author_user_id' => $autor]);
+
+        if ($direcao === MessageDirection::IN) {
+            $ticket->forceFill(['last_inbound_at' => $quando])->save(); // chamadas em ordem cronológica: a última vence
+        }
     }
 }
