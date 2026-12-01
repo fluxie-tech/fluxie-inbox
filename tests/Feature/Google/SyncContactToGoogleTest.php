@@ -212,13 +212,14 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('linked', $this->sync($contact));
         $contact = $contact->fresh();
         $this->assertInstanceOf(Contact::class, $contact);
-        $contact->forceFill(['edited_at' => now(), 'company' => 'Nova'])->save();
+        $contact->forceFill(['edited_at' => now(), 'name' => 'Maria S.', 'email' => null, 'company' => null])->save();
 
         $this->assertSame('updated', $this->sync($contact->fresh() ?? $contact));
 
         $patch = $this->sent(':updateContact', 'PATCH');
         $this->assertCount(1, $patch);
-        $this->assertSame('Nova', $patch[0]->data()['organizations'][0]['name']);
+        parse_str((string) parse_url($patch[0]->url(), PHP_URL_QUERY), $query);
+        $this->assertSame('names,phoneNumbers', $query['updatePersonFields'], 'só ligado, sem PATCH antes: o que o app não tem o Google mantém');
     }
 
     public function test_automatico_que_foi_editado_antes_do_primeiro_envio_segue_o_caminho_editado(): void

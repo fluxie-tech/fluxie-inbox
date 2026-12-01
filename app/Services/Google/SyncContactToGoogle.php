@@ -106,7 +106,10 @@ class SyncContactToGoogle
         $known = $contact->google_resource_name === null ? null : $client->getContact($contact->google_resource_name);
 
         if ($known !== null) {
-            return ['updated', $this->update($client, $known, $person, $this->mapper->fields())];
+            // Sem hash nunca houve PATCH: o contato só foi ligado e o Google tem dados que o app não tem, que não se apagam.
+            $fields = $contact->google_payload_hash === null ? array_keys($person) : $this->mapper->fields();
+
+            return ['updated', $this->update($client, $known, $person, $fields)];
         }
 
         $existing = $this->findExisting($client, $contact);
