@@ -191,9 +191,9 @@
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
 
-                    {{-- Transferir avulso só com a coluna larga; estreita, fica no "…". --}}
+                    {{-- Transferir (para outro setor) é ação central do atendente: visível em toda largura; as ações quebram de linha antes de sumir. --}}
                     @if ($canTransfer)
-                        <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" class="@max-3xl:hidden" wire:click="openPanel('transfer')">Transferir</flux:button>
+                        <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" wire:click="openPanel('transfer')">Transferir</flux:button>
                     @endif
 
                     @if ($canClaim)
@@ -204,21 +204,17 @@
                         <flux:button size="sm" icon="arrow-uturn-left" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Tomar este ticket de {{ $ticket->assignee?->name }}?" data-confirm-label="Tomar" data-confirm-tone="primary">Tomar</flux:button>
                     @endif
 
-                    {{-- Ações menos frequentes num menu: Reatribuir sempre; Transferir só com a coluna estreita. Sem Reatribuir, o "…" some na coluna larga. Cada item respeita a mesma permissão de antes. --}}
+                    {{-- Ações menos frequentes num menu: passar o ticket para outra pessoa (supervisor e admin) e "Não fecha sozinho". Cada item respeita a mesma permissão de antes. --}}
                     @php
                         $canPauseAutoClose = $canClose && \App\Settings\AutoCloseSettings::enabled();
                     @endphp
-                    @if ($canTransfer || $canReassign || $canPauseAutoClose)
-                        <flux:dropdown position="bottom" align="end" @class(['@3xl:hidden' => ! $canReassign && ! $canPauseAutoClose])>
+                    @if ($canReassign || $canPauseAutoClose)
+                        <flux:dropdown position="bottom" align="end">
                             <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" title="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
-                                @if ($canTransfer)
-                                    <flux:menu.item icon="arrows-right-left" class="@3xl:hidden" wire:click="openPanel('transfer')">Transferir</flux:menu.item>
-                                @endif
-
                                 @if ($canReassign)
-                                    <flux:menu.item icon="user-plus" wire:click="openPanel('reassign')">Reatribuir</flux:menu.item>
+                                    <flux:menu.item icon="user-plus" wire:click="openPanel('reassign')">Passar para outra pessoa</flux:menu.item>
                                 @endif
 
                                 @if ($canPauseAutoClose)
@@ -286,14 +282,14 @@
             @elseif ($panel === 'reassign')
                 <form wire:submit="reassign" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     <div class="w-64">
-                        <flux:select wire:model="reassignUserId" label="Reatribuir para">
+                        <flux:select wire:model="reassignUserId" label="Passar o ticket para">
                             <flux:select.option value="">Escolha a pessoa</flux:select.option>
                             @foreach ($candidates as $candidate)
                                 <flux:select.option :value="$candidate->id">{{ $candidate->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
                     </div>
-                    <flux:button type="submit" variant="primary" size="sm">Reatribuir</flux:button>
+                    <flux:button type="submit" variant="primary" size="sm">Passar</flux:button>
                     <flux:button type="button" size="sm" variant="subtle" wire:click="closePanel">Cancelar</flux:button>
                 </form>
             @endif

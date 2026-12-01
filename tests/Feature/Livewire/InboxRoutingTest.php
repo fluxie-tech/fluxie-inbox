@@ -142,7 +142,7 @@ class InboxRoutingTest extends TestCase
 
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->assertDontSee('Reatribuir')
+            ->assertDontSee('Passar para outra pessoa')
             ->call('openPanel', 'reassign')
             ->assertForbidden();
     }
