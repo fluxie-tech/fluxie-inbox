@@ -4,6 +4,7 @@ namespace Tests\Feature\Audit;
 
 use App\Enums\GoogleConnectionStatus;
 use App\Enums\UserRole;
+use App\Livewire\Settings\BusinessHoursPage;
 use App\Livewire\Settings\ChannelCard;
 use App\Livewire\Settings\Channels;
 use App\Livewire\Settings\GoogleContacts;
@@ -106,6 +107,18 @@ class SettingsAuditTest extends TestCase
         $log = AuditLog::query()->sole();
         $this->assertSame('channel.deleted', $log->action);
         $this->assertSame('Canal Vazio', $log->subject);
+    }
+
+    public function test_salvar_o_sla_grava_minutos_e_meta(): void
+    {
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)->test(BusinessHoursPage::class)->set('slaMinutes', 15)->set('slaTargetPercent', 85)->call('saveSla');
+
+        $log = AuditLog::query()->sole();
+        $this->assertSame('sla.updated', $log->action);
+        $this->assertSame($admin->id, $log->actor_user_id);
+        $this->assertSame(['minutos' => 15, 'meta' => 85], $log->detail);
     }
 
     public function test_expurgo_manual_grava_o_pedido(): void

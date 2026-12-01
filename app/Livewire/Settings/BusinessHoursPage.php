@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Settings;
 
+use App\Enums\AuditAction;
 use App\Models\BusinessHour;
 use App\Models\Setting;
+use App\Services\Audit\Auditor;
 use App\Services\Inbox\AfterHoursReply;
 use App\Settings\CompanySettings;
 use Illuminate\Contracts\View\View;
@@ -29,6 +31,8 @@ class BusinessHoursPage extends Component
 
     public int $slaMinutes = 10;
 
+    public int $slaTargetPercent = 90;
+
     public function mount(): void
     {
         foreach (BusinessHour::query()->orderBy('opens_at')->get() as $window) {
@@ -39,6 +43,7 @@ class BusinessHoursPage extends Component
         }
 
         $this->slaMinutes = CompanySettings::slaMinutes();
+        $this->slaTargetPercent = CompanySettings::slaTargetPercent();
         $this->afterHoursEnabled = (bool) Setting::get('after_hours_enabled', true);
         $message = Setting::get('after_hours_message');
         $this->afterHoursMessage = is_string($message) ? $message : '';
@@ -105,11 +110,16 @@ class BusinessHoursPage extends Component
     {
         $this->authorize('admin');
 
-        $this->validate(['slaMinutes' => ['required', 'integer', 'between:1,1440']], [
+        $this->validate([
+            'slaMinutes' => ['required', 'integer', 'between:1,1440'],
+            'slaTargetPercent' => ['required', 'integer', 'between:1,100'],
+        ], [
             'slaMinutes.between' => 'O SLA vai de 1 a 1440 minutos.',
+            'slaTargetPercent.*' => 'A meta vai de 1 a 100%.',
         ]);
 
-        CompanySettings::save(['slaMinutes' => $this->slaMinutes]);
+        CompanySettings::save(['slaMinutes' => $this->slaMinutes, 'slaTargetPercent' => $this->slaTargetPercent]);
+        Auditor::record(AuditAction::SlaUpdated, auth()->user(), detail: ['minutos' => $this->slaMinutes, 'meta' => $this->slaTargetPercent]);
 
         session()->flash('saved-sla', 'Prazo de primeira resposta salvo.');
     }

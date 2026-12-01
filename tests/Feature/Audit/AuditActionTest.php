@@ -12,7 +12,7 @@ class AuditActionTest extends TestCase
 {
     public function test_todo_caso_tem_rotulo_e_grupo_conhecido(): void
     {
-        $this->assertCount(26, AuditAction::cases());
+        $this->assertCount(27, AuditAction::cases());
         $this->assertSame(['Acesso', 'Usuários', 'Backup', 'Configurações', 'Segurança'], AuditAction::groups());
 
         foreach (AuditAction::cases() as $action) {
@@ -30,6 +30,8 @@ class AuditActionTest extends TestCase
         $this->assertSame('Configurações', AuditAction::RetentionPurgeRequested->group());
         $this->assertSame('Segurança', AuditAction::CspViolation->group());
         $this->assertSame('Violação da CSP', AuditAction::CspViolation->label());
+        $this->assertSame('Configurações', AuditAction::SlaUpdated->group());
+        $this->assertSame('SLA alterado', AuditAction::SlaUpdated->label());
     }
 
     public function test_toda_acao_vira_frase_em_portugues_sem_json_nem_segredo(): void
@@ -60,6 +62,7 @@ class AuditActionTest extends TestCase
         $this->assertSame('Ana Souza <ana@fluxie.test> mudou o papel de Beto: '.UserRole::ATENDENTE->label().' → '.UserRole::SUPERVISOR->label(), $text(AuditAction::UserRoleChanged, 'Beto', ['from' => 'atendente', 'to' => 'supervisor']));
         $this->assertSame('Ana Souza <ana@fluxie.test> alterou o usuário Beto (nome, setores)', $text(AuditAction::UserUpdated, 'Beto', ['fields' => ['name', 'sectors']]));
         $this->assertSame('Ana Souza <ana@fluxie.test> criou o usuário Beto ('.UserRole::ATENDENTE->label().')', $text(AuditAction::UserCreated, 'Beto', ['role' => 'atendente']));
+        $this->assertSame('Ana Souza <ana@fluxie.test> alterou o SLA: 15 min, meta de 85%', $text(AuditAction::SlaUpdated, null, ['minutos' => 15, 'meta' => 85]));
         $this->assertSame('Navegador bloqueou https://evil.test/x.js (script-src-elem) em https://app.test/inbox', $text(AuditAction::CspViolation, 'script-src-elem', ['blocked' => 'https://evil.test/x.js', 'document' => 'https://app.test/inbox'], 'Navegador'));
     }
 

@@ -47,11 +47,19 @@
 
         <x-panel title="Prazo de primeira resposta (SLA)" subtitle="Minutos de funcionamento até a primeira resposta humana. Aparece nos relatórios e nos alertas de espera.">
             <form wire:submit="saveSla">
-                <div class="max-w-xs p-4">
-                    <flux:input type="number" min="1" max="1440" label="Minutos" wire:model="slaMinutes" />
-                    @error('slaMinutes')
-                        <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                    @enderror
+                <div class="flex flex-wrap items-start gap-4 p-4">
+                    <div class="w-40">
+                        <flux:input type="number" min="1" max="1440" label="Minutos" wire:model="slaMinutes" />
+                        @error('slaMinutes')
+                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div class="w-52">
+                        <flux:input type="number" min="1" max="100" label="Meta de SLA cumprido (%)" wire:model="slaTargetPercent" />
+                        @error('slaTargetPercent')
+                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                        @enderror
+                    </div>
                 </div>
 
                 <div data-panel-footer class="flex items-center gap-3 border-t border-line px-4 py-3">

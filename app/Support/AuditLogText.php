@@ -44,6 +44,7 @@ final class AuditLogText
             AuditAction::ChannelDeleted => "{$who} apagou o canal {$subject}",
             AuditAction::RetentionPurgeRequested => "{$who} pediu o expurgo de anexos antigos",
             AuditAction::CallSettingsUpdated => "{$who} alterou a recusa de ligações",
+            AuditAction::SlaUpdated => "{$who} alterou o SLA: ".self::detailText($log, 'minutos').' min, meta de '.self::detailText($log, 'meta').'%',
             AuditAction::UpdateRequested => "{$who} pediu a atualização para {$subject}",
             AuditAction::UpdateSucceeded => "Atualização para {$subject} concluída, pedida por {$who}.",
             AuditAction::UpdateReverted => trim("Atualização para {$subject} desfeita, pedida por {$who}. ".self::message($log)),
@@ -90,6 +91,6 @@ final class AuditLogText
     {
         $value = $log->detail[$key] ?? null;
 
-        return is_string($value) ? $value : '';
+        return is_string($value) || is_int($value) ? (string) $value : '';
     }
 }

@@ -35,6 +35,7 @@ class Index extends Component
         return view('livewire.reports.index', [
             'data' => $report->for($from->setTimezone(config()->string('app.timezone')), $now->setTimezone(config()->string('app.timezone')), CompanySettings::slaMinutes()),
             'sla' => CompanySettings::slaMinutes(),
+            'target' => CompanySettings::slaTargetPercent(),
             'schedulerStale' => $this->schedulerStale(),
             'from' => $from,
         ]);

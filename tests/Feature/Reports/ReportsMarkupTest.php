@@ -8,6 +8,7 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -27,6 +28,13 @@ class ReportsMarkupTest extends TestCase
         $this->assertGreaterThan(0, $xpath->query('//dl/div')->length);
         // Dentro do `<div>` de um `<dl>` só entram `<dt>` e `<dd>` (axe: definition-list).
         $this->assertSame(0, $xpath->query('//dl/div/*[not(self::dt or self::dd)]')->length);
+    }
+
+    public function test_a_view_recebe_a_meta_de_sla(): void
+    {
+        CompanySettings::save(['slaTargetPercent' => 85]);
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->assertViewHas('target', 85);
     }
 
     public function test_titulos_dos_paineis_tem_16px(): void
