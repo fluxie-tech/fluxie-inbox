@@ -9,6 +9,7 @@ use App\Services\Google\SyncContactToGoogle;
 use App\Settings\GoogleSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
@@ -430,6 +431,46 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('created', $this->sync($contact));
 
         $this->assertSame('people/c9', $contact->fresh()?->google_resource_name);
+    }
+
+    /** Cada chamada ao Google "demora" 20 s no relógio de teste; o token novo não conta. */
+    private function fakeSlowGoogle(callable $respond): void
+    {
+        Carbon::setTestNow(now());
+        Http::fake(function (Request $request) use ($respond) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                return Http::response(['access_token' => 'novo', 'expires_in' => 3600], 200);
+            }
+
+            Carbon::setTestNow(now()->addSeconds(20));
+
+            return $respond($request);
+        });
+    }
+
+    public function test_o_envio_para_no_prazo_de_90_segundos_sem_criar_nada(): void
+    {
+        $this->connect();
+        $this->fakeSlowGoogle(fn (Request $r) => Http::response([], 200));
+        $contact = $this->contact(['email' => 'maria@silva.com.br']);
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $this->assertSame('unavailable', $contact->fresh()?->google_error);
+        $this->assertCount(0, $this->sent(':createContact'));
+        $this->assertCount(5, $this->sent(':searchContacts'));
+    }
+
+    public function test_o_prazo_e_um_so_mesmo_depois_de_renovar_o_token(): void
+    {
+        $this->connect();
+        $this->fakeSlowGoogle(fn (Request $r) => str_contains($r->url(), ':createContact') ? Http::response(['error' => ['code' => 401]], 401) : Http::response([], 200));
+        $contact = $this->contact();
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $this->assertSame('unavailable', $contact->fresh()?->google_error);
+        $this->assertCount(1, $this->sent(':createContact'), 'o client novo não ganha prazo novo');
     }
 
     public function test_401_renova_o_token_uma_vez_e_conclui_o_envio(): void

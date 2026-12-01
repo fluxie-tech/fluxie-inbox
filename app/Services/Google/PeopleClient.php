@@ -2,6 +2,7 @@
 
 namespace App\Services\Google;
 
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -22,7 +23,7 @@ class PeopleClient
 
     private const MAX_ATTEMPTS = 4;
 
-    // Pior caso de um envio (adoção): 7 chamadas de 10 s, 30 s de espera por 429 e 3 s de aquecimento = 103 s, dentro dos 110 s do job (`SyncContactToGoogleJob`).
+    // Garantia: um envio nunca passa de 90 s de chamadas e esperas (prazo único, `$deadline`); o job (`SyncContactToGoogleJob`) tem 110 s.
     private const TIMEOUT_SECONDS = 10;
 
     private const MAX_TOTAL_WAIT_SECONDS = 30;
@@ -35,7 +36,7 @@ class PeopleClient
 
     private int $waitedSeconds = 0;
 
-    public function __construct(private readonly string $accessToken, private readonly string $account = '') {}
+    public function __construct(private readonly string $accessToken, private readonly string $account = '', private readonly ?CarbonInterface $deadline = null) {}
 
     /**
      * A busca do Google é por prefixo e usa um cache preguiçoso: uma consulta vazia o aquece (uma vez por conta a cada 10 minutos) e só
@@ -133,6 +134,8 @@ class PeopleClient
         $isRead = $method === 'GET';
 
         for ($attempt = 1; ; $attempt++) {
+            $this->assertTimeLeft(self::TIMEOUT_SECONDS, 'unavailable');
+
             try {
                 $response = Http::withToken($this->accessToken)->acceptJson()->timeout(self::TIMEOUT_SECONDS)
                     ->send($method, self::BASE.$path, array_filter(['query' => $query, 'json' => $body === null ? null : ($body === [] ? (object) [] : $body)], fn ($v) => $v !== null));
@@ -185,12 +188,22 @@ class PeopleClient
         $this->pause(min(self::MAX_BACKOFF_SECONDS, 2 ** ($attempt - 1)), $reason, random_int(0, 250));
     }
 
+    /** Desiste com o motivo dado se o próximo passo (chamada ou espera) passaria do prazo do envio. */
+    private function assertTimeLeft(int $seconds, string $reason): void
+    {
+        if ($this->deadline !== null && now()->addSeconds($seconds)->greaterThan($this->deadline)) {
+            throw new GooglePeopleException($reason);
+        }
+    }
+
     /**
      * Espera, dentro de um orçamento por envio: o job tem tempo limite e, se estourar, o Laravel derruba o processo da fila.
      * Sem orçamento para esperar, desiste com o motivo da falha; a varredura reenvia depois.
      */
     private function pause(int $seconds, string $reason, int $jitterMs = 0): void
     {
+        $this->assertTimeLeft($seconds, $reason);
+
         if ($this->waitedSeconds + $seconds > self::MAX_TOTAL_WAIT_SECONDS) {
             throw new GooglePeopleException($reason);
         }

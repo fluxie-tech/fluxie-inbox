@@ -5,6 +5,7 @@ namespace App\Services\Google;
 use App\Models\Contact;
 use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\Log;
  */
 class SyncContactToGoogle
 {
+    /** Um envio nunca passa disto em chamadas e esperas; o job tem 110 s. */
+    private const DEADLINE_SECONDS = 90;
+
     public function __construct(private readonly GoogleAccount $account, private readonly ContactToPerson $mapper) {}
 
     public function __invoke(Contact $contact): string
@@ -47,7 +51,7 @@ class SyncContactToGoogle
         }
 
         try {
-            [$result, $google] = $this->pushRenewingOnce($token, $contact, $person, $auto);
+            [$result, $google] = $this->pushRenewingOnce($token, $contact, $person, $auto, now()->addSeconds(self::DEADLINE_SECONDS));
         } catch (GooglePeopleException $e) {
             return $this->fail($contact, $e->reason, $e);
         }
@@ -78,10 +82,10 @@ class SyncContactToGoogle
      * @param  array<string, mixed>  $person
      * @return array{string, GooglePerson}
      */
-    private function pushRenewingOnce(string $token, Contact $contact, array $person, bool $auto): array
+    private function pushRenewingOnce(string $token, Contact $contact, array $person, bool $auto, CarbonInterface $deadline): array
     {
         try {
-            return $this->push(new PeopleClient($token, $this->accountEmail()), $contact, $person, $auto);
+            return $this->push(new PeopleClient($token, $this->accountEmail(), $deadline), $contact, $person, $auto);
         } catch (GooglePeopleException $e) {
             $renewed = $e->reason === 'unauthorized' ? $this->account->renew() : null;
 
@@ -89,7 +93,7 @@ class SyncContactToGoogle
                 throw $e;
             }
 
-            return $this->push(new PeopleClient($renewed, $this->accountEmail()), $contact, $person, $auto);
+            return $this->push(new PeopleClient($renewed, $this->accountEmail(), $deadline), $contact, $person, $auto);
         }
     }
 
