@@ -581,4 +581,38 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame([['value' => '+551130001111', 'type' => 'home'], ['value' => self::PHONE]], $body['phoneNumbers']);
         $this->assertSame('Maria Souza', $body['names'][0]['unstructuredName']);
     }
+
+    public function test_telefone_estrangeiro_e_fixo_de_dez_digitos_do_google_ficam_junto_com_o_do_app(): void
+    {
+        $this->connect();
+        $google = $this->personWithPhones([['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]]);
+        $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
+
+        $this->assertSame('updated', $this->sync($this->contact()));
+
+        $this->assertSame([['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
+    }
+
+    public function test_retry_de_conflito_leva_os_telefones_da_leitura_nova(): void
+    {
+        $this->connect();
+        $gets = [
+            Http::response($this->personWithPhones([['value' => '+551130001111']]), 200),
+            Http::response($this->personWithPhones([['value' => '+551140002222']]), 200),
+        ];
+        $patches = [
+            Http::response(['error' => ['code' => 400, 'status' => 'FAILED_PRECONDITION']], 400),
+            Http::response($this->person('people/c1', 'E3'), 200),
+        ];
+        Http::fake(function (Request $request) use (&$gets, &$patches) {
+            return str_contains($request->url(), ':updateContact') ? array_shift($patches) : array_shift($gets);
+        });
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $patch = $this->sent(':updateContact', 'PATCH');
+        $this->assertCount(2, $patch);
+        $this->assertSame([['value' => '+551140002222'], ['value' => self::PHONE]], $patch[1]->data()['phoneNumbers']);
+    }
 }
