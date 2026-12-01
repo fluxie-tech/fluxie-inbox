@@ -230,10 +230,19 @@ Regra: anima só quando chegou mensagem. `Inbox`: o `message.created` sai do mé
 `Transcript`: propriedade `#[Locked] public ?int $newestId`; no `render()`, anima só se a mensagem mais nova tem id maior que o
 guardado (e o guardado não é nulo); senão `skipTransition()`; depois guarda o novo. Nomes: `wire:transition="card-{{ $item->id }}"`
 no card aberto e `wire:transition="message-{{ $message->id }}"` só nas 20 últimas linhas da conversa. CSS: grupo dos cards com
-200 ms e `var(--ease-out)`; bolha nova (`::view-transition-new(...)` sem par antigo) sobe 8 px com opacidade de 0 a 1 em 200 ms;
-`::view-transition { pointer-events: none; }` para os cliques não se perderem durante a animação.
+200 ms e `var(--ease-out)`; bolha nova (`::view-transition-new(...)` sem par antigo) sobe 8 px com opacidade de 0 a 1 em 200 ms.
 
-- [ ] **Step 0: Ir/não ir** (antes de qualquer teste): num servidor local (porta 8123, banco `dimetal_local`), aplicar só os
+Correções aprovadas no ir/não ir (30/11, decisão do dono "View Transitions corrigidas"; a 1ª rodada sem elas reprovou):
+`:root { view-transition-name: none; }` e `::view-transition { pointer-events: none; }` (a página fora da fila e da conversa
+continua clicável); o contêiner rolável da fila (`inbox.blade.php`, o `div` `relative min-h-0 flex-1 overflow-y-auto`) com
+`view-transition-name: queue-list; view-transition-group: contain;` e o da conversa (o `div` `flex-col-reverse overflow-y-auto`) com
+`view-transition-name: talk-list; view-transition-group: contain;`; `::view-transition-group-children(queue-list)` e
+`(talk-list)` com `overflow: clip` (grupos aninhados: os cards e as bolhas ficam cortados pelo próprio contêiner). Navegador sem
+`view-transition-group` (`@supports not (view-transition-group: contain)`): `animation: none` em `::view-transition-group(*)`,
+`-old(*)` e `-new(*)`, para não voltar o vazamento. A fila não recebe clique durante os 200 ms em que anima (aceito pelo dono).
+Os nomes dos contêineres vão em classes do `app.css` (não em `style` inline, por causa da CSP).
+
+- [x] **Step 0: Ir/não ir** (feito pela controladora; reprovado na 1ª rodada, aprovado na 2ª com as correções acima): num servidor local (porta 8123, banco `dimetal_local`), aplicar só os
   atributos e o CSS acima, com a duração esticada para 2 s, e pedir ao `conferente-visual` (sonnet, medium) em 1920×1080: fila
   e conversa roladas até a metade, chega mensagem num card parcialmente coberto pelo cabeçalho da fila e numa conversa aberta.
   Passa se nenhum card ou bolha desenha por cima do cabeçalho da fila, do cabeçalho da conversa ou do composer, e se um clique na
@@ -241,7 +250,9 @@ no card aberto e `wire:transition="message-{{ $message->id }}"` só nas 20 últi
   tarefa. Desfazer o experimento com `git checkout` antes do Step 1.
 - [ ] **Step 1: Testes que falham:** a requisição do `messageArrived` não tem o efeito `transition.skip`; `select()`, troca de aba e
   busca têm `skip`; o card aberto tem `wire:transition="card-{id}"`; a `Transcript` com 25 mensagens põe `wire:transition` só nas
-  20 últimas; a `Transcript` sem mensagem nova tem `skip` e com mensagem nova não; nomes únicos na página.
+  20 últimas; a `Transcript` sem mensagem nova tem `skip` e com mensagem nova não; nomes únicos na página; os dois contêineres
+  roláveis têm as classes de nome e o `app.css` tem as regras de `view-transition-group: contain`, `overflow: clip`, raiz sem nome
+  e o `@supports not`.
 - [ ] **Step 2: Rodar e ver falhar.**
 - [ ] **Step 3: Implementar** PHP, Blade, CSS e `DESIGN.md`.
 - [ ] **Step 4: Rodar e ver passar**, mais os afetados e `npm run build`.
