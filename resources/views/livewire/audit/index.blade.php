@@ -39,7 +39,7 @@
                         <flux:table.row wire:key="event-{{ $event->id }}">
                             <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm whitespace-nowrap text-ink-2">{{ $event->created_at->timezone(config()->string('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink" title="{{ $event->actor?->name ?? 'Sistema' }}">{{ $event->actor?->name ?? 'Sistema' }}</span></flux:table.cell>
-                            <flux:table.cell class="px-4! py-[11px] border-line!"><x-status-badge tone="neutral">{{ \App\Livewire\Audit\Index::typeLabel($event->type) }}</x-status-badge></flux:table.cell>
+                            <flux:table.cell class="px-4! py-[11px] whitespace-normal border-line!"><x-status-badge tone="neutral" wrap>{{ \App\Livewire\Audit\Index::typeLabel($event->type) }}</x-status-badge></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] border-line!">
                                 @if ($event->ticket?->protocol)
                                     {{-- O Histórico só abre ticket encerrado; o aberto está na Fila. --}}
