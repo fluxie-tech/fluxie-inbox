@@ -95,6 +95,25 @@ class ViewConventionsTest extends TestCase
         $this->assertMatchesRegularExpression('/id="alert-volume"[^\n]*class="[^"]*(?<![\w-])h-6(?![\w-])/', $views['pages/settings/⚡alerts.blade.php'], 'controle de volume');
     }
 
+    public function test_nenhuma_view_usa_texto_de_13px(): void
+    {
+        foreach ($this->views() as $path => $html) {
+            $this->assertStringNotContainsString('text-[13px]', $html, "{$path}: use text-sm (título) ou text-xs (secundário), não 13 px");
+        }
+    }
+
+    public function test_protocolo_do_cabecalho_e_checkboxes_do_editor_tem_alvo_de_24px(): void
+    {
+        $views = $this->views();
+
+        $this->assertMatchesRegularExpression('/<span tabindex="0" class="[^"]*(?<![\w-])min-h-6(?![\w-])/', $views['components/conversation-header-line.blade.php'], 'protocolo do cabeçalho');
+
+        $editor = $views['livewire/automation/editor.blade.php'];
+        $caixas = preg_match_all('/<input type="checkbox"/', $editor);
+        $this->assertGreaterThan(0, $caixas);
+        $this->assertSame($caixas, preg_match_all('/<(?:label|span)[^>]*class="[^"]*(?<![\w-])min-h-6(?![\w-])[^"]*"[^>]*>\s*<input type="checkbox"/', $editor), 'checkbox do editor dentro de rótulo/contêiner de 24 px');
+    }
+
     /** Só `flux:button`: o `x-ui.button` próprio foi migrado e removido (regra em docs/ui-botoes.md). */
     public function test_nenhuma_view_usa_wire_confirm(): void
     {

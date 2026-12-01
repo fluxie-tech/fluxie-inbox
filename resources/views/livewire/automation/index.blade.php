@@ -49,7 +49,7 @@
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <div class="min-w-0 grow basis-72 space-y-1">
                             <p class="flex flex-wrap items-center gap-2">
-                                <span class="break-words text-[13px] font-semibold text-ink">{{ $workflow->name }}</span>
+                                <span class="break-words text-sm font-semibold text-ink">{{ $workflow->name }}</span>
                                 @if ($workflow->versions_count > 0)<x-status-badge tone="ok">Publicado · versão {{ $workflow->versions->first()?->number }}</x-status-badge>@else<x-status-badge tone="neutral">Nunca publicado</x-status-badge>@endif
                             </p>
                             <p class="text-xs text-ink-3">

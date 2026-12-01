@@ -34,7 +34,7 @@
                             <flux:icon :name="$item['icon']" variant="micro" class="size-3.5" />
                         </span>
                         <span class="min-w-0 flex-1">
-                            <span class="block text-[13px] font-semibold">{{ $item['title'] }}</span>
+                            <span class="block text-sm font-semibold">{{ $item['title'] }}</span>
                             @if ($item['detail'] !== '')
                                 <span class="block truncate text-xs text-ink-3">{{ $item['detail'] }}</span>
                             @endif
