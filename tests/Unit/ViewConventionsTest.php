@@ -203,7 +203,7 @@ class ViewConventionsTest extends TestCase
         $classes = [
             'message-time' => $this->classeDoClass($views['livewire/inbox/message-time.blade.php'], 'data-testid="message-time"'),
             'card-time' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-time"'),
-            'card-unread' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-unread"'),
+            'card-unread' => $this->classeDe($views['components/unread-badge.blade.php'], 'data-testid="card-unread"'),
             'aba aguardando' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-aguardando"'),
             'aba meus' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-meus"'),
             'x-stat' => $this->classeDe($views['components/stat.blade.php'], 'data-stat-value'),

@@ -39,7 +39,7 @@
             <div class="me-4 flex items-center gap-2" data-alert="sla-breached" data-dismiss="sla" data-signature="{{ $breached }}">
                 <span class="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true"></span>
                 <strong class="font-medium">SLA estourado: {{ $breached }}</strong>
-                <a href="{{ route('inbox') }}" wire:navigate class="inline-flex h-6 items-center rounded-md px-1 font-medium underline underline-offset-2">Abrir</a>
+                <a href="{{ route('inbox') }}" wire:navigate class="inline-flex min-h-6 items-center rounded-md px-1 font-medium underline underline-offset-2">Abrir</a>
             </div>
         @endif
 
