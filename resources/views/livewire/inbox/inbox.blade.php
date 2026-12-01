@@ -239,7 +239,7 @@
                     <div class="w-48">
                         <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor">
                             @if ($currentOutside)
-                                <flux:select.option :value="$ticket->sector_id ?? ''">{{ $ticket->sector?->name ?? 'Sem setor' }} (atual)</flux:select.option>
+                                <flux:select.option :value="$ticket->sector_id ?? ''">{{ $ticket->sector?->name ?? 'Fila geral' }} (atual)</flux:select.option>
                             @else
                                 <flux:select.option value="">Escolha o setor</flux:select.option>
                             @endif
@@ -249,7 +249,7 @@
                         </flux:select>
                     </div>
                     @if ($canTransferToPerson)
-                        <div class="w-64">
+                        <div class="w-80">
                             <flux:select size="sm" wire:model="transferUserId" label="Pessoa (opcional)">
                                 <flux:select.option value="">Ninguém: vai para a fila do setor</flux:select.option>
                                 @if ($people['members']->isNotEmpty())
@@ -269,7 +269,7 @@
                             </flux:select>
                         </div>
                     @endif
-                    <div class="min-w-48 flex-1">
+                    <div class="min-w-72 flex-1">
                         <flux:input size="sm" wire:model="transferNote" name="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
                     </div>
                     <flux:button type="submit" variant="primary" size="sm">Transferir</flux:button>

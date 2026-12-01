@@ -382,7 +382,7 @@ class InboxRoutingTest extends TestCase
         Livewire::actingAs($supervisor)->test(Inbox::class)
             ->call('select', $ticket->id)
             ->call('openPanel', 'transfer')
-            ->assertSee('Sem setor (atual)')
+            ->assertSee('Fila geral (atual)')
             ->set('transferUserId', $person->id)
             ->call('transfer')
             ->assertHasNoErrors()
