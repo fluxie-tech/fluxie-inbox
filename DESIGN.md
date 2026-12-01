@@ -385,7 +385,7 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   pontos (10 px) e rótulos ficam em HTML posicionado em %, texto 12 px; o último dia sempre tem rótulo. Dia abaixo da meta: ponto `danger`, e abaixo do gráfico a linha
   "Abaixo da meta: 27/10 (50%), ..." (ou "Todos os dias na meta ou acima."); dia sem resposta medida: sem ponto; sem nenhum dia medido, estado vazio. Desenho `aria-hidden`, tabela `sr-only` com "abaixo da meta". Em Hoje, o estado vazio manda escolher 7 ou 30 dias.
 - **1ª resposta por atendente** (`x-agent-chart`, Relatórios "Desempenho por atendente", abaixo da tabela): uma trilha por atendente de 0 até o maior entre SLA x 1,5 e a maior mediana, em passos de 5 min;
-  marca vertical `ok` (2 px) no SLA com o rótulo "SLA N min" no eixo, ponto `ink` de 10 px na mediana e linha de 2 px entre o ponto e a marca. Acima do SLA: ponto, linha e valor
+  marca vertical `ok` (2 px) no SLA com o rótulo "SLA N min" no eixo, ponto `ink` de 10 px (centro preso dentro da trilha) na mediana, com o valor no formato da tabela ("4 min 12 s"; a comparação com o SLA é em segundos); o rótulo "SLA" encosta na ponta e esconde o número dela quando a marca fica a menos de 15 % (ou mais de 85 %) da trilha e linha de 2 px entre o ponto e a marca. Acima do SLA: ponto, linha e valor
   em `danger` com "acima do SLA" em texto (12 px) sob o valor; sem mediana: "—" e nenhum ponto. Desenho `aria-hidden`, tabela `sr-only` com "acima do SLA" ou "dentro do SLA". O "Volume por setor" (`x-bar-chart`) fica contido em `max-w-[560px]`.
 - **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação
   opcional.

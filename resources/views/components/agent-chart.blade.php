@@ -8,7 +8,10 @@
     $scale = max(1, (int) ceil(max($slaSeconds * 1.5, (int) collect($rows)->max('seconds')) / $step) * $step);
     $pos = fn (int $seconds): float => round(min(100, $seconds / $scale * 100), 2);
     $sla = $pos($slaSeconds);
-    $minutes = fn (int $seconds): string => number_format($seconds / 60, 1, ',', '.').' min';
+    // Mesmo formato da tabela de desempenho; a comparação com o SLA é em segundos, sem arredondar.
+    $minutes = fn (int $seconds): string => \App\Livewire\Reports\Index::duration($seconds);
+    // Centro do ponto e da marca dentro da trilha (ponto de 10 px, marca de 2 px), mesmo em 0 % e 100 %.
+    $inside = fn (float $percent): string => 'clamp(6px, '.$percent.'%, calc(100% - 6px))';
 @endphp
 
 <div data-testid="agent-chart" {{ $attributes }}>
@@ -19,11 +22,11 @@
                 <span class="truncate text-ink-2" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
                 <div class="relative h-6">
                     <span class="absolute inset-x-0 top-1/2 h-px bg-line"></span>
-                    <span data-testid="agent-sla-mark" class="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-ok" style="left: {{ $sla }}%"></span>
+                    <span data-testid="agent-sla-mark" class="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-ok" style="left: {{ $inside($sla) }}"></span>
                     @if ($row['seconds'] !== null)
                         @php($dot = $pos($row['seconds']))
                         <span class="absolute top-1/2 h-0.5 -translate-y-1/2 {{ $above ? 'bg-danger' : 'bg-ink-3' }}" style="left: {{ min($dot, $sla) }}%; width: {{ abs($dot - $sla) }}%"></span>
-                        <span data-testid="agent-dot" class="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full {{ $above ? 'bg-danger' : 'bg-ink' }}" style="left: {{ $dot }}%"></span>
+                        <span data-testid="agent-dot" class="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full {{ $above ? 'bg-danger' : 'bg-ink' }}" style="left: {{ $inside($dot) }}"></span>
                     @endif
                 </div>
                 <span class="flex flex-col items-end leading-tight">
@@ -37,9 +40,10 @@
         <div class="grid grid-cols-[8rem_1fr_6.5rem] gap-3 text-xs text-ink-3 tabular-nums">
             <span></span>
             <div class="relative h-4">
-                <span class="absolute left-0">0</span>
-                <span class="absolute -translate-x-1/2 text-ok" style="left: {{ $sla }}%">SLA {{ intdiv($slaSeconds, 60) }} min</span>
-                <span class="absolute right-0">{{ intdiv($scale, 60) }} min</span>
+                {{-- Perto de uma ponta, o rótulo do SLA encosta nela e o número daquela ponta some, para não se sobreporem. --}}
+                @if ($sla >= 15)<span data-testid="axis-zero" class="absolute left-0">0</span>@endif
+                <span data-testid="axis-sla" class="absolute whitespace-nowrap text-ok {{ $sla < 15 ? 'left-0' : ($sla > 85 ? 'right-0' : '-translate-x-1/2') }}" @if ($sla >= 15 && $sla <= 85) style="left: {{ $sla }}%" @endif>SLA {{ intdiv($slaSeconds, 60) }} min</span>
+                @if ($sla <= 85)<span data-testid="axis-max" class="absolute right-0">{{ intdiv($scale, 60) }} min</span>@endif
             </div>
             <span></span>
         </div>

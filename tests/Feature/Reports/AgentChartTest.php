@@ -34,7 +34,7 @@ class AgentChartTest extends TestCase
         $this->assertSame(3, preg_match_all('#data-testid="agent-sla-mark"#', $html));
         $this->assertSame(1, preg_match_all('#data-testid="agent-dot"[^>]*bg-danger#', $html));
         $this->assertSame(2, preg_match_all('#data-testid="agent-dot"[^>]*bg-ink#', $html));
-        $this->assertStringContainsString('4,2 min', $html);
+        $this->assertStringContainsString('4 min 12 s', $html);
         $this->assertSame(1, preg_match_all('#<td>acima do SLA</td>#', $html));
         $this->assertSame(2, preg_match_all('#<td>dentro do SLA</td>#', $html));
         $this->assertStringContainsString('acima do SLA</span>', $html);
@@ -45,11 +45,11 @@ class AgentChartTest extends TestCase
         // SLA 10 min: 15 min. Mediana de 22 min sobe para 25 min; o SLA (10 de 25) fica a 40 % e o ponto a 88 %.
         $html = $this->chart([['name' => 'Caio', 'seconds' => 1320]]);
 
-        $this->assertMatchesRegularExpression('#data-testid="agent-sla-mark"[^>]*left: 40%#', $html);
-        $this->assertMatchesRegularExpression('#data-testid="agent-dot"[^>]*left: 88%#', $html);
+        $this->assertMatchesRegularExpression('#data-testid="agent-sla-mark"[^>]*left: clamp\(6px, 40%#', $html);
+        $this->assertMatchesRegularExpression('#data-testid="agent-dot"[^>]*left: clamp\(6px, 88%#', $html);
         $this->assertMatchesRegularExpression('#>25 min</span>#', $html);
 
-        $this->assertMatchesRegularExpression('#data-testid="agent-sla-mark"[^>]*left: 66\.67%#', $this->chart([['name' => 'Ana', 'seconds' => 60]]));
+        $this->assertMatchesRegularExpression('#data-testid="agent-sla-mark"[^>]*left: clamp\(6px, 66\.67%#', $this->chart([['name' => 'Ana', 'seconds' => 60]]));
     }
 
     public function test_sem_mediana_mostra_traco_sem_ponto(): void
@@ -72,8 +72,48 @@ class AgentChartTest extends TestCase
 
         $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->html();
 
-        $this->assertMatchesRegularExpression('#<div class="[^"]*max-w-\[560px\][^"]*">\s*<ul#', $html);
+        preg_match('#<div[^>]*data-testid="sector-volume"[^>]*>#', $html, $volume);
+        $this->assertNotEmpty($volume);
+        $this->assertStringContainsString('max-w-[560px]', $volume[0]);
         $this->assertSame(1, preg_match_all('#data-testid="agent-chart"#', $html));
         $this->assertSame(1, preg_match_all('#data-testid="agent-dot"#', $html));
+    }
+
+    public function test_o_valor_usa_o_formato_da_tabela_e_um_segundo_acima_do_sla_aparece_como_acima(): void
+    {
+        $html = $this->chart([['name' => 'Ana', 'seconds' => 601]]);
+
+        $this->assertMatchesRegularExpression('#data-testid="agent-value"[^>]*>10 min 1 s</span>#', $html);
+        $this->assertStringContainsString('acima do SLA</span>', $html);
+        $this->assertStringNotContainsString('10,0', $html);
+    }
+
+    public function test_rotulo_do_sla_perto_da_borda_esconde_o_extremo_que_colide(): void
+    {
+        // SLA de 1 min com mediana de 50 min: a marca fica a 2 %, sobre o "0".
+        $html = $this->chart([['name' => 'Ana', 'seconds' => 3000]], 60);
+        $this->assertMatchesRegularExpression('#data-testid="axis-sla"[^>]*class="[^"]*left-0#', $html);
+        $this->assertStringNotContainsString('data-testid="axis-zero"', $html);
+
+        $html = $this->chart([['name' => 'Ana', 'seconds' => 252]]);
+        $this->assertStringContainsString('data-testid="axis-zero"', $html);
+        $this->assertStringContainsString('data-testid="axis-max"', $html);
+    }
+
+    public function test_ponto_e_marca_ficam_dentro_da_trilha_nos_extremos(): void
+    {
+        $html = $this->chart([['name' => 'Ana', 'seconds' => 0]]);
+
+        $this->assertMatchesRegularExpression('#data-testid="agent-dot"[^>]*left: clamp\(6px, 0%, calc\(100% - 6px\)\)#', $html);
+    }
+
+    public function test_nome_longo_trunca_com_o_nome_completo_no_title_e_na_tabela(): void
+    {
+        $name = str_repeat('Maria ', 10);
+        $name = trim($name).'Z';
+        $html = $this->chart([['name' => $name, 'seconds' => 252]]);
+
+        $this->assertMatchesRegularExpression('#<span class="truncate[^"]*" title="'.preg_quote($name, '#').'">#', $html);
+        $this->assertStringContainsString('<th scope="row">'.$name.'</th>', $html);
     }
 }

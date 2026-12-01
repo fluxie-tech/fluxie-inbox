@@ -103,7 +103,7 @@
                 @if ($data['by_sector'] === [])
                     <x-empty-state icon="chart-bar" title="Nenhum ticket no período." />
                 @else
-                    <x-bar-chart class="max-w-[560px]" caption="Volume por setor" :rows="collect($data['by_sector'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
+                    <x-bar-chart data-testid="sector-volume" class="max-w-[560px]" caption="Volume por setor" :rows="collect($data['by_sector'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
                 @endif
             </div>
         </div>
