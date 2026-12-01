@@ -8,10 +8,14 @@ use App\Actions\Contacts\SyncPendingContacts;
 use App\Enums\GoogleConnectionStatus;
 use App\Enums\UserRole;
 use App\Jobs\SyncContactToGoogleJob;
+use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Models\User;
+use App\Models\WahaEvent;
+use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\ResolveContact;
+use App\Settings\GoogleSettings;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,6 +25,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class GoogleSyncTriggersTest extends TestCase
@@ -77,6 +82,83 @@ class GoogleSyncTriggersTest extends TestCase
         (new ResolveContact)('5516997524950@c.us', null, 'Push Name');
 
         Queue::assertNothingPushed();
+    }
+
+    /** @param array<string, mixed> $extra */
+    private function ingest(string $from, ?string $push = 'Push Name', string $mode = 'live', array $extra = []): void
+    {
+        $channel = Channel::query()->first() ?? Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $data = ['id' => 'false_'.uniqid(), 'from' => $from, 'fromMe' => false, 'body' => 'oi', 'timestamp' => now()->timestamp, 'notifyName' => $push] + $extra;
+        $event = WahaEvent::create([
+            'waha_event_id' => 'evt_'.uniqid(), 'channel_id' => $channel->id, 'event' => 'message', 'session' => 'main', 'received_at' => now(),
+            'payload' => ['event' => 'message', 'session' => 'main', 'mode' => $mode, 'payload' => $data],
+        ]);
+
+        app(IngestMessage::class)($event);
+    }
+
+    public function test_cliente_novo_ao_vivo_com_nome_e_celular_fica_marcado_e_enfileira(): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('5516997524950@c.us');
+
+        $contact = Contact::query()->where('wa_id', '5516997524950@c.us')->firstOrFail();
+        $this->assertNotNull($contact->google_auto_at);
+        $this->assertQueuedFor($contact);
+    }
+
+    public function test_chave_ligada_com_conta_a_reautenticar_marca_sem_enfileirar(): void
+    {
+        Queue::fake();
+        $this->connect(GoogleConnectionStatus::NEEDS_REAUTH);
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('5516997524950@c.us');
+
+        $this->assertNotNull(Contact::query()->firstOrFail()->google_auto_at);
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
+    }
+
+    /** @return array<string, array{string, ?string, string, bool}> */
+    public static function semMarca(): array
+    {
+        return [
+            'sem nome' => ['5516997524950@c.us', null, 'live', true],
+            'nome em branco' => ['5516997524950@c.us', '   ', 'live', true],
+            'lid sem telefone' => ['98765@lid', 'Ana', 'live', true],
+            'recuperada' => ['5516997524950@c.us', 'Ana', 'recovered', true],
+            'importada' => ['5516997524950@c.us', 'Ana', 'imported', true],
+            'chave desligada' => ['5516997524950@c.us', 'Ana', 'live', false],
+        ];
+    }
+
+    #[DataProvider('semMarca')]
+    public function test_casos_que_nao_marcam_nem_enfileiram(string $from, ?string $push, string $mode, bool $toggle): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate($toggle);
+
+        $this->ingest($from, $push, $mode);
+
+        $this->assertNull(Contact::query()->firstOrFail()->google_auto_at);
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
+    }
+
+    public function test_contato_que_ja_existia_nao_e_marcado(): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+        $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+
+        $this->ingest('5516997524950@c.us');
+
+        $this->assertNull($contact->fresh()?->google_auto_at);
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
     }
 
     public function test_job_e_unico_por_contato_e_nao_prende_a_proxima_edicao(): void
