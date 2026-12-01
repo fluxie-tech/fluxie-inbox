@@ -7,6 +7,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\WahaEvent;
+use App\Services\Google\ContactToPerson;
 use App\Settings\GoogleSettings;
 use Carbon\CarbonInterface;
 
@@ -69,7 +70,7 @@ class IngestMessage
     private function markForGoogle(Contact $contact, IngestMode $mode): void
     {
         $newLiveClient = $mode === IngestMode::LIVE && $contact->wasRecentlyCreated;
-        $hasPhoneAndName = str_ends_with((string) $contact->wa_id, '@c.us') && (string) $contact->name !== '';
+        $hasPhoneAndName = str_ends_with((string) $contact->wa_id, '@c.us') && isset(app(ContactToPerson::class)->map($contact)['names']); // o mesmo nome limpo que vai ao Google
 
         if (! $newLiveClient || ! $hasPhoneAndName || ! GoogleSettings::autoCreate()) {
             return;

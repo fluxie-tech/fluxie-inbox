@@ -141,6 +141,7 @@ class GoogleSyncTriggersTest extends TestCase
         return [
             'sem nome' => ['5516997524950@c.us', null, 'live', true],
             'nome em branco' => ['5516997524950@c.us', '   ', 'live', true],
+            'nome só de marcas bidi' => ['5516997524950@c.us', "\u{200E}\u{200F}", 'live', true],
             'lid sem telefone' => ['98765@lid', 'Ana', 'live', true],
             'recuperada' => ['5516997524950@c.us', 'Ana', 'recovered', true],
             'importada' => ['5516997524950@c.us', 'Ana', 'imported', true],
