@@ -174,6 +174,24 @@ class HistoryPageTest extends TestCase
         $this->page()->call('select', $ticket->id)->assertSee('Oi')->assertDontSeeHtml('transcriptVisibility');
     }
 
+    public function test_a_transcricao_do_historico_nao_leva_nome_de_transicao_nas_bolhas(): void
+    {
+        // O Histórico não pula a View Transition ao trocar de ticket: com nome nas bolhas elas passariam por cima do cabeçalho.
+        $ticket = $this->closed('Maria');
+        Message::factory()->for($ticket)->create(['body' => 'Oi']);
+
+        $this->page()->call('select', $ticket->id)->assertSee('Oi')->assertDontSeeHtml('wire:transition="message-');
+    }
+
+    public function test_o_historico_pula_a_transicao_ao_abrir_outro_ticket(): void
+    {
+        $ticket = $this->closed('Maria');
+
+        $t = $this->page()->call('select', $ticket->id);
+
+        $this->assertTrue(($t->effects['transition']['skip'] ?? false) === true);
+    }
+
     public function test_painel_de_detalhes_tem_conversar_e_a_janela_sem_o_editar_contato(): void
     {
         $ticket = $this->closed('Maria');

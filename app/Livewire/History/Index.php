@@ -116,6 +116,9 @@ class Index extends Component
 
     public function render(HistoryTicketView $ticketView): View
     {
+        // Trocar de ticket, filtrar ou paginar troca a lista inteira: sem animação (as bolhas passariam por cima do cabeçalho).
+        $this->skipTransition();
+
         $user = auth()->user();
         assert($user instanceof User);
 
