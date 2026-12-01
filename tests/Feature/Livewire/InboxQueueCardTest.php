@@ -557,7 +557,8 @@ class InboxQueueCardTest extends TestCase
         $this->assertStringContainsString('99+', $this->part($html, 'card-unread'));
         $this->assertContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
         $this->assertContains('py-2', $this->classes($this->node($html, $card)));
-        $this->assertStringContainsString('clientPresence.label('.$ticket->id.')', $html);
+        $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="card-typing"]')->length, 'digitando no lugar da hora, na linha do nome');
+        $this->assertStringContainsString('clientPresence.label('.$ticket->id.')', $this->node($html, $card.'//*[@data-testid="card-typing"]')->getAttribute('x-text'));
     }
 
     public function test_compacto_vale_tambem_para_o_card_de_encerrados(): void
@@ -589,7 +590,10 @@ class InboxQueueCardTest extends TestCase
         $this->ticket();
         $component = Livewire::actingAs($user)->test(Inbox::class)->assertSeeHtml('data-testid="card-preview"');
 
-        $user->forceFill(['queue_density' => QueueDensity::COMPACTO])->save();
+        // Outra instância grava e a sessão passa a ver o usuário recarregado, como a próxima requisição real.
+        $fresh = User::findOrFail($user->id);
+        $fresh->forceFill(['queue_density' => QueueDensity::COMPACTO])->save();
+        $this->actingAs($fresh);
         $component->dispatch('queue-density-changed', density: 'compacto')->assertDontSeeHtml('data-testid="card-preview"');
     }
 }

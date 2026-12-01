@@ -10,6 +10,7 @@
 ])
 
 @php
+    // `compact` (28 px na fila): o flux:avatar aplica o tamanho com `:where()` (especificidade zero), então a classe `size-7` vence; vale só para o avatar do Flux.
     $round = $shape === 'round';
     // O mesmo raio que o `flux:avatar` aplica ao monograma, para a foto cobrir exatamente a moldura dele.
     $radius = $round ? 'rounded-full' : match ($size) {
