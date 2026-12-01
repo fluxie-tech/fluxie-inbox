@@ -490,7 +490,7 @@ class InboxQueueCardTest extends TestCase
     {
         $this->ticket();
 
-        $this->assertMatchesRegularExpression('/<h2 class="[^"]*font-bold[^"]*tracking-wider[^"]*uppercase[^"]*text-warn[^"]*">\s*Aguardando · 1/', $this->html());
+        $this->assertMatchesRegularExpression('/<h2 class="[^"]*font-bold[^"]*tracking-wider[^"]*text-ink-2[^"]*uppercase[^"]*">\s*Aguardando · 1/', $this->html());
     }
 
     /** O histórico recente (Mais > Encerrados) também mostra o selo, aqui o de Encerrado. */
@@ -520,15 +520,18 @@ class InboxQueueCardTest extends TestCase
         }
     }
 
-    public function test_sla_estourado_vira_ponto_com_texto_para_leitor_de_tela(): void
+    /** Um sinal só: o tempo de espera em vermelho (sem ponto no avatar), com o texto para o leitor de tela ao lado. */
+    public function test_sla_estourado_fica_no_tempo_em_vermelho_com_texto_para_leitor_de_tela(): void
     {
-        $this->ticket(['waiting_since' => now()->subHour(), 'sla_warn_at' => now()->subMinutes(30), 'sla_due_at' => now()->subMinute()]);
+        $ticket = $this->ticket(['waiting_since' => now()->subHour(), 'sla_warn_at' => now()->subMinutes(30), 'sla_due_at' => now()->subMinute()]);
 
         $html = $this->html();
-        $dot = $this->part($html, 'card-sla');
+        $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
 
-        $this->assertStringContainsString('SLA estourado', $dot);
-        $this->assertStringContainsString('bg-danger', $html);
+        $this->assertSame('SLA estourado', trim($this->node($html, $card.'//*[@data-testid="card-sla"]')->textContent));
+        $this->assertContains('sr-only', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
+        $this->assertContains('text-danger', $this->classes($this->node($html, $card.'//*[@data-testid="card-time"]')));
+        $this->assertSame(0, $this->xpath($html)->query($card.'//*[contains(concat(" ", @class, " "), " bg-danger ")]')->length, 'sem ponto vermelho no avatar');
         $this->assertStringNotContainsString('Responder até', $html);
     }
 
@@ -573,7 +576,6 @@ class InboxQueueCardTest extends TestCase
         $this->assertContains('size-4', $badge);
         $this->assertContains('ring-2', $badge);
         $this->assertContains('-bottom-1', $badge);
-        $this->assertContains('size-2.5', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
     }
 
     public function test_confortavel_mantem_monograma_selo_e_ponto_de_sla_de_antes(): void
@@ -584,7 +586,6 @@ class InboxQueueCardTest extends TestCase
 
         $this->assertContains('[:where(&)]:text-base', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
         $this->assertContains('size-4', $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]')));
-        $this->assertContains('size-2.5', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
     }
 
     public function test_compacto_vale_tambem_para_o_card_de_encerrados(): void

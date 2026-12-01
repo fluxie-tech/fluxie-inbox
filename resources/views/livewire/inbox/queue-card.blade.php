@@ -17,7 +17,7 @@
         $unread = (int) $item->getAttribute('unread');
         $showSectorChip = $showSector && $item->sector;
         $showAssignee = $item->assignee && $tab !== 'meus';
-        // O tempo de espera carrega o SLA em texto: vermelho só para estourado, âmbar para perto (regras de cor do DESIGN.md).
+        // O tempo de espera é o único sinal de SLA no card (sem ponto no avatar): vermelho só para estourado, âmbar para perto (DESIGN.md).
         $timeTone = match ($sla) { 'estourou' => 'font-semibold text-danger', 'perto' => 'font-medium text-warn', default => $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' };
     @endphp
     <span class="relative shrink-0 self-center">
@@ -26,9 +26,6 @@
             <svg viewBox="0 0 24 24" class="size-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
             <span class="sr-only">{{ $item->channel->kind->label() }}</span>
         </span>
-        @if ($sla)
-            <span data-testid="card-sla" title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" class="absolute -end-0.5 -top-0.5 block size-2.5 rounded-full ring-2 ring-surface {{ $sla === 'estourou' ? 'bg-danger' : 'bg-warn' }}"><span class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span></span>
-        @endif
     </span>
 
     <span class="min-w-0 flex-1">
@@ -40,7 +37,8 @@
                 @if ($item->auto_close_paused_at)
                     <x-keep-open-lock class="self-center" />
                 @endif
-                <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                @if ($sla)<span data-testid="card-sla" class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span>@endif
+                <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($sla) title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" @endif x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                 @if ($unread > 0)
                     <x-unread-badge :count="$unread" />
                 @endif
@@ -48,7 +46,8 @@
                 @if ($item->auto_close_paused_at)
                     <x-keep-open-lock class="self-center" />
                 @endif
-                <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                @if ($sla)<span data-testid="card-sla" class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span>@endif
+                <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($sla) title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" @endif x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
             @endif
         </span>
         @if ($chips->isNotEmpty() || $showSectorChip)

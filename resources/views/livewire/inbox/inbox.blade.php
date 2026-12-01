@@ -104,12 +104,12 @@
             @php
                 // Quem espera gente vem primeiro; a triagem do bot fica no fim, recolhida (na visão "Pendentes" ela é a lista inteira).
                 $botInline = $tab === 'pendentes';
-                $sections = array_filter([['Aguardando', $waiting, 'text-warn'], ['Em atendimento', $active, 'text-accent-content'], $botInline ? ['Pendente', $pending, 'text-ink-3'] : null]);
+                $sections = array_filter([['Aguardando', $waiting], ['Em atendimento', $active], $botInline ? ['Pendente', $pending] : null]);
             @endphp
-            @foreach ($sections as [$heading, $group, $tone])
+            @foreach ($sections as [$heading, $group])
                 @if ($group->isNotEmpty())
-                    {{-- Fixo no topo ao rolar: a seção continua nomeada no meio de uma fila longa. --}}
-                    <h2 class="sticky top-0 z-10 bg-surface px-4 pt-2 pb-1 text-xs font-bold tracking-wider uppercase {{ $loop->first ? '' : 'mt-4' }} {{ $tone }}">
+                    {{-- Fixo no topo ao rolar: a seção continua nomeada no meio de uma fila longa. Neutro: cor fica para o estado (o âmbar é só "perto de estourar"). --}}
+                    <h2 class="sticky top-0 z-10 bg-surface px-4 pt-2 pb-1 text-xs font-bold tracking-wider text-ink-2 uppercase {{ $loop->first ? '' : 'mt-4' }}">
                         {{ $heading }} · {{ $group->count() }}
                     </h2>
 
