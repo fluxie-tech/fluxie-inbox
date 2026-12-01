@@ -43,7 +43,7 @@
         <div class="flex flex-col gap-1 border-t border-line pt-5" data-auth-help>
             <p class="text-xs font-semibold text-ink">Sem acesso?</p>
             <p class="text-xs leading-relaxed text-ink-3">
-                O acesso é criado pelo administrador. Precisa de um novo? Fale com Rafael Costa.
+                O acesso é criado pelo administrador. Precisa de um novo? Fale com {{ \App\Support\AccessContact::firstName() ?? 'o administrador do sistema' }}.
             </p>
         </div>
     </div>
