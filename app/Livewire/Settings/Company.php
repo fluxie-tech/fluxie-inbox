@@ -15,6 +15,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -99,6 +100,7 @@ class Company extends Component
     }
 
     /** @return Collection<int, User> */
+    #[Computed]
     public function admins(): Collection
     {
         return User::query()->where('active', true)->where('role', UserRole::ADMIN->value)->orderBy('name')->get(['id', 'name']);

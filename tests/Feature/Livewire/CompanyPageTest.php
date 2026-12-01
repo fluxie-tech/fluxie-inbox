@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportComputed\CannotCallComputedDirectlyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -57,6 +58,13 @@ class CompanyPageTest extends TestCase
 
         $this->assertSame(25, CompanySettings::slaMinutes());
         $this->assertSame('Outra Empresa', CompanySettings::name());
+    }
+
+    public function test_a_lista_de_admins_nao_e_uma_acao_chamavel_pelo_cliente(): void
+    {
+        $this->expectException(CannotCallComputedDirectlyException::class);
+
+        $this->page()->call('admins');
     }
 
     public function test_o_select_do_contato_lista_so_admins_ativos(): void
