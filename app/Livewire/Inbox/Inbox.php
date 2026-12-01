@@ -88,8 +88,9 @@ class Inbox extends Component
         app(OpenTicketForAgent::class)($ticket, $this->user());
 
         if ($this->ticketId !== $ticketId) {
-            // Abrir outro ticket (um encerrado, por exemplo) não pode fazer o atual sumir sem volta.
-            $this->previousTicketId = $this->ticketId ?? $this->previousTicketId;
+            // Abrir um encerrado (do histórico ou de "Atendimentos anteriores") não pode fazer o atual sumir sem volta. Trocar de card na
+            // fila é navegação comum: não deixa "Voltar ao ticket anterior" na tela.
+            $this->previousTicketId = $ticket->isClosed() ? ($this->ticketId ?? $this->previousTicketId) : null;
             // O campo é um só: o texto de um ticket não pode aparecer (nem ser enviado) em outro. O rascunho fica no navegador.
             $this->reset('draft', 'showQuickReplies');
         }

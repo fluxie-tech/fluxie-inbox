@@ -44,7 +44,7 @@
             x-bind:aria-expanded="open"
             x-bind:aria-activedescendant="activeId"
             @class([
-                'h-8 w-full rounded-lg border border-line bg-surface ps-3 pe-8 text-sm text-ink placeholder:text-ink-3',
+                'h-8 w-full rounded-md border border-line bg-surface ps-3 pe-8 text-sm text-ink placeholder:text-ink-3',
                 'placeholder:text-ink' => $selected !== null,
             ])
         />

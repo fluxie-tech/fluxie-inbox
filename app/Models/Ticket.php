@@ -102,6 +102,11 @@ class Ticket extends Model
         ];
     }
 
+    public function isClosed(): bool
+    {
+        return $this->status === TicketStatus::ENCERRADO;
+    }
+
     /** Em triagem automática: só neste estado o bot conduz a conversa. */
     public function inBotTriage(): bool
     {

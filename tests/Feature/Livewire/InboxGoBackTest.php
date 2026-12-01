@@ -28,10 +28,11 @@ class InboxGoBackTest extends TestCase
         ]);
     }
 
-    public function test_depois_de_abrir_outro_ticket_o_botao_volta_ao_anterior(): void
+    public function test_depois_de_abrir_um_encerrado_o_botao_volta_ao_anterior(): void
     {
         $first = $this->ticket('2026-000801');
         $second = $this->ticket('2026-000802');
+        $second->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
 
         $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
             ->call('select', $first->id)->assertDontSee('Voltar ao ticket anterior')
@@ -39,6 +40,17 @@ class InboxGoBackTest extends TestCase
 
         $screen->call('goBack')->assertSet('ticketId', $first->id)->assertSet('previousTicketId', null)
             ->assertDontSee('Voltar ao ticket anterior');
+    }
+
+    /** Trocar de card na fila é navegação comum: a faixa "Voltar ao ticket anterior" não aparece. */
+    public function test_trocar_entre_tickets_abertos_nao_mostra_voltar(): void
+    {
+        $first = $this->ticket('2026-000801');
+        $second = $this->ticket('2026-000802');
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
+            ->call('select', $first->id)->call('select', $second->id)
+            ->assertSet('previousTicketId', null)->assertDontSee('Voltar ao ticket anterior');
     }
 
     public function test_link_com_ticket_na_url_abre_o_ticket_que_o_usuario_pode_ver(): void
@@ -103,6 +115,7 @@ class InboxGoBackTest extends TestCase
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $first = $this->ticket('2026-000801');
         $second = $this->ticket('2026-000802');
+        $second->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'assigned_user_id' => $attendant->id]);
 
         $screen = Livewire::actingAs($attendant)->test(Inbox::class)->call('select', $first->id)->call('select', $second->id);
 
