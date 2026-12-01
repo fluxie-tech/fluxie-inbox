@@ -490,7 +490,7 @@ class InboxQueueCardTest extends TestCase
     {
         $this->ticket();
 
-        $this->assertMatchesRegularExpression('/<p class="[^"]*uppercase[^"]*tracking-wider[^"]*font-bold[^"]*text-warn[^"]*">\s*Aguardando · 1/', $this->html());
+        $this->assertMatchesRegularExpression('/<h2 class="[^"]*font-bold[^"]*tracking-wider[^"]*uppercase[^"]*text-warn[^"]*">\s*Aguardando · 1/', $this->html());
     }
 
     /** O histórico recente (Mais > Encerrados) também mostra o selo, aqui o de Encerrado. */

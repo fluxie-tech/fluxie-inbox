@@ -166,9 +166,10 @@ class ViewConventionsTest extends TestCase
             'livewire/contacts/index.blade.php' => 1, // linha da lista de contatos
             'livewire/history/index.blade.php' => 1, // linha da lista do Histórico
             'livewire/inbox/audio-player.blade.php' => 2, // controles do player
-            'livewire/inbox/inbox.blade.php' => 7, // cartões da fila (2), abas Responder/Nota (2), itens de resposta rápida (sugestão do / e lista do botão), Salvar nota (colorido do modo nota)
+            'livewire/inbox/inbox.blade.php' => 6, // cartão de Encerrados, abas Responder/Nota (2), itens de resposta rápida (sugestão do / e lista do botão), Salvar nota (colorido do modo nota)
             'livewire/inbox/media.blade.php' => 2, // abrir a foto e fechar a prévia (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
+            'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
             'livewire/inbox/transcript.blade.php' => 12, // citação clicável, menu da mensagem e seus itens, reações, item do menu Copiar da seleção
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
             'pages/settings/⚡two-factor-setup-modal.blade.php' => 1, // copiar dentro do campo
@@ -230,7 +231,7 @@ class ViewConventionsTest extends TestCase
         $views = $this->views();
         $classes = [
             'message-time' => $this->classeDoClass($views['livewire/inbox/message-time.blade.php'], 'data-testid="message-time"'),
-            'card-time' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-time"'),
+            'card-time' => $this->classeDe($views['livewire/inbox/queue-card.blade.php'], 'data-testid="card-time"'),
             'card-unread' => $this->classeDe($views['components/unread-badge.blade.php'], 'data-testid="card-unread"'),
             'aba aguardando' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-aguardando"'),
             'aba meus' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-meus"'),

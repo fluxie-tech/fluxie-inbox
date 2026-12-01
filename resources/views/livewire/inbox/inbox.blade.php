@@ -101,110 +101,31 @@
 
                 <p class="p-4 text-center text-xs"><a href="{{ route('historico') }}" wire:navigate class="text-accent-content underline">Busca completa</a></p>
             @else
-            @foreach ([['Pendente', $pending, 'text-ink-3'], ['Aguardando', $waiting, 'text-warn'], ['Em atendimento', $active, 'text-accent-content']] as [$heading, $group, $tone])
+            @php
+                // Quem espera gente vem primeiro; a triagem do bot fica no fim, recolhida (na visão "Pendentes" ela é a lista inteira).
+                $botInline = $tab === 'pendentes';
+                $sections = array_filter([['Aguardando', $waiting, 'text-warn'], ['Em atendimento', $active, 'text-accent-content'], $botInline ? ['Pendente', $pending, 'text-ink-3'] : null]);
+            @endphp
+            @foreach ($sections as [$heading, $group, $tone])
                 @if ($group->isNotEmpty())
-                    <p class="px-4 pt-4 pb-1 text-xs uppercase tracking-wider font-bold {{ $tone }}">
+                    {{-- Fixo no topo ao rolar: a seção continua nomeada no meio de uma fila longa. --}}
+                    <h2 class="sticky top-0 z-10 bg-surface px-4 pt-2 pb-1 text-xs font-bold tracking-wider uppercase {{ $loop->first ? '' : 'mt-4' }} {{ $tone }}">
                         {{ $heading }} · {{ $group->count() }}
-                    </p>
+                    </h2>
 
                     @foreach ($group as $item)
-                        <button
-                            type="button"
-                            wire:click="select({{ $item->id }})"
-                            wire:key="ticket-{{ $item->id }}"
-                            wire:transition="card-{{ $item->id }}"
-                            class="flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
-                        >
-                            @php
-                                $sla = $item->slaState();
-                                $chips = \App\Models\Tag::sortedByName($item->contact->tags)->concat(\App\Models\Tag::sortedByName($item->tags))->values();
-                                $maxChips = 6;
-                                $chipsShown = $chips->take($maxChips);
-                                $chipsRest = $chips->slice($maxChips);
-                                $hasMeta = $showChannel;
-                                $at = $item->waiting_since ?? $item->last_inbound_at ?? $item->opened_at;
-                                $unread = (int) $item->getAttribute('unread');
-                                $showSectorChip = $showSector && $item->sector;
-                                $showAssignee = $item->assignee && $tab !== 'meus';
-                            @endphp
-                            <span class="relative shrink-0 self-center">
-                                <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
-                                <span data-testid="card-channel-icon" class="absolute {{ $compact ? '-end-[3px] -bottom-[3px] size-3 ring-1' : '-end-1 -bottom-1 size-4 ring-2' }} grid place-items-center rounded-full bg-surface text-ink-2 ring-surface">
-                                    <svg viewBox="0 0 24 24" class="{{ $compact ? 'size-2' : 'size-3' }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
-                                    <span class="sr-only">{{ $item->channel->kind->label() }}</span>
-                                </span>
-                                @if ($sla)
-                                    <span data-testid="card-sla" title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" class="absolute -end-0.5 -top-0.5 block {{ $compact ? 'size-2' : 'size-2.5' }} rounded-full ring-2 ring-surface {{ $sla === 'estourou' ? 'bg-danger' : 'bg-warn' }}"><span class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span></span>
-                                @endif
-                            </span>
-
-                            <span class="min-w-0 flex-1">
-                                <span class="flex items-baseline justify-between gap-2">
-                                    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                                    @if ($compact)
-                                        {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). --}}
-                                        <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>
-                                        @if ($item->auto_close_paused_at)
-                                            <x-keep-open-lock class="self-center" />
-                                        @endif
-                                        <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
-                                        @if ($unread > 0)
-                                            <x-unread-badge :count="$unread" />
-                                        @endif
-                                    @else
-                                        @if ($item->auto_close_paused_at)
-                                            <x-keep-open-lock class="self-center" />
-                                        @endif
-                                        <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
-                                    @endif
-                                </span>
-                                @if ($chips->isNotEmpty() || $showSectorChip)
-                                    <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
-                                        @if ($showSectorChip)
-                                            <span data-testid="card-sector" class="max-w-24 truncate rounded bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
-                                        @endif
-                                        @foreach ($chipsShown as $tag)
-                                            <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" />
-                                        @endforeach
-                                        @if ($chipsRest->isNotEmpty())
-                                            <span data-testid="card-tags-more" class="shrink-0 text-xs text-ink-3"><span aria-hidden="true" title="{{ $chipsRest->pluck('name')->join(', ') }}">+{{ $chipsRest->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsRest->pluck('name')->join(', ') }}</span></span>
-                                        @endif
-                                    </span>
-                                @endif
-                                @unless ($compact)
-                                    <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-ink-2">
-                                        <span class="min-w-0 flex-1 truncate">
-                                            <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="font-medium text-accent-content"></span>
-                                            <span x-show="! $store.clientPresence.label({{ $item->id }})">{{ \App\Support\WhatsAppText::html((string) $item->preview) }}</span>
-                                        </span>
-                                        @if ($unread > 0)
-                                            <x-unread-badge :count="$unread" />
-                                        @endif
-                                    </span>
-                                @endunless
-                                @if ($hasMeta)
-                                    <span data-testid="card-meta" class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-ink-3">
-                                        @if ($showChannel)
-                                            <span class="truncate text-xs"><span>{{ $item->channel->name }}</span> · <span class="tabular-nums">{{ $item->channel->phoneLabel() ?? 'sem número' }}</span></span>
-                                        @endif
-                                    </span>
-                                @endif
-                                <span class="mt-1 flex min-w-0 items-center gap-x-2">
-                                    <x-status-badge :status="$item->status" data-testid="card-status" />
-                                    @if ($showAssignee)
-                                        @php
-                                            $fullName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $item->assignee->name));
-                                        @endphp
-                                        {{-- Só o selo e, à direita, o primeiro nome do atendente; a linha não quebra e o nome é o único que encolhe (reticências). --}}
-                                        <span class="sr-only">Atendente: {{ $fullName }}</span>
-                                        <span data-testid="card-assignee-name" aria-hidden="true" title="{{ $fullName }}" class="ms-auto min-w-0 truncate text-xs text-ink-2">{{ preg_split('/[\s\x{00A0}]+/u', $fullName)[0] ?: $fullName }}</span>
-                                    @endif
-                                </span>
-                            </span>
-                        </button>
+                        @include('livewire.inbox.queue-card')
                     @endforeach
                 @endif
             @endforeach
+
+            @if (! $botInline && $pending->isNotEmpty())
+                <x-disclosure :open="false" testid="queue-bot-section" :title="'Na automação · '.$pending->count()" class="mt-4 [&>summary]:px-4">
+                    @foreach ($pending as $item)
+                        @include('livewire.inbox.queue-card')
+                    @endforeach
+                </x-disclosure>
+            @endif
 
             @if ($pending->isEmpty() && $waiting->isEmpty() && $active->isEmpty())
                 @if ($searching)

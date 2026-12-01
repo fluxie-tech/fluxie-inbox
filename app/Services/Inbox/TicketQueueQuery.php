@@ -73,7 +73,10 @@ final class TicketQueueQuery
             ->when($tab === 'meus', fn (Builder $q) => $q->where('assigned_user_id', $user->id))
             ->when($tagId !== null, fn (Builder $q) => TicketQueue::withTag($q, (int) $tagId))
             ->tap(fn (Builder $q) => TicketTextSearch::apply($q, $search))
-            ->orderBy('last_inbound_at')
+            // Mesmo instante que o card mostra: quem espera há mais tempo (e estourou o SLA primeiro) fica no topo, mesmo que tenha
+            // escrito de novo enquanto esperava.
+            ->orderByRaw('coalesce(waiting_since, last_inbound_at, opened_at)')
+            ->orderBy('id')
             ->get();
     }
 
