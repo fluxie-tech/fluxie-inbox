@@ -38,7 +38,12 @@ class AudiosDaConversa extends Seeder
         $wav = self::wav();
         $disco = Message::mediaDisk();
 
-        foreach ([['recebido', MessageDirection::IN, MessageOrigin::CONTATO, null], ['enviado', MessageDirection::OUT, MessageOrigin::PAINEL, $admin->id]] as [$nome, $direcao, $origem, $autor]) {
+        $audios = [
+            ['recebido', MessageDirection::IN, MessageOrigin::CONTATO, null],
+            ['enviado', MessageDirection::OUT, MessageOrigin::PAINEL, $admin->id],
+        ];
+
+        foreach ($audios as [$nome, $direcao, $origem, $autor]) {
             $caminho = "seed/audio-{$nome}.wav";
             $disco->put($caminho, $wav);
             Message::factory()->create([
