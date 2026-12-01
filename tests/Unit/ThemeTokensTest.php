@@ -472,6 +472,18 @@ class ThemeTokensTest extends TestCase
         $this->assertGreaterThanOrEqual(4.5, $this->ratio('#ffffff', $red['600']), 'escuro: branco sobre red-600');
     }
 
+    /** O menu do canal (Flux) pinta o fundo de zinc-700 no escuro e o item ativo de red-400/20; o `text-danger!` precisa de 4,5:1 nos dois. */
+    public function test_vermelho_do_menu_do_canal_passa_sobre_o_fundo_do_menu_e_o_hover_nos_dois_temas(): void
+    {
+        $menu = ['light' => ['#ffffff', '#fef2f2'], 'dark' => ['#3f3f46', $this->mix('#f87171', '#3f3f46', 0.2)]];
+
+        foreach ($this->themes() as $theme => $t) {
+            foreach ($menu[$theme] as $ground) {
+                $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['danger'], $ground), "{$theme}: danger sobre {$ground}");
+            }
+        }
+    }
+
     public function test_foco_do_teclado_tem_anel_proprio_visivel_nos_dois_temas(): void
     {
         $this->assertMatchesRegularExpression('/:focus-visible[^{]*\{[^}]*outline:\s*2px solid var\(--color-accent-content\)/', $this->css());
