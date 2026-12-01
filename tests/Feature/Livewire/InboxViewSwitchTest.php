@@ -89,7 +89,7 @@ class InboxViewSwitchTest extends TestCase
 
     public function test_abas_nunca_encolhem_abaixo_do_rotulo_e_a_visao_escolhida_no_mais_perde_o_chevron(): void
     {
-        foreach (['todos', 'aguardando', 'meus', 'encerrados'] as $tab) {
+        foreach (['todos', 'aguardando', 'meus', 'pendentes', 'encerrados'] as $tab) {
             $inbox = $this->inbox($tab);
             foreach (['todos', 'aguardando', 'meus'] as $key) {
                 $this->assertStringContainsString('min-w-fit!', (string) $this->html($inbox, 'tab-'.$key), $tab.'/'.$key);

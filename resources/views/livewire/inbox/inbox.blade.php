@@ -127,8 +127,8 @@
                             @endphp
                             <span class="relative shrink-0">
                                 <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
-                                <span data-testid="card-channel-icon" class="absolute -end-1 -bottom-1 grid {{ $compact ? 'size-3.5 -end-0.5! -bottom-0.5!' : 'size-4' }} place-items-center rounded-full bg-surface text-ink-2 ring-2 ring-surface">
-                                    <svg viewBox="0 0 24 24" class="{{ $compact ? 'size-2.5' : 'size-3' }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
+                                <span data-testid="card-channel-icon" class="absolute {{ $compact ? '-end-1.5 -bottom-1.5 size-3 ring-1' : '-end-1 -bottom-1 size-4 ring-2' }} grid place-items-center rounded-full bg-surface text-ink-2 ring-surface">
+                                    <svg viewBox="0 0 24 24" class="{{ $compact ? 'size-2' : 'size-3' }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
                                     <span class="sr-only">{{ $item->channel->kind->label() }}</span>
                                 </span>
                                 @if ($sla)

@@ -570,7 +570,12 @@ class InboxQueueCardTest extends TestCase
         $avatar = $this->classes($this->node($html, $card.'//*[@data-flux-avatar]'));
         $this->assertContains('[:where(&)]:text-xs', $avatar, 'monograma de 12 px');
         $this->assertNotContains('[:where(&)]:text-base', $avatar);
-        $this->assertContains('size-3.5', $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]')));
+        $badge = $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]'));
+        $this->assertContains('size-3', $badge, 'selo de 12 px, abaixo do texto do monograma');
+        $this->assertContains('ring-1', $badge);
+        $this->assertContains('-end-1.5', $badge);
+        $this->assertContains('-bottom-1.5', $badge);
+        $this->assertNotContains('-bottom-1', $badge);
         $this->assertContains('size-2', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
     }
 
