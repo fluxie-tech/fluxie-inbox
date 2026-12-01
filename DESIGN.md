@@ -374,6 +374,11 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   subtítulo 12 px em `ink-3` e ações à direita, separada por borda.
 - **Resumo** (`x-stat`): mesmo contêiner, 16 px de respiro, rótulo 12 px e valor em Inter 24 px com `tabular-nums`
   (vermelho só quando o valor é atraso; em `ink-3`, `tone="muted"`, quando o número está desatualizado, como com o verificador de SLA parado).
+- **Mapa de calor** (`x-heatmap`, Relatórios "Mensagens recebidas por hora"): grade de HTML e CSS, sem biblioteca; linhas seg a dom,
+  colunas 7h a 20h e "fora"; células de 32 px de altura, cantos de 2 px, vão de 4 px. Intensidade = `ink` misturado ao transparente
+  por `color-mix` (12 a 85 %, proporcional ao maior valor; zero fica em `muted`); traço de 2 px `ok` na base marca a hora inteira
+  dentro de uma faixa de atendimento. Rótulos 12 px em `ink-3`; legenda abaixo; a grade (36 rem no mínimo) rola na horizontal dentro do
+  painel, e o desenho é `aria-hidden` com a tabela `sr-only` equivalente.
 - **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação
   opcional.
 

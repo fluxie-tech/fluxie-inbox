@@ -68,6 +68,16 @@
         @endif
     </div>
 
+    <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
+        <div class="border-b border-line px-4 py-3.5">
+            <h2 class="text-base font-semibold text-ink">Mensagens recebidas por hora</h2>
+            <p class="text-xs text-ink-3">Quando os clientes escrevem, por dia da semana e hora (Brasília). O traço verde marca o horário de atendimento.</p>
+        </div>
+        <div class="p-4">
+            <x-heatmap caption="Mensagens recebidas por dia da semana e hora" :rows="$heatmap['rows']" :max="$heatmap['max']" />
+        </div>
+    </div>
+
     <div data-testid="split-grid" class="grid gap-6 2xl:grid-cols-2 2xl:items-start">
         <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
             <div class="border-b border-line px-4 py-3.5">

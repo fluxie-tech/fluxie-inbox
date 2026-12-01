@@ -3,6 +3,8 @@
 namespace App\Services\Reports;
 
 use App\Enums\ClosedReason;
+use App\Enums\MessageDirection;
+use App\Models\BusinessHour;
 use App\Models\Ticket;
 use App\Services\Inbox\BusinessHours;
 use Carbon\CarbonImmutable;
@@ -22,6 +24,13 @@ class AttendanceReport
 {
     /** A lista de espera mostra os mais atrasados primeiro e para em 50. */
     private const WAITING_LIMIT = 50;
+
+    /** Linhas do mapa de calor: segunda a domingo, pelo número do dia da semana (0 = domingo); colunas de 7h a 20h e "fora". */
+    private const HEATMAP_DAYS = [1 => 'seg', 2 => 'ter', 3 => 'qua', 4 => 'qui', 5 => 'sex', 6 => 'sáb', 0 => 'dom'];
+
+    private const HEATMAP_FIRST_HOUR = 7;
+
+    private const HEATMAP_LAST_HOUR = 20;
 
     public function __construct(private readonly BusinessHours $hours) {}
 
@@ -87,12 +96,62 @@ class AttendanceReport
             ->all());
     }
 
+    /**
+     * Mensagens recebidas (`in`) no período, de tickets não importados, por dia da semana (seg a dom) e hora no fuso de exibição: colunas 7h a 20h
+     * e "fora" (o resto do dia). `business`: a hora inteira cabe numa faixa cadastrada daquele dia (hora que só encosta na faixa não conta).
+     *
+     * @return array{rows: list<array{day: string, cells: list<array{hour: string, count: int, business: bool}>}>, max: int}
+     */
+    public function heatmap(CarbonInterface $from, CarbonInterface $to): array
+    {
+        // `sent_at` é timestamp sem fuso, gravado em `app.timezone`: duas conversões levam ao relógio do fuso de exibição.
+        $local = '(messages.sent_at at time zone ? at time zone ?)';
+        $zones = [config()->string('app.timezone'), config()->string('app.display_timezone')];
+
+        $counts = [];
+
+        foreach ($this->withoutImported(DB::table('messages')->join('tickets', 'tickets.id', '=', 'messages.ticket_id')
+            ->whereBetween('messages.sent_at', [$from, $to])->where('messages.direction', MessageDirection::IN->value))
+            ->selectRaw("extract(dow from $local)::int as dow, extract(hour from $local)::int as hour, count(*) as total", [...$zones, ...$zones])
+            ->groupBy('dow', 'hour')->get() as $row) {
+            $counts[$this->int($row->dow)][$this->int($row->hour)] = $this->int($row->total);
+        }
+
+        $windows = BusinessHour::query()->get()->groupBy('weekday');
+        $max = 0;
+        $rows = [];
+
+        foreach (self::HEATMAP_DAYS as $weekday => $day) {
+            $cells = [];
+
+            foreach ([...range(self::HEATMAP_FIRST_HOUR, self::HEATMAP_LAST_HOUR), null] as $hour) {
+                $count = $hour === null
+                    ? array_sum(array_filter($counts[$weekday] ?? [], fn (int $h): bool => $h < self::HEATMAP_FIRST_HOUR || $h > self::HEATMAP_LAST_HOUR, ARRAY_FILTER_USE_KEY))
+                    : $counts[$weekday][$hour] ?? 0;
+                $max = max($max, $count);
+                $cells[] = [
+                    'hour' => $hour === null ? 'fora' : $hour.'h',
+                    'count' => $count,
+                    'business' => $hour !== null && ($windows[$weekday] ?? collect())->contains(fn (BusinessHour $w): bool => substr($w->opens_at, 0, 5) <= sprintf('%02d:00', $hour) && substr($w->closes_at, 0, 5) >= sprintf('%02d:00', $hour + 1)),
+                ];
+            }
+
+            $rows[] = ['day' => $day, 'cells' => $cells];
+        }
+
+        return ['rows' => $rows, 'max' => $max];
+    }
+
     /** Histórico importado não é atendimento deste sistema: fora dos números. */
     private function period(CarbonInterface $from, CarbonInterface $to, bool $endExclusive = false): Builder
     {
-        return DB::table('tickets')
-            ->when($endExclusive, fn (Builder $q) => $q->where('tickets.opened_at', '>=', $from)->where('tickets.opened_at', '<', $to), fn (Builder $q) => $q->whereBetween('tickets.opened_at', [$from, $to]))
-            ->where(fn (Builder $q) => $q->whereNull('tickets.closed_reason')->orWhere('tickets.closed_reason', '<>', ClosedReason::IMPORTADO->value));
+        return $this->withoutImported(DB::table('tickets')
+            ->when($endExclusive, fn (Builder $q) => $q->where('tickets.opened_at', '>=', $from)->where('tickets.opened_at', '<', $to), fn (Builder $q) => $q->whereBetween('tickets.opened_at', [$from, $to])));
+    }
+
+    private function withoutImported(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('tickets.closed_reason')->orWhere('tickets.closed_reason', '<>', ClosedReason::IMPORTADO->value));
     }
 
     /** @param  list<int>  $seconds */
