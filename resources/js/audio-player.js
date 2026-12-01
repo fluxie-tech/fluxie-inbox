@@ -3,12 +3,11 @@
 // O arquivo é buscado uma vez só: a mesma resposta serve para desenhar a onda (decodeAudioData) e, como blob, para
 // tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras fixas.
 
-import { formatTime } from './audio-memory.js';
+import { barCount, bars, envelope, fallbackBars, fill } from './audio-wave.js';
+import { formatTime, heard, recall, remember, resumeLabel } from './audio-memory.js';
 
 const SPEEDS = [1, 1.5, 2];
-const BARS = 40;
 const MAX_DECODE_BYTES = 3_000_000;
-const FALLBACK_BARS = Array.from({ length: BARS }, (_, i) => 0.3 + 0.2 * Math.abs(Math.sin(i * 1.7)));
 
 async function decode(buffer) {
     const Context = window.AudioContext || window.webkitAudioContext;
@@ -16,21 +15,18 @@ async function decode(buffer) {
 
     try {
         const audio = await context.decodeAudioData(buffer.slice(0));
-        const data = audio.getChannelData(0);
-        const step = Math.max(1, Math.floor(data.length / BARS));
-        const peaks = Array.from({ length: BARS }, (_, i) => {
-            let max = 0;
-            for (let j = i * step; j < Math.min(data.length, (i + 1) * step); j++) {
-                max = Math.max(max, Math.abs(data[j]));
-            }
-
-            return max;
-        });
-        const top = Math.max(...peaks, 0.001);
-
-        return { bars: peaks.map((p) => Math.max(0.12, p / top)), duration: audio.duration };
+        return { envelope: envelope(audio.getChannelData(0)), duration: audio.duration };
     } finally {
         context.close();
+    }
+}
+
+// Acessar `localStorage` pode lançar (modo privado); sem ele o player segue sem memória.
+function storage() {
+    try {
+        return window.localStorage;
+    } catch {
+        return null;
     }
 }
 
@@ -41,12 +37,32 @@ document.addEventListener('alpine:init', () => {
         current: 0,
         duration: 0,
         speed: 1,
-        bars: FALLBACK_BARS,
+        bars: [],
+        envelope: null,
         prepared: false,
+        inbound: false,
+        id: '',
+        width: 0,
+        heard: false,
+        resumeAt: 0,
 
         init() {
             const audio = this.$refs.audio;
             this.src = this.$el.dataset.src;
+            this.inbound = this.$el.dataset.inbound === '1';
+            this.id = this.$el.dataset.messageId;
+
+            if (this.inbound) {
+                const saved = recall(storage(), this.id);
+                this.heard = saved.heard;
+                this.resumeAt = saved.at;
+            }
+
+            // Reagrupa o envelope no número de barras que cabe na largura, sem novo download.
+            new ResizeObserver((entries) => {
+                this.width = entries[0].contentRect.width;
+                this.layout();
+            }).observe(this.$refs.wave);
 
             audio.addEventListener('timeupdate', () => (this.current = audio.currentTime));
             audio.addEventListener('loadedmetadata', () => {
@@ -59,10 +75,24 @@ document.addEventListener('alpine:init', () => {
                 this.playing = true;
                 window.dispatchEvent(new CustomEvent('audio-player:play', { detail: this.$el }));
             });
-            audio.addEventListener('pause', () => (this.playing = false));
+            audio.addEventListener('pause', () => {
+                this.playing = false;
+
+                // Posição só no pause (não no timeupdate); o fim não conta: o `ended` marca como ouvido.
+                if (this.inbound && !audio.ended && audio.currentTime > 1) {
+                    remember(storage(), this.id, audio.currentTime);
+                    this.resumeAt = audio.currentTime;
+                }
+            });
             audio.addEventListener('ended', () => {
                 this.playing = false;
                 this.current = 0;
+
+                if (this.inbound) {
+                    heard(storage(), this.id);
+                    this.heard = true;
+                    this.resumeAt = 0;
+                }
             });
 
             // Só um áudio toca por vez, como no WhatsApp Web.
@@ -104,7 +134,8 @@ document.addEventListener('alpine:init', () => {
                 audio.src = URL.createObjectURL(new Blob([buffer], { type: response.headers.get('content-type') ?? 'audio/ogg' }));
 
                 const decoded = await decode(buffer);
-                this.bars = decoded.bars;
+                this.envelope = decoded.envelope;
+                this.layout();
                 this.duration = this.duration || decoded.duration;
             } catch {
                 audio.src = audio.src || this.src;
@@ -119,9 +150,26 @@ document.addEventListener('alpine:init', () => {
             return Math.round(this.progress * 100);
         },
 
-        // Altura da barra da onda (0..1 do pico) em porcentagem.
-        barStyle(bar) {
-            return `height:${Math.round(bar * 100)}%`;
+        layout() {
+            const count = barCount(this.width);
+            this.bars = this.envelope ? bars(this.envelope, count) : fallbackBars(count);
+        },
+
+        // Altura da barra (0..1 do pico) e cor pelo progresso contínuo: tocada, não tocada ou gradiente na fração.
+        barStyle(index) {
+            const part = fill(index, this.bars.length, this.progress);
+            const idle = 'color-mix(in srgb, var(--color-ink-3) 55%, transparent)';
+            const color = part >= 1 ? 'var(--color-ink)' : part <= 0 ? idle : `linear-gradient(90deg, var(--color-ink) ${part * 100}%, ${idle} ${part * 100}%)`;
+
+            return `height:${Math.round(this.bars[index] * 100)}%;background:${color}`;
+        },
+
+        get metaLabel() {
+            return (!this.playing && resumeLabel(this.resumeAt)) || this.timeLabel;
+        },
+
+        get heardLabel() {
+            return this.heard ? 'Áudio ouvido' : 'Áudio não ouvido';
         },
 
         get timeLabel() {
@@ -136,6 +184,11 @@ document.addEventListener('alpine:init', () => {
             }
 
             if (audio.paused) {
+                // Retoma de onde parou (também depois de trocar de conversa e voltar).
+                if (this.inbound && audio.currentTime === 0 && this.resumeAt > 0 && Number.isFinite(this.duration) && this.resumeAt < this.duration) {
+                    audio.currentTime = this.resumeAt;
+                }
+
                 audio.play().catch(() => (this.playing = false));
             } else {
                 audio.pause();

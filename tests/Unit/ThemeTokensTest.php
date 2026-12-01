@@ -191,13 +191,16 @@ class ThemeTokensTest extends TestCase
         }
     }
 
-    /** Dentro das bolhas tudo está sobre fundo tingido: nada de `text-ink-3` nas views do conteúdo delas. */
+    /**
+     * Dentro das bolhas tudo está sobre fundo tingido: nada de `text-ink-3` nas views do conteúdo delas. O `audio-player` fica de
+     * fora: o único `ink-3` é o ícone decorativo do microfone "não ouvido" (o texto equivalente vai em `sr-only`).
+     */
     public function test_conteudo_das_bolhas_nao_usa_ink_3(): void
     {
         $root = dirname(__DIR__, 2).'/resources/views/livewire/inbox/';
         $offenders = [];
 
-        foreach (['media', 'location', 'contact', 'quote-preview', 'audio-player', 'message-time'] as $view) {
+        foreach (['media', 'location', 'contact', 'quote-preview', 'message-time'] as $view) {
             if (str_contains((string) file_get_contents($root.$view.'.blade.php'), 'text-ink-3')) {
                 $offenders[] = $view;
             }

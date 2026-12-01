@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
@@ -19,10 +20,10 @@ class AudioPlayerLayoutTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function html(): string
+    private function html(MessageDirection $direction = MessageDirection::IN): string
     {
         $ticket = Ticket::factory()->for(Contact::factory()->create())->for(Channel::factory()->create())->create(['status' => TicketStatus::EM_ATENDIMENTO]);
-        Message::factory()->for($ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg']);
+        Message::factory()->for($ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg', 'direction' => $direction]);
 
         return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->call('select', $ticket->id)->html();
     }
@@ -30,6 +31,7 @@ class AudioPlayerLayoutTest extends TestCase
     /** As classes do primeiro elemento que traz o atributo (ou o texto) dado dentro do player. */
     private function classesOf(string $html, string $marker): string
     {
+        $marker = preg_quote($marker, '/');
         $this->assertSame(1, preg_match('/<[a-z]+[^>]*'.$marker.'[^>]*class="([^"]*)"|<[a-z]+[^>]*class="([^"]*)"[^>]*'.$marker.'/s', $html, $m), "{$marker} ausente");
 
         return $m[1] !== '' ? $m[1] : $m[2];
@@ -44,16 +46,43 @@ class AudioPlayerLayoutTest extends TestCase
         $this->assertStringContainsString('row-start-1', $this->classesOf($html, 'role="slider"'));
     }
 
-    public function test_play_e_cheio_e_grande(): void
+    public function test_play_e_leve_e_36px(): void
     {
         $html = $this->html();
         $classes = $this->classesOf($html, 'aria-label="Reproduzir áudio"');
 
-        foreach (['size-10', 'rounded-full', 'bg-accent'] as $class) {
+        foreach (['size-9', 'rounded-full', 'bg-muted', 'ring-1', 'ring-line'] as $class) {
             $this->assertStringContainsString($class, $classes);
         }
 
+        $this->assertStringNotContainsString('bg-accent', $classes);
         $this->assertMatchesRegularExpression('/aria-label="Reproduzir áudio".*?<svg[^>]*fill="currentColor"/s', $html, 'ícone de play cheio, não de contorno');
+    }
+
+    public function test_barras_fixas_sem_flex_1_e_com_gap_de_2px(): void
+    {
+        $html = $this->html();
+
+        $this->assertStringContainsString('gap-[2px]', $this->classesOf($html, 'role="slider"'));
+        $this->assertStringContainsString('w-[3px]', $this->classesOf($html, 'x-bind:style="barStyle(index)"'));
+        $this->assertStringNotContainsString('flex-1', $this->classesOf($html, 'x-bind:style="barStyle(index)"'));
+    }
+
+    public function test_audio_do_cliente_traz_id_e_inbound_e_o_microfone(): void
+    {
+        $html = $this->html(MessageDirection::IN);
+
+        $this->assertMatchesRegularExpression('/data-audio-player[^>]*data-message-id="\d+"[^>]*data-inbound="1"|data-audio-player[^>]*data-inbound="1"[^>]*data-message-id="\d+"/', $html);
+        $this->assertStringContainsString('data-testid="audio-heard"', $html);
+    }
+
+    public function test_audio_da_equipe_nao_tem_inbound_nem_microfone(): void
+    {
+        $html = $this->html(MessageDirection::OUT);
+
+        $this->assertStringContainsString('data-message-id=', $html);
+        $this->assertStringNotContainsString('data-inbound', $html);
+        $this->assertStringNotContainsString('data-testid="audio-heard"', $html);
     }
 
     public function test_a_duracao_fica_na_linha_de_baixo_sob_a_onda(): void
