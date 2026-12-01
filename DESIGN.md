@@ -309,6 +309,8 @@ não é alvo.
 - **Cabeçalho da conversa:** o Inbox e o Histórico usam o mesmo componente (`x-conversation-header-line`): nome em 16 px semibold,
   selos de setor e responsável e a linha protocolo (mono) · telefone · canal. O canal só aparece com 2 ou mais canais ativos e sai
   da vista em coluna estreita. O rótulo de SLA é só do Inbox.
+  Ticket marcado como "Não fecha sozinho" mostra, logo após o selo de status, um cadeado discreto (`lock-closed` micro, `text-ink-3`,
+  com `title` e `aria-label`, sem texto visível); sem a marca, nada aparece.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.
@@ -437,7 +439,8 @@ leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um t
 Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
 chips de setor e etiquetas em 12 px, prévia da última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o
 número em Inter com `tabular-nums`. A linha do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`,
-cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Abas da fila
+cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Ticket
+marcado como "Não fecha sozinho" ganha um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois modos. Abas da fila
 (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador em Inter com `tabular-nums`. As três abas não
 encolhem abaixo do rótulo. O "Mais" com visão escolhida (Pendentes ou Encerrados) perde o chevron em qualquer largura: a variante
 preenchida já marca o escolhido e o botão segue abrindo o menu.

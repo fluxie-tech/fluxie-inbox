@@ -143,7 +143,7 @@
                                         {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). --}}
                                         <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>
                                         @if ($item->auto_close_paused_at)
-                                            <span data-testid="keep-open-lock" title="Não fecha sozinho" aria-label="Não fecha sozinho" role="img" class="inline-flex shrink-0 items-center text-ink-3"><flux:icon.lock-closed variant="micro" /></span>
+                                            <x-keep-open-lock />
                                         @endif
                                         <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                                         @if ($unread > 0)
@@ -151,7 +151,7 @@
                                         @endif
                                     @else
                                         @if ($item->auto_close_paused_at)
-                                            <span data-testid="keep-open-lock" title="Não fecha sozinho" aria-label="Não fecha sozinho" role="img" class="inline-flex shrink-0 items-center text-ink-3"><flux:icon.lock-closed variant="micro" /></span>
+                                            <x-keep-open-lock />
                                         @endif
                                         <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                                     @endif
@@ -232,7 +232,7 @@
                         <span class="max-w-full min-w-0 truncate">{{ $name }}</span>
                         <x-status-badge :status="$ticket->status" class="shrink-0" />
                         @if ($ticket->auto_close_paused_at)
-                            <span data-testid="keep-open-lock" title="Não fecha sozinho" aria-label="Não fecha sozinho" role="img" class="inline-flex shrink-0 items-center text-ink-3"><flux:icon.lock-closed variant="micro" /></span>
+                            <x-keep-open-lock />
                         @endif
                     </div>
                     {{-- SLA no começo da linha de baixo (Pencil). Coluna estreita: o protocolo desce de linha (min-w-24) em vez de sumir; o SLA quebra o texto em vez de estourar a largura. --}}

@@ -306,4 +306,14 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(0, $xpath->query('//header//*[@data-testid="header-more-menu"]')->length);
         $this->assertSame(1, $xpath->query('//header//*[@data-testid="keep-open-lock"]')->length);
     }
+
+    public function test_responsavel_sem_transferir_ve_o_menu_so_com_nao_fecha_sozinho(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => false]);
+
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $agent->id], $agent);
+
+        $this->assertSame(['Não fecha sozinho'], $this->menuItems($xpath));
+        $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]/ancestor-or-self::*[contains(@class,"@3xl:hidden")]')->length);
+    }
 }
