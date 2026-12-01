@@ -44,7 +44,7 @@ final class AuditLogText
             AuditAction::ChannelDeleted => "{$who} apagou o canal {$subject}",
             AuditAction::RetentionPurgeRequested => "{$who} pediu o expurgo de anexos antigos",
             AuditAction::CallSettingsUpdated => "{$who} alterou a recusa de ligações",
-            AuditAction::SlaUpdated => "{$who} alterou o SLA: ".self::detailText($log, 'minutos').' min, meta de '.self::detailText($log, 'meta').'%',
+            AuditAction::SlaUpdated => self::sla($who, $log),
             AuditAction::UpdateRequested => "{$who} pediu a atualização para {$subject}",
             AuditAction::UpdateSucceeded => "Atualização para {$subject} concluída, pedida por {$who}.",
             AuditAction::UpdateReverted => trim("Atualização para {$subject} desfeita, pedida por {$who}. ".self::message($log)),
@@ -85,6 +85,16 @@ final class AuditLogText
     private static function message(AuditLog $log): string
     {
         return self::detailText($log, 'message');
+    }
+
+    private static function sla(string $who, AuditLog $log): string
+    {
+        $parts = array_filter([
+            self::detailText($log, 'minutos') === '' ? '' : self::detailText($log, 'minutos').' min',
+            self::detailText($log, 'meta') === '' ? '' : 'meta de '.self::detailText($log, 'meta').'%',
+        ]);
+
+        return "{$who} alterou o SLA".($parts === [] ? '' : ': '.implode(', ', $parts));
     }
 
     private static function detailText(AuditLog $log, string $key): string

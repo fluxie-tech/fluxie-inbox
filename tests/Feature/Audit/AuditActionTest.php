@@ -63,6 +63,7 @@ class AuditActionTest extends TestCase
         $this->assertSame('Ana Souza <ana@fluxie.test> alterou o usuário Beto (nome, setores)', $text(AuditAction::UserUpdated, 'Beto', ['fields' => ['name', 'sectors']]));
         $this->assertSame('Ana Souza <ana@fluxie.test> criou o usuário Beto ('.UserRole::ATENDENTE->label().')', $text(AuditAction::UserCreated, 'Beto', ['role' => 'atendente']));
         $this->assertSame('Ana Souza <ana@fluxie.test> alterou o SLA: 15 min, meta de 85%', $text(AuditAction::SlaUpdated, null, ['minutos' => 15, 'meta' => 85]));
+        $this->assertSame('Ana Souza <ana@fluxie.test> alterou o SLA', $text(AuditAction::SlaUpdated, null));
         $this->assertSame('Navegador bloqueou https://evil.test/x.js (script-src-elem) em https://app.test/inbox', $text(AuditAction::CspViolation, 'script-src-elem', ['blocked' => 'https://evil.test/x.js', 'document' => 'https://app.test/inbox'], 'Navegador'));
     }
 

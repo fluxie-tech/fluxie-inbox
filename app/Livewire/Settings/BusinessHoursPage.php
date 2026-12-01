@@ -29,9 +29,10 @@ class BusinessHoursPage extends Component
 
     public string $afterHoursMessage = '';
 
-    public int $slaMinutes = 10;
+    /** `int|string|null`: o campo vazio ou com texto chega como string e deve virar mensagem de validação, não TypeError. */
+    public int|string|null $slaMinutes = null;
 
-    public int $slaTargetPercent = 90;
+    public int|string|null $slaTargetPercent = null;
 
     public function mount(): void
     {
@@ -114,12 +115,15 @@ class BusinessHoursPage extends Component
             'slaMinutes' => ['required', 'integer', 'between:1,1440'],
             'slaTargetPercent' => ['required', 'integer', 'between:1,100'],
         ], [
-            'slaMinutes.between' => 'O SLA vai de 1 a 1440 minutos.',
+            'slaMinutes.*' => 'O SLA vai de 1 a 1440 minutos.',
             'slaTargetPercent.*' => 'A meta vai de 1 a 100%.',
         ]);
 
-        CompanySettings::save(['slaMinutes' => $this->slaMinutes, 'slaTargetPercent' => $this->slaTargetPercent]);
-        Auditor::record(AuditAction::SlaUpdated, auth()->user(), detail: ['minutos' => $this->slaMinutes, 'meta' => $this->slaTargetPercent]);
+        $minutes = (int) $this->slaMinutes;
+        $target = (int) $this->slaTargetPercent;
+
+        CompanySettings::save(['slaMinutes' => $minutes, 'slaTargetPercent' => $target]);
+        Auditor::record(AuditAction::SlaUpdated, auth()->user(), detail: ['minutos' => $minutes, 'meta' => $target]);
 
         session()->flash('saved-sla', 'Prazo de primeira resposta salvo.');
     }

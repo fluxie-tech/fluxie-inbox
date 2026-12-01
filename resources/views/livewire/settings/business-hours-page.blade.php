@@ -55,7 +55,7 @@
                         @enderror
                     </div>
                     <div class="w-52">
-                        <flux:input type="number" min="1" max="100" label="Meta de SLA cumprido (%)" wire:model="slaTargetPercent" />
+                        <flux:input type="number" min="1" max="100" label="Meta de SLA cumprido (%)" description="De 1 a 100%." wire:model="slaTargetPercent" />
                         @error('slaTargetPercent')
                             <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                         @enderror
