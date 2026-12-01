@@ -3,6 +3,7 @@
 namespace Tests\Feature\Console;
 
 use App\Actions\Inbox\CloseTicket;
+use App\Actions\Inbox\PauseAutoClose;
 use App\Enums\ClosedReason;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
@@ -503,5 +504,26 @@ class CloseInactiveTicketsTest extends TestCase
         $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 1.')->assertSuccessful();
 
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
+    }
+
+    public function test_avisado_pausado_e_retomado_fecha_depois_de_y_desde_o_aviso(): void
+    {
+        Queue::fake();
+        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
+        $user = User::factory()->create();
+        $ticket = $this->ticket();
+        $this->ours($ticket, 61);
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 1. Encerrados: 0.')->assertSuccessful();
+
+        (new PauseAutoClose)($ticket, $user, true);
+        $this->travel(40)->minutes();
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
+
+        (new PauseAutoClose)($ticket, $user, false);
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 1.')->assertSuccessful();
+
+        $ticket->refresh();
+        $this->assertSame(TicketStatus::ENCERRADO, $ticket->status);
+        $this->assertSame(ClosedReason::INATIVIDADE, $ticket->closed_reason);
     }
 }

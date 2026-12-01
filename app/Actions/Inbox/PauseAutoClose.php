@@ -31,7 +31,9 @@ class PauseAutoClose
             return true;
         });
 
-        $ticket->refresh();
+        if ($changed) {
+            $ticket->refresh();
+        }
 
         return $changed;
     }
