@@ -234,6 +234,7 @@ class Inbox extends Component
         Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success');
         $this->notice = null;
         $this->reset('ticketId', 'draft', 'replyToId', 'showQuickReplies');
+        $this->discardAttachments();
     }
 
     /**
