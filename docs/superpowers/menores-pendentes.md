@@ -60,6 +60,16 @@ Branch `feat/encerramento-automatico`.
 
 Nenhum pendente. O chamado encerrado e depois reaberto saiu sem código: um chamado encerrado não volta a aberto no código atual, então o caminho que atrasava o aviso não existe.
 
+## Menores adiados da revisão final do impeccable na inbox (01/12/2026)
+
+Branch `feat/impeccable-inbox` (PR #182). Os baratos foram corrigidos no branch; estes pedem navegador ou mais testes.
+
+| # | Onde | O quê | Decisão |
+|---|------|-------|---------|
+| R2 | `resources/views/livewire/inbox/inbox.blade.php` (painéis, `x-on:keydown.escape.window`) | Esc na busca da fila, nas respostas rápidas ou no sino também fecha o painel aberto: esses handlers não chamam `preventDefault` e o `escape` do painel só respeita `defaultPrevented`. | dono |
+| R5 | `app/Services/Inbox/TicketQueueQuery.php:78`, `resources/js/inbox-panel.js` | Sem teste: ordem da fila por `coalesce(waiting_since, last_inbound_at, opened_at)`, ordem das seções, `inboxPanel` (`init`/`close`/foco de volta), `queue-reveal` e render do `x-file-picker`. | dono |
+| R7b | `inbox.blade.php` (`<form x-data="inboxPanel">`) | Trocar de painel direto (Transferir aberto → Encerrar) pode reaproveitar o form no morph sem rodar o `init()`: foco não vai ao primeiro campo e o `opener` fica velho. Confirmar no navegador. | dono |
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
