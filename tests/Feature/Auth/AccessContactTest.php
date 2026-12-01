@@ -85,4 +85,19 @@ class AccessContactTest extends TestCase
 
         $this->assertSame('Jessé', AccessContact::firstName());
     }
+
+    public function test_primeiro_nome_do_escolhido(): void
+    {
+        $this->admin('Antigo Admin');
+        $this->choose($this->admin('Marina Costa', '2026-06-01 10:00:00')->id);
+
+        $this->assertSame('Marina', AccessContact::firstName());
+    }
+
+    public function test_nome_so_de_espacos_nao_tem_primeiro_nome(): void
+    {
+        $this->admin("  \u{00A0} ");
+
+        $this->assertNull(AccessContact::firstName());
+    }
 }

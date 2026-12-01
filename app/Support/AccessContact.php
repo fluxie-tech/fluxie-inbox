@@ -33,9 +33,7 @@ final class AccessContact
             return null;
         }
 
-        $first = preg_split('/[\s\x{00A0}]+/u', (string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $name))[0] ?? '';
-
-        return $first === '' ? null : $first;
+        return preg_split('/[\s\x{00A0}]+/u', $name, -1, PREG_SPLIT_NO_EMPTY)[0] ?? null;
     }
 
     /** @return Builder<User> */

@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Livewire\Settings\BusinessHoursPage;
 use App\Livewire\Settings\ChannelCard;
 use App\Livewire\Settings\Channels;
+use App\Livewire\Settings\Company;
 use App\Livewire\Settings\GoogleContacts;
 use App\Livewire\Settings\Retention;
 use App\Models\AuditLog;
@@ -119,6 +120,26 @@ class SettingsAuditTest extends TestCase
         $this->assertSame('sla.updated', $log->action);
         $this->assertSame($admin->id, $log->actor_user_id);
         $this->assertSame(['minutos' => 15, 'meta' => 85], $log->detail);
+    }
+
+    public function test_trocar_o_contato_para_acesso_grava_o_nome_e_so_quando_muda(): void
+    {
+        $admin = $this->admin();
+        $escolhido = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Marina Costa']);
+
+        $page = Livewire::actingAs($admin)->test(Company::class);
+        $page->call('save');
+        $this->assertSame(0, AuditLog::query()->count());
+
+        $page->set('accessContactUserId', (string) $escolhido->id)->call('save')->call('save');
+
+        $log = AuditLog::query()->sole();
+        $this->assertSame('access_contact.updated', $log->action);
+        $this->assertSame('Marina Costa', $log->subject);
+        $this->assertSame($admin->id, $log->actor_user_id);
+
+        $page->set('accessContactUserId', '')->call('save');
+        $this->assertSame('automático', AuditLog::query()->latest('id')->first()?->subject);
     }
 
     public function test_expurgo_manual_grava_o_pedido(): void

@@ -2,13 +2,19 @@
 
 namespace App\Livewire\Settings;
 
+use App\Enums\AuditAction;
+use App\Enums\UserRole;
 use App\Livewire\Concerns\ReceivesAvatar;
+use App\Models\User;
+use App\Services\Audit\Auditor;
 use App\Services\Inbox\Signature;
 use App\Services\Media\AvatarImage;
 use App\Settings\CompanySettings;
 use App\Support\WhatsAppText;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -24,6 +30,9 @@ class Company extends Component
     public string $signatureTemplate = '';
 
     public string $signaturePosition = 'inicio';
+
+    /** Vem do select como texto: '' é o automático, senão o id do admin. */
+    public string $accessContactUserId = '';
 
     public bool $saved = false;
 
@@ -49,6 +58,7 @@ class Company extends Component
         $this->signatureEnabled = CompanySettings::signatureEnabled();
         $this->signatureTemplate = CompanySettings::signatureTemplate();
         $this->signaturePosition = CompanySettings::signaturePosition();
+        $this->accessContactUserId = (string) CompanySettings::accessContactUserId();
     }
 
     public function save(): void
@@ -60,20 +70,37 @@ class Company extends Component
             'signatureEnabled' => ['boolean'],
             'signatureTemplate' => ['required', 'string', 'max:300'],
             'signaturePosition' => ['required', 'in:'.implode(',', CompanySettings::POSITIONS)],
+            'accessContactUserId' => ['nullable', 'integer', Rule::exists('users', 'id')->where('active', true)->where('role', UserRole::ADMIN->value)],
         ], [
             'name.required' => 'Informe o nome da empresa.',
             'name.max' => 'O nome pode ter até 120 caracteres.',
             'signatureTemplate.required' => 'Escreva o modelo da assinatura ou desligue a assinatura.',
             'signatureTemplate.max' => 'O modelo pode ter até 300 caracteres.',
+            'accessContactUserId.*' => 'Escolha um administrador ativo.',
         ]);
+
+        $contactId = $this->accessContactUserId === '' ? null : (int) $this->accessContactUserId;
+        $before = CompanySettings::accessContactUserId();
 
         CompanySettings::save([
             'name' => $this->name,
             'signatureEnabled' => $this->signatureEnabled,
             'signatureTemplate' => $this->signatureTemplate,
             'signaturePosition' => $this->signaturePosition,
+            'accessContactUserId' => $contactId,
         ]);
+
+        if ($contactId !== $before) {
+            Auditor::record(AuditAction::AccessContactUpdated, auth()->user(), $contactId === null ? 'automático' : User::query()->find($contactId)?->name);
+        }
+
         $this->saved = true;
+    }
+
+    /** @return Collection<int, User> */
+    public function admins(): Collection
+    {
+        return User::query()->where('active', true)->where('role', UserRole::ADMIN->value)->orderBy('name')->get(['id', 'name']);
     }
 
     /** Como a assinatura aparece numa mensagem de exemplo, com o nome de quem está editando; desligada, a mensagem sai sem ela. */
