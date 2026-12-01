@@ -421,10 +421,10 @@ chips de setor e etiquetas em 12 px, prévia da última mensagem em `ink-2` e se
 número em Inter com `tabular-nums`. A linha do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`,
 cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Abas da fila
 (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador
-em Inter com `tabular-nums`.
+em Inter com `tabular-nums`; as três abas não encolhem abaixo do rótulo e o "Mais" com visão escolhida perde o chevron para caber em 320 px.
 
-Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): avatar de 28 px (`size-7`),
-respiro `py-2`, sem a linha da prévia. O selo de não lidas sobe para a linha do nome, depois da hora, e nunca some; o "digitando…"
+Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): avatar de 28 px (`size-7`, monograma de 12 px),
+selo do canal de 14 px (ícone de 10 px) e ponto de SLA de 8 px, respiro `py-2`, sem a linha da prévia. O selo de não lidas sobe para a linha do nome, depois da hora, e nunca some; o "digitando…"
 toma o lugar da hora enquanto durar. O Confortável é o descrito acima.
 
 ## Do's and Don'ts

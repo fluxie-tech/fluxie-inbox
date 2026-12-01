@@ -561,6 +561,30 @@ class InboxQueueCardTest extends TestCase
         $this->assertStringContainsString('clientPresence.label('.$ticket->id.')', $this->node($html, $card.'//*[@data-testid="card-typing"]')->getAttribute('x-text'));
     }
 
+    public function test_compacto_encolhe_monograma_selo_do_canal_e_ponto_de_sla_junto_com_o_avatar(): void
+    {
+        $ticket = $this->ticket(['waiting_since' => now()->subHour(), 'sla_warn_at' => now()->subMinutes(30), 'sla_due_at' => now()->subMinute()]);
+        $html = Livewire::actingAs($this->compactUser())->test(Inbox::class)->html();
+        $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
+
+        $avatar = $this->classes($this->node($html, $card.'//*[@data-flux-avatar]'));
+        $this->assertContains('[:where(&)]:text-xs', $avatar, 'monograma de 12 px');
+        $this->assertNotContains('[:where(&)]:text-base', $avatar);
+        $this->assertContains('size-3.5', $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]')));
+        $this->assertContains('size-2', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
+    }
+
+    public function test_confortavel_mantem_monograma_selo_e_ponto_de_sla_de_antes(): void
+    {
+        $ticket = $this->ticket(['waiting_since' => now()->subHour(), 'sla_warn_at' => now()->subMinutes(30), 'sla_due_at' => now()->subMinute()]);
+        $html = $this->html();
+        $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
+
+        $this->assertContains('[:where(&)]:text-base', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
+        $this->assertContains('size-4', $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]')));
+        $this->assertContains('size-2.5', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
+    }
+
     public function test_compacto_vale_tambem_para_o_card_de_encerrados(): void
     {
         $ticket = $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
