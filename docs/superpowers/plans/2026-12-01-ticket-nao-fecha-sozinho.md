@@ -119,7 +119,44 @@ selos (canal embaixo, SLA em cima) mantêm a proporção do Confortável. O text
 
 ---
 
+### Task 4: Tela de reinício em todas as telas
+
+Spec própria: `docs/superpowers/specs/2026-12-01-tela-de-reinicio-design.md` (aprovada pelo dono: caminho A).
+
+**Files:**
+- Modify: `resources/js/system-update.js` (vira o tratamento global; ou renomear para `resources/js/restart-guard.js` e ajustar
+  o import em `resources/js/app.js`), `resources/views/livewire/settings/system.blade.php` (sai a faixa `data-update-lost`),
+  o layout logado (`resources/views/layouts/app.blade.php` e `layouts/inbox.blade.php`, ou um componente incluído nos dois)
+- Test: `tests/js/system-update.test.mjs` (ou o nome novo), teste de feature do layout (o aviso existe escondido nas telas logadas)
+
+**Interfaces:**
+- Produces: `isComingUp(status: number, contentType: string|null): boolean` — `true` para 0, 502, 503, 504, e para 404 só quando
+  `contentType` não começa com `text/html` nem `application/json` (o 404 do proxy é `text/plain`).
+
+Comportamento: `Livewire.interceptRequest(({ onError, onFailure }) => …)`: em `onError` com `isComingUp(response.status,
+response.headers.get('content-type'))` → `preventDefault()` e mostra o aviso; `onFailure` (rede) → mostra o aviso. Com o aviso à
+vista, `fetch('/up', { cache: 'no-store' })` a cada 3 s; com `ok` → `location.reload()` uma vez (guarda contra loop). Aviso: camada
+fixa na tela inteira, fundo escurecido/borrado, cartão central com spinner e o texto exato "Reiniciando o sistema. A página volta
+sozinha.", `role="status"` e `aria-live="polite"`, `hidden` até ser preciso. Conferir na doc do Livewire 4.4.8
+(`vendor/livewire/livewire`) se `onFailure` existe na versão instalada; senão, o caminho atual (`hook('request')` com `fail`,
+que entrega falha de rede como 503).
+
+- [ ] **Step 1: Testes que falham:** node: `isComingUp(0, null)`, `(502, 'text/html')`, `(503, null)`, `(504, null)` → true;
+  `(404, 'text/plain; charset=utf-8')` → true; `(404, 'text/html; charset=UTF-8')` → false; `(404, 'application/json')` → false;
+  `(500, 'text/html')` → false; `(419, 'text/html')` → false. Feature: a Fila e a tela Sistema logadas têm o aviso escondido
+  (`data-restart-overlay` com `hidden`) e o texto exato; a tela Sistema não tem mais `data-update-lost`.
+- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 3: Implementar**, e investigar e corrigir a área branca que apareceu na tela Sistema no reinício de 01/12
+  (registrar a causa no relatório).
+- [ ] **Step 4: Rodar e ver passar**, mais `node --test tests/js` e `npm run build`.
+- [ ] **Step 5: Commit** — `feat: tela de reinício em todas as telas e volta sozinha`
+
+---
+
 ## Fim
+
+Conferência extra da T4: no staging, Atualizar com a Fila aberta em outra aba → o aviso aparece no lugar do modal e a página
+recarrega sozinha quando o sistema sobe.
 
 Portão 7 completo; conferência do `conferente-visual` no servidor local (dimetal_local) em 1280×720, 1920×1080 e 2560×1440, claro e
 escuro: menu ⋯ com o item, cadeado no card (Confortável e Compacto) e no cabeçalho, avatar centralizado com antes/depois para o
