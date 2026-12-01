@@ -63,7 +63,7 @@ class UsersPageTest extends TestCase
         Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
             ->call('edit', $this->as(UserRole::ATENDENTE)->id)
             ->assertSee('Pode transferir e tomar tickets')
-            ->assertDontSee('Pode transferir tickets"', false);
+            ->assertDontSee('Pode transferir tickets');
     }
 
     public function test_admin_cria_supervisor(): void
