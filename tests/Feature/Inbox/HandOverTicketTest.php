@@ -195,4 +195,26 @@ class HandOverTicketTest extends TestCase
         $this->assertSame($person->id, $ticket->events()->where('type', 'transferred')->sole()->payload['from_user']);
         Notification::assertNothingSent();
     }
+
+    public function test_ticket_encerrado_e_recusado_sem_evento(): void
+    {
+        $person = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::ENCERRADO, $this->vendas);
+
+        $this->assertFalse((new HandOverTicket)($ticket, $this->supervisor, null, $person));
+
+        $this->assertSame(0, $ticket->events()->count());
+        $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
+    }
+
+    public function test_nota_so_com_espacos_fica_fora_do_payload_do_reassigned(): void
+    {
+        $before = $this->attendant($this->vendas);
+        $after = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $before);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $after, '   '));
+
+        $this->assertSame(['from_user' => $before->id, 'to_user' => $after->id], $ticket->events()->where('type', 'reassigned')->sole()->payload);
+    }
 }
