@@ -419,6 +419,10 @@ cortado com reticências (`title` com o nome completo); sem foto do atendente e 
 (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador
 em Inter com `tabular-nums`.
 
+Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): avatar de 28 px (`size-7`),
+respiro `py-2`, sem a linha da prévia. O selo de não lidas sobe para a linha do nome, depois da hora, e nunca some; o "digitando…"
+toma o lugar da hora enquanto durar. O Confortável é o descrito acima.
+
 ## Do's and Don'ts
 
 ### Do:

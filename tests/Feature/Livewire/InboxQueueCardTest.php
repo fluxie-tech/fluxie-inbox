@@ -3,6 +3,7 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\MessageDirection;
+use App\Enums\QueueDensity;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
@@ -529,5 +530,66 @@ class InboxQueueCardTest extends TestCase
         $this->assertStringContainsString('SLA estourado', $dot);
         $this->assertStringContainsString('bg-danger', $html);
         $this->assertStringNotContainsString('Responder até', $html);
+    }
+
+    private function compactUser(): User
+    {
+        return User::factory()->create(['role' => UserRole::ADMIN, 'queue_density' => QueueDensity::COMPACTO]);
+    }
+
+    /** @return list<string> */
+    private function classes(\DOMElement $el): array
+    {
+        return preg_split('/\s+/', trim($el->getAttribute('class')));
+    }
+
+    public function test_compacto_tira_a_previa_e_poe_o_selo_na_linha_do_nome(): void
+    {
+        $ticket = $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Rosana Prado'])->id]);
+        Message::factory()->for($ticket)->count(120)->create(['direction' => MessageDirection::IN, 'sent_at' => now()->subMinute()]);
+
+        $html = Livewire::actingAs($this->compactUser())->test(Inbox::class)->html();
+        $xpath = $this->xpath($html);
+        $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
+
+        $this->assertSame(0, $xpath->query($card.'//*[@data-testid="card-preview"]')->length);
+        $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/following-sibling::*[@data-testid="card-unread"]')->length, 'selo na linha do nome, depois da hora');
+        $this->assertStringContainsString('99+', $this->part($html, 'card-unread'));
+        $this->assertContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
+        $this->assertContains('py-2', $this->classes($this->node($html, $card)));
+        $this->assertStringContainsString('clientPresence.label('.$ticket->id.')', $html);
+    }
+
+    public function test_compacto_vale_tambem_para_o_card_de_encerrados(): void
+    {
+        $ticket = $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
+
+        $html = Livewire::actingAs($this->compactUser())->test(Inbox::class, ['tab' => 'encerrados'])->html();
+        $card = '//button[@*[name()="wire:key"]="closed-'.$ticket->id.'"]';
+
+        $this->assertContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
+        $this->assertContains('py-2', $this->classes($this->node($html, $card)));
+    }
+
+    public function test_confortavel_segue_com_previa_avatar_grande_e_py_3(): void
+    {
+        $ticket = $this->ticket();
+        $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
+
+        $html = $this->html();
+
+        $this->assertSame(1, $this->xpath($html)->query($card.'//*[@data-testid="card-preview"]')->length);
+        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
+        $this->assertContains('py-3', $this->classes($this->node($html, $card)));
+    }
+
+    public function test_evento_de_densidade_re_renderiza_a_fila_no_modo_novo(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->ticket();
+        $component = Livewire::actingAs($user)->test(Inbox::class)->assertSeeHtml('data-testid="card-preview"');
+
+        $user->forceFill(['queue_density' => QueueDensity::COMPACTO])->save();
+        $component->dispatch('queue-density-changed', density: 'compacto')->assertDontSeeHtml('data-testid="card-preview"');
     }
 }

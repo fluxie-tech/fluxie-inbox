@@ -71,9 +71,9 @@
                         type="button"
                         wire:click="select({{ $item->id }})"
                         wire:key="closed-{{ $item->id }}"
-                        class="flex w-full items-start gap-3 px-4 py-3 text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
+                        class="flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
                     >
-                        <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
+                        <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
 
                         <span class="min-w-0 flex-1">
                             <span class="flex items-baseline justify-between gap-2">
@@ -110,7 +110,7 @@
                             type="button"
                             wire:click="select({{ $item->id }})"
                             wire:key="ticket-{{ $item->id }}"
-                            class="flex w-full items-start gap-3 px-4 py-3 text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
+                            class="flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
                         >
                             @php
                                 $sla = $item->slaState();
@@ -125,7 +125,7 @@
                                 $showAssignee = $item->assignee && $tab !== 'meus';
                             @endphp
                             <span class="relative shrink-0">
-                                <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
+                                <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
                                 <span data-testid="card-channel-icon" class="absolute -end-1 -bottom-1 grid size-4 place-items-center rounded-full bg-surface text-ink-2 ring-2 ring-surface">
                                     <svg viewBox="0 0 24 24" class="size-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
                                     <span class="sr-only">{{ $item->channel->kind->label() }}</span>
@@ -138,7 +138,16 @@
                             <span class="min-w-0 flex-1">
                                 <span class="flex items-baseline justify-between gap-2">
                                     <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                                    <span data-testid="card-time" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                                    @if ($compact)
+                                        {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). --}}
+                                        <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>
+                                        <span data-testid="card-time" x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                                        @if ($unread > 0)
+                                            <span data-testid="card-unread" class="min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center tabular-nums text-xs font-semibold text-accent-foreground"><span aria-hidden="true">{{ $unread > 99 ? '99+' : $unread }}</span><span class="sr-only">mensagens não lidas: {{ $unread }}</span></span>
+                                        @endif
+                                    @else
+                                        <span data-testid="card-time" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                                    @endif
                                 </span>
                                 @if ($chips->isNotEmpty() || $showSectorChip)
                                     <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
@@ -153,15 +162,17 @@
                                         @endif
                                     </span>
                                 @endif
-                                <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-ink-2">
-                                    <span class="min-w-0 flex-1 truncate">
-                                        <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="font-medium text-accent-content"></span>
-                                        <span x-show="! $store.clientPresence.label({{ $item->id }})">{{ \App\Support\WhatsAppText::html((string) $item->preview) }}</span>
+                                @unless ($compact)
+                                    <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-ink-2">
+                                        <span class="min-w-0 flex-1 truncate">
+                                            <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="font-medium text-accent-content"></span>
+                                            <span x-show="! $store.clientPresence.label({{ $item->id }})">{{ \App\Support\WhatsAppText::html((string) $item->preview) }}</span>
+                                        </span>
+                                        @if ($unread > 0)
+                                            <span data-testid="card-unread" class="min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center tabular-nums text-xs font-semibold text-accent-foreground"><span aria-hidden="true">{{ $unread > 99 ? '99+' : $unread }}</span><span class="sr-only">mensagens não lidas: {{ $unread }}</span></span>
+                                        @endif
                                     </span>
-                                    @if ($unread > 0)
-                                        <span data-testid="card-unread" class="min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center tabular-nums text-xs font-semibold text-accent-foreground"><span aria-hidden="true">{{ $unread > 99 ? '99+' : $unread }}</span><span class="sr-only">mensagens não lidas: {{ $unread }}</span></span>
-                                    @endif
-                                </span>
+                                @endunless
                                 @if ($hasMeta)
                                     <span data-testid="card-meta" class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-ink-3">
                                         @if ($showChannel)

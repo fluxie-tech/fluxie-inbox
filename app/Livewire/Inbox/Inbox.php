@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
+use App\Enums\QueueDensity;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
@@ -229,6 +230,8 @@ class Inbox extends Component
     #[On('realtime-reconnected')]
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.
     #[On('tags-changed')]
+    // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
+    #[On('queue-density-changed')]
     public function refresh(): void {}
 
     private function user(): User
@@ -265,6 +268,7 @@ class Inbox extends Component
 
         return view('livewire.inbox.inbox', [
             ...app(TicketQueueQuery::class)->snapshot($user, $this->tab, $this->tagId, $this->search, $ticket),
+            'compact' => $user->queue_density === QueueDensity::COMPACTO,
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),
