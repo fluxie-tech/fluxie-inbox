@@ -31,7 +31,7 @@
         x-ref="wave"
         class="row-start-1 flex h-8 cursor-pointer touch-none items-center gap-[2px]"
     >
-        <template x-for="(bar, index) in bars" x-bind:key="index">
+        <template x-for="(_, index) in bars" x-bind:key="index">
             <span aria-hidden="true" class="w-[3px] shrink-0 rounded-full" x-bind:style="barStyle(index)"></span>
         </template>
     </div>
@@ -50,7 +50,7 @@
     <div data-testid="audio-meta" class="col-start-2 flex items-center gap-1">
         @if ($inbound)
             {{-- Microfone: cinza antes de ouvir, `read` depois do fim; o texto para leitor de tela não rouba o foco. --}}
-            <span data-testid="audio-heard" x-bind:class="heard ? 'text-read' : 'text-ink-3'" class="inline-flex text-ink-3">
+            <span data-testid="audio-heard" x-bind:class="heard ? 'text-read' : 'text-ink-3'" class="inline-flex">
                 <flux:icon.microphone variant="solid" class="size-3.5" aria-hidden="true" />
                 <span class="sr-only" x-text="heardLabel">Áudio não ouvido</span>
             </span>

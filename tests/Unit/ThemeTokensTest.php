@@ -191,17 +191,30 @@ class ThemeTokensTest extends TestCase
         }
     }
 
+    /** O microfone "não ouvido" é ícone (não texto): pede 3:1 e o `ink-3` dá ao menos isso sobre os fundos de bolha nos dois temas. */
+    public function test_microfone_ink_3_tem_contraste_de_icone_nas_bolhas(): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            foreach (['bubble-out' => $t['bubble-out'], 'surface' => $t['surface']] as $ground => $hex) {
+                $this->assertGreaterThanOrEqual(3.0, $this->ratio($t['ink-3'], $hex), "{$theme}: ink-3 sobre {$ground}");
+            }
+        }
+    }
+
     /**
-     * Dentro das bolhas tudo está sobre fundo tingido: nada de `text-ink-3` nas views do conteúdo delas. O `audio-player` fica de
-     * fora: o único `ink-3` é o ícone decorativo do microfone "não ouvido" (o texto equivalente vai em `sr-only`).
+     * Dentro das bolhas tudo está sobre fundo tingido: nada de `text-ink-3` nas views do conteúdo delas. Só o `audio-player` tem
+     * uma ocorrência: o bind do ícone decorativo do microfone "não ouvido" (o texto equivalente vai em `sr-only`).
      */
     public function test_conteudo_das_bolhas_nao_usa_ink_3(): void
     {
         $root = dirname(__DIR__, 2).'/resources/views/livewire/inbox/';
         $offenders = [];
 
-        foreach (['media', 'location', 'contact', 'quote-preview', 'message-time'] as $view) {
-            if (str_contains((string) file_get_contents($root.$view.'.blade.php'), 'text-ink-3')) {
+        foreach (['media', 'location', 'contact', 'quote-preview', 'audio-player', 'message-time'] as $view) {
+            // Exceção única: o bind do microfone "não ouvido" (ícone decorativo, ver o teste de contraste logo abaixo).
+            $source = str_replace("heard ? 'text-read' : 'text-ink-3'", '', (string) file_get_contents($root.$view.'.blade.php'));
+
+            if (str_contains($source, 'text-ink-3')) {
                 $offenders[] = $view;
             }
         }

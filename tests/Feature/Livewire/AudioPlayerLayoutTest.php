@@ -76,6 +76,15 @@ class AudioPlayerLayoutTest extends TestCase
         $this->assertStringContainsString('data-testid="audio-heard"', $html);
     }
 
+    /** A cor do microfone vem só do bind: classe estática junto com a do bind deixaria a ordem do CSS decidir. */
+    public function test_microfone_nao_tem_cor_estatica(): void
+    {
+        $classes = $this->classesOf($this->html(), 'data-testid="audio-heard"');
+
+        $this->assertStringNotContainsString('text-ink-3', $classes);
+        $this->assertStringNotContainsString('text-read', $classes);
+    }
+
     public function test_audio_da_equipe_nao_tem_inbound_nem_microfone(): void
     {
         $html = $this->html(MessageDirection::OUT);

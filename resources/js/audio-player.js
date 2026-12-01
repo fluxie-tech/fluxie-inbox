@@ -45,6 +45,8 @@ document.addEventListener('alpine:init', () => {
         width: 0,
         heard: false,
         resumeAt: 0,
+        pendingResume: false,
+        blobUrl: '',
 
         init() {
             const audio = this.$refs.audio;
@@ -59,15 +61,17 @@ document.addEventListener('alpine:init', () => {
             }
 
             // Reagrupa o envelope no número de barras que cabe na largura, sem novo download.
-            new ResizeObserver((entries) => {
+            this.resizer = new ResizeObserver((entries) => {
                 this.width = entries[0].contentRect.width;
                 this.layout();
-            }).observe(this.$refs.wave);
+            });
+            this.resizer.observe(this.$refs.wave);
 
             audio.addEventListener('timeupdate', () => (this.current = audio.currentTime));
             audio.addEventListener('loadedmetadata', () => {
                 if (Number.isFinite(audio.duration)) {
                     this.duration = audio.duration;
+                    this.applyResume();
                 }
             });
             audio.addEventListener('play', () => {
@@ -79,9 +83,9 @@ document.addEventListener('alpine:init', () => {
                 this.playing = false;
 
                 // Posição só no pause (não no timeupdate); o fim não conta: o `ended` marca como ouvido.
-                if (this.inbound && !audio.ended && audio.currentTime > 1) {
+                if (this.inbound && !audio.ended) {
                     remember(storage(), this.id, audio.currentTime);
-                    this.resumeAt = audio.currentTime;
+                    this.resumeAt = audio.currentTime > 1 ? audio.currentTime : 0;
                 }
             });
             audio.addEventListener('ended', () => {
@@ -96,20 +100,50 @@ document.addEventListener('alpine:init', () => {
             });
 
             // Só um áudio toca por vez, como no WhatsApp Web.
-            window.addEventListener('audio-player:play', (event) => {
+            this.onOtherPlay = (event) => {
                 if (event.detail !== this.$el) {
                     audio.pause();
                 }
-            });
+            };
+            window.addEventListener('audio-player:play', this.onOtherPlay);
 
             // Só busca o arquivo quando o player aparece na tela.
-            const observer = new IntersectionObserver((entries) => {
+            this.visibility = new IntersectionObserver((entries) => {
                 if (entries.some((entry) => entry.isIntersecting)) {
-                    observer.disconnect();
+                    this.visibility.disconnect();
                     this.prepare();
                 }
             });
-            observer.observe(this.$el);
+            this.visibility.observe(this.$el);
+        },
+
+        // O Alpine chama ao tirar o player da tela (troca de conversa): solta observers, listener global e o blob.
+        destroy() {
+            this.resizer?.disconnect();
+            this.visibility?.disconnect();
+            window.removeEventListener('audio-player:play', this.onOtherPlay);
+
+            if (!this.$refs.audio.paused) {
+                this.$refs.audio.pause(); // o `pause` grava a posição
+            }
+
+            if (this.blobUrl) {
+                URL.revokeObjectURL(this.blobUrl);
+            }
+        },
+
+        // Salta para a posição guardada quando a duração já é conhecida; senão o `loadedmetadata` chama de novo.
+        applyResume() {
+            const audio = this.$refs.audio;
+            const length = Number.isFinite(this.duration) && this.duration > 0 ? this.duration : audio.duration;
+
+            if (this.pendingResume && Number.isFinite(length) && length > 0) {
+                this.pendingResume = false;
+
+                if (this.resumeAt > 0 && this.resumeAt < length) {
+                    audio.currentTime = this.resumeAt;
+                }
+            }
         },
 
         async prepare() {
@@ -131,7 +165,8 @@ document.addEventListener('alpine:init', () => {
                 }
 
                 const buffer = await response.arrayBuffer();
-                audio.src = URL.createObjectURL(new Blob([buffer], { type: response.headers.get('content-type') ?? 'audio/ogg' }));
+                this.blobUrl = URL.createObjectURL(new Blob([buffer], { type: response.headers.get('content-type') ?? 'audio/ogg' }));
+                audio.src = this.blobUrl;
 
                 const decoded = await decode(buffer);
                 this.envelope = decoded.envelope;
@@ -185,8 +220,9 @@ document.addEventListener('alpine:init', () => {
 
             if (audio.paused) {
                 // Retoma de onde parou (também depois de trocar de conversa e voltar).
-                if (this.inbound && audio.currentTime === 0 && this.resumeAt > 0 && Number.isFinite(this.duration) && this.resumeAt < this.duration) {
-                    audio.currentTime = this.resumeAt;
+                if (this.inbound && audio.currentTime === 0 && this.resumeAt > 0) {
+                    this.pendingResume = true;
+                    this.applyResume();
                 }
 
                 audio.play().catch(() => (this.playing = false));
@@ -201,6 +237,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         seekTo(fraction) {
+            this.pendingResume = false;
+            this.resumeAt = 0;
+
             if (this.duration > 0) {
                 this.$refs.audio.currentTime = Math.min(1, Math.max(0, fraction)) * this.duration;
             }
@@ -227,6 +266,8 @@ document.addEventListener('alpine:init', () => {
 
             if (step !== undefined) {
                 event.preventDefault();
+                this.pendingResume = false;
+                this.resumeAt = 0;
                 this.$refs.audio.currentTime = Math.max(0, this.$refs.audio.currentTime + step);
             }
         },
