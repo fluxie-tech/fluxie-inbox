@@ -91,15 +91,15 @@ class SyncContactToGoogle
         try {
             return $this->push(new PeopleClient($token, $this->accountEmail(), $deadline), $contact, $person, $auto);
         } catch (GooglePeopleException $e) {
-            if ($e->reason === 'unauthorized' && now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+            if ($e->reason !== 'unauthorized') {
+                throw $e;
+            }
+
+            if (now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
                 throw new GooglePeopleException('unavailable');
             }
 
-            $renewed = $e->reason === 'unauthorized' ? $this->account->renew() : null;
-
-            if ($renewed === null) {
-                throw $e;
-            }
+            $renewed = $this->account->renew() ?? throw $e;
 
             return $this->push(new PeopleClient($renewed, $this->accountEmail(), $deadline), $contact, $person, $auto);
         }
@@ -114,10 +114,7 @@ class SyncContactToGoogle
         $known = $contact->google_resource_name === null ? null : $client->getContact($contact->google_resource_name);
 
         if ($known !== null) {
-            // Sem hash nunca houve PATCH: o contato só foi ligado e o Google tem dados que o app não tem, que não se apagam.
-            $fields = $contact->google_payload_hash === null ? array_keys($person) : $this->mapper->fields();
-
-            return ['updated', $this->update($client, $known, $person, $fields)];
+            return ['updated', $this->update($client, $known, $person, $this->mapper->fieldsToSend($person, $contact->google_payload_hash))];
         }
 
         $existing = $this->findExisting($client, $contact);

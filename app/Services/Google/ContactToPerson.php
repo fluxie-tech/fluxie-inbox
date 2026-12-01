@@ -46,6 +46,18 @@ class ContactToPerson
     }
 
     /**
+     * Sem hash nunca houve PATCH: o contato só foi ligado e o Google tem dados que o app não tem, que não se apagam; só vão os
+     * campos que o app tem. Com hash, a máscara completa.
+     *
+     * @param  array<string, mixed>  $person
+     * @return list<string>
+     */
+    public function fieldsToSend(array $person, ?string $lastHash): array
+    {
+        return $lastHash === null ? array_keys($person) : $this->fields();
+    }
+
+    /**
      * @param  array<mixed>  $person
      */
     public function hash(array $person): string
