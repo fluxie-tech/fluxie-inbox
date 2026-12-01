@@ -39,6 +39,11 @@ class LoginScreenTest extends TestCase
             ->assertDontSee('Esqueci');
     }
 
+    public function test_manter_conectado_tem_alvo_de_ao_menos_24px(): void
+    {
+        $this->get('/login')->assertOk()->assertSeeHtml('min-h-6')->assertSeeInOrder(['<ui-label', 'min-h-6', 'Manter conectado'], false);
+    }
+
     public function test_login_cita_o_primeiro_nome_do_administrador(): void
     {
         User::factory()->create(['name' => ' Jessé Pasqualin', 'role' => UserRole::ADMIN, 'active' => true]);

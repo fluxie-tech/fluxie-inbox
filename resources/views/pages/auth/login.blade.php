@@ -28,12 +28,11 @@
                 required
             />
 
-            <flux:checkbox
-                name="remember"
-                label="Manter conectado"
-                :checked="old('remember')"
-                class="text-sm"
-            />
+            {{-- O rótulo leva min-h-6: alvo de 24 px (WCAG 2.5.8) sem mudar o desenho. --}}
+            <flux:field variant="inline" class="items-center">
+                <flux:checkbox name="remember" :checked="old('remember')" class="text-sm" />
+                <flux:label class="min-h-6">Manter conectado</flux:label>
+            </flux:field>
 
             <flux:button variant="primary" type="submit" class="w-full" data-test="login-button">
                 Entrar
