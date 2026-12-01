@@ -19,6 +19,11 @@ export function isShortcut(event) {
     return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && String(event.key).toLowerCase() === 'k';
 }
 
+/** Esc fecha a busca aberta de qualquer lugar da página, não só com o foco dentro dela. */
+export function escapeCloses(open, key) {
+    return open === true && key === 'Escape';
+}
+
 /** O rótulo do atalho na barra: ⌘K no Mac e no iOS, Ctrl K no resto. */
 export function shortcutLabel(platform) {
     return /mac|iphone|ipad|ipod/i.test(String(platform ?? '')) ? '⌘K' : 'Ctrl K';
@@ -127,15 +132,15 @@ if (typeof document !== 'undefined') {
 
         const root = dialog();
 
-        if (!root?.open || !root.contains(event.target)) {
-            return;
-        }
-
-        // No campo de busca o Esc do navegador só limpa o texto; aqui ele sempre fecha.
-        if (event.key === 'Escape') {
+        // No campo de busca o Esc do navegador só limpa o texto; aqui ele sempre fecha, com o foco onde estiver.
+        if (escapeCloses(root?.open, event.key)) {
             event.preventDefault();
             root.close();
 
+            return;
+        }
+
+        if (!root?.open || !root.contains(event.target)) {
             return;
         }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isShortcut, stepActive } from '../../resources/js/command-palette.js';
+import { escapeCloses, isShortcut, stepActive } from '../../resources/js/command-palette.js';
 
 test('stepActive: circular nos dois sentidos', () => {
     assert.equal(stepActive(0, 3, 'ArrowDown'), 1);
@@ -36,4 +36,10 @@ test('shortcutLabel: ⌘K no Mac e no iOS, Ctrl K no resto', async () => {
     assert.equal(shortcutLabel('Win32'), 'Ctrl K');
     assert.equal(shortcutLabel('Linux x86_64'), 'Ctrl K');
     assert.equal(shortcutLabel(undefined), 'Ctrl K');
+});
+
+test('escapeCloses: Esc com a busca aberta fecha de qualquer lugar; fechada, não faz nada', () => {
+    assert.equal(escapeCloses(true, 'Escape'), true);
+    assert.equal(escapeCloses(false, 'Escape'), false);
+    assert.equal(escapeCloses(true, 'Enter'), false);
 });

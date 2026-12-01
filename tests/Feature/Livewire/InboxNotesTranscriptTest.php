@@ -27,6 +27,29 @@ class InboxNotesTranscriptTest extends TestCase
         return [$me, $ticket];
     }
 
+    public function test_conversa_sem_linha_alguma_mostra_o_estado_vazio(): void
+    {
+        [$me, $ticket] = $this->mine();
+
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
+            ->assertSeeHtml('data-empty-state')
+            ->assertSee('Nenhuma mensagem neste atendimento ainda.');
+    }
+
+    public function test_conversa_com_so_uma_nota_ou_com_mensagem_nao_mostra_o_estado_vazio(): void
+    {
+        [$me, $ticket] = $this->mine();
+        TicketNote::factory()->for($ticket)->create(['user_id' => $me->id, 'body' => 'so a equipe']);
+
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
+            ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
+
+        Message::factory()->for($ticket)->create(['body' => 'oi']);
+
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
+            ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
+    }
+
     public function test_nota_aparece_entre_as_mensagens_na_ordem_do_horario(): void
     {
         [$me, $ticket] = $this->mine();
