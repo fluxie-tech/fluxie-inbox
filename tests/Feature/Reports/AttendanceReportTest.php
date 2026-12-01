@@ -318,7 +318,7 @@ class AttendanceReportTest extends TestCase
 
         $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
 
-        $this->assertSame(['0% vs 7 dias anteriores', null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
+        $this->assertSame(['sem mudança vs 7 dias anteriores', null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
     }
 
     public function test_importado_do_periodo_anterior_nao_conta_na_comparacao(): void
@@ -327,6 +327,55 @@ class AttendanceReportTest extends TestCase
         $this->answered(192, 5, ClosedReason::IMPORTADO->value);
 
         $this->assertNull(Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes')['opened']);
+    }
+
+    private function notesFor(): array
+    {
+        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+    }
+
+    public function test_queda_usa_o_sinal_de_menos_de_verdade(): void
+    {
+        $this->answered(24, 10);
+        $this->answered(192, 20);
+        $this->answered(200, 20);
+
+        $notes = $this->notesFor();
+
+        $this->assertSame(['−50% vs 7 dias anteriores', '−50% vs 7 dias anteriores', '+100 pontos vs 7 dias anteriores'], [$notes['opened'], $notes['median'], $notes['sla']]);
+    }
+
+    public function test_sem_diferenca_a_nota_diz_sem_mudanca(): void
+    {
+        $this->answered(24, 10);
+        $this->answered(192, 10);
+
+        $this->assertSame(array_fill(0, 3, 'sem mudança vs 7 dias anteriores'), array_values($this->notesFor()));
+    }
+
+    public function test_um_ponto_de_diferenca_no_singular(): void
+    {
+        // Atual 5 de 7 cumprem (71,4%); anterior 7 de 10 (70,0%).
+        foreach ([5, 5, 5, 5, 5, 20, 20] as $minutes) {
+            $this->answered(24, $minutes);
+        }
+        foreach ([5, 5, 5, 5, 5, 5, 5, 20, 20, 20] as $minutes) {
+            $this->answered(192, $minutes);
+        }
+
+        $this->assertSame('+1 ponto vs 7 dias anteriores', $this->notesFor()['sla']);
+    }
+
+    public function test_ticket_aberto_exatamente_no_inicio_conta_so_no_periodo_atual(): void
+    {
+        // 7 dias: o início é 00h de Brasília de 23/10 (03h UTC).
+        $this->answered(0, 5);
+        Ticket::query()->update(['opened_at' => CarbonImmutable::parse('2026-10-23 03:00:00'), 'first_wait_started_at' => CarbonImmutable::parse('2026-10-23 03:00:00'), 'first_human_reply_at' => CarbonImmutable::parse('2026-10-23 03:05:00')]);
+
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+
+        $this->assertSame(1, $page->viewData('data')['opened']);
+        $this->assertSame([null, null, null], array_values($page->viewData('notes')));
     }
 
     public function test_so_supervisor_e_admin_abrem_a_pagina(): void

@@ -35,10 +35,10 @@ class Index extends Component
         $zone = config()->string('app.timezone');
         $sla = CompanySettings::slaMinutes();
         $data = $report->for($from->setTimezone($zone), $now->setTimezone($zone), $sla);
-        // Hoje compara com ontem até a mesma hora; 7 e 30 dias, com o trecho de mesmo tamanho logo antes (sem repetir o instante `from`).
+        // Hoje compara com ontem até a mesma hora; 7 e 30 dias, com o trecho de mesmo tamanho logo antes (meio-aberto: o instante `from` fica só no atual).
         [$previousFrom, $previousTo] = $period === 'hoje'
             ? [$from->subDay(), $now->subDay()]
-            : [$from->subSeconds($now->getTimestamp() - $from->getTimestamp()), $from->subSecond()];
+            : [$from->subSeconds($now->getTimestamp() - $from->getTimestamp()), $from];
         $previous = $report->summary($previousFrom->setTimezone($zone), $previousTo->setTimezone($zone), $sla);
 
         return view('livewire.reports.index', [
@@ -60,20 +60,22 @@ class Index extends Component
      */
     private function notes(array $data, array $previous, string $label): array
     {
-        $relative = fn (?int $now, ?int $before): ?string => $now === null || ! $before ? null : self::signed((int) round(($now - $before) / $before * 100)).'% vs '.$label;
+        $relative = fn (?int $current, ?int $before): ?string => $current === null || ! $before ? null : self::change((int) round(($current - $before) / $before * 100), '%', $label);
         $points = $data['sla_percent'] === null || $previous['sla_percent'] === null ? null : (int) round($data['sla_percent'] - $previous['sla_percent']);
 
         return [
             'opened' => $previous['opened'] > 0 ? $relative($data['opened'], $previous['opened']) : null,
             'median' => $relative($data['median_seconds'], $previous['median_seconds']),
-            'sla' => $points === null ? null : self::signed($points).' '.(abs($points) === 1 ? 'ponto' : 'pontos').' vs '.$label,
+            'sla' => $points === null ? null : self::change($points, abs($points) === 1 ? ' ponto' : ' pontos', $label),
         ];
     }
 
-    /** "+12", "−5" (sinal de menos de verdade) ou "0". */
-    private static function signed(int $value): string
+    /** "+12% vs 7 dias anteriores", "−5% ..." (sinal de menos de verdade) ou, sem diferença, "sem mudança vs ...". */
+    private static function change(int $delta, string $unit, string $label): string
     {
-        return $value > 0 ? "+{$value}" : ($value < 0 ? '−'.abs($value) : '0');
+        $text = $delta > 0 ? "+{$delta}" : '−'.abs($delta);
+
+        return ($delta === 0 ? 'sem mudança' : $text.$unit).' vs '.$label;
     }
 
     /** A rotina de SLA grava a batida a cada minuto; sem batida nos últimos 3 minutos (ou nunca), os alertas podem estar parados. */

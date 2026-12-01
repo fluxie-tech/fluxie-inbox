@@ -51,16 +51,16 @@ class AttendanceReport
     }
 
     /**
-     * Só os três números dos cartões, para comparar com outro período sem refazer a parte "agora" do `for()`.
+     * Só os três números dos cartões, no intervalo [from, to) (o período anterior não repete o instante `from` do atual), para comparar com outro período sem refazer a parte "agora" do `for()`.
      *
      * @return array{opened: int, median_seconds: int|null, sla_percent: float|null}
      */
     public function summary(CarbonInterface $from, CarbonInterface $to, int $slaMinutes): array
     {
-        $seconds = array_column($this->responses($from, $to), 'seconds');
+        $seconds = array_column($this->responses($from, $to, true), 'seconds');
 
         return [
-            'opened' => $this->period($from, $to)->count(),
+            'opened' => $this->period($from, $to, true)->count(),
             'median_seconds' => $this->median($seconds),
             'sla_percent' => $this->slaPercent($seconds, $slaMinutes),
         ];
@@ -72,12 +72,12 @@ class AttendanceReport
      *
      * @return list<Response>
      */
-    public function responses(CarbonInterface $from, CarbonInterface $to): array
+    public function responses(CarbonInterface $from, CarbonInterface $to, bool $endExclusive = false): array
     {
         $hours = $this->hours->snapshot();
         $zone = config()->string('app.timezone');
 
-        return array_values($this->period($from, $to)->whereNotNull('tickets.first_human_reply_at')->whereNotNull('tickets.first_wait_started_at')
+        return array_values($this->period($from, $to, $endExclusive)->whereNotNull('tickets.first_human_reply_at')->whereNotNull('tickets.first_wait_started_at')
             ->get(['tickets.opened_at', 'tickets.assigned_user_id', 'tickets.first_wait_started_at', 'tickets.first_human_reply_at'])
             ->map(fn (object $row): array => [
                 'opened_at' => CarbonImmutable::parse($this->text($row->opened_at), $zone),
@@ -88,9 +88,10 @@ class AttendanceReport
     }
 
     /** Histórico importado não é atendimento deste sistema: fora dos números. */
-    private function period(CarbonInterface $from, CarbonInterface $to): Builder
+    private function period(CarbonInterface $from, CarbonInterface $to, bool $endExclusive = false): Builder
     {
-        return DB::table('tickets')->whereBetween('tickets.opened_at', [$from, $to])
+        return DB::table('tickets')
+            ->when($endExclusive, fn (Builder $q) => $q->where('tickets.opened_at', '>=', $from)->where('tickets.opened_at', '<', $to), fn (Builder $q) => $q->whereBetween('tickets.opened_at', [$from, $to]))
             ->where(fn (Builder $q) => $q->whereNull('tickets.closed_reason')->orWhere('tickets.closed_reason', '<>', ClosedReason::IMPORTADO->value));
     }
 
