@@ -238,6 +238,11 @@ flow-node { display: block; }
     display: none !important;
 }
 
+/* A linha dos avisos do topo (banner.blade.php) some inteira quando nenhum aviso está à vista. */
+[data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) {
+    display: none;
+}
+
 /* A barra de rolagem da janela aparece e some entre páginas; sem reservá-la, o bloco centralizado (submenu das Configurações) se deslocava pela metade da largura dela. */
 html:has([data-page-layout]) {
     scrollbar-gutter: stable;

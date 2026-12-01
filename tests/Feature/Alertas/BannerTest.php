@@ -112,4 +112,109 @@ class BannerTest extends TestCase
         $this->actingAs($eu);
         Livewire::test(Banner::class)->assertSee('SLA estourado');
     }
+
+    private function xpath(string $html): \DOMXPath
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return new \DOMXPath($dom);
+    }
+
+    public function test_as_duas_regioes_existem_sem_nenhum_estado_e_ficam_dentro_da_linha(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $xpath = $this->xpath(Livewire::test(Banner::class)->html());
+
+        $this->assertSame(1, $xpath->query('//*[@data-alert-line]//*[@role="alert"][@aria-live="assertive"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@data-alert-line]//*[@role="status"][@aria-live="polite"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@data-alert-line]//*[@data-dismiss-all]')->length);
+    }
+
+    public function test_canal_caido_vira_item_critico_com_silenciar_e_ver_canais_so_para_admin(): void
+    {
+        Channel::factory()->create(['name' => 'Comercial', 'status' => ChannelStatus::FAILED]);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]));
+        $html = Livewire::test(Banner::class)->html();
+        $item = $this->xpath($html)->query('//*[@role="alert"]//*[@data-alert="connection-down"]');
+
+        $this->assertSame(1, $item->length);
+        $this->assertStringContainsString('WhatsApp desconectado: Comercial', preg_replace('/\s+/', ' ', $item->item(0)->textContent));
+        $this->assertStringContainsString('aria-label="Ações do aviso de WhatsApp"', $html);
+        $this->assertStringContainsString('wire:click="mute(15)"', $html);
+        $this->assertStringContainsString('wire:click="mute(60)"', $html);
+        $this->assertStringContainsString('Silenciar som 15 min', $html);
+        $this->assertStringContainsString('Silenciar 1 h', $html);
+        $this->assertStringNotContainsString('Ver canais', $html);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $this->assertStringContainsString('Ver canais', Livewire::test(Banner::class)->html());
+    }
+
+    public function test_sla_estourado_tem_o_numero_e_o_link_abrir_na_regiao_de_status(): void
+    {
+        $dono = User::factory()->create();
+        Ticket::factory()->count(2)->create([
+            'channel_id' => Channel::factory()->create(['status' => ChannelStatus::WORKING])->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $dono->id,
+            'waiting_since' => now()->subHour(),
+            'sla_due_at' => now()->subMinutes(5),
+        ]);
+        $this->actingAs($dono);
+
+        $xpath = $this->xpath(Livewire::test(Banner::class)->html());
+        $item = $xpath->query('//*[@role="status"]//*[@data-alert="sla-breached"]');
+
+        $this->assertSame(1, $item->length);
+        $this->assertStringContainsString('SLA estourado: 2', preg_replace('/\s+/', ' ', $item->item(0)->textContent));
+        $link = $xpath->query('.//a[normalize-space()="Abrir"]', $item->item(0));
+        $this->assertSame(1, $link->length);
+        $this->assertSame(route('inbox'), $link->item(0)->getAttribute('href'));
+    }
+
+    public function test_voltou_e_item_dispensavel_do_tipo_recovered(): void
+    {
+        $canal = Channel::factory()->create(['name' => 'Comercial', 'status' => ChannelStatus::WORKING]);
+        $this->actingAs(User::factory()->create());
+
+        $html = Livewire::test(Banner::class)->call('onChannelStatus', ['channel_id' => $canal->id, 'status' => 'WORKING'])->html();
+        $item = $this->xpath($html)->query('//*[@role="status"]//*[@data-alert="connection-up"][@data-dismiss="recovered"]');
+
+        $this->assertSame(1, $item->length);
+        $this->assertStringContainsString('WhatsApp voltou: Comercial', preg_replace('/\s+/', ' ', $item->item(0)->textContent));
+    }
+
+    public function test_avisos_do_navegador_ficam_na_linha_escondidos_e_fora_do_morph(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $xpath = $this->xpath(Livewire::test(Banner::class)->html());
+
+        $offline = $xpath->query('//*[@role="alert"]//*[@id="alerts-offline"]');
+        $reconnecting = $xpath->query('//*[@role="status"]//*[@id="alerts-reconnecting"]');
+
+        foreach ([$offline, $reconnecting] as $nodes) {
+            $this->assertSame(1, $nodes->length);
+            $this->assertTrue($nodes->item(0)->hasAttribute('hidden'));
+            $this->assertTrue($nodes->item(0)->hasAttribute('wire:ignore'));
+            $this->assertSame('offline', $nodes->item(0)->getAttribute('data-dismiss'));
+        }
+    }
+
+    public function test_layout_nao_inclui_mais_o_alerts_local(): void
+    {
+        $this->assertFileDoesNotExist(resource_path('views/components/alerts-local.blade.php'));
+        $this->assertStringNotContainsString('alerts-local', (string) file_get_contents(resource_path('views/layouts/inbox.blade.php')));
+        $this->assertStringNotContainsString('alerts-local', (string) file_get_contents(resource_path('views/layouts/app.blade.php')));
+    }
+
+    public function test_pagina_tem_um_so_dispensar_todos_e_nenhum_botao_por_item(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $html = (string) $this->get(route('inbox'))->assertOk()->getContent();
+        $this->assertSame(1, $this->xpath($html)->query('//*[@data-dismiss-all]')->length);
+        $this->assertStringNotContainsString('data-dismiss-button', $html);
+        $this->assertStringNotContainsString('text-[13px]', (string) file_get_contents(resource_path('views/livewire/alerts/banner.blade.php')));
+    }
 }

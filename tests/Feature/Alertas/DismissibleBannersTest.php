@@ -37,8 +37,8 @@ class DismissibleBannersTest extends TestCase
 
         $this->assertStringContainsString('data-dismiss="whatsapp"', $html);
         $this->assertStringContainsString('data-signature="'.$a->id.'@', $html);
-        $this->assertStringContainsString('aria-label="Dispensar aviso de', $html);
-        $this->assertStringContainsString('data-dismiss-button', $html);
+        $this->assertStringContainsString('aria-label="Dispensar avisos"', $html);
+        $this->assertStringContainsString('data-dismiss-all', $html);
     }
 
     public function test_a_assinatura_do_whatsapp_muda_quando_outro_canal_cai(): void
@@ -65,18 +65,18 @@ class DismissibleBannersTest extends TestCase
 
         $this->assertStringContainsString('data-dismiss="sla"', $html);
         $this->assertSame('3', $this->signature($html, 'sla'));
-        $this->assertStringContainsString('aria-label="Dispensar aviso de', $html);
     }
 
-    public function test_faixas_do_navegador_tem_x_e_tipo(): void
+    public function test_faixas_do_navegador_tem_tipo_e_assinatura_inicial(): void
     {
-        $html = (string) $this->blade('<x-alerts-local />');
+        $this->actingAs(User::factory()->create());
+        $html = Livewire::test(Banner::class)->html();
 
         $this->assertStringContainsString('data-dismiss="offline"', $html);
         $this->assertStringContainsString('data-signature="0"', $html);
         $this->assertStringNotContainsString('id="alerts-audio"', $html);
         $this->assertStringNotContainsString('data-dismiss="audio"', $html);
-        $this->assertSame(1, substr_count($html, 'data-dismiss-button="'));
+        $this->assertStringNotContainsString('data-dismiss-button', $html);
     }
 
     private function signature(string $html, string $kind): string

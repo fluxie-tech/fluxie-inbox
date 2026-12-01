@@ -1,4 +1,4 @@
-// O ✕ das faixas fixas do topo (`[data-dismiss]`, ver resources/views/components/alert-dismiss.blade.php): esconde a faixa por um tempo e
+// O ✕ da linha dos avisos do topo (`[data-dismiss-all]`, ver resources/views/livewire/alerts/banner.blade.php) dispensa os itens `[data-dismiss]`: esconde a faixa por um tempo e
 // ela volta sozinha. A regra de quando a dispensa vale é pura (alerts-rules.js). Só esconde (`data-dismissed` + CSS): o elemento fica no DOM
 // porque o som repetido do alerta (alerts.js) depende dele estar lá.
 import { DISMISSALS, dismissEntry, isDismissed } from './alerts-rules';
@@ -65,11 +65,19 @@ export function apply() {
 }
 
 if (typeof document !== 'undefined') {
+    // O ✕ da linha dispensa de uma vez todo aviso que está à vista nela.
     document.addEventListener('click', (event) => {
-        const banner = event.target instanceof Element ? event.target.closest('[data-dismiss-button]')?.closest('[data-dismiss]') : null;
+        const line = event.target instanceof Element && event.target.closest('[data-dismiss-all]') ? document.querySelector('[data-alert-line]') : null;
 
-        if (banner && DISMISSALS[banner.dataset.dismiss]) {
-            write(banner.dataset.dismiss, dismissEntry(banner.dataset.dismiss, Date.now(), banner.dataset.signature ?? ''));
+        line?.querySelectorAll('[data-dismiss]:not([hidden]):not([data-dismissed])').forEach((banner) => {
+            const kind = banner.dataset.dismiss;
+
+            if (DISMISSALS[kind]) {
+                write(kind, dismissEntry(kind, Date.now(), banner.dataset.signature ?? ''));
+            }
+        });
+
+        if (line) {
             apply();
         }
     });

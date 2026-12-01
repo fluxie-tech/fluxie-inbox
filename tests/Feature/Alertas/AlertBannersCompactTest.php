@@ -30,46 +30,33 @@ class AlertBannersCompactTest extends TestCase
         return new \DOMXPath($dom);
     }
 
-    public function test_avisos_tem_uma_linha_compacta_e_texto_completo_no_title(): void
+    public function test_avisos_dividem_uma_linha_compacta_em_12_px(): void
     {
         $xpath = $this->xpath();
+        $line = $xpath->query('//*[@data-alert-line]');
 
-        foreach (['connection-down', 'sla-breached'] as $kind) {
-            $alert = $xpath->query('//*[@data-alert="'.$kind.'"]')->item(0);
-            $text = $xpath->query('.//p', $alert)->item(0);
-
-            $this->assertNotNull($alert, $kind);
-            $this->assertStringContainsString('py-1.5', $alert->getAttribute('class'), $kind);
-            $this->assertStringContainsString('text-xs', $alert->getAttribute('class'), $kind);
-            $this->assertStringContainsString('truncate', $text->getAttribute('class'), $kind);
-            $this->assertSame(trim(preg_replace('/\s+/', ' ', $text->textContent)), $text->getAttribute('title'), $kind);
-        }
+        $this->assertSame(1, $line->length);
+        $this->assertStringContainsString('text-xs', $line->item(0)->getAttribute('class'));
+        $this->assertStringContainsString('bg-surface', $line->item(0)->getAttribute('class'));
+        $this->assertStringNotContainsString('text-[13px]', $line->item(0)->getAttribute('class'));
+        $this->assertSame(2, $xpath->query('.//*[@data-alert]', $line->item(0))->length);
     }
 
-    public function test_botoes_dos_avisos_sao_flux_button_pequeno(): void
+    public function test_so_a_lista_de_canais_encolhe_e_leva_o_nome_inteiro_no_title(): void
     {
-        $xpath = $this->xpath();
-        $buttons = $xpath->query('//*[@data-alert="connection-down"]//*[@data-flux-button] | //*[@data-alert="sla-breached"]//*[@data-flux-button] | //*[@id="alerts-audio-enable"]');
+        $list = $this->xpath()->query('//*[@data-alert="connection-down"]//*[contains(@class,"truncate")]')->item(0);
 
-        $this->assertGreaterThanOrEqual(4, $buttons->length);
+        $this->assertNotNull($list);
+        $this->assertSame('Loja Centro', $list->getAttribute('title'));
+    }
+
+    public function test_botoes_da_linha_tem_alvo_de_24_px(): void
+    {
+        $buttons = $this->xpath()->query('//*[@data-alert-line]//*[@data-flux-button]');
+
+        $this->assertGreaterThanOrEqual(2, $buttons->length);
         foreach ($buttons as $button) {
-            $this->assertNotNull($button->attributes->getNamedItem('data-flux-button'), $button->textContent);
             $this->assertStringContainsString('h-6', $button->getAttribute('class'), trim($button->textContent));
-        }
-    }
-
-    /** Em tela estreita (celular) o texto não pode ficar sem largura: o aviso quebra linha e mostra o texto inteiro; a linha única é de `sm` para cima. */
-    public function test_avisos_quebram_linha_e_mostram_o_texto_inteiro_em_tela_estreita(): void
-    {
-        $xpath = $this->xpath();
-
-        foreach (['connection-down', 'sla-breached'] as $kind) {
-            $alert = $xpath->query('//*[@data-alert="'.$kind.'"]')->item(0);
-            $text = $xpath->query('.//p', $alert)->item(0);
-
-            $this->assertStringContainsString('max-sm:flex-wrap', $alert->getAttribute('class'), $kind);
-            $this->assertStringContainsString('sm:truncate', $text->getAttribute('class'), $kind);
-            $this->assertDoesNotMatchRegularExpression('/(^|\s)truncate(\s|$)/', $text->getAttribute('class'), $kind);
         }
     }
 }
