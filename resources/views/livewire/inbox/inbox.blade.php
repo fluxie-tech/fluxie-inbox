@@ -246,16 +246,14 @@
                     </div>
                     <div class="min-w-48 flex-1">
                         <flux:input wire:model="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
-                        @error('transferNote')
-                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                        @enderror
                     </div>
                     <flux:button type="submit" variant="primary" size="sm">Transferir</flux:button>
                     <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                 </form>
             @elseif ($panel === 'close')
-                <form wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="space-y-3 border-b border-line bg-surface px-4 py-3">
-                    <p class="text-xs text-ink-3">Encerrar {{ $ticket->protocol }}. A próxima mensagem do cliente abre um ticket novo.</p>
+                {{-- Uma faixa só (motivo e resumo lado a lado) para não engolir a conversa; quebra de linha na coluna estreita. --}}
+                <form wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line bg-surface px-4 py-3">
+                    <p class="basis-full text-xs text-ink-3">Encerrar {{ $ticket->protocol }}. A próxima mensagem do cliente abre um ticket novo.</p>
                     <div class="w-56">
                         <flux:select wire:model.live="closeReasonId" label="Motivo do encerramento">
                             <flux:select.option value="">Escolha o motivo</flux:select.option>
@@ -263,18 +261,11 @@
                                 <flux:select.option :value="$closeReason->id">{{ $closeReason->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
-                        @error('closeReasonId')
-                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                        @enderror
                     </div>
-                    <div>
-                        <flux:textarea wire:model="closeSummary" rows="3" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" />
-                        <p class="mt-1 text-xs text-ink-3">{{ $summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional.' }} Aparece no histórico do contato e na auditoria.</p>
-                        @error('closeSummary')
-                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                        @enderror
+                    <div class="min-w-64 flex-1">
+                        <flux:textarea wire:model="closeSummary" rows="2" resize="vertical" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" :description:trailing="($summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional.').' Aparece no histórico do contato e na auditoria.'" />
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex basis-full gap-2">
                         <flux:button type="submit" variant="primary" size="sm">Encerrar ticket</flux:button>
                         <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                     </div>

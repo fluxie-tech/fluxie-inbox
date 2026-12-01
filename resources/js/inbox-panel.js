@@ -13,8 +13,10 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
         opener: null,
 
         init() {
-            // Ao abrir, o foco ainda está no botão clicado (ou no gatilho do ⋯, para onde o Flux o devolve ao fechar o menu).
+            // Ao abrir, o foco ainda está no botão clicado (ou no gatilho do ⋯, para onde o Flux o devolve ao fechar o menu): guarda
+            // para devolver no fim e leva o foco ao primeiro campo, para quem usa teclado não passar pelo resto do cabeçalho.
             this.opener = document.activeElement;
+            this.$nextTick(() => this.$el.querySelector('select, input:not([type=hidden]), textarea')?.focus());
         },
 
         close() {
