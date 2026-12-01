@@ -8,9 +8,9 @@
     </flux:radio.group>
 
     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <x-stat label="Tickets abertos" :value="number_format($data['opened'], 0, ',', '.')" />
-        <x-stat label="1ª resposta mediana (horário de expediente)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" />
-        <x-stat label="SLA cumprido (horário de expediente)" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" />
+        <x-stat label="Tickets abertos" :value="number_format($data['opened'], 0, ',', '.')" :note="$notes['opened']" />
+        <x-stat label="1ª resposta mediana (horário de expediente)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" :note="$notes['median']" />
+        <x-stat label="SLA cumprido (horário de expediente)" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" :note="$notes['sla']" />
         <x-stat
             label="Sem resposta além do SLA"
             :value="$data['overdue']"

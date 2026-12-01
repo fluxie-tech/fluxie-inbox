@@ -15,6 +15,7 @@ use App\Services\Reports\AttendanceReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AttendanceReportTest extends TestCase
@@ -264,6 +265,68 @@ class AttendanceReportTest extends TestCase
         $opened = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('period', 'hoje')->viewData('data')['opened'];
 
         $this->assertSame(1, $opened, 'só o ticket aberto às 09h de Brasília é de hoje');
+    }
+
+    private function answered(int $hoursAgo, int $minutes, ?string $reason = null): void
+    {
+        $opened = now()->subHours($hoursAgo);
+        $this->ticket($this->a, '09:00', null, TicketStatus::ENCERRADO, $this->ana, [
+            'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->addMinutes($minutes), 'closed_reason' => $reason,
+        ]);
+    }
+
+    /** @return array<string, array{string, list<int>, string}> */
+    public static function comparisonPeriods(): array
+    {
+        // Atuais: 5 e 20 min. Anterior: 10 min. O de 13h UTC de ontem (10h em Brasília) passa da hora de agora e fica fora do "ontem até agora".
+        return [
+            'hoje' => ['hoje', [2, 1], 'ontem até agora'],
+            '7' => ['7', [24, 48], '7 dias anteriores'],
+            '30' => ['30', [24, 48], '30 dias anteriores'],
+        ];
+    }
+
+    /** @param list<int> $current */
+    #[DataProvider('comparisonPeriods')]
+    public function test_cartoes_comparam_com_o_periodo_anterior(string $period, array $current, string $label): void
+    {
+        $this->answered($current[0], 5);
+        $this->answered($current[1], 20);
+        $this->answered($period === 'hoje' ? 25 : ($period === '7' ? 192 : 960), 10);
+        if ($period === 'hoje') {
+            $this->answered(23, 1);
+        }
+
+        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('period', $period)->viewData('notes');
+
+        $this->assertSame(["+100% vs {$label}", "+25% vs {$label}", "−50 pontos vs {$label}"], [$notes['opened'], $notes['median'], $notes['sla']]);
+    }
+
+    public function test_sem_ticket_no_periodo_anterior_nao_ha_nota(): void
+    {
+        $this->answered(24, 5);
+
+        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+
+        $this->assertSame([null, null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
+    }
+
+    public function test_mediana_anterior_nula_fica_sem_nota_e_aberto_segue(): void
+    {
+        $this->answered(24, 5);
+        $this->ticket($this->a, '09:00', null, TicketStatus::AGUARDANDO, null, ['opened_at' => now()->subDays(8)]);
+
+        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+
+        $this->assertSame(['0% vs 7 dias anteriores', null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
+    }
+
+    public function test_importado_do_periodo_anterior_nao_conta_na_comparacao(): void
+    {
+        $this->answered(24, 5);
+        $this->answered(192, 5, ClosedReason::IMPORTADO->value);
+
+        $this->assertNull(Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes')['opened']);
     }
 
     public function test_so_supervisor_e_admin_abrem_a_pagina(): void

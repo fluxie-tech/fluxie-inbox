@@ -51,6 +51,22 @@ class AttendanceReport
     }
 
     /**
+     * Só os três números dos cartões, para comparar com outro período sem refazer a parte "agora" do `for()`.
+     *
+     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null}
+     */
+    public function summary(CarbonInterface $from, CarbonInterface $to, int $slaMinutes): array
+    {
+        $seconds = array_column($this->responses($from, $to), 'seconds');
+
+        return [
+            'opened' => $this->period($from, $to)->count(),
+            'median_seconds' => $this->median($seconds),
+            'sla_percent' => $this->slaPercent($seconds, $slaMinutes),
+        ];
+    }
+
+    /**
      * Uma linha por ticket aberto no período (fora o importado) cuja 1ª resposta humana atendeu uma espera medida: `seconds` é o
      * tempo de expediente entre o início dessa espera e a resposta. Quem a Tarefa 6, 8 e 9 também consome.
      *
