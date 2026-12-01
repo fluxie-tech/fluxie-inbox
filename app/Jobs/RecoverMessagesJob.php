@@ -48,6 +48,14 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
         return 'recover-result:'.$channelId;
     }
 
+    /** Só a rodada manual: o cartão do canal espera este número (também quando o job sai cedo, para não esperar à toa). */
+    private function storeResult(int $messages): void
+    {
+        if ($this->manual) {
+            Cache::put(self::resultKey($this->channelId), $messages, now()->addMinutes(10));
+        }
+    }
+
     /** Reenfileira por até 1 h se o canal estiver fora de WORKING naquele instante (oscilação); o limite é de tempo. */
     public function retryUntil(): \DateTimeInterface
     {
@@ -70,6 +78,8 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
         $channel = Channel::query()->find($this->channelId);
 
         if ($channel === null || ! $channel->active) {
+            $this->storeResult(0);
+
             return;
         }
 
@@ -82,6 +92,7 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
         // O aparelho trocou durante a queda: o histórico que o WAHA devolve agora é de outro número.
         if ($this->downSince !== null && $channel->phone_changed_at !== null && $channel->phone_changed_at->gte($this->downSince)) {
             Log::info('Recuperação cancelada: o número do canal mudou durante a queda', ['canal' => $channel->id]);
+            $this->storeResult(0);
 
             return;
         }
@@ -89,9 +100,7 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
         $result = $recover($channel, $this->from, $this->to);
 
         // A rodada manual deixa o resultado para o cartão do canal (com 0 o sino não avisa: seria alerta sem nada para ver).
-        if ($this->manual) {
-            Cache::put(self::resultKey($this->channelId), $result->messages, now()->addMinutes(10));
-        }
+        $this->storeResult($result->messages);
 
         if ($result->messages > 0) {
             Notification::send(app(AlertRecipients::class)->everyone(), new MessagesRecovered($channel, $result->messages, $result->conversations));

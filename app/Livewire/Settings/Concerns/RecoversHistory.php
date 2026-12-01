@@ -9,7 +9,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * As duas ações do cartão do canal que puxam mensagens do WhatsApp para dentro do sistema: recuperar uma janela de horas e
- * importar os últimos dias. Usa `channel` do componente.
+ * importar os últimos dias. Usa `channel` do componente. A recuperação manual deixa o resultado na chave de cache
+ * `RecoverMessagesJob::resultKey`; o cartão a lê no poll (`checkRecoverResult`) e desiste depois de 2 min sem resposta.
  */
 trait RecoversHistory
 {
@@ -20,6 +21,9 @@ trait RecoversHistory
 
     /** A rodada manual foi pedida e o job ainda não deixou o resultado: o cartão consulta de tempos em tempos. */
     public bool $recoverPending = false;
+
+    /** Instante (timestamp) do pedido da recuperação manual, para o poll desistir. */
+    public int $recoverAskedAt = 0;
 
     public ?string $importNotice = null;
 
@@ -57,20 +61,30 @@ trait RecoversHistory
             return;
         }
 
+        // Resultado de uma rodada anterior não vale para este pedido.
+        Cache::forget(RecoverMessagesJob::resultKey($this->channel->id));
         RecoverMessagesJob::dispatch($this->channel->id, now()->subHours($this->recoverHours)->toImmutable(), now()->toImmutable(), manual: true);
 
         $this->recoverNotice = 'Recuperação pedida. Se já houver uma em andamento neste canal, ela é reaproveitada. O resultado aparece aqui, ou no sino se houver mensagens.';
         $this->recoverPending = true;
+        $this->recoverAskedAt = now()->getTimestamp();
     }
 
-    /** Troca o aviso de "pedida" pelo resultado que o job deixou (com 0 mensagens o sino não avisa). */
-    private function showRecoverResult(): void
+    /** Chamado pelo poll: troca o aviso de "pedida" pelo resultado que o job deixou (com 0 mensagens o sino não avisa). */
+    public function checkRecoverResult(): void
     {
-        $messages = $this->recoverPending ? Cache::pull(RecoverMessagesJob::resultKey($this->channel->id)) : null;
+        if (! $this->recoverPending) {
+            return;
+        }
+
+        $messages = Cache::pull(RecoverMessagesJob::resultKey($this->channel->id));
 
         if ($messages !== null) {
             $this->recoverPending = false;
             $this->recoverNotice = $messages === 0 ? 'Nenhuma mensagem nova para recuperar.' : 'Recuperação concluída. O resultado está no sino.';
+        } elseif (now()->getTimestamp() - $this->recoverAskedAt >= 120) {
+            $this->recoverPending = false;
+            $this->recoverNotice = 'Sem resposta da recuperação ainda. Se chegar mensagem, o sino avisa.';
         }
     }
 }

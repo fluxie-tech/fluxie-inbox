@@ -51,7 +51,7 @@ class RecoverMessagesCardTest extends TestCase
 
         Cache::put(RecoverMessagesJob::resultKey($channel->id), 0, 600);
 
-        $card->call('$refresh')->assertSee('Nenhuma mensagem nova para recuperar.')->assertDontSee('Recuperação pedida');
+        $card->call('checkRecoverResult')->assertSee('Nenhuma mensagem nova para recuperar.')->assertDontSee('Recuperação pedida');
     }
 
     public function test_card_com_mensagens_recuperadas_aponta_para_o_sino(): void
@@ -61,7 +61,28 @@ class RecoverMessagesCardTest extends TestCase
 
         Cache::put(RecoverMessagesJob::resultKey($channel->id), 3, 600);
 
-        $card->call('$refresh')->assertSee('Recuperação concluída')->assertSee('sino');
+        $card->call('checkRecoverResult')->assertSee('Recuperação concluída')->assertSee('sino');
+    }
+
+    public function test_resultado_velho_de_outra_rodada_nao_vale_para_o_novo_pedido(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        Cache::put(RecoverMessagesJob::resultKey($channel->id), 0, 600);
+
+        $this->card($channel)->call('recover')->call('checkRecoverResult')
+            ->assertSee('Recuperação pedida')->assertDontSee('Nenhuma mensagem nova');
+    }
+
+    public function test_sem_resposta_em_2_minutos_o_card_para_de_esperar(): void
+    {
+        $card = $this->card(Channel::factory()->connected()->create())->call('recover');
+
+        $this->travelTo(now()->addSeconds(119));
+        $card->call('checkRecoverResult')->assertSee('Recuperação pedida')->assertSet('recoverPending', true);
+
+        $this->travelTo(now()->addSeconds(2));
+        $card->call('checkRecoverResult')->assertSee('Sem resposta da recuperação ainda. Se chegar mensagem, o sino avisa.')
+            ->assertDontSee('Recuperação pedida')->assertSet('recoverPending', false);
     }
 
     public function test_a_janela_padrao_e_de_24_horas(): void

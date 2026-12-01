@@ -160,6 +160,19 @@ class RecoverMessagesJobTest extends TestCase
         $this->assertSame(3, Cache::get(RecoverMessagesJob::resultKey($channel->id)));
     }
 
+    public function test_manual_que_sai_cedo_deixa_resultado_zero_para_o_card(): void
+    {
+        $this->serviceNeverRuns();
+        $inativo = Channel::factory()->connected()->create(['active' => false]);
+        $trocado = Channel::factory()->connected()->create(['waha_session' => 'outra', 'phone_changed_at' => now()->subMinutes(30)]);
+
+        $this->runJob($inativo, true);
+        $this->runJob($trocado, true, CarbonImmutable::now()->subHour());
+
+        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($inativo->id)));
+        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($trocado->id)));
+    }
+
     public function test_e_unico_por_canal_e_vai_para_a_fila_history(): void
     {
         $job = new RecoverMessagesJob(7, CarbonImmutable::now(), CarbonImmutable::now());
