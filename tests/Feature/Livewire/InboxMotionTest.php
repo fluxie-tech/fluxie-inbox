@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\DeliveryStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
@@ -129,6 +130,23 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t->call('refresh')));
     }
 
+    public function test_id_que_nao_passa_do_guardado_nao_anima_mesmo_depois_de_a_lista_encolher(): void
+    {
+        $this->mensagem(now()->subMinutes(3));
+        $t = $this->transcript();
+        $ultima = $this->mensagem(now()->subMinutes(2));
+        $this->assertFalse($this->pulou($t->call('refresh')));
+
+        // A lista encolhe (o maior id sai): o guardado não regride...
+        $id = $ultima->id;
+        $ultima->delete();
+        $this->assertTrue($this->pulou($t->call('refresh')));
+
+        // ...então voltar um id que não passa dele não anima.
+        Message::factory()->for($this->ticket)->create(['id' => $id, 'sent_at' => now()]);
+        $this->assertTrue($this->pulou($t->call('refresh')));
+    }
+
     public function test_a_primeira_mensagem_de_uma_conversa_vazia_anima(): void
     {
         $t = $this->transcript();
@@ -144,6 +162,7 @@ class InboxMotionTest extends TestCase
         $this->mensagens(2);
         $t = $this->transcript();
 
+        Message::query()->latest('id')->firstOrFail()->update(['delivery_status' => DeliveryStatus::READ]);
         $t->dispatch('echo-private:inbox,.message.status', payload: ['ticket_id' => $this->ticket->id]);
 
         $this->assertTrue($this->pulou($t));
