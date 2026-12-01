@@ -91,6 +91,18 @@ class BannerTest extends TestCase
         $this->assertSame(1, app(SidebarState::class)->counts($dono)['breached']);
     }
 
+    public function test_pendente_vencido_nao_conta_na_faixa_nem_na_barra_lateral(): void
+    {
+        $dono = User::factory()->create();
+        Ticket::factory()->create([
+            'status' => TicketStatus::PENDENTE, 'assigned_user_id' => $dono->id,
+            'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
+        ]);
+
+        $this->assertSame(0, app(AlertRecipients::class)->breachedFor($dono)->count());
+        $this->assertSame(0, app(SidebarState::class)->counts($dono)['breached']);
+    }
+
     public function test_silenciar_grava_so_15_min_ou_1_h_e_avisa_o_navegador(): void
     {
         Channel::factory()->create(['status' => ChannelStatus::FAILED]);

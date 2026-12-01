@@ -38,13 +38,15 @@ class AttendanceReport
 
         $sla = $answered()->selectRaw('count(*) as total, count(*) filter (where tickets.first_human_reply_at - tickets.opened_at <= make_interval(secs => ?)) as within', [$slaMinutes * 60])->first();
         $total = $this->int($sla->total ?? 0);
+        $now = now();
+        $overdue = Ticket::query()->slaOverdue($now)->count();
 
         return [
             'opened' => $period()->count(),
             'median_seconds' => $this->nullableInt($answered()->selectRaw(self::MEDIAN.' as median')->value('median')),
             'sla_percent' => $total === 0 ? null : round($this->int($sla->within ?? 0) / $total * 100, 1),
-            'overdue' => Ticket::query()->slaOverdue(now())->count(),
-            ...$this->waiting(),
+            'overdue' => $overdue,
+            ...$this->waiting($now, $overdue),
             'by_sector' => $this->bySector($period()),
             'by_agent' => $this->byAgent($period()),
         ];
@@ -55,14 +57,12 @@ class AttendanceReport
      *
      * @return array{waiting: list<Waiting>, waiting_more: int}
      */
-    private function waiting(): array
+    private function waiting(CarbonInterface $now, int $overdueCount): array
     {
-        $now = now();
-        $overdue = Ticket::query()->slaOverdue($now);
         $near = Ticket::query()->slaNear($now);
-        $total = (clone $overdue)->count() + (clone $near)->count();
+        $total = $overdueCount + (clone $near)->count();
 
-        $tickets = $overdue->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT)->get();
+        $tickets = Ticket::query()->slaOverdue($now)->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT)->get();
 
         if ($tickets->count() < self::WAITING_LIMIT) {
             $tickets = $tickets->concat($near->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT - $tickets->count())->get());

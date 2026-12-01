@@ -122,10 +122,7 @@ class Ticket extends Model
      */
     public function scopeSlaOverdue(Builder $query, CarbonInterface $now): void
     {
-        $query->open()
-            ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
-            ->whereNotNull('waiting_since')
-            ->where('sla_due_at', '<=', $now);
+        $this->waitingForHuman($query)->where('sla_due_at', '<=', $now);
     }
 
     /**
@@ -135,11 +132,20 @@ class Ticket extends Model
      */
     public function scopeSlaNear(Builder $query, CarbonInterface $now): void
     {
-        $query->open()
+        $this->waitingForHuman($query)->where('sla_due_at', '>', $now)->where('sla_warn_at', '<=', $now);
+    }
+
+    /**
+     * Base do SLA. O `open()` fica junto do `whereIn`: o `status <> 'encerrado'` é o predicado dos índices parciais (ver SlaClock).
+     *
+     * @param  Builder<Ticket>  $query
+     * @return Builder<Ticket>
+     */
+    private function waitingForHuman(Builder $query): Builder
+    {
+        return $query->open()
             ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
-            ->whereNotNull('waiting_since')
-            ->where('sla_due_at', '>', $now)
-            ->where('sla_warn_at', '<=', $now);
+            ->whereNotNull('waiting_since');
     }
 
     /**

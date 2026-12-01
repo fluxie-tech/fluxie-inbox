@@ -150,6 +150,18 @@ class ReportsSlaTest extends TestCase
         $this->supervisorPage()->assertSee('Sem Aviso')->assertSee('1 ticket vencido agora');
     }
 
+    public function test_vencido_vem_antes_do_perto_e_sem_e_mais(): void
+    {
+        $this->waiting('Perto', '10:25', '10:35');
+        $this->waiting('Vencido', '10:05', '10:10');
+
+        $report = $this->report();
+
+        $this->assertSame(['Vencido', 'Perto'], array_column($report['waiting'], 'contact'));
+        $this->assertSame(['estourou', 'perto'], array_column($report['waiting'], 'state'));
+        $this->assertSame(0, $report['waiting_more']);
+    }
+
     public function test_53_vencidos_mostram_50_linhas_e_e_mais_3(): void
     {
         Ticket::factory()->count(53)->create([
