@@ -3,20 +3,12 @@
 // O arquivo é buscado uma vez só: a mesma resposta serve para desenhar a onda (decodeAudioData) e, como blob, para
 // tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras fixas.
 
-const SPEEDS = [1, 1.5, 2];
+import { formatTime } from './audio-memory.js';
+
+const SPEEDS =[1, 1.5, 2];
 const BARS = 40;
 const MAX_DECODE_BYTES = 3_000_000;
 const FALLBACK_BARS = Array.from({ length: BARS }, (_, i) => 0.3 + 0.2 * Math.abs(Math.sin(i * 1.7)));
-
-function formatTime(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) {
-        return '0:00';
-    }
-
-    const whole = Math.floor(seconds);
-
-    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-}
 
 async function decode(buffer) {
     const Context = window.AudioContext || window.webkitAudioContext;
