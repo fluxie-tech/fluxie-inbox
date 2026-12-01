@@ -9,7 +9,7 @@
     $pos = fn (int $seconds): float => round(min(100, $seconds / $scale * 100), 2);
     $sla = $pos($slaSeconds);
     // Mesmo formato da tabela de desempenho; a comparação com o SLA é em segundos, sem arredondar.
-    $minutes = fn (int $seconds): string => \App\Livewire\Reports\Index::duration($seconds);
+    $duration = fn (int $seconds): string => \App\Livewire\Reports\Index::duration($seconds);
     // Centro do ponto e da marca dentro da trilha (ponto de 10 px, marca de 2 px), mesmo em 0 % e 100 %.
     $inside = fn (float $percent): string => 'clamp(6px, '.$percent.'%, calc(100% - 6px))';
 @endphp
@@ -30,7 +30,7 @@
                     @endif
                 </div>
                 <span class="flex flex-col items-end leading-tight">
-                    <span data-testid="agent-value" class="tabular-nums {{ $above ? 'font-medium text-danger' : 'text-ink' }}">{{ $row['seconds'] === null ? '—' : $minutes($row['seconds']) }}</span>
+                    <span data-testid="agent-value" class="tabular-nums {{ $above ? 'font-medium text-danger' : 'text-ink' }}">{{ $row['seconds'] === null ? '—' : $duration($row['seconds']) }}</span>
                     @if ($above)
                         <span class="text-xs text-danger">acima do SLA</span>
                     @endif
@@ -54,7 +54,7 @@
         <thead><tr><th scope="col">Atendente</th><th scope="col">Mediana</th><th scope="col">Situação</th></tr></thead>
         <tbody>
             @foreach ($rows as $row)
-                <tr><th scope="row">{{ $row['name'] }}</th>@if ($row['seconds'] === null)<td>—</td><td>sem resposta medida</td>@else<td>{{ $minutes($row['seconds']) }}</td><td>{{ $row['seconds'] > $slaSeconds ? 'acima do SLA' : 'dentro do SLA' }}</td>@endif</tr>
+                <tr><th scope="row">{{ $row['name'] }}</th>@if ($row['seconds'] === null)<td>—</td><td>sem resposta medida</td>@else<td>{{ $duration($row['seconds']) }}</td><td>{{ $row['seconds'] > $slaSeconds ? 'acima do SLA' : 'dentro do SLA' }}</td>@endif</tr>
             @endforeach
         </tbody>
     </table>
