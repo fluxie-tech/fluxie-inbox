@@ -95,7 +95,7 @@ class ReportsMarkupTest extends TestCase
         $xpath = $this->page();
 
         $headers = $xpath->query('//*[@data-panel]/*[1]');
-        $this->assertSame(4, $headers->length);
+        $this->assertSame(5, $headers->length);
         foreach ($headers as $header) {
             $this->assertInstanceOf(\DOMElement::class, $header);
             $this->assertContains('border-b', explode(' ', $header->getAttribute('class')));

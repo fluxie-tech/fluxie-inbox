@@ -97,6 +97,31 @@ class AttendanceReport
     }
 
     /**
+     * % de respostas dentro do SLA por dia (dia de `opened_at` no fuso de exibição), de `from` a `to` inclusive; dia sem resposta medida tem `percent` nulo.
+     *
+     * @param  list<Response>  $responses
+     * @return list<array{day: string, label: string, percent: float|null}>
+     */
+    public function dailySla(array $responses, int $slaMinutes, CarbonInterface $from, CarbonInterface $to): array
+    {
+        $zone = config()->string('app.display_timezone');
+        $byDay = [];
+
+        foreach ($responses as $response) {
+            $byDay[$response['opened_at']->setTimezone($zone)->format('Y-m-d')][] = $response['seconds'] <= $slaMinutes * 60;
+        }
+
+        $points = [];
+
+        for ($day = CarbonImmutable::instance($from)->setTimezone($zone)->startOfDay(); $day->lte($to); $day = $day->addDay()) {
+            $met = $byDay[$day->format('Y-m-d')] ?? [];
+            $points[] = ['day' => $day->format('Y-m-d'), 'label' => $day->format('d/m'), 'percent' => $met === [] ? null : count(array_filter($met)) / count($met) * 100];
+        }
+
+        return $points;
+    }
+
+    /**
      * Mensagens recebidas (`in`) no período, de tickets não importados, por dia da semana (seg a dom) e hora no fuso de exibição: colunas 7h a 20h
      * e "fora" (o resto do dia). `business`: a hora inteira cabe numa faixa cadastrada daquele dia (hora que só encosta na faixa não conta).
      *

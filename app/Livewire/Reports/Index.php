@@ -43,6 +43,7 @@ class Index extends Component
 
         return view('livewire.reports.index', [
             'data' => $data,
+            'trend' => $period === 'hoje' ? null : $report->dailySla($data['responses'], $sla, $from, $now),
             'heatmap' => $report->heatmap($from->setTimezone($zone), $now->setTimezone($zone)),
             'notes' => $this->notes($data, $previous, $period === 'hoje' ? 'ontem até agora' : self::PERIODS[$period].' anteriores'),
             'sla' => $sla,

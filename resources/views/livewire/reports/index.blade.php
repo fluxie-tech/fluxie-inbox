@@ -70,6 +70,20 @@
 
     <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
         <div class="border-b border-line px-4 py-3.5">
+            <h2 class="text-base font-semibold text-ink">SLA cumprido por dia</h2>
+            <p class="text-xs text-ink-3">Respostas dentro de {{ $sla }} min, por dia de abertura. A faixa verde é a meta de {{ $target }}%.</p>
+        </div>
+        <div class="p-4">
+            @if ($trend === null)
+                <x-empty-state icon="chart-bar" title="Escolha 7 ou 30 dias para ver a tendência." />
+            @else
+                <x-trend-chart caption="SLA cumprido por dia" :points="$trend" :target="$target" />
+            @endif
+        </div>
+    </div>
+
+    <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
+        <div class="border-b border-line px-4 py-3.5">
             <h2 class="text-base font-semibold text-ink">Mensagens recebidas por hora</h2>
             <p class="text-xs text-ink-3">Quando os clientes escrevem, por dia da semana e hora (Brasília). O traço verde marca o horário de atendimento.</p>
         </div>
