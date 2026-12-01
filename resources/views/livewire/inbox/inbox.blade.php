@@ -151,7 +151,7 @@
                 <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative />
 
                 <div class="min-w-0 flex-1 basis-56 2xl:basis-0">
-                    <div data-testid="header-title" class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-ink 2xl:flex-nowrap">
+                    <div data-testid="header-title" class="flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink">
                         <span class="max-w-full min-w-0 truncate" title="{{ $name }}">{{ $name }}</span>
                         <x-status-badge :status="$ticket->status" class="shrink-0" />
                         @if ($ticket->auto_close_paused_at)
@@ -186,8 +186,8 @@
                     @endif
                 </div>
 
-                {{-- Abaixo de 2xl as ações descem para a linha de baixo quando não cabem, e o nome fica com a linha inteira (os Detalhes abrem por cima). Em 2xl+ ficam na linha do nome, para não pularem quando os Detalhes abrem ao lado. --}}
-                <div class="ms-auto flex flex-wrap items-center justify-end gap-2 2xl:shrink-0">
+                {{-- Abaixo de 2xl as ações ficam sempre na própria linha: o nome tem a largura toda e a altura não muda quando o Assumir some. Em 2xl+ ficam na linha do nome, para não pularem quando os Detalhes abrem ao lado. --}}
+                <div class="ms-auto flex flex-wrap items-center justify-end gap-2 max-2xl:basis-full 2xl:shrink-0">
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
 
@@ -229,7 +229,8 @@
                     @endif
 
                     @if ($canClose)
-                        <flux:button size="sm" wire:click="openPanel('close')">Encerrar</flux:button>
+                        {{-- Afastado das outras ações: encerrar não é vizinho de transferir. --}}
+                        <flux:button size="sm" class="ms-3" wire:click="openPanel('close')">Encerrar</flux:button>
                     @endif
                 </div>
             </header>
@@ -237,7 +238,7 @@
             @if ($panel === 'transfer')
                 <form wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     <div class="w-48">
-                        <flux:select wire:model="transferSectorId" label="Transferir para o setor">
+                        <flux:select size="sm" wire:model="transferSectorId" label="Transferir para o setor">
                             <flux:select.option value="">Escolha o setor</flux:select.option>
                             @foreach ($sectors as $sector)
                                 <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>
@@ -245,35 +246,41 @@
                         </flux:select>
                     </div>
                     <div class="min-w-48 flex-1">
-                        <flux:input wire:model="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
+                        <flux:input size="sm" wire:model="transferNote" name="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
                     </div>
                     <flux:button type="submit" variant="primary" size="sm">Transferir</flux:button>
                     <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                 </form>
             @elseif ($panel === 'close')
-                {{-- Uma faixa só (motivo e resumo lado a lado) para não engolir a conversa; quebra de linha na coluna estreita. --}}
-                <form wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line bg-surface px-4 py-3">
-                    <p class="basis-full text-xs text-ink-3">Encerrar {{ $ticket->protocol }}. A próxima mensagem do cliente abre um ticket novo.</p>
-                    <div class="w-56">
-                        <flux:select wire:model.live="closeReasonId" label="Motivo do encerramento">
-                            <flux:select.option value="">Escolha o motivo</flux:select.option>
-                            @foreach ($closeReasons as $closeReason)
-                                <flux:select.option :value="$closeReason->id">{{ $closeReason->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-                    </div>
-                    <div class="min-w-64 flex-1">
-                        <flux:textarea wire:model="closeSummary" rows="2" resize="vertical" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" :description:trailing="($summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional.').' Aparece no histórico do contato e na auditoria.'" />
-                    </div>
-                    <div class="flex basis-full gap-2">
-                        <flux:button type="submit" variant="primary" size="sm">Encerrar ticket</flux:button>
-                        <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
+                {{-- Uma linha (motivo + botões) para não engolir a conversa; o resumo abre sozinho quando o motivo exige e, nos outros casos,
+                     fica a um clique ("Adicionar resumo"). --}}
+                <form wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="space-y-2 border-b border-line bg-surface px-4 py-3">
+                    <p class="text-xs text-ink-3">Encerrar {{ $ticket->protocol }}. A próxima mensagem do cliente abre um ticket novo.</p>
+                    <div x-data="{ summary: false }" class="space-y-2">
+                        <div class="flex flex-wrap items-start gap-2">
+                            <div class="w-56">
+                                <flux:select size="sm" wire:model.live="closeReasonId" aria-label="Motivo do encerramento">
+                                    <flux:select.option value="">Motivo do encerramento</flux:select.option>
+                                    @foreach ($closeReasons as $closeReason)
+                                        <flux:select.option :value="$closeReason->id">{{ $closeReason->name }}</flux:select.option>
+                                    @endforeach
+                                </flux:select>
+                            </div>
+                            <flux:button type="submit" variant="primary" size="sm">Encerrar ticket</flux:button>
+                            <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
+                            @unless ($summaryRequired)
+                                <flux:button type="button" size="sm" variant="ghost" icon="plus" x-show="! summary" x-on:click="summary = true" class="ms-auto">Adicionar resumo</flux:button>
+                            @endunless
+                        </div>
+                        <div @unless ($summaryRequired) x-show="summary" x-cloak @endunless>
+                            <flux:textarea wire:model="closeSummary" rows="2" resize="vertical" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" :description:trailing="($summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional.').' Aparece no histórico do contato e na auditoria.'" />
+                        </div>
                     </div>
                 </form>
             @elseif ($panel === 'reassign')
                 <form wire:submit="reassign" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     <div class="w-64">
-                        <flux:select wire:model="reassignUserId" label="Passar o ticket para">
+                        <flux:select size="sm" wire:model="reassignUserId" label="Passar o ticket para">
                             <flux:select.option value="">Escolha a pessoa</flux:select.option>
                             @foreach ($candidates as $candidate)
                                 <flux:select.option :value="$candidate->id">{{ $candidate->name }}</flux:select.option>
@@ -470,7 +477,7 @@
                                 @else
                                     <flux:button type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply'" x-bind:disabled="uploading > 0" />
                                 @endif
-                                <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto rounded-md bg-warn px-3 py-2 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
+                                <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-md bg-warn px-4 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
                                 </div>
                                 <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. (Alt+P alterna)</p>
                             </form>

@@ -54,7 +54,7 @@ class InboxPanelSelectsTest extends TestCase
     {
         return [
             'transferir' => ['transfer', 'Escolha o setor'],
-            'encerrar' => ['close', 'Escolha o motivo'],
+            'encerrar' => ['close', 'Motivo do encerramento'],
             'reatribuir' => ['reassign', 'Escolha a pessoa'],
         ];
     }

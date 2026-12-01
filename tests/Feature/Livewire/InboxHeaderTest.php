@@ -188,7 +188,7 @@ class InboxHeaderTest extends TestCase
         $this->assertStringContainsString('2xl:basis-0', $text->getAttribute('class'));
         $this->assertStringContainsString('2xl:shrink-0', $actions->getAttribute('class'));
         $title = $xpath->query('//*[@data-testid="header-title"]')->item(0);
-        $this->assertMatchesRegularExpression('/(^|\s)2xl:flex-nowrap/', $title->getAttribute('class'));
+        $this->assertMatchesRegularExpression('/(^|\s)flex-nowrap/', $title->getAttribute('class'), 'a linha do nome não quebra: o selo não desce ao assumir');
         $this->assertStringContainsString('shrink-0', $xpath->query('//*[@data-testid="header-title"]/*[2]')->item(0)->getAttribute('class'));
         $this->assertStringNotContainsString('break-words', $line->getAttribute('class'));
         $this->assertDoesNotMatchRegularExpression('/(^|\s)xl:(flex-nowrap|basis-0|shrink-0)/', $header->getAttribute('class').' '.$text->getAttribute('class').' '.$actions->getAttribute('class'));
