@@ -68,8 +68,10 @@ class IngestMessage
     /** Cliente novo ao vivo, com nome e celular, entra no Google sozinho (a chave do cadastro automático ligada); a marca fica mesmo sem conta, para a varredura. */
     private function markForGoogle(Contact $contact, IngestMode $mode): void
     {
-        if ($mode !== IngestMode::LIVE || ! $contact->wasRecentlyCreated || ! str_ends_with((string) $contact->wa_id, '@c.us')
-            || trim((string) $contact->name) === '' || ! GoogleSettings::autoCreate()) {
+        $newLiveClient = $mode === IngestMode::LIVE && $contact->wasRecentlyCreated;
+        $hasPhoneAndName = str_ends_with((string) $contact->wa_id, '@c.us') && (string) $contact->name !== '';
+
+        if (! $newLiveClient || ! $hasPhoneAndName || ! GoogleSettings::autoCreate()) {
             return;
         }
 

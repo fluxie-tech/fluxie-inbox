@@ -110,6 +110,19 @@ class GoogleSyncTriggersTest extends TestCase
         $this->assertQueuedFor($contact);
     }
 
+    public function test_lid_com_telefone_no_sender_alt_vira_cliente_com_celular_e_e_marcado(): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('98765@lid', 'Ana', 'live', ['_data' => ['Info' => ['SenderAlt' => '5516997524950@s.whatsapp.net']]]);
+
+        $contact = Contact::query()->where('wa_id', '5516997524950@c.us')->firstOrFail();
+        $this->assertNotNull($contact->google_auto_at);
+        $this->assertQueuedFor($contact);
+    }
+
     public function test_chave_ligada_com_conta_a_reautenticar_marca_sem_enfileirar(): void
     {
         Queue::fake();
@@ -153,7 +166,7 @@ class GoogleSyncTriggersTest extends TestCase
         Queue::fake();
         $this->connect();
         GoogleSettings::setAutoCreate(true);
-        $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+        $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'name' => 'Já tinha nome']);
 
         $this->ingest('5516997524950@c.us');
 
