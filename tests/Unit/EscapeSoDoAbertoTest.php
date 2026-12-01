@@ -15,7 +15,8 @@ class EscapeSoDoAbertoTest extends TestCase
             'sino' => ['resources/views/livewire/alerts/bell.blade.php', '@keydown.escape.window.capture="escape"'],
             'popover' => ['resources/views/components/popover.blade.php', 'x-on:keydown.escape.window.capture="escape"'],
             'respostas rápidas' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape.window.capture="closeQuickReplies($event)"'],
-            'emoji' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape="close(true, $event)"'],
+            'emoji' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape.window.capture="close(true, $event)"'],
+            'prévia da foto' => ['resources/views/livewire/inbox/media.blade.php', 'x-data="photoPreview" x-on:keydown.escape.window.capture="escape"'],
             'busca da fila' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape="escape"'],
         ];
     }
@@ -35,6 +36,6 @@ class EscapeSoDoAbertoTest extends TestCase
     /** @return array<string, array{0: string}> */
     public static function scripts(): array
     {
-        return [['queue-search.js'], ['popover.js'], ['alert-ui.js'], ['composer-mode.js'], ['emoji-picker.js']];
+        return [['queue-search.js'], ['popover.js'], ['alert-ui.js'], ['photo-preview.js'], ['composer-mode.js'], ['emoji-picker.js']];
     }
 }

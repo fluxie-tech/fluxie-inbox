@@ -19,6 +19,7 @@ import './ticket-details';
 import './details-memory';
 import './tag-picker';
 import './popover';
+import './photo-preview';
 import './confirm-dialog';
 import './command-palette';
 import './alert-dismiss';
