@@ -145,7 +145,7 @@ class RecoverMessagesJobTest extends TestCase
         $this->runJob($channel, true);
 
         Notification::assertNothingSent();
-        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($channel->id)));
     }
 
     public function test_manual_com_mensagens_avisa_no_sino_e_deixa_o_resultado_para_o_card(): void
@@ -157,7 +157,7 @@ class RecoverMessagesJobTest extends TestCase
         $this->runJob($channel, true);
 
         Notification::assertSentTo($user, MessagesRecovered::class);
-        $this->assertSame(3, Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+        $this->assertSame(3, (int) Cache::get(RecoverMessagesJob::resultKey($channel->id)));
     }
 
     public function test_manual_que_sai_cedo_deixa_resultado_zero_para_o_card(): void
@@ -169,8 +169,8 @@ class RecoverMessagesJobTest extends TestCase
         $this->runJob($inativo, true);
         $this->runJob($trocado, true, CarbonImmutable::now()->subHour());
 
-        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($inativo->id)));
-        $this->assertSame(0, Cache::get(RecoverMessagesJob::resultKey($trocado->id)));
+        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($inativo->id)));
+        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($trocado->id)));
     }
 
     public function test_e_unico_por_canal_e_vai_para_a_fila_history(): void

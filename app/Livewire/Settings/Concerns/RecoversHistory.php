@@ -82,7 +82,9 @@ trait RecoversHistory
             return;
         }
 
-        $messages = Cache::pull(RecoverMessagesJob::resultKey($this->channel->id));
+        // O Redis devolve o número como texto; o que não for número é "sem resultado".
+        $raw = Cache::pull(RecoverMessagesJob::resultKey($this->channel->id));
+        $messages = is_numeric($raw) ? (int) $raw : null;
 
         if ($messages !== null) {
             $this->recoverPending = false;
