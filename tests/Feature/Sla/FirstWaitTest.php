@@ -116,6 +116,19 @@ class FirstWaitTest extends TestCase
         $this->assertNull($ticket->first_wait_started_at);
     }
 
+    public function test_eco_atrasado_antes_da_espera_nao_impede_a_resposta_de_verdade_de_guardar(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->recordInbound($this->utc('10:00:00'));
+
+        $ticket->recordOutbound($this->utc('09:00:00'));
+        $this->assertNull($this->started($ticket));
+
+        $ticket->recordOutbound($this->utc('10:20:00'));
+
+        $this->assertSame('10:00:00', $this->started($ticket));
+    }
+
     public function test_segunda_resposta_nao_muda_o_valor(): void
     {
         $ticket = $this->ticket();
