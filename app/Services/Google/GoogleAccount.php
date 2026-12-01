@@ -36,7 +36,8 @@ class GoogleAccount
     {
         return DB::transaction(function () use ($email, $accessToken, $refreshToken, $expiresIn): GoogleConnection {
             // Outra conta: o espelho de contatos era da anterior, então recomeça (uma só UPDATE). A mesma conta não zera nada.
-            $last = GoogleSettings::lastAccountEmail();
+            // Conexão de antes do registro do último e-mail: a conta salva é a anterior.
+            $last = GoogleSettings::lastAccountEmail() ?? $this->current()?->account_email;
 
             if ($last !== null && $last !== $email) {
                 Contact::query()->toBase()->update([

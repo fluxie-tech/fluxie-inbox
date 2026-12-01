@@ -248,6 +248,35 @@ class GoogleConnectionTest extends TestCase
         $this->assertEquals($updatedAt, $contact->updated_at);
     }
 
+    /** Conexão que já existia antes do deploy: a conta atual está salva, mas o último e-mail lembrado ainda não. */
+    private function legacyConnection(): void
+    {
+        GoogleConnection::query()->create([
+            'account_email' => 'antiga@gmail.com', 'access_token' => 'a', 'refresh_token' => 'r',
+            'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now(),
+        ]);
+    }
+
+    public function test_conexao_antiga_sem_ultimo_email_reconectar_a_mesma_conta_nao_zera(): void
+    {
+        $contact = Contact::factory()->create($this->mirrored());
+        $this->legacyConnection();
+
+        app(GoogleAccount::class)->connect('antiga@gmail.com', 'a', 'r', 3600);
+
+        $this->assertSame('people/c1', $contact->refresh()->google_resource_name);
+    }
+
+    public function test_conexao_antiga_sem_ultimo_email_trocar_de_conta_zera(): void
+    {
+        $contact = Contact::factory()->create($this->mirrored());
+        $this->legacyConnection();
+
+        app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
+
+        $this->assertNull($contact->refresh()->google_resource_name);
+    }
+
     public function test_trocar_de_conta_nao_mexe_no_updated_at(): void
     {
         $contact = Contact::factory()->create($this->mirrored());
