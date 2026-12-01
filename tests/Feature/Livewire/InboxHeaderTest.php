@@ -324,19 +324,24 @@ class InboxHeaderTest extends TestCase
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
     }
 
-    public function test_item_do_menu_manda_o_estado_pretendido_e_o_expoe_aos_leitores_de_tela(): void
+    public function test_item_do_menu_manda_o_estado_pretendido_e_o_diz_aos_leitores_de_tela(): void
     {
         $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $ticket = $this->lockTicket($agent);
-        $item = '//*[@role="menuitemcheckbox"][contains(normalize-space(.),"Não fecha sozinho")]';
+        $item = '//*[@data-flux-menu-item][contains(normalize-space(.),"Não fecha sozinho")]';
+        $state = '//*[contains(@class,"sr-only")][normalize-space(.)="(ligado)"]';
 
         $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
         $xpath = $this->domOf($component->html());
-        $this->assertSame(1, $xpath->query($item.'[@aria-checked="false"][@*[name()="wire:click"]="toggleAutoClosePause(true)"]')->length);
+        $this->assertSame(1, $xpath->query($item.'[@*[name()="wire:click"]="toggleAutoClosePause(true)"]')->length);
+        $this->assertSame(0, $xpath->query($item.$state)->length, 'desligado: nada a dizer');
+        $this->assertSame(0, $xpath->query($item.'[@aria-checked]')->length, 'aria-checked é inválido em menuitem');
 
         $component->call('toggleAutoClosePause', true);
         $xpath = $this->domOf($component->html());
-        $this->assertSame(1, $xpath->query($item.'[@aria-checked="true"][@*[name()="wire:click"]="toggleAutoClosePause(false)"]')->length);
+        $this->assertSame(1, $xpath->query($item.'[@*[name()="wire:click"]="toggleAutoClosePause(false)"]')->length);
+        $this->assertSame(1, $xpath->query($item.$state)->length, 'ligado: o leitor de tela ouve "(ligado)"');
+        $this->assertSame(0, $xpath->query($item.'[@aria-checked]')->length);
     }
 
     public function test_com_a_rotina_desligada_o_item_some_e_o_cadeado_continua(): void

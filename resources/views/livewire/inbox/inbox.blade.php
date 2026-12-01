@@ -301,7 +301,11 @@
                                 @endif
 
                                 @if ($canPauseAutoClose)
-                                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" role="menuitemcheckbox" :aria-checked="$ticket->auto_close_paused_at ? 'true' : 'false'" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho</flux:menu.item>
+                                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
+                                        @if ($ticket->auto_close_paused_at)
+                                            <span class="sr-only">(ligado)</span>
+                                        @endif
+                                    </flux:menu.item>
                                 @endif
                             </flux:menu>
                         </flux:dropdown>
