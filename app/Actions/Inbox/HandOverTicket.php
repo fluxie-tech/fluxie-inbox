@@ -33,7 +33,9 @@ class HandOverTicket
                 return false;
             }
 
-            $wasPending = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'status'])?->status === TicketStatus::PENDENTE;
+            // Dono e setor de antes vêm da linha travada, não do modelo recebido (que pode estar velho).
+            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'status', 'sector_id', 'assigned_user_id']);
+            $wasPending = $locked?->status === TicketStatus::PENDENTE;
 
             $changed = Ticket::query()
                 ->whereKey($ticket->id)
@@ -52,7 +54,7 @@ class HandOverTicket
                 ]) === 1;
 
             if ($changed) {
-                $this->record($ticket, $actor, $newSectorId, $person, $note);
+                $this->record($ticket, $actor, $locked, $newSectorId, $person, $note);
 
                 if ($wasPending) {
                     BotSession::query()->where('ticket_id', $ticket->id)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
@@ -60,7 +62,7 @@ class HandOverTicket
                 }
             }
 
-            $previousOwner = $ticket->assigned_user_id;
+            $previousOwner = $locked?->assigned_user_id;
             $ticket->refresh();
 
             if ($changed) {
@@ -75,11 +77,11 @@ class HandOverTicket
         });
     }
 
-    private function record(Ticket $ticket, User $actor, ?int $newSectorId, User $person, ?string $note): void
+    private function record(Ticket $ticket, User $actor, ?Ticket $locked, ?int $newSectorId, User $person, ?string $note): void
     {
         $payload = $newSectorId !== null
-            ? ['from_sector' => $ticket->sector_id, 'to_sector' => $newSectorId, 'from_user' => $ticket->assigned_user_id, 'to_user' => $person->id]
-            : ['from_user' => $ticket->assigned_user_id, 'to_user' => $person->id];
+            ? ['from_sector' => $locked?->sector_id, 'to_sector' => $newSectorId, 'from_user' => $locked?->assigned_user_id, 'to_user' => $person->id]
+            : ['from_user' => $locked?->assigned_user_id, 'to_user' => $person->id];
 
         TicketEvent::create([
             'ticket_id' => $ticket->id,

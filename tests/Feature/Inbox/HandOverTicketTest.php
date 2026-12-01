@@ -169,4 +169,30 @@ class HandOverTicketTest extends TestCase
         $this->assertSame($this->supervisor->id, $ticket->assigned_user_id);
         $this->assertSame($this->financeiro->id, $ticket->sector_id);
     }
+
+    public function test_modelo_velho_usa_o_responsavel_real_do_banco_no_evento(): void
+    {
+        $loaded = $this->attendant($this->vendas);
+        $real = $this->attendant($this->vendas);
+        $person = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $loaded);
+        Ticket::query()->whereKey($ticket->id)->update(['assigned_user_id' => $real->id]);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $person));
+
+        $this->assertSame(['from_user' => $real->id, 'to_user' => $person->id], $ticket->events()->where('type', 'reassigned')->sole()->payload);
+    }
+
+    public function test_modelo_velho_nao_avisa_quando_a_pessoa_ja_era_a_responsavel_no_banco(): void
+    {
+        Notification::fake();
+        $person = $this->attendant($this->vendas, $this->financeiro);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
+        Ticket::query()->whereKey($ticket->id)->update(['assigned_user_id' => $person->id]);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, $this->financeiro, $person));
+
+        $this->assertSame($person->id, $ticket->events()->where('type', 'transferred')->sole()->payload['from_user']);
+        Notification::assertNothingSent();
+    }
 }
