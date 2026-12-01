@@ -12,8 +12,8 @@
         default => 'Use Conectar para iniciar a sessão deste número.',
     };
     $primary = $status === \App\Enums\ChannelStatus::WORKING ? 'Reconectar' : ($status === \App\Enums\ChannelStatus::SCAN_QR_CODE ? 'Gerar novo QR' : 'Conectar');
-    $confirmAction = ['deactivate' => 'deactivate', 'delete-session' => 'deleteSession', 'delete-channel' => 'deleteChannel'][$confirming ?? ''] ?? null;
-    $confirmLabel = ['deactivate' => 'Desativar', 'delete-session' => 'Excluir sessão', 'delete-channel' => 'Apagar canal'][$confirming ?? ''] ?? '';
+    $confirmAction = ['disconnect' => 'disconnect', 'deactivate' => 'deactivate', 'delete-session' => 'deleteSession', 'delete-channel' => 'deleteChannel'][$confirming ?? ''] ?? null;
+    $confirmLabel = ['disconnect' => 'Desconectar', 'deactivate' => 'Desativar', 'delete-session' => 'Excluir sessão', 'delete-channel' => 'Apagar canal'][$confirming ?? ''] ?? '';
 @endphp
 
 {{-- `@container`: o QR (224 px) só fica ao lado das informações quando o cartão tem largura para os dois (em 1280 há dois cartões de ~310 px). --}}
@@ -101,7 +101,6 @@
                     <flux:select.option value="24">Últimas 24 horas</flux:select.option>
                     <flux:select.option value="72">Últimas 72 horas</flux:select.option>
                 </flux:select>
-                <flux:button size="sm" variant="filled" wire:click="recover" wire:loading.attr="disabled">Recuperar mensagens</flux:button>
                 <p class="basis-full text-xs leading-relaxed text-ink-3">Busca no WhatsApp o que não chegou ao sistema nesse período. Repetir não duplica nada. A recuperação roda sozinha depois de uma queda e todo dia de madrugada.</p>
                 @error('recoverHours')
                     <p class="basis-full text-xs text-danger">{{ $message }}</p>
@@ -119,10 +118,20 @@
                 <flux:button size="sm" variant="primary" wire:click="reactivate" wire:loading.attr="disabled">Reativar</flux:button>
             @else
                 <flux:button size="sm" variant="primary" wire:click="connect" wire:loading.attr="disabled">{{ $primary }}</flux:button>
-                <flux:button size="sm" variant="filled" wire:click="disconnect" wire:loading.attr="disabled">Desconectar</flux:button>
-                <flux:button size="sm" variant="filled" wire:click="ask('deactivate')">Desativar</flux:button>
             @endif
-            <flux:button size="sm" variant="filled" wire:click="ask('delete-session')">Excluir sessão</flux:button>
+            <flux:dropdown align="end">
+                <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Mais ações do canal" class="min-w-6" />
+                <flux:menu>
+                    @if (! $inactive)
+                        @if ($status === \App\Enums\ChannelStatus::WORKING)
+                            <flux:menu.item wire:click="recover">Recuperar mensagens</flux:menu.item>
+                        @endif
+                        <flux:menu.item variant="danger" wire:click="ask('disconnect')">Desconectar</flux:menu.item>
+                        <flux:menu.item variant="danger" wire:click="ask('deactivate')">Desativar</flux:menu.item>
+                    @endif
+                    <flux:menu.item variant="danger" wire:click="ask('delete-session')">Excluir sessão</flux:menu.item>
+                </flux:menu>
+            </flux:dropdown>
             @unless ($hasHistory)
                 <flux:button size="sm" variant="ghost" wire:click="ask('delete-channel')">Apagar canal</flux:button>
             @endunless
@@ -136,6 +145,9 @@
                     Este canal tem {{ $openTickets }} {{ $openTickets === 1 ? 'ticket aberto' : 'tickets abertos' }}. Eles continuam no painel, mas não dá para responder até o canal voltar.
                 @else
                     Este canal não tem tickets abertos. Os tickets e as mensagens continuam guardados.
+                @endif
+                @if ($confirming === 'disconnect')
+                    O WhatsApp para de receber e enviar mensagens até você conectar de novo.
                 @endif
                 @if ($confirming === 'deactivate')
                     O aparelho será desvinculado: para reativar é preciso escanear o QR de novo.

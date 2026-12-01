@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\History;
 
+use App\Enums\ClosedReason;
 use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
@@ -58,6 +59,17 @@ class HistoryPageTest extends TestCase
             'closed_at' => now()->subHour(),
             'sector_id' => $this->mine->id,
         ], $override));
+    }
+
+    public function test_a_fila_do_historico_mostra_o_motivo_manual_e_por_inatividade_num_selo(): void
+    {
+        $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
+        $this->closed('Joana', ['closed_reason' => ClosedReason::INATIVIDADE]);
+
+        $html = $this->page()->html();
+
+        $this->assertMatchesRegularExpression('/data-status-tone="neutral"[^>]*>\s*<span[^>]*><\/span>\s*Encerrado por atendente\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-status-tone="neutral"[^>]*>\s*<span[^>]*><\/span>\s*Encerrado por inatividade\s*</', $html);
     }
 
     public function test_sem_ticket_aberto_a_coluna_de_detalhes_nao_ocupa_espaco(): void

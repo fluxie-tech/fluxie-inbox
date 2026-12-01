@@ -670,4 +670,42 @@ class ChannelsScreenTest extends TestCase
         $this->assertSame(1, $xpath->query($root.'//button[@*[name()="wire:click"]="reactivate"]')->length);
         $this->assertSame(1, $xpath->query($root.'//*[@role="alert"]//button[@*[name()="wire:click"]="deactivate"][contains(., "Confirmar Desativar")]')->length);
     }
+
+    public function test_acoes_do_canal_ficam_no_menu_e_so_reconectar_e_importar_a_vista(): void
+    {
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $this->ticketOn($channel, TicketStatus::ENCERRADO);
+        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->html());
+        $menu = '//*[self::ui-menu or @data-flux-menu]';
+        $act = fn (string $call) => '//*[@*[name()="wire:click"]="'.$call.'"]';
+
+        $this->assertSame(1, $xpath->query('//button[@aria-label="Mais ações do canal"]')->length);
+        foreach (['connect', 'importNow'] as $call) {
+            $this->assertSame(1, $xpath->query($act($call).'[not(ancestor::*[@data-flux-menu])]')->length, $call);
+        }
+        foreach (["ask('disconnect')", "ask('deactivate')", "ask('delete-session')", 'recover'] as $call) {
+            $this->assertSame(1, $xpath->query($act($call))->length, $call);
+            $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act($call))->length, $call.' dentro do menu');
+        }
+        foreach (['disconnect', 'deactivate', 'delete-session'] as $call) {
+            $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act("ask('$call')").'[contains(@class, "text-red-600") or contains(@class, "data-active:text-red-600")]')->length, $call.' em danger');
+        }
+        $this->assertSame(0, $xpath->query('//*[@data-flux-menu]'.$act('recover').'[contains(@class, "red")]')->length);
+    }
+
+    public function test_desconectar_pede_confirmacao_e_so_desconecta_ao_confirmar(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $card = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel]);
+
+        $card->assertDontSee('O WhatsApp para de receber e enviar mensagens até você conectar de novo.')
+            ->call('ask', 'disconnect')
+            ->assertSet('confirming', 'disconnect')
+            ->assertSee('O WhatsApp para de receber e enviar mensagens até você conectar de novo.');
+        Http::assertNothingSent();
+
+        $card->call('disconnect')->assertSet('confirming', null);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'main'));
+    }
 }
