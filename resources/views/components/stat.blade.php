@@ -4,6 +4,7 @@
     $valueTone = match ($tone) {
         null => 'text-ink',
         'danger' => 'text-danger',
+        'muted' => 'text-ink-3',
         default => throw new \InvalidArgumentException('x-stat: tom desconhecido "'.$tone.'".'),
     };
 @endphp
@@ -12,7 +13,7 @@
 <div data-stat {{ $attributes->class('rounded-xl border border-line bg-surface p-4') }}>
     <dt class="text-xs text-ink-3">{{ $label }}</dt>
     <dd class="mt-1">
-        <span data-stat-value class="font-mono text-2xl font-medium {{ $valueTone }}">{{ $value }}</span>
+        <span data-stat-value class="tabular-nums text-2xl font-medium {{ $valueTone }}">{{ $value }}</span>
         @if ($note)
             <span data-stat-note class="block text-xs text-ink-3">{{ $note }}</span>
         @endif

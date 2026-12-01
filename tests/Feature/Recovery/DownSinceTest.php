@@ -56,7 +56,7 @@ class DownSinceTest extends TestCase
             && $job->to->equalTo(now())
             && $job->downSince?->equalTo($since) === true
             && $job->delay === 60
-            && ! $job->notifyAlways);
+            && ! $job->manual);
         $this->assertNull($channel->fresh()->down_since);
     }
 

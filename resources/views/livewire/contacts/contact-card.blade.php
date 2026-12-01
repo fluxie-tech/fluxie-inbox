@@ -3,24 +3,6 @@
 @php($tz = config()->string('app.display_timezone'))
 @if ($compact && ! $editing)
     <div class="contents text-sm">
-        {{-- O telefone já está no cabeçalho da conversa; só o Histórico (somente leitura, sem esse cabeçalho) o mostra aqui. --}}
-        <x-disclosure title="Contato" testid="details-contact">
-        <dl class="space-y-2.5">
-            @foreach (array_filter([
-                'Nome' => $contact->label(),
-                'Empresa' => $contact->company,
-                'Cargo' => $contact->job_title,
-                'Telefone' => $readonly ? $contact->phoneLabel() : null,
-                'E-mail' => $contact->email,
-            ], fn ($value) => $value !== null && $value !== '') as $label => $value)
-                <div class="space-y-0.5">
-                    <dt class="text-xs text-ink-3">{{ $label }}</dt>
-                    <dd @class(['text-sm font-medium break-words text-ink', 'font-mono' => $label === 'Telefone'])>{{ $value }}</dd>
-                </div>
-            @endforeach
-        </dl>
-        </x-disclosure>
-
         {{-- Um bloco só: a linha "Conversa" (as etiquetas do ticket) e a linha "Contato". --}}
         <x-disclosure title="Etiquetas" testid="details-tags">
         <div class="space-y-3">
@@ -68,26 +50,28 @@
             @endif
         </x-disclosure>
 
+        {{-- O telefone já está no cabeçalho da conversa; só o Histórico (somente leitura, sem esse cabeçalho) o mostra aqui. --}}
+        <x-disclosure title="Contato" testid="details-contact">
+        <dl class="space-y-2.5">
+            @foreach (array_filter([
+                'Nome' => $contact->label(),
+                'Empresa' => $contact->company,
+                'Cargo' => $contact->job_title,
+                'Telefone' => $readonly ? $contact->phoneLabel() : null,
+                'E-mail' => $contact->email,
+            ], fn ($value) => $value !== null && $value !== '') as $label => $value)
+                <div class="space-y-0.5">
+                    <dt class="text-xs text-ink-3">{{ $label }}</dt>
+                    <dd @class(['text-sm font-medium break-words text-ink', 'tabular-nums' => $label === 'Telefone'])>{{ $value }}</dd>
+                </div>
+            @endforeach
+        </dl>
+        </x-disclosure>
+
         @if ($google['error'])
             <div class="flex items-start justify-between gap-2 text-xs text-danger" role="alert">
                 <span>{{ $google['text'] }}</span>
                 <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="resync">Reenviar</flux:button>
-            </div>
-        @endif
-
-        @if ($canChat || ! $readonly)
-            {{-- Rodapé fixo do painel: separador e grupo de botões do Flux (as variantes `filled`/`outline` se colam). `-bottom-4 -mx-4 -mb-4` acertam o `p-4` do
-                 `aside` (ticket-details); `mt-auto` o leva ao fim do painel quando há pouco conteúdo. --}}
-            <div data-testid="contact-actions" class="sticky -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-4">
-                <flux:separator class="mb-3" />
-                <flux:button.group>
-                    @if ($canChat)
-                        @include('livewire.contacts.chat-button', ['contact' => $contact, 'class' => 'flex-1', 'variant' => 'filled', 'size' => 'xs'])
-                    @endif
-                    @unless ($readonly)
-                        <flux:button size="xs" variant="filled" icon="pencil-square" class="flex-1" wire:click="toggleEdit">Editar contato</flux:button>
-                    @endunless
-                </flux:button.group>
             </div>
         @endif
     </div>
@@ -100,7 +84,7 @@
             {{-- `pe-8`: o X do flyout é absoluto no canto e o nome longo não passa por baixo dele. --}}
             <div class="min-w-0 pe-8">
                 <h2 class="text-base font-semibold break-words text-ink">{{ $contact->label() }}</h2>
-                <p class="font-mono text-ink-2">{{ $contact->phoneLabel() }}</p>
+                <p class="tabular-nums text-ink-2">{{ $contact->phoneLabel() }}</p>
             </div>
         </div>
 
@@ -197,7 +181,7 @@
 <form wire:submit="save" class="space-y-3 text-sm">
     <div>
         <h2 class="text-xs font-semibold text-ink-3">Contato</h2>
-        <p class="mt-1 font-mono text-ink">{{ $contact->phoneLabel() }}</p>
+        <p class="mt-1 tabular-nums text-ink">{{ $contact->phoneLabel() }}</p>
     </div>
 
     <flux:input size="sm" label="Nome" wire:model="form.name" />
@@ -243,5 +227,22 @@
         @endif
     </div>
 </form>
+@endif
+{{-- Slot do `ticket-details` (Ticket e Linha do tempo) uma vez só, filho direto da raiz e fora dos ramos: o morph do Livewire só preserva o conteúdo se o marcador não muda de posição entre os modos. --}}
+{{ $slot }}
+@if ($compact && ! $editing && ($canChat || ! $readonly))
+    {{-- Rodapé fixo do painel: separador e grupo de botões do Flux (as variantes `filled`/`outline` se colam). `-bottom-4 -mx-4 -mb-4` acertam o `p-4` do
+         `aside` (ticket-details); `mt-auto` o leva ao fim do painel quando há pouco conteúdo. Depois do slot, para a ordem do DOM ser a da tela. --}}
+    <div data-testid="contact-actions" class="sticky -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-4">
+        <flux:separator class="mb-3" />
+        <flux:button.group>
+            @if ($canChat)
+                @include('livewire.contacts.chat-button', ['contact' => $contact, 'class' => 'flex-1', 'variant' => 'filled', 'size' => 'xs'])
+            @endif
+            @unless ($readonly)
+                <flux:button size="xs" variant="filled" icon="pencil-square" class="flex-1" wire:click="toggleEdit">Editar contato</flux:button>
+            @endunless
+        </flux:button.group>
+    </div>
 @endif
 </div>

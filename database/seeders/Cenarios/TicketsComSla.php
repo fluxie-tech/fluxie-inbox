@@ -18,11 +18,12 @@ class TicketsComSla extends Seeder
 
         $canal = CanalConectado::canal();
 
-        foreach ([[-90, -30], [-5, 25]] as [$espera, $prazo]) {
+        foreach ([[-90, -42, -30], [-5, -1, 25]] as [$espera, $aviso, $prazo]) {
             Ticket::factory()->create([
                 'channel_id' => $canal->id,
                 'status' => TicketStatus::AGUARDANDO,
                 'waiting_since' => now()->addMinutes($espera),
+                'sla_warn_at' => now()->addMinutes($aviso),
                 'sla_due_at' => now()->addMinutes($prazo),
             ]);
         }

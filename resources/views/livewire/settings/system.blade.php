@@ -1,7 +1,7 @@
-<x-settings-page route="configuracoes.sistema" title="Sistema" subtitle="Versão instalada, novas versões e atualização pelo app.">
-    <div class="mt-6 space-y-5" @if ($open) wire:poll.3s data-system-update @endif>
+<x-settings-page route="configuracoes.sistema" width="split" title="Sistema" subtitle="Versão instalada, novas versões e atualização pelo app.">
+    <div data-testid="split-grid" class="mt-6 grid gap-5 2xl:grid-cols-2 2xl:items-start" @if ($open) wire:poll.3s data-system-update @endif>
         @if ($open)
-            <div data-update-lost hidden role="status" aria-live="polite" class="sticky top-0 z-10 rounded-xl border border-line bg-surface p-4 text-sm text-ink-2 shadow-sm">
+            <div data-update-lost hidden role="status" aria-live="polite" class="sticky top-0 z-10 2xl:col-span-2 rounded-xl border border-line bg-surface p-4 text-sm text-ink-2 shadow-sm">
                 Atualizando. A página volta sozinha quando o sistema subir.
             </div>
         @endif
@@ -14,11 +14,11 @@
                 </div>
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Última consulta</dt>
-                    <dd class="text-right font-mono text-xs text-ink">
+                    <dd class="text-right text-xs text-ink">
                         @if ($lastCheck === null)
                             Nunca
                         @else
-                            {{ $lastCheck['at'] }}@if (! $lastCheck['ok']) · falhou: {{ $lastCheck['error'] }}@endif
+                            <span class="tabular-nums">{{ $lastCheck['at'] }}</span>@if (! $lastCheck['ok']) · falhou: {{ $lastCheck['error'] }}@endif
                         @endif
                     </dd>
                 </div>
@@ -74,23 +74,23 @@
                 </div>
             </x-panel>
         @elseif ($installed !== null)
-            <div class="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2" role="status">
+            <div class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4 text-sm text-ink-2" role="status">
                 Esta instalação não é um Service do Coolify (falta <span class="font-mono">COOLIFY_RESOURCE_UUID</span>), então a atualização pelo app não está disponível.
             </div>
         @else
-            <div class="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2" role="status">
+            <div class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4 text-sm text-ink-2" role="status">
                 Versão de desenvolvimento: a atualização pelo app só vale para uma Release instalada.
             </div>
         @endif
 
         @if ($last !== null)
-            <x-panel title="Atualização para {{ $last->to_version }}" title-id="update-title" role="region" aria-labelledby="update-title">
+            <x-panel class="2xl:col-span-2" title="Atualização para {{ $last->to_version }}" title-id="update-title" role="region" aria-labelledby="update-title">
                 @if ($open)
                 <ol class="text-sm">
                     @foreach ($steps as $step)
                         <li data-step data-state="{{ $step['state'] }}" class="flex items-center justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                             <span class="text-ink">{{ $step['label'] }}</span>
-                            <span class="font-mono text-xs {{ match ($step['state']) { 'done' => 'text-ok', 'running' => 'text-accent-content', default => 'text-ink-3' } }}">
+                            <span class="text-xs {{ match ($step['state']) { 'done' => 'text-ok', 'running' => 'text-accent-content', default => 'text-ink-3' } }}">
                                 {{ match ($step['state']) { 'done' => 'feito', 'running' => 'em andamento…', default => 'aguardando' } }}
                             </span>
                         </li>
@@ -113,12 +113,12 @@
         @endif
 
         @if ($problem !== null)
-            <p class="text-sm text-danger" role="alert">{{ $problem }}</p>
+            <p class="2xl:col-span-2 text-sm text-danger" role="alert">{{ $problem }}</p>
         @endif
 
         @if ($canUpdate && $target !== null && ! $open)
             @if ($confirming)
-                <x-panel x-data="updateConfirm" title="Atualizar para {{ $target }}" title-id="confirm-title" role="region" aria-labelledby="confirm-title">
+                <x-panel class="2xl:col-span-2" x-data="updateConfirm" title="Atualizar para {{ $target }}" title-id="confirm-title" role="region" aria-labelledby="confirm-title">
                     <div class="p-4">
                         <div class="space-y-2 text-sm text-ink-2">
                             <p>O sistema faz um backup do banco, grava a nova versão no Coolify e reinicia. Fica fora do ar por alguns minutos.</p>
@@ -137,7 +137,7 @@
                     </div>
                 </x-panel>
             @else
-                <flux:button variant="primary" wire:click="askUpdate" wire:loading.attr="disabled" wire:target="askUpdate">Atualizar para {{ $target }}</flux:button>
+                <flux:button class="justify-self-start 2xl:col-span-2" variant="primary" wire:click="askUpdate" wire:loading.attr="disabled" wire:target="askUpdate">Atualizar para {{ $target }}</flux:button>
             @endif
         @endif
 

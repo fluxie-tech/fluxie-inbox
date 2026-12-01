@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 class ThemeTokensTest extends TestCase
 {
-    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'danger-foreground', 'warn-foreground'];
+    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'danger-foreground', 'warn-foreground'];
 
     public function test_todo_token_tem_algum_uso(): void
     {
@@ -21,12 +21,20 @@ class ThemeTokensTest extends TestCase
         $css = (string) file_get_contents($root.'/resources/css/app.css');
         $unused = array_values(array_filter(self::TOKENS, function (string $token) use ($sources, $css): bool {
             $usage = '/(?:bg|text|border|ring|fill|stroke|from|to|via|outline|divide|placeholder|decoration|shadow|accent|caret)-'.preg_quote($token, '/').'(?![a-z0-9-])/';
-            $used = preg_match($usage, $sources) === 1 || preg_match($usage, $css) === 1 || str_contains($css, 'var(--color-'.$token.')');
+            $used = preg_match($usage, $sources) === 1 || preg_match($usage, $css) === 1 || str_contains($css, 'var(--color-'.$token.')') || str_contains($sources, 'var(--color-'.$token.')');
 
             return ! $used;
         }));
 
         $this->assertSame([], $unused, 'token definido e nunca usado: remova do CSS e da lista');
+    }
+
+    public function test_corpo_ativa_as_variantes_cv05_e_cv08_da_inter(): void
+    {
+        $css = $this->css();
+
+        $this->assertMatchesRegularExpression('/body\s*\{[^}]*font-feature-settings:\s*"cv05",\s*"cv08";/', $css);
+        $this->assertMatchesRegularExpression('/\.font-mono,\s*code,\s*kbd,\s*samp,\s*pre\s*\{[^}]*font-feature-settings:\s*normal;/', $css);
     }
 
     private function css(): string
@@ -129,10 +137,36 @@ class ThemeTokensTest extends TestCase
         }
     }
 
+    public function test_bolha_da_equipe_tem_token_proprio_e_texto_legivel(): void
+    {
+        $themes = $this->themes();
+        $this->assertSame('#e4e4e7', $themes['light']['bubble-out'] ?? null);
+        $this->assertSame('#52525b', $themes['dark']['bubble-out'] ?? null);
+
+        foreach ($themes as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink'], $t['bubble-out']), "{$theme}: ink sobre bubble-out");
+        }
+    }
+
+    /** O único link com cor própria dentro da bolha é o "Conversar" do contato (`text-accent-content`); os demais herdam `ink`, coberto acima. Teste de caracterização. */
+    public function test_link_dentro_da_bolha_da_equipe_tem_contraste(): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['accent-content'], $t['bubble-out']), "{$theme}: accent-content sobre bubble-out");
+        }
+    }
+
+    public function test_hora_do_card_selecionado_passa_sobre_muted(): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $t['muted']), "{$theme}: ink-2 sobre muted");
+        }
+    }
+
     /** Os fundos tingidos das bolhas (nossa, bot, aviso) onde o texto secundário e o tique de lido aparecem. */
     private function bubbleGrounds(array $t): array
     {
-        return ['accent-soft' => $t['accent-soft'], 'bot/15' => $this->mix($t['bot'], $t['surface'], 0.15), 'warn-soft' => $t['warn-soft'], 'surface' => $t['surface'], 'canvas' => $t['canvas']];
+        return ['accent-soft' => $t['accent-soft'], 'bot/15' => $this->mix($t['bot'], $t['surface'], 0.15), 'bubble-out' => $t['bubble-out'], 'warn-soft' => $t['warn-soft'], 'surface' => $t['surface'], 'canvas' => $t['canvas']];
     }
 
     /** `ink-3` não chega sobre bolha tingida (3,8:1): o texto secundário dentro delas usa `ink-2`, que passa em todos os fundos. */
@@ -157,14 +191,30 @@ class ThemeTokensTest extends TestCase
         }
     }
 
-    /** Dentro das bolhas tudo está sobre fundo tingido: nada de `text-ink-3` nas views do conteúdo delas. */
+    /** O microfone "não ouvido" é ícone (não texto): pede 3:1 e o `ink-3` dá ao menos isso sobre os fundos de bolha nos dois temas. */
+    public function test_microfone_ink_3_tem_contraste_de_icone_nas_bolhas(): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            foreach (['bubble-out' => $t['bubble-out'], 'surface' => $t['surface']] as $ground => $hex) {
+                $this->assertGreaterThanOrEqual(3.0, $this->ratio($t['ink-3'], $hex), "{$theme}: ink-3 sobre {$ground}");
+            }
+        }
+    }
+
+    /**
+     * Dentro das bolhas tudo está sobre fundo tingido: nada de `text-ink-3` nas views do conteúdo delas. Só o `audio-player` tem
+     * uma ocorrência: o bind do ícone decorativo do microfone "não ouvido" (o texto equivalente vai em `sr-only`).
+     */
     public function test_conteudo_das_bolhas_nao_usa_ink_3(): void
     {
         $root = dirname(__DIR__, 2).'/resources/views/livewire/inbox/';
         $offenders = [];
 
         foreach (['media', 'location', 'contact', 'quote-preview', 'audio-player', 'message-time'] as $view) {
-            if (str_contains((string) file_get_contents($root.$view.'.blade.php'), 'text-ink-3')) {
+            // Exceção única: o bind do microfone "não ouvido" (ícone decorativo, ver o teste de contraste logo abaixo).
+            $source = str_replace("heard ? 'text-read' : 'text-ink-3'", '', (string) file_get_contents($root.$view.'.blade.php'));
+
+            if (str_contains($source, 'text-ink-3')) {
                 $offenders[] = $view;
             }
         }
@@ -383,6 +433,7 @@ class ThemeTokensTest extends TestCase
             }
 
             foreach (file((string) $file) ?: [] as $n => $line) {
+                $line = str_replace('dark:text-red-200!', '', $line); // exceção: vermelho do menu do canal no escuro (ver teste do menu)
                 if (preg_match('/(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration)-(?:red|green|emerald|amber|yellow|orange|stone|sky|blue|cyan|teal|indigo|violet|purple|fuchsia|pink|rose|lime)-\d{2,3}/', $line, $m) === 1) {
                     $offenders[] = basename((string) $file).':'.($n + 1).' '.$m[0];
                 }
@@ -420,6 +471,23 @@ class ThemeTokensTest extends TestCase
         $this->assertNotSame($red['500'], $red['600'], 'o hover precisa mudar de tom');
         $this->assertGreaterThanOrEqual(4.5, $this->ratio('#ffffff', $red['500']), 'claro: branco sobre red-500');
         $this->assertGreaterThanOrEqual(4.5, $this->ratio('#ffffff', $red['600']), 'escuro: branco sobre red-600');
+    }
+
+    /** O menu do canal (Flux) pinta o fundo de zinc-700 no escuro e o item ativo de red-400/20; os itens destrutivos usam `text-danger!` no claro e `dark:text-red-200!` no escuro, e os dois passam 4,5:1. */
+    public function test_vermelho_do_menu_do_canal_passa_sobre_o_fundo_do_menu_e_o_hover_nos_dois_temas(): void
+    {
+        $view = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/livewire/settings/channel-card.blade.php');
+        $this->assertSame(3, substr_count($view, 'data-testid="acao-destrutiva"'));
+        $this->assertSame(3, preg_match_all('/class="[^"]*\btext-danger![^"]*\bdark:text-red-200![^"]*"\s+data-testid="acao-destrutiva"/', $view));
+
+        $t = $this->themes();
+        $casos = [['light', $t['light']['danger'], ['#ffffff', '#fef2f2']], ['dark', '#fecaca', ['#3f3f46', $this->mix('#f87171', '#3f3f46', 0.2)]]];
+
+        foreach ($casos as [$theme, $cor, $grounds]) {
+            foreach ($grounds as $ground) {
+                $this->assertGreaterThanOrEqual(4.5, $this->ratio($cor, $ground), "{$theme}: vermelho do menu sobre {$ground}");
+            }
+        }
     }
 
     public function test_foco_do_teclado_tem_anel_proprio_visivel_nos_dois_temas(): void

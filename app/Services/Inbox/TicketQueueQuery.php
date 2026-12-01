@@ -54,7 +54,7 @@ final class TicketQueueQuery
             'summary' => QueueOverview::summary($ticket, $user, $counts),
             'showSector' => QueueOverview::showSector($list),
             // O selo do número só ajuda quando há mais de um número ativo.
-            'showChannel' => Channel::query()->where('active', true)->count() >= 2,
+            'showChannel' => Channel::showsNumberInHeader(),
         ];
     }
 

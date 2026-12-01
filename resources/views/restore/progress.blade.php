@@ -23,7 +23,7 @@
                 @foreach ($state['steps'] as $step)
                     <li data-step="{{ $step['key'] }}" data-state="{{ $step['state'] }}" class="flex items-center justify-between gap-4 px-4 py-3">
                         <span class="text-ink">{{ $step['label'] }}</span>
-                        <span data-marker class="font-mono text-xs {{ match ($step['state']) { 'done' => 'text-ok', 'failed' => 'text-danger', 'running' => 'text-accent-content', default => 'text-ink-3' } }}">
+                        <span data-marker class="text-xs {{ match ($step['state']) { 'done' => 'text-ok', 'failed' => 'text-danger', 'running' => 'text-accent-content', default => 'text-ink-3' } }}">
                             {{ match ($step['state']) { 'done' => 'feito', 'failed' => 'falhou', 'running' => 'em andamento…', default => 'aguardando' } }}
                         </span>
                     </li>

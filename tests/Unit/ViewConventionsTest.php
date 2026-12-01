@@ -23,6 +23,15 @@ class ViewConventionsTest extends TestCase
         return $out;
     }
 
+    /** O layout `inbox` empilha a faixa de alertas e a tela: a tela ocupa o que sobra (`flex-1`), nunca `h-dvh` inteiro, senão estoura a viewport. */
+    public function test_historico_ocupa_o_espaco_que_sobra_como_o_inbox(): void
+    {
+        $historico = $this->views()['livewire/history/index.blade.php'];
+
+        $this->assertDoesNotMatchRegularExpression('/^<div\s+class="[^"]*h-dvh/m', $historico);
+        $this->assertMatchesRegularExpression('/^<div\s+class="grid min-h-0 flex-1 /m', $historico);
+    }
+
     public function test_views_nao_usam_mais_status_color_nem_selo_a_mao(): void
     {
         // Contadores numéricos (não são estado): o selo de SLA da sidebar e o contador do sino.
@@ -95,6 +104,25 @@ class ViewConventionsTest extends TestCase
         $this->assertMatchesRegularExpression('/id="alert-volume"[^\n]*class="[^"]*(?<![\w-])h-6(?![\w-])/', $views['pages/settings/⚡alerts.blade.php'], 'controle de volume');
     }
 
+    public function test_nenhuma_view_usa_texto_de_13px(): void
+    {
+        foreach ($this->views() as $path => $html) {
+            $this->assertStringNotContainsString('text-[13px]', $html, "{$path}: use text-sm (título) ou text-xs (secundário), não 13 px");
+        }
+    }
+
+    public function test_protocolo_do_cabecalho_e_checkboxes_do_editor_tem_alvo_de_24px(): void
+    {
+        $views = $this->views();
+
+        $this->assertMatchesRegularExpression('/<span tabindex="0" class="[^"]*(?<![\w-])min-h-6(?![\w-])/', $views['components/conversation-header-line.blade.php'], 'protocolo do cabeçalho');
+
+        $editor = $views['livewire/automation/editor.blade.php'];
+        $caixas = preg_match_all('/<input type="checkbox"/', $editor);
+        $this->assertGreaterThan(0, $caixas);
+        $this->assertSame($caixas, preg_match_all('/<(?:label|span)[^>]*class="[^"]*(?<![\w-])min-h-6(?![\w-])[^"]*"[^>]*>\s*<input type="checkbox"/', $editor), 'checkbox do editor dentro de rótulo/contêiner de 24 px');
+    }
+
     /** Só `flux:button`: o `x-ui.button` próprio foi migrado e removido (regra em docs/ui-botoes.md). */
     public function test_nenhuma_view_usa_wire_confirm(): void
     {
@@ -164,5 +192,69 @@ class ViewConventionsTest extends TestCase
         ksort($aprovado);
 
         $this->assertSame($aprovado, $atual, 'botão de ação é <flux:button>; <button> cru só para gatilho interno aprovado (docs/ui-botoes.md)');
+    }
+
+    /** Mono só em código (DESIGN.md, "The Mono Is Code Rule", papel `typography.code`): cada view com `font-mono` está aqui com o motivo. */
+    public function test_font_mono_so_nas_views_aprovadas(): void
+    {
+        $allowed = [
+            'components/conversation-header-line.blade.php' => 'protocolo na linha do cabeçalho da conversa',
+            'components/ticket-details.blade.php' => 'protocolo na linha do Ticket',
+            'components/link-card.blade.php' => 'título do cartão é o protocolo',
+            'layouts/app/sidebar.blade.php' => 'atalho "Ctrl K"',
+            'livewire/audit/index.blade.php' => 'protocolo do chamado',
+            'livewire/audit/system-log.blade.php' => 'IP',
+            'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
+            'livewire/inbox/inbox.blade.php' => 'protocolo',
+            'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
+            'livewire/inbox/transcript.blade.php' => 'rótulos de autor/estado em caixa-alta na bolha e "Antes:"',
+            'livewire/settings/backups.blade.php' => 'nome de arquivo e de banco, versões, compressão',
+            'livewire/settings/channel-card.blade.php' => 'engine, sessão e código de pareamento',
+            'livewire/settings/channels.blade.php' => 'URL do webhook, evento e sessão',
+            'livewire/settings/company.blade.php' => 'botão "Monoespaçado" da assinatura',
+            'livewire/settings/system.blade.php' => 'versão e variáveis de ambiente',
+            'pages/settings/two-factor/⚡recovery-codes.blade.php' => 'códigos de recuperação do 2FA',
+        ];
+
+        foreach ($this->views() as $path => $html) {
+            if ($path === 'welcome.blade.php' || ! str_contains($html, 'font-mono')) {
+                continue;
+            }
+
+            $this->assertArrayHasKey($path, $allowed, "{$path}: font-mono só para código; número e data usam tabular-nums");
+        }
+    }
+
+    public function test_hora_contadores_e_valores_sao_inter_com_tabular_nums(): void
+    {
+        $views = $this->views();
+        $classes = [
+            'message-time' => $this->classeDoClass($views['livewire/inbox/message-time.blade.php'], 'data-testid="message-time"'),
+            'card-time' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="card-time"'),
+            'card-unread' => $this->classeDe($views['components/unread-badge.blade.php'], 'data-testid="card-unread"'),
+            'aba aguardando' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-aguardando"'),
+            'aba meus' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-meus"'),
+            'x-stat' => $this->classeDe($views['components/stat.blade.php'], 'data-stat-value'),
+        ];
+
+        foreach ($classes as $nome => $trecho) {
+            $this->assertStringNotContainsString('font-mono', $trecho, $nome);
+            $this->assertStringContainsString('tabular-nums', $trecho, $nome);
+        }
+    }
+
+    /** Como `classeDe`, para elemento cujas classes vêm de `@class([...])`. */
+    private function classeDoClass(string $html, string $ancora): string
+    {
+        $this->assertSame(1, preg_match('/'.preg_quote($ancora, '/').'.*?@class\(\[(.*?)\]\)>/s', $html, $m), $ancora);
+
+        return $m[1];
+    }
+
+    private function classeDe(string $html, string $ancora): string
+    {
+        $this->assertSame(1, preg_match('/'.preg_quote($ancora, '/').'.*?class="([^"]*)"|class="([^"]*)"[^>]*?'.preg_quote($ancora, '/').'/', $html, $m), $ancora);
+
+        return $m[1] !== '' ? $m[1] : $m[2];
     }
 }

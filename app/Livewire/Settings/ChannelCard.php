@@ -29,7 +29,7 @@ class ChannelCard extends Component
 
     public Channel $channel;
 
-    private const ACTIONS = ['deactivate', 'delete-session', 'delete-channel'];
+    private const ACTIONS = ['disconnect', 'deactivate', 'delete-session', 'delete-channel'];
 
     public ?string $qr = null;
 
@@ -92,7 +92,7 @@ class ChannelCard extends Component
 
     public function disconnect(ChannelLink $link): void
     {
-        $this->reset('errorMessage', 'qr', 'pairingCode');
+        $this->reset('errorMessage', 'qr', 'pairingCode', 'confirming');
 
         try {
             $link->stop($this->channel);

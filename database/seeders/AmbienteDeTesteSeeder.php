@@ -4,13 +4,16 @@ namespace Database\Seeders;
 
 use App\Services\Setup\SetupState;
 use Database\Seeders\Cenarios\AlertasDoSino;
+use Database\Seeders\Cenarios\AudiosDaConversa;
 use Database\Seeders\Cenarios\BolhasDeTamanhosVariados;
 use Database\Seeders\Cenarios\CanalConectado;
 use Database\Seeders\Cenarios\ConversaDaAutomacao;
+use Database\Seeders\Cenarios\ConversaDeDoisDias;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
 use Database\Seeders\Cenarios\EtiquetasDosDoisEscopos;
 use Database\Seeders\Cenarios\NomesLongos;
 use Database\Seeders\Cenarios\NotaInterna;
+use Database\Seeders\Cenarios\RelatoriosDoMes;
 use Database\Seeders\Cenarios\TicketsComSla;
 use Database\Seeders\Cenarios\TicketsEmTodosOsEstados;
 use Database\Seeders\Cenarios\UsuariosDeTeste;
@@ -43,9 +46,12 @@ class AmbienteDeTesteSeeder extends Seeder
             EtiquetasDosDoisEscopos::class,
             NotaInterna::class,
             ConversaDaAutomacao::class,
+            ConversaDeDoisDias::class,
             AlertasDoSino::class,
             TicketsComSla::class,
             EncerradosComMotivo::class,
+            AudiosDaConversa::class,
+            RelatoriosDoMes::class,
         ]);
 
         SetupState::markConcluded();

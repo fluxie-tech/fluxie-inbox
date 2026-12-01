@@ -133,7 +133,80 @@ class ReportsSlaTest extends TestCase
 
     public function test_sem_ninguem_esperando_a_tela_diz_isso(): void
     {
-        $this->supervisorPage()->assertSee('Ninguém esperando além do SLA agora');
+        $this->supervisorPage()->assertSee('Ninguém perto nem além do SLA agora.');
+    }
+
+    /** A causa do "cartão 1, lista vazia": a lista exigia `sla_warn_at <= agora`, o cartão só o `sla_due_at`. */
+    public function test_vencido_sem_aviso_gravado_entra_no_cartao_e_na_lista(): void
+    {
+        Cache::put('sla:last-run', now()->getTimestamp(), 600);
+        $this->waiting('Sem Aviso', '10:05', '10:10', ['sla_warn_at' => null]);
+
+        $report = $this->report();
+
+        $this->assertSame(1, $report['overdue']);
+        $this->assertSame(['Sem Aviso'], array_column($report['waiting'], 'contact'));
+        $this->assertSame(['estourou'], array_column($report['waiting'], 'state'));
+        $this->supervisorPage()->assertSee('Sem Aviso')->assertSee('1 ticket vencido agora');
+    }
+
+    public function test_vencido_vem_antes_do_perto_e_sem_e_mais(): void
+    {
+        $this->waiting('Perto', '10:25', '10:35');
+        $this->waiting('Vencido', '10:05', '10:10');
+
+        $report = $this->report();
+
+        $this->assertSame(['Vencido', 'Perto'], array_column($report['waiting'], 'contact'));
+        $this->assertSame(['estourou', 'perto'], array_column($report['waiting'], 'state'));
+        $this->assertSame(0, $report['waiting_more']);
+    }
+
+    public function test_53_vencidos_mostram_50_linhas_e_e_mais_3(): void
+    {
+        Ticket::factory()->count(53)->create([
+            'channel_id' => $this->channel->id,
+            'status' => TicketStatus::AGUARDANDO,
+            'waiting_since' => $this->sp('2026-10-30 10:00'),
+            'sla_due_at' => $this->sp('2026-10-30 10:10'),
+        ]);
+
+        $report = $this->report();
+
+        $this->assertCount(50, $report['waiting']);
+        $this->assertSame(3, $report['waiting_more']);
+        $this->supervisorPage()->assertSee('e mais 3');
+    }
+
+    public function test_sem_passar_de_50_nao_ha_e_mais(): void
+    {
+        $this->waiting('Vencido', '10:05', '10:10');
+
+        $this->assertSame(0, $this->report()['waiting_more']);
+        $this->supervisorPage()->assertDontSee('e mais');
+    }
+
+    public function test_nota_do_cartao_vai_ao_plural(): void
+    {
+        Cache::put('sla:last-run', now()->getTimestamp(), 600);
+        $this->waiting('Um', '10:05', '10:10');
+        $this->supervisorPage()->assertSee('1 ticket vencido agora');
+
+        $this->waiting('Dois', '10:05', '10:10');
+        $this->supervisorPage()->assertSee('2 tickets vencidos agora');
+    }
+
+    public function test_com_o_verificador_parado_o_numero_fica_em_ink_3_e_a_nota_avisa(): void
+    {
+        $this->waiting('Vencido', '10:05', '10:10');
+        $value = '#<span data-stat-value class="[^"]*%s[^"]*">1</span>#';
+
+        $stale = $this->supervisorPage()->assertSee('desatualizado: verificador parado')->html();
+        $this->assertMatchesRegularExpression(sprintf($value, 'text-ink-3'), $stale);
+
+        Cache::put('sla:last-run', now()->getTimestamp(), 600);
+        $fresh = $this->supervisorPage()->assertDontSee('desatualizado')->html();
+        $this->assertMatchesRegularExpression(sprintf($value, 'text-danger'), $fresh);
     }
 
     public function test_aviso_quando_a_rotina_nao_roda_ha_mais_de_3_minutos(): void

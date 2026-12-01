@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
+use App\Enums\QueueDensity;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
@@ -32,6 +33,9 @@ class Inbox extends Component
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
 
     public ?int $ticketId = null;
+
+    /** Vale só nesta requisição (propriedade privada não persiste): `messageArrived` a liga. */
+    private bool $animate = false;
 
     /** O ticket que estava aberto antes do atual, para o botão "Voltar". */
     public ?int $previousTicketId = null;
@@ -224,12 +228,20 @@ class Inbox extends Component
      * Qualquer evento do inbox só pede nova leitura do banco; o texto nunca viaja pelo websocket.
      */
     #[On('echo-private:inbox,.ticket.updated')]
-    #[On('echo-private:inbox,.message.created')]
     #[On('echo-private:inbox,.channel.status')]
     #[On('realtime-reconnected')]
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.
     #[On('tags-changed')]
+    // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
+    #[On('queue-density-changed')]
     public function refresh(): void {}
+
+    /** Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`. */
+    #[On('echo-private:inbox,.message.created')]
+    public function messageArrived(): void
+    {
+        $this->animate = true;
+    }
 
     private function user(): User
     {
@@ -257,14 +269,24 @@ class Inbox extends Component
         return $this->lookup()->selected($this->user(), $this->ticketId);
     }
 
+    private function skipTransitionUnlessMessageArrived(): void
+    {
+        if (! $this->animate) {
+            $this->skipTransition();
+        }
+    }
+
     public function render(): View
     {
+        $this->skipTransitionUnlessMessageArrived();
+
         $user = $this->user();
         $ticket = $this->lookup()->detailed($user, $this->ticketId);
         $panel = $this->ticketPanel();
 
         return view('livewire.inbox.inbox', [
             ...app(TicketQueueQuery::class)->snapshot($user, $this->tab, $this->tagId, $this->search, $ticket),
+            'compact' => $user->queue_density === QueueDensity::COMPACTO,
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),

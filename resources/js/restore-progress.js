@@ -29,7 +29,7 @@ if (root) {
 
                 const marker = document.createElement('span');
                 marker.dataset.marker = '';
-                marker.className = `font-mono text-xs ${tones[step.state] ?? tones.pending}`;
+                marker.className = `text-xs ${tones[step.state] ?? tones.pending}`;
                 marker.textContent = markers[step.state] ?? markers.pending;
 
                 item.append(label, marker);

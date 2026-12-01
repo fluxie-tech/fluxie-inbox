@@ -139,7 +139,7 @@ class Bell extends Component
         $user = Auth::user();
 
         if ($user === null) {
-            return view('livewire.alerts.bell', ['items' => [], 'unread' => 0]);
+            return view('livewire.alerts.bell', ['items' => [], 'unread' => 0, 'listedUnread' => 0]);
         }
 
         // O relógio de SLA avisa uma vez por espera: um ticket que volta a esperar gera outro par aviso + estouro. A lista mostra só o mais
@@ -171,6 +171,8 @@ class Bell extends Component
         return view('livewire.alerts.bell', [
             'items' => $items->map(fn (DatabaseNotification $n): array => $this->present($n, $tickets))->all(),
             'unread' => $this->unreadCount($user),
+            // O "N novos" do cabeçalho conta o que a lista mostra com o ponto; o selo do botão é o total.
+            'listedUnread' => $items->filter(fn (DatabaseNotification $n): bool => $n->read_at === null || in_array($n->id, $this->held, true))->count(),
         ]);
     }
 

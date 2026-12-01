@@ -98,6 +98,14 @@ final class LiveEffects implements BotEffects
             }
 
             $this->ticket->refresh();
+
+            // O ticket saiu da triagem por outro caminho (transferido ou reatribuído no painel): o bot larga a conversa.
+            if (! $this->ticket->inBotTriage()) {
+                $locked->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null]);
+
+                return;
+            }
+
             $work();
         });
 

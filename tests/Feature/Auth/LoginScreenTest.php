@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,9 +34,25 @@ class LoginScreenTest extends TestCase
             ->assertSee('name="password"', false)
             ->assertSee('Manter conectado')
             ->assertSee('data-test="login-button"', false)
-            ->assertSeeInOrder(['data-auth-help', 'Sem acesso?', 'O acesso é criado pelo administrador. Precisa de um novo? Fale com Rafael Costa.'], false)
+            ->assertSeeInOrder(['data-auth-help', 'Sem acesso?', 'O acesso é criado pelo administrador. Precisa de um novo? Fale com o administrador do sistema.'], false)
             ->assertSeeInOrder(['data-auth-footer', 'Todo acesso é registrado na auditoria'], false)
             ->assertDontSee('Esqueci');
+    }
+
+    public function test_manter_conectado_tem_alvo_de_ao_menos_24px(): void
+    {
+        $this->get('/login')->assertOk()->assertSeeHtml('min-h-6')->assertSeeInOrder(['<ui-label', 'min-h-6', 'Manter conectado'], false);
+    }
+
+    public function test_login_cita_o_primeiro_nome_do_administrador(): void
+    {
+        User::factory()->create(['name' => ' Jessé Pasqualin', 'role' => UserRole::ADMIN, 'active' => true]);
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Fale com Jessé.')
+            ->assertDontSee('Pasqualin')
+            ->assertDontSee('Rafael Costa');
     }
 
     public function test_login_com_erro_marca_o_campo(): void

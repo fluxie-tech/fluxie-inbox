@@ -3,7 +3,7 @@
 //   - estado: a faixa visível na página (`[data-alert=…]`) liga e desliga o som repetido, então quem abre a tela no meio
 //     de uma queda também ouve, e a repetição para sozinha quando a faixa some;
 //   - evento: mensagem, fila, atribuição e SLA chegam pelo canal privado do usuário e tocam uma vez.
-import { MAX_REPEATS, audioStripHidden, openAudio, repeatMs, soundFor, wantsBalloon } from './alerts-rules';
+import { MAX_REPEATS, RECONNECT_GRACE_MS, audioStripHidden, connectionPhase, nextOffline, openAudio, repeatMs, soundFor, wantsBalloon } from './alerts-rules';
 
 const DEFAULTS = { sound: {}, volume: 70, repeat: true, desktop_notifications: false, mute_critical_until: null };
 
@@ -31,7 +31,8 @@ function start(id) {
     let audio = openAudio(AudioClass);
     let leader = false;
     let offline = false;
-    let dropToken = '0'; // identifica a queda atual da conexão com o servidor (a assinatura da faixa): uma queda nova tem outro token
+    let droppedAt = null; // o instante da queda atual da conexão com o servidor; também é a assinatura do aviso (uma queda nova tem outra)
+    let graceTimer = null;
     const loops = new Map();
 
     const openTicket = () => {
@@ -159,22 +160,35 @@ function start(id) {
     }
 
     const STATES = [
-        { key: 'connection', kind: 'connection_down', active: () => offline || document.querySelector('[data-alert="connection-down"]') !== null },
+        { key: 'connection', kind: 'connection_down', active: () => connectionPhase(offline, droppedAt, Date.now()) === 'down' || document.querySelector('[data-alert="connection-down"]') !== null },
         { key: 'sla', kind: 'sla_breached', active: () => document.querySelector('[data-alert="sla-breached"]') !== null },
     ];
 
     function render() {
-        const off = document.getElementById('alerts-offline');
-        const strip = document.getElementById('alerts-audio');
+        const phase = connectionPhase(offline, droppedAt, Date.now());
 
-        if (off) {
-            off.hidden = !offline;
-            // O `wire:navigate` troca o body e a faixa nova nasce com assinatura "0": reaplica a da queda atual.
-            off.dataset.signature = dropToken;
+        // Âmbar nos primeiros 30 s, vermelho depois. O `wire:navigate` troca o body e o aviso novo nasce com assinatura "0": reaplica a da queda atual.
+        for (const [id, shown] of [['alerts-reconnecting', 'reconnecting'], ['alerts-offline', 'down']]) {
+            const node = document.getElementById(id);
+
+            if (node) {
+                node.hidden = phase !== shown;
+                // Assinaturas diferentes: dispensar o âmbar não esconde o vermelho que vem depois.
+                node.dataset.signature = shown === 'down' ? `${droppedAt ?? 0}:down` : String(droppedAt ?? 0);
+            }
         }
 
-        if (strip) {
-            strip.hidden = audioStripHidden(settings, audio, remembered(), STATES.some((state) => state.active()));
+        const silent = audioStripHidden(settings, audio, remembered(), STATES.some((state) => state.active()));
+
+        // Aviso de som desligado mora no sino: a linha do popover, o ícone no botão e o texto para leitor de tela.
+        document.querySelectorAll('[data-audio-row], [data-audio-icon]').forEach((node) => (node.hidden = silent));
+
+        const status = document.getElementById('alerts-audio-status');
+        const message = silent ? '' : 'Som desligado neste navegador';
+
+        // Só quando muda: reescrever o mesmo texto não reanuncia a cada sync.
+        if (status && status.textContent !== message) {
+            status.textContent = message;
         }
     }
 
@@ -256,14 +270,14 @@ function start(id) {
     // Falha de conexão do navegador com o nosso servidor: segundo alerta crítico. O Reverb não reenvia o que se perdeu,
     // então ao voltar a tela recarrega o estado.
     window.Echo?.connector?.pusher?.connection?.bind('state_change', ({ current }) => {
-        const down = ['unavailable', 'disconnected', 'failed'].includes(current);
+        const down = nextOffline(current, offline);
 
         if (down !== offline) {
             offline = down;
-
-            if (down) {
-                dropToken = String(Date.now());
-            }
+            droppedAt = down ? Date.now() : null;
+            clearTimeout(graceTimer);
+            // Na virada de âmbar para vermelho nada mais muda: o timer chama o sync (som, balão e aviso).
+            graceTimer = down ? setTimeout(sync, RECONNECT_GRACE_MS + 50) : null;
 
             sync();
 

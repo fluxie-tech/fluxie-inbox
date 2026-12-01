@@ -37,7 +37,7 @@
                 <flux:table.rows>
                     @forelse ($events as $event)
                         <flux:table.row wire:key="event-{{ $event->id }}">
-                            <flux:table.cell class="px-4! py-[11px] border-line!"><span class="font-mono text-sm whitespace-nowrap text-ink-2">{{ $event->created_at->timezone(config()->string('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
+                            <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm whitespace-nowrap text-ink-2">{{ $event->created_at->timezone(config()->string('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink" title="{{ $event->actor?->name ?? 'Sistema' }}">{{ $event->actor?->name ?? 'Sistema' }}</span></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] border-line!"><x-status-badge tone="neutral">{{ \App\Livewire\Audit\Index::typeLabel($event->type) }}</x-status-badge></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] border-line!">
@@ -45,7 +45,7 @@
                                     {{-- O Histórico só abre ticket encerrado; o aberto está na Fila. --}}
                                     <a href="{{ $event->ticket->status === \App\Enums\TicketStatus::ENCERRADO ? route('historico', ['ticketId' => $event->ticket->id]) : route('inbox') }}" wire:navigate class="inline-flex min-h-6 items-center font-mono text-sm text-ink-2 underline-offset-2 hover:underline">{{ $event->ticket->protocol }}</a>
                                 @else
-                                    <span class="font-mono text-sm text-ink-2">—</span>
+                                    <span class="text-sm text-ink-2">—</span>
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] whitespace-normal border-line!"><span class="text-sm break-words text-ink-2">{{ $timeline->detail($event) }}</span></flux:table.cell>

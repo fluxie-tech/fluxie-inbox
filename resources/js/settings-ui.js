@@ -5,6 +5,13 @@ import { centerScrollLeft } from './scroll-center.js';
 import { shown } from './shown.js';
 
 document.addEventListener('alpine:init', () => {
+    // Cartão do canal: Cancelar a confirmação some com o aviso (e com o botão focado); o foco volta ao menu "Mais ações".
+    window.Alpine.data('channelActions', () => ({
+        focusMore() {
+            this.$root.querySelector('[data-channel-more]')?.focus();
+        },
+    }));
+
     // Interruptor recusado e recriado pelo servidor: devolve o foco a ele (Encerramento).
     window.Alpine.data('refocusSwitch', () => ({
         init() {

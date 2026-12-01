@@ -4,17 +4,23 @@
 
 <div class="relative" x-data="alertBell" @keydown.escape.window="open = false" @click.outside="open = false">
     {{-- O menu lateral rola (overflow) e cortaria o painel: ele é `fixed`, posicionado pelo botão. --}}
-    <button type="button" @click="toggle($event)" :aria-expanded="open" aria-haspopup="true" aria-label="Alertas{{ $unread > 0 ? ', '.$unread.' não lidos' : '' }}"
+    <button type="button" @click="toggle($event)" :aria-expanded="open" aria-haspopup="true" aria-describedby="alerts-audio-status" aria-label="Alertas{{ $unread > 0 ? ', '.$unread.' não lidos' : '' }}"
         class="relative flex size-8 items-center justify-center rounded-lg bg-white/10 text-sb-ink-1 hover:bg-white/20">
         <flux:icon.bell variant="micro" class="size-4" />
+        {{-- `wire:ignore`: o alerts.js manda no `hidden` (som do navegador); o morph do Livewire não pode devolver o do servidor. --}}
+        <span data-audio-icon hidden wire:ignore aria-hidden="true" class="absolute -start-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-warn-soft text-warn">
+            <flux:icon.speaker-x-mark variant="micro" class="size-3" />
+        </span>
         @if ($unread > 0)
             <span class="absolute -end-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs leading-4 font-bold text-danger-foreground" aria-hidden="true">{{ $unread > 9 ? '9+' : $unread }}</span>
         @endif
     </button>
+    {{-- Anuncia "Som desligado" ao aparecer o ícone (o `aria-label` do botão venceria um texto dentro dele); o alerts.js escreve o texto. --}}
+    <span id="alerts-audio-status" role="status" aria-live="polite" class="sr-only" wire:ignore></span>
 
     <div x-show="open" x-cloak x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" :style="menuStyle" class="origin-top-left fixed z-50 w-96 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-xl" role="dialog" aria-label="Alertas">
         <div class="flex items-center justify-between border-b border-line px-3.5 py-3">
-            <p class="text-sm font-bold">Alertas <span class="ms-1 text-xs font-normal text-ink-3">{{ $unread }} {{ $unread === 1 ? 'novo' : 'novos' }}</span></p>
+            <p class="text-sm font-bold">Alertas <span class="ms-1 text-xs font-normal text-ink-3">{{ $listedUnread }} {{ $listedUnread === 1 ? 'novo' : 'novos' }}</span></p>
             @if ($unread > 0)
                 <flux:button type="button" size="xs" variant="ghost" wire:click="markAllRead">Marcar todas como lidas</flux:button>
             @endif
@@ -28,7 +34,7 @@
                             <flux:icon :name="$item['icon']" variant="micro" class="size-3.5" />
                         </span>
                         <span class="min-w-0 flex-1">
-                            <span class="block text-[13px] font-semibold">{{ $item['title'] }}</span>
+                            <span class="block text-sm font-semibold">{{ $item['title'] }}</span>
                             @if ($item['detail'] !== '')
                                 <span class="block truncate text-xs text-ink-3">{{ $item['detail'] }}</span>
                             @endif
@@ -43,6 +49,12 @@
                 <li><x-empty-state compact icon="bell" title="Nenhum alerta nos últimos 7 dias." /></li>
             @endforelse
         </ul>
+
+        <div data-audio-row hidden wire:ignore class="flex items-center gap-2 border-t border-line bg-warn-soft px-3.5 py-2 text-xs text-ink">
+            <flux:icon.speaker-x-mark variant="micro" class="size-3.5 shrink-0" />
+            <p class="min-w-0 flex-1"><strong>Som desligado neste navegador</strong></p>
+            <flux:button size="xs" variant="primary" id="alerts-audio-enable" class="shrink-0">Ativar som</flux:button>
+        </div>
 
         <p class="border-t border-line px-3.5 py-2.5 text-center text-xs text-ink-3">Os alertas ficam guardados por 7 dias</p>
     </div>

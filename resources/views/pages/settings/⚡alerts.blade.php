@@ -74,8 +74,8 @@ new #[Title('Meus alertas')] class extends Component {
 }; ?>
 
 <section class="w-full">
-    <x-pages::settings.layout route="alerts.edit" heading="Meus alertas" subheading="Som, repetição e balão do navegador. Valem só para o seu usuário.">
-        <form wire:submit="save" class="space-y-5">
+    <x-pages::settings.layout route="alerts.edit" width="split" heading="Meus alertas" subheading="Som, repetição e balão do navegador. Valem só para o seu usuário.">
+        <form wire:submit="save" data-testid="split-grid" class="grid gap-5 2xl:grid-cols-2 2xl:items-start">
             <x-panel title="Som por tipo">
                 <div class="border-b border-line px-4 py-3"><flux:switch wire:model="soundMessage" label="Mensagem em ticket meu" /></div>
                 <div class="border-b border-line px-4 py-3"><flux:switch wire:model="soundQueue" label="Ticket novo na minha fila" /></div>
@@ -98,7 +98,7 @@ new #[Title('Meus alertas')] class extends Component {
                     <label for="alert-volume" class="text-sm text-ink-2">Volume</label>
                     <div class="flex items-center gap-3">
                         <input id="alert-volume" type="range" min="0" max="100" step="5" wire:model.live.debounce.300ms="volume" class="h-6 w-full accent-accent" />
-                        <span class="w-10 text-end font-mono text-xs font-semibold text-ink">{{ $volume }}%</span>
+                        <span class="w-10 text-end tabular-nums text-xs font-semibold text-ink">{{ $volume }}%</span>
                     </div>
                     <flux:error name="volume" />
                 </div>
@@ -123,7 +123,7 @@ new #[Title('Meus alertas')] class extends Component {
                 </div>
             </x-panel>
 
-            <flux:button variant="primary" type="submit" size="sm" data-test="save-alerts-button">Salvar</flux:button>
+            <flux:button variant="primary" type="submit" size="sm" data-test="save-alerts-button" class="justify-self-start 2xl:col-span-2">Salvar</flux:button>
         </form>
     </x-pages::settings.layout>
 </section>

@@ -206,7 +206,7 @@
                                     </select>
                                 </template>
                                 <template x-if="field.kind === 'flag'">
-                                    <input type="checkbox" class="mt-1 block size-4" x-model="selected.data[field.key]" x-on:change="applyLater()">
+                                    <span class="mt-1 inline-flex min-h-6 min-w-6 items-center justify-center"><input type="checkbox" class="block size-4" x-model="selected.data[field.key]" x-on:change="applyLater()"></span>
                                 </template>
                                 <template x-if="field.kind === 'user'">
                                     <select class="mt-1 w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" x-model.number="selected.data[field.key]" x-on:change="apply()">
@@ -259,7 +259,7 @@
                                 <textarea rows="3" class="mt-1 w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" x-bind:placeholder="item.default" x-bind:disabled="item.key === 'rodape_sair' && exitHintHidden()" x-bind:value="messageText(item.key)" x-on:input="setMessage(item.key, $event.target.value)"></textarea>
                             </label>
                             <template x-if="item.key === 'rodape_sair'">
-                                <label class="mt-1 flex items-center gap-2">
+                                <label class="mt-1 flex min-h-6 items-center gap-2">
                                     <input type="checkbox" x-bind:checked="exitHintHidden()" x-on:change="toggleExitHint($event.target.checked)">
                                     <span>Não mostrar a dica (o #sair continua valendo)</span>
                                 </label>

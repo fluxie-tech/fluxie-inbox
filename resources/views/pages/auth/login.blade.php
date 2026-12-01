@@ -2,7 +2,7 @@
     <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-1">
             <h1 class="text-xl font-semibold tracking-tight">Entrar</h1>
-            <p class="text-[13px] text-ink-2">Use o acesso criado pelo administrador</p>
+            <p class="text-sm text-ink-2">Use o acesso criado pelo administrador</p>
         </div>
 
         <x-auth-session-status class="text-center" :status="session('status')" />
@@ -28,12 +28,11 @@
                 required
             />
 
-            <flux:checkbox
-                name="remember"
-                label="Manter conectado"
-                :checked="old('remember')"
-                class="text-[13px]"
-            />
+            {{-- O rótulo leva min-h-6: alvo de 24 px (WCAG 2.5.8) sem mudar o desenho. --}}
+            <flux:field variant="inline" class="items-center">
+                <flux:checkbox name="remember" :checked="old('remember')" class="text-sm" />
+                <flux:label class="min-h-6">Manter conectado</flux:label>
+            </flux:field>
 
             <flux:button variant="primary" type="submit" class="w-full" data-test="login-button">
                 Entrar
@@ -43,7 +42,7 @@
         <div class="flex flex-col gap-1 border-t border-line pt-5" data-auth-help>
             <p class="text-xs font-semibold text-ink">Sem acesso?</p>
             <p class="text-xs leading-relaxed text-ink-3">
-                O acesso é criado pelo administrador. Precisa de um novo? Fale com Rafael Costa.
+                O acesso é criado pelo administrador. Precisa de um novo? Fale com {{ \App\Support\AccessContact::firstName() ?? 'o administrador do sistema' }}.
             </p>
         </div>
     </div>

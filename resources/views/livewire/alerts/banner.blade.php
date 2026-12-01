@@ -1,46 +1,55 @@
 @php
     $edge = $inset ? '-mx-6 -mt-6 mb-6 lg:-mx-8 lg:-mt-8' : '';
-    // Uma linha só (spec 4a): o texto trunca e o texto completo fica no `title`; o DOM e o aria-live mantêm o texto inteiro.
-    $downRest = $down->isEmpty() ? '' : $down->pluck('name')->join(', ').' '.($down->count() === 1 ? 'não está' : 'não estão').' recebendo nem enviando mensagens. A faixa some quando a conexão voltar.';
-    $recoveredRest = $recovered === '' ? '' : $recovered.' está conectado de novo. As mensagens em espera já estão saindo.';
-    $breachedRest = $breached > 0 ? $breached.' '.($breached === 1 ? 'ticket espera' : 'tickets esperam').' além do prazo sem resposta.' : '';
+    $downNames = $down->pluck('name')->join(', ');
 @endphp
 
-<div>
-    <div role="alert" aria-live="assertive">
+{{-- Uma linha só (spec 4a): surface com borda de baixo; só o ponto leva a cor do estado. Sem aviso visível, o CSS esconde a linha. --}}
+<div class="{{ $edge }} flex flex-wrap items-center gap-y-0.5 border-b border-line bg-surface px-5 py-1 text-xs text-ink" data-alert-line>
+    <div role="alert" aria-live="assertive" class="flex min-w-0 flex-wrap items-center">
         @if ($down->isNotEmpty())
-            <div class="{{ $edge }} flex items-center gap-x-3 max-sm:flex-wrap max-sm:gap-y-1 bg-danger px-5 py-1.5 text-xs text-danger-foreground" data-alert="connection-down" data-dismiss="whatsapp" data-signature="{{ $downSignature }}">
-                <flux:icon.exclamation-triangle variant="mini" class="size-4 shrink-0" />
-                <p class="min-w-0 flex-1 sm:truncate" title="WhatsApp desconectado · {{ $downRest }}"><strong>WhatsApp desconectado</strong> · {{ $downRest }}</p>
-                <div class="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:flex-wrap">
-                    <flux:button size="xs" variant="ghost" wire:click="mute(15)" class="border border-white/60 text-danger-foreground! hover:bg-white/10!">Silenciar som 15 min</flux:button>
-                    <flux:button size="xs" variant="ghost" wire:click="mute(60)" class="border border-white/60 text-danger-foreground! hover:bg-white/10!">Silenciar 1 h</flux:button>
-                    @if ($canSeeChannels)
-                        <flux:button size="xs" variant="ghost" :href="route('configuracoes.canais')" wire:navigate class="border border-white text-danger-foreground! hover:bg-white/10!">Ver canais</flux:button>
-                    @endif
-                    <x-alert-dismiss label="Dispensar aviso de WhatsApp desconectado" class="text-danger-foreground! hover:bg-white/10!" />
-                </div>
+            <div class="me-4 flex min-w-0 items-center gap-2" data-alert="connection-down" data-dismiss="whatsapp" data-signature="{{ $downSignature }}">
+                <span class="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true"></span>
+                <strong class="flex min-w-0 gap-1 font-medium"><span class="shrink-0">WhatsApp desconectado:</span> <span class="truncate" title="{{ $downNames }}">{{ $downNames }}</span></strong>
+                <flux:dropdown position="bottom" align="start">
+                    <flux:button size="xs" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações do aviso de WhatsApp" />
+                    <flux:menu>
+                        <flux:menu.item wire:click="mute(15)">Silenciar som 15 min</flux:menu.item>
+                        <flux:menu.item wire:click="mute(60)">Silenciar 1 h</flux:menu.item>
+                        @if ($canSeeChannels)
+                            <flux:menu.item :href="route('configuracoes.canais')" wire:navigate>Ver canais</flux:menu.item>
+                        @endif
+                    </flux:menu>
+                </flux:dropdown>
             </div>
         @endif
+
+        <div id="alerts-offline" wire:ignore hidden class="me-4 flex items-center gap-2" data-dismiss="offline" data-signature="0">
+            <span class="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true"></span>
+            <strong class="font-medium">Sem conexão com o servidor</strong>
+        </div>
     </div>
 
-    <div role="status" aria-live="polite">
-        @if ($recovered !== '')
-            <div class="{{ $edge }} flex items-center gap-3 max-sm:flex-wrap bg-ok/10 px-5 py-1.5 text-xs text-ok" data-alert="connection-up"
-                x-data="recoveryBanner">
-                <flux:icon.check-circle variant="mini" class="size-4 shrink-0" />
-                <p class="min-w-0 flex-1 sm:truncate" title="WhatsApp voltou · {{ $recoveredRest }}"><strong>WhatsApp voltou</strong> · {{ $recoveredRest }}</p>
-                <span class="text-xs">some em 10 s</span>
-            </div>
-        @endif
+    <div role="status" aria-live="polite" class="flex min-w-0 flex-wrap items-center">
+        <div id="alerts-reconnecting" wire:ignore hidden class="me-4 flex items-center gap-2" data-dismiss="offline" data-signature="0">
+            <span class="size-2 shrink-0 rounded-full bg-warn" aria-hidden="true"></span>
+            <strong class="font-medium">Reconectando ao servidor…</strong>
+        </div>
 
         @if ($breached > 0)
-            <div class="{{ $edge }} flex items-center gap-x-3 max-sm:flex-wrap max-sm:gap-y-1 border-b border-line bg-danger/10 px-5 py-1.5 text-xs text-danger" data-alert="sla-breached" data-dismiss="sla" data-signature="{{ $breached }}">
-                <flux:icon.clock variant="mini" class="size-4 shrink-0" />
-                <p class="min-w-0 flex-1 sm:truncate" title="SLA estourado · {{ $breachedRest }}"><strong>SLA estourado</strong> · {{ $breachedRest }}</p>
-                <flux:button size="xs" variant="danger" :href="route('inbox')" wire:navigate class="shrink-0">Abrir atendimento</flux:button>
-                <x-alert-dismiss label="Dispensar aviso de SLA estourado" class="text-danger!" />
+            <div class="me-4 flex items-center gap-2" data-alert="sla-breached" data-dismiss="sla" data-signature="{{ $breached }}">
+                <span class="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true"></span>
+                <strong class="font-medium">SLA estourado: {{ $breached }}</strong>
+                <a href="{{ route('inbox') }}" wire:navigate class="inline-flex min-h-6 items-center rounded-md px-1 font-medium underline underline-offset-2">Abrir</a>
+            </div>
+        @endif
+
+        @if ($recovered !== '')
+            <div class="me-4 flex min-w-0 items-center gap-2" data-alert="connection-up" data-dismiss="recovered" data-signature="{{ $recovered }}" x-data="recoveryBanner">
+                <span class="size-2 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>
+                <strong class="font-medium">WhatsApp voltou: {{ $recovered }}</strong>
             </div>
         @endif
     </div>
+
+    <flux:button type="button" size="xs" variant="ghost" icon="x-mark" aria-label="Dispensar avisos" class="ms-auto shrink-0" data-dismiss-all />
 </div>

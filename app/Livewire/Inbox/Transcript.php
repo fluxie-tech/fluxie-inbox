@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ContactFromCard;
 use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Jobs\MarkTicketSeenJob;
+use App\Models\Message;
 use App\Models\User;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
@@ -27,6 +28,10 @@ class Transcript extends Component
 
     /** A aba está visível? O navegador atualiza (resources/js/transcript-visibility.js): em segundo plano a mensagem fica não lida. */
     public bool $visible = true;
+
+    /** O id da mensagem mais nova já mostrada: crescer a partir de um valor conhecido é o que anima a bolha. */
+    #[Locked]
+    public ?int $newestId = null;
 
     /** @param  array<string, mixed>  $payload */
     #[On('echo-private:inbox,.message.created')]
@@ -133,6 +138,17 @@ class Transcript extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        return view('livewire.inbox.messages', $query->for($user, $this->ticketId));
+        $data = $query->for($user, $this->ticketId);
+        // A lista vem por `sent_at`: o maior id (0 na conversa vazia) é o que nunca regride.
+        $newest = $data['messages']->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
+
+        // Só a mensagem nova anima (entra a bolha); abrir a conversa e qualquer outro render pulam a transição.
+        if ($this->newestId === null || $newest <= $this->newestId) {
+            $this->skipTransition();
+        }
+
+        $this->newestId = max($newest, (int) $this->newestId);
+
+        return view('livewire.inbox.messages', $data);
     }
 }

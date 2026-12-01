@@ -12,6 +12,7 @@ use App\Services\Inbox\RecoveryResult;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -28,9 +29,9 @@ class RecoverMessagesJobTest extends TestCase
         Notification::fake();
     }
 
-    private function runJob(Channel $channel, bool $notifyAlways = false, ?CarbonImmutable $downSince = null): void
+    private function runJob(Channel $channel, bool $manual = false, ?CarbonImmutable $downSince = null): void
     {
-        $job = new RecoverMessagesJob($channel->id, CarbonImmutable::now()->subHours(2), CarbonImmutable::now(), $notifyAlways, $downSince);
+        $job = new RecoverMessagesJob($channel->id, CarbonImmutable::now()->subHours(2), CarbonImmutable::now(), $manual, $downSince);
 
         app()->call([$job, 'handle']);
     }
@@ -135,14 +136,41 @@ class RecoverMessagesJobTest extends TestCase
         Notification::assertNothingSent();
     }
 
-    public function test_manual_sem_nada_novo_avisa(): void
+    public function test_manual_sem_nada_novo_nao_avisa_no_sino_e_deixa_o_resultado_para_o_card(): void
     {
-        $user = User::factory()->create();
+        User::factory()->create();
+        $channel = Channel::factory()->connected()->create();
         $this->serviceReturns(new RecoveryResult(0, 0));
 
-        $this->runJob(Channel::factory()->connected()->create(), true);
+        $this->runJob($channel, true);
+
+        Notification::assertNothingSent();
+        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+    }
+
+    public function test_manual_com_mensagens_avisa_no_sino_e_deixa_o_resultado_para_o_card(): void
+    {
+        $user = User::factory()->create();
+        $channel = Channel::factory()->connected()->create();
+        $this->serviceReturns(new RecoveryResult(3, 2));
+
+        $this->runJob($channel, true);
 
         Notification::assertSentTo($user, MessagesRecovered::class);
+        $this->assertSame(3, (int) Cache::get(RecoverMessagesJob::resultKey($channel->id)));
+    }
+
+    public function test_manual_que_sai_cedo_deixa_resultado_zero_para_o_card(): void
+    {
+        $this->serviceNeverRuns();
+        $inativo = Channel::factory()->connected()->create(['active' => false]);
+        $trocado = Channel::factory()->connected()->create(['waha_session' => 'outra', 'phone_changed_at' => now()->subMinutes(30)]);
+
+        $this->runJob($inativo, true);
+        $this->runJob($trocado, true, CarbonImmutable::now()->subHour());
+
+        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($inativo->id)));
+        $this->assertSame(0, (int) Cache::get(RecoverMessagesJob::resultKey($trocado->id)));
     }
 
     public function test_e_unico_por_canal_e_vai_para_a_fila_history(): void

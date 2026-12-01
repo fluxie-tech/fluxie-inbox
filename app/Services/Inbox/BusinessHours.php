@@ -170,6 +170,45 @@ class BusinessHours
         return $reached->setTimezone($databaseTimezone);
     }
 
+    /**
+     * Quantos segundos de expediente (faixas da semana, sem os feriados que fecham) há entre `$from` e `$to`; a conta inversa do
+     * `addBusinessSeconds`, sem o limite de 60 dias. `$to` não depois de `$from` dá 0; sem nenhuma faixa cadastrada o atendimento
+     * conta como sempre aberto e vale a diferença simples. Faixas do mesmo dia não se sobrepõem (o cadastro recusa), então somar cada uma não conta em dobro.
+     */
+    public function businessSecondsBetween(CarbonInterface $from, CarbonInterface $to): int
+    {
+        $start = $this->local($from);
+        $end = $this->local($to);
+
+        if ($end <= $start) {
+            return 0;
+        }
+
+        $windows = $this->windows();
+
+        if ($windows === []) {
+            return $end->getTimestamp() - $start->getTimestamp();
+        }
+
+        $holidays = array_flip($this->holidays());
+        $total = 0;
+
+        for ($day = $start->startOfDay(); $day <= $end; $day = $day->addDay()) {
+            if (isset($holidays[$day->toDateString()])) {
+                continue;
+            }
+
+            foreach ($windows[$day->dayOfWeek] ?? [] as $window) {
+                $begin = $day->setTimeFromTimeString($window->opens_at)->max($start);
+                $finish = $day->setTimeFromTimeString($window->closes_at)->min($end);
+
+                $total += max(0, $finish->getTimestamp() - $begin->getTimestamp());
+            }
+        }
+
+        return $total;
+    }
+
     /** "de segunda a sexta, das 8h às 12h e das 13h às 18h; sábado, das 8h às 12h". */
     public function summary(): string
     {

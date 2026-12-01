@@ -45,6 +45,18 @@
                     </flux:select>
                 </div>
 
+                <div class="border-b border-line p-4">
+                    <flux:select wire:model="accessContactUserId" label="Contato para acesso" description="Aparece na tela de login, só o primeiro nome.">
+                        <flux:select.option value="">Automático (o administrador mais antigo)</flux:select.option>
+                        @foreach ($this->admins as $admin)
+                            <flux:select.option value="{{ $admin->id }}">{{ $admin->name }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    @error('accessContactUserId')
+                        <p class="mt-1 text-xs text-danger" role="alert">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 <div class="p-4">
                     <div data-preview class="rounded-lg bg-surface-2 p-3 text-sm">
                         <p class="text-xs text-ink-3">Prévia</p>

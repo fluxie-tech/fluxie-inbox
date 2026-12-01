@@ -8,6 +8,7 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -27,6 +28,22 @@ class ReportsMarkupTest extends TestCase
         $this->assertGreaterThan(0, $xpath->query('//dl/div')->length);
         // Dentro do `<div>` de um `<dl>` só entram `<dt>` e `<dd>` (axe: definition-list).
         $this->assertSame(0, $xpath->query('//dl/div/*[not(self::dt or self::dd)]')->length);
+    }
+
+    public function test_a_view_recebe_a_meta_de_sla(): void
+    {
+        CompanySettings::save(['slaTargetPercent' => 85]);
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->assertViewHas('target', 85);
+    }
+
+    public function test_titulos_dos_paineis_tem_16px(): void
+    {
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->html();
+
+        foreach (['Aguardando resposta além do SLA', 'Volume por setor', 'Desempenho por atendente'] as $titulo) {
+            $this->assertMatchesRegularExpression('/<h2 class="text-base font-semibold [^"]*">'.$titulo.'<\/h2>/u', $html);
+        }
     }
 
     private function page(): \DOMXPath
@@ -78,7 +95,7 @@ class ReportsMarkupTest extends TestCase
         $xpath = $this->page();
 
         $headers = $xpath->query('//*[@data-panel]/*[1]');
-        $this->assertSame(3, $headers->length);
+        $this->assertSame(5, $headers->length);
         foreach ($headers as $header) {
             $this->assertInstanceOf(\DOMElement::class, $header);
             $this->assertContains('border-b', explode(' ', $header->getAttribute('class')));
@@ -113,7 +130,7 @@ class ReportsMarkupTest extends TestCase
     {
         $xpath = $this->page();
 
-        foreach (['Aguardando resposta além do SLA' => 'Ninguém esperando além do SLA agora.', 'Volume por setor' => 'Nenhum ticket no período.', 'Desempenho por atendente' => 'Nenhum atendimento no período.'] as $panel => $title) {
+        foreach (['Aguardando resposta além do SLA' => 'Ninguém perto nem além do SLA agora.', 'Volume por setor' => 'Nenhum ticket no período.', 'Desempenho por atendente' => 'Nenhum atendimento no período.'] as $panel => $title) {
             $empty = $this->panel($panel)."//*[@data-empty-state][.//p[normalize-space()='{$title}']]";
             $this->assertSame(1, $xpath->query($empty.'//*[@data-empty-state-icon]')->length, $panel);
         }

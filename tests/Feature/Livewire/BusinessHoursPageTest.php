@@ -167,12 +167,58 @@ class BusinessHoursPageTest extends TestCase
         Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->set('slaMinutes', $minutes)->call('saveSla')->assertHasErrors(['slaMinutes']);
     }
 
+    public function test_meta_de_sla_padrao_e_90(): void
+    {
+        $this->assertSame(90, CompanySettings::slaTargetPercent());
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->assertSet('slaTargetPercent', 90);
+    }
+
+    public function test_admin_salva_a_meta_e_a_tela_reabre_com_ela(): void
+    {
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->set('slaTargetPercent', 85)->call('saveSla')->assertHasNoErrors();
+
+        $this->assertSame(85, CompanySettings::slaTargetPercent());
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->assertSet('slaTargetPercent', 85);
+    }
+
+    /** @return array<string, array{int}> */
+    public static function metasInvalidas(): array
+    {
+        return ['zero' => [0], 'acima' => [101]];
+    }
+
+    #[DataProvider('metasInvalidas')]
+    public function test_meta_fora_de_1_a_100_e_recusada(int $target): void
+    {
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->set('slaTargetPercent', $target)->call('saveSla')
+            ->assertHasErrors(['slaTargetPercent'])->assertSee('A meta vai de 1 a 100%.');
+    }
+
     public function test_so_admin_salva_o_sla(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
 
-        $this->expectException(AuthorizationException::class);
-        (new BusinessHoursPage)->saveSla();
+        try {
+            $page = new BusinessHoursPage;
+            $page->slaTargetPercent = 50;
+            $page->saveSla();
+            $this->fail('O supervisor não deveria salvar.');
+        } catch (AuthorizationException) {
+            $this->assertSame(90, CompanySettings::slaTargetPercent());
+        }
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function camposQueNaoSaoNumero(): array
+    {
+        return ['minutos vazio' => ['slaMinutes', ''], 'minutos texto' => ['slaMinutes', 'abc'], 'meta vazia' => ['slaTargetPercent', ''], 'meta texto' => ['slaTargetPercent', 'abc']];
+    }
+
+    #[DataProvider('camposQueNaoSaoNumero')]
+    public function test_campo_vazio_ou_texto_mostra_a_mensagem_e_nao_quebra(string $field, string $value): void
+    {
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->set($field, $value)->call('saveSla')
+            ->assertHasErrors([$field])->assertSee($field === 'slaMinutes' ? 'O SLA vai de 1 a 1440 minutos.' : 'A meta vai de 1 a 100%.');
     }
 
     private function xpath(string $html): \DOMXPath

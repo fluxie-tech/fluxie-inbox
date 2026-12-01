@@ -12,8 +12,8 @@
         default => 'Use Conectar para iniciar a sessão deste número.',
     };
     $primary = $status === \App\Enums\ChannelStatus::WORKING ? 'Reconectar' : ($status === \App\Enums\ChannelStatus::SCAN_QR_CODE ? 'Gerar novo QR' : 'Conectar');
-    $confirmAction = ['deactivate' => 'deactivate', 'delete-session' => 'deleteSession', 'delete-channel' => 'deleteChannel'][$confirming ?? ''] ?? null;
-    $confirmLabel = ['deactivate' => 'Desativar', 'delete-session' => 'Excluir sessão', 'delete-channel' => 'Apagar canal'][$confirming ?? ''] ?? '';
+    $confirmAction = ['disconnect' => 'disconnect', 'deactivate' => 'deactivate', 'delete-session' => 'deleteSession', 'delete-channel' => 'deleteChannel'][$confirming ?? ''] ?? null;
+    $confirmLabel = ['disconnect' => 'Desconectar', 'deactivate' => 'Desativar', 'delete-session' => 'Excluir sessão', 'delete-channel' => 'Apagar canal'][$confirming ?? ''] ?? '';
 @endphp
 
 {{-- `@container`: o QR (224 px) só fica ao lado das informações quando o cartão tem largura para os dois (em 1280 há dois cartões de ~310 px). --}}
@@ -50,7 +50,7 @@
                 <div class="flex justify-between gap-3"><dt class="text-ink-3">Sessão</dt><dd class="truncate font-mono text-ink-2">{{ $channel->waha_session }}</dd></div>
                 <div class="flex justify-between gap-3">
                     <dt class="text-ink-3">Último evento</dt>
-                    <dd class="font-mono text-ink-2">{{ $channel->last_event_at?->timezone(config('app.display_timezone'))->format('d/m/Y H:i:s') ?? '—' }}</dd>
+                    <dd class="tabular-nums text-ink-2">{{ $channel->last_event_at?->timezone(config('app.display_timezone'))->format('d/m/Y H:i:s') ?? '—' }}</dd>
                 </div>
             </dl>
         </div>
@@ -101,28 +101,37 @@
                     <flux:select.option value="24">Últimas 24 horas</flux:select.option>
                     <flux:select.option value="72">Últimas 72 horas</flux:select.option>
                 </flux:select>
-                <flux:button size="sm" variant="filled" wire:click="recover" wire:loading.attr="disabled">Recuperar mensagens</flux:button>
-                <p class="basis-full text-xs leading-relaxed text-ink-3">Busca no WhatsApp o que não chegou ao sistema nesse período. Repetir não duplica nada. A recuperação roda sozinha depois de uma queda e todo dia de madrugada.</p>
+                <p class="basis-full text-xs leading-relaxed text-ink-3">Busca no WhatsApp o que não chegou ao sistema nesse período. Repetir não duplica nada. A recuperação roda sozinha depois de uma queda e todo dia de madrugada. Para buscar, use Recuperar mensagens no menu Mais ações (⋯).</p>
                 @error('recoverHours')
                     <p class="basis-full text-xs text-danger">{{ $message }}</p>
                 @enderror
                 @if ($recoverNotice)
-                    <p class="basis-full text-xs text-ink-2" role="status">{{ $recoverNotice }}</p>
+                    <p class="basis-full text-xs text-ink-2" role="status" @if ($recoverPending) wire:poll.3s="checkRecoverResult" @endif>{{ $recoverNotice }}</p>
                 @endif
             </div>
         </div>
     @endif
 
-    <div class="border-t border-line px-4 py-3">
+    <div x-data="channelActions" class="border-t border-line px-4 py-3">
         <div class="flex flex-wrap items-center gap-2">
             @if ($inactive)
                 <flux:button size="sm" variant="primary" wire:click="reactivate" wire:loading.attr="disabled">Reativar</flux:button>
             @else
                 <flux:button size="sm" variant="primary" wire:click="connect" wire:loading.attr="disabled">{{ $primary }}</flux:button>
-                <flux:button size="sm" variant="filled" wire:click="disconnect" wire:loading.attr="disabled">Desconectar</flux:button>
-                <flux:button size="sm" variant="filled" wire:click="ask('deactivate')">Desativar</flux:button>
             @endif
-            <flux:button size="sm" variant="filled" wire:click="ask('delete-session')">Excluir sessão</flux:button>
+            <flux:dropdown align="end">
+                <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Mais ações do canal" data-channel-more class="min-w-6" />
+                <flux:menu>
+                    @if (! $inactive)
+                        @if ($status === \App\Enums\ChannelStatus::WORKING)
+                            <flux:menu.item wire:click="recover" wire:loading.attr="disabled">Recuperar mensagens</flux:menu.item>
+                        @endif
+                        <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('disconnect')">Desconectar</flux:menu.item>
+                        <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('deactivate')">Desativar</flux:menu.item>
+                    @endif
+                    <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('delete-session')">Excluir sessão</flux:menu.item>
+                </flux:menu>
+            </flux:dropdown>
             @unless ($hasHistory)
                 <flux:button size="sm" variant="ghost" wire:click="ask('delete-channel')">Apagar canal</flux:button>
             @endunless
@@ -137,6 +146,9 @@
                 @else
                     Este canal não tem tickets abertos. Os tickets e as mensagens continuam guardados.
                 @endif
+                @if ($confirming === 'disconnect')
+                    O WhatsApp para de receber e enviar mensagens até você conectar de novo.
+                @endif
                 @if ($confirming === 'deactivate')
                     O aparelho será desvinculado: para reativar é preciso escanear o QR de novo.
                 @endif
@@ -145,7 +157,7 @@
                 @endif
                 <div class="mt-2 flex gap-2">
                     <flux:button size="sm" variant="primary" wire:click="{{ $confirmAction }}" wire:loading.attr="disabled">Confirmar {{ $confirmLabel }}</flux:button>
-                    <flux:button size="sm" variant="filled" wire:click="cancel">Cancelar</flux:button>
+                    <flux:button size="sm" variant="filled" wire:click="cancel" x-on:click="focusMore">Cancelar</flux:button>
                 </div>
             </div>
         @endif
@@ -179,14 +191,14 @@
                         <button
                             type="button"
                             wire:click="$set('authMethod', 'qr')"
-                            class="rounded-[10px] px-3 py-1.5 text-[13px] font-semibold {{ $authMethod === 'qr' ? 'bg-accent text-accent-foreground' : 'border border-line text-ink-2' }}"
+                            class="rounded-[10px] px-3 py-1.5 text-sm font-semibold {{ $authMethod === 'qr' ? 'bg-accent text-accent-foreground' : 'border border-line text-ink-2' }}"
                         >
                             QR
                         </button>
                         <button
                             type="button"
                             wire:click="$set('authMethod', 'code')"
-                            class="rounded-[10px] px-3 py-1.5 text-[13px] font-semibold {{ $authMethod === 'code' ? 'bg-accent text-accent-foreground' : 'border border-line text-ink-2' }}"
+                            class="rounded-[10px] px-3 py-1.5 text-sm font-semibold {{ $authMethod === 'code' ? 'bg-accent text-accent-foreground' : 'border border-line text-ink-2' }}"
                         >
                             Código de pareamento
                         </button>
@@ -243,7 +255,7 @@
                     </div>
 
                     @if ($sentMessage)
-                        <p class="mt-3 font-mono text-xs text-ok">{{ $sentMessage }}</p>
+                        <p class="mt-3 text-xs text-ok">{{ $sentMessage }}</p>
                     @endif
                 </div>
             @endif

@@ -50,14 +50,14 @@
                                 <button type="button" wire:click="select({{ $contact->id }})" class="flex w-full min-w-0 items-center gap-3 text-start after:absolute after:inset-0">
                                     <x-avatar :src="$contact->avatarUrl()" :name="$contact->label()" shape="round" size="sm" decorative />
                                     <span class="min-w-0 flex-1">
-                                        <span class="block truncate text-[13px] font-medium text-ink" title="{{ $contact->label() }}">{{ $contact->label() }}</span>
+                                        <span class="block truncate text-sm font-medium text-ink" title="{{ $contact->label() }}">{{ $contact->label() }}</span>
                                         @if ($contact->company)
                                             <span class="block truncate text-xs text-ink-3" title="{{ $contact->company }}">{{ $contact->company }}</span>
                                         @endif
                                     </span>
                                 </button>
                             </flux:table.cell>
-                            <flux:table.cell class="px-4! py-[11px] border-line!"><span class="font-mono text-xs text-ink-2">{{ $contact->phoneLabel() }}</span></flux:table.cell>
+                            <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-xs text-ink-2">{{ $contact->phoneLabel() }}</span></flux:table.cell>
                             <flux:table.cell class="relative z-10 px-4! py-[11px] border-line!">
                                 <x-contact-chips :contact="$contact" testid="contact-chip" />
                             </flux:table.cell>

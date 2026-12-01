@@ -19,6 +19,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Reports\AttendanceReport;
 use App\Services\Setup\DefaultSectors;
 use Database\Seeders\AmbienteDeTesteSeeder;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
@@ -34,6 +35,11 @@ use Tests\TestCase;
 class AmbienteDeTesteSeederTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_o_seed_nao_grava_no_disco_de_midia_real(): void
+    {
+        $this->assertStringContainsString('storage/framework/testing/', str_replace('\\', '/', Message::mediaDisk()->path('seed')));
+    }
 
     public function test_cria_os_usuarios_de_teste(): void
     {
@@ -126,6 +132,28 @@ class AmbienteDeTesteSeederTest extends TestCase
         $recuperacao = $alertas->firstWhere('data.kind', 'recovery');
         $this->assertSame(0, $recuperacao->data['messages']);
         $this->assertSame('recovered', $recuperacao->data['state']);
+    }
+
+    public function test_tem_audios_do_cliente_e_da_equipe_com_arquivo_wav_no_disco_de_midia(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $audios = Message::query()->where('type', 'media')->where('media_mime', 'audio/wav')->get();
+        $this->assertCount(2, $audios);
+        $this->assertSame($audios->first()->ticket_id, $audios->last()->ticket_id);
+        $this->assertNotSame(TicketStatus::ENCERRADO, $audios->first()->ticket->status);
+        $this->assertNotNull($audios->firstWhere('direction', MessageDirection::OUT)->author_user_id);
+        $this->assertTrue($audios->contains('direction', MessageDirection::IN));
+        $this->assertTrue($audios->contains('direction', MessageDirection::OUT));
+
+        foreach ($audios as $audio) {
+            $bytes = Message::mediaDisk()->get((string) $audio->media_path);
+            $this->assertNotEmpty($audio->media_name);
+            $this->assertSame('RIFF', substr($bytes, 0, 4));
+            $this->assertSame('WAVE', substr($bytes, 8, 4));
+            $this->assertSame($audio->media_size, strlen($bytes));
+            $this->assertGreaterThan(40_000, strlen($bytes));
+        }
     }
 
     public function test_alertas_do_sino_gravam_so_no_banco_sem_broadcast(): void
@@ -239,5 +267,78 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertSame($duplicado->id, $encerrado->events()->where('type', 'closed')->firstOrFail()->payload['close_reason_id']);
         $this->assertGreaterThanOrEqual(2, Ticket::query()->where('contact_id', $resolvido->contact_id)->count());
         $this->assertSame(EncerradosComMotivo::NOME_DO_CONTATO, $resolvido->contact->name);
+    }
+
+    public function test_encerrado_do_cliente_com_historico_tem_conversa_em_dois_dias(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $fuso = config('app.display_timezone');
+        $ticket = Ticket::query()->whereHas('contact', fn ($q) => $q->where('name', EncerradosComMotivo::NOME_DO_CONTATO))
+            ->whereNotNull('close_summary')->firstOrFail();
+        $mensagens = $ticket->messages()->orderBy('sent_at')->get();
+
+        $this->assertSame(
+            [now($fuso)->subDay()->toDateString(), now($fuso)->toDateString()],
+            $mensagens->map(fn (Message $m) => $m->sent_at->setTimezone($fuso)->toDateString())->unique()->values()->all(),
+        );
+        $this->assertTrue($mensagens->contains(fn (Message $m) => $m->direction === MessageDirection::IN));
+        $autores = $mensagens->where('direction', MessageDirection::OUT)->pluck('author_user_id')->unique();
+        $this->assertCount(2, $autores);
+        $this->assertTrue($mensagens->every(fn (Message $m) => $m->sent_at->lessThanOrEqualTo(now())));
+    }
+
+    public function test_cria_a_conversa_de_dois_dias_da_maria_souza(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $ticket = Ticket::query()->whereHas('contact', fn ($q) => $q->where('name', 'Maria Souza'))->firstOrFail();
+        $fuso = config('app.display_timezone');
+        $mensagens = $ticket->messages()->orderBy('sent_at')->get();
+        $tipo = fn (Message $m): string => match (true) {
+            $m->origin === MessageOrigin::BOT => 'bot',
+            $m->direction === MessageDirection::IN => 'cliente',
+            default => 'equipe',
+        };
+        $dia = fn (Message $m): string => $m->sent_at->setTimezone($fuso)->toDateString();
+
+        $ontem = $mensagens->filter(fn (Message $m) => $dia($m) === now($fuso)->subDay()->toDateString());
+        $hoje = $mensagens->filter(fn (Message $m) => $dia($m) === now($fuso)->toDateString());
+        $this->assertCount(7, $ontem->merge($hoje));
+        $this->assertSame(['cliente', 'cliente', 'equipe'], $ontem->map($tipo)->values()->all());
+        $this->assertSame(['cliente', 'equipe', 'equipe', 'bot'], $hoje->map($tipo)->values()->all());
+
+        $equipeHoje = $hoje->filter(fn (Message $m) => $tipo($m) === 'equipe')->values();
+        $this->assertNotSame($equipeHoje[0]->author_user_id, $equipeHoje[1]->author_user_id);
+        $this->assertNotNull($equipeHoje[0]->author_user_id);
+        $this->assertNotNull($equipeHoje[1]->author_user_id);
+
+        $nota = TicketNote::query()->where('ticket_id', $ticket->id)->firstOrFail();
+        $this->assertTrue($nota->created_at->gt($equipeHoje[0]->sent_at) && $nota->created_at->lt($equipeHoje[1]->sent_at));
+    }
+
+    public function test_cria_o_cenario_de_relatorios_do_mes(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $medidos = Ticket::query()->whereNotNull('first_human_reply_at')->whereNotNull('first_wait_started_at')->whereNotNull('assigned_user_id')->get();
+        $fuso = config('app.display_timezone');
+
+        $this->assertGreaterThanOrEqual(20, $medidos->map(fn (Ticket $t) => $t->opened_at->setTimezone($fuso)->toDateString())->unique()->count());
+        $this->assertSame(3, $medidos->pluck('assigned_user_id')->unique()->count());
+        $this->assertGreaterThanOrEqual(2, $medidos->pluck('sector_id')->filter()->unique()->count());
+
+        $diasDaSemana = Message::query()->where('direction', MessageDirection::IN->value)->get()->map(fn (Message $m) => $m->sent_at->setTimezone($fuso)->dayOfWeek)->unique();
+        $this->assertGreaterThanOrEqual(5, $diasDaSemana->count());
+        $this->assertTrue($diasDaSemana->contains(0) || $diasDaSemana->contains(6));
+
+        $this->assertGreaterThanOrEqual(1, Ticket::query()->slaOverdue(now())->count());
+        $this->assertGreaterThanOrEqual(1, Ticket::query()->slaNear(now())->count());
+        $this->assertSame(0, Ticket::query()->whereNotNull('sla_due_at')->whereNull('sla_warn_at')->count());
+
+        // Trava das medianas: o relatório de 30 dias precisa ter quem fica acima e quem fica abaixo do SLA de 10 min (600 s).
+        $medianas = array_filter(array_column(app(AttendanceReport::class)->for(now()->subDays(30), now(), 10)['by_agent'], 'median_seconds'), fn ($m) => $m !== null);
+        $this->assertNotEmpty(array_filter($medianas, fn (int $m) => $m > 600));
+        $this->assertNotEmpty(array_filter($medianas, fn (int $m) => $m <= 600));
     }
 }

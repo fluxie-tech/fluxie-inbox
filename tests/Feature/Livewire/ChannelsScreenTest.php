@@ -670,4 +670,65 @@ class ChannelsScreenTest extends TestCase
         $this->assertSame(1, $xpath->query($root.'//button[@*[name()="wire:click"]="reactivate"]')->length);
         $this->assertSame(1, $xpath->query($root.'//*[@role="alert"]//button[@*[name()="wire:click"]="deactivate"][contains(., "Confirmar Desativar")]')->length);
     }
+
+    public function test_acoes_do_canal_ficam_no_menu_e_so_reconectar_e_importar_a_vista(): void
+    {
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $this->ticketOn($channel, TicketStatus::ENCERRADO);
+        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->html());
+        $act = fn (string $call) => '//*[@*[name()="wire:click"]="'.$call.'"]';
+
+        $this->assertSame(1, $xpath->query('//button[@aria-label="Mais ações do canal"]')->length);
+        foreach (['connect', 'importNow'] as $call) {
+            $this->assertSame(1, $xpath->query($act($call).'[not(ancestor::*[@data-flux-menu])]')->length, $call);
+        }
+        foreach (["ask('disconnect')", "ask('deactivate')", "ask('delete-session')", 'recover'] as $call) {
+            $this->assertSame(1, $xpath->query($act($call))->length, $call);
+            $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act($call))->length, $call.' dentro do menu');
+        }
+        foreach (['disconnect', 'deactivate', 'delete-session'] as $call) {
+            $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act("ask('$call')").'[@data-testid="acao-destrutiva"]')->length, $call.' em danger');
+        }
+        $this->assertSame(0, $xpath->query('//*[@data-flux-menu]'.$act('recover').'[@data-testid="acao-destrutiva"]')->length);
+        $this->assertSame(1, $xpath->query('//p[contains(., "Para buscar, use Recuperar mensagens no menu Mais ações")]')->length);
+    }
+
+    public function test_acoes_destrutivas_do_menu_ficam_vermelhas_em_repouso(): void
+    {
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $this->ticketOn($channel, TicketStatus::ENCERRADO);
+        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->html());
+
+        $itens = $xpath->query('//*[@data-flux-menu]//*[@data-testid="acao-destrutiva"]');
+        $this->assertSame(3, $itens->length);
+        foreach ($itens as $item) {
+            $this->assertMatchesRegularExpression('/(?<![\w-])text-danger!?(?![\w-])/', $item->getAttribute('class'), $item->textContent);
+        }
+        $this->assertDoesNotMatchRegularExpression('/text-danger/', (string) $xpath->query('//*[@data-flux-menu]//*[@*[name()="wire:click"]="recover"]')->item(0)?->getAttribute('class'));
+    }
+
+    public function test_cancelar_a_confirmacao_devolve_o_foco_ao_menu_mais_acoes(): void
+    {
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->call('ask', 'disconnect')->html());
+
+        $this->assertSame(1, $xpath->query('//*[@x-data="channelActions"]//button[@aria-label="Mais ações do canal"][@data-channel-more]')->length);
+        $this->assertSame(1, $xpath->query('//*[@x-data="channelActions"]//*[@role="alert"]//button[@*[name()="wire:click"]="cancel"][@*[name()="x-on:click"]="focusMore"]')->length);
+    }
+
+    public function test_desconectar_pede_confirmacao_e_so_desconecta_ao_confirmar(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $card = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel]);
+
+        $card->assertDontSee('O WhatsApp para de receber e enviar mensagens até você conectar de novo.')
+            ->call('ask', 'disconnect')
+            ->assertSet('confirming', 'disconnect')
+            ->assertSee('O WhatsApp para de receber e enviar mensagens até você conectar de novo.');
+        Http::assertNothingSent();
+
+        $card->call('disconnect')->assertSet('confirming', null);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'main'));
+    }
 }

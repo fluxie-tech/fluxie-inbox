@@ -13,6 +13,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -70,20 +71,123 @@ class TicketDetailsBlocksTest extends TestCase
         $this->assertStringContainsString('wire:ignore.self', $this->tag($this->historyHtml(), 'details-timeline'));
     }
 
-    public function test_painel_do_inbox_tem_o_bloco_ticket(): void
+    public function test_painel_do_inbox_tem_o_bloco_ticket_numa_linha_sem_canal_setor_e_responsavel(): void
     {
-        $html = $this->inboxHtml();
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
+        $ticket->forceFill(['opened_at' => '2026-11-30 18:00:00'])->save();
+        $html = Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)->html();
 
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $labels = [];
-        foreach ((new \DOMXPath($dom))->query('//details[@data-testid="details-ticket"]//dl/div') as $row) {
-            $this->assertNotSame('', trim($row->getElementsByTagName('dd')->item(0)->textContent));
-            $labels[] = trim($row->getElementsByTagName('dt')->item(0)->textContent);
-        }
+        $xpath = new \DOMXPath($dom);
+        $line = trim(preg_replace('/\s+/', ' ', $xpath->query('//details[@data-testid="details-ticket"]//*[@data-testid="details-ticket-line"]')->item(0)?->textContent ?? ''));
+        $panel = $xpath->query('//aside[@id="ticket-details"]')->item(0)->textContent;
 
-        $this->assertSame(['Canal', 'Setor', 'Responsável', 'Aberto em'], $labels);
+        $this->assertSame($ticket->protocol.' aberto 30/11 15:00', $line);
+        $this->assertSame(0, $xpath->query('//details[@data-testid="details-ticket"]//dl')->length);
+        foreach (['Canal', 'Setor', 'Responsável'] as $label) {
+            $this->assertStringNotContainsString($label, $panel);
+        }
         $this->assertStringContainsString('data-testid="header-line"', $html);
+    }
+
+    public function test_blocos_do_painel_do_inbox_na_ordem_de_uso(): void
+    {
+        $this->assertSeeInOrder(['details-tags', 'details-notes', 'details-history', 'details-contact', 'details-ticket'], $this->inboxHtml());
+    }
+
+    /** Sem observação nem atendimento anterior os blocos fechados dizem isso em vez de ficar vazios. */
+    public function test_contato_sem_historico_nem_observacao_nao_deixa_bloco_vazio(): void
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->inboxHtml(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $text = fn (string $testid): string => trim(preg_replace('/\s+/', ' ', $xpath->query('//details[@data-testid="'.$testid.'"]/div')->item(0)->textContent));
+
+        $this->assertSame('Nenhuma observação.', $text('details-notes'));
+        $this->assertSame('Nenhum atendimento ainda.', $text('details-history'));
+    }
+
+    /** A ordem de tabulação é a do DOM: o rodapé de ações (Chat, Editar contato) vem depois do Ticket e da Linha do tempo. */
+    public function test_rodape_de_acoes_vem_depois_do_ticket_e_da_linha_do_tempo_no_dom(): void
+    {
+        $ticket = $this->ticket(TicketStatus::ENCERRADO);
+        $html = Livewire::actingAs($this->admin())->test(History::class)->call('select', $ticket->id)->html();
+        $this->assertSeeInOrder(['details-contact', 'details-ticket', 'details-timeline'], $html);
+
+        $inbox = $this->inboxHtml();
+        $this->assertSeeInOrder(['details-ticket', 'contact-actions'], $inbox);
+        $this->assertStringNotContainsString('order-1', $inbox);
+        $this->assertStringNotContainsString('order-last', $inbox);
+    }
+
+    /** Em edição o cartão não é `contents`: o slot (Ticket e Linha do tempo) segue desenhado, depois do formulário. */
+    public function test_slot_do_cartao_aparece_abaixo_do_formulario_em_edicao(): void
+    {
+        $this->actingAs($this->admin());
+        $contact = Contact::factory()->create();
+
+        $html = Blade::render(
+            '<livewire:contacts.contact-card :contact-id="$id" :compact="true" :editing="true"><div data-testid="details-ticket"></div></livewire:contacts.contact-card>',
+            ['id' => $contact->id],
+        );
+
+        $this->assertStringContainsString('Salvar contato', $html);
+        $this->assertGreaterThan(strpos($html, 'Salvar contato'), strpos($html, 'data-testid="details-ticket"'));
+    }
+
+    /**
+     * O morph do Livewire só preserva o conteúdo do slot quando o marcador de início do slot antigo e o novo caem na mesma posição
+     * do DOM; se o filho re-renderiza sozinho (Editar contato, Cancelar), o slot volta vazio. Por isso o slot é filho direto da raiz
+     * do cartão, logo depois de um único elemento de modo, nos dois modos.
+     */
+    public function test_marcador_do_slot_e_filho_direto_da_raiz_logo_apos_o_elemento_do_modo(): void
+    {
+        $this->actingAs($this->admin());
+        $contact = Contact::factory()->create();
+
+        // [compact, editing]: o painel da Inbox (leitura e edição) e a gaveta de Contatos (leitura e edição).
+        foreach ([[true, false], [true, true], [false, false], [false, true]] as [$compact, $editing]) {
+            $html = Blade::render(
+                '<livewire:contacts.contact-card :contact-id="$id" :compact="$compact" :editing="$editing"><div data-testid="details-ticket"></div></livewire:contacts.contact-card>',
+                ['id' => $contact->id, 'compact' => $compact, 'editing' => $editing],
+            );
+            $dom = new \DOMDocument;
+            @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+            $root = (new \DOMXPath($dom))->query('//*[@x-data="focusTagPicker"]')->item(0);
+            $this->assertNotNull($root);
+
+            $before = [];
+            $after = [];
+            $found = false;
+            foreach ($root->childNodes as $node) {
+                if ($node->nodeType === XML_COMMENT_NODE && str_starts_with(trim($node->textContent), '[if FRAGMENT')) {
+                    $found = true;
+                } elseif ($node->nodeType === XML_ELEMENT_NODE) {
+                    $found ? $after[] = $node : $before[] = $node;
+                }
+            }
+
+            $mode = ($compact ? 'compacto' : 'gaveta').($editing ? ' em edição' : '');
+            $this->assertTrue($found, "marcador do slot não é filho direto da raiz ({$mode})");
+            $this->assertCount(1, $before, "um só elemento antes do slot ({$mode})");
+
+            // O rodapé é só do painel compacto em leitura: filho direto da raiz, depois do slot (nunca dentro do `div.contents`).
+            $footers = array_filter($after, fn (\DOMNode $n): bool => $n instanceof \DOMElement && $n->getAttribute('data-testid') === 'contact-actions');
+            $this->assertCount($compact && ! $editing ? 1 : 0, $footers, "rodapé depois do slot, filho direto da raiz ({$mode})");
+        }
+    }
+
+    /** @param  list<string>  $testids */
+    private function assertSeeInOrder(array $testids, string $html): void
+    {
+        $last = -1;
+        foreach ($testids as $testid) {
+            $at = strpos($html, 'data-testid="'.$testid.'"');
+            $this->assertNotFalse($at, "bloco {$testid} ausente");
+            $this->assertGreaterThan($last, $at, "bloco {$testid} fora de ordem");
+            $last = $at;
+        }
     }
 
     public function test_aviso_de_sla_no_painel_so_com_ticket_esperando(): void
@@ -165,11 +269,18 @@ class TicketDetailsBlocksTest extends TestCase
 
     public function test_painel_do_historico_mantem_o_bloco_ticket_com_encerrado_em_e_motivo(): void
     {
-        $html = $this->historyHtml();
+        $ticket = $this->ticket(TicketStatus::ENCERRADO);
+        $ticket->forceFill(['close_summary' => 'Cliente atendido.'])->save();
+        $html = Livewire::actingAs($this->admin())->test(History::class)->call('select', $ticket->id)->html();
 
         $this->tag($html, 'details-ticket');
+        $this->assertStringContainsString('data-testid="details-ticket-line"', $html);
         $this->assertStringContainsString('Encerrado em', $html);
-        $this->assertStringContainsString('Responsável', $html);
+        $this->assertStringContainsString('Resumo do atendimento', $html);
+        $this->assertStringContainsString('Cliente atendido.', $html);
+        // Só o painel: o selo de responsável do cabeçalho da conversa também diz "Responsável".
+        $this->assertSame(1, preg_match('/<aside[^>]*id="ticket-details".*?<\/aside>/s', $html, $aside));
+        $this->assertStringNotContainsString('Responsável', $aside[0]);
         $this->assertStringContainsString('<dt class="text-xs text-ink-3">Telefone</dt>', $html);
     }
 

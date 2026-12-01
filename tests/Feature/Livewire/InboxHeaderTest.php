@@ -165,7 +165,7 @@ class InboxHeaderTest extends TestCase
         $sla = $xpath->query('//*[@data-testid="header-sla"]')->item(0);
 
         $this->assertMatchesRegularExpression('/(^|\s)flex-wrap(\s|$)/', $line->parentNode->getAttribute('class'));
-        $this->assertStringContainsString('min-w-24', $line->getAttribute('class'));
+        $this->assertStringNotContainsString('truncate', $line->getAttribute('class'));
         $this->assertStringContainsString('min-w-0', $sla->getAttribute('class'));
         $this->assertStringNotContainsString('shrink-0', $sla->getAttribute('class'));
     }
@@ -203,7 +203,6 @@ class InboxHeaderTest extends TestCase
         $title = $xpath->query('//*[@data-testid="header-title"]')->item(0);
         $this->assertMatchesRegularExpression('/(^|\s)xl:flex-nowrap/', $title->getAttribute('class'));
         $this->assertStringContainsString('shrink-0', $xpath->query('//*[@data-testid="header-title"]/*[2]')->item(0)->getAttribute('class'));
-        $this->assertStringContainsString('truncate', $line->getAttribute('class'));
         $this->assertStringNotContainsString('break-words', $line->getAttribute('class'));
     }
 
@@ -213,9 +212,27 @@ class InboxHeaderTest extends TestCase
         $xpath = $this->xpath();
         $grid = $xpath->query('//*[@x-data="ticketDetails"]')->item(0)->getAttribute('class');
 
-        $this->assertStringContainsString('2xl:grid-cols-[380px_minmax(0,1fr)_var(--details-w,280px)]', $grid);
-        $this->assertStringNotContainsString('lg:grid-cols-[340px_minmax(0,1fr)_var', $grid);
+        $this->assertStringContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]', $grid);
+        $this->assertStringContainsString('2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]', $grid);
+        $this->assertStringNotContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var', $grid);
+        $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $grid);
         $this->assertSame(1, $xpath->query('//header//button[@aria-controls="ticket-details"][contains(concat(" ",@class," ")," 2xl:hidden ")]')->length);
         $this->assertSame(1, $xpath->query('//header//button[@aria-controls="ticket-details"][contains(@class,"max-2xl:hidden")]')->length);
+    }
+
+    /** Transcrição e composer ficam numa coluna de 860 px centralizada; o cabeçalho segue na largura toda. */
+    public function test_transcricao_e_composer_ficam_na_coluna_de_leitura_de_860px(): void
+    {
+        $xpath = $this->xpath();
+        $classes = fn (string $query): string => $xpath->query($query)->item(0)?->getAttribute('class') ?? '';
+
+        foreach (['reading-column', 'composer-column'] as $id) {
+            $column = $classes('//*[@data-testid="'.$id.'"]');
+            $this->assertStringContainsString('mx-auto w-full max-w-[860px]', $column, $id);
+        }
+        $this->assertStringNotContainsString('max-w-[860px]', $classes('//*[@data-testid="conversation-column"]//header'));
+        $this->assertSame(1, $xpath->query('//footer//*[@data-testid="composer-column"]')->length, 'o composer fica no footer');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/*[@role="status"]')->length, 'o "digitando…" fica dentro da coluna');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/ancestor::div[contains(@class,"overflow-y-auto")]')->length);
     }
 }

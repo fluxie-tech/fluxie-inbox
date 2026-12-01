@@ -6,6 +6,7 @@ use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Reports\Index;
+use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -14,6 +15,7 @@ use App\Services\Reports\AttendanceReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AttendanceReportTest extends TestCase
@@ -53,6 +55,7 @@ class AttendanceReportTest extends TestCase
             'assigned_user_id' => $agent?->id,
             'opened_at' => $at($opened),
             'first_human_reply_at' => $at($reply),
+            'first_wait_started_at' => $reply === null ? null : $at($opened),
             ...$attributes,
         ]);
     }
@@ -71,6 +74,136 @@ class AttendanceReportTest extends TestCase
     private function report(): array
     {
         return app(AttendanceReport::class)->for(now()->subDays(7)->startOfDay(), now(), 10);
+    }
+
+    private function sp(string $dateTime): CarbonImmutable
+    {
+        return CarbonImmutable::parse($dateTime, 'America/Sao_Paulo')->utc();
+    }
+
+    /** Segunda a sexta, 8h às 18h. */
+    private function weekdayWindows(): void
+    {
+        foreach ([1, 2, 3, 4, 5] as $weekday) {
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '08:00', 'closes_at' => '18:00']);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function reportFor(string $from, string $to, int $sla = 60): array
+    {
+        return app(AttendanceReport::class)->for($this->sp($from), $this->sp($to), $sla);
+    }
+
+    private function waited(string $started, string $replied, ?User $agent = null, array $attributes = []): Ticket
+    {
+        return $this->ticket($this->a, '09:00', null, TicketStatus::ENCERRADO, $agent, [
+            'opened_at' => $this->sp($started), 'first_wait_started_at' => $this->sp($started), 'first_human_reply_at' => $this->sp($replied), ...$attributes,
+        ]);
+    }
+
+    public function test_espera_de_sexta_a_noite_ate_segunda_conta_so_o_expediente(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 17:30', '2026-11-02 08:20');
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-11-02 23:00');
+
+        $this->assertSame(3000, $report['median_seconds']);
+        $this->assertSame(100.0, $report['sla_percent'], '50 min de expediente cumprem o SLA de 60');
+        $this->assertSame([3000], array_column($report['responses'], 'seconds'));
+    }
+
+    public function test_espera_e_resposta_fora_do_expediente_dao_zero_e_cumprem(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 21:00', '2026-10-30 22:00');
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00', 1);
+
+        $this->assertSame(0, $report['median_seconds']);
+        $this->assertSame(100.0, $report['sla_percent']);
+    }
+
+    public function test_ticket_sem_inicio_de_espera_medido_fica_fora_dos_numeros(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10');
+        $this->waited('2026-10-30 09:00', '2026-10-30 12:00', null, ['first_wait_started_at' => null]);
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
+
+        $this->assertSame(600, $report['median_seconds']);
+        $this->assertCount(1, $report['responses']);
+        $this->assertSame(2, $report['opened']);
+    }
+
+    public function test_tempo_em_pendente_nao_conta(): void
+    {
+        $this->weekdayWindows();
+        // Aberto às 9h, ficou pendente até as 14h; a espera que a resposta atendeu começou às 14h.
+        $this->waited('2026-10-30 14:00', '2026-10-30 14:20', null, ['opened_at' => $this->sp('2026-10-30 09:00')]);
+
+        $this->assertSame(1200, $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['median_seconds']);
+    }
+
+    public function test_mediana_de_tres_e_por_atendente(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->waited('2026-10-30 17:30', '2026-11-02 08:20', $this->ana);
+        $this->waited('2026-10-30 11:00', '2026-10-30 11:20', $this->bia);
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-11-02 23:00', 15);
+
+        $this->assertSame(1200, $report['median_seconds']);
+        $this->assertSame(33.3, $report['sla_percent'], 'só a de 10 min cumpre o SLA de 15');
+        $this->assertSame([1800, 1200], array_column($report['by_agent'], 'median_seconds'));
+    }
+
+    public function test_mediana_com_numero_par_e_a_media_dos_dois_do_meio_arredondada(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->waited('2026-10-30 10:00', '2026-10-30 10:10:01', $this->ana);
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
+
+        $this->assertSame(601, $report['median_seconds'], '(600 + 601) / 2 = 600,5 arredonda para 601');
+        $this->assertSame(601, $report['by_agent'][0]['median_seconds']);
+    }
+
+    public function test_importado_fica_fora_do_desempenho_por_atendente(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->bia, ['closed_reason' => ClosedReason::IMPORTADO]);
+
+        $this->assertSame(['Ana'], array_column($this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['by_agent'], 'name'));
+    }
+
+    public function test_atendente_sem_resposta_medida_fica_com_mediana_nula(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->ticket($this->a, '10:00', null, TicketStatus::EM_ATENDIMENTO, $this->bia);
+
+        $byAgent = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['by_agent'];
+
+        $this->assertSame([600, null], array_column($byAgent, 'median_seconds'));
+        $this->assertSame(['Ana', 'Bia'], array_column($byAgent, 'name'));
+    }
+
+    public function test_importado_fica_fora_das_respostas(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', null, ['closed_reason' => ClosedReason::IMPORTADO]);
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
+
+        $this->assertSame([], $report['responses']);
+        $this->assertNull($report['median_seconds']);
+        $this->assertNull($report['sla_percent']);
     }
 
     public function test_totais_mediana_sla_e_vencidos(): void
@@ -132,6 +265,117 @@ class AttendanceReportTest extends TestCase
         $opened = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('period', 'hoje')->viewData('data')['opened'];
 
         $this->assertSame(1, $opened, 'só o ticket aberto às 09h de Brasília é de hoje');
+    }
+
+    private function answered(int $hoursAgo, int $minutes, ?string $reason = null): void
+    {
+        $opened = now()->subHours($hoursAgo);
+        $this->ticket($this->a, '09:00', null, TicketStatus::ENCERRADO, $this->ana, [
+            'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->addMinutes($minutes), 'closed_reason' => $reason,
+        ]);
+    }
+
+    /** @return array<string, array{string, list<int>, string}> */
+    public static function comparisonPeriods(): array
+    {
+        // Atuais: 5 e 20 min. Anterior: 10 min. O de 13h UTC de ontem (10h em Brasília) passa da hora de agora e fica fora do "ontem até agora".
+        return [
+            'hoje' => ['hoje', [2, 1], 'ontem até agora'],
+            '7' => ['7', [24, 48], '7 dias anteriores'],
+            '30' => ['30', [24, 48], '30 dias anteriores'],
+        ];
+    }
+
+    /** @param list<int> $current */
+    #[DataProvider('comparisonPeriods')]
+    public function test_cartoes_comparam_com_o_periodo_anterior(string $period, array $current, string $label): void
+    {
+        $this->answered($current[0], 5);
+        $this->answered($current[1], 20);
+        $this->answered($period === 'hoje' ? 25 : ($period === '7' ? 192 : 960), 10);
+        if ($period === 'hoje') {
+            $this->answered(23, 1);
+        }
+
+        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('period', $period)->viewData('notes');
+
+        $this->assertSame(["+100% vs {$label}", "+25% vs {$label}", "−50 pontos vs {$label}"], [$notes['opened'], $notes['median'], $notes['sla']]);
+    }
+
+    public function test_sem_ticket_no_periodo_anterior_nao_ha_nota(): void
+    {
+        $this->answered(24, 5);
+
+        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+
+        $this->assertSame([null, null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
+    }
+
+    public function test_mediana_anterior_nula_fica_sem_nota_e_aberto_segue(): void
+    {
+        $this->answered(24, 5);
+        $this->ticket($this->a, '09:00', null, TicketStatus::AGUARDANDO, null, ['opened_at' => now()->subDays(8)]);
+
+        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+
+        $this->assertSame(['sem mudança vs 7 dias anteriores', null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
+    }
+
+    public function test_importado_do_periodo_anterior_nao_conta_na_comparacao(): void
+    {
+        $this->answered(24, 5);
+        $this->answered(192, 5, ClosedReason::IMPORTADO->value);
+
+        $this->assertNull(Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes')['opened']);
+    }
+
+    private function notesFor(): array
+    {
+        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+    }
+
+    public function test_queda_usa_o_sinal_de_menos_de_verdade(): void
+    {
+        $this->answered(24, 10);
+        $this->answered(192, 20);
+        $this->answered(200, 20);
+
+        $notes = $this->notesFor();
+
+        $this->assertSame(['−50% vs 7 dias anteriores', '−50% vs 7 dias anteriores', '+100 pontos vs 7 dias anteriores'], [$notes['opened'], $notes['median'], $notes['sla']]);
+    }
+
+    public function test_sem_diferenca_a_nota_diz_sem_mudanca(): void
+    {
+        $this->answered(24, 10);
+        $this->answered(192, 10);
+
+        $this->assertSame(array_fill(0, 3, 'sem mudança vs 7 dias anteriores'), array_values($this->notesFor()));
+    }
+
+    public function test_um_ponto_de_diferenca_no_singular(): void
+    {
+        // Atual 5 de 7 cumprem (71,4%); anterior 7 de 10 (70,0%).
+        foreach ([5, 5, 5, 5, 5, 20, 20] as $minutes) {
+            $this->answered(24, $minutes);
+        }
+        foreach ([5, 5, 5, 5, 5, 5, 5, 20, 20, 20] as $minutes) {
+            $this->answered(192, $minutes);
+        }
+
+        $this->assertSame('+1 ponto vs 7 dias anteriores', $this->notesFor()['sla']);
+    }
+
+    public function test_ticket_aberto_exatamente_no_inicio_conta_so_no_periodo_atual(): void
+    {
+        // 7 dias: o início é 00h de Brasília de 23/10 (03h UTC).
+        $this->answered(0, 5);
+        Ticket::query()->update(['opened_at' => CarbonImmutable::parse('2026-10-23 03:00:00'), 'first_wait_started_at' => CarbonImmutable::parse('2026-10-23 03:00:00'), 'first_human_reply_at' => CarbonImmutable::parse('2026-10-23 03:05:00')]);
+
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+
+        $this->assertSame(1, $page->viewData('data')['opened']);
+        $this->assertSame([null, null, null], array_values($page->viewData('notes')));
     }
 
     public function test_so_supervisor_e_admin_abrem_a_pagina(): void

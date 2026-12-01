@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  * @property TicketStatus $status
  * @property CarbonImmutable $opened_at
  * @property CarbonImmutable|null $first_human_reply_at
+ * @property CarbonImmutable|null $first_wait_started_at
  * @property CarbonImmutable|null $last_inbound_at
  * @property CarbonImmutable|null $last_outbound_at
  * @property CarbonImmutable|null $closed_at
@@ -84,6 +85,7 @@ class Ticket extends Model
             'status' => TicketStatus::class,
             'opened_at' => 'datetime',
             'first_human_reply_at' => 'datetime',
+            'first_wait_started_at' => 'datetime',
             'last_inbound_at' => 'datetime',
             'last_outbound_at' => 'datetime',
             'closed_at' => 'datetime',
@@ -98,12 +100,52 @@ class Ticket extends Model
         ];
     }
 
+    /** Em triagem automática: só neste estado o bot conduz a conversa. */
+    public function inBotTriage(): bool
+    {
+        return $this->status === TicketStatus::PENDENTE;
+    }
+
     /**
      * @param  Builder<Ticket>  $query
      */
     public function scopeOpen(Builder $query): void
     {
         $query->where('status', '<>', TicketStatus::ENCERRADO->value);
+    }
+
+    /**
+     * Vencido agora: esperando resposta humana e já passou do vencimento do SLA. A única definição, usada pelo cartão e pela lista
+     * de Relatórios, pela faixa de alerta e pelo selo da barra lateral.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    public function scopeSlaOverdue(Builder $query, CarbonInterface $now): void
+    {
+        $this->waitingForHuman($query)->where('sla_due_at', '<=', $now);
+    }
+
+    /**
+     * Perto de estourar: esperando, passou do aviso e ainda não do vencimento.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    public function scopeSlaNear(Builder $query, CarbonInterface $now): void
+    {
+        $this->waitingForHuman($query)->where('sla_due_at', '>', $now)->where('sla_warn_at', '<=', $now);
+    }
+
+    /**
+     * Base do SLA. O `open()` fica junto do `whereIn`: o `status <> 'encerrado'` é o predicado dos índices parciais (ver SlaClock).
+     *
+     * @param  Builder<Ticket>  $query
+     * @return Builder<Ticket>
+     */
+    private function waitingForHuman(Builder $query): Builder
+    {
+        return $query->open()
+            ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
+            ->whereNotNull('waiting_since');
     }
 
     /**
@@ -218,13 +260,14 @@ class Ticket extends Model
 
         DB::update(
             'update tickets set last_outbound_at = greatest(last_outbound_at, ?), first_human_reply_at = coalesce(first_human_reply_at, ?),'
+            ." first_wait_started_at = case when first_human_reply_at is null and {$answers} then waiting_since else first_wait_started_at end,"
             ." sla_warn_at = case when {$answers} then null else sla_warn_at end,"
             ." sla_due_at = case when {$answers} then null else sla_due_at end,"
             ." sla_warned_at = case when {$answers} then null else sla_warned_at end,"
             ." sla_breached_at = case when {$answers} then null else sla_breached_at end,"
             ." waiting_since = case when {$answers} then null else waiting_since end,"
             .' updated_at = ? where id = ?',
-            [$at, $at, $at, $at, $at, $at, $at, now(), $this->id],
+            [$at, $at, $at, $at, $at, $at, $at, $at, now(), $this->id],
         );
 
         $this->refresh();

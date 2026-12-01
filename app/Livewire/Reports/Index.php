@@ -32,12 +32,52 @@ class Index extends Component
         $now = CarbonImmutable::now(config()->string('app.display_timezone'));
         $from = $period === 'hoje' ? $now->startOfDay() : $now->subDays((int) $period)->startOfDay();
 
+        $zone = config()->string('app.timezone');
+        $sla = CompanySettings::slaMinutes();
+        $data = $report->for($from->setTimezone($zone), $now->setTimezone($zone), $sla);
+        // Hoje compara com ontem até a mesma hora; 7 e 30 dias, com o trecho de mesmo tamanho logo antes (meio-aberto: o instante `from` fica só no atual).
+        [$previousFrom, $previousTo] = $period === 'hoje'
+            ? [$from->subDay(), $now->subDay()]
+            : [$from->subSeconds($now->getTimestamp() - $from->getTimestamp()), $from];
+        $previous = $report->summary($previousFrom->setTimezone($zone), $previousTo->setTimezone($zone), $sla);
+
         return view('livewire.reports.index', [
-            'data' => $report->for($from->setTimezone(config()->string('app.timezone')), $now->setTimezone(config()->string('app.timezone')), CompanySettings::slaMinutes()),
-            'sla' => CompanySettings::slaMinutes(),
+            'data' => $data,
+            'trend' => $period === 'hoje' ? null : $report->dailySla($data['responses'], $sla, $from, $now),
+            'heatmap' => $report->heatmap($from->setTimezone($zone), $now->setTimezone($zone)),
+            'notes' => $this->notes($data, $previous, $period === 'hoje' ? 'ontem até agora' : self::PERIODS[$period].' anteriores'),
+            'sla' => $sla,
+            'target' => CompanySettings::slaTargetPercent(),
             'schedulerStale' => $this->schedulerStale(),
             'from' => $from,
         ]);
+    }
+
+    /**
+     * Abertos e mediana em % relativa, SLA em pontos; sem base (anterior nulo ou zero) fica sem nota.
+     *
+     * @param  array{opened: int, median_seconds: int|null, sla_percent: float|null}  $data
+     * @param  array{opened: int, median_seconds: int|null, sla_percent: float|null}  $previous
+     * @return array{opened: string|null, median: string|null, sla: string|null}
+     */
+    private function notes(array $data, array $previous, string $label): array
+    {
+        $relative = fn (?int $current, ?int $before): ?string => $current === null || ! $before ? null : self::change((int) round(($current - $before) / $before * 100), '%', $label);
+        $points = $data['sla_percent'] === null || $previous['sla_percent'] === null ? null : (int) round($data['sla_percent'] - $previous['sla_percent']);
+
+        return [
+            'opened' => $previous['opened'] > 0 ? $relative($data['opened'], $previous['opened']) : null,
+            'median' => $relative($data['median_seconds'], $previous['median_seconds']),
+            'sla' => $points === null ? null : self::change($points, abs($points) === 1 ? ' ponto' : ' pontos', $label),
+        ];
+    }
+
+    /** "+12% vs 7 dias anteriores", "−5% ..." (sinal de menos de verdade) ou, sem diferença, "sem mudança vs ...". */
+    private static function change(int $delta, string $unit, string $label): string
+    {
+        $text = $delta > 0 ? "+{$delta}" : '−'.abs($delta);
+
+        return ($delta === 0 ? 'sem mudança' : $text.$unit).' vs '.$label;
     }
 
     /** A rotina de SLA grava a batida a cada minuto; sem batida nos últimos 3 minutos (ou nunca), os alertas podem estar parados. */

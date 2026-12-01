@@ -93,18 +93,36 @@ final class CompanySettings
         return is_int($minutes) && $minutes > 0 ? $minutes : 10;
     }
 
+    /** Meta de SLA cumprido, em % (1 a 100). */
+    public static function slaTargetPercent(): int
+    {
+        $target = Setting::get('company.sla_target_percent');
+
+        return is_int($target) && $target >= 1 && $target <= 100 ? $target : 90;
+    }
+
+    /** Admin que o login cita em "Fale com …"; `null` deixa a escolha com o admin ativo mais antigo. */
+    public static function accessContactUserId(): ?int
+    {
+        $id = Setting::get('company.access_contact_user_id');
+
+        return is_int($id) ? $id : null;
+    }
+
     private const KEYS = [
+        'accessContactUserId' => 'company.access_contact_user_id',
         'name' => 'company.name',
         'signatureEnabled' => 'company.signature_enabled',
         'signatureTemplate' => 'company.signature_template',
         'signaturePosition' => 'company.signature_position',
         'slaMinutes' => 'company.sla_minutes',
+        'slaTargetPercent' => 'company.sla_target_percent',
     ];
 
     /**
      * Grava só o que vier em `$values`: Empresa e Horário e SLA salvam partes diferentes e não se sobrescrevem.
      *
-     * @param  array{name?: string, signatureEnabled?: bool, signatureTemplate?: string, signaturePosition?: string, slaMinutes?: int}  $values
+     * @param  array{name?: string, signatureEnabled?: bool, signatureTemplate?: string, signaturePosition?: string, slaMinutes?: int, slaTargetPercent?: int, accessContactUserId?: int|null}  $values
      */
     public static function save(array $values): void
     {

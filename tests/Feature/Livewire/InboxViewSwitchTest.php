@@ -87,6 +87,18 @@ class InboxViewSwitchTest extends TestCase
         }
     }
 
+    public function test_abas_nunca_encolhem_abaixo_do_rotulo_e_a_visao_escolhida_no_mais_perde_o_chevron(): void
+    {
+        foreach (['todos', 'aguardando', 'meus', 'pendentes', 'encerrados'] as $tab) {
+            $inbox = $this->inbox($tab);
+            foreach (['todos', 'aguardando', 'meus'] as $key) {
+                $this->assertStringContainsString('min-w-fit!', (string) $this->html($inbox, 'tab-'.$key), $tab.'/'.$key);
+            }
+            $chevrons = substr_count((string) $this->html($inbox, 'tab-more'), '<svg');
+            $this->assertSame(in_array($tab, ['pendentes', 'encerrados'], true) ? 0 : 1, $chevrons, $tab);
+        }
+    }
+
     public function test_o_botao_mais_mostra_a_visao_escolhida_dentro_do_menu(): void
     {
         // Só o nome: com a contagem o botão não cabe ao lado das três visões (a contagem fica no menu e no título da seção).

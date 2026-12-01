@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\History;
 
+use App\Enums\ClosedReason;
 use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
@@ -60,12 +61,100 @@ class HistoryPageTest extends TestCase
         ], $override));
     }
 
+    public function test_a_fila_do_historico_mostra_o_motivo_manual_e_por_inatividade_num_selo(): void
+    {
+        $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
+        $this->closed('Joana', ['closed_reason' => ClosedReason::INATIVIDADE]);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->page()->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        foreach (['Encerrado por atendente', 'Encerrado por inatividade'] as $motivo) {
+            $this->assertSame(1, $xpath->query('//*[@data-status-tone="neutral"][contains(normalize-space(.), "'.$motivo.'")]')->length, $motivo);
+        }
+    }
+
     public function test_sem_ticket_aberto_a_coluna_de_detalhes_nao_ocupa_espaco(): void
     {
         $ticket = $this->closed('Maria');
 
         $this->assertStringNotContainsString('var(--details-w', $this->page()->html(), 'sem ticket escolhido não sobra uma coluna vazia à direita');
         $this->assertStringContainsString('var(--details-w', $this->page()->set('ticketId', $ticket->id)->html());
+    }
+
+    public function test_a_fila_do_historico_acompanha_a_largura_e_o_painel_tem_320px(): void
+    {
+        $ticket = $this->closed('Maria');
+
+        $grid = fn (string $html): string => preg_match('/class="([^"]*lg:grid-cols-[^"]*)"/', $html, $m) ? $m[1] : '';
+
+        $this->assertStringContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]', $grid($this->page()->html()));
+        $aberto = $grid($this->page()->set('ticketId', $ticket->id)->html());
+        $this->assertStringContainsString('2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]', $aberto);
+        $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $aberto);
+    }
+
+    /** O elemento com esse `data-testid` na página renderizada, ou null. */
+    private function node(string $html, string $testid): ?\DOMElement
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $node = (new \DOMXPath($dom))->query("//*[@data-testid=\"{$testid}\"]")->item(0);
+
+        return $node instanceof \DOMElement ? $node : null;
+    }
+
+    private function headerHtml(Ticket $ticket, ?User $user = null): string
+    {
+        return $this->page($user)->set('ticketId', $ticket->id)->html();
+    }
+
+    public function test_o_cabecalho_do_historico_tem_nome_base_setor_responsavel_e_a_linha_do_inbox(): void
+    {
+        $ticket = $this->closed('Maria', ['assigned_user_id' => $this->agent->id]);
+        $html = $this->headerHtml($ticket);
+
+        $this->assertStringContainsString($this->mine->name, $this->node($html, 'header-sector')?->textContent ?? '');
+        $this->assertStringContainsString($this->agent->name, $this->node($html, 'header-assignee')?->textContent ?? '');
+        $this->assertStringContainsString((string) $ticket->protocol, $this->node($html, 'header-line')?->textContent ?? '');
+        $this->assertStringContainsString('text-base', $this->node($html, 'header-title')?->getAttribute('class') ?? '');
+    }
+
+    public function test_o_cabecalho_do_historico_sem_setor_e_sem_responsavel_mostra_fila_geral_e_nao_atribuido(): void
+    {
+        $ticket = $this->closed('Joana', ['sector_id' => null, 'assigned_user_id' => null]);
+        $html = $this->headerHtml($ticket, User::factory()->create(['role' => UserRole::ADMIN]));
+
+        $this->assertStringContainsString('Fila geral', $this->node($html, 'header-sector')?->textContent ?? '');
+        $this->assertStringContainsString('Não atribuído', $this->node($html, 'header-assignee')?->textContent ?? '');
+    }
+
+    public function test_a_linha_do_cabecalho_do_historico_mostra_o_canal_com_dois_canais_ativos_e_cede_a_coluna_estreita(): void
+    {
+        $ticket = $this->closed('Maria');
+        $semNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
+        Channel::factory()->create(['active' => true, 'waha_session' => 'segundo']);
+        $comNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
+
+        $this->assertStringNotContainsString('sem número', $semNumero);
+        $this->assertStringContainsString('sem número', $comNumero);
+        $html = $this->headerHtml($ticket);
+        $this->assertStringContainsString('@max-xl:sr-only', $this->node($html, 'header-line-channel')?->getAttribute('class') ?? '');
+        $this->assertStringContainsString('tabular-nums', $this->node($html, 'header-line')?->getAttribute('class') ?? '');
+    }
+
+    public function test_a_transcricao_do_historico_fica_na_coluna_de_leitura_de_860px(): void
+    {
+        $ticket = $this->closed('Maria');
+
+        $html = $this->page()->set('ticketId', $ticket->id)->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $column = (new \DOMXPath($dom))->query('//*[@data-testid="reading-column"]')->item(0);
+
+        $this->assertNotNull($column);
+        $this->assertStringContainsString('mx-auto w-full max-w-[860px]', $column->getAttribute('class'));
     }
 
     public function test_o_texto_da_busca_cabe_na_coluna_da_lista(): void
@@ -83,6 +172,34 @@ class HistoryPageTest extends TestCase
         Message::factory()->for($ticket)->create(['body' => 'Oi']);
 
         $this->page()->call('select', $ticket->id)->assertSee('Oi')->assertDontSeeHtml('transcriptVisibility');
+    }
+
+    public function test_a_transcricao_do_historico_nao_leva_nome_de_transicao_nas_bolhas(): void
+    {
+        // O Histórico não pula a View Transition ao trocar de ticket: com nome nas bolhas elas passariam por cima do cabeçalho.
+        $ticket = $this->closed('Maria');
+        Message::factory()->for($ticket)->create(['body' => 'Oi']);
+
+        $this->page()->call('select', $ticket->id)->assertSee('Oi')->assertDontSeeHtml('wire:transition="message-');
+    }
+
+    public function test_o_historico_pula_a_transicao_ao_abrir_outro_ticket(): void
+    {
+        $ticket = $this->closed('Maria');
+
+        $t = $this->page()->call('select', $ticket->id);
+
+        $this->assertTrue(($t->effects['transition']['skip'] ?? false) === true);
+    }
+
+    public function test_a_coluna_de_leitura_do_historico_tem_a_altura_da_area_para_centralizar_o_vazio(): void
+    {
+        $ticket = $this->closed('Maria');
+
+        $html = $this->page()->call('select', $ticket->id)->html();
+
+        // Só com o estado vazio dentro (`has-[...]`): com mensagens a conversa segue ancorada no fim, como antes.
+        $this->assertMatchesRegularExpression('/data-testid="reading-column" class="[^"]*has-\[\[data-empty-state\]\]:min-h-full[^"]*has-\[\[data-empty-state\]\]:flex-col/', $html);
     }
 
     public function test_painel_de_detalhes_tem_conversar_e_a_janela_sem_o_editar_contato(): void
@@ -198,6 +315,21 @@ class HistoryPageTest extends TestCase
             ->assertSee((string) $ticket->protocol)
             ->assertDontSee('Reenviar')
             ->assertDontSeeHtml('wire:submit="send"');
+    }
+
+    public function test_colega_ve_o_nome_do_atendente_e_nao_voce_na_linha_de_autor(): void
+    {
+        $author = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Marina Alves']);
+        $ticket = $this->closed('Joaquim', ['assigned_user_id' => $author->id]);
+        Message::factory()->for($ticket)->create([
+            'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $author->id, 'body' => 'Atendido',
+        ]);
+
+        $html = $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('select', $ticket->id)->html();
+
+        preg_match('/data-testid="author-line"[^>]*><span[^>]*>([^<]*)<\/span><\/p>/', $html, $author);
+        $this->assertSame('Marina Alves', $author[1] ?? null);
+        $this->assertStringNotContainsString('Você', $html);
     }
 
     public function test_ticket_de_outro_setor_responde_403_ao_selecionar_e_na_midia(): void

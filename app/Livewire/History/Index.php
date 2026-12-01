@@ -3,6 +3,7 @@
 namespace App\Livewire\History;
 
 use App\Enums\TicketStatus;
+use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -115,6 +116,9 @@ class Index extends Component
 
     public function render(HistoryTicketView $ticketView): View
     {
+        // Trocar de ticket, filtrar ou paginar troca a lista inteira: sem animação (as bolhas passariam por cima do cabeçalho).
+        $this->skipTransition();
+
         $user = auth()->user();
         assert($user instanceof User);
 
@@ -125,6 +129,7 @@ class Index extends Component
 
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),
+            'showChannel' => Channel::showsNumberInHeader(),
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),
             // Setor apagado que já teve ticket continua filtrável; o que nunca teve não polui a lista.

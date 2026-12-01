@@ -2,12 +2,17 @@
 
 namespace Tests\Feature\Bot;
 
+use App\Actions\Inbox\ReassignTicket;
+use App\Actions\Inbox\TransferTicket;
 use App\Enums\TicketStatus;
+use App\Enums\UserRole;
 use App\Models\BotSession;
 use App\Models\Channel;
+use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
+use App\Models\User;
 use App\Models\WorkflowVersion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -54,5 +59,35 @@ class ExpireSessionsTest extends TestCase
         $this->assertSame('timeout', TicketEvent::query()->where('ticket_id', $expired->ticket_id)->where('type', 'bot_handoff')->firstOrFail()->payload['reason']);
         $this->assertSame(BotSession::ACTIVE, $fresh->fresh()?->state);
         $this->assertSame(TicketStatus::PENDENTE, $fresh->ticket()->first()?->status);
+    }
+
+    /** Ticket 31: assumido pelo painel antes de o cliente escolher o setor; o prazo do menu não pode tirá-lo de quem assumiu. */
+    public function test_sessao_vencida_de_ticket_que_ja_saiu_do_pendente_nao_mexe_no_ticket(): void
+    {
+        $support = Sector::factory()->create(['name' => 'Suporte', 'menu_order' => 2]);
+        $agent = User::factory()->create();
+        $agent->sectors()->attach($support);
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+
+        $reassigned = $this->botSession('-1 minute');
+        (new TransferTicket)($reassigned->ticket()->firstOrFail(), $agent, $support);
+        (new ReassignTicket)($reassigned->ticket()->firstOrFail(), $supervisor, $agent);
+
+        $queued = $this->botSession('-1 minute');
+        (new TransferTicket)($queued->ticket()->firstOrFail(), $agent, $support);
+
+        $this->artisan('app:expire-bot-sessions')->assertSuccessful();
+
+        foreach ([$reassigned, $queued] as $session) {
+            $this->assertSame(BotSession::ABANDONED, $session->fresh()?->state);
+            $this->assertSame($support->id, $session->ticket()->first()?->sector_id);
+            $this->assertSame(0, TicketEvent::query()->where('ticket_id', $session->ticket_id)->where('type', 'bot_handoff')->count());
+            $this->assertSame(0, Message::query()->where('ticket_id', $session->ticket_id)->count());
+        }
+
+        $ticket = $reassigned->ticket()->firstOrFail();
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
+        $this->assertSame($agent->id, $ticket->assigned_user_id);
+        $this->assertSame(TicketStatus::AGUARDANDO, $queued->ticket()->first()?->status);
     }
 }

@@ -102,6 +102,8 @@ class BotEntry
     {
         $changed = Ticket::query()->whereKey($ticket->id)->where('status', TicketStatus::PENDENTE->value)->update([
             'status' => TicketStatus::EM_ATENDIMENTO->value,
+            // A espera da triagem é do bot: quem respondeu pelo celular não a deixa contar como espera de humano.
+            'waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null, 'sla_warned_at' => null, 'sla_breached_at' => null,
             'updated_at' => now(),
         ]) === 1;
 

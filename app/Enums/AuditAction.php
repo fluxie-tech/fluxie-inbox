@@ -30,6 +30,8 @@ enum AuditAction: string
     case UpdateReverted = 'update.reverted';
     case UpdateFailed = 'update.failed';
     case CallSettingsUpdated = 'calls.settings_updated';
+    case SlaUpdated = 'sla.updated';
+    case AccessContactUpdated = 'access_contact.updated';
     case CspViolation = 'csp.violation';
 
     public function label(): string
@@ -60,6 +62,8 @@ enum AuditAction: string
             self::UpdateReverted => 'Atualização desfeita',
             self::UpdateFailed => 'Atualização falhou',
             self::CallSettingsUpdated => 'Ligações alteradas',
+            self::SlaUpdated => 'SLA alterado',
+            self::AccessContactUpdated => 'Contato para acesso alterado',
             self::CspViolation => 'Violação da CSP',
         };
     }
@@ -70,7 +74,7 @@ enum AuditAction: string
             self::Login, self::LoginFailed, self::Logout => 'Acesso',
             self::UserCreated, self::UserUpdated, self::UserRoleChanged, self::UserPasswordSet, self::UserDeactivated, self::UserActivated => 'Usuários',
             self::BackupDownloaded, self::BackupManualRequested, self::RestoreRequested, self::RestoreSucceeded, self::RestoreFailed, self::RestoreSwitched => 'Backup',
-            self::GoogleConnected, self::GoogleDisconnected, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested, self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated => 'Configurações',
+            self::GoogleConnected, self::GoogleDisconnected, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested, self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated, self::SlaUpdated, self::AccessContactUpdated => 'Configurações',
             self::CspViolation => 'Segurança',
         };
     }

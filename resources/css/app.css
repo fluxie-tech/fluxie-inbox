@@ -25,6 +25,7 @@
     --color-accent-content: #27272a; /* zinc-800: texto/link de marca */
     --color-accent-foreground: #ffffff; /* texto sobre a marca */
     --color-accent-soft: #e4e4e7; /* zinc-200 */
+    --color-bubble-out: #e4e4e7; /* zinc-200: bolha da equipe */
     --color-warn: #92400e; /* amber-800: legível sobre warn/10 e warn/20 */
     --color-warn-foreground: #ffffff;
     --color-warn-soft: #fffbeb; /* amber-50: fundo de aviso e de nota interna */
@@ -86,6 +87,7 @@ select:focus[data-flux-control] {
         --color-accent-content: #ffffff;
         --color-accent-foreground: #27272a; /* zinc-800 */
         --color-accent-soft: #3f3f46; /* zinc-700 */
+        --color-bubble-out: #52525b; /* zinc-600: bolha da equipe, acima do canvas e da barra */
         --color-warn: #fbbf24; /* amber-400 */
         --color-warn-foreground: #18181b;
         --color-warn-soft: #3b2f0d; /* amber-400 a ~12% sobre o fundo escuro */
@@ -133,8 +135,38 @@ select:focus[data-flux-control] {
     }
 }
 
-/* Anel de foco do teclado: a cor de texto da marca (legível nos dois temas). Em `base` para os utilitários do Flux (`outline-hidden`) ainda vencerem. */
+/* Movimento da fila e da conversa (View Transitions do Livewire, só quando chega mensagem). A raiz não tem nome e o overlay não
+   pega clique; cada lista rolável é um grupo contido, cujos filhos (cards, bolhas) ficam cortados por ela. */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+.vt-queue-list { view-transition-name: queue-list; view-transition-group: contain; }
+.vt-talk-list { view-transition-name: talk-list; view-transition-group: contain; }
+::view-transition-group-children(queue-list),
+::view-transition-group-children(talk-list) { overflow: clip; }
+::view-transition-group(*) { animation-duration: 200ms; animation-timing-function: var(--ease-out); }
+/* Bolha nova: só tem o lado novo, sobe 8 px com opacidade de 0 a 1. */
+::view-transition-new(*):only-child { animation: vt-bolha-nova 200ms var(--ease-out) both; }
+@keyframes vt-bolha-nova { from { opacity: 0; transform: translateY(8px); } }
+/* Sem `view-transition-group` o contêiner não corta e o card vazaria por cima do cabeçalho: sem animação. */
+@supports not (view-transition-group: contain) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*),
+    ::view-transition-new(*):only-child { animation: none !important; }
+}
+
+/* Variantes da Inter: cv05 (l com rabo) e cv08 (I maiúsculo com serifa) separam l, I e 1 em nomes e protocolos. Na mono, cv05/cv08
+   escolhem outros glifos: volta ao padrão. */
 @layer base {
+    body {
+        font-feature-settings: "cv05", "cv08";
+    }
+
+    .font-mono, code, kbd, samp, pre {
+        font-feature-settings: normal;
+    }
+
+    /* Anel de foco do teclado: a cor de texto da marca (legível nos dois temas). Em `base` para os utilitários do Flux (`outline-hidden`) ainda vencerem. */
     :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
         outline: 2px solid var(--color-accent-content);
         outline-offset: 2px;
@@ -224,6 +256,16 @@ flow-node { display: block; }
 /* Faixa de aviso dispensada (resources/js/alert-dismiss.js): some da tela e do leitor de tela, mas fica no DOM (o som repetido depende dela). */
 [data-dismissed] {
     display: none !important;
+}
+
+/* A linha dos avisos do topo (banner.blade.php) fica na página, com as regiões de leitor de tela, mas sem ocupar espaço quando nenhum aviso está à vista. */
+[data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) {
+    padding: 0;
+    border-width: 0;
+    margin: 0 !important;
+}
+[data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) [data-dismiss-all] {
+    display: none;
 }
 
 /* A barra de rolagem da janela aparece e some entre páginas; sem reservá-la, o bloco centralizado (submenu das Configurações) se deslocava pela metade da largura dela. */

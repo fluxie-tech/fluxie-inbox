@@ -56,6 +56,99 @@ class InboxTranscriptTest extends TestCase
         return [$me, $ticket];
     }
 
+    public function test_bolha_da_equipe_usa_o_token_e_a_do_cliente_fica_vazada_no_escuro(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'do cliente');
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $html);
+        $this->assertStringContainsString('dark:[--bubble-bg:var(--color-canvas)]', $html);
+        $this->assertStringContainsString('max-w-[min(75%,68ch)]', $html);
+        $this->assertStringNotContainsString('max-w-[75%]', $html);
+    }
+
+    public function test_conversa_de_dois_dias_tem_um_separador_por_dia(): void
+    {
+        $this->travelTo('2026-11-30 18:00:00');
+        [$me, $ticket] = $this->mine();
+        Message::factory()->for($ticket)->create(['body' => 'de ontem', 'sent_at' => '2026-11-29 15:00:00']);
+        Message::factory()->for($ticket)->create(['body' => 'de hoje', 'sent_at' => '2026-11-30 15:00:00']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(2, substr_count($html, 'data-testid="day-separator"'));
+        $this->assertSame(2, substr_count($html, 'role="separator"'));
+        $this->assertMatchesRegularExpression('/Ontem.*Hoje/s', $html);
+    }
+
+    public function test_primeira_bolha_do_grupo_tem_linha_de_autor_e_as_seguintes_nao(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $ticket->contact->update(['name' => 'Joaquim Silva']);
+        Message::factory()->for($ticket)->create(['body' => 'primeira', 'sent_at' => now()->subMinutes(2)]);
+        Message::factory()->for($ticket)->create(['body' => 'segunda', 'sent_at' => now()->subMinute()]);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
+        $this->assertSame(1, substr_count($html, 'data-continues="1"'));
+        $this->assertStringContainsString('Joaquim Silva', $html);
+    }
+
+    public function test_espaco_entre_itens_vem_da_margem_de_cima_de_cada_um_e_nao_do_conteiner(): void
+    {
+        $this->travelTo('2026-11-30 18:00:00');
+        [$me, $ticket] = $this->mine();
+        Message::factory()->for($ticket)->create(['body' => 'de ontem', 'sent_at' => '2026-11-29 15:00:00']);
+        Message::factory()->for($ticket)->create(['body' => 'primeira', 'sent_at' => '2026-11-30 15:00:00']);
+        Message::factory()->for($ticket)->create(['body' => 'segunda', 'sent_at' => '2026-11-30 15:01:00']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe', 'sent_at' => '2026-11-30 15:02:00']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::BOT, 'body' => 'da automacao', 'sent_at' => '2026-11-30 15:03:00']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL, 'body' => 'do celular', 'sent_at' => '2026-11-30 15:04:00']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertStringNotContainsString('space-y-2', $html);
+        $this->assertStringNotContainsString('-mb-1', $html);
+        $this->assertStringNotContainsString('mt-0.5!', $html);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $classes = fn (string $query): array => array_map(fn (\DOMElement $n) => preg_split('/\s+/', trim($n->getAttribute('class'))), iterator_to_array($xpath->query($query)));
+        $row = fn (string $texto): string => '//div[starts-with(@id, "message-")][.//*[contains(text(), "'.$texto.'")]]';
+
+        // O primeiro item (o separador de ontem) não tem margem de cima; o segundo separador tem 8 px.
+        $separators = $classes('//*[@data-testid="day-separator"]');
+        $this->assertNotContains('mt-2', $separators[0]);
+        $this->assertContains('mt-2', $separators[1]);
+        // Linha de autor: 8 px, e a bolha logo depois dela, 4 px (a do cliente e a da equipe).
+        foreach ($classes('//*[@data-testid="author-line"]') as $author) {
+            $this->assertContains('mt-2', $author);
+        }
+        $this->assertContains('mt-1', $classes($row('primeira'))[0]);
+        $this->assertContains('mt-1', $classes($row('da equipe'))[0]);
+        // Bolha que continua o grupo: 2 px.
+        $this->assertContains('mt-0.5', $classes($row('segunda'))[0]);
+        // Automação e celular não levam linha de autor: a bolha abre o grupo com 8 px.
+        $this->assertContains('mt-2', $classes($row('da automacao'))[0]);
+        $this->assertContains('mt-2', $classes($row('do celular'))[0]);
+    }
+
+    public function test_mensagem_do_proprio_usuario_mostra_voce(): void
+    {
+        [$me, $ticket] = $this->mine();
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'minha']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        preg_match('/data-testid="author-line"[^>]*><span[^>]*>([^<]*)<\/span><\/p>/', $html, $author);
+        $this->assertSame('Você', $author[1] ?? null);
+    }
+
     public function test_mostra_as_200_ultimas_mensagens_em_ordem(): void
     {
         $ticket = $this->ticket();

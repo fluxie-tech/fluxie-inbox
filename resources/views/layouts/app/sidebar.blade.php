@@ -92,6 +92,8 @@
                     <flux:menu.separator />
 
                     <x-appearance-switcher />
+                    <flux:menu.separator />
+                    <livewire:account.queue-density />
 
                     <flux:menu.separator />
 

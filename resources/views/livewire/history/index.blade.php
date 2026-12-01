@@ -3,7 +3,7 @@
 @endphp
 
 <div
-    class="grid h-dvh grid-cols-1 bg-surface lg:grid-cols-[360px_minmax(0,1fr)] {{ $ticket ? '2xl:grid-cols-[360px_minmax(0,1fr)_var(--details-w,280px)]' : '' }}"
+    class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? '2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : '' }}"
     x-data="ticketDetails"
     x-bind:style="details ? '' : '--details-w: 0px'"
 >
@@ -84,7 +84,7 @@
                     <span class="min-w-0 flex-1">
                         <span class="flex items-baseline justify-between gap-2">
                             <span class="truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                            <span class="font-mono text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m/Y') }}</span>
+                            <span class="tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m/Y') }}</span>
                         </span>
                         <x-contact-chips :contact="$item->contact" testid="history-chip" class="mt-0.5" />
                         <span class="mt-0.5 block truncate text-xs text-ink-2">
@@ -119,8 +119,10 @@
                 <x-avatar :src="$ticket->contact->avatarUrl()" :name="$ticket->contact->label()" shape="round" size="lg" decorative />
 
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm font-semibold text-ink">{{ $ticket->contact->label() }}</p>
-                    <p class="truncate font-mono text-xs text-ink-3">{{ $ticket->protocol }} · {{ $ticket->contact->phoneLabel() }}</p>
+                    <p data-testid="header-title" class="truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
+                    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" />
+                    </div>
                     <x-contact-chips :contact="$ticket->contact" testid="history-panel-chip" class="mt-0.5" />
                 </div>
 
@@ -145,7 +147,7 @@
             @endif
 
             <div class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-4">
-                <div>
+                <div data-testid="reading-column" class="mx-auto w-full max-w-[860px] has-[[data-empty-state]]:flex has-[[data-empty-state]]:min-h-full has-[[data-empty-state]]:flex-col">
                     @include('livewire.inbox.transcript', ['messages' => $messages, 'readonly' => true])
                 </div>
             </div>

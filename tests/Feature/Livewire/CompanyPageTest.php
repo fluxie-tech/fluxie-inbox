@@ -4,9 +4,11 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\UserRole;
 use App\Livewire\Settings\Company;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportComputed\CannotCallComputedDirectlyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,6 +57,75 @@ class CompanyPageTest extends TestCase
         $this->page()->set('name', 'Outra Empresa')->call('save')->assertHasNoErrors();
 
         $this->assertSame(25, CompanySettings::slaMinutes());
+        $this->assertSame('Outra Empresa', CompanySettings::name());
+    }
+
+    public function test_a_lista_de_admins_nao_e_uma_acao_chamavel_pelo_cliente(): void
+    {
+        $this->expectException(CannotCallComputedDirectlyException::class);
+
+        $this->page()->call('admins');
+    }
+
+    public function test_o_select_do_contato_lista_so_admins_ativos(): void
+    {
+        User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Admin Ativo Um']);
+        User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Admin Inativo', 'active' => false]);
+        User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Supervisora Lia']);
+
+        $this->page()->assertSee('Contato para acesso')
+            ->assertSee('Automático (o administrador mais antigo)')
+            ->assertSee('Admin Ativo Um')
+            ->assertDontSee('Admin Inativo')
+            ->assertDontSee('Supervisora Lia');
+    }
+
+    public function test_salvar_o_contato_grava_o_admin_e_o_login_mostra_o_primeiro_nome(): void
+    {
+        $escolhido = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Marina Costa']);
+
+        $this->page()->set('accessContactUserId', (string) $escolhido->id)->call('save')->assertHasNoErrors();
+
+        $this->assertSame($escolhido->id, CompanySettings::accessContactUserId());
+        auth()->logout();
+        $this->get('/login')->assertSee('Fale com Marina.');
+    }
+
+    public function test_contato_vazio_volta_ao_automatico(): void
+    {
+        $escolhido = User::factory()->create(['role' => UserRole::ADMIN]);
+        CompanySettings::save(['accessContactUserId' => $escolhido->id]);
+
+        $this->page()->assertSet('accessContactUserId', (string) $escolhido->id)
+            ->set('accessContactUserId', '')->call('save')->assertHasNoErrors();
+
+        $this->assertNull(CompanySettings::accessContactUserId());
+    }
+
+    public function test_contato_de_supervisor_ou_inativo_e_recusado(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $inativo = User::factory()->create(['role' => UserRole::ADMIN, 'active' => false]);
+
+        foreach ([(string) $supervisor->id, (string) $inativo->id, 'lixo'] as $value) {
+            $this->page()->set('accessContactUserId', $value)->call('save')
+                ->assertHasErrors(['accessContactUserId'])
+                ->assertSee('Escolha um administrador ativo.');
+        }
+
+        $this->assertNull(CompanySettings::accessContactUserId());
+        $this->assertSame(0, AuditLog::query()->count());
+    }
+
+    public function test_contato_salvo_que_deixou_de_ser_admin_ativo_abre_em_automatico_e_nao_trava_o_salvar(): void
+    {
+        $escolhido = User::factory()->create(['role' => UserRole::ADMIN]);
+        CompanySettings::save(['accessContactUserId' => $escolhido->id]);
+        $escolhido->update(['active' => false]);
+
+        $this->page()->assertSet('accessContactUserId', '')
+            ->set('name', 'Outra Empresa')->call('save')->assertHasNoErrors();
+
         $this->assertSame('Outra Empresa', CompanySettings::name());
     }
 

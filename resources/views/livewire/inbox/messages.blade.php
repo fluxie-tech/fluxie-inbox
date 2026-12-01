@@ -1,3 +1,3 @@
-<div>
-    @include('livewire.inbox.transcript', ['messages' => $messages, 'notes' => $notes, 'readonly' => false])
+<div class="has-[[data-empty-state]]:flex has-[[data-empty-state]]:flex-1 has-[[data-empty-state]]:flex-col">
+    @include('livewire.inbox.transcript', ['messages' => $messages, 'notes' => $notes, 'readonly' => false, 'animate' => true])
 </div>

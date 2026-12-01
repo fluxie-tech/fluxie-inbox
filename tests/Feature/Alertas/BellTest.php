@@ -24,6 +24,38 @@ class BellTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_sino_traz_o_aviso_de_som_desligado_escondido_e_fora_do_morph(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.Livewire::test(Bell::class)->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $row = $xpath->query('//*[@data-audio-row]')->item(0);
+        $icon = $xpath->query('//button//*[@data-audio-icon]')->item(0);
+        $status = $xpath->query('//*[@id="alerts-audio-status"]')->item(0);
+        $this->assertNotNull($row);
+        $this->assertNotNull($icon);
+        $this->assertNotNull($status);
+
+        foreach ([$row, $icon] as $node) {
+            $this->assertTrue($node->hasAttribute('hidden'));
+            $this->assertTrue($node->hasAttribute('wire:ignore'));
+        }
+
+        $this->assertStringContainsString('Som desligado neste navegador', $row->textContent);
+        $this->assertNotNull($xpath->query('.//button[@id="alerts-audio-enable"]', $row)->item(0));
+        $this->assertSame('true', $icon->getAttribute('aria-hidden'));
+
+        // O nome do botão não depende do morph: o aviso é anunciado por uma região fora dele, descrita por aria-describedby.
+        $this->assertSame('alerts-audio-status', $xpath->query('//button[@aria-haspopup]')->item(0)->getAttribute('aria-describedby'));
+        $this->assertSame('status', $status->getAttribute('role'));
+        $this->assertSame('polite', $status->getAttribute('aria-live'));
+        $this->assertTrue($status->hasAttribute('wire:ignore'));
+        $this->assertSame('', trim($status->textContent));
+        $this->assertSame(0, $xpath->query('ancestor::button', $status)->length);
+    }
+
     public function test_versao_nova_mostra_o_numero_e_nao_o_alerta_generico(): void
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
@@ -108,6 +140,29 @@ class BellTest extends TestCase
 
         $teste->call('markRead', $minha->id)->assertViewHas('unread', 0);
         $this->assertNotNull($minha->fresh()?->read_at);
+    }
+
+    public function test_novos_do_cabecalho_conta_os_itens_da_lista_com_ponto_e_o_selo_o_total(): void
+    {
+        $eu = User::factory()->create();
+        $canal = Channel::factory()->create();
+        foreach (range(1, 25) as $i) {
+            $eu->notify(new ChannelDown($canal));
+        }
+        $this->actingAs($eu);
+
+        Livewire::test(Bell::class)->assertViewHas('unread', 25)->assertViewHas('listedUnread', 20)->assertSee('20 novos');
+    }
+
+    public function test_novos_do_cabecalho_conta_sla_repetido_do_mesmo_ticket_uma_vez(): void
+    {
+        $eu = User::factory()->create();
+        $ticket = Ticket::factory()->create();
+        $eu->notify(new SlaWarning($ticket));
+        $eu->notify(new SlaBreached($ticket));
+        $this->actingAs($eu);
+
+        Livewire::test(Bell::class)->assertViewHas('listedUnread', 1)->assertSee('1 novo');
     }
 
     public function test_marcar_todas_zera_o_contador(): void
