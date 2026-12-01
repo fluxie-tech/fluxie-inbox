@@ -260,7 +260,7 @@ class Ticket extends Model
 
         DB::update(
             'update tickets set last_outbound_at = greatest(last_outbound_at, ?), first_human_reply_at = coalesce(first_human_reply_at, ?),'
-            ." first_wait_started_at = case when first_wait_started_at is null and {$answers} then waiting_since else first_wait_started_at end,"
+            ." first_wait_started_at = case when first_human_reply_at is null and {$answers} then waiting_since else first_wait_started_at end,"
             ." sla_warn_at = case when {$answers} then null else sla_warn_at end,"
             ." sla_due_at = case when {$answers} then null else sla_due_at end,"
             ." sla_warned_at = case when {$answers} then null else sla_warned_at end,"
