@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { KEY_PREFIX, recall, remember, heard, resumeLabel } from '../../resources/js/audio-memory.js';
+import { KEY_PREFIX, formatTime, recall, remember, heard, resumeLabel } from '../../resources/js/audio-memory.js';
 
 const fakeStorage = () => {
     const map = new Map();
@@ -24,8 +24,22 @@ const throwing = {
 
 const DEFAULT = { heard: false, at: 0 };
 
-test('chave leva o prefixo e o id da mensagem', () => {
+test('remember e heard gravam na chave com prefixo e id da mensagem', () => {
+    const s = fakeStorage();
+    remember(s, 7, 12);
+
     assert.equal(KEY_PREFIX, 'fluxie-audio:');
+    assert.deepEqual([...s.map.keys()], ['fluxie-audio:7']);
+
+    heard(s, 8);
+
+    assert.deepEqual([...s.map.keys()], ['fluxie-audio:7', 'fluxie-audio:8']);
+});
+
+test('formatTime formata m:ss e trata valor inválido como 0:00', () => {
+    assert.equal(formatTime(NaN), '0:00');
+    assert.equal(formatTime(-3), '0:00');
+    assert.equal(formatTime(72), '1:12');
 });
 
 test('recall sem nada devolve o padrão', () => {

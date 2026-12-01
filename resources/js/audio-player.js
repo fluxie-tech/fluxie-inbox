@@ -5,7 +5,7 @@
 
 import { formatTime } from './audio-memory.js';
 
-const SPEEDS =[1, 1.5, 2];
+const SPEEDS = [1, 1.5, 2];
 const BARS = 40;
 const MAX_DECODE_BYTES = 3_000_000;
 const FALLBACK_BARS = Array.from({ length: BARS }, (_, i) => 0.3 + 0.2 * Math.abs(Math.sin(i * 1.7)));
