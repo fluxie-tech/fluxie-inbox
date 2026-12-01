@@ -72,13 +72,24 @@ test('remember guarda a posição e recall a devolve', () => {
     assert.equal(recall(s, 7).at, 12.4);
 });
 
-test('remember ignora posição inválida ou até 1 s', () => {
+test('remember ignora posição não finita', () => {
     const s = fakeStorage();
     remember(s, 7, NaN);
-    remember(s, 7, 0.5);
-    remember(s, 7, 1);
 
     assert.equal(s.map.size, 0);
+});
+
+test('remember com até 1 s apaga a posição guardada', () => {
+    const s = fakeStorage();
+    remember(s, 7, 30);
+    remember(s, 7, 0.5);
+
+    assert.equal(recall(s, 7).at, 0);
+
+    remember(s, 7, 30);
+    remember(s, 7, 1);
+
+    assert.equal(recall(s, 7).at, 0);
 });
 
 test('heard marca ouvido e zera a posição; remember depois mantém heard', () => {

@@ -38,11 +38,12 @@ function save(storage, id, value) {
 }
 
 export function remember(storage, id, at) {
-    if (!Number.isFinite(at) || at <= 1) {
+    if (!Number.isFinite(at)) {
         return;
     }
 
-    save(storage, id, { heard: recall(storage, id).heard, at });
+    // Até 1 s não é "parou no meio": apaga a posição guardada (mantém `heard`).
+    save(storage, id, { heard: recall(storage, id).heard, at: at <= 1 ? 0 : at });
 }
 
 export function heard(storage, id) {

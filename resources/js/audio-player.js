@@ -243,6 +243,17 @@ document.addEventListener('alpine:init', () => {
             if (this.duration > 0) {
                 this.$refs.audio.currentTime = Math.min(1, Math.max(0, fraction)) * this.duration;
             }
+
+            this.forgetNearStart();
+        },
+
+        // Seek para o início (até 1 s) com o áudio pausado apaga a posição guardada.
+        forgetNearStart() {
+            const audio = this.$refs.audio;
+
+            if (this.inbound && audio.paused && audio.currentTime <= 1) {
+                remember(storage(), this.id, audio.currentTime);
+            }
         },
 
         seekFromPointer(event) {
@@ -269,6 +280,7 @@ document.addEventListener('alpine:init', () => {
                 this.pendingResume = false;
                 this.resumeAt = 0;
                 this.$refs.audio.currentTime = Math.max(0, this.$refs.audio.currentTime + step);
+                this.forgetNearStart();
             }
         },
     }));
