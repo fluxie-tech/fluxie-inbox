@@ -92,7 +92,7 @@ select:focus[data-flux-control] {
         --color-warn-foreground: #18181b;
         --color-warn-soft: #3b2f0d; /* amber-400 a ~12% sobre o fundo escuro */
         --color-warn-line: #78561a;
-        --color-danger: #fecaca; /* red-200: 4,5:1 sobre o menu do canal (zinc-700) e o hover dele */
+        --color-danger: #f87171; /* red-400 */
         --color-danger-foreground: #18181b;
         --color-ok: #4ade80; /* green-400 */
         --color-bot: #a5b4fc; /* indigo-300 */
