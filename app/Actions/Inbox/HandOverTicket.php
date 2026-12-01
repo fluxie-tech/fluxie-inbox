@@ -63,11 +63,7 @@ class HandOverTicket
 
             if ($changed) {
                 $this->record($ticket, $actor, $locked, $newSectorId, $person, $note);
-
-                if ($wasPending) {
-                    BotSession::query()->where('ticket_id', $ticket->id)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
-                    TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_abandoned']);
-                }
+                $this->abandonBot($ticket, $wasPending);
             }
 
             $previousOwner = $locked?->assigned_user_id;
@@ -83,6 +79,16 @@ class HandOverTicket
 
             return $changed;
         });
+    }
+
+    private function abandonBot(Ticket $ticket, bool $wasPending): void
+    {
+        if (! $wasPending) {
+            return;
+        }
+
+        BotSession::query()->where('ticket_id', $ticket->id)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
+        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_abandoned']);
     }
 
     private function record(Ticket $ticket, User $actor, ?Ticket $locked, ?int $newSectorId, User $person, ?string $note): void
