@@ -203,19 +203,20 @@ class TicketDetailsBlocksTest extends TestCase
         $onTime = $box($sla(['waiting_since' => now()->subMinute(), 'sla_warn_at' => now()->addMinutes(30), 'sla_due_at' => now()->addHour()]));
         $this->assertNotNull($onTime);
         $this->assertStringContainsString('Responder até', $onTime);
-        $this->assertStringContainsString('bg-muted', $onTime);
+        $this->assertStringContainsString('text-ink-2', $onTime);
         $this->assertStringNotContainsString('text-warn', $onTime);
+        $this->assertDoesNotMatchRegularExpression('/\bbg-|rounded/', $onTime, 'o SLA do painel é só texto: a cor de estado fica com o cabeçalho e o card');
         $this->assertStringNotContainsString('role="status"', $onTime);
 
         $near = $box($sla(['waiting_since' => now()->subMinutes(40), 'sla_warn_at' => now()->subMinute(), 'sla_due_at' => now()->addHour()]));
         $this->assertNotNull($near);
         $this->assertStringContainsString('Responder até', $near);
-        $this->assertStringContainsString('bg-warn-soft', $near);
+        $this->assertStringContainsString('text-warn', $near);
 
         $breached = $box($sla(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()]));
         $this->assertNotNull($breached);
         $this->assertStringContainsString('SLA estourado', $breached);
-        $this->assertStringContainsString('bg-danger/10', $breached);
+        $this->assertStringContainsString('text-danger', $breached);
 
         $this->assertNull($box($sla(['waiting_since' => now()->subMinute(), 'sla_due_at' => null])));
     }

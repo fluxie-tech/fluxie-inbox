@@ -74,7 +74,7 @@
                         class="flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
                     >
                         <span class="shrink-0 self-center">
-                            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
+                            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
                         </span>
 
                         <span class="min-w-0 flex-1">

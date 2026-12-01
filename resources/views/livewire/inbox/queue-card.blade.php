@@ -21,13 +21,13 @@
         $timeTone = match ($sla) { 'estourou' => 'font-semibold text-danger', 'perto' => 'font-medium text-warn', default => $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' };
     @endphp
     <span class="relative shrink-0 self-center">
-        <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
-        <span data-testid="card-channel-icon" class="absolute {{ $compact ? '-end-[3px] -bottom-[3px] size-3 ring-1' : '-end-1 -bottom-1 size-4 ring-2' }} grid place-items-center rounded-full bg-surface text-ink-2 ring-surface">
-            <svg viewBox="0 0 24 24" class="{{ $compact ? 'size-2' : 'size-3' }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
+        <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
+        <span data-testid="card-channel-icon" class="absolute -end-1 -bottom-1 grid size-4 place-items-center rounded-full bg-surface text-ink-2 ring-2 ring-surface">
+            <svg viewBox="0 0 24 24" class="size-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
             <span class="sr-only">{{ $item->channel->kind->label() }}</span>
         </span>
         @if ($sla)
-            <span data-testid="card-sla" title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" class="absolute -end-0.5 -top-0.5 block {{ $compact ? 'size-2' : 'size-2.5' }} rounded-full ring-2 ring-surface {{ $sla === 'estourou' ? 'bg-danger' : 'bg-warn' }}"><span class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span></span>
+            <span data-testid="card-sla" title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" class="absolute -end-0.5 -top-0.5 block size-2.5 rounded-full ring-2 ring-surface {{ $sla === 'estourou' ? 'bg-danger' : 'bg-warn' }}"><span class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span></span>
         @endif
     </span>
 
@@ -82,16 +82,17 @@
                 @endif
             </span>
         @endif
-        <span class="mt-1 flex min-w-0 items-center gap-x-2">
-            <x-status-badge :status="$item->status" data-testid="card-status" />
-            @if ($showAssignee)
-                @php
-                    $fullName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $item->assignee->name));
-                @endphp
-                {{-- Só o selo e, à direita, o primeiro nome do atendente; a linha não quebra e o nome é o único que encolhe (reticências). --}}
+        {{-- O estado já está no rótulo fixo da seção: aqui fica só para o leitor de tela, que lê o card como um botão só. --}}
+        <span data-testid="card-status" class="sr-only">{{ $item->status->label() }}</span>
+        @if ($showAssignee)
+            @php
+                $fullName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $item->assignee->name));
+            @endphp
+            {{-- Só o primeiro nome do atendente; a linha não quebra e o nome encolhe com reticências. --}}
+            <span class="mt-1 flex min-w-0 items-center">
                 <span class="sr-only">Atendente: {{ $fullName }}</span>
-                <span data-testid="card-assignee-name" aria-hidden="true" title="{{ $fullName }}" class="ms-auto min-w-0 truncate text-xs text-ink-2">{{ preg_split('/[\s\x{00A0}]+/u', $fullName)[0] ?: $fullName }}</span>
-            @endif
-        </span>
+                <span data-testid="card-assignee-name" aria-hidden="true" title="{{ $fullName }}" class="min-w-0 truncate text-xs text-ink-2">{{ preg_split('/[\s\x{00A0}]+/u', $fullName)[0] ?: $fullName }}</span>
+            </span>
+        @endif
     </span>
 </button>

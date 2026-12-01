@@ -44,7 +44,7 @@
                 @php($breached = $slaState === 'estourou')
                 @php($when = app(\App\Services\Inbox\BusinessHours::class)->whenLabel($ticket->sla_due_at, now()))
                 {{-- Sem `role="status"`: o anúncio ao leitor de tela fica só no `header-sla` do cabeçalho. --}}
-                <div data-testid="details-sla" @class(['mt-2.5 rounded-lg p-2.5 text-xs font-semibold', 'bg-danger/10 text-danger' => $breached, 'bg-warn-soft text-warn' => $slaState === 'perto', 'bg-muted text-ink-2' => $slaState === null])>
+                <div data-testid="details-sla" @class(['mt-2.5 text-xs font-semibold', 'text-danger' => $breached, 'text-warn' => $slaState === 'perto', 'text-ink-2' => $slaState === null])>
                     {{ $breached ? 'SLA estourado: venceu '.$when : 'Responder até '.$when }}
                 </div>
             @endif

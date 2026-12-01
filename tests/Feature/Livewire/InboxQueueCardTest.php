@@ -102,7 +102,7 @@ class InboxQueueCardTest extends TestCase
     }
 
     /** O tempo na linha do nome; setor na linha das etiquetas, não lidas na da mensagem e só o atendente na linha do selo. */
-    public function test_tempo_na_linha_do_nome_setor_nas_etiquetas_nao_lidas_na_mensagem_e_atendente_na_linha_do_selo(): void
+    public function test_tempo_na_linha_do_nome_setor_nas_etiquetas_nao_lidas_na_mensagem_e_atendente_em_linha_propria(): void
     {
         $vendas = Sector::factory()->create(['name' => 'Vendas']);
         $suporte = Sector::factory()->create(['name' => 'Suporte']);
@@ -119,16 +119,16 @@ class InboxQueueCardTest extends TestCase
         $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
 
         $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/parent::*/span[normalize-space()="Rosana Prado"]')->length, 'o tempo divide a linha com o nome');
-        $row = $card.'//*[@data-testid="card-status"]/parent::*';
-        $this->assertSame(1, $xpath->query($row.'/*[@data-testid="card-assignee-name"]')->length, 'o atendente fica na linha do selo');
-        $this->assertSame(0, $xpath->query($row.'//*[@data-testid="card-sector" or @data-testid="card-unread"]')->length, 'setor e não lidas saíram da linha do selo');
+        $row = $card.'//*[@data-testid="card-assignee-name"]/parent::*';
+        $this->assertSame(1, $xpath->query($row)->length, 'o atendente tem linha própria');
+        $this->assertSame(0, $xpath->query($row.'//*[@data-testid="card-sector" or @data-testid="card-unread"]')->length, 'setor e não lidas ficam fora da linha do atendente');
         $tags = $card.'//*[@data-testid="card-time"]/parent::*/following-sibling::*[1]';
         $this->assertSame(1, $xpath->query($tags.'/*[@data-testid="card-sector"]')->length, 'setor na linha das etiquetas');
         $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-preview"]/*[@data-testid="card-unread"]')->length, 'não lidas na linha da mensagem');
     }
 
     /** Sem atendente, o grupo da direita não existe, mesmo com setor e não lidas (nada de espaço vazio na linha do selo). */
-    public function test_sem_atendente_a_linha_do_selo_nao_tem_o_grupo(): void
+    public function test_sem_atendente_o_card_nao_tem_a_linha_do_atendente(): void
     {
         $ticket = $this->ticket(['sector_id' => Sector::factory()->create()->id]);
         $this->ticket(['sector_id' => Sector::factory()->create()->id]);
@@ -137,8 +137,7 @@ class InboxQueueCardTest extends TestCase
         $xpath = $this->xpath($this->html());
 
         $this->assertSame(2, $xpath->query('//*[@data-testid="card-status"]')->length);
-        $this->assertSame(0, $xpath->query('//*[@data-testid="card-status"]/parent::*/*[@data-testid="card-assignee-name"]')->length);
-        $this->assertSame(0, $xpath->query('//*[@data-testid="card-status"]/parent::*/*[not(@data-testid="card-status")]')->length, 'sem atendente a linha tem só o selo');
+        $this->assertSame(0, $xpath->query('//*[@data-testid="card-assignee-name"]')->length, 'sem atendente não há a linha do atendente');
     }
 
     public function test_leitura_vai_de_hora_setor_mensagem_nao_lidas_a_atendente(): void
@@ -186,7 +185,7 @@ class InboxQueueCardTest extends TestCase
      * Em 1280 a coluna da fila tem 320px e a linha do selo não quebra: o nome do atendente é o único item que encolhe
      * (`min-w-0 truncate`, à direita) e não há foto nem protocolo para estourar a coluna.
      */
-    public function test_linha_do_selo_so_tem_o_selo_e_o_nome_do_atendente_que_encolhe(): void
+    public function test_linha_do_atendente_so_tem_o_nome_que_encolhe(): void
     {
         $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()->create(['name' => 'Marina Souza'])->id]);
 
@@ -195,9 +194,8 @@ class InboxQueueCardTest extends TestCase
 
         $this->assertContains('min-w-0', $classes);
         $this->assertContains('truncate', $classes);
-        $this->assertContains('ms-auto', $classes);
-        $this->assertSame(0, $xpath->query('//*[@data-testid="card-status"]/parent::*//*[@data-testid="card-protocol"]')->length, 'sem protocolo no card da fila');
-        $this->assertSame(2, $xpath->query('//*[@data-testid="card-status"]/parent::*/*[not(@data-testid="card-status")]')->length, 'além do selo, só o rótulo de leitor de tela e o nome (sem foto)');
+        $this->assertSame(0, $xpath->query('//*[@data-testid="card-protocol"]')->length, 'sem protocolo no card da fila');
+        $this->assertSame(2, $xpath->query('//*[@data-testid="card-assignee-name"]/parent::*/*')->length, 'só o rótulo de leitor de tela e o nome (sem foto)');
     }
 
     public function test_nome_com_espaco_no_comeco_ainda_mostra_o_primeiro_nome(): void
@@ -434,14 +432,16 @@ class InboxQueueCardTest extends TestCase
         $this->assertStringNotContainsString('data-testid="card-meta"', $html);
     }
 
-    public function test_cartao_mostra_status_e_nao_o_protocolo(): void
+    /** O rótulo fixo da seção já diz o estado; no card ele fica só para o leitor de tela, que lê o card como um botão só. */
+    public function test_cartao_diz_o_status_so_ao_leitor_de_tela_e_nao_mostra_o_protocolo(): void
     {
         $ticket = $this->ticket();
 
         $html = $this->html();
 
-        $this->assertStringContainsString('data-status-tone="'.TicketStatus::AGUARDANDO->tone().'"', $this->part($html, 'card-status', tag: true));
+        $this->assertContains('sr-only', $this->classes($this->node($html, '//*[@data-testid="card-status"]')));
         $this->assertSame('Aguardando', trim($this->node($html, '//*[@data-testid="card-status"]')->textContent));
+        $this->assertSame(0, $this->xpath($html)->query('//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]//*[@data-status-tone]')->length, 'sem selo visível no card');
         $this->assertStringNotContainsString('data-testid="card-protocol"', $html, 'o número do ticket já aparece em outros lugares da tela');
     }
 
@@ -555,28 +555,25 @@ class InboxQueueCardTest extends TestCase
         $this->assertSame(0, $xpath->query($card.'//*[@data-testid="card-preview"]')->length);
         $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/following-sibling::*[@data-testid="card-unread"]')->length, 'selo na linha do nome, depois da hora');
         $this->assertStringContainsString('99+', $this->part($html, 'card-unread'));
-        $this->assertContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
+        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')), 'a foto não encolhe no Compacto');
         $this->assertContains('py-2', $this->classes($this->node($html, $card)));
         $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="card-typing"]')->length, 'digitando no lugar da hora, na linha do nome');
         $this->assertStringContainsString('clientPresence.label('.$ticket->id.')', $this->node($html, $card.'//*[@data-testid="card-typing"]')->getAttribute('x-text'));
     }
 
-    public function test_compacto_encolhe_monograma_selo_do_canal_e_ponto_de_sla_junto_com_o_avatar(): void
+    /** Pedido do dono (01/12): no Compacto a foto do contato não encolhe; o Compacto só aperta o espaço e tira a prévia. */
+    public function test_compacto_mantem_foto_selo_do_canal_e_ponto_de_sla_do_confortavel(): void
     {
         $ticket = $this->ticket(['waiting_since' => now()->subHour(), 'sla_warn_at' => now()->subMinutes(30), 'sla_due_at' => now()->subMinute()]);
         $html = Livewire::actingAs($this->compactUser())->test(Inbox::class)->html();
         $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
 
-        $avatar = $this->classes($this->node($html, $card.'//*[@data-flux-avatar]'));
-        $this->assertContains('[:where(&)]:text-xs', $avatar, 'monograma de 12 px');
-        $this->assertNotContains('[:where(&)]:text-base', $avatar);
+        $this->assertContains('[:where(&)]:text-base', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
         $badge = $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]'));
-        $this->assertContains('size-3', $badge, 'selo de 12 px, abaixo do texto do monograma');
-        $this->assertContains('ring-1', $badge);
-        $this->assertContains('-end-[3px]', $badge);
-        $this->assertContains('-bottom-[3px]', $badge);
-        $this->assertNotContains('-bottom-1', $badge);
-        $this->assertContains('size-2', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
+        $this->assertContains('size-4', $badge);
+        $this->assertContains('ring-2', $badge);
+        $this->assertContains('-bottom-1', $badge);
+        $this->assertContains('size-2.5', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
     }
 
     public function test_confortavel_mantem_monograma_selo_e_ponto_de_sla_de_antes(): void
@@ -597,7 +594,7 @@ class InboxQueueCardTest extends TestCase
         $html = Livewire::actingAs($this->compactUser())->test(Inbox::class, ['tab' => 'encerrados'])->html();
         $card = '//button[@*[name()="wire:key"]="closed-'.$ticket->id.'"]';
 
-        $this->assertContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
+        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')), 'a foto não encolhe no Compacto');
         $this->assertContains('py-2', $this->classes($this->node($html, $card)));
     }
 
