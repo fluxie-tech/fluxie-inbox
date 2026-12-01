@@ -146,13 +146,13 @@
                 $name = $ticket->contact->label();
             @endphp
 
-            <header class="flex flex-wrap items-center xl:flex-nowrap gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2">
+            <header class="flex flex-wrap items-center 2xl:flex-nowrap gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2">
                 <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="$set('ticketId', null)" aria-label="Voltar para a lista" />
                 <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative />
 
-                <div class="min-w-0 flex-1 basis-56 xl:basis-0">
-                    <div data-testid="header-title" class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-ink xl:flex-nowrap">
-                        <span class="max-w-full min-w-0 truncate">{{ $name }}</span>
+                <div class="min-w-0 flex-1 basis-56 2xl:basis-0">
+                    <div data-testid="header-title" class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-ink 2xl:flex-nowrap">
+                        <span class="max-w-full min-w-0 truncate" title="{{ $name }}">{{ $name }}</span>
                         <x-status-badge :status="$ticket->status" class="shrink-0" />
                         @if ($ticket->auto_close_paused_at)
                             <x-keep-open-lock />
@@ -186,8 +186,8 @@
                     @endif
                 </div>
 
-                {{-- Abaixo de xl as ações descem para a linha de baixo, à direita; em xl+ ficam na linha do nome (que trunca), para não pularem ao abrir Detalhes. --}}
-                <div class="ms-auto flex flex-wrap items-center justify-end gap-2 xl:shrink-0">
+                {{-- Abaixo de 2xl as ações descem para a linha de baixo quando não cabem, e o nome fica com a linha inteira (os Detalhes abrem por cima). Em 2xl+ ficam na linha do nome, para não pularem quando os Detalhes abrem ao lado. --}}
+                <div class="ms-auto flex flex-wrap items-center justify-end gap-2 2xl:shrink-0">
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
 

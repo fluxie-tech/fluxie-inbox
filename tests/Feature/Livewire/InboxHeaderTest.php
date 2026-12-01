@@ -174,7 +174,8 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(0, $xpath->query('//header//button[@data-testid="header-transfer" or @aria-label="Mais ações"]')->length);
     }
 
-    public function test_cabecalho_nao_quebra_linha_em_lg_para_as_acoes_nao_descerem_ao_abrir_detalhes(): void
+    /** Em 2xl os Detalhes abrem ao lado e estreitam a conversa: a linha não quebra para as ações não pularem. Abaixo disso (Detalhes por cima) as ações descem e o nome fica com a linha inteira. */
+    public function test_cabecalho_so_trava_a_linha_em_2xl_e_abaixo_disso_o_nome_fica_com_a_linha(): void
     {
         $xpath = $this->xpath();
         $header = $xpath->query('//header[.//*[@data-testid="header-title"]]')->item(0);
@@ -183,13 +184,14 @@ class InboxHeaderTest extends TestCase
         $actions = $xpath->query('.//button[@aria-controls="ticket-details"]/..', $header)->item(0);
         $line = $xpath->query('//*[@data-testid="header-line"]')->item(0);
 
-        $this->assertStringContainsString('xl:flex-nowrap', $header->getAttribute('class'));
-        $this->assertStringContainsString('xl:basis-0', $text->getAttribute('class'));
-        $this->assertStringContainsString('xl:shrink-0', $actions->getAttribute('class'));
+        $this->assertStringContainsString('2xl:flex-nowrap', $header->getAttribute('class'));
+        $this->assertStringContainsString('2xl:basis-0', $text->getAttribute('class'));
+        $this->assertStringContainsString('2xl:shrink-0', $actions->getAttribute('class'));
         $title = $xpath->query('//*[@data-testid="header-title"]')->item(0);
-        $this->assertMatchesRegularExpression('/(^|\s)xl:flex-nowrap/', $title->getAttribute('class'));
+        $this->assertMatchesRegularExpression('/(^|\s)2xl:flex-nowrap/', $title->getAttribute('class'));
         $this->assertStringContainsString('shrink-0', $xpath->query('//*[@data-testid="header-title"]/*[2]')->item(0)->getAttribute('class'));
         $this->assertStringNotContainsString('break-words', $line->getAttribute('class'));
+        $this->assertDoesNotMatchRegularExpression('/(^|\s)xl:(flex-nowrap|basis-0|shrink-0)/', $header->getAttribute('class').' '.$text->getAttribute('class').' '.$actions->getAttribute('class'));
     }
 
     /** Detalhes lado a lado só a partir de 2xl; abaixo disso abre por cima da conversa (sheet), como abaixo de lg. */
