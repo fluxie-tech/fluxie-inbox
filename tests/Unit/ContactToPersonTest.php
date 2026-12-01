@@ -4,10 +4,14 @@ namespace Tests\Unit;
 
 use App\Models\Contact;
 use App\Services\Google\ContactToPerson;
+use App\Settings\GoogleSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ContactToPersonTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -127,5 +131,24 @@ class ContactToPersonTest extends TestCase
         $this->assertTrue($mapper->isEligible($this->contact(['wa_id' => null, 'lid' => '123@lid', 'email' => 'a@b.com'])));
         $this->assertFalse($mapper->isEligible($this->contact(['wa_id' => null, 'lid' => '123@lid'])), 'só LID e sem e-mail');
         $this->assertFalse($mapper->isEligible($this->contact(['edited_at' => null])), 'nunca editado');
+    }
+
+    public function test_automatico_so_e_elegivel_com_a_chave_ligada_e_enquanto_nao_espelhado(): void
+    {
+        $mapper = new ContactToPerson;
+        $auto = $this->contact(['edited_at' => null]);
+        $auto->forceFill(['google_auto_at' => now()]);
+
+        $this->assertTrue($mapper->isAuto($auto));
+        $this->assertFalse($mapper->isEligible($auto), 'chave desligada');
+
+        GoogleSettings::setAutoCreate(true);
+        $this->assertTrue($mapper->isEligible($auto));
+
+        $auto->google_resource_name = 'people/c1';
+        $this->assertFalse($mapper->isAuto($auto), 'já espelhado');
+        $this->assertFalse($mapper->isEligible($auto));
+
+        $this->assertFalse($mapper->isEligible($this->contact(['edited_at' => null, 'wa_id' => null, 'lid' => '1@lid'])->forceFill(['google_auto_at' => now()])), 'sem como ser achado');
     }
 }

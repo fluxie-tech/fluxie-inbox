@@ -6,7 +6,7 @@ use App\Models\Contact;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Espelha um contato editado no Google Contatos (só de ida). Devolve `created`, `updated`, `unchanged`, `skipped` ou `failed`
+ * Espelha um contato editado no Google Contatos (só de ida). Devolve `created`, `linked` (só ligado ao que já existia, no envio automático), `updated`, `unchanged`, `skipped` ou `failed`
  * e nunca lança erro do Google: a falha fica em `contacts.google_error`, para a ficha mostrar e a rotina reenviar.
  *
  * Contato que já existe no Google (mesmo telefone ou e-mail) é adotado, nunca duplicado, e nesse primeiro envio só vão os
@@ -22,7 +22,13 @@ class SyncContactToGoogle
             return 'skipped';
         }
 
+        $auto = $this->mapper->isAuto($contact) && $contact->edited_at === null;
         $person = $this->mapper->map($contact);
+
+        if ($auto) {
+            $person = array_intersect_key($person, ['names' => true, 'phoneNumbers' => true]);
+        }
+
         $hash = $this->mapper->hash($person);
 
         if ($contact->google_resource_name !== null && $contact->google_payload_hash === $hash) {
@@ -39,7 +45,7 @@ class SyncContactToGoogle
         }
 
         try {
-            [$result, $google] = $this->pushRenewingOnce($token, $contact, $person);
+            [$result, $google] = $this->pushRenewingOnce($token, $contact, $person, $auto);
         } catch (GooglePeopleException $e) {
             return $this->fail($contact, $e->reason, $e);
         }
@@ -47,7 +53,7 @@ class SyncContactToGoogle
         $this->settle($contact, [
             'google_resource_name' => $google->resourceName,
             'google_etag' => $google->etag,
-            'google_payload_hash' => $hash,
+            'google_payload_hash' => $result === 'linked' ? null : $hash,
         ]);
 
         return $result;
@@ -60,10 +66,10 @@ class SyncContactToGoogle
      * @param  array<string, mixed>  $person
      * @return array{string, GooglePerson}
      */
-    private function pushRenewingOnce(string $token, Contact $contact, array $person): array
+    private function pushRenewingOnce(string $token, Contact $contact, array $person, bool $auto): array
     {
         try {
-            return $this->push(new PeopleClient($token), $contact, $person);
+            return $this->push(new PeopleClient($token), $contact, $person, $auto);
         } catch (GooglePeopleException $e) {
             $renewed = $e->reason === 'unauthorized' ? $this->account->renew() : null;
 
@@ -71,7 +77,7 @@ class SyncContactToGoogle
                 throw $e;
             }
 
-            return $this->push(new PeopleClient($renewed), $contact, $person);
+            return $this->push(new PeopleClient($renewed), $contact, $person, $auto);
         }
     }
 
@@ -79,7 +85,7 @@ class SyncContactToGoogle
      * @param  array<string, mixed>  $person
      * @return array{string, GooglePerson}
      */
-    private function push(PeopleClient $client, Contact $contact, array $person): array
+    private function push(PeopleClient $client, Contact $contact, array $person, bool $auto): array
     {
         $known = $contact->google_resource_name === null ? null : $client->getContact($contact->google_resource_name);
 
@@ -88,6 +94,10 @@ class SyncContactToGoogle
         }
 
         $existing = $this->findExisting($client, $contact);
+
+        if ($existing !== null && $auto) {
+            return ['linked', $existing];
+        }
 
         if ($existing !== null) {
             return ['updated', $this->update($client, $existing, $person, array_keys($person))];

@@ -239,6 +239,21 @@ class GoogleSyncTriggersTest extends TestCase
         Queue::assertPushed(SyncContactToGoogleJob::class, 3);
     }
 
+    public function test_varredura_inclui_automatico_so_com_a_chave_ligada_e_ate_ser_espelhado(): void
+    {
+        Queue::fake();
+        $this->connect();
+        $auto = fn (array $attributes = []): Contact => tap(Contact::factory()->create($attributes + ['wa_id' => '5516997524950@c.us']), fn (Contact $c) => $c->forceFill(['google_auto_at' => now()])->save());
+        $new = $auto();
+        $auto(['wa_id' => '5516997524951@c.us', 'google_resource_name' => 'people/c1', 'google_synced_at' => now(), 'updated_at' => now()->addMinute()]);
+
+        $this->assertSame(0, app(SyncPendingContacts::class)(), 'chave desligada');
+
+        GoogleSettings::setAutoCreate(true);
+        $this->assertSame(1, app(SyncPendingContacts::class)());
+        $this->assertQueuedFor($new);
+    }
+
     public function test_varredura_nao_faz_nada_sem_conexao_ativa(): void
     {
         Queue::fake();

@@ -6,6 +6,7 @@ use App\Enums\GoogleConnectionStatus;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Services\Google\SyncContactToGoogle;
+use App\Settings\GoogleSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -128,6 +129,78 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertNotNull($fresh?->google_attempted_at);
         $this->assertNull($fresh?->google_error);
         $this->assertSame(64, strlen((string) $fresh?->google_payload_hash));
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function auto(array $attributes = []): Contact
+    {
+        $contact = Contact::factory()->create(array_replace(['wa_id' => '5516997524950@c.us', 'name' => 'Maria Silva', 'email' => 'maria@silva.com.br', 'company' => 'Acme'], $attributes));
+        $contact->forceFill(['google_auto_at' => now()])->save();
+
+        return $contact;
+    }
+
+    public function test_automatico_novo_cria_so_com_nome_e_telefone(): void
+    {
+        $this->connect();
+        $this->fakeGoogle();
+        GoogleSettings::setAutoCreate(true);
+        $contact = $this->auto();
+
+        $this->assertSame('created', $this->sync($contact));
+
+        $create = $this->sent(':createContact', 'POST');
+        $this->assertCount(1, $create);
+        $this->assertSame(['names', 'phoneNumbers'], array_keys($create[0]->data()));
+        $fresh = $contact->fresh();
+        $this->assertSame('people/c9', $fresh?->google_resource_name);
+        $this->assertSame(64, strlen((string) $fresh?->google_payload_hash));
+    }
+
+    public function test_automatico_com_telefone_ja_no_google_so_liga_sem_atualizar(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['search' => [self::PHONE => [$this->person('people/c1', 'E1')]]]);
+        GoogleSettings::setAutoCreate(true);
+        $contact = $this->auto();
+
+        $this->assertSame('linked', $this->sync($contact));
+
+        $this->assertCount(0, $this->sent(':updateContact'));
+        $this->assertCount(0, $this->sent(':createContact'));
+        $fresh = $contact->fresh();
+        $this->assertSame('people/c1', $fresh?->google_resource_name);
+        $this->assertSame('E1', $fresh?->google_etag);
+        $this->assertNotNull($fresh?->google_synced_at);
+        $this->assertNull($fresh?->google_payload_hash);
+    }
+
+    public function test_chave_desligada_pula_o_automatico_e_nao_chama_o_google(): void
+    {
+        $this->connect();
+        Http::fake();
+
+        $this->assertSame('skipped', $this->sync($this->auto()));
+
+        Http::assertNothingSent();
+    }
+
+    public function test_depois_de_ligado_a_edicao_manual_do_automatico_ligado_e_enviada(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['search' => [self::PHONE => [$this->person('people/c1', 'E1')]]]);
+        GoogleSettings::setAutoCreate(true);
+        $contact = $this->auto();
+        $this->assertSame('linked', $this->sync($contact));
+        $contact = $contact->fresh();
+        $this->assertInstanceOf(Contact::class, $contact);
+        $contact->forceFill(['edited_at' => now(), 'company' => 'Nova'])->save();
+
+        $this->assertSame('updated', $this->sync($contact->fresh() ?? $contact));
+
+        $patch = $this->sent(':updateContact', 'PATCH');
+        $this->assertCount(1, $patch);
+        $this->assertSame('Nova', $patch[0]->data()['organizations'][0]['name']);
     }
 
     public function test_prefixo_nao_e_igualdade(): void

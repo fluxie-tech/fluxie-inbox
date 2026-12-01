@@ -4,6 +4,7 @@ namespace App\Services\Google;
 
 use App\Models\Contact;
 use App\Rules\NoControlChars;
+use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
 
 /**
@@ -52,10 +53,18 @@ class ContactToPerson
         return hash('sha256', (string) json_encode($this->sorted($person), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
-    /** Editado e com como ser achado no Google: telefone do WhatsApp (`@c.us`) ou e-mail. */
+    /** Com como ser achado no Google (telefone do WhatsApp `@c.us` ou e-mail) e editado, ou automático com a chave ligada. */
     public function isEligible(Contact $contact): bool
     {
-        return $contact->edited_at !== null && ($this->whatsappDigits($contact) !== null || $this->text($contact->email) !== null);
+        $findable = $this->whatsappDigits($contact) !== null || $this->text($contact->email) !== null;
+
+        return $findable && ($contact->edited_at !== null || ($this->isAuto($contact) && GoogleSettings::autoCreate()));
+    }
+
+    /** Marcado para o cadastro automático e ainda não espelhado no Google. */
+    public function isAuto(Contact $contact): bool
+    {
+        return $contact->google_auto_at !== null && $contact->google_resource_name === null;
     }
 
     /**
