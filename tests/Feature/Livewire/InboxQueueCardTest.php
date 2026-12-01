@@ -639,4 +639,18 @@ class InboxQueueCardTest extends TestCase
         $comfortable = $this->xpath($this->html());
         $this->assertSame(1, $comfortable->query($time)->length, 'mesma chave da hora no confortável');
     }
+
+    public function test_cadeado_aparece_ao_lado_da_hora_nos_dois_modos_so_com_o_ticket_marcado(): void
+    {
+        $marked = $this->ticket(['auto_close_paused_at' => now()]);
+        $this->ticket(['contact_id' => Contact::factory()->create()->id]);
+        $lock = '//*[@data-testid="keep-open-lock"][@title="Não fecha sozinho"][@aria-label="Não fecha sozinho"]';
+
+        foreach ([$this->html(), Livewire::actingAs($this->compactUser())->test(Inbox::class)->html()] as $html) {
+            $xpath = $this->xpath($html);
+            $this->assertSame(1, $xpath->query($lock)->length, 'um cadeado só, no ticket marcado');
+            $this->assertSame(1, $xpath->query($lock.'/following-sibling::*[@data-testid="card-time"][@*[name()="wire:key"]="card-time-'.$marked->id.'"]')->length, 'logo antes da hora');
+            $this->assertSame(0, $xpath->query($lock.'/text()[normalize-space()]')->length);
+        }
+    }
 }

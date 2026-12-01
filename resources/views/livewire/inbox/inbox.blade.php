@@ -142,11 +142,17 @@
                                     @if ($compact)
                                         {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). --}}
                                         <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>
+                                        @if ($item->auto_close_paused_at)
+                                            <span data-testid="keep-open-lock" title="Não fecha sozinho" aria-label="Não fecha sozinho" role="img" class="inline-flex shrink-0 items-center text-ink-3"><flux:icon.lock-closed variant="micro" /></span>
+                                        @endif
                                         <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                                         @if ($unread > 0)
                                             <x-unread-badge :count="$unread" />
                                         @endif
                                     @else
+                                        @if ($item->auto_close_paused_at)
+                                            <span data-testid="keep-open-lock" title="Não fecha sozinho" aria-label="Não fecha sozinho" role="img" class="inline-flex shrink-0 items-center text-ink-3"><flux:icon.lock-closed variant="micro" /></span>
+                                        @endif
                                         <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                                     @endif
                                 </span>
@@ -225,6 +231,9 @@
                     <div data-testid="header-title" class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-ink xl:flex-nowrap">
                         <span class="max-w-full min-w-0 truncate">{{ $name }}</span>
                         <x-status-badge :status="$ticket->status" class="shrink-0" />
+                        @if ($ticket->auto_close_paused_at)
+                            <span data-testid="keep-open-lock" title="Não fecha sozinho" aria-label="Não fecha sozinho" role="img" class="inline-flex shrink-0 items-center text-ink-3"><flux:icon.lock-closed variant="micro" /></span>
+                        @endif
                     </div>
                     {{-- SLA no começo da linha de baixo (Pencil). Coluna estreita: o protocolo desce de linha (min-w-24) em vez de sumir; o SLA quebra o texto em vez de estourar a largura. --}}
                     <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -273,8 +282,11 @@
                     @endif
 
                     {{-- Ações menos frequentes num menu: Reatribuir sempre; Transferir só com a coluna estreita. Sem Reatribuir, o "…" some na coluna larga. Cada item respeita a mesma permissão de antes. --}}
-                    @if ($canTransfer || $canReassign)
-                        <flux:dropdown position="bottom" align="end" @class(['@3xl:hidden' => ! $canReassign])>
+                    @php
+                        $canPauseAutoClose = $canClose && \App\Settings\AutoCloseSettings::enabled();
+                    @endphp
+                    @if ($canTransfer || $canReassign || $canPauseAutoClose)
+                        <flux:dropdown position="bottom" align="end" @class(['@3xl:hidden' => ! $canReassign && ! $canPauseAutoClose])>
                             <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" tooltip="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
@@ -284,6 +296,10 @@
 
                                 @if ($canReassign)
                                     <flux:menu.item icon="user-plus" wire:click="openPanel('reassign')">Reatribuir</flux:menu.item>
+                                @endif
+
+                                @if ($canPauseAutoClose)
+                                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause">Não fecha sozinho</flux:menu.item>
                                 @endif
                             </flux:menu>
                         </flux:dropdown>

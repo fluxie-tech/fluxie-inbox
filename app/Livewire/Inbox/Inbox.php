@@ -153,6 +153,15 @@ class Inbox extends Component
         $this->resetErrorBag();
     }
 
+    /** Liga ou desliga o "Não fecha sozinho" do ticket aberto; só quem pode encerrar. */
+    public function toggleAutoClosePause(): void
+    {
+        $ticket = $this->selected();
+        $this->authorize('close', $ticket);
+
+        $this->ticketPanel()->toggleAutoClosePause($ticket, $this->user());
+    }
+
     public function transfer(): void
     {
         $ticket = $this->selected();

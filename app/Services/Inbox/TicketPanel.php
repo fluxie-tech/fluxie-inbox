@@ -3,6 +3,7 @@
 namespace App\Services\Inbox;
 
 use App\Actions\Inbox\CloseTicket;
+use App\Actions\Inbox\PauseAutoClose;
 use App\Actions\Inbox\ReassignTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\ClosedReason;
@@ -19,6 +20,8 @@ use Illuminate\Validation\Rule;
 /**
  * Os painéis transferir, reatribuir e encerrar da conversa: regras de validação, mensagens, listas de opções e a ação de cada um.
  * Quem autoriza, valida e fecha o painel é a tela; aqui ficam as regras e o que acontece depois de validar.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects") fachada das ações da conversa: uma dependência por ação.
  */
 final class TicketPanel
 {
@@ -83,6 +86,12 @@ final class TicketPanel
     public function close(Ticket $ticket, User $by, int $closeReasonId, string $summary): bool
     {
         return (new CloseTicket)($ticket, $by, ClosedReason::MANUAL, CloseReason::findOrFail($closeReasonId), $summary === '' ? null : $summary);
+    }
+
+    /** Liga o "Não fecha sozinho" se está desligado e desliga se está ligado. */
+    public function toggleAutoClosePause(Ticket $ticket, User $by): bool
+    {
+        return (new PauseAutoClose)($ticket, $by, $ticket->auto_close_paused_at === null);
     }
 
     /** @return Collection<int, CloseReason> */
