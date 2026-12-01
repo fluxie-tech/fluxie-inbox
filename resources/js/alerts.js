@@ -175,7 +175,15 @@ function start(id) {
         const silent = audioStripHidden(settings, audio, remembered(), STATES.some((state) => state.active()));
 
         // Aviso de som desligado mora no sino: a linha do popover, o ícone no botão e o texto para leitor de tela.
-        document.querySelectorAll('[data-audio-row], [data-audio-icon], [data-audio-label]').forEach((node) => (node.hidden = silent));
+        document.querySelectorAll('[data-audio-row], [data-audio-icon]').forEach((node) => (node.hidden = silent));
+
+        const status = document.getElementById('alerts-audio-status');
+        const message = silent ? '' : 'Som desligado neste navegador';
+
+        // Só quando muda: reescrever o mesmo texto não reanuncia a cada sync.
+        if (status && status.textContent !== message) {
+            status.textContent = message;
+        }
     }
 
     function sync() {

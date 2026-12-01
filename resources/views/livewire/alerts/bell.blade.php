@@ -4,18 +4,19 @@
 
 <div class="relative" x-data="alertBell" @keydown.escape.window="open = false" @click.outside="open = false">
     {{-- O menu lateral rola (overflow) e cortaria o painel: ele é `fixed`, posicionado pelo botão. --}}
-    <button type="button" @click="toggle($event)" :aria-expanded="open" aria-haspopup="true" aria-label="Alertas{{ $unread > 0 ? ', '.$unread.' não lidos' : '' }}"
+    <button type="button" @click="toggle($event)" :aria-expanded="open" aria-haspopup="true" aria-describedby="alerts-audio-status" aria-label="Alertas{{ $unread > 0 ? ', '.$unread.' não lidos' : '' }}"
         class="relative flex size-8 items-center justify-center rounded-lg bg-white/10 text-sb-ink-1 hover:bg-white/20">
         <flux:icon.bell variant="micro" class="size-4" />
         {{-- `wire:ignore`: o alerts.js manda no `hidden` (som do navegador); o morph do Livewire não pode devolver o do servidor. --}}
-        <span data-audio-icon hidden wire:ignore aria-hidden="true" class="absolute -start-1 -bottom-1 flex size-3 items-center justify-center rounded-full bg-warn-soft text-warn">
+        <span data-audio-icon hidden wire:ignore aria-hidden="true" class="absolute -start-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-warn-soft text-warn">
             <flux:icon.speaker-x-mark variant="micro" class="size-3" />
         </span>
-        <span class="sr-only" data-audio-label hidden wire:ignore>, som desligado</span>
         @if ($unread > 0)
             <span class="absolute -end-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs leading-4 font-bold text-danger-foreground" aria-hidden="true">{{ $unread > 9 ? '9+' : $unread }}</span>
         @endif
     </button>
+    {{-- Anuncia "Som desligado" ao aparecer o ícone (o `aria-label` do botão venceria um texto dentro dele); o alerts.js escreve o texto. --}}
+    <span id="alerts-audio-status" role="status" aria-live="polite" class="sr-only" wire:ignore></span>
 
     <div x-show="open" x-cloak x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" :style="menuStyle" class="origin-top-left fixed z-50 w-96 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-xl" role="dialog" aria-label="Alertas">
         <div class="flex items-center justify-between border-b border-line px-3.5 py-3">

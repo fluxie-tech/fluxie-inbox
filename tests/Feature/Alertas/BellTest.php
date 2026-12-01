@@ -33,8 +33,10 @@ class BellTest extends TestCase
 
         $row = $xpath->query('//*[@data-audio-row]')->item(0);
         $icon = $xpath->query('//button//*[@data-audio-icon]')->item(0);
+        $status = $xpath->query('//*[@id="alerts-audio-status"]')->item(0);
         $this->assertNotNull($row);
         $this->assertNotNull($icon);
+        $this->assertNotNull($status);
 
         foreach ([$row, $icon] as $node) {
             $this->assertTrue($node->hasAttribute('hidden'));
@@ -44,7 +46,14 @@ class BellTest extends TestCase
         $this->assertStringContainsString('Som desligado neste navegador', $row->textContent);
         $this->assertNotNull($xpath->query('.//button[@id="alerts-audio-enable"]', $row)->item(0));
         $this->assertSame('true', $icon->getAttribute('aria-hidden'));
-        $this->assertStringContainsString('som desligado', $xpath->query('.//*[@data-audio-icon]/following-sibling::*[contains(@class,"sr-only")] | .//*[@data-audio-icon]//*[contains(@class,"sr-only")]', $icon->parentNode)->item(0)?->textContent ?? '');
+
+        // O nome do botão não depende do morph: o aviso é anunciado por uma região fora dele, descrita por aria-describedby.
+        $this->assertSame('alerts-audio-status', $xpath->query('//button[@aria-haspopup]')->item(0)->getAttribute('aria-describedby'));
+        $this->assertSame('status', $status->getAttribute('role'));
+        $this->assertSame('polite', $status->getAttribute('aria-live'));
+        $this->assertTrue($status->hasAttribute('wire:ignore'));
+        $this->assertSame('', trim($status->textContent));
+        $this->assertSame(0, $xpath->query('ancestor::button', $status)->length);
     }
 
     public function test_versao_nova_mostra_o_numero_e_nao_o_alerta_generico(): void
