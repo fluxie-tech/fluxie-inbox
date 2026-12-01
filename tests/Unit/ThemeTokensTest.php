@@ -433,6 +433,7 @@ class ThemeTokensTest extends TestCase
             }
 
             foreach (file((string) $file) ?: [] as $n => $line) {
+                $line = str_replace('dark:text-red-200!', '', $line); // exceção: vermelho do menu do canal no escuro (ver teste do menu)
                 if (preg_match('/(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration)-(?:red|green|emerald|amber|yellow|orange|stone|sky|blue|cyan|teal|indigo|violet|purple|fuchsia|pink|rose|lime)-\d{2,3}/', $line, $m) === 1) {
                     $offenders[] = basename((string) $file).':'.($n + 1).' '.$m[0];
                 }
@@ -470,6 +471,23 @@ class ThemeTokensTest extends TestCase
         $this->assertNotSame($red['500'], $red['600'], 'o hover precisa mudar de tom');
         $this->assertGreaterThanOrEqual(4.5, $this->ratio('#ffffff', $red['500']), 'claro: branco sobre red-500');
         $this->assertGreaterThanOrEqual(4.5, $this->ratio('#ffffff', $red['600']), 'escuro: branco sobre red-600');
+    }
+
+    /** O menu do canal (Flux) pinta o fundo de zinc-700 no escuro e o item ativo de red-400/20; os itens destrutivos usam `text-danger!` no claro e `dark:text-red-200!` no escuro, e os dois passam 4,5:1. */
+    public function test_vermelho_do_menu_do_canal_passa_sobre_o_fundo_do_menu_e_o_hover_nos_dois_temas(): void
+    {
+        $view = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/livewire/settings/channel-card.blade.php');
+        $this->assertSame(3, substr_count($view, 'data-testid="acao-destrutiva"'));
+        $this->assertSame(3, preg_match_all('/class="[^"]*\btext-danger![^"]*\bdark:text-red-200![^"]*"\s+data-testid="acao-destrutiva"/', $view));
+
+        $t = $this->themes();
+        $casos = [['light', $t['light']['danger'], ['#ffffff', '#fef2f2']], ['dark', '#fecaca', ['#3f3f46', $this->mix('#f87171', '#3f3f46', 0.2)]]];
+
+        foreach ($casos as [$theme, $cor, $grounds]) {
+            foreach ($grounds as $ground) {
+                $this->assertGreaterThanOrEqual(4.5, $this->ratio($cor, $ground), "{$theme}: vermelho do menu sobre {$ground}");
+            }
+        }
     }
 
     public function test_foco_do_teclado_tem_anel_proprio_visivel_nos_dois_temas(): void
