@@ -53,13 +53,46 @@ test('caiu e voltou: mostra o aviso e recarrega exatamente uma vez', async () =>
     assert.equal(log.show, 2, 'reexibe a cada ciclo (wire:navigate pode escondê-lo)');
 });
 
-test('ciclos sobrepostos: um só recarregamento', async () => {
-    const { guard, log } = harness([false, false, true]);
+// checkUp controlável: cada chamada cria uma promessa que o teste resolve quando quiser.
+function deferredHarness() {
+    const calls = [];
+    const log = { reload: 0, ticks: [] };
+    const guard = createRestartGuard({
+        checkUp: () => new Promise((resolve) => calls.push(resolve)),
+        reload: () => log.reload++,
+        show: () => {},
+        schedule: (fn) => log.ticks.push(fn),
+    });
+    return { guard, log, calls };
+}
+
+test('dois ciclos com a consulta anterior ainda pendente: só uma consulta ao /up', async () => {
+    const { guard, log, calls } = deferredHarness();
     guard.failed();
+    calls[0](false); // queda confirmada, o primeiro ciclo consulta de novo
+    await flush();
+    calls[1](false); // ciclo termina sem subir e agenda o próximo
     await flush();
     const tick = log.ticks.shift();
     tick();
     tick();
+    await flush();
+    assert.equal(calls.length, 3);
+});
+
+test('ciclo antigo que acha o /up no ar depois do reload: não recarrega de novo', async () => {
+    const { guard, log, calls } = deferredHarness();
+    guard.failed();
+    calls[0](false);
+    await flush();
+    calls[1](false);
+    await flush();
+    const tick = log.ticks.shift();
+    tick();
+    calls[2](true);
+    await flush();
+    tick();
+    calls[3]?.(true);
     await flush();
     assert.equal(log.reload, 1);
 });
