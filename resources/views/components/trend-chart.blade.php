@@ -36,10 +36,10 @@
             @endforeach
         </div>
         <span></span>
-        <div class="relative mt-1 h-4 text-xs text-ink-3 tabular-nums">
+        <div class="relative mt-3 h-4 text-xs text-ink-3 tabular-nums">
             @foreach ($points as $i => $point)
                 @if ($i === $count - 1 || ($i % $labelEvery === 0 && $count - 1 - $i >= $labelEvery))
-                    <span class="absolute -translate-x-1/2" style="left: {{ $x($i) }}%">{{ $point['label'] }}</span>
+                    <span @class(['absolute', '-translate-x-full' => $i === $count - 1 && $i > 0, '-translate-x-1/2' => $i > 0 && $i < $count - 1]) style="left: {{ $x($i) }}%">{{ $point['label'] }}</span>
                 @endif
             @endforeach
         </div>

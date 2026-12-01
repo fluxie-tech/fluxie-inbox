@@ -94,7 +94,18 @@ class TrendChartTest extends TestCase
         $html = $this->html('30');
 
         $this->assertSame(31, preg_match_all('#<tr data-day="#', $html));
-        $this->assertMatchesRegularExpression('#class="absolute -translate-x-1/2"[^>]*>30/10</span>#', $html);
+        $this->assertMatchesRegularExpression('#class="absolute -translate-x-full"[^>]*left: 100%[^>]*>30/10</span>#', $html);
+    }
+
+    public function test_rotulos_das_pontas_ancoram_dentro_do_painel_e_o_eixo_x_tem_respiro_do_eixo_y(): void
+    {
+        $this->answered('2026-10-29 13:00:00', 5);
+
+        $html = $this->html('30');
+
+        $this->assertMatchesRegularExpression('#class="absolute"[^>]*left: 0%[^>]*>30/09</span>#', $html);
+        $this->assertMatchesRegularExpression('#class="absolute -translate-x-1/2"[^>]*>\d\d/\d\d</span>#', $html);
+        $this->assertStringContainsString('class="relative mt-3 h-4 text-xs', $html);
     }
 
     public function test_a_faixa_da_meta_parte_da_meta_e_o_ponto_abaixo_e_vermelho(): void
