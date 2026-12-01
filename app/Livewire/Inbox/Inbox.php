@@ -269,11 +269,16 @@ class Inbox extends Component
         return $this->lookup()->selected($this->user(), $this->ticketId);
     }
 
-    public function render(): View
+    private function skipTransitionUnlessMessageArrived(): void
     {
         if (! $this->animate) {
             $this->skipTransition();
         }
+    }
+
+    public function render(): View
+    {
+        $this->skipTransitionUnlessMessageArrived();
 
         $user = $this->user();
         $ticket = $this->lookup()->detailed($user, $this->ticketId);
