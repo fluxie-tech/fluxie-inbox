@@ -391,6 +391,12 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   em `danger` com "acima do SLA" em texto (12 px) sob o valor; sem mediana: "—" e nenhum ponto. Desenho `aria-hidden`, tabela `sr-only` com "acima do SLA" ou "dentro do SLA". O "Volume por setor" (`x-bar-chart`) fica contido em `max-w-[560px]`.
 - **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação
   opcional.
+- **Aviso de reinício** (`x-restart-overlay`, em todas as telas logadas): camada superior (popover manual, acima de diálogos) com
+  véu `bg-black/40` e desfoque e, no centro, um cartão (cantos de 12 px, borda `line`, fundo `surface`, sombra `xl`, 14 px em
+  `ink-2`) com um giro de 16 px (parado com movimento reduzido) e "Reiniciando o sistema. A página volta sozinha."; com o próprio
+  navegador sem rede, "Sem conexão. A página volta sozinha.". Só aparece com a queda confirmada (o `/up` não responde): o resto da
+  página fica inerte, uma região `sr-only` com `role="status"` anuncia o texto e, quando o `/up` volta, a página recarrega uma vez.
+  Falha passageira (o `/up` responde) não mostra o aviso: um toast `warning` diz "A ação não terminou. Tente de novo.".
 
 ### Inputs / Fields
 - **Style:** campos do Flux no tamanho padrão (40 px, cantos de 8 px, 14 px de texto), borda zinco com fundo `surface`. O tamanho
@@ -441,8 +447,9 @@ baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600, chips 
 última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o número em Inter com `tabular-nums`. A linha
 do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`, cortado com reticências (`title` com o
 nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Ticket marcado como "Não fecha sozinho" ganha
-um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois modos. Abas da fila (Todos, Aguardando, Meus,
-Mais) em controle segmentado do Flux, com o contador em Inter com `tabular-nums`. As três abas não encolhem abaixo do rótulo.
+um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois modos, centralizado na vertical da linha
+(`self-center`). Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador em Inter com
+`tabular-nums`. As três abas não encolhem abaixo do rótulo.
 O "Mais" com visão escolhida (Pendentes ou Encerrados) perde o chevron em qualquer largura: a variante preenchida já marca o
 escolhido e o botão segue abrindo o menu.
 

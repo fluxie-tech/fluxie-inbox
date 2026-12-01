@@ -12,12 +12,17 @@ export function isComingUp(status, contentType) {
     return [0, 502, 503, 504].includes(status);
 }
 
+/** O texto do aviso: com o próprio navegador sem rede a causa não é o reinício do sistema. */
+export function restartMessage(online) {
+    return online ? 'Reiniciando o sistema. A página volta sozinha.' : 'Sem conexão. A página volta sozinha.';
+}
+
 /**
  * Controla o ciclo do reinício. `failed()` só confirma a queda (o `/up` não responde) antes de mostrar o aviso: um tropeço de rede
  * não recarrega nem perde o rascunho. Com a queda confirmada, a cada ciclo reexibe o aviso (um `wire:navigate` pode escondê-lo) e,
- * quando o `/up` responde, recarrega uma única vez.
+ * quando o `/up` responde, recarrega uma única vez. Com o `/up` respondendo (falha passageira) a ação se perdeu: `notify` avisa.
  */
-export function createRestartGuard({ checkUp, reload, show, schedule }) {
+export function createRestartGuard({ checkUp, reload, show, schedule, notify }) {
     let state = 'idle';
     let inFlight = false;
     let reloading = false;
@@ -28,9 +33,22 @@ export function createRestartGuard({ checkUp, reload, show, schedule }) {
         }
 
         inFlight = true;
-        show();
-        const up = await checkUp();
-        inFlight = false;
+
+        try {
+            show();
+        } catch {
+            // Falha ao exibir o aviso não pode parar o ciclo: a próxima volta tenta de novo e o recarregamento não depende dele.
+        }
+
+        let up = false;
+
+        try {
+            up = await checkUp();
+        } catch {
+            // Sem resposta: segue como se o sistema ainda estivesse fora.
+        } finally {
+            inFlight = false;
+        }
 
         if (up && !reloading) {
             reloading = true;
@@ -52,6 +70,7 @@ export function createRestartGuard({ checkUp, reload, show, schedule }) {
 
             if (await checkUp()) {
                 state = 'idle';
+                notify();
 
                 return;
             }
@@ -78,15 +97,35 @@ if (typeof document !== 'undefined') {
 
     const show = () => {
         const overlay = document.querySelector('[data-restart-overlay]');
+        const status = document.querySelector('[data-restart-status]');
 
-        overlay?.removeAttribute('hidden');
+        if (!overlay) {
+            return;
+        }
 
-        if (overlay && !overlay.matches(':popover-open')) {
+        const text = restartMessage(navigator.onLine);
+
+        overlay.querySelector('[data-restart-text]').textContent = text;
+        overlay.removeAttribute('hidden');
+
+        if (!overlay.matches(':popover-open')) {
             overlay.showPopover();
+        }
+
+        // O restante da página fica inerte (o foco não chega atrás do aviso); a página recarrega, então nunca se desfaz. A região
+        // de leitura (sempre presente, fora do aviso) recebe o texto depois de o aviso aparecer, só quando muda.
+        for (const element of document.body.children) {
+            element.inert = element !== overlay && element !== status;
+        }
+
+        if (status && status.textContent !== text) {
+            status.textContent = text;
         }
     };
 
-    const guard = createRestartGuard({ checkUp, reload: () => window.location.reload(), show, schedule: setTimeout });
+    const notify = () => window.Flux?.toast({ variant: 'warning', text: 'A ação não terminou. Tente de novo.' });
+
+    const guard = createRestartGuard({ checkUp, reload: () => window.location.reload(), show, notify, schedule: setTimeout });
 
     document.addEventListener('livewire:init', () => {
         window.Livewire.interceptRequest(({ onError, onFailure }) => {

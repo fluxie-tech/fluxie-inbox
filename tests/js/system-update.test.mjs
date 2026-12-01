@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isComingUp, createRestartGuard } from '../../resources/js/system-update.js';
+import { isComingUp, restartMessage, createRestartGuard } from '../../resources/js/system-update.js';
 
 test('sem rede e respostas do proxy enquanto o app reinicia contam como "ainda subindo"', () => {
     assert.equal(isComingUp(0, null), true);
@@ -23,11 +23,12 @@ test('erros do próprio app seguem o caminho normal do Livewire', () => {
 });
 
 function harness(answers) {
-    const log = { show: 0, reload: 0, ticks: [] };
+    const log = { show: 0, reload: 0, notify: 0, ticks: [] };
     const guard = createRestartGuard({
         checkUp: () => Promise.resolve(answers.length > 1 ? answers.shift() : answers[0]),
         reload: () => log.reload++,
         show: () => log.show++,
+        notify: () => log.notify++,
         schedule: (fn) => log.ticks.push(fn),
     });
     return { guard, log };
@@ -39,6 +40,47 @@ test('falha passageira (o /up responde de primeira): sem aviso e sem recarregar'
     guard.failed();
     await flush();
     assert.deepEqual([log.show, log.reload, log.ticks.length], [0, 0, 0]);
+});
+
+test('falha passageira avisa que a ação não terminou, uma vez; queda confirmada não usa esse aviso', async () => {
+    const blip = harness([true]);
+    blip.guard.failed();
+    await flush();
+    assert.equal(blip.log.notify, 1);
+
+    const down = harness([false, false, true]);
+    down.guard.failed();
+    await flush();
+    down.log.ticks.shift()();
+    await flush();
+    assert.equal(down.log.notify, 0);
+});
+
+test('o texto do aviso diz "Sem conexão" quando o navegador está offline e "Reiniciando" no resto', () => {
+    assert.equal(restartMessage(true), 'Reiniciando o sistema. A página volta sozinha.');
+    assert.equal(restartMessage(false), 'Sem conexão. A página volta sozinha.');
+});
+
+test('show() que lança uma vez não para o ciclo: a próxima volta reexibe e recarrega quando o /up responde', async () => {
+    const log = { shows: 0, reload: 0, ticks: [] };
+    const answers = [false, false, true];
+    const guard = createRestartGuard({
+        checkUp: () => Promise.resolve(answers.shift()),
+        reload: () => log.reload++,
+        show: () => {
+            if (log.shows++ === 0) {
+                throw new Error('showPopover falhou');
+            }
+        },
+        notify: () => {},
+        schedule: (fn) => log.ticks.push(fn),
+    });
+    guard.failed();
+    await flush();
+    assert.equal(log.ticks.length, 1, 'agendou a próxima volta mesmo com o erro');
+    log.ticks.shift()();
+    await flush();
+    assert.deepEqual([log.shows, log.reload], [2, 1]);
 });
 
 test('caiu e voltou: mostra o aviso e recarrega exatamente uma vez', async () => {
