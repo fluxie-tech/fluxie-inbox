@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Services\Setup\SetupState;
 use Database\Seeders\Cenarios\AlertasDoSino;
+use Database\Seeders\Cenarios\AudiosDaConversa;
 use Database\Seeders\Cenarios\BolhasDeTamanhosVariados;
 use Database\Seeders\Cenarios\CanalConectado;
 use Database\Seeders\Cenarios\ConversaDaAutomacao;
@@ -48,6 +49,7 @@ class AmbienteDeTesteSeeder extends Seeder
             AlertasDoSino::class,
             TicketsComSla::class,
             EncerradosComMotivo::class,
+            AudiosDaConversa::class,
         ]);
 
         SetupState::markConcluded();

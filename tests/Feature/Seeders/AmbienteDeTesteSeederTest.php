@@ -28,6 +28,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\BroadcastNotificationCreated;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -126,6 +127,27 @@ class AmbienteDeTesteSeederTest extends TestCase
         $recuperacao = $alertas->firstWhere('data.kind', 'recovery');
         $this->assertSame(0, $recuperacao->data['messages']);
         $this->assertSame('recovered', $recuperacao->data['state']);
+    }
+
+    public function test_tem_audios_do_cliente_e_da_equipe_com_arquivo_wav_no_disco_de_midia(): void
+    {
+        Storage::fake(config()->string('media.disk'));
+
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $audios = Message::query()->where('type', 'media')->where('media_mime', 'audio/wav')->get();
+        $this->assertCount(2, $audios);
+        $this->assertSame($audios->first()->ticket_id, $audios->last()->ticket_id);
+        $this->assertTrue($audios->contains('direction', MessageDirection::IN));
+        $this->assertTrue($audios->contains('direction', MessageDirection::OUT));
+
+        foreach ($audios as $audio) {
+            $bytes = Message::mediaDisk()->get((string) $audio->media_path);
+            $this->assertSame('RIFF', substr($bytes, 0, 4));
+            $this->assertSame('WAVE', substr($bytes, 8, 4));
+            $this->assertSame($audio->media_size, strlen($bytes));
+            $this->assertGreaterThan(40_000, strlen($bytes));
+        }
     }
 
     public function test_alertas_do_sino_gravam_so_no_banco_sem_broadcast(): void
