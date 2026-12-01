@@ -380,10 +380,10 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   dentro de uma faixa de atendimento. Rótulos 12 px em `ink-3`; legenda abaixo; a grade (largura mínima das trilhas, cerca de 37 rem) rola na horizontal dentro do
   painel, e o desenho é `aria-hidden` com a tabela `sr-only` equivalente.
 - **Tendência do SLA** (`x-trend-chart`, Relatórios "SLA cumprido por dia", só em 7 e 30 dias): linha `ink` de 2 px do % cumprido por dia de
-  abertura (fuso de exibição), eixo de 70 a 100 % (abaixo de 70 o ponto encosta na base) e faixa `ok` a 14 % da meta para cima com
+  abertura (fuso de exibição), eixo de 100 % até um piso dinâmico (menor valor na dezena de baixo menos 10, no máximo 70, mínimo 0; marcas a cada 10) e faixa `ok` a 14 % da meta para cima com
   linha de 1 px. SVG só com a geometria (`preserveAspectRatio="none"`, `vector-effect="non-scaling-stroke"`, nenhum `<text>`); eixos,
-  pontos (10 px) e rótulos ficam em HTML posicionado em %, texto 12 px. Dia abaixo da meta: ponto `danger` e rótulo textual do pior dia;
-  dia sem resposta medida: sem ponto. Desenho `aria-hidden`, tabela `sr-only` com "abaixo da meta". Em Hoje, o estado vazio manda escolher 7 ou 30 dias.
+  pontos (10 px) e rótulos ficam em HTML posicionado em %, texto 12 px; o último dia sempre tem rótulo. Dia abaixo da meta: ponto `danger`, e abaixo do gráfico a linha
+  "Abaixo da meta: 27/10 (50%), ..." (ou "Todos os dias na meta ou acima."); dia sem resposta medida: sem ponto; sem nenhum dia medido, estado vazio. Desenho `aria-hidden`, tabela `sr-only` com "abaixo da meta". Em Hoje, o estado vazio manda escolher 7 ou 30 dias.
 - **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação
   opcional.
 

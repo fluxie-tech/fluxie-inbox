@@ -76,6 +76,8 @@
         <div class="p-4">
             @if ($trend === null)
                 <x-empty-state icon="chart-bar" title="Escolha 7 ou 30 dias para ver a tendência." />
+            @elseif (collect($trend)->whereNotNull('percent')->isEmpty())
+                <x-empty-state icon="chart-bar" title="Sem respostas medidas no período." />
             @else
                 <x-trend-chart caption="SLA cumprido por dia" :points="$trend" :target="$target" />
             @endif

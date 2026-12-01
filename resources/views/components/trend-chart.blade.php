@@ -2,14 +2,15 @@
 
 @php
     // Linha própria (SVG só para a geometria, sem texto, sem biblioteca): eixos, rótulos e pontos ficam em HTML posicionado em %, para o texto ficar em 12 px
-    // em qualquer largura. Eixo de 70 a 100 %; abaixo de 70 o ponto encosta na base. Dia sem resposta medida não tem ponto. O desenho fica fora do
-    // leitor de tela, que lê a tabela equivalente (com o "abaixo da meta" em texto).
-    $low = 70;
+    // em qualquer largura. Eixo de 100 % até um piso que desce para caber o menor valor (na dezena de baixo, menos 10; no máximo 70). Dia sem resposta
+    // medida não tem ponto. O desenho fica fora do leitor de tela, que lê a tabela equivalente; a lista dos dias abaixo da meta fica visível.
+    $values = array_filter(array_column($points, 'percent'), fn ($v) => $v !== null);
+    $low = $values === [] ? 70 : max(0, min(70, (int) floor(min($values) / 10) * 10 - 10));
     $count = count($points);
-    $x = fn (int $i): float => $count > 1 ? $i / ($count - 1) * 100 : 50;
-    $y = fn (float $percent): float => 100 - (max($low, min(100, $percent)) - $low) / (100 - $low) * 100;
+    $x = fn (int $i): float => round($count > 1 ? $i / ($count - 1) * 100 : 50, 2);
+    $y = fn (float $percent): float => round(100 - (max($low, min(100, $percent)) - $low) / (100 - $low) * 100, 2);
     $measured = collect($points)->map(fn (array $point, int $i) => $point['percent'] === null ? null : ['i' => $i, ...$point])->filter()->values();
-    $worst = $measured->filter(fn (array $point): bool => $point['percent'] < $target)->sortBy('percent')->first();
+    $below = $measured->filter(fn (array $point): bool => $point['percent'] < $target);
     $line = $measured->map(fn (array $point): string => round($x($point['i']), 2).','.round($y($point['percent']), 2))->implode(' ');
     $labelEvery = max(1, (int) ceil($count / 8));
 @endphp
@@ -17,7 +18,7 @@
 <div data-testid="trend-chart" {{ $attributes }}>
     <div class="grid grid-cols-[2.5rem_1fr] gap-x-2" aria-hidden="true">
         <div class="relative h-48 text-xs text-ink-3 tabular-nums">
-            @foreach ([100, 90, 80, 70] as $tick)
+            @foreach (range(100, $low, -10) as $tick)
                 <span class="absolute right-0 -translate-y-1/2" style="top: {{ $y($tick) }}%">{{ $tick }}%</span>
             @endforeach
         </div>
@@ -30,22 +31,27 @@
                 @endif
             </svg>
             @foreach ($measured as $point)
-                @php($below = $point['percent'] < $target)
-                <span data-testid="trend-dot" class="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full {{ $below ? 'bg-danger' : 'bg-ink' }}" style="left: {{ $x($point['i']) }}%; top: {{ $y($point['percent']) }}%" title="{{ $point['label'] }}: {{ round($point['percent']) }}%"></span>
+                @php($isBelow = $point['percent'] < $target)
+                <span data-testid="trend-dot" class="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full {{ $isBelow ? 'bg-danger' : 'bg-ink' }}" style="left: {{ $x($point['i']) }}%; top: {{ $y($point['percent']) }}%" title="{{ $point['label'] }}: {{ round($point['percent']) }}%"></span>
             @endforeach
-            @if ($worst)
-                <span data-testid="trend-below" class="absolute -translate-x-1/2 whitespace-nowrap text-xs font-medium text-danger" style="left: {{ min(90, max(10, $x($worst['i']))) }}%; top: calc({{ $y($worst['percent']) }}% - 1.5rem)">{{ $worst['label'] }}: {{ round($worst['percent']) }}%</span>
-            @endif
         </div>
         <span></span>
         <div class="relative mt-1 h-4 text-xs text-ink-3 tabular-nums">
             @foreach ($points as $i => $point)
-                @if ($i % $labelEvery === 0)
+                @if ($i === $count - 1 || ($i % $labelEvery === 0 && $count - 1 - $i >= $labelEvery))
                     <span class="absolute -translate-x-1/2" style="left: {{ $x($i) }}%">{{ $point['label'] }}</span>
                 @endif
             @endforeach
         </div>
     </div>
+
+    <p data-testid="trend-below" class="mt-3 text-xs text-ink-2">
+        @if ($below->isEmpty())
+            Todos os dias na meta ou acima.
+        @else
+            <span class="font-medium text-danger">Abaixo da meta:</span> {{ $below->map(fn (array $point): string => $point['label'].' ('.round($point['percent']).'%)')->implode(', ') }}
+        @endif
+    </p>
 
     <table class="sr-only">
         <caption>{{ $caption }} (meta {{ $target }}%)</caption>

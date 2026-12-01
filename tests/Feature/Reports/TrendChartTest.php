@@ -86,4 +86,80 @@ class TrendChartTest extends TestCase
         $this->assertStringContainsString('preserveAspectRatio="none"', $svg[0]);
         $this->assertStringContainsString('vector-effect="non-scaling-stroke"', $svg[0]);
     }
+
+    public function test_trinta_dias_dao_31_pontos_e_rotulam_o_ultimo_dia(): void
+    {
+        $this->answered('2026-10-29 13:00:00', 5);
+
+        $html = $this->html('30');
+
+        $this->assertSame(31, preg_match_all('#<tr data-day="#', $html));
+        $this->assertMatchesRegularExpression('#class="absolute -translate-x-1/2"[^>]*>30/10</span>#', $html);
+    }
+
+    public function test_a_faixa_da_meta_parte_da_meta_e_o_ponto_abaixo_e_vermelho(): void
+    {
+        $this->answered('2026-10-27 13:00:00', 5);
+        $this->answered('2026-10-27 14:00:00', 60);
+        $this->answered('2026-10-29 13:00:00', 5);
+
+        $html = $this->html();
+
+        // Piso 40 (menor valor 50%): a meta de 90% fica a 20% do topo da escala 40-100.
+        $this->assertMatchesRegularExpression('#<rect x="0" y="16\.67" width="100" height="83\.33"#', $html);
+        $this->assertSame(1, preg_match_all('#data-testid="trend-dot"[^>]*bg-danger#', $html));
+        $this->assertSame(1, preg_match_all('#data-testid="trend-dot"[^>]*bg-ink#', $html));
+    }
+
+    public function test_a_linha_visivel_lista_os_dias_abaixo_da_meta_ou_diz_que_todos_cumpriram(): void
+    {
+        $this->answered('2026-10-27 13:00:00', 5);
+        $this->answered('2026-10-27 14:00:00', 60);
+        $this->answered('2026-10-28 13:00:00', 60);
+
+        $this->assertStringContainsString('Abaixo da meta:</span> 27/10 (50%), 28/10 (0%)', $this->html());
+
+        Ticket::query()->delete();
+        $this->answered('2026-10-29 13:00:00', 5);
+
+        $this->assertStringContainsString('Todos os dias na meta ou acima.', $this->html());
+    }
+
+    public function test_o_piso_do_eixo_desce_para_caber_o_menor_valor(): void
+    {
+        $this->answered('2026-10-27 13:00:00', 60);
+        $this->answered('2026-10-27 14:00:00', 60);
+        $this->answered('2026-10-27 15:00:00', 5);
+        $this->answered('2026-10-27 16:00:00', 5);
+        $this->answered('2026-10-27 17:00:00', 60);
+        $this->answered('2026-10-27 18:00:00', 60);
+        $this->answered('2026-10-27 19:00:00', 5);
+        $this->answered('2026-10-27 20:00:00', 60);
+        $this->answered('2026-10-27 21:00:00', 60);
+        $this->answered('2026-10-27 22:00:00', 5);
+
+        $html = $this->html();
+
+        // 40% cumprido: piso 30, o ponto fica acima da base (top menor que 100%) e a escala marca 30%.
+        $this->assertMatchesRegularExpression('#class="absolute right-0 -translate-y-1/2"[^>]*>30%</span>#', $html);
+        $this->assertMatchesRegularExpression('#data-testid="trend-dot"[^>]*top: 85\.71%#', $html);
+    }
+
+    public function test_sem_nenhum_dia_medido_o_painel_diz_e_nao_desenha(): void
+    {
+        $html = $this->html();
+
+        $this->assertStringContainsString('Sem respostas medidas no período.', $html);
+        $this->assertStringNotContainsString('data-testid="trend-chart"', $html);
+    }
+
+    public function test_um_dia_so_mostra_o_ponto_sem_linha(): void
+    {
+        $this->answered('2026-10-29 13:00:00', 5);
+
+        $html = $this->html();
+
+        $this->assertSame(1, preg_match_all('#data-testid="trend-dot"#', $html));
+        $this->assertStringNotContainsString('<polyline', $html);
+    }
 }
