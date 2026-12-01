@@ -58,7 +58,6 @@ use Illuminate\Support\Facades\DB;
     'status',
     'opened_at',
     'first_human_reply_at',
-    'first_wait_started_at',
     'last_inbound_at',
     'last_outbound_at',
     'closed_at',
