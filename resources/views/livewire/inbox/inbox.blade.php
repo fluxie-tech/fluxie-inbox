@@ -109,7 +109,7 @@
             @foreach ($sections as [$heading, $group])
                 @if ($group->isNotEmpty())
                     {{-- Fixo no topo ao rolar: a seção continua nomeada no meio de uma fila longa. Neutro: cor fica para o estado (o âmbar é só "perto de estourar"). --}}
-                    <h2 class="sticky top-0 z-10 bg-surface px-4 pt-2 pb-1 text-xs font-bold tracking-wider text-ink-2 uppercase {{ $loop->first ? '' : 'mt-4' }}">
+                    <h2 class="sticky top-0 z-10 bg-surface px-4 pt-2 pb-2 text-xs font-bold tracking-wider text-ink-2 uppercase {{ $loop->first ? '' : 'mt-4' }}">
                         {{ $heading }} · {{ $group->count() }}
                     </h2>
 

@@ -23,7 +23,7 @@
         @endif
 
         <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-            <flux:input icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
+            <flux:input size="sm" icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
             @if ($tags->isNotEmpty())
                 <div class="sm:w-80 sm:flex-none">
                     <x-tag-picker :tags="$tags" label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />

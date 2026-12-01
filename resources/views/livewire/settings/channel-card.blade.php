@@ -82,7 +82,7 @@
     @if (! $inactive && $status === \App\Enums\ChannelStatus::WORKING)
         <div class="space-y-3 border-t border-line px-4 py-3">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <flux:select wire:model="importDays" class="max-w-44" aria-label="Dias a importar">
+                <flux:select size="sm" wire:model="importDays" class="max-w-44" aria-label="Dias a importar">
                     <flux:select.option value="1">Último dia</flux:select.option>
                     <flux:select.option value="5">Últimos 5 dias</flux:select.option>
                     <flux:select.option value="15">Últimos 15 dias</flux:select.option>
@@ -95,7 +95,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <flux:select wire:model="recoverHours" class="max-w-44" aria-label="Janela da recuperação">
+                <flux:select size="sm" wire:model="recoverHours" class="max-w-44" aria-label="Janela da recuperação">
                     <flux:select.option value="1">Última hora</flux:select.option>
                     <flux:select.option value="6">Últimas 6 horas</flux:select.option>
                     <flux:select.option value="24">Últimas 24 horas</flux:select.option>
@@ -175,7 +175,7 @@
         <div class="space-y-5 px-4 pb-4">
             <div class="flex items-end gap-2">
                 <div class="flex-1">
-                    <flux:input wire:model="channelName" label="Nome do canal" />
+                    <flux:input size="sm" wire:model="channelName" label="Nome do canal" />
                     @error('channelName')
                         <p class="mt-2 text-xs text-danger">{{ $message }}</p>
                     @enderror

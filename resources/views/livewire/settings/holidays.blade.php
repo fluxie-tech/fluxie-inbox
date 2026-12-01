@@ -1,13 +1,13 @@
 <x-panel title="Feriados" subtitle="Nas datas em que a empresa fecha o atendimento fica fechado o dia todo.">
     <form wire:submit="addHoliday" class="flex flex-wrap items-end gap-2 border-b border-line p-4">
         <div>
-            <flux:input type="date" wire:model="holidayDate" label="Data" />
+            <flux:input size="sm" type="date" wire:model="holidayDate" label="Data" />
             @error('holidayDate')
                 <p class="mt-1 text-xs text-danger">{{ $message }}</p>
             @enderror
         </div>
         <div class="min-w-40 flex-1">
-            <flux:input wire:model="holidayName" label="Nome" maxlength="120" />
+            <flux:input size="sm" wire:model="holidayName" label="Nome" maxlength="120" />
             @error('holidayName')
                 <p class="mt-1 text-xs text-danger">{{ $message }}</p>
             @enderror

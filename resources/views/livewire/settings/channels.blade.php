@@ -18,7 +18,7 @@
             <div class="p-4">
                 <div class="flex items-end gap-2">
                     <div class="flex-1">
-                        <flux:input wire:model="sessionName" label="Nome da sessão" placeholder="principal" />
+                        <flux:input size="sm" wire:model="sessionName" label="Nome da sessão" placeholder="principal" />
                         @error('sessionName')
                             <p class="mt-2 text-xs text-danger">{{ $message }}</p>
                         @enderror

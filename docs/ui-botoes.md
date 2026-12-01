@@ -21,6 +21,12 @@ Vermelho é só para SLA estourado e erro: `danger` não serve de "destaque".
 - **Sem `size` (40 px)** só nas telas de entrada (`pages/auth`), de instalação (`livewire/setup`), de erro e no compositor da
   conversa, onde o botão acompanha o campo de texto. `ViewConventionsTest::test_botao_de_40px_so_onde_a_regra_permite` trava isso.
 
+## Campo na mesma linha de um botão
+
+Campo e select que dividem a linha com um botão usam `size="sm"` (32 px, raio 6), a altura do botão: "Criar setor", "Adicionar"
+(feriado), painéis Transferir/Encerrar/Passar, busca de Contatos. Formulário de página inteira, sem botão na linha, mantém o campo de
+40 px. Ícone de 24 px numa linha de campos de 32 fica centrado (`items-center`).
+
 ## Ícone
 
 - Botão só de ícone é sempre quadrado (o Flux faz sozinho sem texto; com texto curto como "B", usar `square`), `subtle`, 32 px em

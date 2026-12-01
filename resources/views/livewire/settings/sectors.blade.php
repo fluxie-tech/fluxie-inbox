@@ -3,7 +3,7 @@
         <x-panel title="Novo setor">
             <form wire:submit="create($wire.newName)" class="flex flex-wrap items-end gap-2 p-4">
                 <div class="min-w-48 flex-1">
-                    <flux:input wire:model="newName" label="Nome" placeholder="Ex.: Logística" maxlength="60" autocomplete="off" />
+                    <flux:input size="sm" wire:model="newName" label="Nome" placeholder="Ex.: Logística" maxlength="60" autocomplete="off" />
                 </div>
                 <flux:button type="submit" variant="primary" size="sm" icon="plus">Criar setor</flux:button>
             </form>
@@ -33,7 +33,7 @@
                             </div>
 
                             <div class="w-44">
-                                <flux:select :value="$sector->status->value" wire:change="setStatus({{ $sector->id }}, $event.target.value)" aria-label="Estado de {{ $sector->name }}">
+                                <flux:select size="sm" :value="$sector->status->value" wire:change="setStatus({{ $sector->id }}, $event.target.value)" aria-label="Estado de {{ $sector->name }}">
                                     @foreach ($statuses as $status)
                                         <flux:select.option :value="$status->value" :selected="$status === $sector->status">{{ $status->label() }}</flux:select.option>
                                     @endforeach
