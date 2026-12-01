@@ -2,7 +2,7 @@
 
 # Base do PHP com as extensões já compiladas. Publicada em ghcr.io/fluxie-tech/fluxie-php-base (workflow base-image) para o
 # deploy não recompilar intl, gd e bcmath a cada build (~95 s). O Dockerfile do app só usa esta imagem.
-FROM serversideup/php:8.5.12-fpm-nginx-trixie
+FROM serversideup/php:8.6.0-fpm-nginx-trixie
 
 # Liga o pacote do GHCR a este repositório (permissões e visibilidade).
 LABEL org.opencontainers.image.source="https://github.com/fluxie-tech/fluxie-inbox"
