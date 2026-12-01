@@ -315,4 +315,24 @@ class AmbienteDeTesteSeederTest extends TestCase
         $nota = TicketNote::query()->where('ticket_id', $ticket->id)->firstOrFail();
         $this->assertTrue($nota->created_at->gt($equipeHoje[0]->sent_at) && $nota->created_at->lt($equipeHoje[1]->sent_at));
     }
+
+    public function test_cria_o_cenario_de_relatorios_do_mes(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $medidos = Ticket::query()->whereNotNull('first_human_reply_at')->whereNotNull('first_wait_started_at')->whereNotNull('assigned_user_id')->get();
+        $fuso = config('app.display_timezone');
+
+        $this->assertGreaterThanOrEqual(20, $medidos->map(fn (Ticket $t) => $t->opened_at->setTimezone($fuso)->toDateString())->unique()->count());
+        $this->assertSame(3, $medidos->pluck('assigned_user_id')->unique()->count());
+        $this->assertGreaterThanOrEqual(2, $medidos->pluck('sector_id')->filter()->unique()->count());
+
+        $diasDaSemana = Message::query()->where('direction', MessageDirection::IN->value)->get()->map(fn (Message $m) => $m->sent_at->setTimezone($fuso)->dayOfWeek)->unique();
+        $this->assertGreaterThanOrEqual(5, $diasDaSemana->count());
+        $this->assertTrue($diasDaSemana->contains(0) || $diasDaSemana->contains(6));
+
+        $this->assertGreaterThanOrEqual(1, Ticket::query()->slaOverdue(now())->count());
+        $this->assertGreaterThanOrEqual(1, Ticket::query()->slaNear(now())->count());
+        $this->assertSame(0, Ticket::query()->whereNotNull('sla_due_at')->whereNull('sla_warn_at')->count());
+    }
 }

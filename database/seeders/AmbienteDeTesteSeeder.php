@@ -13,6 +13,7 @@ use Database\Seeders\Cenarios\EncerradosComMotivo;
 use Database\Seeders\Cenarios\EtiquetasDosDoisEscopos;
 use Database\Seeders\Cenarios\NomesLongos;
 use Database\Seeders\Cenarios\NotaInterna;
+use Database\Seeders\Cenarios\RelatoriosDoMes;
 use Database\Seeders\Cenarios\TicketsComSla;
 use Database\Seeders\Cenarios\TicketsEmTodosOsEstados;
 use Database\Seeders\Cenarios\UsuariosDeTeste;
@@ -50,6 +51,7 @@ class AmbienteDeTesteSeeder extends Seeder
             TicketsComSla::class,
             EncerradosComMotivo::class,
             AudiosDaConversa::class,
+            RelatoriosDoMes::class,
         ]);
 
         SetupState::markConcluded();
