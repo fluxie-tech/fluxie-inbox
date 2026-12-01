@@ -11,6 +11,7 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
@@ -53,7 +54,14 @@ class InboxMotionTest extends TestCase
 
     private function mensagens(int $quantas): void
     {
-        Message::factory()->count($quantas)->for($this->ticket)->create();
+        for ($i = 0; $i < $quantas; $i++) {
+            $this->mensagem(now()->subMinutes($quantas - $i));
+        }
+    }
+
+    private function mensagem(CarbonInterface $sentAt): Message
+    {
+        return Message::factory()->for($this->ticket)->create(['sent_at' => $sentAt]);
     }
 
     private function pulou(Testable $t): bool
@@ -107,6 +115,47 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t->call('refresh')));
     }
 
+    public function test_mensagem_de_id_maior_e_horario_antigo_anima_e_depois_nada_anima(): void
+    {
+        $t0 = now()->subHour();
+        $this->mensagem($t0->copy()->addMinutes(10));
+        $this->mensagem($t0->copy()->addMinutes(20));
+        $t = $this->transcript();
+
+        $this->mensagem($t0);
+        $this->assertFalse($this->pulou($t->call('refresh')));
+
+        // O guardado é o maior id, não o da última por horário: sem mensagem nova, nada anima.
+        $this->assertTrue($this->pulou($t->call('refresh')));
+    }
+
+    public function test_a_primeira_mensagem_de_uma_conversa_vazia_anima(): void
+    {
+        $t = $this->transcript();
+        $this->assertTrue($this->pulou($t->call('refresh')));
+
+        $this->mensagens(1);
+
+        $this->assertFalse($this->pulou($t->call('refresh')));
+    }
+
+    public function test_status_de_mensagem_existente_nao_anima_a_conversa(): void
+    {
+        $this->mensagens(2);
+        $t = $this->transcript();
+
+        $t->dispatch('echo-private:inbox,.message.status', payload: ['ticket_id' => $this->ticket->id]);
+
+        $this->assertTrue($this->pulou($t));
+    }
+
+    public function test_a_mensagem_que_chega_com_ticket_aberto_anima_a_fila(): void
+    {
+        $this->mensagens(1);
+
+        $this->assertFalse($this->pulou($this->inbox()->dispatch('echo-private:inbox,.message.created')));
+    }
+
     public function test_os_nomes_das_transicoes_sao_unicos_na_pagina(): void
     {
         $this->mensagens(5);
@@ -136,5 +185,8 @@ class InboxMotionTest extends TestCase
         $this->assertMatchesRegularExpression('/:root\s*\{\s*view-transition-name:\s*none/', $css);
         $this->assertMatchesRegularExpression('/::view-transition\s*\{\s*pointer-events:\s*none/', $css);
         $this->assertStringContainsString('@supports not (view-transition-group: contain)', $css);
+        preg_match('/@supports not \(view-transition-group: contain\) \{(.*?)
+\}/s', $css, $bloco);
+        $this->assertMatchesRegularExpression('/::view-transition-new\(\*\):only-child[^{]*\{[^}]*animation:\s*none/', $bloco[1] ?? '');
     }
 }

@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ContactFromCard;
 use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Jobs\MarkTicketSeenJob;
+use App\Models\Message;
 use App\Models\User;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
@@ -138,14 +139,15 @@ class Transcript extends Component
         assert($user instanceof User);
 
         $data = $query->for($user, $this->ticketId);
-        $newest = $data['messages']->last()?->id;
+        // A lista vem por `sent_at`: o maior id (0 na conversa vazia) é o que nunca regride.
+        $newest = $data['messages']->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
 
         // Só a mensagem nova anima (entra a bolha); abrir a conversa e qualquer outro render pulam a transição.
-        if ($this->newestId === null || $newest === null || $newest <= $this->newestId) {
+        if ($this->newestId === null || $newest <= $this->newestId) {
             $this->skipTransition();
         }
 
-        $this->newestId = $newest ?? $this->newestId;
+        $this->newestId = max($newest, (int) $this->newestId);
 
         return view('livewire.inbox.messages', $data);
     }

@@ -203,6 +203,7 @@ com `prefers-reduced-motion: reduce` toda animação e transição cai para 0,01
 A fila e a conversa só se movem quando chega mensagem (View Transitions do Livewire; `skipTransition()` em toda outra requisição):
 o card que recebe mensagem desliza para o novo lugar e a bolha nova sobe 8 px com opacidade de 0 a 1, em 200 ms. Cada lista
 rolável é um grupo contido (`view-transition-group: contain`, `overflow: clip`), a raiz fica sem nome e sem clique.
+A resposta do próprio atendente também anima: bolha nova é bolha nova, de quem for.
 
 Anti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de
 terminal (monoespaçada como estilo, caixa-alta espalhada).

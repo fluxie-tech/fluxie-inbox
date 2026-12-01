@@ -151,7 +151,8 @@ select:focus[data-flux-control] {
 @supports not (view-transition-group: contain) {
     ::view-transition-group(*),
     ::view-transition-old(*),
-    ::view-transition-new(*) { animation: none; }
+    ::view-transition-new(*),
+    ::view-transition-new(*):only-child { animation: none !important; }
 }
 
 /* Variantes da Inter: cv05 (l com rabo) e cv08 (I maiúsculo com serifa) separam l, I e 1 em nomes e protocolos. Na mono, cv05/cv08
