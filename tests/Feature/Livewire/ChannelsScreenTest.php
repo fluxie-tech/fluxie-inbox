@@ -693,6 +693,20 @@ class ChannelsScreenTest extends TestCase
         $this->assertSame(1, $xpath->query('//p[contains(., "Para buscar, use Recuperar mensagens no menu Mais ações")]')->length);
     }
 
+    public function test_acoes_destrutivas_do_menu_ficam_vermelhas_em_repouso(): void
+    {
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $this->ticketOn($channel, TicketStatus::ENCERRADO);
+        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->html());
+
+        $itens = $xpath->query('//*[@data-flux-menu]//*[@data-testid="acao-destrutiva"]');
+        $this->assertSame(3, $itens->length);
+        foreach ($itens as $item) {
+            $this->assertMatchesRegularExpression('/(?<![\w-])text-danger!?(?![\w-])/', $item->getAttribute('class'), $item->textContent);
+        }
+        $this->assertDoesNotMatchRegularExpression('/text-danger/', (string) $xpath->query('//*[@data-flux-menu]//*[@*[name()="wire:click"]="recover"]')->item(0)?->getAttribute('class'));
+    }
+
     public function test_desconectar_pede_confirmacao_e_so_desconecta_ao_confirmar(): void
     {
         Http::fake(['*' => Http::response([], 200)]);
