@@ -235,7 +235,7 @@
             </header>
 
             @if ($panel === 'transfer')
-                <form wire:submit="transfer" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
+                <form wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     <div class="w-48">
                         <flux:select wire:model="transferSectorId" label="Transferir para o setor">
                             <flux:select.option value="">Escolha o setor</flux:select.option>
@@ -251,10 +251,10 @@
                         @enderror
                     </div>
                     <flux:button type="submit" variant="primary" size="sm">Transferir</flux:button>
-                    <flux:button type="button" size="sm" variant="subtle" wire:click="closePanel">Cancelar</flux:button>
+                    <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                 </form>
             @elseif ($panel === 'close')
-                <form wire:submit="close" class="space-y-3 border-b border-line bg-surface px-4 py-3">
+                <form wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="space-y-3 border-b border-line bg-surface px-4 py-3">
                     <p class="text-xs text-ink-3">Encerrar {{ $ticket->protocol }}. A próxima mensagem do cliente abre um ticket novo.</p>
                     <div class="w-56">
                         <flux:select wire:model.live="closeReasonId" label="Motivo do encerramento">
@@ -276,11 +276,11 @@
                     </div>
                     <div class="flex gap-2">
                         <flux:button type="submit" variant="primary" size="sm">Encerrar ticket</flux:button>
-                        <flux:button type="button" size="sm" variant="subtle" wire:click="closePanel">Cancelar</flux:button>
+                        <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                     </div>
                 </form>
             @elseif ($panel === 'reassign')
-                <form wire:submit="reassign" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
+                <form wire:submit="reassign" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     <div class="w-64">
                         <flux:select wire:model="reassignUserId" label="Passar o ticket para">
                             <flux:select.option value="">Escolha a pessoa</flux:select.option>
@@ -290,7 +290,7 @@
                         </flux:select>
                     </div>
                     <flux:button type="submit" variant="primary" size="sm">Passar</flux:button>
-                    <flux:button type="button" size="sm" variant="subtle" wire:click="closePanel">Cancelar</flux:button>
+                    <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                 </form>
             @endif
 
