@@ -191,7 +191,7 @@
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
 
-                    {{-- Transferir (para outro setor) é ação central do atendente: visível em toda largura; as ações quebram de linha antes de sumir. --}}
+                    {{-- Transferir (setor e, se quiser, pessoa) é ação central do atendente: visível em toda largura; as ações quebram de linha antes de sumir. --}}
                     @if ($canTransfer)
                         <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" wire:click="openPanel('transfer')">Transferir</flux:button>
                     @endif
@@ -204,26 +204,20 @@
                         <flux:button size="sm" icon="arrow-uturn-left" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Tomar este ticket de {{ $ticket->assignee?->name }}?" data-confirm-label="Tomar" data-confirm-tone="primary">Tomar</flux:button>
                     @endif
 
-                    {{-- Ações menos frequentes num menu: passar o ticket para outra pessoa (supervisor e admin) e "Não fecha sozinho". Cada item respeita a mesma permissão de antes. --}}
+                    {{-- Ação menos frequente num menu: "Não fecha sozinho" (só quem pode encerrar, com a rotina ligada). --}}
                     @php
                         $canPauseAutoClose = $canClose && \App\Settings\AutoCloseSettings::enabled();
                     @endphp
-                    @if ($canReassign || $canPauseAutoClose)
+                    @if ($canPauseAutoClose)
                         <flux:dropdown position="bottom" align="end">
                             <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" title="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
-                                @if ($canReassign)
-                                    <flux:menu.item icon="user-plus" wire:click="openPanel('reassign')">Passar para outra pessoa</flux:menu.item>
-                                @endif
-
-                                @if ($canPauseAutoClose)
-                                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
-                                        @if ($ticket->auto_close_paused_at)
-                                            <span class="sr-only">(ligado)</span>
-                                        @endif
-                                    </flux:menu.item>
-                                @endif
+                                <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
+                                    @if ($ticket->auto_close_paused_at)
+                                        <span class="sr-only">(ligado)</span>
+                                    @endif
+                                </flux:menu.item>
                             </flux:menu>
                         </flux:dropdown>
                     @endif
@@ -237,14 +231,44 @@
 
             @if ($panel === 'transfer')
                 <form wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
+                    {{-- Setor atual que não recebe mais tickets (desativado) segue como primeira opção, válida só junto com uma pessoa. --}}
+                    @php
+                        $currentOutside = $ticket->sector_id !== null && ! $sectors->contains('id', $ticket->sector_id);
+                        $chosenSector = $sectors->firstWhere('id', $transferSectorId) ?? ($transferSectorId === $ticket->sector_id ? $ticket->sector : null);
+                    @endphp
                     <div class="w-48">
-                        <flux:select size="sm" wire:model="transferSectorId" label="Transferir para o setor">
-                            <flux:select.option value="">Escolha o setor</flux:select.option>
+                        <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor">
+                            @if ($currentOutside)
+                                <flux:select.option :value="$ticket->sector_id">{{ $ticket->sector?->name }} (atual)</flux:select.option>
+                            @else
+                                <flux:select.option value="">Escolha o setor</flux:select.option>
+                            @endif
                             @foreach ($sectors as $sector)
                                 <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
                     </div>
+                    @if ($canTransferToPerson)
+                        <div class="w-64">
+                            <flux:select size="sm" wire:model="transferUserId" label="Pessoa (opcional)">
+                                <flux:select.option value="">Ninguém: vai para a fila do setor</flux:select.option>
+                                @if ($people['members']->isNotEmpty())
+                                    <flux:select.group :label="$chosenSector?->name ?? 'Atendentes'">
+                                        @foreach ($people['members'] as $person)
+                                            <flux:select.option :value="$person->id">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
+                                        @endforeach
+                                    </flux:select.group>
+                                @endif
+                                @if ($people['supervision']->isNotEmpty())
+                                    <flux:select.group label="Supervisão">
+                                        @foreach ($people['supervision'] as $person)
+                                            <flux:select.option :value="$person->id">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
+                                        @endforeach
+                                    </flux:select.group>
+                                @endif
+                            </flux:select>
+                        </div>
+                    @endif
                     <div class="min-w-48 flex-1">
                         <flux:input size="sm" wire:model="transferNote" name="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
                     </div>
@@ -277,19 +301,6 @@
                             <flux:textarea wire:model="closeSummary" rows="2" resize="vertical" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" :description:trailing="($summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional.').' Aparece no histórico do contato e na auditoria.'" />
                         </div>
                     </div>
-                </form>
-            @elseif ($panel === 'reassign')
-                <form wire:submit="reassign" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
-                    <div class="w-64">
-                        <flux:select size="sm" wire:model="reassignUserId" label="Passar o ticket para">
-                            <flux:select.option value="">Escolha a pessoa</flux:select.option>
-                            @foreach ($candidates as $candidate)
-                                <flux:select.option :value="$candidate->id">{{ $candidate->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-                    </div>
-                    <flux:button type="submit" variant="primary" size="sm">Passar</flux:button>
-                    <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
                 </form>
             @endif
 

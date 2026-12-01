@@ -160,15 +160,11 @@ class RoutingPolicyTest extends TestCase
         $this->assertFalse($me->can('takeover', $this->ticket(TicketStatus::EM_ATENDIMENTO, null, $colleague)));
     }
 
-    public function test_supervisor_toma_de_qualquer_um_e_atendente_nao_reatribui(): void
+    public function test_supervisor_toma_de_qualquer_um(): void
     {
         $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $attendant = $this->attendant($this->vendas);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->financeiro, $this->attendant($this->financeiro));
 
         $this->assertTrue($supervisor->can('takeover', $ticket));
-        $this->assertTrue($supervisor->can('reassign', $ticket));
-        $this->assertFalse($attendant->can('reassign', $ticket));
-        $this->assertFalse($supervisor->can('reassign', $this->ticket(TicketStatus::ENCERRADO)));
     }
 }

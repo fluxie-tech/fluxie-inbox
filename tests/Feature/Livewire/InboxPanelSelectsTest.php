@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Os selects dos painéis Transferir, Encerrar e Reatribuir precisam mostrar uma opção vazia de verdade: sem ela o navegador
+ * Os selects dos painéis Transferir (setor e pessoa) e Encerrar precisam mostrar uma opção vazia de verdade: sem ela o navegador
  * exibe a primeira opção (por exemplo "Vendas") sem que o Livewire tenha valor, e o clique responde "Escolha o setor".
  */
 class InboxPanelSelectsTest extends TestCase
@@ -55,7 +55,7 @@ class InboxPanelSelectsTest extends TestCase
         return [
             'transferir' => ['transfer', 'Escolha o setor'],
             'encerrar' => ['close', 'Motivo do encerramento'],
-            'reatribuir' => ['reassign', 'Escolha a pessoa'],
+            'transferir, pessoa' => ['transfer', 'Ninguém: vai para a fila do setor'],
         ];
     }
 

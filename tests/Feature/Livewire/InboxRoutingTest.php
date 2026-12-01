@@ -93,6 +93,7 @@ class InboxRoutingTest extends TestCase
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
             ->call('openPanel', 'transfer')
+            ->set('transferSectorId', null)
             ->call('transfer')
             ->assertHasErrors('transferSectorId')
             ->set('transferSectorId', $closed->id)
@@ -114,37 +115,222 @@ class InboxRoutingTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_supervisor_reatribui_para_alguem_do_setor_do_ticket(): void
-    {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $before = $this->attendant($this->vendas, name: 'Antes');
-        $after = $this->attendant($this->vendas, name: 'Depois');
-        $other = $this->attendant($this->financeiro, name: 'Outro Setor');
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $before);
-
-        Livewire::actingAs($supervisor)->test(Inbox::class)
-            ->call('select', $ticket->id)
-            ->call('openPanel', 'reassign')
-            ->assertSee('Depois')
-            ->assertDontSee('Outro Setor')
-            ->set('reassignUserId', $after->id)
-            ->call('reassign')
-            ->assertSet('panel', null);
-
-        $this->assertSame($after->id, $ticket->fresh()?->assigned_user_id);
-        $this->assertNotSame($other->id, $ticket->fresh()?->assigned_user_id);
-    }
-
-    public function test_atendente_nao_reatribui(): void
+    public function test_atendente_com_a_chave_passa_o_proprio_ticket_para_colega_do_setor(): void
     {
         $me = $this->attendant($this->vendas);
+        $colleague = $this->attendant($this->vendas, name: 'Colega');
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $me);
 
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->assertDontSee('Passar para outra pessoa')
-            ->call('openPanel', 'reassign')
+            ->call('openPanel', 'transfer')
+            ->assertSet('transferSectorId', $this->vendas->id)
+            ->set('transferUserId', $colleague->id)
+            ->call('transfer')
+            ->assertSet('panel', null)
+            ->assertSet('notice', null);
+
+        $this->assertSame($colleague->id, $ticket->fresh()?->assigned_user_id);
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
+    }
+
+    public function test_supervisor_passa_para_pessoa_de_outro_setor_numa_acao(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $owner = $this->attendant($this->vendas, name: 'Dono');
+        $person = $this->attendant($this->financeiro, name: 'Fina');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferSectorId', $this->financeiro->id)
+            ->set('transferUserId', $person->id)
+            ->call('transfer')
+            ->assertSet('panel', null);
+
+        $this->assertSame($this->financeiro->id, $ticket->fresh()?->sector_id);
+        $this->assertSame($person->id, $ticket->fresh()?->assigned_user_id);
+    }
+
+    public function test_painel_lista_membros_do_setor_e_supervisao_com_a_carga(): void
+    {
+        $carla = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Carla']);
+        $owner = $this->attendant($this->vendas, name: 'Dono');
+        $ana = $this->attendant($this->vendas, name: 'Ana');
+        $this->attendant($this->financeiro, name: 'Fina');
+        $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->financeiro, $ana);
+        $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $ana);
+        $this->ticket(TicketStatus::AGUARDANDO, $this->vendas, $ana);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        // Pelo html() e não pelo assertSeeInOrder do Livewire: ele compara com a resposta em JSON, onde as letras acentuadas e o ponto médio viram escape.
+        $html = Livewire::actingAs($carla)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->html();
+
+        $this->assertMatchesRegularExpression('/Ninguém: vai para a fila do setor.*Vendas.*Ana · 2 em atendimento.*Supervisão.*Carla · 0 em atendimento/s', $html);
+        $this->assertStringNotContainsString('Dono ·', $html);
+        $this->assertStringNotContainsString('Fina ·', $html);
+    }
+
+    public function test_trocar_o_setor_zera_a_pessoa(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ana = $this->attendant($this->vendas, name: 'Ana');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferUserId', $ana->id)
+            ->set('transferSectorId', $this->financeiro->id)
+            ->assertSet('transferUserId', null);
+    }
+
+    public function test_atendente_sem_a_chave_em_triagem_ve_so_o_setor_e_forjar_pessoa_da_403(): void
+    {
+        $me = $this->attendant($this->vendas, canTransfer: false);
+        $colleague = $this->attendant($this->financeiro, name: 'Fina');
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+
+        Livewire::actingAs($me)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->assertSee('Transferir para o setor')
+            ->assertDontSee('Pessoa (opcional)')
+            ->set('transferSectorId', $this->financeiro->id)
+            ->set('transferUserId', $colleague->id)
+            ->call('transfer')
             ->assertForbidden();
+
+        $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
+        $this->assertNull($ticket->fresh()?->assigned_user_id);
+    }
+
+    public function test_pessoa_de_fora_da_lista_da_erro_no_campo_e_nada_muda(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $outsider = $this->attendant($this->financeiro, name: 'Fina');
+        $owner = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferUserId', $outsider->id)
+            ->call('transfer')
+            ->assertHasErrors(['transferUserId']);
+
+        $this->assertSame($owner->id, $ticket->fresh()?->assigned_user_id);
+        $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
+    }
+
+    public function test_pessoa_desativada_depois_de_abrir_da_erro_no_campo(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $person = $this->attendant($this->vendas, name: 'Ana');
+        $owner = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        $component = Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferUserId', $person->id);
+        $person->update(['active' => false]);
+
+        $component->call('transfer')->assertHasErrors(['transferUserId']);
+
+        $this->assertSame($owner->id, $ticket->fresh()?->assigned_user_id);
+    }
+
+    public function test_colega_tomou_o_ticket_com_o_painel_aberto_vira_aviso(): void
+    {
+        $me = $this->attendant($this->vendas);
+        $colleague = $this->attendant($this->vendas, name: 'Colega');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $me);
+
+        $component = Livewire::actingAs($me)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferUserId', $colleague->id);
+        $ticket->update(['assigned_user_id' => $colleague->id]);
+
+        $component->call('transfer')
+            ->assertSet('notice', 'Não foi possível transferir: o ticket mudou de responsável ou foi encerrado.')
+            ->assertSet('panel', null);
+    }
+
+    public function test_setor_desativado_depois_de_abrir_com_pessoa_da_erro_no_setor(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $person = $this->attendant($this->financeiro, name: 'Fina');
+        $owner = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        $component = Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferSectorId', $this->financeiro->id)
+            ->set('transferUserId', $person->id);
+        $this->financeiro->update(['status' => SectorStatus::DESATIVADO]);
+
+        $component->call('transfer')->assertHasErrors(['transferSectorId']);
+
+        $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
+        $this->assertSame($owner->id, $ticket->fresh()?->assigned_user_id);
+    }
+
+    public function test_pessoa_que_virou_a_responsavel_com_o_painel_aberto_vira_aviso(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $person = $this->attendant($this->vendas, name: 'Ana');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas, name: 'Dono'));
+
+        $component = Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferUserId', $person->id);
+        $ticket->update(['assigned_user_id' => $person->id]);
+
+        $component->call('transfer')
+            ->assertHasNoErrors()
+            ->assertSet('notice', 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.');
+    }
+
+    public function test_ticket_em_setor_desativado_vai_para_pessoa_mantendo_o_setor(): void
+    {
+        $old = Sector::factory()->create(['name' => 'Antigo', 'status' => SectorStatus::DESATIVADO]);
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $person = $this->attendant($old, name: 'Ana');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $old, $this->attendant($old, name: 'Dono'));
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->assertSee('Antigo (atual)')
+            ->set('transferUserId', $person->id)
+            ->call('transfer')
+            ->assertHasNoErrors()
+            ->assertSet('panel', null);
+
+        $this->assertSame($old->id, $ticket->fresh()?->sector_id);
+        $this->assertSame($person->id, $ticket->fresh()?->assigned_user_id);
+    }
+
+    public function test_setor_atual_desativado_sem_pessoa_da_erro_no_setor(): void
+    {
+        $old = Sector::factory()->create(['name' => 'Antigo', 'status' => SectorStatus::DESATIVADO]);
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $old, $this->attendant($old, name: 'Dono'));
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->call('transfer')
+            ->assertHasErrors(['transferSectorId'])
+            ->assertSee('Escolha um setor que recebe tickets.');
     }
 
     public function test_atendente_toma_o_ticket_do_colega_do_mesmo_setor(): void

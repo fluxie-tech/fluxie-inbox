@@ -64,16 +64,6 @@ class TicketPolicy
     }
 
     /**
-     * Escolher quem fica com o ticket: só supervisor e admin.
-     */
-    public function reassign(User $user, Ticket $ticket): bool
-    {
-        return $user->active
-            && $user->canSeeAllSectors()
-            && $ticket->status !== TicketStatus::ENCERRADO;
-    }
-
-    /**
      * Tomar para si o ticket que está com outro responsável. O atendente só toma de colega do próprio setor e
      * só com a opção "pode transferir" ligada; supervisor e admin tomam de qualquer um.
      */
