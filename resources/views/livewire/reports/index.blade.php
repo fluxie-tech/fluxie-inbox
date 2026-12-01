@@ -103,7 +103,7 @@
                 @if ($data['by_sector'] === [])
                     <x-empty-state icon="chart-bar" title="Nenhum ticket no período." />
                 @else
-                    <x-bar-chart caption="Volume por setor" :rows="collect($data['by_sector'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
+                    <x-bar-chart class="max-w-[560px]" caption="Volume por setor" :rows="collect($data['by_sector'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
                 @endif
             </div>
         </div>
@@ -145,6 +145,12 @@
                     </flux:table.rows>
                 </flux:table>
             </div>
+            @if (collect($data['by_agent'])->isNotEmpty())
+                <div class="border-t border-line p-4">
+                    <p class="mb-3 text-xs font-semibold text-ink-3">1ª resposta mediana, contra o SLA de {{ $sla }} min</p>
+                    <x-agent-chart caption="1ª resposta mediana por atendente" :rows="collect($data['by_agent'])->map(fn ($row) => ['name' => $row['name'], 'seconds' => $row['median_seconds']])->all()" :sla-seconds="$sla * 60" />
+                </div>
+            @endif
         </div>
     </div>
 </section>
