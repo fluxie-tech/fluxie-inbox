@@ -120,7 +120,12 @@ class Inbox extends Component
 
         if (! $this->user()->can('claim', $ticket) || ! (new ClaimTicket)($ticket, $this->user())) {
             $this->notice = 'Outra pessoa assumiu este ticket antes de você.';
+
+            return;
         }
+
+        // O card muda para "Em atendimento", às vezes muito abaixo: a lista rola até ele para não sumir de vista.
+        $this->dispatch('queue-reveal', id: $ticket->id);
     }
 
     /**

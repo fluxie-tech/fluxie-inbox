@@ -45,6 +45,14 @@ class InboxQueueCardTest extends TestCase
         ], $override));
     }
 
+    /** Ticket sem nenhuma mensagem: a linha da prévia diz isso em vez de ficar vazia (parecia card quebrado). */
+    public function test_card_sem_mensagem_diz_sem_mensagens_ainda(): void
+    {
+        $this->ticket();
+
+        $this->assertSame('Sem mensagens ainda', trim($this->node($this->html(), '//*[@data-testid="card-preview"]//*[@data-testid="card-preview-empty"]')->textContent));
+    }
+
     private function html(): string
     {
         return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->html();

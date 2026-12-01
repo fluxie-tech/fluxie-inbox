@@ -125,8 +125,19 @@ class InboxTest extends TestCase
         $lento = Livewire::actingAs($b)->test(Inbox::class)->call('select', $ticket->id);
         Livewire::actingAs($a)->test(Inbox::class)->call('select', $ticket->id)->call('claim');
 
-        $lento->call('claim')->assertSee('Outra pessoa assumiu');
+        $lento->call('claim')->assertSee('Outra pessoa assumiu')->assertNotDispatched('queue-reveal');
         $this->assertSame($a->id, $ticket->fresh()->assigned_user_id);
+    }
+
+    /** Ao assumir, o card troca de seção (às vezes muito abaixo): a tela pede para a lista rolar até ele. */
+    public function test_assumir_pede_para_a_lista_mostrar_o_card(): void
+    {
+        $ticket = $this->ticket();
+
+        Livewire::actingAs($this->user())->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('claim')
+            ->assertDispatched('queue-reveal', id: $ticket->id);
     }
 
     public function test_enviar_despacha_job_e_limpa_rascunho(): void
