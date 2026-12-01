@@ -165,7 +165,6 @@ function start(id) {
 
     function render() {
         const off = document.getElementById('alerts-offline');
-        const strip = document.getElementById('alerts-audio');
 
         if (off) {
             off.hidden = !offline;
@@ -173,9 +172,10 @@ function start(id) {
             off.dataset.signature = dropToken;
         }
 
-        if (strip) {
-            strip.hidden = audioStripHidden(settings, audio, remembered(), STATES.some((state) => state.active()));
-        }
+        const silent = audioStripHidden(settings, audio, remembered(), STATES.some((state) => state.active()));
+
+        // Aviso de som desligado mora no sino: a linha do popover, o ícone no botão e o texto para leitor de tela.
+        document.querySelectorAll('[data-audio-row], [data-audio-icon], [data-audio-label]').forEach((node) => (node.hidden = silent));
     }
 
     function sync() {

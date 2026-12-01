@@ -24,6 +24,29 @@ class BellTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_sino_traz_o_aviso_de_som_desligado_escondido_e_fora_do_morph(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.Livewire::test(Bell::class)->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $row = $xpath->query('//*[@data-audio-row]')->item(0);
+        $icon = $xpath->query('//button//*[@data-audio-icon]')->item(0);
+        $this->assertNotNull($row);
+        $this->assertNotNull($icon);
+
+        foreach ([$row, $icon] as $node) {
+            $this->assertTrue($node->hasAttribute('hidden'));
+            $this->assertTrue($node->hasAttribute('wire:ignore'));
+        }
+
+        $this->assertStringContainsString('Som desligado neste navegador', $row->textContent);
+        $this->assertNotNull($xpath->query('.//button[@id="alerts-audio-enable"]', $row)->item(0));
+        $this->assertSame('true', $icon->getAttribute('aria-hidden'));
+        $this->assertStringContainsString('som desligado', $xpath->query('.//*[@data-audio-icon]/following-sibling::*[contains(@class,"sr-only")] | .//*[@data-audio-icon]//*[contains(@class,"sr-only")]', $icon->parentNode)->item(0)?->textContent ?? '');
+    }
+
     public function test_versao_nova_mostra_o_numero_e_nao_o_alerta_generico(): void
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);

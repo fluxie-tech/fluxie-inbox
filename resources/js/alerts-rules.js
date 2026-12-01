@@ -85,7 +85,8 @@ export function audioStripHidden(settings, audio, remembered = false, critical =
 }
 
 // Dispensar uma faixa do topo: esconde por um prazo (`ms`) e ela volta sozinha. `store`: onde a dispensa fica guardada, `local`
-// (localStorage, vale entre abas e visitas) ou `session` (sessionStorage, só nesta aba). `ms: null` (sem prazo) segue aceito, mas nenhuma regra o usa hoje.
+// (localStorage, vale entre abas e visitas) ou `session` (sessionStorage, só nesta aba). `ms: null` (sem prazo) segue aceito,
+// mas nenhuma regra o usa hoje.
 // `grows`: só volta quando o número aumenta (SLA). `set`: a assinatura é uma lista (canais fora do ar) e só volta com item novo (um canal que se
 // recupera não reabre a faixa). Nos demais, qualquer assinatura diferente (o problema mudou) traz a faixa de volta.
 export const DISMISSALS = {

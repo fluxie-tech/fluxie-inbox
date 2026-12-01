@@ -44,10 +44,6 @@ class AlertBannersCompactTest extends TestCase
             $this->assertStringContainsString('truncate', $text->getAttribute('class'), $kind);
             $this->assertSame(trim(preg_replace('/\s+/', ' ', $text->textContent)), $text->getAttribute('title'), $kind);
         }
-
-        $audio = $xpath->query('//*[@id="alerts-audio"]')->item(0);
-        $this->assertStringContainsString('py-1.5', $audio->getAttribute('class'));
-        $this->assertStringContainsString('truncate', $xpath->query('.//p', $audio)->item(0)->getAttribute('class'));
     }
 
     public function test_botoes_dos_avisos_sao_flux_button_pequeno(): void
@@ -75,8 +71,5 @@ class AlertBannersCompactTest extends TestCase
             $this->assertStringContainsString('sm:truncate', $text->getAttribute('class'), $kind);
             $this->assertDoesNotMatchRegularExpression('/(^|\s)truncate(\s|$)/', $text->getAttribute('class'), $kind);
         }
-
-        $audio = $xpath->query('//*[@id="alerts-audio"]')->item(0);
-        $this->assertStringContainsString('max-sm:flex-wrap', $audio->getAttribute('class'));
     }
 }

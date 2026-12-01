@@ -74,9 +74,9 @@ class DismissibleBannersTest extends TestCase
 
         $this->assertStringContainsString('data-dismiss="offline"', $html);
         $this->assertStringContainsString('data-signature="0"', $html);
-        $this->assertStringContainsString('data-dismiss="audio"', $html);
-        $this->assertGreaterThanOrEqual(2, substr_count($html, 'aria-label="Dispensar aviso de'));
-        $this->assertSame(2, substr_count($html, 'data-dismiss-button="'));
+        $this->assertStringNotContainsString('id="alerts-audio"', $html);
+        $this->assertStringNotContainsString('data-dismiss="audio"', $html);
+        $this->assertSame(1, substr_count($html, 'data-dismiss-button="'));
     }
 
     private function signature(string $html, string $kind): string

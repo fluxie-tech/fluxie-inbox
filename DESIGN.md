@@ -378,6 +378,8 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
 ### Navigation
 - **Menu lateral:** itens do Flux sidebar com ícone de 16 px, grupos com título em `ink-3` (o zinc-400 do Flux não passava
   contraste), Configuração separada no fim, recolhível para só ícones. Item ativo pelo estado do Flux.
+- **Sino:** o aviso de som desligado mora nele: ícone `speaker-x-mark` de 12 px no canto do botão e, no rodapé do popover, a linha
+  "Som desligado neste navegador" com "Ativar som". Mesma regra de antes (sem som ativo e sem lembrança, ou alerta crítico); não é faixa e não se dispensa.
 - **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
 
 ### Conversa (signature)
