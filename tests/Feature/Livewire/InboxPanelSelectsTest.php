@@ -53,7 +53,7 @@ class InboxPanelSelectsTest extends TestCase
     public static function panels(): array
     {
         return [
-            'transferir, setor' => ['transfer', 'Sem setor \(atual\)'],
+            'transferir, setor' => ['transfer', 'Fila geral \(atual\)'],
             'encerrar' => ['close', 'Motivo do encerramento'],
             'transferir, pessoa' => ['transfer', 'Ninguém: vai para a fila do setor'],
         ];
