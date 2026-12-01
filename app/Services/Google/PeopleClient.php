@@ -22,10 +22,10 @@ class PeopleClient
 
     private const MAX_ATTEMPTS = 4;
 
-    // Pior caso de um envio: 6 chamadas de 10 s mais 40 s de espera cabem nos 110 s do job (`SyncContactToGoogleJob`).
+    // Pior caso de um envio (adoção): 7 chamadas de 10 s, 30 s de espera por 429 e 3 s de aquecimento = 103 s, dentro dos 110 s do job (`SyncContactToGoogleJob`).
     private const TIMEOUT_SECONDS = 10;
 
-    private const MAX_TOTAL_WAIT_SECONDS = 40;
+    private const MAX_TOTAL_WAIT_SECONDS = 30;
 
     private const MAX_BACKOFF_SECONDS = 30;
 

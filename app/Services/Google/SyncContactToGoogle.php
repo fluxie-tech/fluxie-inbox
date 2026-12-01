@@ -65,7 +65,7 @@ class SyncContactToGoogle
     private function skip(Contact $contact): string
     {
         if ($this->account->isConnected() && ($contact->edited_at !== null || GoogleSettings::autoCreate())) {
-            $contact->forceFill(['google_attempted_at' => now()])->save();
+            Contact::query()->whereKey($contact->id)->toBase()->update(['google_attempted_at' => now()]);
         }
 
         return 'skipped';
@@ -202,9 +202,13 @@ class SyncContactToGoogle
         }
 
         $digits = (string) preg_replace('/\D/', '', (string) $contact->wa_id);
-        $national = str_starts_with($digits, '55') ? substr($digits, 2) : $digits;
+        $queries = ['+'.$digits];
 
-        return array_values(array_unique(['+'.$digits, $national, substr($digits, -8)]));
+        if (str_starts_with($digits, '55')) {
+            $queries[] = substr($digits, 2);
+        }
+
+        return [...$queries, substr($digits, -8)];
     }
 
     private function hasPhoneOf(Contact $contact, GooglePerson $candidate): bool

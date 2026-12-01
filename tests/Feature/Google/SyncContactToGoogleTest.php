@@ -98,12 +98,15 @@ class SyncContactToGoogleTest extends TestCase
         $this->connect();
         Http::fake();
         $stuck = $this->contact(['wa_id' => null, 'lid' => '1@lid']);
+        Contact::query()->whereKey($stuck->id)->toBase()->update(['updated_at' => now()->subDay()]);
+        $stuckUpdatedAt = $stuck->fresh()?->updated_at;
         $off = $this->auto();
 
         $this->assertSame('skipped', $this->sync($stuck));
         $this->assertSame('skipped', $this->sync($off));
 
         $this->assertNotNull($stuck->fresh()?->google_attempted_at);
+        $this->assertEquals($stuckUpdatedAt, $stuck->fresh()?->updated_at, 'registrar a tentativa não mexe no updated_at');
         $this->assertNull($off->fresh()?->google_attempted_at);
     }
 
@@ -239,6 +242,20 @@ class SyncContactToGoogleTest extends TestCase
 
         $this->assertSame('created', $this->sync($this->contact()));
         $this->assertCount(0, $this->sent(':updateContact'));
+    }
+
+    public function test_numero_estrangeiro_busca_so_pelo_mais_e_pelos_oito_finais(): void
+    {
+        $this->connect();
+        $this->fakeGoogle();
+        $this->sync($this->contact(['wa_id' => '14155551234@c.us']));
+
+        $queries = array_map(function (Request $r): string {
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+            return (string) $q['query'];
+        }, $this->sent(':searchContacts'));
+        $this->assertSame(['', '+14155551234', '55551234'], $queries);
     }
 
     public function test_acha_o_telefone_salvo_sem_55_e_sem_o_nono_digito(): void
