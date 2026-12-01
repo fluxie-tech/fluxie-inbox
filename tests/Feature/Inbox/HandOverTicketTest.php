@@ -15,6 +15,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\TicketAssigned;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -168,6 +169,37 @@ class HandOverTicketTest extends TestCase
 
         $this->assertSame($this->supervisor->id, $ticket->assigned_user_id);
         $this->assertSame($this->financeiro->id, $ticket->sector_id);
+    }
+
+    public function test_trava_a_sessao_do_bot_antes_do_setor_e_do_ticket_na_mesma_ordem_da_automacao(): void
+    {
+        $person = $this->attendant($this->financeiro);
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        BotSession::factory()->create(['ticket_id' => $ticket->id, 'state' => BotSession::ACTIVE, 'waiting' => 'menu', 'expires_at' => now()->addHour()]);
+
+        DB::enableQueryLog();
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, $this->financeiro, $person));
+
+        $locks = collect(DB::getQueryLog())->map(fn (array $q): string => strtolower($q['query']))
+            ->filter(fn (string $q): bool => str_contains($q, 'for update') || str_contains($q, 'for share'))
+            ->map(fn (string $q): string => match (true) {
+                str_contains($q, 'from "bot_sessions"') && str_contains($q, 'for update') => 'sessao',
+                str_contains($q, 'from "sectors"') && str_contains($q, 'for share') => 'setor',
+                str_contains($q, 'from "tickets"') && str_contains($q, 'for update') => 'ticket',
+                default => 'outro',
+            })->values()->all();
+
+        $this->assertSame(['sessao', 'setor', 'ticket'], array_slice($locks, 0, 3));
+    }
+
+    public function test_modelo_velho_com_setor_que_a_pessoa_nao_atende_mais_e_recusado_no_caminho_que_mantem_o_setor(): void
+    {
+        $person = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
+        Ticket::query()->whereKey($ticket->id)->update(['sector_id' => $this->financeiro->id]);
+
+        $this->assertFalse((new HandOverTicket)($ticket, $this->supervisor, null, $person));
+        $this->assertSame(0, $ticket->events()->count());
     }
 
     public function test_modelo_velho_usa_o_responsavel_real_do_banco_no_evento(): void

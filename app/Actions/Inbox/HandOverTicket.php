@@ -28,6 +28,9 @@ class HandOverTicket
         }
 
         return DB::transaction(function () use ($ticket, $actor, $newSectorId, $person, $note): bool {
+            // Ordem de travas igual à da automação (sessão, setor, ticket): outra ordem faz deadlock quando as duas correm juntas.
+            BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
+
             // O setor é relido com trava antes do ticket (mesma ordem do DeleteSector): o modelo recebido pode estar velho.
             if ($newSectorId !== null && Sector::lockForReceiving($newSectorId) === null) {
                 return false;
@@ -36,6 +39,11 @@ class HandOverTicket
             // Dono e setor de antes vêm da linha travada, não do modelo recebido (que pode estar velho).
             $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'status', 'sector_id', 'assigned_user_id']);
             $wasPending = $locked?->status === TicketStatus::PENDENTE;
+
+            // Mantendo o setor, vale o setor real do banco: o modelo recebido pode ter ficado velho antes da trava.
+            if ($newSectorId === null && ! $person->canHandleSector($locked?->sector_id)) {
+                return false;
+            }
 
             $changed = Ticket::query()
                 ->whereKey($ticket->id)
