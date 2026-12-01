@@ -40,8 +40,9 @@ equipe encerrar, sem o encerramento automático por inatividade do cliente (avis
   conversa hoje só tem mensagens e notas, e pôr eventos nela é trabalho maior.
 - Ticket reaberto ou novo ticket do mesmo contato começa sem a marca (ela é do atendimento, não do cliente).
 - **Compacto, avatar:** hoje encolhe para 28 px com o selo do canal deslocado e o card alinhado ao topo; o dono achou
-  desproporcional. Ajustar para o avatar e os selos (canal, SLA) ficarem na mesma proporção do Confortável, alinhados ao bloco
-  de texto do card. Medidas finais na conferência visual, com antes/depois mostrado ao dono.
+  desproporcional. Decisão do dono (01/12): a foto fica centralizada na altura do card da fila (meio da linha do ticket, não
+  presa no topo), e os selos (canal, SLA) mantêm a proporção do Confortável. Vale nos cards da fila e de Encerrados. Medidas
+  finais na conferência visual, com antes/depois mostrado ao dono.
 
 ## Restrições
 
