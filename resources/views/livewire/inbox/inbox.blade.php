@@ -289,7 +289,7 @@
                     @endphp
                     @if ($canTransfer || $canReassign || $canPauseAutoClose)
                         <flux:dropdown position="bottom" align="end" @class(['@3xl:hidden' => ! $canReassign && ! $canPauseAutoClose])>
-                            <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" tooltip="Mais ações" />
+                            <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" title="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
                                 @if ($canTransfer)

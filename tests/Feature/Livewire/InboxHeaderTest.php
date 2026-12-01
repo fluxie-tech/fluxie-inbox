@@ -365,4 +365,16 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(['Não fecha sozinho'], $this->menuItems($xpath));
         $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]/ancestor-or-self::*[contains(@class,"@3xl:hidden")]')->length);
     }
+
+    /** Tooltip no gatilho do menu ⋯ faz o Esc fechar o menu com InvalidStateError (showPopover); o title dá o mesmo aviso sem popover. */
+    public function test_gatilho_do_menu_mais_acoes_usa_title_e_nao_tooltip(): void
+    {
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importa o gatilho do menu
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);
+
+        $trigger = $xpath->query('//header//button[@aria-label="Mais ações"]')->item(0);
+        $this->assertNotNull($trigger);
+        $this->assertSame(0, $xpath->query('ancestor::*[name()="ui-tooltip"]', $trigger)->length);
+        $this->assertSame('Mais ações', $trigger->getAttribute('title'));
+    }
 }
