@@ -43,6 +43,25 @@ class GoogleAutoCreateSettingTest extends TestCase
         $this->assertFalse(GoogleSettings::autoCreate());
     }
 
+    public function test_cada_atualizacao_da_chave_autoriza_de_novo(): void
+    {
+        $admin = $this->admin();
+        $page = Livewire::actingAs($admin)->test(GoogleContacts::class);
+
+        $admin->update(['role' => UserRole::SUPERVISOR]);
+
+        $page->set('autoCreate', true)->assertForbidden();
+        $this->assertFalse(GoogleSettings::autoCreate());
+    }
+
+    public function test_google_auto_at_nao_entra_por_atribuicao_em_massa(): void
+    {
+        $contact = Contact::factory()->create();
+        $contact->fill(['google_auto_at' => now()])->save();
+
+        $this->assertNull($contact->fresh()?->google_auto_at);
+    }
+
     public function test_tela_mostra_rotulo_descricao_e_contagem(): void
     {
         Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => 'people/c1']);
