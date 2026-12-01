@@ -230,7 +230,7 @@
             </header>
 
             @if ($panel === 'transfer')
-                <form wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
+                <form wire:key="panel-transfer" wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     {{-- Setor atual que não recebe tickets (desativado ou nenhum) segue como primeira opção, marcada e válida só junto com uma pessoa. --}}
                     @php
                         $currentOutside = $ticket->sector_id === null || ! $sectors->contains('id', $ticket->sector_id);
@@ -278,7 +278,7 @@
             @elseif ($panel === 'close')
                 {{-- Uma linha (motivo + botões) para não engolir a conversa; o resumo abre sozinho quando o motivo exige e, nos outros casos,
                      fica a um clique ("Adicionar resumo"). --}}
-                <form wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="space-y-2 border-b border-line bg-surface px-4 py-3">
+                <form wire:key="panel-close" wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="space-y-2 border-b border-line bg-surface px-4 py-3">
                     <p class="text-xs text-ink-3">Encerrar {{ $ticket->protocol }}. A próxima mensagem do cliente abre um ticket novo.</p>
                     <div x-data="{ summary: false }" class="space-y-2">
                         <div class="flex flex-wrap items-start gap-2">
