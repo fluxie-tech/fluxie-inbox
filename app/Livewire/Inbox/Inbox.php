@@ -5,7 +5,6 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
-use App\Enums\QueueDensity;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
@@ -315,7 +314,7 @@ class Inbox extends Component
 
         return view('livewire.inbox.inbox', [
             ...app(TicketQueueQuery::class)->snapshot($user, $this->tab, $this->tagId, $this->search, $ticket),
-            'compact' => $user->queue_density === QueueDensity::COMPACTO,
+            'compact' => $user->prefersCompactQueue(),
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),

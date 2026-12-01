@@ -132,6 +132,12 @@ class User extends Authenticatable implements PasskeyUser
         return $this->role !== UserRole::ATENDENTE;
     }
 
+    /** Fila no modo Compacto (escolha do usuário no menu dele). */
+    public function prefersCompactQueue(): bool
+    {
+        return $this->queue_density === QueueDensity::COMPACTO;
+    }
+
     /**
      * Pode atender tickets desse setor: ticket sem setor é de todos; supervisor e admin atendem qualquer um.
      */
