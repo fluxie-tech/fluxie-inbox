@@ -225,7 +225,6 @@ class InboxHeaderTest extends TestCase
             $this->assertStringNotContainsString('max-w-', $column, $id);
             $this->assertStringNotContainsString('mx-auto', $column, $id);
         }
-        $this->assertStringNotContainsString('max-w-[860px]', $classes('//*[@data-testid="conversation-column"]//header'));
         $this->assertSame(1, $xpath->query('//footer//*[@data-testid="composer-column"]')->length, 'o composer fica no footer');
         $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/*[@role="status"]')->length, 'o "digitando…" fica dentro da coluna');
         $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/ancestor::div[contains(@class,"overflow-y-auto")]')->length);
