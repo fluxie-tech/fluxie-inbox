@@ -12,41 +12,89 @@ export function isComingUp(status, contentType) {
     return [0, 502, 503, 504].includes(status);
 }
 
-if (typeof document !== 'undefined') {
-    let watching = false;
+/**
+ * Controla o ciclo do reinício. `failed()` só confirma a queda (o `/up` não responde) antes de mostrar o aviso: um tropeço de rede
+ * não recarrega nem perde o rascunho. Com a queda confirmada, a cada ciclo reexibe o aviso (um `wire:navigate` pode escondê-lo) e,
+ * quando o `/up` responde, recarrega uma única vez.
+ */
+export function createRestartGuard({ checkUp, reload, show, schedule }) {
+    let state = 'idle';
+    let inFlight = false;
+    let reloading = false;
 
-    const watchUp = () => {
-        if (watching) {
+    const tick = async () => {
+        if (inFlight || reloading) {
             return;
         }
 
-        watching = true;
-        const timer = setInterval(async () => {
-            try {
-                const response = await fetch('/up', { cache: 'no-store' });
+        inFlight = true;
+        show();
+        const up = await checkUp();
+        inFlight = false;
 
-                if (response.ok) {
-                    clearInterval(timer);
-                    window.location.reload();
-                }
-            } catch {
-                // Ainda sem rede: tenta de novo no próximo ciclo.
+        if (up && !reloading) {
+            reloading = true;
+            reload();
+
+            return;
+        }
+
+        schedule(tick, 3000);
+    };
+
+    return {
+        async failed() {
+            if (state !== 'idle') {
+                return;
             }
-        }, 3000);
+
+            state = 'checking';
+
+            if (await checkUp()) {
+                state = 'idle';
+
+                return;
+            }
+
+            state = 'down';
+            tick();
+        },
+    };
+}
+
+if (typeof document !== 'undefined') {
+    const checkUp = async () => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+
+        try {
+            return (await fetch('/up', { cache: 'no-store', signal: controller.signal })).ok;
+        } catch {
+            return false;
+        } finally {
+            clearTimeout(timeout);
+        }
     };
 
     const show = () => {
-        document.querySelector('[data-restart-overlay]')?.removeAttribute('hidden');
-        watchUp();
+        const overlay = document.querySelector('[data-restart-overlay]');
+
+        overlay?.removeAttribute('hidden');
+
+        if (overlay && !overlay.matches(':popover-open')) {
+            overlay.showPopover();
+        }
     };
+
+    const guard = createRestartGuard({ checkUp, reload: () => window.location.reload(), show, schedule: setTimeout });
 
     document.addEventListener('livewire:init', () => {
         window.Livewire.interceptRequest(({ onError, onFailure }) => {
-            onFailure(show);
+            onFailure(() => guard.failed());
             onError(({ response, preventDefault }) => {
                 if (isComingUp(response.status, response.headers.get('content-type'))) {
                     preventDefault();
-                    show();
+                    guard.failed();
                 }
             });
         });
