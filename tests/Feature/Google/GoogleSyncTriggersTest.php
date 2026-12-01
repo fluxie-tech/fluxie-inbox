@@ -268,6 +268,18 @@ class GoogleSyncTriggersTest extends TestCase
         $this->assertSame($first, $pushed);
     }
 
+    public function test_varredura_nao_deixa_os_ja_tentados_travarem_os_novos(): void
+    {
+        Queue::fake();
+        $this->connect();
+        Contact::factory()->edited()->count(100)->create(['google_attempted_at' => now()->subMinutes(5)]);
+        $fresh = $this->pending();
+
+        $this->assertSame(100, app(SyncPendingContacts::class)());
+
+        $this->assertQueuedFor($fresh);
+    }
+
     public function test_varredura_nao_faz_nada_sem_conexao_ativa(): void
     {
         Queue::fake();

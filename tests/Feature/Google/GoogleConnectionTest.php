@@ -237,6 +237,41 @@ class GoogleConnectionTest extends TestCase
         }
     }
 
+    public function test_primeira_conexao_nao_zera_o_espelho(): void
+    {
+        $contact = Contact::factory()->create($this->mirrored());
+        $updatedAt = $contact->updated_at;
+
+        app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
+
+        $this->assertSame('people/c1', $contact->refresh()->google_resource_name);
+        $this->assertEquals($updatedAt, $contact->updated_at);
+    }
+
+    public function test_trocar_de_conta_nao_mexe_no_updated_at(): void
+    {
+        $contact = Contact::factory()->create($this->mirrored());
+        $updatedAt = $contact->updated_at;
+        app(GoogleAccount::class)->connect('antiga@gmail.com', 'a', 'r', 3600);
+
+        $this->travel(5)->minutes();
+        app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
+
+        $this->assertNull($contact->refresh()->google_resource_name);
+        $this->assertEquals($updatedAt, $contact->updated_at);
+    }
+
+    public function test_desconectar_sem_refresh_token_nao_chama_o_google(): void
+    {
+        Http::fake();
+        $this->connection(['refresh_token' => null]);
+
+        app(GoogleAccount::class)->disconnect();
+
+        Http::assertNothingSent();
+        $this->assertSame(0, GoogleConnection::query()->count());
+    }
+
     public function test_callback_sem_o_escopo_de_contatos_nao_conecta_e_avisa(): void
     {
         $this->fakeGoogleUser(scopes: ['email']);

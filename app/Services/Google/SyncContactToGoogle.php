@@ -3,6 +3,7 @@
 namespace App\Services\Google;
 
 use App\Models\Contact;
+use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\Log;
 
@@ -20,7 +21,7 @@ class SyncContactToGoogle
     public function __invoke(Contact $contact): string
     {
         if (! $this->account->isConnected() || ! $this->mapper->isEligible($contact)) {
-            return 'skipped';
+            return $this->skip($contact);
         }
 
         $auto = $this->mapper->isAuto($contact) && $contact->edited_at === null;
@@ -58,6 +59,16 @@ class SyncContactToGoogle
         ]);
 
         return $result;
+    }
+
+    /** Conectado mas inelegível: registra a tentativa, senão o contato preso voltaria no começo de toda varredura (com a chave desligada ele nem é pendente). */
+    private function skip(Contact $contact): string
+    {
+        if ($this->account->isConnected() && ($contact->edited_at !== null || GoogleSettings::autoCreate())) {
+            $contact->forceFill(['google_attempted_at' => now()])->save();
+        }
+
+        return 'skipped';
     }
 
     /**

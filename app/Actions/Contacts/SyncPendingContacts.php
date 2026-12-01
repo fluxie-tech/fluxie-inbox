@@ -34,6 +34,7 @@ class SyncPendingContacts
             ->where(fn (Builder $query) => $query
                 ->whereNull('google_error')
                 ->orWhere('google_attempted_at', '<=', now()->subHours(self::RETRY_AFTER_ERROR_HOURS)))
+            ->orderByRaw('google_attempted_at asc nulls first')
             ->orderBy('id')
             ->limit(self::MAX_PER_RUN)
             ->get()

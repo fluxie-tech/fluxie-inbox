@@ -6,6 +6,7 @@ use App\Enums\GoogleConnectionStatus;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Settings\GoogleSettings;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -33,31 +34,33 @@ class GoogleAccount
     /** Grava a conta (a única linha). Sem refresh token novo, o antigo é mantido. */
     public function connect(string $email, string $accessToken, ?string $refreshToken, int $expiresIn): GoogleConnection
     {
-        // Outra conta: o espelho de contatos era da anterior, então recomeça (uma só UPDATE). A mesma conta não zera nada.
-        $last = GoogleSettings::lastAccountEmail();
+        return DB::transaction(function () use ($email, $accessToken, $refreshToken, $expiresIn): GoogleConnection {
+            // Outra conta: o espelho de contatos era da anterior, então recomeça (uma só UPDATE). A mesma conta não zera nada.
+            $last = GoogleSettings::lastAccountEmail();
 
-        if ($last !== null && $last !== $email) {
-            Contact::query()->update([
-                'google_resource_name' => null, 'google_etag' => null, 'google_payload_hash' => null,
-                'google_synced_at' => null, 'google_error' => null, 'google_auto_at' => null,
-            ]);
-        }
+            if ($last !== null && $last !== $email) {
+                Contact::query()->toBase()->update([
+                    'google_resource_name' => null, 'google_etag' => null, 'google_payload_hash' => null,
+                    'google_synced_at' => null, 'google_error' => null, 'google_auto_at' => null,
+                ]);
+            }
 
-        GoogleSettings::rememberAccount($email);
+            GoogleSettings::rememberAccount($email);
 
-        $connection = $this->current() ?? new GoogleConnection;
+            $connection = $this->current() ?? new GoogleConnection;
 
-        $connection->fill([
-            'account_email' => $email,
-            'access_token' => $accessToken,
-            'refresh_token' => $refreshToken ?? $connection->refresh_token,
-            'expires_at' => now()->addSeconds($expiresIn),
-            'status' => GoogleConnectionStatus::CONNECTED,
-            'last_error' => null,
-            'connected_at' => now(),
-        ])->save();
+            $connection->fill([
+                'account_email' => $email,
+                'access_token' => $accessToken,
+                'refresh_token' => $refreshToken ?? $connection->refresh_token,
+                'expires_at' => now()->addSeconds($expiresIn),
+                'status' => GoogleConnectionStatus::CONNECTED,
+                'last_error' => null,
+                'connected_at' => now(),
+            ])->save();
 
-        return $connection;
+            return $connection;
+        });
     }
 
     /** Revoga o acesso no Google (falha tolerada, sem o token no log) e apaga a conta. */

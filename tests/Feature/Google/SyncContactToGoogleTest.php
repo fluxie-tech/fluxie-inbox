@@ -93,6 +93,20 @@ class SyncContactToGoogleTest extends TestCase
             ->map(fn (array $pair): Request => $pair[0])->values()->all();
     }
 
+    public function test_inelegivel_conectado_registra_a_tentativa_mas_a_chave_desligada_nao(): void
+    {
+        $this->connect();
+        Http::fake();
+        $stuck = $this->contact(['wa_id' => null, 'lid' => '1@lid']);
+        $off = $this->auto();
+
+        $this->assertSame('skipped', $this->sync($stuck));
+        $this->assertSame('skipped', $this->sync($off));
+
+        $this->assertNotNull($stuck->fresh()?->google_attempted_at);
+        $this->assertNull($off->fresh()?->google_attempted_at);
+    }
+
     public function test_pula_sem_conexao_sem_edicao_ou_sem_como_ser_achado(): void
     {
         Http::fake();
