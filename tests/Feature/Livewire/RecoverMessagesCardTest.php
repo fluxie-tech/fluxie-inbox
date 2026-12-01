@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -83,6 +84,20 @@ class RecoverMessagesCardTest extends TestCase
         $this->travelTo(now()->addSeconds(2));
         $card->call('checkRecoverResult')->assertSee('Sem resposta da recuperação ainda. Se chegar mensagem, o sino avisa.')
             ->assertDontSee('Recuperação pedida')->assertSet('recoverPending', false);
+    }
+
+    public function test_o_estado_do_poll_nao_muda_pelo_cliente(): void
+    {
+        $card = $this->card(Channel::factory()->connected()->create());
+
+        foreach (['recoverPending' => true, 'recoverAskedAt' => 1] as $property => $value) {
+            try {
+                $card->set($property, $value);
+                $this->fail($property.' aceitou mudança do cliente');
+            } catch (CannotUpdateLockedPropertyException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     public function test_a_janela_padrao_e_de_24_horas(): void

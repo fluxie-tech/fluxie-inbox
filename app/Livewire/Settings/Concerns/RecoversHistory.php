@@ -6,6 +6,7 @@ use App\Jobs\ImportHistoryJob;
 use App\Jobs\RecoverMessagesJob;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 
 /**
  * As duas ações do cartão do canal que puxam mensagens do WhatsApp para dentro do sistema: recuperar uma janela de horas e
@@ -20,9 +21,11 @@ trait RecoversHistory
     public ?string $recoverNotice = null;
 
     /** A rodada manual foi pedida e o job ainda não deixou o resultado: o cartão consulta de tempos em tempos. */
+    #[Locked]
     public bool $recoverPending = false;
 
     /** Instante (timestamp) do pedido da recuperação manual, para o poll desistir. */
+    #[Locked]
     public int $recoverAskedAt = 0;
 
     public ?string $importNotice = null;
