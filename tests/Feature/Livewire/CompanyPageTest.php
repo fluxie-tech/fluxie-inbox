@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\UserRole;
 use App\Livewire\Settings\Company;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,6 +106,19 @@ class CompanyPageTest extends TestCase
         }
 
         $this->assertNull(CompanySettings::accessContactUserId());
+        $this->assertSame(0, AuditLog::query()->count());
+    }
+
+    public function test_contato_salvo_que_deixou_de_ser_admin_ativo_abre_em_automatico_e_nao_trava_o_salvar(): void
+    {
+        $escolhido = User::factory()->create(['role' => UserRole::ADMIN]);
+        CompanySettings::save(['accessContactUserId' => $escolhido->id]);
+        $escolhido->update(['active' => false]);
+
+        $this->page()->assertSet('accessContactUserId', '')
+            ->set('name', 'Outra Empresa')->call('save')->assertHasNoErrors();
+
+        $this->assertSame('Outra Empresa', CompanySettings::name());
     }
 
     public function test_a_tela_abre_com_os_valores_salvos(): void

@@ -139,7 +139,10 @@ class SettingsAuditTest extends TestCase
         $this->assertSame($admin->id, $log->actor_user_id);
 
         $page->set('accessContactUserId', '')->call('save');
-        $this->assertSame('automático', AuditLog::query()->latest('id')->first()?->subject);
+        $this->assertSame(2, AuditLog::query()->count());
+        $last = AuditLog::query()->latest('id')->firstOrFail();
+        $this->assertSame('access_contact.updated', $last->action);
+        $this->assertSame('automático', $last->subject);
     }
 
     public function test_expurgo_manual_grava_o_pedido(): void
