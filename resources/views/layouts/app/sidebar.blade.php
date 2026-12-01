@@ -127,6 +127,8 @@
             </flux:toast.group>
         @endpersist
 
+        <x-restart-overlay />
+
         @fluxScripts
     </body>
 </html>

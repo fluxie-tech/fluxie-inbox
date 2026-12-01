@@ -62,6 +62,7 @@ class AutoCloseClock
     private function waitingOn(Ticket $ticket): ?Message
     {
         $enters = $this->config->enabled
+            && $ticket->auto_close_paused_at === null
             && in_array($ticket->status, [TicketStatus::PENDENTE, TicketStatus::EM_ATENDIMENTO], true)
             && ! ($ticket->status === TicketStatus::PENDENTE && $ticket->botSession()->active()->whereNotNull('expires_at')->exists());
 

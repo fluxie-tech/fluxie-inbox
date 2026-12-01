@@ -573,8 +573,8 @@ class InboxQueueCardTest extends TestCase
         $badge = $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]'));
         $this->assertContains('size-3', $badge, 'selo de 12 px, abaixo do texto do monograma');
         $this->assertContains('ring-1', $badge);
-        $this->assertContains('-end-1.5', $badge);
-        $this->assertContains('-bottom-1.5', $badge);
+        $this->assertContains('-end-[3px]', $badge);
+        $this->assertContains('-bottom-[3px]', $badge);
         $this->assertNotContains('-bottom-1', $badge);
         $this->assertContains('size-2', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
     }
@@ -638,5 +638,35 @@ class InboxQueueCardTest extends TestCase
 
         $comfortable = $this->xpath($this->html());
         $this->assertSame(1, $comfortable->query($time)->length, 'mesma chave da hora no confortável');
+    }
+
+    public function test_cadeado_aparece_ao_lado_da_hora_nos_dois_modos_so_com_o_ticket_marcado(): void
+    {
+        $marked = $this->ticket(['auto_close_paused_at' => now()]);
+        $this->ticket(['contact_id' => Contact::factory()->create()->id]);
+        $lock = '//*[@data-testid="keep-open-lock"][@title="Não fecha sozinho"][@aria-label="Não fecha sozinho"]';
+
+        foreach ([$this->html(), Livewire::actingAs($this->compactUser())->test(Inbox::class)->html()] as $html) {
+            $xpath = $this->xpath($html);
+            $this->assertSame(1, $xpath->query($lock)->length, 'um cadeado só, no ticket marcado');
+            $this->assertSame(1, $xpath->query($lock.'/following-sibling::*[@data-testid="card-time"][@*[name()="wire:key"]="card-time-'.$marked->id.'"]')->length, 'logo antes da hora');
+            $this->assertSame(0, $xpath->query($lock.'/text()[normalize-space()]')->length);
+        }
+    }
+
+    public function test_avatar_fica_no_meio_da_altura_do_card_da_fila_e_de_encerrados_nos_dois_modos(): void
+    {
+        $this->ticket();
+        $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'contact_id' => Contact::factory()->create()->id]);
+
+        foreach ([$this->compactUser(), User::factory()->create(['role' => UserRole::ADMIN])] as $user) {
+            foreach ([[], ['tab' => 'encerrados']] as $props) {
+                $xpath = $this->xpath(Livewire::actingAs($user)->test(Inbox::class, $props)->html());
+                $first = $xpath->query('//div[contains(@class,"vt-queue-list")]/button/*[1]');
+
+                $this->assertSame(1, $first->length);
+                $this->assertStringContainsString('self-center', $first->item(0)->getAttribute('class'));
+            }
+        }
     }
 }

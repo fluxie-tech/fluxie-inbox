@@ -75,9 +75,10 @@ class MergeLidContact
             'last_inbound_at' => $this->later($survivor->last_inbound_at, $loser->last_inbound_at),
             'last_outbound_at' => $this->later($survivor->last_outbound_at, $loser->last_outbound_at),
             'first_human_reply_at' => $this->earlier($survivor->first_human_reply_at, $loser->first_human_reply_at),
+            'auto_close_paused_at' => $survivor->auto_close_paused_at ?? $loser->auto_close_paused_at,
         ])->forceFill($this->mergedWait($survivor, $loser))->save();
 
-        $loser->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'closed_reason' => ClosedReason::MESCLADO])->save();
+        $loser->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'closed_reason' => ClosedReason::MESCLADO, 'auto_close_paused_at' => null])->save();
         BotSession::query()->where('ticket_id', $loser->id)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
         TicketEvent::create(['ticket_id' => $loser->id, 'type' => 'merged', 'payload' => ['into_ticket_id' => $survivor->id]]);
 

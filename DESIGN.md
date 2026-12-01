@@ -309,6 +309,8 @@ não é alvo.
 - **Cabeçalho da conversa:** o Inbox e o Histórico usam o mesmo componente (`x-conversation-header-line`): nome em 16 px semibold,
   selos de setor e responsável e a linha protocolo (mono) · telefone · canal. O canal só aparece com 2 ou mais canais ativos e sai
   da vista em coluna estreita. O rótulo de SLA é só do Inbox.
+  Ticket marcado como "Não fecha sozinho" mostra, logo após o selo de status, um cadeado discreto (`lock-closed` micro, `text-ink-3`,
+  com `title` e `aria-label`, sem texto visível); sem a marca, nada aparece.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.
@@ -389,6 +391,12 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   em `danger` com "acima do SLA" em texto (12 px) sob o valor; sem mediana: "—" e nenhum ponto. Desenho `aria-hidden`, tabela `sr-only` com "acima do SLA" ou "dentro do SLA". O "Volume por setor" (`x-bar-chart`) fica contido em `max-w-[560px]`.
 - **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação
   opcional.
+- **Aviso de reinício** (`x-restart-overlay`, em todas as telas logadas): camada superior (popover manual, acima de diálogos) com
+  véu `bg-black/40` e desfoque e, no centro, um cartão (cantos de 12 px, borda `line`, fundo `surface`, sombra `xl`, 14 px em
+  `ink-2`) com um giro de 16 px (parado com movimento reduzido) e "Reiniciando o sistema. A página volta sozinha."; com o próprio
+  navegador sem rede, "Sem conexão. A página volta sozinha.". Só aparece com a queda confirmada (o `/up` não responde): o resto da
+  página fica inerte, uma região `sr-only` com `role="status"` anuncia o texto e, quando o `/up` volta, a página recarrega uma vez.
+  Falha passageira (o `/up` responde) não mostra o aviso: um toast `warning` diz "A ação não terminou. Tente de novo.".
 
 ### Inputs / Fields
 - **Style:** campos do Flux no tamanho padrão (40 px, cantos de 8 px, 14 px de texto), borda zinco com fundo `surface`. O tamanho
@@ -434,16 +442,19 @@ Bolhas ocupam até 75 % da largura e no máximo 68ch, cerca de 75 caracteres de 
 leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
 
 ### Card da fila (signature)
-Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
-chips de setor e etiquetas em 12 px, prévia da última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o
-número em Inter com `tabular-nums`. A linha do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`,
-cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Abas da fila
-(Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador em Inter com `tabular-nums`. As três abas não
-encolhem abaixo do rótulo. O "Mais" com visão escolhida (Pendentes ou Encerrados) perde o chevron em qualquer largura: a variante
-preenchida já marca o escolhido e o botão segue abrindo o menu.
+Linha densa com avatar no meio da altura do card (`self-center`, nos dois modos e em Encerrados; ícone do canal no canto de
+baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600, chips de setor e etiquetas em 12 px, prévia da
+última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o número em Inter com `tabular-nums`. A linha
+do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`, cortado com reticências (`title` com o
+nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Ticket marcado como "Não fecha sozinho" ganha
+um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois modos, centralizado na vertical da linha
+(`self-center`). Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador em Inter com
+`tabular-nums`. As três abas não encolhem abaixo do rótulo.
+O "Mais" com visão escolhida (Pendentes ou Encerrados) perde o chevron em qualquer largura: a variante preenchida já marca o
+escolhido e o botão segue abrindo o menu.
 
 Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): avatar de 28 px (`size-7`,
-monograma de 12 px), selo do canal de 12 px (`ring-1`, ícone de 8 px) deslocado para fora do texto do monograma e ponto de SLA
+monograma de 12 px), selo do canal de 12 px (`ring-1`, ícone de 8 px) a 3 px da borda (a proporção do Confortável) e ponto de SLA
 de 8 px, respiro `py-2`, sem a linha da prévia. O selo de não lidas sobe para a linha do nome, depois da hora, e nunca some;
 o "digitando…" toma o lugar da hora enquanto durar. O Confortável é o descrito acima.
 

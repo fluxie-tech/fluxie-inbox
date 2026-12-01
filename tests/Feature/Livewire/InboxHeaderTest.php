@@ -7,8 +7,10 @@ use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Settings\AutoCloseSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -59,6 +61,7 @@ class InboxHeaderTest extends TestCase
 
     public function test_transferir_e_reatribuir_ficam_no_menu_mais_acoes_e_nao_avulsos(): void
     {
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Reatribuir
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);
 
         $this->assertNotNull($xpath->query('//header//button[@aria-label="Mais ações"]')->item(0));
@@ -69,6 +72,7 @@ class InboxHeaderTest extends TestCase
     /** O responsável com a opção "pode transferir" ligada transfere, mas só supervisor e admin reatribuem. */
     public function test_quem_so_pode_transferir_ve_so_transferir_no_menu(): void
     {
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Reatribuir
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => true]);
 
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
@@ -78,6 +82,7 @@ class InboxHeaderTest extends TestCase
 
     public function test_sem_permissao_de_transferir_nem_reatribuir_nao_ha_menu_mas_o_encerrar_fica(): void
     {
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Reatribuir
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => false]);
 
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
@@ -124,6 +129,7 @@ class InboxHeaderTest extends TestCase
 
     public function test_menu_mais_some_na_coluna_larga_quando_so_tem_transferir(): void
     {
+        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Reatribuir
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => true]);
 
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
@@ -234,5 +240,129 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(1, $xpath->query('//footer//*[@data-testid="composer-column"]')->length, 'o composer fica no footer');
         $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/*[@role="status"]')->length, 'o "digitando…" fica dentro da coluna');
         $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/ancestor::div[contains(@class,"overflow-y-auto")]')->length);
+    }
+
+    private function lockTicket(User $owner, array $override = []): Ticket
+    {
+        return Ticket::factory()->create(array_replace([
+            'channel_id' => (Channel::query()->first() ?? Channel::factory()->create())->id,
+            'contact_id' => Contact::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $owner->id,
+        ], $override));
+    }
+
+    private function domOf(string $html): \DOMXPath
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return new \DOMXPath($dom);
+    }
+
+    public function test_responsavel_marca_e_desmarca_nao_fecha_sozinho_com_cadeado_no_cabecalho_e_na_fila(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket($agent);
+        $lock = '//*[@data-testid="keep-open-lock"][@title="Não fecha sozinho"][@aria-label="Não fecha sozinho"]';
+
+        $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+        $xpath = $this->domOf($component->html());
+        $this->assertSame(['Não fecha sozinho'], $this->menuItems($xpath));
+        $this->assertSame(0, $xpath->query($lock)->length);
+
+        $component->call('toggleAutoClosePause', true);
+        $this->assertNotNull($ticket->fresh()->auto_close_paused_at);
+        $xpath = $this->domOf($component->html());
+        $this->assertSame(1, $xpath->query('//header//*[@data-testid="header-title"]/*[@data-testid="keep-open-lock"]')->length, 'cadeado no cabeçalho, ao lado do selo');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"]')->length, 'cadeado no card, antes da hora');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"][contains(@class,"self-center")]')->length, 'o cadeado do card se centraliza na linha em vez de ficar na linha de base (4 px acima da hora)');
+        $this->assertSame(0, $xpath->query('//*[@data-testid="keep-open-lock"]/text()[normalize-space()]')->length, 'sem texto visível');
+
+        $component->call('toggleAutoClosePause', false);
+        $this->assertNull($ticket->fresh()->auto_close_paused_at);
+        $this->assertSame(0, $this->domOf($component->html())->query($lock)->length);
+    }
+
+    public function test_quem_nao_e_o_responsavel_nao_marca_o_ticket(): void
+    {
+        $sector = Sector::factory()->create();
+        $ticket = $this->lockTicket(User::factory()->create(['role' => UserRole::ATENDENTE]), ['sector_id' => $sector->id]);
+        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other->sectors()->attach($sector);
+
+        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleAutoClosePause', true)->assertForbidden();
+
+        $this->assertNull($ticket->fresh()->auto_close_paused_at);
+    }
+
+    public function test_tela_velha_pedindo_o_estado_que_ja_vale_nao_desfaz_a_marca_e_recebe_o_aviso(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket($agent);
+        $first = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+        $stale = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+
+        $first->call('toggleAutoClosePause', true);
+        $stale->call('toggleAutoClosePause', true)->assertSet('notice', 'Outra pessoa já tinha mudado esta opção.');
+
+        $this->assertNotNull($ticket->fresh()->auto_close_paused_at);
+        $this->assertSame(1, $ticket->events()->where('type', 'auto_close_paused')->count());
+    }
+
+    public function test_ticket_encerrado_no_meio_mostra_o_aviso_de_encerrado_e_nao_o_403(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket($agent);
+        $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+        $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+
+        $component->call('toggleAutoClosePause', true)
+            ->assertOk()
+            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.');
+
+        $this->assertNull($ticket->fresh()->auto_close_paused_at);
+    }
+
+    public function test_item_do_menu_manda_o_estado_pretendido_e_o_diz_aos_leitores_de_tela(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket($agent);
+        $item = '//*[@data-flux-menu-item][contains(normalize-space(.),"Não fecha sozinho")]';
+        $state = '//*[contains(@class,"sr-only")][normalize-space(.)="(ligado)"]';
+
+        $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+        $xpath = $this->domOf($component->html());
+        $this->assertSame(1, $xpath->query($item.'[@*[name()="wire:click"]="toggleAutoClosePause(true)"]')->length);
+        $this->assertSame(0, $xpath->query($item.$state)->length, 'desligado: nada a dizer');
+        $this->assertSame(0, $xpath->query($item.'[@aria-checked]')->length, 'aria-checked é inválido em menuitem');
+
+        $component->call('toggleAutoClosePause', true);
+        $xpath = $this->domOf($component->html());
+        $this->assertSame(1, $xpath->query($item.'[@*[name()="wire:click"]="toggleAutoClosePause(false)"]')->length);
+        $this->assertSame(1, $xpath->query($item.$state)->length, 'ligado: o leitor de tela ouve "(ligado)"');
+        $this->assertSame(0, $xpath->query($item.'[@aria-checked]')->length);
+    }
+
+    public function test_com_a_rotina_desligada_o_item_some_e_o_cadeado_continua(): void
+    {
+        AutoCloseSettings::save(['enabled' => false]);
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket($agent, ['auto_close_paused_at' => now()]);
+
+        $xpath = $this->domOf(Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id)->html());
+
+        $this->assertSame(0, $xpath->query('//header//*[@data-testid="header-more-menu"]')->length);
+        $this->assertSame(1, $xpath->query('//header//*[@data-testid="keep-open-lock"]')->length);
+    }
+
+    public function test_responsavel_sem_transferir_ve_o_menu_so_com_nao_fecha_sozinho(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => false]);
+
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $agent->id], $agent);
+
+        $this->assertSame(['Não fecha sozinho'], $this->menuItems($xpath));
+        $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]/ancestor-or-self::*[contains(@class,"@3xl:hidden")]')->length);
     }
 }

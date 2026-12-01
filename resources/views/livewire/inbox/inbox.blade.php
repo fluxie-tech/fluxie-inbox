@@ -73,7 +73,9 @@
                         wire:key="closed-{{ $item->id }}"
                         class="flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
                     >
-                        <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
+                        <span class="shrink-0 self-center">
+                            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
+                        </span>
 
                         <span class="min-w-0 flex-1">
                             <span class="flex items-baseline justify-between gap-2">
@@ -125,9 +127,9 @@
                                 $showSectorChip = $showSector && $item->sector;
                                 $showAssignee = $item->assignee && $tab !== 'meus';
                             @endphp
-                            <span class="relative shrink-0">
+                            <span class="relative shrink-0 self-center">
                                 <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" :compact="$compact" decorative />
-                                <span data-testid="card-channel-icon" class="absolute {{ $compact ? '-end-1.5 -bottom-1.5 size-3 ring-1' : '-end-1 -bottom-1 size-4 ring-2' }} grid place-items-center rounded-full bg-surface text-ink-2 ring-surface">
+                                <span data-testid="card-channel-icon" class="absolute {{ $compact ? '-end-[3px] -bottom-[3px] size-3 ring-1' : '-end-1 -bottom-1 size-4 ring-2' }} grid place-items-center rounded-full bg-surface text-ink-2 ring-surface">
                                     <svg viewBox="0 0 24 24" class="{{ $compact ? 'size-2' : 'size-3' }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
                                     <span class="sr-only">{{ $item->channel->kind->label() }}</span>
                                 </span>
@@ -142,11 +144,17 @@
                                     @if ($compact)
                                         {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). --}}
                                         <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>
+                                        @if ($item->auto_close_paused_at)
+                                            <x-keep-open-lock class="self-center" />
+                                        @endif
                                         <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                                         @if ($unread > 0)
                                             <x-unread-badge :count="$unread" />
                                         @endif
                                     @else
+                                        @if ($item->auto_close_paused_at)
+                                            <x-keep-open-lock class="self-center" />
+                                        @endif
                                         <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                                     @endif
                                 </span>
@@ -225,6 +233,9 @@
                     <div data-testid="header-title" class="flex flex-wrap items-center gap-x-2 text-base font-semibold text-ink xl:flex-nowrap">
                         <span class="max-w-full min-w-0 truncate">{{ $name }}</span>
                         <x-status-badge :status="$ticket->status" class="shrink-0" />
+                        @if ($ticket->auto_close_paused_at)
+                            <x-keep-open-lock />
+                        @endif
                     </div>
                     {{-- SLA no começo da linha de baixo (Pencil). Coluna estreita: o protocolo desce de linha (min-w-24) em vez de sumir; o SLA quebra o texto em vez de estourar a largura. --}}
                     <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -273,8 +284,11 @@
                     @endif
 
                     {{-- Ações menos frequentes num menu: Reatribuir sempre; Transferir só com a coluna estreita. Sem Reatribuir, o "…" some na coluna larga. Cada item respeita a mesma permissão de antes. --}}
-                    @if ($canTransfer || $canReassign)
-                        <flux:dropdown position="bottom" align="end" @class(['@3xl:hidden' => ! $canReassign])>
+                    @php
+                        $canPauseAutoClose = $canClose && \App\Settings\AutoCloseSettings::enabled();
+                    @endphp
+                    @if ($canTransfer || $canReassign || $canPauseAutoClose)
+                        <flux:dropdown position="bottom" align="end" @class(['@3xl:hidden' => ! $canReassign && ! $canPauseAutoClose])>
                             <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" tooltip="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
@@ -284,6 +298,14 @@
 
                                 @if ($canReassign)
                                     <flux:menu.item icon="user-plus" wire:click="openPanel('reassign')">Reatribuir</flux:menu.item>
+                                @endif
+
+                                @if ($canPauseAutoClose)
+                                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
+                                        @if ($ticket->auto_close_paused_at)
+                                            <span class="sr-only">(ligado)</span>
+                                        @endif
+                                    </flux:menu.item>
                                 @endif
                             </flux:menu>
                         </flux:dropdown>

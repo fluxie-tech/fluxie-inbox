@@ -1,34 +1,143 @@
-// Tela Sistema: no reinício da atualização o app some por alguns minutos (502/503/504 do proxy, 404 ou sem rede). O `wire:poll` da
-// tela segue tentando; aqui só se troca o modal de erro do Livewire por um aviso calmo e, quando o app responde de novo, recarrega a
-// página (os assets podem ser de outra versão).
+// Reinício do sistema (Atualizar ou reinício do Coolify): o app some por alguns minutos e a próxima chamada do Livewire recebe
+// 502/503/504, o "404 page not found" do proxy (text/plain) ou falha de rede. Em vez do modal de erro do Livewire, mostra o aviso
+// calmo (`data-restart-overlay`, em todas as telas logadas) e, quando o `/up` responde, recarrega a página uma vez (os assets
+// podem ser de outra versão).
 
-/** Status que querem dizer "o app ainda está subindo". Livewire 4.4.8 entrega falha de rede ao hook `request` como 503. */
-export function isComingUp(status) {
-    return [0, 404, 502, 503, 504].includes(status);
+/** O app está subindo? O 404 do próprio app vem em HTML/JSON; o do proxy, em text/plain. */
+export function isComingUp(status, contentType) {
+    if (status === 404) {
+        return !/^(text\/html|application\/json)/i.test(contentType ?? '');
+    }
+
+    return [0, 502, 503, 504].includes(status);
 }
 
-if (typeof document !== 'undefined') {
-    const lost = () => document.querySelector('[data-update-lost]');
+/** O texto do aviso: com o próprio navegador sem rede a causa não é o reinício do sistema. */
+export function restartMessage(online) {
+    return online ? 'Reiniciando o sistema. A página volta sozinha.' : 'Sem conexão. A página volta sozinha.';
+}
 
-    document.addEventListener('livewire:init', () => {
-        // O hook `request` (não o `commit`) é o que recebe o status e o `preventDefault` que segura o modal de erro do Livewire.
-        window.Livewire.hook('request', ({ succeed, fail }) => {
-            if (!document.querySelector('[data-system-update]')) {
+/**
+ * Controla o ciclo do reinício. `failed()` só confirma a queda (o `/up` não responde) antes de mostrar o aviso: um tropeço de rede
+ * não recarrega nem perde o rascunho. Com a queda confirmada, a cada ciclo reexibe o aviso (um `wire:navigate` pode escondê-lo) e,
+ * quando o `/up` responde, recarrega uma única vez. Com o `/up` respondendo (falha passageira) a ação se perdeu: `notify` avisa.
+ */
+export function createRestartGuard({ checkUp, reload, show, schedule, notify }) {
+    let state = 'idle';
+    let inFlight = false;
+    let reloading = false;
+
+    const tick = async () => {
+        if (inFlight || reloading) {
+            return;
+        }
+
+        inFlight = true;
+
+        try {
+            show();
+        } catch {
+            // Falha ao exibir o aviso não pode parar o ciclo: a próxima volta tenta de novo e o recarregamento não depende dele.
+        }
+
+        let up = false;
+
+        try {
+            up = await checkUp();
+        } catch {
+            // Sem resposta: segue como se o sistema ainda estivesse fora.
+        } finally {
+            inFlight = false;
+        }
+
+        if (up && !reloading) {
+            reloading = true;
+            reload();
+
+            return;
+        }
+
+        schedule(tick, 3000);
+    };
+
+    return {
+        async failed() {
+            if (state !== 'idle') {
                 return;
             }
 
-            succeed(() => {
-                if (lost() && !lost().hidden) {
-                    window.location.reload();
-                }
-            });
-            fail(({ status, preventDefault }) => {
-                if (!isComingUp(status)) {
-                    return;
-                }
+            state = 'checking';
 
-                preventDefault();
-                lost()?.removeAttribute('hidden');
+            if (await checkUp()) {
+                state = 'idle';
+                notify();
+
+                return;
+            }
+
+            state = 'down';
+            tick();
+        },
+    };
+}
+
+if (typeof document !== 'undefined') {
+    const checkUp = async () => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+
+        try {
+            return (await fetch('/up', { cache: 'no-store', signal: controller.signal })).ok;
+        } catch {
+            return false;
+        } finally {
+            clearTimeout(timeout);
+        }
+    };
+
+    const show = () => {
+        const overlay = document.querySelector('[data-restart-overlay]');
+        const status = document.querySelector('[data-restart-status]');
+
+        if (!overlay) {
+            return;
+        }
+
+        const text = restartMessage(navigator.onLine);
+
+        overlay.querySelector('[data-restart-text]').textContent = text;
+        overlay.removeAttribute('hidden');
+
+        if (!overlay.matches(':popover-open')) {
+            overlay.showPopover();
+        }
+
+        // O restante da página fica inerte (o foco não chega atrás do aviso); a página recarrega, então nunca se desfaz. A região
+        // de leitura (sempre presente, fora do aviso) recebe o texto depois de o aviso aparecer, só quando muda.
+        // O Flux desfaz o `inert` do próprio `ui-sidebar` (controla a barra no celular): nele, os filhos é que ficam inertes.
+        for (const element of document.body.children) {
+            for (const target of element.localName === 'ui-sidebar' ? element.children : [element]) {
+                target.inert = target !== overlay && target !== status;
+            }
+        }
+
+        if (status && status.textContent !== text) {
+            status.textContent = text;
+        }
+    };
+
+    const notify = () => window.Flux?.toast({ variant: 'warning', text: 'A ação não terminou. Tente de novo.' });
+
+    const guard = createRestartGuard({ checkUp, reload: () => window.location.reload(), show, notify, schedule: setTimeout });
+
+    document.addEventListener('livewire:init', () => {
+        window.Livewire.interceptRequest(({ onError, onFailure }) => {
+            onFailure(() => guard.failed());
+            onError(({ response, preventDefault }) => {
+                if (isComingUp(response.status, response.headers.get('content-type'))) {
+                    preventDefault();
+                    guard.failed();
+                }
             });
         });
     });

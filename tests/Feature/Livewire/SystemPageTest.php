@@ -212,8 +212,7 @@ class SystemPageTest extends TestCase
             ->assertSee('Aplicando')
             ->assertSee('Reiniciando')
             ->assertSeeHtml('wire:poll.3s')
-            // O aviso de "Atualizando" fica preso no topo da janela: com a página rolada ele segue à vista.
-            ->assertSeeHtml('data-update-lost hidden role="status" aria-live="polite" class="sticky top-0')
+            ->assertDontSeeHtml('data-update-lost')
             ->assertDontSee('Atualizar para');
     }
 
@@ -349,7 +348,8 @@ class SystemPageTest extends TestCase
         SystemUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
         $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(System::class)->html());
 
-        $this->assertSame(1, $xpath->query('//*[@data-system-update][@*[name()="wire:poll.3s"]]//*[@data-update-lost]')->length);
+        $this->assertSame(1, $xpath->query('//*[@data-system-update][@*[name()="wire:poll.3s"]]')->length);
+        $this->assertSame(0, $xpath->query('//*[@data-update-lost]')->length);
         $this->assertGreaterThan(0, $xpath->query(sprintf($panel, 'Atualização para 0.2.0').'//*[@data-step][@data-state]')->length);
         $this->assertSame(1, $xpath->query('//*[@data-panel][@role="region"][@aria-labelledby="update-title"]//h2[@id="update-title"]')->length);
     }
