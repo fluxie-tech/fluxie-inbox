@@ -53,7 +53,7 @@ class InboxPanelSelectsTest extends TestCase
     public static function panels(): array
     {
         return [
-            'transferir' => ['transfer', 'Escolha o setor'],
+            'transferir, setor' => ['transfer', 'Sem setor \(atual\)'],
             'encerrar' => ['close', 'Motivo do encerramento'],
             'transferir, pessoa' => ['transfer', 'Ninguém: vai para a fila do setor'],
         ];
@@ -70,7 +70,7 @@ class InboxPanelSelectsTest extends TestCase
     {
         $html = $this->open('transfer')->call('transfer')->assertHasErrors('transferSectorId')->html();
 
-        $this->assertSame(1, substr_count($html, 'Escolha o setor de destino.'));
+        $this->assertSame(1, substr_count($html, 'Escolha um setor que recebe tickets.'));
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $this->ticket->fresh()?->status);
     }
 

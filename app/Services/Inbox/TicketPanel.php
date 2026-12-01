@@ -55,7 +55,9 @@ final class TicketPanel
             'transferSectorId' => $keepsSector
                 ? ['nullable', 'integer']
                 : ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', self::receivingStatuses())],
-            'transferUserId' => ['nullable', 'integer', Rule::in(collect($this->people($ticket, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
+            'transferUserId' => $userId === null
+                ? ['nullable', 'integer']
+                : ['integer', Rule::in(collect($this->people($ticket, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
             'transferNote' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -67,8 +69,8 @@ final class TicketPanel
      */
     public static function transferMessages(Ticket $ticket, ?int $sectorId): array
     {
-        return $sectorId !== null && $sectorId === $ticket->sector_id
-            ? [...self::TRANSFER_MESSAGES, 'transferSectorId.exists' => 'Escolha um setor que recebe tickets.']
+        return $sectorId === $ticket->sector_id
+            ? [...self::TRANSFER_MESSAGES, 'transferSectorId.required' => 'Escolha um setor que recebe tickets.', 'transferSectorId.exists' => 'Escolha um setor que recebe tickets.']
             : self::TRANSFER_MESSAGES;
     }
 

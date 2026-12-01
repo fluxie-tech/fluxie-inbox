@@ -231,15 +231,15 @@
 
             @if ($panel === 'transfer')
                 <form wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
-                    {{-- Setor atual que não recebe mais tickets (desativado) segue como primeira opção, válida só junto com uma pessoa. --}}
+                    {{-- Setor atual que não recebe tickets (desativado ou nenhum) segue como primeira opção, marcada e válida só junto com uma pessoa. --}}
                     @php
-                        $currentOutside = $ticket->sector_id !== null && ! $sectors->contains('id', $ticket->sector_id);
+                        $currentOutside = $ticket->sector_id === null || ! $sectors->contains('id', $ticket->sector_id);
                         $chosenSector = $sectors->firstWhere('id', $transferSectorId) ?? ($transferSectorId === $ticket->sector_id ? $ticket->sector : null);
                     @endphp
                     <div class="w-48">
                         <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor">
                             @if ($currentOutside)
-                                <flux:select.option :value="$ticket->sector_id">{{ $ticket->sector?->name }} (atual)</flux:select.option>
+                                <flux:select.option :value="$ticket->sector_id ?? ''">{{ $ticket->sector?->name ?? 'Sem setor' }} (atual)</flux:select.option>
                             @else
                                 <flux:select.option value="">Escolha o setor</flux:select.option>
                             @endif
