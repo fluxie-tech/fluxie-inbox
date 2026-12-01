@@ -203,6 +203,21 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('Nova', $patch[0]->data()['organizations'][0]['name']);
     }
 
+    public function test_automatico_que_foi_editado_antes_do_primeiro_envio_segue_o_caminho_editado(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['search' => [self::PHONE => [$this->person('people/c1', 'E1')]]]);
+        GoogleSettings::setAutoCreate(true);
+        $contact = $this->auto();
+        $contact->forceFill(['edited_at' => now()])->save();
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $patch = $this->sent(':updateContact', 'PATCH');
+        $this->assertCount(1, $patch);
+        $this->assertSame('Acme', $patch[0]->data()['organizations'][0]['name']);
+    }
+
     public function test_prefixo_nao_e_igualdade(): void
     {
         $this->connect();
