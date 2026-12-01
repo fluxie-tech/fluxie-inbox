@@ -120,7 +120,7 @@
             @endforeach
 
             @if (! $botInline && $pending->isNotEmpty())
-                <x-disclosure :open="false" testid="queue-bot-section" :title="'Na automação · '.$pending->count()" class="mt-4 [&>summary]:px-4">
+                <x-disclosure :open="$searching || ($ticketId && $pending->contains(fn ($p) => $p->id === $ticketId))" testid="queue-bot-section" :title="'Na automação · '.$pending->count()" class="mt-4 [&>summary]:px-4">
                     @foreach ($pending as $item)
                         @include('livewire.inbox.queue-card')
                     @endforeach
