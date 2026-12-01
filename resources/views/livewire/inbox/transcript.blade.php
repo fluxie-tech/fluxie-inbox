@@ -24,6 +24,7 @@
 {{-- Botão direito (resources/js/conversation-context-menu.js): na bolha com menu abre o da setinha; no texto selecionado, o "Copiar" daqui.
      Link, imagem, vídeo, arquivo e campo ficam com o menu do navegador. Os dois menus são `fixed`, pelo mesmo motivo do menu da bolha. --}}
 <div
+    @class(['flex flex-1 flex-col justify-center' => count($timeline) === 0])
     x-data="conversationContextMenu"
     x-on:contextmenu="onContextMenu($event)"
     x-on:contextmenu.window="outside($event)"

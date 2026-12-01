@@ -192,6 +192,16 @@ class HistoryPageTest extends TestCase
         $this->assertTrue(($t->effects['transition']['skip'] ?? false) === true);
     }
 
+    public function test_a_coluna_de_leitura_do_historico_tem_a_altura_da_area_para_centralizar_o_vazio(): void
+    {
+        $ticket = $this->closed('Maria');
+
+        $html = $this->page()->call('select', $ticket->id)->html();
+
+        // Só com o estado vazio dentro (`has-[...]`): com mensagens a conversa segue ancorada no fim, como antes.
+        $this->assertMatchesRegularExpression('/data-testid="reading-column" class="[^"]*has-\[\[data-empty-state\]\]:min-h-full[^"]*has-\[\[data-empty-state\]\]:flex-col/', $html);
+    }
+
     public function test_painel_de_detalhes_tem_conversar_e_a_janela_sem_o_editar_contato(): void
     {
         $ticket = $this->closed('Maria');

@@ -371,7 +371,7 @@
 
             <div class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-4">
                 {{-- Coluna de leitura: a rolagem fica na área toda, o conteúdo numa coluna de 860 px centralizada. --}}
-                <div data-testid="reading-column" class="flex flex-col-reverse mx-auto w-full max-w-[860px]">
+                <div data-testid="reading-column" class="flex flex-col-reverse mx-auto w-full max-w-[860px] has-[[data-empty-state]]:min-h-full">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
                     <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2" role="status" aria-live="polite">
                         <div class="animate-pulse rounded-xl bg-surface px-3 py-2 text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
