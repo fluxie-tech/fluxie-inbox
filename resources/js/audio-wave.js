@@ -1,0 +1,49 @@
+// Matemática pura da onda do player de áudio (sem DOM).
+export const BAR_WIDTH = 3;
+export const BAR_GAP = 2;
+export const MIN_BAR = 0.12;
+export const ENVELOPE_POINTS = 512;
+
+const rms = (values, from, to) => {
+    let sum = 0;
+    for (let i = from; i < to; i++) sum += values[i] * values[i];
+    return Math.sqrt(sum / (to - from));
+};
+
+// Média de volume (RMS) de cada trecho, sem normalizar.
+export function envelope(samples, points = ENVELOPE_POINTS) {
+    const n = Math.min(points, samples.length);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+        out.push(rms(samples, Math.floor((i * samples.length) / n), Math.floor(((i + 1) * samples.length) / n)));
+    }
+    return out;
+}
+
+export function barCount(width) {
+    if (!(width > 0)) return 1;
+    return Math.max(1, Math.floor((width + BAR_GAP) / (BAR_WIDTH + BAR_GAP)));
+}
+
+// Reagrupa o envelope em `count` barras, normaliza pelo maior e aplica o mínimo.
+export function bars(env, count) {
+    const groups = [];
+    for (let i = 0; i < count && env.length > 0; i++) {
+        const from = Math.min(Math.floor((i * env.length) / count), env.length - 1);
+        const to = Math.max(from + 1, Math.floor(((i + 1) * env.length) / count));
+        groups.push(rms(env, from, to));
+    }
+    const max = Math.max(0, ...groups);
+    if (max === 0) return new Array(count).fill(MIN_BAR);
+    return groups.map((g) => Math.max(MIN_BAR, g / max));
+}
+
+export function fallbackBars(count) {
+    return Array.from({ length: count }, (_, i) => 0.3 + 0.2 * Math.abs(Math.sin(i * 1.7)));
+}
+
+// Quanto da barra `index` já foi tocado, de 0 a 1.
+export function fill(index, count, progress) {
+    const p = Math.min(1, Math.max(0, progress));
+    return Math.min(1, Math.max(0, p * count - index));
+}
