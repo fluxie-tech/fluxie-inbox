@@ -220,3 +220,19 @@ test('isDismissed: assinatura de SLA que não é número não esconde nada', asy
 
     assert.equal(isDismissed({ until: NOW + 1000, signature: 'abc' }, NOW, '16', 'sla'), false);
 });
+
+test('nextOffline: só unavailable/disconnected/failed derrubam e só connected levanta; o resto mantém', async () => {
+    const { nextOffline } = await import('../../resources/js/alerts-rules.js');
+
+    let offline = false;
+    const seq = [['connected', false], ['unavailable', true], ['connecting', true], ['unavailable', true], ['failed', true], ['connected', false]];
+
+    for (const [state, expected] of seq) {
+        offline = nextOffline(state, offline);
+        assert.equal(offline, expected, state);
+    }
+
+    assert.equal(nextOffline('connecting', false), false);
+    assert.equal(nextOffline('initialized', false), false);
+    assert.equal(nextOffline('disconnected', false), true);
+});

@@ -3,7 +3,7 @@
 //   - estado: a faixa visível na página (`[data-alert=…]`) liga e desliga o som repetido, então quem abre a tela no meio
 //     de uma queda também ouve, e a repetição para sozinha quando a faixa some;
 //   - evento: mensagem, fila, atribuição e SLA chegam pelo canal privado do usuário e tocam uma vez.
-import { MAX_REPEATS, RECONNECT_GRACE_MS, audioStripHidden, connectionPhase, openAudio, repeatMs, soundFor, wantsBalloon } from './alerts-rules';
+import { MAX_REPEATS, RECONNECT_GRACE_MS, audioStripHidden, connectionPhase, nextOffline, openAudio, repeatMs, soundFor, wantsBalloon } from './alerts-rules';
 
 const DEFAULTS = { sound: {}, volume: 70, repeat: true, desktop_notifications: false, mute_critical_until: null };
 
@@ -173,7 +173,8 @@ function start(id) {
 
             if (node) {
                 node.hidden = phase !== shown;
-                node.dataset.signature = String(droppedAt ?? 0);
+                // Assinaturas diferentes: dispensar o âmbar não esconde o vermelho que vem depois.
+                node.dataset.signature = shown === 'down' ? `${droppedAt ?? 0}:down` : String(droppedAt ?? 0);
             }
         }
 
@@ -269,7 +270,7 @@ function start(id) {
     // Falha de conexão do navegador com o nosso servidor: segundo alerta crítico. O Reverb não reenvia o que se perdeu,
     // então ao voltar a tela recarrega o estado.
     window.Echo?.connector?.pusher?.connection?.bind('state_change', ({ current }) => {
-        const down = ['unavailable', 'disconnected', 'failed'].includes(current);
+        const down = nextOffline(current, offline);
 
         if (down !== offline) {
             offline = down;

@@ -225,7 +225,7 @@ Uma escala zinco completa para estrutura e texto, mais cinco cores de estado que
 
 ### Tertiary
 Cores de estado:
-- **Âmbar de Nota** (`warn`, `warn-soft`, `warn-line`): SLA perto de estourar, faixa de aviso e nota interna.
+- **Âmbar de Nota** (`warn`, `warn-soft`, `warn-line`): SLA perto de estourar, o ponto de "Reconectando ao servidor…" na linha de avisos e nota interna.
 - **Vermelho de Atraso** (`danger`): SLA estourado, erro, ação destrutiva, bloco inválido no editor.
 - **Verde de Pronto** (`ok`): conectado, concluído, bloco ativo na simulação.
 - **Índigo da Automação** (`bot`): tudo que a Automação disse ou fez (bolha com 15 % de índigo sobre `canvas`, rótulo, selo).

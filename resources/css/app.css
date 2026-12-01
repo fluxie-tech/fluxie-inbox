@@ -242,7 +242,6 @@ flow-node { display: block; }
 [data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) {
     padding: 0;
     border-width: 0;
-    min-height: 0;
     margin: 0 !important;
 }
 [data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) [data-dismiss-all] {

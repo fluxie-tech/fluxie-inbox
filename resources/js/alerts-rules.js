@@ -99,6 +99,15 @@ export const DISMISSALS = {
 // A queda da conexão com o servidor é "reconectando" (âmbar) nos primeiros 30 s e grave (vermelha) depois.
 export const RECONNECT_GRACE_MS = 30_000;
 
+/** Estado do Pusher → conexão caída? Só `connected` levanta o aviso; `connecting` e `initialized` (cada tentativa) mantêm o que já era. */
+export function nextOffline(current, offline) {
+    if (['unavailable', 'disconnected', 'failed'].includes(current)) {
+        return true;
+    }
+
+    return current === 'connected' ? false : offline;
+}
+
 /** Fase da conexão: sem marca de queda trata como grave; relógio para trás conta como recém-caída. */
 export function connectionPhase(offline, droppedAt, now) {
     if (!offline) {

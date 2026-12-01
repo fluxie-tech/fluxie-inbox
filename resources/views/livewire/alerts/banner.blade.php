@@ -4,10 +4,10 @@
 @endphp
 
 {{-- Uma linha só (spec 4a): surface com borda de baixo; só o ponto leva a cor do estado. Sem aviso visível, o CSS esconde a linha. --}}
-<div class="{{ $edge }} flex flex-wrap items-center gap-x-4 gap-y-0.5 border-b border-line bg-surface px-5 py-1 text-xs text-ink" data-alert-line>
-    <div role="alert" aria-live="assertive" class="flex min-w-0 flex-wrap items-center gap-x-4">
+<div class="{{ $edge }} flex flex-wrap items-center gap-y-0.5 border-b border-line bg-surface px-5 py-1 text-xs text-ink" data-alert-line>
+    <div role="alert" aria-live="assertive" class="flex min-w-0 flex-wrap items-center">
         @if ($down->isNotEmpty())
-            <div class="flex min-w-0 items-center gap-2" data-alert="connection-down" data-dismiss="whatsapp" data-signature="{{ $downSignature }}">
+            <div class="me-4 flex min-w-0 items-center gap-2" data-alert="connection-down" data-dismiss="whatsapp" data-signature="{{ $downSignature }}">
                 <span class="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true"></span>
                 <strong class="flex min-w-0 gap-1 font-medium"><span class="shrink-0">WhatsApp desconectado:</span> <span class="truncate" title="{{ $downNames }}">{{ $downNames }}</span></strong>
                 <flux:dropdown position="bottom" align="start">
@@ -23,20 +23,20 @@
             </div>
         @endif
 
-        <div id="alerts-offline" wire:ignore hidden class="flex items-center gap-2" data-dismiss="offline" data-signature="0">
+        <div id="alerts-offline" wire:ignore hidden class="me-4 flex items-center gap-2" data-dismiss="offline" data-signature="0">
             <span class="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true"></span>
             <strong class="font-medium">Sem conexão com o servidor</strong>
         </div>
     </div>
 
-    <div role="status" aria-live="polite" class="flex min-w-0 flex-wrap items-center gap-x-4">
-        <div id="alerts-reconnecting" wire:ignore hidden class="flex items-center gap-2" data-dismiss="offline" data-signature="0">
+    <div role="status" aria-live="polite" class="flex min-w-0 flex-wrap items-center">
+        <div id="alerts-reconnecting" wire:ignore hidden class="me-4 flex items-center gap-2" data-dismiss="offline" data-signature="0">
             <span class="size-2 shrink-0 rounded-full bg-warn" aria-hidden="true"></span>
             <strong class="font-medium">Reconectando ao servidor…</strong>
         </div>
 
         @if ($breached > 0)
-            <div class="flex items-center gap-2" data-alert="sla-breached" data-dismiss="sla" data-signature="{{ $breached }}">
+            <div class="me-4 flex items-center gap-2" data-alert="sla-breached" data-dismiss="sla" data-signature="{{ $breached }}">
                 <span class="size-2 shrink-0 rounded-full bg-danger" aria-hidden="true"></span>
                 <strong class="font-medium">SLA estourado: {{ $breached }}</strong>
                 <a href="{{ route('inbox') }}" wire:navigate class="inline-flex h-6 items-center rounded-md px-1 font-medium underline underline-offset-2">Abrir</a>
@@ -44,7 +44,7 @@
         @endif
 
         @if ($recovered !== '')
-            <div class="flex min-w-0 items-center gap-2" data-alert="connection-up" data-dismiss="recovered" data-signature="{{ $recovered }}" x-data="recoveryBanner">
+            <div class="me-4 flex min-w-0 items-center gap-2" data-alert="connection-up" data-dismiss="recovered" data-signature="{{ $recovered }}" x-data="recoveryBanner">
                 <span class="size-2 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>
                 <strong class="font-medium">WhatsApp voltou: {{ $recovered }}</strong>
             </div>

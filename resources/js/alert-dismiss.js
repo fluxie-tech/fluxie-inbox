@@ -67,7 +67,7 @@ export function apply() {
 if (typeof document !== 'undefined') {
     // O ✕ da linha dispensa de uma vez todo aviso que está à vista nela.
     document.addEventListener('click', (event) => {
-        const line = event.target instanceof Element && event.target.closest('[data-dismiss-all]') ? document.querySelector('[data-alert-line]') : null;
+        const line = event.target instanceof Element && event.target.closest('[data-dismiss-all]') ? event.target.closest('[data-alert-line]') : null;
 
         line?.querySelectorAll('[data-dismiss]:not([hidden]):not([data-dismissed])').forEach((banner) => {
             const kind = banner.dataset.dismiss;
