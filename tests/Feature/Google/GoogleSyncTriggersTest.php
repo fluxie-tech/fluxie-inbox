@@ -208,6 +208,7 @@ class GoogleSyncTriggersTest extends TestCase
         $user->token = 'access';
         $user->refreshToken = 'refresh';
         $user->expiresIn = 3600;
+        $user->approvedScopes = ['https://www.googleapis.com/auth/contacts', 'email'];
         $provider = Mockery::mock(GoogleProvider::class);
         $provider->shouldReceive('user')->andReturn($user);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
@@ -252,6 +253,19 @@ class GoogleSyncTriggersTest extends TestCase
         GoogleSettings::setAutoCreate(true);
         $this->assertSame(1, app(SyncPendingContacts::class)());
         $this->assertQueuedFor($new);
+    }
+
+    public function test_varredura_enfileira_no_maximo_100_por_rodada_na_ordem_do_id(): void
+    {
+        Queue::fake();
+        $this->connect();
+        Contact::factory()->edited()->count(150)->create();
+
+        $this->assertSame(100, app(SyncPendingContacts::class)());
+
+        $first = Contact::query()->orderBy('id')->limit(100)->pluck('id')->all();
+        $pushed = Queue::pushed(SyncContactToGoogleJob::class)->map(fn (SyncContactToGoogleJob $job): int => $job->contactId)->all();
+        $this->assertSame($first, $pushed);
     }
 
     public function test_varredura_nao_faz_nada_sem_conexao_ativa(): void

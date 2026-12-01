@@ -3,14 +3,19 @@
 namespace App\Services\Google;
 
 use App\Enums\GoogleConnectionStatus;
+use App\Models\Contact;
 use App\Models\GoogleConnection;
+use App\Settings\GoogleSettings;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** A conta Google conectada: guarda os tokens e entrega um token de acesso válido, renovando quando preciso. */
 class GoogleAccount
 {
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+    private const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
     /** Renova com folga: um token que vence no meio de uma chamada falharia. */
     private const REFRESH_MARGIN_SECONDS = 60;
@@ -28,6 +33,18 @@ class GoogleAccount
     /** Grava a conta (a única linha). Sem refresh token novo, o antigo é mantido. */
     public function connect(string $email, string $accessToken, ?string $refreshToken, int $expiresIn): GoogleConnection
     {
+        // Outra conta: o espelho de contatos era da anterior, então recomeça (uma só UPDATE). A mesma conta não zera nada.
+        $last = GoogleSettings::lastAccountEmail();
+
+        if ($last !== null && $last !== $email) {
+            Contact::query()->update([
+                'google_resource_name' => null, 'google_etag' => null, 'google_payload_hash' => null,
+                'google_synced_at' => null, 'google_error' => null, 'google_auto_at' => null,
+            ]);
+        }
+
+        GoogleSettings::rememberAccount($email);
+
         $connection = $this->current() ?? new GoogleConnection;
 
         $connection->fill([
@@ -43,8 +60,23 @@ class GoogleAccount
         return $connection;
     }
 
+    /** Revoga o acesso no Google (falha tolerada, sem o token no log) e apaga a conta. */
     public function disconnect(): void
     {
+        $token = $this->current()?->refresh_token;
+
+        if ($token !== null) {
+            try {
+                $response = Http::asForm()->timeout(15)->post(self::REVOKE_URL, ['token' => $token]);
+
+                if ($response->failed()) {
+                    Log::warning('Google: revogação do acesso recusada.', ['status' => $response->status()]);
+                }
+            } catch (Throwable $e) {
+                Log::warning('Google: revogação do acesso falhou.', ['exception' => $e::class]);
+            }
+        }
+
         GoogleConnection::query()->delete();
     }
 

@@ -10,6 +10,7 @@ use App\Models\GoogleConnection;
 use App\Models\User;
 use App\Services\Google\GoogleAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Facades\Socialite;
@@ -73,12 +74,14 @@ class GoogleConnectionTest extends TestCase
         $this->assertSame('cid', $query['client_id']);
     }
 
-    private function fakeGoogleUser(string $email = 'fluxie@gmail.com'): void
+    /** @param list<string> $scopes */
+    private function fakeGoogleUser(string $email = 'fluxie@gmail.com', array $scopes = ['https://www.googleapis.com/auth/contacts', 'email']): void
     {
         $user = (new SocialiteUser)->map(['email' => $email]);
         $user->token = 'access-new';
         $user->refreshToken = 'refresh-new';
         $user->expiresIn = 3600;
+        $user->approvedScopes = $scopes;
 
         $provider = Mockery::mock(GoogleProvider::class);
         $provider->shouldReceive('user')->andReturn($user);
@@ -178,6 +181,71 @@ class GoogleConnectionTest extends TestCase
         $this->assertNull(app(GoogleAccount::class)->accessToken());
 
         Http::assertNothingSent();
+    }
+
+    public function test_desconectar_revoga_no_google_e_apaga_mesmo_se_o_revoke_falhar(): void
+    {
+        Http::fake(['oauth2.googleapis.com/revoke' => Http::response('', 500)]);
+        $this->connection();
+
+        app(GoogleAccount::class)->disconnect();
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://oauth2.googleapis.com/revoke' && $request['token'] === 'refresh-1');
+        $this->assertSame(0, GoogleConnection::query()->count());
+    }
+
+    public function test_desconectar_apaga_mesmo_se_a_rede_cair(): void
+    {
+        Http::fake(['oauth2.googleapis.com/revoke' => fn () => throw new ConnectionException('fora')]);
+        $this->connection();
+
+        app(GoogleAccount::class)->disconnect();
+
+        $this->assertSame(0, GoogleConnection::query()->count());
+    }
+
+    /** @return array<string, mixed> */
+    private function mirrored(): array
+    {
+        return ['google_resource_name' => 'people/c1', 'google_etag' => 'e', 'google_payload_hash' => 'h', 'google_synced_at' => now(), 'google_error' => 'x'];
+    }
+
+    public function test_reconectar_a_mesma_conta_nao_zera_o_espelho(): void
+    {
+        $contact = Contact::factory()->create($this->mirrored());
+        $this->fakeGoogleUser();
+        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc');
+        $this->assertSame('people/c1', $contact->refresh()->google_resource_name);
+
+        $this->fakeGoogleUser();
+        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc');
+
+        $this->assertSame('people/c1', $contact->refresh()->google_resource_name);
+    }
+
+    public function test_conectar_outra_conta_zera_o_espelho_de_todos_os_contatos(): void
+    {
+        $contact = Contact::factory()->create($this->mirrored());
+        $contact->forceFill(['google_auto_at' => now()])->save();
+        app(GoogleAccount::class)->connect('antiga@gmail.com', 'a', 'r', 3600);
+
+        app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
+
+        $contact->refresh();
+        foreach (['google_resource_name', 'google_etag', 'google_payload_hash', 'google_synced_at', 'google_error', 'google_auto_at'] as $column) {
+            $this->assertNull($contact->{$column}, $column);
+        }
+    }
+
+    public function test_callback_sem_o_escopo_de_contatos_nao_conecta_e_avisa(): void
+    {
+        $this->fakeGoogleUser(scopes: ['email']);
+
+        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc')
+            ->assertRedirect('/configuracoes/google')
+            ->assertSessionHas('google_error', 'Autorize o acesso aos Contatos do Google para conectar.');
+
+        $this->assertSame(0, GoogleConnection::query()->count());
     }
 
     public function test_desconectar_apaga_a_linha_e_os_tokens(): void

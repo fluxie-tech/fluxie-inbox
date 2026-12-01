@@ -40,6 +40,7 @@ class SettingsAuditTest extends TestCase
         $user->token = 'access-token-secreto';
         $user->refreshToken = 'refresh-token-secreto';
         $user->expiresIn = 3600;
+        $user->approvedScopes = ['https://www.googleapis.com/auth/contacts', 'email'];
 
         $provider = Mockery::mock(GoogleProvider::class);
         $provider->shouldReceive('user')->andReturn($user);
