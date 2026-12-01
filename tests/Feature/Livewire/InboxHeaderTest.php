@@ -271,14 +271,14 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(['Não fecha sozinho'], $this->menuItems($xpath));
         $this->assertSame(0, $xpath->query($lock)->length);
 
-        $component->call('toggleAutoClosePause');
+        $component->call('toggleAutoClosePause', true);
         $this->assertNotNull($ticket->fresh()->auto_close_paused_at);
         $xpath = $this->domOf($component->html());
         $this->assertSame(1, $xpath->query('//header//*[@data-testid="header-title"]/*[@data-testid="keep-open-lock"]')->length, 'cadeado no cabeçalho, ao lado do selo');
         $this->assertSame(1, $xpath->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"]')->length, 'cadeado no card, antes da hora');
         $this->assertSame(0, $xpath->query('//*[@data-testid="keep-open-lock"]/text()[normalize-space()]')->length, 'sem texto visível');
 
-        $component->call('toggleAutoClosePause');
+        $component->call('toggleAutoClosePause', false);
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
         $this->assertSame(0, $this->domOf($component->html())->query($lock)->length);
     }
@@ -290,9 +290,52 @@ class InboxHeaderTest extends TestCase
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $other->sectors()->attach($sector);
 
-        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleAutoClosePause')->assertForbidden();
+        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleAutoClosePause', true)->assertForbidden();
 
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
+    }
+
+    public function test_tela_velha_pedindo_o_estado_que_ja_vale_nao_desfaz_a_marca_e_recebe_o_aviso(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket($agent);
+        $first = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+        $stale = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+
+        $first->call('toggleAutoClosePause', true);
+        $stale->call('toggleAutoClosePause', true)->assertSet('notice', 'Outra pessoa já tinha mudado esta opção.');
+
+        $this->assertNotNull($ticket->fresh()->auto_close_paused_at);
+        $this->assertSame(1, $ticket->events()->where('type', 'auto_close_paused')->count());
+    }
+
+    public function test_ticket_encerrado_no_meio_mostra_o_aviso_de_encerrado_e_nao_o_403(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket($agent);
+        $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+        $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+
+        $component->call('toggleAutoClosePause', true)
+            ->assertOk()
+            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.');
+
+        $this->assertNull($ticket->fresh()->auto_close_paused_at);
+    }
+
+    public function test_item_do_menu_manda_o_estado_pretendido_e_o_expoe_aos_leitores_de_tela(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->lockTicket($agent);
+        $item = '//*[@role="menuitemcheckbox"][contains(normalize-space(.),"Não fecha sozinho")]';
+
+        $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
+        $xpath = $this->domOf($component->html());
+        $this->assertSame(1, $xpath->query($item.'[@aria-checked="false"][@*[name()="wire:click"]="toggleAutoClosePause(true)"]')->length);
+
+        $component->call('toggleAutoClosePause', true);
+        $xpath = $this->domOf($component->html());
+        $this->assertSame(1, $xpath->query($item.'[@aria-checked="true"][@*[name()="wire:click"]="toggleAutoClosePause(false)"]')->length);
     }
 
     public function test_com_a_rotina_desligada_o_item_some_e_o_cadeado_continua(): void

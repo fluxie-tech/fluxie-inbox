@@ -109,4 +109,18 @@ class MergeWaitingTest extends TestCase
         $this->assertNull($kept->sla_due_at);
         $this->assertNull($kept->sla_warn_at);
     }
+
+    public function test_ticket_que_ficou_herda_o_nao_fecha_sozinho_do_que_foi_mesclado(): void
+    {
+        $agent = User::factory()->create();
+        $survivor = $this->ticket($this->phone, [
+            'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $agent->id, 'opened_at' => $this->at('09:00'),
+        ]);
+        $marked = $this->ticket($this->lid, ['opened_at' => $this->at('12:00'), 'auto_close_paused_at' => $this->at('12:30')]);
+
+        $this->merge();
+
+        $this->assertEquals($this->at('12:30'), $survivor->fresh()?->auto_close_paused_at);
+        $this->assertNull($marked->fresh()?->auto_close_paused_at, 'o encerrado não guarda marca, como no CloseTicket');
+    }
 }

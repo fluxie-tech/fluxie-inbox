@@ -153,13 +153,23 @@ class Inbox extends Component
         $this->resetErrorBag();
     }
 
-    /** Liga ou desliga o "Não fecha sozinho" do ticket aberto; só quem pode encerrar. */
-    public function toggleAutoClosePause(): void
+    /**
+     * Leva o "Não fecha sozinho" do ticket aberto ao estado que a tela mostrava ao clicar (`$paused`); só quem pode encerrar. Pedir o
+     * estado, e não inverter o do banco, impede uma tela velha de desmarcar o que outra pessoa acabou de marcar.
+     */
+    public function toggleAutoClosePause(bool $paused): void
     {
         $ticket = $this->selected();
+
+        if ($this->ticketPanel()->alreadyClosed($ticket)) {
+            $this->notice = self::ALREADY_CLOSED;
+
+            return;
+        }
+
         $this->authorize('close', $ticket);
 
-        $this->ticketPanel()->toggleAutoClosePause($ticket, $this->user());
+        $this->notice = $this->ticketPanel()->setAutoClosePause($ticket, $this->user(), $paused) ? null : 'Outra pessoa já tinha mudado esta opção.';
     }
 
     public function transfer(): void

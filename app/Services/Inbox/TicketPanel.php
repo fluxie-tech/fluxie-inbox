@@ -89,10 +89,10 @@ final class TicketPanel
         return (new CloseTicket)($ticket, $by, ClosedReason::MANUAL, CloseReason::findOrFail($closeReasonId), $summary === '' ? null : $summary);
     }
 
-    /** Liga o "Não fecha sozinho" se está desligado e desliga se está ligado. */
-    public function toggleAutoClosePause(Ticket $ticket, User $by): bool
+    /** Leva o "Não fecha sozinho" ao estado que estava na tela de quem clicou; falso se já estava nele. */
+    public function setAutoClosePause(Ticket $ticket, User $by, bool $paused): bool
     {
-        return (new PauseAutoClose)($ticket, $by, $ticket->auto_close_paused_at === null);
+        return (new PauseAutoClose)($ticket, $by, $paused);
     }
 
     /** @return Collection<int, CloseReason> */

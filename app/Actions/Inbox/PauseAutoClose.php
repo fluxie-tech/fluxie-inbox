@@ -3,6 +3,7 @@
 namespace App\Actions\Inbox;
 
 use App\Enums\TicketStatus;
+use App\Events\TicketUpdated;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
@@ -33,6 +34,7 @@ class PauseAutoClose
 
         if ($changed) {
             $ticket->refresh();
+            TicketUpdated::dispatch($ticket);
         }
 
         return $changed;

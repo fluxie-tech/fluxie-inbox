@@ -5,10 +5,12 @@ namespace Tests\Feature\AutoClose;
 use App\Actions\Inbox\CloseTicket;
 use App\Actions\Inbox\PauseAutoClose;
 use App\Enums\TicketStatus;
+use App\Events\TicketUpdated;
 use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class PauseAutoCloseTest extends TestCase
@@ -56,6 +58,17 @@ class PauseAutoCloseTest extends TestCase
         $this->assertNull($this->ticket->fresh()?->auto_close_paused_at);
         $this->assertSame(1, $this->ticket->events()->where('type', 'auto_close_resumed')->count());
         $this->assertFalse((new PauseAutoClose)($this->ticket, $this->user, false));
+    }
+
+    public function test_avisa_os_outros_paineis_so_quando_muda(): void
+    {
+        Event::fake([TicketUpdated::class]);
+
+        (new PauseAutoClose)($this->ticket, $this->user, true);
+        (new PauseAutoClose)($this->ticket, $this->user, true);
+        (new PauseAutoClose)($this->ticket, $this->user, false);
+
+        Event::assertDispatchedTimes(TicketUpdated::class, 2);
     }
 
     public function test_ticket_encerrado_devolve_falso_sem_gravar(): void
