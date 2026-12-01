@@ -707,6 +707,15 @@ class ChannelsScreenTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/text-danger/', (string) $xpath->query('//*[@data-flux-menu]//*[@*[name()="wire:click"]="recover"]')->item(0)?->getAttribute('class'));
     }
 
+    public function test_cancelar_a_confirmacao_devolve_o_foco_ao_menu_mais_acoes(): void
+    {
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->call('ask', 'disconnect')->html());
+
+        $this->assertSame(1, $xpath->query('//*[@x-data="channelActions"]//button[@aria-label="Mais ações do canal"][@data-channel-more]')->length);
+        $this->assertSame(1, $xpath->query('//*[@x-data="channelActions"]//*[@role="alert"]//button[@*[name()="wire:click"]="cancel"][@*[name()="x-on:click"]="focusMore"]')->length);
+    }
+
     public function test_desconectar_pede_confirmacao_e_so_desconecta_ao_confirmar(): void
     {
         Http::fake(['*' => Http::response([], 200)]);

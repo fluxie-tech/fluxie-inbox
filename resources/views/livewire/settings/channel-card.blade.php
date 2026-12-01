@@ -112,7 +112,7 @@
         </div>
     @endif
 
-    <div class="border-t border-line px-4 py-3">
+    <div x-data="channelActions" class="border-t border-line px-4 py-3">
         <div class="flex flex-wrap items-center gap-2">
             @if ($inactive)
                 <flux:button size="sm" variant="primary" wire:click="reactivate" wire:loading.attr="disabled">Reativar</flux:button>
@@ -120,7 +120,7 @@
                 <flux:button size="sm" variant="primary" wire:click="connect" wire:loading.attr="disabled">{{ $primary }}</flux:button>
             @endif
             <flux:dropdown align="end">
-                <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Mais ações do canal" class="min-w-6" />
+                <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Mais ações do canal" data-channel-more class="min-w-6" />
                 <flux:menu>
                     @if (! $inactive)
                         @if ($status === \App\Enums\ChannelStatus::WORKING)
@@ -157,7 +157,7 @@
                 @endif
                 <div class="mt-2 flex gap-2">
                     <flux:button size="sm" variant="primary" wire:click="{{ $confirmAction }}" wire:loading.attr="disabled">Confirmar {{ $confirmLabel }}</flux:button>
-                    <flux:button size="sm" variant="filled" wire:click="cancel">Cancelar</flux:button>
+                    <flux:button size="sm" variant="filled" wire:click="cancel" x-on:click="focusMore">Cancelar</flux:button>
                 </div>
             </div>
         @endif
