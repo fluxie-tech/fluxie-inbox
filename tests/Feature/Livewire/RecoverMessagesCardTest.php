@@ -9,6 +9,7 @@ use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -38,9 +39,29 @@ class RecoverMessagesCardTest extends TestCase
         $this->card($channel)->set('recoverHours', 6)->call('recover')->assertSee('Recuperação pedida')->assertSee('reaproveitada');
 
         Queue::assertPushed(RecoverMessagesJob::class, fn (RecoverMessagesJob $job): bool => $job->channelId === $channel->id
-            && $job->notifyAlways
+            && $job->manual
             && $job->from->equalTo(now()->subHours(6))
             && $job->to->equalTo(now()));
+    }
+
+    public function test_card_mostra_o_resultado_da_rodada_manual_quando_o_job_termina(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        $card = $this->card($channel)->call('recover')->assertDontSee('Nenhuma mensagem nova');
+
+        Cache::put(RecoverMessagesJob::resultKey($channel->id), 0, 600);
+
+        $card->call('$refresh')->assertSee('Nenhuma mensagem nova para recuperar.')->assertDontSee('Recuperação pedida');
+    }
+
+    public function test_card_com_mensagens_recuperadas_aponta_para_o_sino(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        $card = $this->card($channel)->call('recover');
+
+        Cache::put(RecoverMessagesJob::resultKey($channel->id), 3, 600);
+
+        $card->call('$refresh')->assertSee('Recuperação concluída')->assertSee('sino');
     }
 
     public function test_a_janela_padrao_e_de_24_horas(): void

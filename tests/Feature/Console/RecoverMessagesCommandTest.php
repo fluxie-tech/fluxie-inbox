@@ -28,7 +28,7 @@ class RecoverMessagesCommandTest extends TestCase
         Queue::assertPushed(RecoverMessagesJob::class, fn (RecoverMessagesJob $job): bool => $job->channelId === $conectado->id
             && $job->from->equalTo(now()->subHours(24))
             && $job->to->equalTo(now())
-            && ! $job->notifyAlways);
+            && ! $job->manual);
     }
 
     public function test_esta_agendado_para_as_0415(): void

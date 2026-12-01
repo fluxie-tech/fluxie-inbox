@@ -243,6 +243,8 @@ class ChannelCard extends Component
 
     public function render(): View
     {
+        $this->showRecoverResult();
+
         $tickets = Ticket::query()->where('channel_id', $this->channel->id);
 
         return view('livewire.settings.channel-card', [

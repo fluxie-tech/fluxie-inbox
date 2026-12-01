@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
@@ -36,10 +37,15 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
         public int $channelId,
         public CarbonImmutable $from,
         public CarbonImmutable $to,
-        public bool $notifyAlways = false,
+        public bool $manual = false,
         public ?CarbonImmutable $downSince = null,
     ) {
         $this->onQueue('history');
+    }
+
+    public static function resultKey(int $channelId): string
+    {
+        return 'recover-result:'.$channelId;
     }
 
     /** Reenfileira por até 1 h se o canal estiver fora de WORKING naquele instante (oscilação); o limite é de tempo. */
@@ -82,7 +88,12 @@ class RecoverMessagesJob implements ShouldBeUnique, ShouldQueue
 
         $result = $recover($channel, $this->from, $this->to);
 
-        if ($result->messages > 0 || $this->notifyAlways) {
+        // A rodada manual deixa o resultado para o cartão do canal (com 0 o sino não avisa: seria alerta sem nada para ver).
+        if ($this->manual) {
+            Cache::put(self::resultKey($this->channelId), $result->messages, now()->addMinutes(10));
+        }
+
+        if ($result->messages > 0) {
             Notification::send(app(AlertRecipients::class)->everyone(), new MessagesRecovered($channel, $result->messages, $result->conversations));
         }
     }

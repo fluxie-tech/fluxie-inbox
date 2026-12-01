@@ -107,7 +107,7 @@
                     <p class="basis-full text-xs text-danger">{{ $message }}</p>
                 @enderror
                 @if ($recoverNotice)
-                    <p class="basis-full text-xs text-ink-2" role="status">{{ $recoverNotice }}</p>
+                    <p class="basis-full text-xs text-ink-2" role="status" @if ($recoverPending) wire:poll.3s @endif>{{ $recoverNotice }}</p>
                 @endif
             </div>
         </div>

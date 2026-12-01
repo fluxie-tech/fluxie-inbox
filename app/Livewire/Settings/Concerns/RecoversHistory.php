@@ -4,6 +4,7 @@ namespace App\Livewire\Settings\Concerns;
 
 use App\Jobs\ImportHistoryJob;
 use App\Jobs\RecoverMessagesJob;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
 /**
@@ -16,6 +17,9 @@ trait RecoversHistory
     public int $recoverHours = 24;
 
     public ?string $recoverNotice = null;
+
+    /** A rodada manual foi pedida e o job ainda não deixou o resultado: o cartão consulta de tempos em tempos. */
+    public bool $recoverPending = false;
 
     public ?string $importNotice = null;
 
@@ -53,8 +57,20 @@ trait RecoversHistory
             return;
         }
 
-        RecoverMessagesJob::dispatch($this->channel->id, now()->subHours($this->recoverHours)->toImmutable(), now()->toImmutable(), notifyAlways: true);
+        RecoverMessagesJob::dispatch($this->channel->id, now()->subHours($this->recoverHours)->toImmutable(), now()->toImmutable(), manual: true);
 
-        $this->recoverNotice = 'Recuperação pedida. Se já houver uma em andamento neste canal, ela é reaproveitada. O resultado aparece no sino.';
+        $this->recoverNotice = 'Recuperação pedida. Se já houver uma em andamento neste canal, ela é reaproveitada. O resultado aparece aqui, ou no sino se houver mensagens.';
+        $this->recoverPending = true;
+    }
+
+    /** Troca o aviso de "pedida" pelo resultado que o job deixou (com 0 mensagens o sino não avisa). */
+    private function showRecoverResult(): void
+    {
+        $messages = $this->recoverPending ? Cache::pull(RecoverMessagesJob::resultKey($this->channel->id)) : null;
+
+        if ($messages !== null) {
+            $this->recoverPending = false;
+            $this->recoverNotice = $messages === 0 ? 'Nenhuma mensagem nova para recuperar.' : 'Recuperação concluída. O resultado está no sino.';
+        }
     }
 }

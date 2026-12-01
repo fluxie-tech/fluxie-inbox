@@ -142,6 +142,29 @@ class BellTest extends TestCase
         $this->assertNotNull($minha->fresh()?->read_at);
     }
 
+    public function test_novos_do_cabecalho_conta_os_itens_da_lista_com_ponto_e_o_selo_o_total(): void
+    {
+        $eu = User::factory()->create();
+        $canal = Channel::factory()->create();
+        foreach (range(1, 25) as $i) {
+            $eu->notify(new ChannelDown($canal));
+        }
+        $this->actingAs($eu);
+
+        Livewire::test(Bell::class)->assertViewHas('unread', 25)->assertViewHas('listedUnread', 20)->assertSee('20 novos');
+    }
+
+    public function test_novos_do_cabecalho_conta_sla_repetido_do_mesmo_ticket_uma_vez(): void
+    {
+        $eu = User::factory()->create();
+        $ticket = Ticket::factory()->create();
+        $eu->notify(new SlaWarning($ticket));
+        $eu->notify(new SlaBreached($ticket));
+        $this->actingAs($eu);
+
+        Livewire::test(Bell::class)->assertViewHas('listedUnread', 1)->assertSee('1 novo');
+    }
+
     public function test_marcar_todas_zera_o_contador(): void
     {
         $eu = User::factory()->create();

@@ -373,7 +373,7 @@ class RestoreDatabaseTest extends TestCase
             && $job->from->equalTo(CarbonImmutable::parse('2026-11-12 16:00:00', 'UTC'))
             && $job->to->equalTo(CarbonImmutable::parse(self::NOW, 'UTC'))
             // Recuperação pós-restauração que não trouxe nada não vira alerta ("0 mensagens em 0 conversas" no sino de todo mundo).
-            && ! $job->notifyAlways);
+            && ! $job->manual);
     }
 
     public function test_backup_antigo_recupera_no_maximo_72h(): void
