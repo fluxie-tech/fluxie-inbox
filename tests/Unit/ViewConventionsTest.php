@@ -190,19 +190,44 @@ class ViewConventionsTest extends TestCase
                 continue;
             }
 
-            preg_match_all('/<flux:button(?![.\w-])((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/s', $html, $tags);
-
-            foreach ($tags[1] as $attrs) {
-                if (! preg_match('/(^|\s):?size=/', $attrs)) {
-                    $fora[] = $path.': '.trim(mb_substr((string) preg_replace('/\s+/', ' ', $attrs), 0, 80));
-                }
-            }
+            array_push($fora, ...$this->botoesSemSize($path, $html));
         }
 
-        // O compositor da conversa e o cartão "Próximo a atender" (altura própria) são as exceções da inbox.
-        $fora = array_values(array_filter($fora, fn (string $linha): bool => ! str_starts_with($linha, 'livewire/inbox/inbox.blade.php')));
-
         $this->assertSame([], $fora, 'botão sem size (40 px) fora das telas de entrada, instalação e erro');
+    }
+
+    /**
+     * Botões sem `size` (40 px) de uma view. Na inbox só o compositor (ícones e Enviar, que acompanham o campo de texto) e o cartão
+     * "Próximo a atender" (altura própria) são isentos, por elemento e não pelo arquivo inteiro.
+     *
+     * @return list<string>
+     */
+    private function botoesSemSize(string $path, string $html): array
+    {
+        $isentos = $path === 'livewire/inbox/inbox.blade.php'
+            ? '/data-testid="summary-nearest"|aria-label="(Emoji|Anexar arquivo|Respostas rápidas|Mais ações do compositor|Gravar áudio|Enviar)"/u'
+            : null;
+        $fora = [];
+
+        preg_match_all('/<flux:button(?![.\w-])((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/s', $html, $tags);
+
+        foreach ($tags[1] as $attrs) {
+            if (preg_match('/(^|\s):?size=/', $attrs) || ($isentos !== null && preg_match($isentos, $attrs))) {
+                continue;
+            }
+
+            $fora[] = $path.': '.trim(mb_substr((string) preg_replace('/\s+/', ' ', $attrs), 0, 80));
+        }
+
+        return $fora;
+    }
+
+    public function test_botao_de_40px_novo_na_inbox_seria_pego(): void
+    {
+        $path = 'livewire/inbox/inbox.blade.php';
+
+        $this->assertSame([], $this->botoesSemSize($path, '<flux:button aria-label="Enviar" icon="paper-airplane" /><flux:button data-testid="summary-nearest" variant="filled">x</flux:button>'));
+        $this->assertCount(1, $this->botoesSemSize($path, '<flux:button variant="subtle" icon="star" aria-label="Favoritar" />'));
     }
 
     public function test_botoes_crus_restantes_sao_os_aprovados(): void
