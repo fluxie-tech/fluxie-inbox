@@ -44,13 +44,15 @@
         <span class="flex items-center gap-1.5"><span class="h-3 w-4 rounded-sm bg-muted" style="box-shadow: inset 0 -2px 0 var(--color-ok)"></span>horário de atendimento</span>
     </div>
 
-    <table class="sr-only">
-        <caption>{{ $caption }}</caption>
-        <thead><tr><th scope="col">Dia</th>@foreach ($columns as $column)<th scope="col">{{ $column['hour'] }}</th>@endforeach</tr></thead>
-        <tbody>
-            @foreach ($rows as $row)
-                <tr><th scope="row">{{ $row['day'] }}</th>@foreach ($row['cells'] as $cell)<td>{{ $cell['count'] }}</td>@endforeach</tr>
-            @endforeach
-        </tbody>
-    </table>
+    <div class="sr-only">
+        <table>
+            <caption>{{ $caption }}</caption>
+            <thead><tr><th scope="col">Dia</th>@foreach ($columns as $column)<th scope="col">{{ $column['hour'] }}</th>@endforeach</tr></thead>
+            <tbody>
+                @foreach ($rows as $row)
+                    <tr><th scope="row">{{ $row['day'] }}</th>@foreach ($row['cells'] as $cell)<td>{{ $cell['count'] }}</td>@endforeach</tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </div>

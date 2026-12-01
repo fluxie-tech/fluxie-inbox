@@ -49,13 +49,16 @@
         </div>
     </div>
 
-    <table class="sr-only">
-        <caption>{{ $caption }} (SLA {{ intdiv($slaSeconds, 60) }} min)</caption>
-        <thead><tr><th scope="col">Atendente</th><th scope="col">Mediana</th><th scope="col">Situação</th></tr></thead>
-        <tbody>
-            @foreach ($rows as $row)
-                <tr><th scope="row">{{ $row['name'] }}</th>@if ($row['seconds'] === null)<td>—</td><td>sem resposta medida</td>@else<td>{{ $duration($row['seconds']) }}</td><td>{{ $row['seconds'] > $slaSeconds ? 'acima do SLA' : 'dentro do SLA' }}</td>@endif</tr>
-            @endforeach
-        </tbody>
-    </table>
+    {{-- sr-only direto numa <table> não se esconde (a tabela ignora a altura de 1 px e estica a página, soltando a barra lateral sticky): o wrapper é que se esconde --}}
+    <div class="sr-only">
+        <table>
+            <caption>{{ $caption }} (SLA {{ intdiv($slaSeconds, 60) }} min)</caption>
+            <thead><tr><th scope="col">Atendente</th><th scope="col">Mediana</th><th scope="col">Situação</th></tr></thead>
+            <tbody>
+                @foreach ($rows as $row)
+                    <tr><th scope="row">{{ $row['name'] }}</th>@if ($row['seconds'] === null)<td>—</td><td>sem resposta medida</td>@else<td>{{ $duration($row['seconds']) }}</td><td>{{ $row['seconds'] > $slaSeconds ? 'acima do SLA' : 'dentro do SLA' }}</td>@endif</tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </div>

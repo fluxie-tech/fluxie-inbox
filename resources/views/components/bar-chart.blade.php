@@ -24,13 +24,15 @@
         @endforeach
     </ul>
 
-    <table class="sr-only">
-        <caption>{{ $caption }}</caption>
-        <thead><tr><th scope="col">Nome</th><th scope="col">Quantidade</th></tr></thead>
-        <tbody>
-            @foreach ($rows as $row)
-                <tr><th scope="row">{{ $row['label'] }}</th><td>{{ $row['value'] }}</td></tr>
-            @endforeach
-        </tbody>
-    </table>
+    <div class="sr-only">
+        <table>
+            <caption>{{ $caption }}</caption>
+            <thead><tr><th scope="col">Nome</th><th scope="col">Quantidade</th></tr></thead>
+            <tbody>
+                @foreach ($rows as $row)
+                    <tr><th scope="row">{{ $row['label'] }}</th><td>{{ $row['value'] }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </div>

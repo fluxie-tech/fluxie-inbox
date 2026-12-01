@@ -32,6 +32,16 @@ class ViewConventionsTest extends TestCase
         $this->assertMatchesRegularExpression('/^<div\s+class="grid min-h-0 flex-1 /m', $historico);
     }
 
+    /** `sr-only` numa `<table>` não se esconde: a tabela ignora a altura de 1 px e, fora do fluxo perto do fim da página, estica o documento e solta a barra lateral sticky. Envolva a tabela numa `<div class="sr-only">`. */
+    public function test_sr_only_nunca_vai_direto_numa_tabela(): void
+    {
+        foreach ($this->views() as $path => $html) {
+            preg_match_all('/<table\b[^>]*\bclass="[^"]*\bsr-only\b[^"]*"/', $html, $tabelas);
+
+            $this->assertSame([], $tabelas[0], "{$path}: sr-only direto numa <table> estica a página e solta a barra lateral sticky; envolva a tabela numa <div class=\"sr-only\">");
+        }
+    }
+
     public function test_views_nao_usam_mais_status_color_nem_selo_a_mao(): void
     {
         // Contadores numéricos (não são estado): o selo de SLA da sidebar e o contador do sino.
