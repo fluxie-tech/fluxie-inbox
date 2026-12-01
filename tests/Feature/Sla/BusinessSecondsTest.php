@@ -128,6 +128,7 @@ class BusinessSecondsTest extends TestCase
         $this->assertSame(7200, $this->between('2026-10-26 11:00', '2026-10-26 14:00'), 'segunda 11h a 14h: 1h + 1h, sem o almoço');
         $this->assertSame(7200, $this->between('2026-10-30 17:00', '2026-11-02 09:00'), 'sexta 17h a segunda 9h: 1h + 1h, sem sábado');
         $this->assertSame(0, $this->between('2026-11-01 10:00', '2026-11-01 11:00'), 'domingo fechado');
+        $this->assertSame(0, $this->between('2026-10-31 10:00', '2026-10-31 11:00'), 'sábado sem faixa');
     }
 
     public function test_entre_dois_instantes_pula_feriado(): void
@@ -137,6 +138,17 @@ class BusinessSecondsTest extends TestCase
         Holiday::create(['date' => '2026-11-02', 'name' => 'Finados']);
 
         $this->assertSame(7200, $this->between('2026-10-30 17:00', '2026-11-03 09:00'), '1h na sexta e 1h na terça; a segunda fechou');
+    }
+
+    public function test_entre_dois_instantes_cruza_a_meia_noite_local_sem_cruzar_a_de_utc(): void
+    {
+        $this->schedule();
+
+        // Segunda 23h30 BRT é 02h30 UTC de terça; terça 8h30 BRT é 11h30 UTC: o mesmo dia em UTC, dois dias em Brasília.
+        $from = CarbonImmutable::parse('2026-10-27 02:30', 'UTC');
+        $to = CarbonImmutable::parse('2026-10-27 11:30', 'UTC');
+
+        $this->assertSame(1800, (new BusinessHours)->businessSecondsBetween($from, $to));
     }
 
     public function test_entre_dois_instantes_com_fim_antes_do_inicio_ou_igual_e_zero(): void

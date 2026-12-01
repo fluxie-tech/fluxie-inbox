@@ -173,7 +173,7 @@ class BusinessHours
     /**
      * Quantos segundos de expediente (faixas da semana, sem os feriados que fecham) há entre `$from` e `$to`; a conta inversa do
      * `addBusinessSeconds`, sem o limite de 60 dias. `$to` não depois de `$from` dá 0; sem nenhuma faixa cadastrada o atendimento
-     * conta como sempre aberto e vale a diferença simples.
+     * conta como sempre aberto e vale a diferença simples. Faixas do mesmo dia não se sobrepõem (o cadastro recusa), então somar cada uma não conta em dobro.
      */
     public function businessSecondsBetween(CarbonInterface $from, CarbonInterface $to): int
     {
@@ -190,11 +190,11 @@ class BusinessHours
             return $end->getTimestamp() - $start->getTimestamp();
         }
 
-        $holidays = $this->holidays();
+        $holidays = array_flip($this->holidays());
         $total = 0;
 
         for ($day = $start->startOfDay(); $day <= $end; $day = $day->addDay()) {
-            if (in_array($day->toDateString(), $holidays, true)) {
+            if (isset($holidays[$day->toDateString()])) {
                 continue;
             }
 
