@@ -276,8 +276,12 @@ document.addEventListener('alpine:init', () => {
 
             if (step !== undefined) {
                 event.preventDefault();
-                this.$refs.audio.currentTime = Math.max(0, this.$refs.audio.currentTime + step);
-                this.afterSeek();
+
+                // Como no seekTo: sem duração conhecida a tecla não mexe na posição nem na retomada.
+                if (Number.isFinite(this.duration) && this.duration > 0) {
+                    this.$refs.audio.currentTime = Math.max(0, this.$refs.audio.currentTime + step);
+                    this.afterSeek();
+                }
             }
         },
     }));
