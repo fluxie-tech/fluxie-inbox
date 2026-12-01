@@ -66,10 +66,13 @@ class HistoryPageTest extends TestCase
         $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
         $this->closed('Joana', ['closed_reason' => ClosedReason::INATIVIDADE]);
 
-        $html = $this->page()->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->page()->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
 
-        $this->assertMatchesRegularExpression('/data-status-tone="neutral"[^>]*>\s*<span[^>]*><\/span>\s*Encerrado por atendente\s*</', $html);
-        $this->assertMatchesRegularExpression('/data-status-tone="neutral"[^>]*>\s*<span[^>]*><\/span>\s*Encerrado por inatividade\s*</', $html);
+        foreach (['Encerrado por atendente', 'Encerrado por inatividade'] as $motivo) {
+            $this->assertSame(1, $xpath->query('//*[@data-status-tone="neutral"][contains(normalize-space(.), "'.$motivo.'")]')->length, $motivo);
+        }
     }
 
     public function test_sem_ticket_aberto_a_coluna_de_detalhes_nao_ocupa_espaco(): void

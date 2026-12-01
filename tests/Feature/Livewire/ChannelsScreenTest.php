@@ -676,7 +676,6 @@ class ChannelsScreenTest extends TestCase
         $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
         $this->ticketOn($channel, TicketStatus::ENCERRADO);
         $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->html());
-        $menu = '//*[self::ui-menu or @data-flux-menu]';
         $act = fn (string $call) => '//*[@*[name()="wire:click"]="'.$call.'"]';
 
         $this->assertSame(1, $xpath->query('//button[@aria-label="Mais ações do canal"]')->length);
@@ -688,9 +687,10 @@ class ChannelsScreenTest extends TestCase
             $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act($call))->length, $call.' dentro do menu');
         }
         foreach (['disconnect', 'deactivate', 'delete-session'] as $call) {
-            $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act("ask('$call')").'[contains(@class, "text-red-600") or contains(@class, "data-active:text-red-600")]')->length, $call.' em danger');
+            $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act("ask('$call')").'[@data-testid="acao-destrutiva"]')->length, $call.' em danger');
         }
-        $this->assertSame(0, $xpath->query('//*[@data-flux-menu]'.$act('recover').'[contains(@class, "red")]')->length);
+        $this->assertSame(0, $xpath->query('//*[@data-flux-menu]'.$act('recover').'[@data-testid="acao-destrutiva"]')->length);
+        $this->assertSame(1, $xpath->query('//p[contains(., "Para buscar, use Recuperar mensagens no menu Mais ações")]')->length);
     }
 
     public function test_desconectar_pede_confirmacao_e_so_desconecta_ao_confirmar(): void

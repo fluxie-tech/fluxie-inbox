@@ -101,7 +101,7 @@
                     <flux:select.option value="24">Últimas 24 horas</flux:select.option>
                     <flux:select.option value="72">Últimas 72 horas</flux:select.option>
                 </flux:select>
-                <p class="basis-full text-xs leading-relaxed text-ink-3">Busca no WhatsApp o que não chegou ao sistema nesse período. Repetir não duplica nada. A recuperação roda sozinha depois de uma queda e todo dia de madrugada.</p>
+                <p class="basis-full text-xs leading-relaxed text-ink-3">Busca no WhatsApp o que não chegou ao sistema nesse período. Repetir não duplica nada. A recuperação roda sozinha depois de uma queda e todo dia de madrugada. Para buscar, use Recuperar mensagens no menu Mais ações (⋯).</p>
                 @error('recoverHours')
                     <p class="basis-full text-xs text-danger">{{ $message }}</p>
                 @enderror
@@ -124,12 +124,12 @@
                 <flux:menu>
                     @if (! $inactive)
                         @if ($status === \App\Enums\ChannelStatus::WORKING)
-                            <flux:menu.item wire:click="recover">Recuperar mensagens</flux:menu.item>
+                            <flux:menu.item wire:click="recover" wire:loading.attr="disabled">Recuperar mensagens</flux:menu.item>
                         @endif
-                        <flux:menu.item variant="danger" wire:click="ask('disconnect')">Desconectar</flux:menu.item>
-                        <flux:menu.item variant="danger" wire:click="ask('deactivate')">Desativar</flux:menu.item>
+                        <flux:menu.item variant="danger" data-testid="acao-destrutiva" wire:click="ask('disconnect')">Desconectar</flux:menu.item>
+                        <flux:menu.item variant="danger" data-testid="acao-destrutiva" wire:click="ask('deactivate')">Desativar</flux:menu.item>
                     @endif
-                    <flux:menu.item variant="danger" wire:click="ask('delete-session')">Excluir sessão</flux:menu.item>
+                    <flux:menu.item variant="danger" data-testid="acao-destrutiva" wire:click="ask('delete-session')">Excluir sessão</flux:menu.item>
                 </flux:menu>
             </flux:dropdown>
             @unless ($hasHistory)

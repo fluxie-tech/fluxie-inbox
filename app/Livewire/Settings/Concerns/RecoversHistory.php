@@ -53,6 +53,11 @@ trait RecoversHistory
     /** Puxa de novo as mensagens da janela escolhida; repetir não duplica nada. O resultado chega pelo sino. */
     public function recover(): void
     {
+        // Segundo clique com o primeiro pedido ainda esperando resultado: nada a refazer.
+        if ($this->recoverPending) {
+            return;
+        }
+
         $this->reset('recoverNotice');
         $this->validate(['recoverHours' => ['required', Rule::in([1, 6, 24, 72])]], ['recoverHours.in' => 'Escolha uma das janelas da lista.']);
         $this->channel->refresh();

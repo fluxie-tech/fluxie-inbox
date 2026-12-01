@@ -112,6 +112,19 @@ class RecoverMessagesCardTest extends TestCase
         Queue::assertNotPushed(RecoverMessagesJob::class);
     }
 
+    public function test_segundo_pedido_com_a_recuperacao_pendente_e_ignorado(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+
+        $card = $this->card($channel)->call('recover');
+        $asked = $card->get('recoverAskedAt');
+
+        $this->travel(5)->seconds();
+        $card->call('recover')->assertSet('recoverAskedAt', $asked);
+
+        Queue::assertPushed(RecoverMessagesJob::class, 1);
+    }
+
     public function test_canal_conectado_mostra_o_botao(): void
     {
         $this->card(Channel::factory()->connected()->create())->assertSee('Recuperar mensagens');
