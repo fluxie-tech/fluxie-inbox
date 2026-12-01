@@ -117,7 +117,7 @@ class SyncContactToGoogle
         $current = $this->withEtag($client, $current);
 
         try {
-            return $client->updateContact($current, $person, $fields);
+            return $client->updateContact($current, GooglePhones::merge($person, $fields, $current), $fields);
         } catch (GooglePeopleException $e) {
             $fresh = $e->reason === 'conflict' ? $client->getContact($current->resourceName) : null;
 
@@ -125,7 +125,7 @@ class SyncContactToGoogle
                 throw $e;
             }
 
-            return $client->updateContact($fresh, $person, $fields);
+            return $client->updateContact($fresh, GooglePhones::merge($person, $fields, $fresh), $fields);
         }
     }
 

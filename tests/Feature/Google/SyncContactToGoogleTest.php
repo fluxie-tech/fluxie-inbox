@@ -523,4 +523,62 @@ class SyncContactToGoogleTest extends TestCase
 
         Http::assertNothingSent();
     }
+
+    /**
+     * @param  list<array<string, string>>  $phones
+     * @return array<string, mixed>
+     */
+    private function personWithPhones(array $phones): array
+    {
+        return ['phoneNumbers' => array_map(fn (array $p): array => $p + ['canonicalForm' => $p['value']], $phones)] + $this->person('people/c1', 'E1');
+    }
+
+    /** @return array<string, mixed> */
+    private function patchBody(): array
+    {
+        $patch = $this->sent(':updateContact', 'PATCH');
+        $this->assertCount(1, $patch);
+
+        return $patch[0]->data();
+    }
+
+    public function test_adocao_soma_os_telefones_do_google_aos_do_app_sem_apagar_nenhum(): void
+    {
+        $this->connect();
+        $google = $this->personWithPhones([['value' => '+551130001111', 'type' => 'work'], ['value' => self::PHONE]]);
+        $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
+
+        $this->assertSame('updated', $this->sync($this->contact(['phone2' => '11 97777-6666'])));
+
+        $this->assertSame(
+            [['value' => '+551130001111', 'type' => 'work'], ['value' => self::PHONE], ['value' => '11 97777-6666']],
+            $this->patchBody()['phoneNumbers'],
+        );
+        $this->assertSame('Maria Silva', $this->patchBody()['names'][0]['unstructuredName']);
+    }
+
+    public function test_telefone_do_app_que_o_google_ja_tem_nao_duplica_com_ou_sem_55_e_nono_digito(): void
+    {
+        $this->connect();
+        $google = $this->personWithPhones([['value' => '+551177776666'], ['value' => self::PHONE]]);
+        $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
+
+        $this->assertSame('updated', $this->sync($this->contact(['phone2' => '(11) 97777-6666'])));
+
+        $this->assertSame([['value' => '+551177776666'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
+    }
+
+    public function test_contato_ja_espelhado_editado_no_app_tambem_soma_os_telefones(): void
+    {
+        $this->connect();
+        $google = $this->personWithPhones([['value' => '+551130001111', 'type' => 'home']]);
+        $this->fakeGoogle(['get' => Http::response($google, 200)]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'name' => 'Maria Souza']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $body = $this->patchBody();
+        $this->assertSame([['value' => '+551130001111', 'type' => 'home'], ['value' => self::PHONE]], $body['phoneNumbers']);
+        $this->assertSame('Maria Souza', $body['names'][0]['unstructuredName']);
+    }
 }

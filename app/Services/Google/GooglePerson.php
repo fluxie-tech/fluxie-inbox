@@ -10,6 +10,7 @@ final readonly class GooglePerson
      * @param  list<string>  $emails
      * @param  list<string>  $sources  tipos de fonte que o Google informou (CONTACT, PROFILE...), para explicar um `etag` ausente
      * @param  string  $sourceId  `id` da fonte CONTACT, que o Google exige junto do `etag` para saber qual fonte se atualiza
+     * @param  list<array{value: string, type?: string}>  $phoneEntries  os telefones como o Google os guarda (valor e tipo), para devolvê-los intactos numa atualização
      */
     public function __construct(
         public string $resourceName,
@@ -18,6 +19,7 @@ final readonly class GooglePerson
         public array $emails,
         public array $sources = [],
         public string $sourceId = '',
+        public array $phoneEntries = [],
     ) {}
 
     /** Lê uma `Person` da resposta do People API; sem `resourceName` a resposta é inútil. */
@@ -38,7 +40,27 @@ final readonly class GooglePerson
             self::valuesOf($data, 'emailAddresses', false),
             self::sourceTypes($data),
             is_string($source['id'] ?? null) ? $source['id'] : '',
+            self::phoneEntries($data),
         );
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     * @return list<array{value: string, type?: string}>
+     */
+    private static function phoneEntries(array $data): array
+    {
+        $entries = [];
+
+        foreach (is_array($data['phoneNumbers'] ?? null) ? $data['phoneNumbers'] : [] as $item) {
+            $value = is_array($item) ? ($item['value'] ?? $item['canonicalForm'] ?? null) : null;
+
+            if (is_array($item) && is_string($value) && $value !== '') {
+                $entries[] = ['value' => $value] + (is_string($item['type'] ?? null) && $item['type'] !== '' ? ['type' => $item['type']] : []);
+            }
+        }
+
+        return $entries;
     }
 
     /**
