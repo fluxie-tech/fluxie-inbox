@@ -451,4 +451,57 @@ class CloseInactiveTicketsTest extends TestCase
 
         $this->assertLessThanOrEqual(2, count($queries), implode("\n", $queries));
     }
+
+    public function test_marcado_com_aviso_ligado_nao_recebe_aviso_nem_evento(): void
+    {
+        Queue::fake();
+        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
+        $ticket = $this->ticket(['auto_close_paused_at' => now()]);
+        $this->ours($ticket, 61);
+
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
+
+        $this->assertNull($ticket->fresh()?->auto_close_warned_at);
+        $this->assertSame(0, $ticket->events()->where('type', 'auto_close_warned')->count());
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
+    public function test_marcado_com_aviso_desligado_continua_aberto(): void
+    {
+        $ticket = $this->ticket(['auto_close_paused_at' => now()]);
+        $this->ours($ticket, 30 * 60);
+
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
+
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
+    }
+
+    public function test_avisado_e_depois_marcado_continua_aberto_sem_despedida(): void
+    {
+        Queue::fake();
+        AutoCloseSettings::save(['warn_enabled' => true, 'farewell_enabled' => true, 'idle_minutes' => 60, 'close_after_warn_minutes' => 30]);
+        $ticket = $this->ticket();
+        $this->ours($ticket, 61);
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 1. Encerrados: 0.')->assertSuccessful();
+
+        $ticket->forceFill(['auto_close_paused_at' => now()])->save();
+        $this->travel(40)->minutes();
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 0.')->assertSuccessful();
+
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
+        $this->assertSame(1, $this->autoReplies($ticket));
+    }
+
+    public function test_desmarcar_devolve_o_ticket_ao_fluxo_normal(): void
+    {
+        $ticket = $this->ticket(['auto_close_paused_at' => now()]);
+        $this->ours($ticket, 30 * 60);
+        $this->artisan('app:close-inactive-tickets')->assertSuccessful();
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
+
+        $ticket->forceFill(['auto_close_paused_at' => null])->save();
+        $this->artisan('app:close-inactive-tickets')->expectsOutput('Avisos: 0. Encerrados: 1.')->assertSuccessful();
+
+        $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
+    }
 }

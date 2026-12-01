@@ -34,6 +34,7 @@ class AutoCloseCandidates
         return Ticket::query()
             ->joinLateral($lastCounting, 'lm')
             ->whereIn('tickets.status', [TicketStatus::PENDENTE->value, TicketStatus::EM_ATENDIMENTO->value])
+            ->whereNull('tickets.auto_close_paused_at')
             ->where('lm.direction', MessageDirection::OUT->value)
             ->whereRaw(
                 'case when tickets.auto_close_warned_at is not null and tickets.auto_close_warned_at > lm.sent_at then tickets.auto_close_warned_at < ? else lm.sent_at < ? end',

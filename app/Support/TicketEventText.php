@@ -34,6 +34,8 @@ final class TicketEventText
         'bot_abandoned' => 'Equipe respondeu pelo celular; a triagem da Automação acabou',
         'bot_handoff' => 'Automação encaminhou',
         'auto_close_warned' => 'Automação avisou o cliente do encerramento por inatividade',
+        'auto_close_paused' => 'Marcado para não fechar sozinho',
+        'auto_close_resumed' => 'Voltou a fechar sozinho',
     ];
 
     public static function label(string $type): string

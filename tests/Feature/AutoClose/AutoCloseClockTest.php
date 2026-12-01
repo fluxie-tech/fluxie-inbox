@@ -274,4 +274,13 @@ class AutoCloseClockTest extends TestCase
         $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $warned->addMinutes(29)));
         $this->assertSame(AutoCloseStep::CLOSE, $this->step($ticket, $warned->addMinutes(30)));
     }
+
+    public function test_ticket_marcado_para_nao_fechar_sozinho_e_none_mesmo_vencido(): void
+    {
+        $ticket = $this->ticket(['auto_close_paused_at' => $this->at('2026-11-27 11:00')]);
+        $sent = $this->at('2026-11-27 10:00');
+        $this->ours($ticket, $sent);
+
+        $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $sent->addDays(10)));
+    }
 }

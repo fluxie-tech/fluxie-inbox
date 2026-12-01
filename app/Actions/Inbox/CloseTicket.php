@@ -29,6 +29,7 @@ class CloseTicket
                     'closed_reason' => $reason->value,
                     'close_reason_id' => $closeReason?->id,
                     'close_summary' => $summary,
+                    'auto_close_paused_at' => null,
                     'updated_at' => now(),
                 ]) === 1;
 
