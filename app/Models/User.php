@@ -39,7 +39,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'role', 'active', 'queue_density'])]
+#[Fillable(['name', 'email', 'password', 'role', 'active'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
@@ -47,7 +47,7 @@ class User extends Authenticatable implements PasskeyUser
     use HasAvatar, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /** @var array<string, mixed> */
-    protected $attributes = ['queue_density' => 'confortavel'];
+    protected $attributes = ['queue_density' => QueueDensity::CONFORTAVEL->value];
 
     protected function avatarPrefix(): string
     {
