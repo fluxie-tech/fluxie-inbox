@@ -191,7 +191,7 @@
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
 
-                    {{-- Transferir (para outro setor) é ação central do atendente: visível em toda largura; as ações quebram de linha antes de sumir. --}}
+                    {{-- Transferir (setor e, se quiser, pessoa) é ação central do atendente: visível em toda largura; as ações quebram de linha antes de sumir. --}}
                     @if ($canTransfer)
                         <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" wire:click="openPanel('transfer')">Transferir</flux:button>
                     @endif
@@ -204,26 +204,20 @@
                         <flux:button size="sm" icon="arrow-uturn-left" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Tomar este ticket de {{ $ticket->assignee?->name }}?" data-confirm-label="Tomar" data-confirm-tone="primary">Tomar</flux:button>
                     @endif
 
-                    {{-- Ações menos frequentes num menu: passar o ticket para outra pessoa (supervisor e admin) e "Não fecha sozinho". Cada item respeita a mesma permissão de antes. --}}
+                    {{-- Ação menos frequente num menu: "Não fecha sozinho" (só quem pode encerrar, com a rotina ligada). --}}
                     @php
                         $canPauseAutoClose = $canClose && \App\Settings\AutoCloseSettings::enabled();
                     @endphp
-                    @if ($canReassign || $canPauseAutoClose)
+                    @if ($canPauseAutoClose)
                         <flux:dropdown position="bottom" align="end">
                             <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" title="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
-                                @if ($canReassign)
-                                    <flux:menu.item icon="user-plus" wire:click="openPanel('reassign')">Passar para outra pessoa</flux:menu.item>
-                                @endif
-
-                                @if ($canPauseAutoClose)
-                                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
-                                        @if ($ticket->auto_close_paused_at)
-                                            <span class="sr-only">(ligado)</span>
-                                        @endif
-                                    </flux:menu.item>
-                                @endif
+                                <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
+                                    @if ($ticket->auto_close_paused_at)
+                                        <span class="sr-only">(ligado)</span>
+                                    @endif
+                                </flux:menu.item>
                             </flux:menu>
                         </flux:dropdown>
                     @endif
@@ -237,15 +231,45 @@
 
             @if ($panel === 'transfer')
                 <form wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
+                    {{-- Setor atual que não recebe tickets (desativado ou nenhum) segue como primeira opção, marcada e válida só junto com uma pessoa. --}}
+                    @php
+                        $currentOutside = $ticket->sector_id === null || ! $sectors->contains('id', $ticket->sector_id);
+                        $chosenSector = $sectors->firstWhere('id', $transferSectorId) ?? ($transferSectorId === $ticket->sector_id ? $ticket->sector : null);
+                    @endphp
                     <div class="w-48">
-                        <flux:select size="sm" wire:model="transferSectorId" label="Transferir para o setor">
-                            <flux:select.option value="">Escolha o setor</flux:select.option>
+                        <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor">
+                            @if ($currentOutside)
+                                <flux:select.option :value="$ticket->sector_id ?? ''">{{ $ticket->sector?->name ?? 'Fila geral' }} (atual)</flux:select.option>
+                            @else
+                                <flux:select.option value="">Escolha o setor</flux:select.option>
+                            @endif
                             @foreach ($sectors as $sector)
                                 <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
                     </div>
-                    <div class="min-w-48 flex-1">
+                    @if ($canTransferToPerson)
+                        <div class="w-80">
+                            <flux:select size="sm" wire:model="transferUserId" label="Pessoa (opcional)">
+                                <flux:select.option value="">Ninguém: vai para a fila do setor</flux:select.option>
+                                @if ($people['members']->isNotEmpty())
+                                    <flux:select.group :label="$chosenSector?->name ?? 'Atendentes'">
+                                        @foreach ($people['members'] as $person)
+                                            <flux:select.option :value="$person->id">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
+                                        @endforeach
+                                    </flux:select.group>
+                                @endif
+                                @if ($people['supervision']->isNotEmpty())
+                                    <flux:select.group label="Supervisão">
+                                        @foreach ($people['supervision'] as $person)
+                                            <flux:select.option :value="$person->id">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
+                                        @endforeach
+                                    </flux:select.group>
+                                @endif
+                            </flux:select>
+                        </div>
+                    @endif
+                    <div class="min-w-72 flex-1">
                         <flux:input size="sm" wire:model="transferNote" name="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
                     </div>
                     <flux:button type="submit" variant="primary" size="sm">Transferir</flux:button>
@@ -278,19 +302,6 @@
                         </div>
                     </div>
                 </form>
-            @elseif ($panel === 'reassign')
-                <form wire:submit="reassign" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
-                    <div class="w-64">
-                        <flux:select size="sm" wire:model="reassignUserId" label="Passar o ticket para">
-                            <flux:select.option value="">Escolha a pessoa</flux:select.option>
-                            @foreach ($candidates as $candidate)
-                                <flux:select.option :value="$candidate->id">{{ $candidate->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-                    </div>
-                    <flux:button type="submit" variant="primary" size="sm">Passar</flux:button>
-                    <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
-                </form>
             @endif
 
             @if ($ticket->status === \App\Enums\TicketStatus::PENDENTE)
@@ -308,8 +319,8 @@
             @endif
 
             <div class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-4">
-                {{-- Coluna de leitura: a rolagem fica na área toda, o conteúdo numa coluna de 860 px centralizada. --}}
-                <div data-testid="reading-column" class="flex flex-col-reverse mx-auto w-full max-w-[860px] has-[[data-empty-state]]:min-h-full">
+                {{-- Coluna de leitura: a rolagem e a largura ficam na área da conversa, que acompanha a tela. --}}
+                <div data-testid="reading-column" class="flex flex-col-reverse w-full has-[[data-empty-state]]:min-h-full">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
                     <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2" role="status" aria-live="polite">
                         <div class="animate-pulse rounded-xl bg-surface px-3 py-2 text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
@@ -331,7 +342,7 @@
                 @endif
                 class="border-t p-3 {{ $canReply ? '' : 'border-line bg-surface' }}"
             >
-                <div data-testid="composer-column" class="mx-auto w-full max-w-[860px]">
+                <div data-testid="composer-column" class="w-full">
                     @if ($replyTo)
                         <div @if ($canReply) x-show="mode === 'reply'" @endif class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-accent bg-canvas px-3 py-2 text-xs" role="status">
                             <div class="min-w-0 flex-1">

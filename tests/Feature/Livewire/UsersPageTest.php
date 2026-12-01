@@ -58,6 +58,14 @@ class UsersPageTest extends TestCase
         $this->assertSame([$sector->id], $user->sectors()->pluck('sectors.id')->all());
     }
 
+    public function test_chave_de_transferir_tem_o_rotulo_novo(): void
+    {
+        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
+            ->call('edit', $this->as(UserRole::ATENDENTE)->id)
+            ->assertSee('Pode transferir e tomar tickets')
+            ->assertDontSee('Pode transferir tickets');
+    }
+
     public function test_admin_cria_supervisor(): void
     {
         Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Bot;
 
-use App\Actions\Inbox\ReassignTicket;
+use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
@@ -71,7 +71,7 @@ class ExpireSessionsTest extends TestCase
 
         $reassigned = $this->botSession('-1 minute');
         (new TransferTicket)($reassigned->ticket()->firstOrFail(), $agent, $support);
-        (new ReassignTicket)($reassigned->ticket()->firstOrFail(), $supervisor, $agent);
+        (new HandOverTicket)($reassigned->ticket()->firstOrFail(), $supervisor, null, $agent);
 
         $queued = $this->botSession('-1 minute');
         (new TransferTicket)($queued->ticket()->firstOrFail(), $agent, $support);

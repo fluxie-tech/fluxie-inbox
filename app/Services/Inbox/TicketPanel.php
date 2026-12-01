@@ -3,12 +3,13 @@
 namespace App\Services\Inbox;
 
 use App\Actions\Inbox\CloseTicket;
+use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\PauseAutoClose;
-use App\Actions\Inbox\ReassignTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\ClosedReason;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
+use App\Enums\UserRole;
 use App\Models\CloseReason;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -18,7 +19,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 /**
- * As ações da conversa: os painéis transferir, reatribuir e encerrar (regras de validação, mensagens, listas de opções e a ação de
+ * As ações da conversa: os painéis transferir (setor e pessoa) e encerrar (regras de validação, mensagens, listas de opções e a ação de
  * cada um) e o "Não fecha sozinho", que não é painel.
  * Quem autoriza, valida e fecha o painel é a tela; aqui ficam as regras e o que acontece depois de validar.
  *
@@ -29,11 +30,8 @@ final class TicketPanel
     public const TRANSFER_MESSAGES = [
         'transferSectorId.required' => 'Escolha o setor de destino.',
         'transferSectorId.exists' => 'Esse setor não recebe tickets.',
+        'transferUserId.in' => 'Essa pessoa não pode receber tickets deste setor.',
         'transferNote.max' => 'A nota passa de 500 caracteres.',
-    ];
-
-    public const REASSIGN_MESSAGES = [
-        'reassignUserId.required' => 'Escolha quem fica com o ticket.',
     ];
 
     public const CLOSE_MESSAGES = [
@@ -44,19 +42,36 @@ final class TicketPanel
         'closeSummary.max' => 'O resumo passa de 500 caracteres.',
     ];
 
-    /** @return array<string, list<mixed>> */
-    public static function transferRules(): array
+    /**
+     * Com pessoa escolhida, o setor atual vale mesmo desativado ou ausente (o ticket só troca de dono); sem pessoa, o setor precisa receber.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public function transferRules(Ticket $ticket, User $by, ?int $sectorId, ?int $userId): array
     {
+        $keepsSector = $userId !== null && $sectorId === $ticket->sector_id;
+
         return [
-            'transferSectorId' => ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', self::receivingStatuses())],
+            'transferSectorId' => $keepsSector
+                ? ['nullable', 'integer']
+                : ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', self::receivingStatuses())],
+            'transferUserId' => $userId === null
+                ? ['nullable', 'integer']
+                : ['integer', Rule::in(collect($this->people($ticket, $by, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
             'transferNote' => ['nullable', 'string', 'max:500'],
         ];
     }
 
-    /** @return array<string, list<mixed>> */
-    public static function reassignRules(): array
+    /**
+     * O setor atual que não recebe mais tickets pede outro setor (ou uma pessoa); um setor de destino que não recebe é só "não recebe".
+     *
+     * @return array<string, string>
+     */
+    public static function transferMessages(Ticket $ticket, ?int $sectorId): array
     {
-        return ['reassignUserId' => ['required', 'integer', Rule::exists('users', 'id')->where('active', true)]];
+        return $sectorId === $ticket->sector_id
+            ? [...self::TRANSFER_MESSAGES, 'transferSectorId.required' => 'Escolha um setor que recebe tickets.', 'transferSectorId.exists' => 'Escolha um setor que recebe tickets.']
+            : self::TRANSFER_MESSAGES;
     }
 
     /** @return array<string, list<mixed>> */
@@ -74,14 +89,14 @@ final class TicketPanel
         return $closeReasonId !== null && CloseReason::query()->active()->whereKey($closeReasonId)->where('requires_summary', true)->exists();
     }
 
-    public function transfer(Ticket $ticket, User $by, int $sectorId, string $note): bool
+    /** Sem pessoa, o ticket vai para a fila do setor; com pessoa, fica com ela na hora (setor nulo mantém o atual). */
+    public function transfer(Ticket $ticket, User $by, ?int $sectorId, ?int $userId, string $note): bool
     {
-        return (new TransferTicket)($ticket, $by, Sector::findOrFail($sectorId), $note);
-    }
+        if ($userId === null) {
+            return (new TransferTicket)($ticket, $by, Sector::findOrFail($sectorId), $note);
+        }
 
-    public function reassign(Ticket $ticket, User $by, int $userId): bool
-    {
-        return (new ReassignTicket)($ticket, $by, User::findOrFail($userId));
+        return (new HandOverTicket)($ticket, $by, $sectorId === null ? null : Sector::findOrFail($sectorId), User::findOrFail($userId), $note);
     }
 
     public function close(Ticket $ticket, User $by, int $closeReasonId, string $summary): bool
@@ -113,6 +128,23 @@ final class TicketPanel
             : ['closeReasons' => new Collection, 'summaryRequired' => false];
     }
 
+    /**
+     * O que a view do painel Transferir precisa: os setores e a lista de pessoas (só com o painel aberto e quem pode escolher pessoa).
+     *
+     * @return array{sectors: Collection<int, Sector>, people: array{members: Collection<int, User>, supervision: Collection<int, User>}}
+     */
+    public function transferForm(?string $panel, ?Ticket $ticket, User $user, ?int $sectorId): array
+    {
+        $open = $ticket !== null && $panel === 'transfer';
+
+        return [
+            'sectors' => $open ? $this->sectors() : new Collection,
+            'people' => $open && $user->can('transferToPerson', $ticket)
+                ? $this->people($ticket, $user, $sectorId)
+                : ['members' => new Collection, 'supervision' => new Collection],
+        ];
+    }
+
     /** Outra pessoa encerrou enquanto o painel estava aberto. */
     public function alreadyClosed(Ticket $ticket): bool
     {
@@ -126,18 +158,28 @@ final class TicketPanel
     }
 
     /**
-     * Quem pode receber o ticket numa reatribuição: usuários ativos do setor dele (ou todos, se não tem setor).
+     * Quem pode receber o ticket ao transferir para o setor `$sectorId` (nulo: todos os atendentes): os atendentes ativos do setor e,
+     * à parte, supervisores e admins ativos, com a carga (tickets em atendimento). O responsável atual só sai da lista no próprio setor;
+     * `$keepOwner` (validação) o mantém, para que escolhê-lo depois de outra pessoa o ter tomado vire aviso, não erro de campo. Quem transfere,
+     * sendo atendente, nunca aparece como destino de si mesmo (supervisor e admin podem se escolher).
      *
-     * @return Collection<int, User>
+     * @return array{members: Collection<int, User>, supervision: Collection<int, User>}
      */
-    public function candidates(Ticket $ticket): Collection
+    public function people(Ticket $ticket, User $by, ?int $sectorId, bool $keepOwner = false): array
     {
-        return User::query()
+        $people = fn (): Builder => User::query()
             ->where('active', true)
-            ->when($ticket->sector_id !== null, fn (Builder $q) => $q->whereHas('sectors', fn (Builder $s) => $s->whereKey($ticket->sector_id)))
-            ->when($ticket->assigned_user_id !== null, fn (Builder $q) => $q->whereKeyNot($ticket->assigned_user_id))
-            ->orderBy('name')
-            ->get();
+            ->withCount(['assignedTickets as handling_count' => fn (Builder $q) => $q->where('status', TicketStatus::EM_ATENDIMENTO->value)])
+            ->when(! $keepOwner && $sectorId === $ticket->sector_id && $ticket->assigned_user_id !== null, fn (Builder $q) => $q->whereKeyNot($ticket->assigned_user_id))
+            ->orderBy('name');
+
+        return [
+            'members' => $people()->where('role', UserRole::ATENDENTE->value)
+                ->when($by->role === UserRole::ATENDENTE, fn (Builder $q) => $q->whereKeyNot($by->id))
+                ->when($sectorId !== null, fn (Builder $q) => $q->whereHas('sectors', fn (Builder $s) => $s->whereKey($sectorId)))
+                ->get(),
+            'supervision' => $people()->whereIn('role', [UserRole::SUPERVISOR->value, UserRole::ADMIN->value])->get(),
+        ];
     }
 
     /**

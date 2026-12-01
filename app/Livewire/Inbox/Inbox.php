@@ -52,14 +52,15 @@ class Inbox extends Component
 
     public ?string $notice = null;
 
-    /** Painel aberto sobre a conversa: `transfer`, `reassign` ou nenhum. */
+    /** Painel aberto sobre a conversa: `transfer`, `close` ou nenhum. */
     public ?string $panel = null;
 
     public ?int $transferSectorId = null;
 
     public string $transferNote = '';
 
-    public ?int $reassignUserId = null;
+    /** Quem fica com o ticket ao transferir; nulo = fila do setor. */
+    public ?int $transferUserId = null;
 
     public string $closeReasonId = '';
 
@@ -146,16 +147,18 @@ class Inbox extends Component
     public function openPanel(string $panel): void
     {
         $ticket = $this->selected();
-        $panel = in_array($panel, ['reassign', 'close'], true) ? $panel : 'transfer';
+        $panel = $panel === 'close' ? 'close' : 'transfer';
         $this->authorize($panel, $ticket);
 
         $this->panel = $panel;
+        $this->transferSectorId = $panel === 'transfer' ? $ticket->sector_id : null;
+        $this->transferUserId = null;
         $this->resetErrorBag();
     }
 
     public function closePanel(): void
     {
-        $this->reset('panel', 'transferSectorId', 'transferNote', 'reassignUserId', 'closeReasonId', 'closeSummary');
+        $this->reset('panel', 'transferSectorId', 'transferNote', 'transferUserId', 'closeReasonId', 'closeSummary');
         $this->resetErrorBag();
     }
 
@@ -178,29 +181,37 @@ class Inbox extends Component
         $this->notice = $this->ticketPanel()->setAutoClosePause($ticket, $this->user(), $paused) ? null : 'Outra pessoa já tinha mudado esta opção.';
     }
 
+    /** A lista de pessoas é a do setor escolhido: trocar o setor desfaz a escolha. */
+    public function updatedTransferSectorId(): void
+    {
+        $this->transferUserId = null;
+    }
+
     public function transfer(): void
     {
         $ticket = $this->selected();
-        $this->authorize('transfer', $ticket);
 
-        $this->validate(TicketPanel::transferRules(), TicketPanel::TRANSFER_MESSAGES);
+        // Outra pessoa mudou o ticket enquanto o painel estava aberto: aviso, não erro 403.
+        if (! $this->user()->can('transfer', $ticket)) {
+            $this->notice = 'Não foi possível transferir: o ticket mudou de responsável ou foi encerrado.';
+            $this->closePanel();
 
-        $moved = $this->ticketPanel()->transfer($ticket, $this->user(), (int) $this->transferSectorId, $this->transferNote);
+            return;
+        }
 
-        $this->notice = $moved ? null : 'Não foi possível transferir: o ticket já está nesse setor ou foi encerrado.';
-        $this->closePanel();
-    }
+        if ($this->transferUserId !== null) {
+            $this->authorize('transferToPerson', $ticket);
+        }
 
-    public function reassign(): void
-    {
-        $ticket = $this->selected();
-        $this->authorize('reassign', $ticket);
+        $this->validate($this->ticketPanel()->transferRules($ticket, $this->user(), $this->transferSectorId, $this->transferUserId), TicketPanel::transferMessages($ticket, $this->transferSectorId));
 
-        $this->validate(TicketPanel::reassignRules(), TicketPanel::REASSIGN_MESSAGES);
+        $moved = $this->ticketPanel()->transfer($ticket, $this->user(), $this->transferSectorId, $this->transferUserId, $this->transferNote);
 
-        $reassigned = $this->ticketPanel()->reassign($ticket, $this->user(), (int) $this->reassignUserId);
-
-        $this->notice = $reassigned ? null : 'Não foi possível passar o ticket: essa pessoa não atende este setor ou já está com ele.';
+        $this->notice = match (true) {
+            $moved => null,
+            $this->transferUserId !== null => 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.',
+            default => 'Não foi possível transferir: o ticket já está nesse setor ou foi encerrado.',
+        };
         $this->closePanel();
     }
 
@@ -329,11 +340,10 @@ class Inbox extends Component
             'canClose' => $ticket !== null && $user->can('close', $ticket),
             'canReply' => $ticket !== null && $user->can('reply', $ticket),
             'canTransfer' => $ticket !== null && $user->can('transfer', $ticket),
-            'canReassign' => $ticket !== null && $user->can('reassign', $ticket),
+            'canTransferToPerson' => $ticket !== null && $user->can('transferToPerson', $ticket),
             'canTakeover' => $ticket !== null && $user->can('takeover', $ticket),
-            'sectors' => $this->panel === 'transfer' ? $panel->sectors() : collect(),
+            ...$panel->transferForm($this->panel, $ticket, $user, $this->transferSectorId),
             ...$panel->closeForm($this->panel, (int) $this->closeReasonId),
-            'candidates' => $ticket !== null && $this->panel === 'reassign' ? $panel->candidates($ticket) : collect(),
         ]);
     }
 }

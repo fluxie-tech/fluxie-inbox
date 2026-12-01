@@ -144,7 +144,7 @@ class HistoryPageTest extends TestCase
         $this->assertStringContainsString('tabular-nums', $this->node($html, 'header-line')?->getAttribute('class') ?? '');
     }
 
-    public function test_a_transcricao_do_historico_fica_na_coluna_de_leitura_de_860px(): void
+    public function test_a_transcricao_do_historico_ocupa_a_largura_da_area(): void
     {
         $ticket = $this->closed('Maria');
 
@@ -154,7 +154,9 @@ class HistoryPageTest extends TestCase
         $column = (new \DOMXPath($dom))->query('//*[@data-testid="reading-column"]')->item(0);
 
         $this->assertNotNull($column);
-        $this->assertStringContainsString('mx-auto w-full max-w-[860px]', $column->getAttribute('class'));
+        $this->assertStringContainsString('w-full', $column->getAttribute('class'));
+        $this->assertStringNotContainsString('max-w-', $column->getAttribute('class'));
+        $this->assertStringNotContainsString('mx-auto', $column->getAttribute('class'));
     }
 
     public function test_o_texto_da_busca_cabe_na_coluna_da_lista(): void

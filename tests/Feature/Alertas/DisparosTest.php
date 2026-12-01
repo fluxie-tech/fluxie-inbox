@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Alertas;
 
-use App\Actions\Inbox\ReassignTicket;
+use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
@@ -116,8 +116,8 @@ class DisparosTest extends TestCase
         $novo = User::factory()->create();
         $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO]);
 
-        app(ReassignTicket::class)($ticket, $supervisor, $novo);
-        app(ReassignTicket::class)($ticket->refresh(), $novo, $novo);
+        app(HandOverTicket::class)($ticket, $supervisor, null, $novo);
+        app(HandOverTicket::class)($ticket->refresh(), $novo, null, $novo);
 
         Notification::assertSentToTimes($novo, TicketAssigned::class, 1);
         Notification::assertNotSentTo($supervisor, TicketAssigned::class);

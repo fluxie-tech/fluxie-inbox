@@ -59,20 +59,24 @@ class InboxHeaderTest extends TestCase
         return $items;
     }
 
-    /** Transferir (para setor) é botão avulso; passar para outra pessoa fica no menu, com o destino no rótulo. */
-    public function test_transferir_e_avulso_e_passar_para_outra_pessoa_fica_no_menu(): void
+    /** Transferir é botão avulso e único (setor e pessoa no mesmo painel); o menu não tem "Passar para outra pessoa". */
+    public function test_transferir_e_avulso_e_o_menu_nao_tem_passar_para_outra_pessoa(): void
     {
-        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Passar para outra pessoa
-        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);
+        $owner = ['assigned_user_id' => User::factory()->create()->id];
 
+        AutoCloseSettings::save(['enabled' => false]);
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, $owner);
         $this->assertNotNull($xpath->query('//header//button[@data-testid="header-transfer"]')->item(0));
-        $this->assertSame(['Passar para outra pessoa'], $this->menuItems($xpath));
+        $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]')->length);
+
+        AutoCloseSettings::save(['enabled' => true]);
+        $this->assertSame(['Não fecha sozinho'], $this->menuItems($this->xpath(TicketStatus::EM_ATENDIMENTO, $owner)));
     }
 
-    /** O responsável com a opção "pode transferir" ligada transfere, mas só supervisor e admin reatribuem. */
+    /** O responsável com a opção "pode transferir" ligada vê o botão e nenhum menu. */
     public function test_quem_so_pode_transferir_ve_o_botao_e_nenhum_menu(): void
     {
-        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Passar para outra pessoa
+        AutoCloseSettings::save(['enabled' => false]);
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => true]);
 
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
@@ -81,13 +85,14 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]')->length);
     }
 
-    public function test_sem_permissao_de_transferir_nem_reatribuir_nao_ha_menu_mas_o_encerrar_fica(): void
+    public function test_sem_permissao_de_transferir_nao_ha_botao_nem_menu_mas_o_encerrar_fica(): void
     {
-        AutoCloseSettings::save(['enabled' => false]); // aqui só importam Transferir e Passar para outra pessoa
+        AutoCloseSettings::save(['enabled' => false]);
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => false]);
 
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
 
+        $this->assertSame(0, $xpath->query('//header//button[@data-testid="header-transfer"]')->length);
         $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]')->length);
         $this->assertNotNull($xpath->query('//header//button[normalize-space(.)="Encerrar"]')->item(0));
     }
@@ -208,17 +213,18 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(1, $xpath->query('//header//button[@aria-controls="ticket-details"][contains(@class,"max-2xl:hidden")]')->length);
     }
 
-    /** Transcrição e composer ficam numa coluna de 860 px centralizada; o cabeçalho segue na largura toda. */
-    public function test_transcricao_e_composer_ficam_na_coluna_de_leitura_de_860px(): void
+    /** Transcrição e composer acompanham a largura da área da conversa; o cabeçalho segue na largura toda. */
+    public function test_transcricao_e_composer_ocupam_a_largura_da_area_da_conversa(): void
     {
         $xpath = $this->xpath();
         $classes = fn (string $query): string => $xpath->query($query)->item(0)?->getAttribute('class') ?? '';
 
         foreach (['reading-column', 'composer-column'] as $id) {
             $column = $classes('//*[@data-testid="'.$id.'"]');
-            $this->assertStringContainsString('mx-auto w-full max-w-[860px]', $column, $id);
+            $this->assertStringContainsString('w-full', $column, $id);
+            $this->assertStringNotContainsString('max-w-', $column, $id);
+            $this->assertStringNotContainsString('mx-auto', $column, $id);
         }
-        $this->assertStringNotContainsString('max-w-[860px]', $classes('//*[@data-testid="conversation-column"]//header'));
         $this->assertSame(1, $xpath->query('//footer//*[@data-testid="composer-column"]')->length, 'o composer fica no footer');
         $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/*[@role="status"]')->length, 'o "digitando…" fica dentro da coluna');
         $this->assertSame(1, $xpath->query('//*[@data-testid="reading-column"]/ancestor::div[contains(@class,"overflow-y-auto")]')->length);
@@ -350,7 +356,7 @@ class InboxHeaderTest extends TestCase
     /** Tooltip no gatilho do menu ⋯ faz o Esc fechar o menu com InvalidStateError (showPopover); o title dá o mesmo aviso sem popover. */
     public function test_gatilho_do_menu_mais_acoes_usa_title_e_nao_tooltip(): void
     {
-        AutoCloseSettings::save(['enabled' => false]); // aqui só importa o gatilho do menu
+        AutoCloseSettings::save(['enabled' => true]); // o menu só existe com a rotina ligada
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);
 
         $trigger = $xpath->query('//header//button[@aria-label="Mais ações"]')->item(0);

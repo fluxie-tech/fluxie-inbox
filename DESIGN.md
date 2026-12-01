@@ -302,8 +302,8 @@ não é alvo.
 - **Caixa de entrada:** grade de colunas fixas que ocupa a altura da janela (`100dvh`). A fila acompanha a tela, de 320 a 420 px
   (`clamp(320px,22vw,420px)`) a partir de `lg`, e a conversa é flexível. Em `2xl` (1536 px): conversa e painel de detalhes de
   320 px (largura ajustável pela variável `--details-w`). O Histórico usa a mesma grade. Cada coluna rola por conta própria.
-  O conteúdo da conversa (transcrição e composer) fica numa coluna de leitura de até 860 px centralizada na área da conversa;
-  o cabeçalho e as faixas ocupam a largura toda e a barra de rolagem fica na borda da área.
+  O conteúdo da conversa (transcrição e composer) ocupa a largura da área da conversa, sem limite de 860 px, e acompanha a tela
+  (estica em 1080p/2K, encolhe em 720p); o cabeçalho e as faixas também ocupam a largura toda e a barra de rolagem fica na borda da área.
   Painel de detalhes, em ordem de uso: Etiquetas, Observações, Atendimentos anteriores, Contato e Ticket. O Ticket é uma linha
   (protocolo em mono e "aberto dd/mm HH:mm"); canal, setor e responsável ficam só no cabeçalho.
 - **Cabeçalho da conversa:** o Inbox e o Histórico usam o mesmo componente (`x-conversation-header-line`): nome em 16 px semibold,

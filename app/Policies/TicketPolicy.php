@@ -56,13 +56,11 @@ class TicketPolicy
     }
 
     /**
-     * Escolher quem fica com o ticket: só supervisor e admin.
+     * Escolher quem fica com o ticket ao transferir: quem pode transferir e é supervisor/admin ou tem a chave.
      */
-    public function reassign(User $user, Ticket $ticket): bool
+    public function transferToPerson(User $user, Ticket $ticket): bool
     {
-        return $user->active
-            && $user->canSeeAllSectors()
-            && $ticket->status !== TicketStatus::ENCERRADO;
+        return $this->transfer($user, $ticket) && ($user->canSeeAllSectors() || $user->can_transfer);
     }
 
     /**

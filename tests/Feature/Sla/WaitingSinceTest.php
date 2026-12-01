@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Sla;
 
-use App\Actions\Inbox\ReassignTicket;
+use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
@@ -188,7 +188,7 @@ class WaitingSinceTest extends TestCase
         $ticket = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'sector_id' => $from->id, 'waiting_since' => $this->utc('10:00:00'), 'sla_due_at' => $this->utc('10:10:00')]);
 
         $this->assertTrue((new TransferTicket)($ticket, $supervisor, $to, ''));
-        $this->assertTrue((new ReassignTicket)($ticket->fresh() ?? $ticket, $supervisor, $agent));
+        $this->assertTrue((new HandOverTicket)($ticket->fresh() ?? $ticket, $supervisor, null, $agent));
 
         $fresh = $ticket->fresh();
         $this->assertSame('2026-10-30 10:00:00', $fresh?->waiting_since?->format('Y-m-d H:i:s'));

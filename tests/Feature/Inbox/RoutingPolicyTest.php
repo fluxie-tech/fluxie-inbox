@@ -121,6 +121,28 @@ class RoutingPolicyTest extends TestCase
         $this->assertFalse($supervisor->can('transfer', $this->ticket(TicketStatus::ENCERRADO)));
     }
 
+    public function test_escolher_pessoa_exige_poder_transferir_e_ser_supervisor_ou_ter_a_chave(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $withKey = $this->attendant($this->vendas);
+        $withoutKey = $this->attendant($this->vendas, canTransfer: false);
+        $colleague = $this->attendant($this->vendas);
+
+        $others = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $colleague);
+        $own = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $withKey);
+        $pending = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        $closed = $this->ticket(TicketStatus::ENCERRADO, $this->vendas, $withKey);
+
+        $this->assertTrue($supervisor->can('transferToPerson', $others));
+        $this->assertTrue($withKey->can('transferToPerson', $own));
+        $this->assertTrue($withKey->can('transferToPerson', $pending));
+        $this->assertTrue($withoutKey->can('transfer', $pending));
+        $this->assertFalse($withoutKey->can('transferToPerson', $pending));
+        $this->assertFalse($withKey->can('transferToPerson', $others));
+        $this->assertFalse($supervisor->can('transferToPerson', $closed));
+        $this->assertFalse($withKey->can('transferToPerson', $closed));
+    }
+
     public function test_tomar_so_de_colega_do_mesmo_setor_e_com_a_opcao_ligada(): void
     {
         $me = $this->attendant($this->vendas);
@@ -138,15 +160,11 @@ class RoutingPolicyTest extends TestCase
         $this->assertFalse($me->can('takeover', $this->ticket(TicketStatus::EM_ATENDIMENTO, null, $colleague)));
     }
 
-    public function test_supervisor_toma_de_qualquer_um_e_atendente_nao_reatribui(): void
+    public function test_supervisor_toma_de_qualquer_um(): void
     {
         $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $attendant = $this->attendant($this->vendas);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->financeiro, $this->attendant($this->financeiro));
 
         $this->assertTrue($supervisor->can('takeover', $ticket));
-        $this->assertTrue($supervisor->can('reassign', $ticket));
-        $this->assertFalse($attendant->can('reassign', $ticket));
-        $this->assertFalse($supervisor->can('reassign', $this->ticket(TicketStatus::ENCERRADO)));
     }
 }

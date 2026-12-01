@@ -77,6 +77,24 @@ class TicketTimelineTest extends TestCase
         $this->assertSame('de Fila geral para Financeiro', $this->timeline([$event])->detail($event));
     }
 
+    public function test_transferido_com_pessoa_diz_os_setores_a_pessoa_e_a_nota(): void
+    {
+        $from = Sector::factory()->create(['name' => 'Vendas']);
+        $to = Sector::factory()->create(['name' => 'Financeiro']);
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $event = $this->event('transferred', $this->ana, ['from_sector' => $from->id, 'to_sector' => $to->id, 'to_user' => $ana->id, 'note' => 'ligar amanhã']);
+
+        $this->assertSame('de Vendas para Financeiro · para Ana · ligar amanhã', $this->timeline([$event])->detail($event));
+    }
+
+    public function test_reatribuido_com_nota_mostra_a_nota(): void
+    {
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $event = $this->event('reassigned', $this->ana, ['from_user' => $this->ana->id, 'to_user' => $ana->id, 'note' => 'cliente VIP']);
+
+        $this->assertSame('para Ana · cliente VIP', $this->timeline([$event])->detail($event));
+    }
+
     public function test_reatribuicao_e_tomada_mostram_quem_recebeu(): void
     {
         $beto = User::factory()->create(['name' => 'Beto Souza']);

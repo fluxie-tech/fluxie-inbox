@@ -55,7 +55,7 @@
                     </div>
 
                     <div class="border-t border-line px-4 py-3">
-                        <flux:switch wire:model="canTransfer" label="Pode transferir tickets" />
+                        <flux:switch wire:model="canTransfer" label="Pode transferir e tomar tickets" />
                     </div>
 
                     <div class="flex gap-2 border-t border-line px-4 py-3">
