@@ -170,10 +170,39 @@ class ViewConventionsTest extends TestCase
             'livewire/inbox/media.blade.php' => 2, // abrir a foto e fechar a prévia (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
-            'livewire/inbox/transcript.blade.php' => 12, // citação clicável, menu da mensagem e seus itens, reações, item do menu Copiar da seleção
+            'livewire/inbox/transcript.blade.php' => 11, // citação clicável, menu da mensagem (chevron que se funde à bolha) e seus itens, emojis da reação, item do menu Copiar da seleção
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
             'pages/settings/⚡two-factor-setup-modal.blade.php' => 1, // copiar dentro do campo
         ];
+    }
+
+    /**
+     * Altura dos botões por contexto (docs/ui-botoes.md): `sm` (32 px) em toda tela do app, `xs` em linha densa e faixa. Sem `size`
+     * (40 px) só nas telas de entrada, de instalação e de erro, e no compositor da conversa (acompanha o campo de texto).
+     */
+    public function test_botao_de_40px_so_onde_a_regra_permite(): void
+    {
+        $permitidos = ['pages/auth/', 'livewire/setup/', 'errors/', 'components/passkey-verify.blade.php'];
+        $fora = [];
+
+        foreach ($this->views() as $path => $html) {
+            if (str_starts_with($path, 'vendor/') || array_filter($permitidos, fn (string $p): bool => str_starts_with($path, $p)) !== []) {
+                continue;
+            }
+
+            preg_match_all('/<flux:button(?![.\w-])((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/s', $html, $tags);
+
+            foreach ($tags[1] as $attrs) {
+                if (! preg_match('/(^|\s):?size=/', $attrs)) {
+                    $fora[] = $path.': '.trim(mb_substr((string) preg_replace('/\s+/', ' ', $attrs), 0, 80));
+                }
+            }
+        }
+
+        // O compositor da conversa e o cartão "Próximo a atender" (altura própria) são as exceções da inbox.
+        $fora = array_values(array_filter($fora, fn (string $linha): bool => ! str_starts_with($linha, 'livewire/inbox/inbox.blade.php')));
+
+        $this->assertSame([], $fora, 'botão sem size (40 px) fora das telas de entrada, instalação e erro');
     }
 
     public function test_botoes_crus_restantes_sao_os_aprovados(): void

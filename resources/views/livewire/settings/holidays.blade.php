@@ -28,7 +28,7 @@
                 </span>
                 <x-status-badge :status="$holiday->kind" />
                 <flux:switch :checked="$holiday->closes" wire:change="setCloses({{ $holiday->id }}, {{ $holiday->closes ? 'false' : 'true' }})" label="A empresa fecha" aria-label="A empresa fecha em {{ $holiday->name }} ({{ $holiday->date->format('d/m/Y') }})" />
-                <flux:button type="button" size="xs" variant="subtle" icon="trash" wire:click="removeHoliday({{ $holiday->id }})" data-confirm="Remover este feriado?" data-confirm-label="Remover" data-confirm-tone="danger" aria-label="Remover feriado" />
+                <flux:button type="button" size="xs" variant="subtle" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="removeHoliday({{ $holiday->id }})" data-confirm="Remover este feriado?" data-confirm-label="Remover" data-confirm-tone="danger" aria-label="Remover feriado" />
             </li>
         @empty
             <li class="px-4 py-3 text-xs text-ink-3">Nenhum feriado cadastrado.</li>
@@ -62,7 +62,7 @@
 
         <div class="space-y-2">
             <p class="text-xs text-ink-3">2. Cole o prompt em qualquer IA gratuita, salve a resposta como arquivo .json e envie aqui.</p>
-            <flux:input type="file" accept=".json,application/json" wire:model="importFile" aria-label="Arquivo de feriados" />
+            <x-file-picker accept=".json,application/json" wire:model="importFile" aria-label="Arquivo de feriados" />
             @error('importFile')
                 <p class="text-xs text-danger">{{ $message }}</p>
             @enderror

@@ -69,9 +69,9 @@
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
-                    <flux:button variant="filled">Cancelar</flux:button>
+                    <flux:button size="sm" variant="filled">Cancelar</flux:button>
                 </flux:modal.close>
-                <flux:button type="submit" variant="primary" icon="paper-airplane">Iniciar conversa</flux:button>
+                <flux:button size="sm" type="submit" variant="primary" icon="paper-airplane">Iniciar conversa</flux:button>
             </div>
         </form>
     </flux:modal>

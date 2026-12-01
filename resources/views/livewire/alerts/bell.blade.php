@@ -5,7 +5,7 @@
 <div class="relative" x-data="alertBell" @keydown.escape.window="open = false" @click.outside="open = false">
     {{-- O menu lateral rola (overflow) e cortaria o painel: ele é `fixed`, posicionado pelo botão. --}}
     <button type="button" @click="toggle($event)" :aria-expanded="open" aria-haspopup="true" aria-describedby="alerts-audio-status" aria-label="Alertas{{ $unread > 0 ? ', '.$unread.' não lidos' : '' }}"
-        class="relative flex size-8 items-center justify-center rounded-lg bg-white/10 text-sb-ink-1 hover:bg-white/20">
+        class="relative flex size-8 items-center justify-center rounded-lg text-ink-2 hover:bg-muted hover:text-ink">
         <flux:icon.bell variant="micro" class="size-4" />
         {{-- `wire:ignore`: o alerts.js manda no `hidden` (som do navegador); o morph do Livewire não pode devolver o do servidor. --}}
         <span data-audio-icon hidden wire:ignore aria-hidden="true" class="absolute -start-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-warn-soft text-warn">

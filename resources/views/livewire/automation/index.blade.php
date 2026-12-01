@@ -1,6 +1,6 @@
 <section class="mx-auto w-full max-w-[120rem] space-y-6 p-6">
     <x-page-header title="Automação" subtitle="Workflows do pré-atendimento: a Automação conversa com o cliente e entrega o ticket à fila do setor. Cada número usa um workflow ativo.">
-        <flux:button variant="primary" icon="plus" wire:click="$set('showNew', true)">Novo workflow</flux:button>
+        <flux:button size="sm" variant="primary" icon="plus" wire:click="$set('showNew', true)">Novo workflow</flux:button>
     </x-page-header>
 
     @if ($error)
@@ -34,8 +34,8 @@
                     <p class="text-xs text-danger" role="alert">{{ $message }}</p>
                 @enderror
                 <div class="flex gap-2">
-                    <flux:button type="submit" variant="primary">Criar</flux:button>
-                    <flux:button type="button" variant="subtle" wire:click="$set('showNew', false)">Cancelar</flux:button>
+                    <flux:button size="sm" type="submit" variant="primary">Criar</flux:button>
+                    <flux:button size="sm" type="button" variant="subtle" wire:click="$set('showNew', false)">Cancelar</flux:button>
                 </div>
             </form>
         </x-panel>
@@ -73,7 +73,7 @@
                             <flux:button size="sm" variant="subtle" wire:click="toggle({{ $workflow->id }})">Versões ({{ $workflow->versions_count }})</flux:button>
                             <div class="flex flex-nowrap items-center gap-2">
                                 <flux:button size="sm" variant="subtle" icon="document-duplicate" wire:click="duplicate({{ $workflow->id }})" aria-label="Duplicar {{ $workflow->name }}" />
-                                <flux:button size="sm" variant="subtle" icon="trash" wire:click="delete({{ $workflow->id }})" data-confirm="Apagar o workflow {{ $workflow->name }}?" data-confirm-label="Apagar" data-confirm-tone="danger" aria-label="Apagar {{ $workflow->name }}" />
+                                <flux:button size="sm" variant="subtle" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="delete({{ $workflow->id }})" data-confirm="Apagar o workflow {{ $workflow->name }}?" data-confirm-label="Apagar" data-confirm-tone="danger" aria-label="Apagar {{ $workflow->name }}" />
                             </div>
                         </div>
                     </div>

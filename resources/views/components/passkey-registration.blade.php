@@ -11,7 +11,7 @@
 
     <template x-if="supported && !showForm">
         <div>
-            <flux:button
+            <flux:button size="sm"
                 variant="primary"
                 icon="plus"
                 x-on:click="showForm = true"
@@ -36,7 +36,7 @@
             <p x-show="error" x-text="error" x-cloak class="text-sm text-danger"></p>
 
             <div class="flex gap-2">
-                <flux:button
+                <flux:button size="sm"
                     variant="primary"
                     x-on:click="register()"
                     x-bind:disabled="loading || !name.trim()"
@@ -44,7 +44,7 @@
                     <span x-show="!loading">{{ __('Register passkey') }}</span>
                     <span x-show="loading" x-cloak>{{ __('Registering...') }}</span>
                 </flux:button>
-                <flux:button
+                <flux:button size="sm"
                     variant="ghost"
                     x-on:click="cancel()"
                 >

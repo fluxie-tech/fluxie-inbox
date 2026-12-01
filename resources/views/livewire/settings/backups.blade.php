@@ -43,7 +43,7 @@
 
     <x-panel title="Fazer um backup agora" subtitle="Guarda os {{ $keep['manual'] }} últimos manuais, à parte dos diários e semanais.">
         <div class="p-4">
-            <flux:button variant="primary" wire:click="runNow" wire:loading.attr="disabled" wire:target="runNow" :disabled="$manual['status'] === 'running'">Fazer backup agora</flux:button>
+            <flux:button size="sm" variant="primary" wire:click="runNow" wire:loading.attr="disabled" wire:target="runNow" :disabled="$manual['status'] === 'running'">Fazer backup agora</flux:button>
             @if ($manual['status'] === 'running')
                 <p class="mt-3 text-sm text-ink-2" role="status">Backup em andamento. Esta tela atualiza sozinha quando terminar.</p>
             @elseif ($manual['status'] === 'done')
@@ -101,10 +101,10 @@
                 </div>
 
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <flux:button variant="danger" wire:click="{{ $target !== null ? 'switchBack' : 'restore' }}" wire:loading.attr="disabled" wire:target="restore,switchBack" :disabled="$confirm !== $confirmWord">
+                    <flux:button size="sm" variant="danger" wire:click="{{ $target !== null ? 'switchBack' : 'restore' }}" wire:loading.attr="disabled" wire:target="restore,switchBack" :disabled="$confirm !== $confirmWord">
                         {{ $target !== null ? 'Voltar para este banco' : 'Restaurar este backup' }}
                     </flux:button>
-                    <flux:button wire:click="cancelRestore">Cancelar</flux:button>
+                    <flux:button size="sm" wire:click="cancelRestore">Cancelar</flux:button>
                 </div>
             </div>
         </x-panel>
@@ -136,7 +136,7 @@
         <x-panel title="Restaurar de um arquivo do seu computador" subtitle="Um backup deste sistema (`.dump`, até {{ $uploadMaxMb }} MB), por exemplo vindo da cópia da empresa. O arquivo é conferido antes de qualquer coisa.">
             <div class="p-4">
                 <p class="text-xs font-medium text-warn">Só envie arquivos de origem confiável: ao restaurar, o PostgreSQL executa o conteúdo do arquivo, e a conferência não protege contra um arquivo forjado de propósito.</p>
-                <input type="file" wire:model="upload" accept=".dump" aria-label="Arquivo de backup (.dump)" class="mt-3 block w-full text-sm text-ink-2 file:mr-3 file:rounded-lg file:border-0 file:bg-canvas file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink">
+                <x-file-picker class="mt-3" wire:model="upload" accept=".dump" aria-label="Arquivo de backup (.dump)" label="Escolher backup" />
                 <p wire:loading wire:target="upload" class="mt-2 text-xs text-ink-3" role="status">Enviando e conferindo o arquivo…</p>
                 @error('upload')
                     <p class="mt-2 text-xs text-danger" role="alert">{{ $message }}</p>

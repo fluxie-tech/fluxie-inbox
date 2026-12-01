@@ -99,7 +99,7 @@ new #[Title('Perfil')] class extends Component {
                 <div class="border-b border-line p-4">
                     <x-avatar-uploader model="photo" action="saveAvatar" :current="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round">
                         @if (auth()->user()->avatar_path)
-                            <flux:button size="sm" type="button" variant="ghost" icon="trash" wire:click="removeAvatar" data-confirm="Remover a sua foto?" data-confirm-label="Remover" data-confirm-tone="danger">Remover</flux:button>
+                            <flux:button size="sm" type="button" variant="ghost" icon="trash" wire:click="removeAvatar" data-confirm="Remover a sua foto?" data-confirm-label="Remover" data-confirm-tone="danger" class="hover:text-danger! focus-visible:text-danger!">Remover</flux:button>
                         @endif
                     </x-avatar-uploader>
                 </div>

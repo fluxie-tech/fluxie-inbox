@@ -39,7 +39,7 @@
                                 <flux:switch :checked="$reason->active" wire:change="setActive({{ $reason->id }}, {{ $reason->active ? 'false' : 'true' }})" label="Ativo" />
                             </div>
 
-                            <flux:button size="xs" variant="subtle" icon="trash" wire:click="remove({{ $reason->id }})" aria-label="Apagar {{ $reason->name }}" />
+                            <flux:button size="xs" variant="subtle" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="remove({{ $reason->id }})" aria-label="Apagar {{ $reason->name }}" />
                         </div>
 
                         @foreach (['rename', 'active', 'remove'] as $key)

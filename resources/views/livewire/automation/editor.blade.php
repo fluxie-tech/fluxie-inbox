@@ -44,7 +44,7 @@
             <template x-for="(block, index) in palette" x-bind:key="block.key">
                 <div>
                     <p x-show="index === 0 || palette[index - 1].group !== block.group" class="mt-2 text-xs text-ink-3" x-text="block.group"></p>
-                    <button type="button" class="min-h-7 w-full rounded-lg border border-line px-2 py-1.5 text-start text-xs text-ink hover:bg-canvas" x-on:click="add(block)" x-text="block.label"></button>
+                    <button type="button" class="min-h-8 w-full rounded-md border border-line bg-surface px-2 py-1 text-start text-xs font-medium text-ink shadow-xs hover:bg-muted" x-on:click="add(block)" x-text="block.label"></button>
                 </div>
             </template>
         </aside>
@@ -56,8 +56,8 @@
             <div class="absolute start-3 top-3 z-10 flex flex-wrap gap-1" role="toolbar" aria-label="Controles do canvas">
                 <flux:button size="xs" x-on:click="undo()" x-bind:disabled="failed || !canUndo">Desfazer</flux:button>
                 <flux:button size="xs" x-on:click="redo()" x-bind:disabled="failed || !canRedo">Refazer</flux:button>
-                <flux:button size="xs" x-on:click="zoom(1 / 1.25)" x-bind:disabled="failed" aria-label="Afastar">−</flux:button>
-                <flux:button size="xs" x-on:click="zoom(1.25)" x-bind:disabled="failed" aria-label="Aproximar">+</flux:button>
+                <flux:button size="xs" icon="minus" x-on:click="zoom(1 / 1.25)" x-bind:disabled="failed" aria-label="Afastar" title="Afastar" />
+                <flux:button size="xs" icon="plus" x-on:click="zoom(1.25)" x-bind:disabled="failed" aria-label="Aproximar" title="Aproximar" />
                 <flux:button size="xs" x-on:click="fit()" x-bind:disabled="failed">Centralizar</flux:button>
                 <flux:button size="xs" x-on:click="organize()" x-bind:disabled="failed">Organizar blocos</flux:button>
             </div>
@@ -240,7 +240,7 @@
                         Variáveis: &#123;&#123;nome&#125;&#125;, &#123;&#123;empresa&#125;&#125;, &#123;&#123;protocolo&#125;&#125;, &#123;&#123;setor&#125;&#125;, &#123;&#123;horario&#125;&#125;, &#123;&#123;proximo_horario&#125;&#125; e as das perguntas.
                     </p>
 
-                    <flux:button size="sm" variant="subtle" icon="trash" x-show="selected.type !== 'inicio'" x-on:click="remove()">Remover bloco</flux:button>
+                    <flux:button size="sm" variant="subtle" icon="trash" x-show="selected.type !== 'inicio'" x-on:click="remove()" class="hover:text-danger! focus-visible:text-danger!">Remover bloco</flux:button>
                 </div>
             </template>
             <div x-show="! selected" class="space-y-3">
