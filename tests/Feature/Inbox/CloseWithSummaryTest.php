@@ -144,6 +144,13 @@ class CloseWithSummaryTest extends TestCase
         $this->assertSame($this->reason('Resolvido')->id, $this->ticket->fresh()?->close_reason_id);
     }
 
+    public function test_encerrar_sem_motivo_mostra_a_mensagem_de_erro_uma_vez(): void
+    {
+        $html = $this->inbox()->call('openPanel', 'close')->call('close')->html();
+
+        $this->assertSame(1, substr_count($html, 'Escolha o motivo do encerramento.'));
+    }
+
     public function test_resumo_so_com_espacos_nao_conta_como_texto(): void
     {
         $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id)->set('closeSummary', '  ab')->call('close')->assertHasErrors(['closeSummary']);

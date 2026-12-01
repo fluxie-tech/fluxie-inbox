@@ -265,6 +265,7 @@
                                         <flux:select.option :value="$closeReason->id">{{ $closeReason->name }}</flux:select.option>
                                     @endforeach
                                 </flux:select>
+                                <flux:error name="closeReasonId" />
                             </div>
                             <flux:button type="submit" variant="primary" size="sm">Encerrar ticket</flux:button>
                             <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
