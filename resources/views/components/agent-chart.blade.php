@@ -40,10 +40,10 @@
         <div class="grid grid-cols-[8rem_1fr_6.5rem] gap-3 text-xs text-ink-3 tabular-nums">
             <span></span>
             <div class="relative h-4">
-                {{-- Perto de uma ponta, o rótulo do SLA encosta nela e o número daquela ponta some, para não se sobreporem. --}}
+                {{-- Perto do zero, o rótulo do SLA encosta nele e o "0" some, para não se sobreporem. Só o lado esquerdo colide: a escala é no mínimo SLA x 1,5, então o SLA nunca passa de 66,67 %. --}}
                 @if ($sla >= 15)<span data-testid="axis-zero" class="absolute left-0">0</span>@endif
-                <span data-testid="axis-sla" class="absolute whitespace-nowrap text-ok {{ $sla < 15 ? 'left-0' : ($sla > 85 ? 'right-0' : '-translate-x-1/2') }}" @if ($sla >= 15 && $sla <= 85) style="left: {{ $sla }}%" @endif>SLA {{ intdiv($slaSeconds, 60) }} min</span>
-                @if ($sla <= 85)<span data-testid="axis-max" class="absolute right-0">{{ intdiv($scale, 60) }} min</span>@endif
+                <span data-testid="axis-sla" class="absolute whitespace-nowrap text-ok {{ $sla < 15 ? 'left-0' : '-translate-x-1/2' }}" @if ($sla >= 15) style="left: {{ $sla }}%" @endif>SLA {{ intdiv($slaSeconds, 60) }} min</span>
+                <span data-testid="axis-max" class="absolute right-0">{{ intdiv($scale, 60) }} min</span>
             </div>
             <span></span>
         </div>
