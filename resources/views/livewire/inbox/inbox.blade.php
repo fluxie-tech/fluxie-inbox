@@ -273,7 +273,7 @@
                                 <flux:button type="button" size="sm" variant="ghost" icon="plus" x-show="! summary" x-on:click="summary = true" class="ms-auto">Adicionar resumo</flux:button>
                             @endunless
                         </div>
-                        <div @unless ($summaryRequired) x-show="summary" x-cloak @endunless>
+                        <div data-testid="close-summary" @unless ($summaryRequired || $errors->has('closeSummary')) x-show="summary" x-cloak @endunless>
                             <flux:textarea wire:model="closeSummary" rows="2" resize="vertical" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" :description:trailing="($summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional.').' Aparece no histórico do contato e na auditoria.'" />
                         </div>
                     </div>

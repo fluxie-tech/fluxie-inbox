@@ -151,6 +151,19 @@ class CloseWithSummaryTest extends TestCase
         $this->assertSame(1, substr_count($html, 'Escolha o motivo do encerramento.'));
     }
 
+    public function test_erro_do_resumo_fica_visivel_mesmo_quando_o_motivo_nao_o_exige(): void
+    {
+        $component = $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id);
+
+        $this->assertStringContainsString('x-show="summary"', $component->html());
+
+        $html = $component->set('closeSummary', 'ab')->call('close')->assertHasErrors(['closeSummary'])->html();
+
+        preg_match('/<div data-testid="close-summary"[^>]*>/', $html, $m);
+        $this->assertNotEmpty($m);
+        $this->assertStringNotContainsString('x-show', $m[0]);
+    }
+
     public function test_resumo_so_com_espacos_nao_conta_como_texto(): void
     {
         $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id)->set('closeSummary', '  ab')->call('close')->assertHasErrors(['closeSummary']);
