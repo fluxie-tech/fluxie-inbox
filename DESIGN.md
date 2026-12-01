@@ -436,7 +436,7 @@ Bolhas ocupam até 75 % da largura e no máximo 68ch, cerca de 75 caracteres de 
 leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
 
 ### Card da fila (signature)
-Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
+Linha densa com avatar no meio da altura do card (`self-center`, nos dois modos e em Encerrados; ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
 chips de setor e etiquetas em 12 px, prévia da última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o
 número em Inter com `tabular-nums`. A linha do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`,
 cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Ticket
@@ -446,7 +446,7 @@ encolhem abaixo do rótulo. O "Mais" com visão escolhida (Pendentes ou Encerrad
 preenchida já marca o escolhido e o botão segue abrindo o menu.
 
 Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): avatar de 28 px (`size-7`,
-monograma de 12 px), selo do canal de 12 px (`ring-1`, ícone de 8 px) deslocado para fora do texto do monograma e ponto de SLA
+monograma de 12 px), selo do canal de 12 px (`ring-1`, ícone de 8 px) a 3 px da borda (a proporção do Confortável) e ponto de SLA
 de 8 px, respiro `py-2`, sem a linha da prévia. O selo de não lidas sobe para a linha do nome, depois da hora, e nunca some;
 o "digitando…" toma o lugar da hora enquanto durar. O Confortável é o descrito acima.
 

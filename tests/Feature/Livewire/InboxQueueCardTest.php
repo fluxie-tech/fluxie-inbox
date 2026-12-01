@@ -573,8 +573,8 @@ class InboxQueueCardTest extends TestCase
         $badge = $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]'));
         $this->assertContains('size-3', $badge, 'selo de 12 px, abaixo do texto do monograma');
         $this->assertContains('ring-1', $badge);
-        $this->assertContains('-end-1.5', $badge);
-        $this->assertContains('-bottom-1.5', $badge);
+        $this->assertContains('-end-[3px]', $badge);
+        $this->assertContains('-bottom-[3px]', $badge);
         $this->assertNotContains('-bottom-1', $badge);
         $this->assertContains('size-2', $this->classes($this->node($html, $card.'//*[@data-testid="card-sla"]')));
     }
@@ -651,6 +651,22 @@ class InboxQueueCardTest extends TestCase
             $this->assertSame(1, $xpath->query($lock)->length, 'um cadeado só, no ticket marcado');
             $this->assertSame(1, $xpath->query($lock.'/following-sibling::*[@data-testid="card-time"][@*[name()="wire:key"]="card-time-'.$marked->id.'"]')->length, 'logo antes da hora');
             $this->assertSame(0, $xpath->query($lock.'/text()[normalize-space()]')->length);
+        }
+    }
+
+    public function test_avatar_fica_no_meio_da_altura_do_card_da_fila_e_de_encerrados_nos_dois_modos(): void
+    {
+        $this->ticket();
+        $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'contact_id' => Contact::factory()->create()->id]);
+
+        foreach ([$this->compactUser(), User::factory()->create(['role' => UserRole::ADMIN])] as $user) {
+            foreach ([[], ['tab' => 'encerrados']] as $props) {
+                $xpath = $this->xpath(Livewire::actingAs($user)->test(Inbox::class, $props)->html());
+                $first = $xpath->query('//div[contains(@class,"vt-queue-list")]/button/*[1]');
+
+                $this->assertSame(1, $first->length);
+                $this->assertStringContainsString('self-center', $first->item(0)->getAttribute('class'));
+            }
         }
     }
 }
