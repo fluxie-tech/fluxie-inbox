@@ -117,7 +117,9 @@ class AttendanceReport
             $counts[$this->int($row->dow)][$this->int($row->hour)] = $this->int($row->total);
         }
 
-        $windows = BusinessHour::query()->get()->groupBy('weekday');
+        // Faixas normalizadas uma vez por dia: [abre, fecha] como 'HH:MM'.
+        $windows = BusinessHour::query()->get()->groupBy('weekday')
+            ->map(fn ($day): array => $day->map(fn (BusinessHour $w): array => [substr($w->opens_at, 0, 5), substr($w->closes_at, 0, 5)])->all())->all();
         $max = 0;
         $rows = [];
 
@@ -132,7 +134,7 @@ class AttendanceReport
                 $cells[] = [
                     'hour' => $hour === null ? 'fora' : $hour.'h',
                     'count' => $count,
-                    'business' => $hour !== null && ($windows[$weekday] ?? collect())->contains(fn (BusinessHour $w): bool => substr($w->opens_at, 0, 5) <= sprintf('%02d:00', $hour) && substr($w->closes_at, 0, 5) >= sprintf('%02d:00', $hour + 1)),
+                    'business' => $hour !== null && array_any($windows[$weekday] ?? [], fn (array $w): bool => $w[0] <= sprintf('%02d:00', $hour) && $w[1] >= sprintf('%02d:00', $hour + 1)),
                 ];
             }
 

@@ -104,6 +104,30 @@ class HeatmapTest extends TestCase
         $this->assertFalse($this->cell('ter', 'fora')['business']);
     }
 
+    public function test_6h_e_21h_de_brasilia_caem_em_fora_e_7h_e_20h_ficam_nas_colunas(): void
+    {
+        // 09:30 UTC de terça é 06:30; 10:30 é 07:30; 23:30 é 20:30; 00:30 de quarta é 21:30 de terça.
+        foreach (['2026-10-27 09:30:00', '2026-10-28 00:30:00'] as $utc) {
+            $this->message($utc);
+        }
+        $this->message('2026-10-27 10:30:00');
+        $this->message('2026-10-27 23:30:00');
+
+        $this->assertSame(2, $this->cell('ter', 'fora')['count']);
+        $this->assertSame(1, $this->cell('ter', '7h')['count']);
+        $this->assertSame(1, $this->cell('ter', '20h')['count']);
+    }
+
+    public function test_faixa_que_fecha_as_21h_marca_20h_e_a_que_fecha_as_20h30_nao(): void
+    {
+        BusinessHour::create(['weekday' => 2, 'opens_at' => '08:00', 'closes_at' => '21:00']);
+        BusinessHour::create(['weekday' => 3, 'opens_at' => '08:00', 'closes_at' => '20:30']);
+
+        $this->assertTrue($this->cell('ter', '20h')['business']);
+        $this->assertTrue($this->cell('qua', '19h')['business']);
+        $this->assertFalse($this->cell('qua', '20h')['business']);
+    }
+
     public function test_a_tela_mostra_o_mapa_com_tabela_sr_only_de_sete_linhas_e_a_dica_da_celula(): void
     {
         BusinessHour::create(['weekday' => 2, 'opens_at' => '08:00', 'closes_at' => '12:00']);

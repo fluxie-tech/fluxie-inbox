@@ -10,7 +10,7 @@
 
 <div {{ $attributes }}>
     <div class="overflow-x-auto" data-testid="heatmap-scroll">
-        <div class="min-w-[36rem] space-y-1" aria-hidden="true">
+        <div class="space-y-1" aria-hidden="true">
             <div class="grid gap-1 text-xs text-ink-3" style="{{ $grid }}">
                 <span></span>
                 @foreach ($columns as $column)
