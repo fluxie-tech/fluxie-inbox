@@ -9,8 +9,8 @@
 
     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-stat label="Tickets abertos" :value="number_format($data['opened'], 0, ',', '.')" />
-        <x-stat label="1ª resposta (mediana)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" />
-        <x-stat label="SLA cumprido" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" />
+        <x-stat label="1ª resposta mediana (horário de expediente)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" />
+        <x-stat label="SLA cumprido (horário de expediente)" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" />
         <x-stat
             label="Sem resposta além do SLA"
             :value="$data['overdue']"
@@ -93,7 +93,7 @@
                     <flux:table.columns class="bg-canvas">
                         <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Atendente</span></flux:table.column>
                         <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Assumidos</span></flux:table.column>
-                        <flux:table.column align="end" class="w-44 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">1ª resposta (mediana)</span></flux:table.column>
+                        <flux:table.column align="end" class="w-44 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">1ª resposta mediana (horário de expediente)</span></flux:table.column>
                         <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrados</span></flux:table.column>
                     </flux:table.columns>
                     <flux:table.rows>

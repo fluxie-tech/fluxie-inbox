@@ -6,6 +6,7 @@ use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Reports\Index;
+use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -53,6 +54,7 @@ class AttendanceReportTest extends TestCase
             'assigned_user_id' => $agent?->id,
             'opened_at' => $at($opened),
             'first_human_reply_at' => $at($reply),
+            'first_wait_started_at' => $reply === null ? null : $at($opened),
             ...$attributes,
         ]);
     }
@@ -71,6 +73,103 @@ class AttendanceReportTest extends TestCase
     private function report(): array
     {
         return app(AttendanceReport::class)->for(now()->subDays(7)->startOfDay(), now(), 10);
+    }
+
+    private function sp(string $dateTime): CarbonImmutable
+    {
+        return CarbonImmutable::parse($dateTime, 'America/Sao_Paulo')->utc();
+    }
+
+    /** Segunda a sexta, 8h às 18h. */
+    private function weekdayWindows(): void
+    {
+        foreach ([1, 2, 3, 4, 5] as $weekday) {
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '08:00', 'closes_at' => '18:00']);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function reportFor(string $from, string $to, int $sla = 60): array
+    {
+        return app(AttendanceReport::class)->for($this->sp($from), $this->sp($to), $sla);
+    }
+
+    private function waited(string $started, string $replied, ?User $agent = null, array $attributes = []): Ticket
+    {
+        return $this->ticket($this->a, '09:00', null, TicketStatus::ENCERRADO, $agent, [
+            'opened_at' => $this->sp($started), 'first_wait_started_at' => $this->sp($started), 'first_human_reply_at' => $this->sp($replied), ...$attributes,
+        ]);
+    }
+
+    public function test_espera_de_sexta_a_noite_ate_segunda_conta_so_o_expediente(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 17:30', '2026-11-02 08:20');
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-11-02 23:00');
+
+        $this->assertSame(3000, $report['median_seconds']);
+        $this->assertSame(100.0, $report['sla_percent'], '50 min de expediente cumprem o SLA de 60');
+        $this->assertSame([3000], array_column($report['responses'], 'seconds'));
+    }
+
+    public function test_espera_e_resposta_fora_do_expediente_dao_zero_e_cumprem(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 21:00', '2026-10-30 22:00');
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00', 1);
+
+        $this->assertSame(0, $report['median_seconds']);
+        $this->assertSame(100.0, $report['sla_percent']);
+    }
+
+    public function test_ticket_sem_inicio_de_espera_medido_fica_fora_dos_numeros(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10');
+        $this->waited('2026-10-30 09:00', '2026-10-30 12:00', null, ['first_wait_started_at' => null]);
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
+
+        $this->assertSame(600, $report['median_seconds']);
+        $this->assertCount(1, $report['responses']);
+        $this->assertSame(2, $report['opened']);
+    }
+
+    public function test_tempo_em_pendente_nao_conta(): void
+    {
+        $this->weekdayWindows();
+        // Aberto às 9h, ficou pendente até as 14h; a espera que a resposta atendeu começou às 14h.
+        $this->waited('2026-10-30 14:00', '2026-10-30 14:20', null, ['opened_at' => $this->sp('2026-10-30 09:00')]);
+
+        $this->assertSame(1200, $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['median_seconds']);
+    }
+
+    public function test_mediana_de_tres_e_por_atendente(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->waited('2026-10-30 10:00', '2026-10-30 10:50', $this->ana);
+        $this->waited('2026-10-30 11:00', '2026-10-30 11:20', $this->bia);
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00', 15);
+
+        $this->assertSame(1200, $report['median_seconds']);
+        $this->assertSame(33.3, $report['sla_percent'], 'só a de 10 min cumpre o SLA de 15');
+        $this->assertSame([1800, 1200], array_column($report['by_agent'], 'median_seconds'));
+    }
+
+    public function test_importado_fica_fora_das_respostas(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', null, ['closed_reason' => ClosedReason::IMPORTADO]);
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
+
+        $this->assertSame([], $report['responses']);
+        $this->assertNull($report['median_seconds']);
+        $this->assertNull($report['sla_percent']);
     }
 
     public function test_totais_mediana_sla_e_vencidos(): void

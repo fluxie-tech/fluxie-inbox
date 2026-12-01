@@ -4,16 +4,18 @@ namespace App\Services\Reports;
 
 use App\Enums\ClosedReason;
 use App\Models\Ticket;
+use App\Services\Inbox\BusinessHours;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Números de atendimento e SLA de primeira resposta, calculados no banco sobre os tickets abertos no período, e a lista de quem
- * espera resposta agora (perto de estourar ou estourado).
+ * Números de atendimento e SLA de primeira resposta sobre os tickets abertos no período (a espera da 1ª resposta conta só o
+ * expediente), e a lista de quem espera resposta agora (perto de estourar ou estourado).
  *
  * @phpstan-type Agent array{name: string, assigned: int, closed: int, median_seconds: int|null}
+ * @phpstan-type Response array{opened_at: CarbonImmutable, agent_id: int|null, seconds: int}
  * @phpstan-type Waiting array{contact: string, sector: string|null, agent: string|null, since: CarbonImmutable, due: CarbonImmutable, state: string}
  */
 class AttendanceReport
@@ -21,35 +23,76 @@ class AttendanceReport
     /** A lista de espera mostra os mais atrasados primeiro e para em 50. */
     private const WAITING_LIMIT = 50;
 
-    private const MEDIAN = 'percentile_cont(0.5) within group (order by extract(epoch from tickets.first_human_reply_at - tickets.opened_at))';
+    public function __construct(private readonly BusinessHours $hours) {}
 
     /**
      * `overdue` e `waiting` não dependem do período: são os tickets de agora que esperam resposta e já passaram do vencimento do SLA
      * (contado só no expediente) ou estão perto dele.
      *
-     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null, overdue: int, waiting: list<Waiting>, waiting_more: int, by_sector: list<array{name: string, count: int}>, by_agent: list<Agent>}
+     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null, responses: list<Response>, overdue: int, waiting: list<Waiting>, waiting_more: int, by_sector: list<array{name: string, count: int}>, by_agent: list<Agent>}
      */
     public function for(CarbonInterface $from, CarbonInterface $to, int $slaMinutes): array
     {
-        // Histórico importado não é atendimento deste sistema: fora dos números.
-        $period = fn (): Builder => DB::table('tickets')->whereBetween('tickets.opened_at', [$from, $to])
-            ->where(fn (Builder $q) => $q->whereNull('tickets.closed_reason')->orWhere('tickets.closed_reason', '<>', ClosedReason::IMPORTADO->value));
-        $answered = fn (): Builder => $period()->whereNotNull('tickets.first_human_reply_at');
-
-        $sla = $answered()->selectRaw('count(*) as total, count(*) filter (where tickets.first_human_reply_at - tickets.opened_at <= make_interval(secs => ?)) as within', [$slaMinutes * 60])->first();
-        $total = $this->int($sla->total ?? 0);
+        $responses = $this->responses($from, $to);
+        $seconds = array_column($responses, 'seconds');
         $now = now();
         $overdue = Ticket::query()->slaOverdue($now)->count();
 
         return [
-            'opened' => $period()->count(),
-            'median_seconds' => $this->nullableInt($answered()->selectRaw(self::MEDIAN.' as median')->value('median')),
-            'sla_percent' => $total === 0 ? null : round($this->int($sla->within ?? 0) / $total * 100, 1),
+            'opened' => $this->period($from, $to)->count(),
+            'median_seconds' => $this->median($seconds),
+            'sla_percent' => $seconds === [] ? null : round(count(array_filter($seconds, fn (int $s): bool => $s <= $slaMinutes * 60)) / count($seconds) * 100, 1),
+            'responses' => $responses,
             'overdue' => $overdue,
             ...$this->waiting($now, $overdue),
-            'by_sector' => $this->bySector($period()),
-            'by_agent' => $this->byAgent($period()),
+            'by_sector' => $this->bySector($this->period($from, $to)),
+            'by_agent' => $this->byAgent($this->period($from, $to), $responses),
         ];
+    }
+
+    /**
+     * Uma linha por ticket aberto no período (fora o importado) cuja 1ª resposta humana atendeu uma espera medida: `seconds` é o
+     * tempo de expediente entre o início dessa espera e a resposta. Quem a Tarefa 6, 8 e 9 também consome.
+     *
+     * @return list<Response>
+     */
+    public function responses(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $hours = $this->hours->snapshot();
+        $zone = config()->string('app.timezone');
+
+        return array_values($this->period($from, $to)->whereNotNull('tickets.first_human_reply_at')->whereNotNull('tickets.first_wait_started_at')
+            ->get(['tickets.opened_at', 'tickets.assigned_user_id', 'tickets.first_wait_started_at', 'tickets.first_human_reply_at'])
+            ->map(fn (object $row): array => [
+                'opened_at' => CarbonImmutable::parse($this->text($row->opened_at), $zone),
+                'agent_id' => is_numeric($row->assigned_user_id) ? (int) $row->assigned_user_id : null,
+                'seconds' => $hours->businessSecondsBetween(CarbonImmutable::parse($this->text($row->first_wait_started_at), $zone), CarbonImmutable::parse($this->text($row->first_human_reply_at), $zone)),
+            ])
+            ->all());
+    }
+
+    /** Histórico importado não é atendimento deste sistema: fora dos números. */
+    private function period(CarbonInterface $from, CarbonInterface $to): Builder
+    {
+        return DB::table('tickets')->whereBetween('tickets.opened_at', [$from, $to])
+            ->where(fn (Builder $q) => $q->whereNull('tickets.closed_reason')->orWhere('tickets.closed_reason', '<>', ClosedReason::IMPORTADO->value));
+    }
+
+    /**
+     * Com número par de linhas, a média dos dois do meio.
+     *
+     * @param  list<int>  $values
+     */
+    private function median(array $values): ?int
+    {
+        if ($values === []) {
+            return null;
+        }
+
+        sort($values);
+        $middle = intdiv(count($values), 2);
+
+        return (int) round(count($values) % 2 === 1 ? $values[$middle] : ($values[$middle - 1] + $values[$middle]) / 2);
     }
 
     /**
@@ -103,20 +146,21 @@ class AttendanceReport
     }
 
     /**
+     * @param  list<Response>  $responses
      * @return list<Agent>
      */
-    private function byAgent(Builder $period): array
+    private function byAgent(Builder $period, array $responses): array
     {
         return array_values($period->join('users', 'users.id', '=', 'tickets.assigned_user_id')
             ->groupBy('users.id', 'users.name')
-            ->selectRaw("users.name as name, count(*) as assigned, count(*) filter (where tickets.status = 'encerrado') as closed, ".self::MEDIAN.' filter (where tickets.first_human_reply_at is not null) as median')
+            ->selectRaw("users.id as id, users.name as name, count(*) as assigned, count(*) filter (where tickets.status = 'encerrado') as closed")
             ->orderByDesc('assigned')->orderBy('users.name')
             ->get()
             ->map(fn (object $row): array => [
                 'name' => $this->text($row->name),
                 'assigned' => $this->int($row->assigned),
                 'closed' => $this->int($row->closed),
-                'median_seconds' => $this->nullableInt($row->median),
+                'median_seconds' => $this->median(array_column(array_filter($responses, fn (array $r): bool => $r['agent_id'] === $this->int($row->id)), 'seconds')),
             ])
             ->all());
     }
@@ -129,10 +173,5 @@ class AttendanceReport
     private function int(mixed $value): int
     {
         return is_numeric($value) ? (int) round((float) $value) : 0;
-    }
-
-    private function nullableInt(mixed $value): ?int
-    {
-        return is_numeric($value) ? (int) round((float) $value) : null;
     }
 }
