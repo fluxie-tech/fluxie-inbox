@@ -625,4 +625,18 @@ class InboxQueueCardTest extends TestCase
         $this->actingAs($fresh);
         $component->dispatch('queue-density-changed', density: 'compacto')->assertDontSeeHtml('data-testid="card-preview"');
     }
+
+    /** Hora e "digitando" têm identidade própria: sem ela o morph casa por posição ao trocar a densidade e avalia o x-text antes do x-data. */
+    public function test_hora_e_digitando_tem_wire_key_estavel_nos_dois_modos(): void
+    {
+        $ticket = $this->ticket();
+        $time = '//*[@data-testid="card-time"][@*[name()="wire:key"]="card-time-'.$ticket->id.'"]';
+
+        $compact = $this->xpath(Livewire::actingAs($this->compactUser())->test(Inbox::class)->html());
+        $this->assertSame(1, $compact->query($time)->length, 'hora com wire key no compacto');
+        $this->assertSame(1, $compact->query('//*[@data-testid="card-typing"][@*[name()="wire:key"]="card-typing-'.$ticket->id.'"]')->length);
+
+        $comfortable = $this->xpath($this->html());
+        $this->assertSame(1, $comfortable->query($time)->length, 'mesma chave da hora no confortável');
+    }
 }

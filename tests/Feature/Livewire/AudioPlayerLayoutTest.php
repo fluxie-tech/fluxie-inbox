@@ -119,4 +119,10 @@ class AudioPlayerLayoutTest extends TestCase
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
         $this->assertSame(0, (new \DOMXPath($dom))->query('//*[@data-testid="audio-meta"]//*[@aria-label="Velocidade de reprodução"]')->length);
     }
+
+    /** Antes de o player preparar, o bind ainda não rodou: o valor estático evita um slider com texto vazio. */
+    public function test_slider_tem_aria_valuetext_estatico(): void
+    {
+        $this->assertMatchesRegularExpression('/role="slider"[^>]*\saria-valuetext="0:00"/s', $this->html());
+    }
 }

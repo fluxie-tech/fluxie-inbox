@@ -24,6 +24,7 @@
         aria-valuemin="0"
         aria-valuemax="100"
         x-bind:aria-valuenow="progressPercent"
+        aria-valuetext="0:00"
         x-bind:aria-valuetext="timeLabel"
         x-on:pointerdown="seekStart($event)"
         x-on:pointermove="seekMove($event)"
