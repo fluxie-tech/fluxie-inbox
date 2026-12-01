@@ -34,68 +34,105 @@ class RelatoriosDoMes extends Seeder
     /** Fuso do banco (`app.timezone`): o `timestamp` não guarda fuso. */
     private string $banco;
 
+    /** @var list<int> */
+    private array $atendentes = [];
+
+    /** @var list<int> */
+    private array $setores = [];
+
+    /** @var list<int> */
+    private array $contatos = [];
+
+    /** Contador que reparte contatos e setores entre os tickets. */
+    private int $n = 0;
+
     public function run(): void
     {
         $this->exigirAmbienteDeTeste();
         mt_srand(2026);
 
-        $this->banco = config()->string('app.timezone');
-        $this->expediente();
-        $canal = CanalConectado::canal();
-        $agora = now()->toImmutable();
-        $hoje = now(config()->string('app.display_timezone'))->toImmutable()->startOfDay();
-        $atendentes = [
-            UsuariosDeTeste::admin()->id,
-            $this->atendente(AmbienteDeTesteSeeder::ATENDENTE_EMAIL, 'Atendente Teste'),
-            $this->atendente('atendente2@teste.local', 'Carla Lenta'),
-        ];
-        $setores = Sector::query()->where('status', SectorStatus::ATIVO)->orderBy('menu_order')->limit(2)->get()->map(fn (Sector $s): int => $s->id)->all();
-        $contatos = Contact::factory()->count(8)->create()->map(fn (Contact $c): int => $c->id)->all();
+        try {
+            $this->banco = config()->string('app.timezone');
+            $this->n = 0;
+            $this->expediente();
+            $canal = CanalConectado::canal();
+            $hoje = now(config()->string('app.display_timezone'))->toImmutable()->startOfDay();
+            $this->atendentes = [
+                UsuariosDeTeste::admin()->id,
+                $this->atendente(AmbienteDeTesteSeeder::ATENDENTE_EMAIL, 'Atendente Teste'),
+                $this->atendente('atendente2@teste.local', 'Carla Lenta'),
+            ];
+            $this->setores = array_values(Sector::query()->where('status', SectorStatus::ATIVO)->orderBy('menu_order')->limit(2)->get()->map(fn (Sector $s): int => $s->id)->all());
+            $this->contatos = array_values(Contact::factory()->count(8)->create()->map(fn (Contact $c): int => $c->id)->all());
+            $mensagens = [];
+
+            for ($i = self::DIAS - 1; $i >= 0; $i--) {
+                $dia = $hoje->subDays($i);
+                array_push($mensagens, ...$this->ticketsRespondidos($canal->id, $dia, $i), ...$this->mensagensRecebidas($canal->id, $dia, $i));
+            }
+
+            DB::table('messages')->insert($mensagens);
+        } finally {
+            mt_srand();
+        }
+    }
+
+    /**
+     * Tickets com 1ª resposta medida de um dia (nenhum aos domingos, 2 aos sábados); nos dias "ruins" a atendente lenta entra. Devolve as mensagens deles.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function ticketsRespondidos(int $canal, CarbonImmutable $dia, int $i): array
+    {
+        $dow = $dia->dayOfWeek;
+        $ruim = $i % 4 === 1 && $dow !== 0 && $dow !== 6;
+        $quantos = $dow === 0 ? 0 : ($dow === 6 ? 2 : 4 + ($i * 7 % 5));
         $mensagens = [];
-        $n = 0;
 
-        for ($i = self::DIAS - 1; $i >= 0; $i--) {
-            $dia = $hoje->subDays($i);
-            $dow = $dia->dayOfWeek;
-            $ruim = $i % 4 === 1 && $dow !== 0 && $dow !== 6;
-            $quantos = $dow === 0 ? 0 : ($dow === 6 ? 2 : 4 + ($i * 7 % 5));
+        for ($k = 1; $k <= $quantos; $k++) {
+            $ator = $ruim ? $k % 3 : $k % 2;
+            $atraso = match ($ator) {
+                0 => mt_rand(2, 6),
+                1 => $ruim ? mt_rand(9, 13) : mt_rand(7, 10),
+                default => mt_rand(12, 20),
+            };
+            $abre = $dia->setTime(8 + mt_rand(0, $dow === 6 ? 2 : 8), mt_rand(0, 59));
+            $responde = $abre->addMinutes($atraso)->addSeconds(mt_rand(0, 59));
 
-            for ($k = 1; $k <= $quantos; $k++) {
-                $ator = $ruim ? $k % 3 : $k % 2;
-                $atraso = match ($ator) {
-                    0 => mt_rand(2, 6),
-                    1 => $ruim ? mt_rand(9, 13) : mt_rand(7, 10),
-                    default => mt_rand(12, 20),
-                };
-                $abre = $dia->setTime(8 + mt_rand(0, $dow === 6 ? 2 : 8), mt_rand(0, 59));
-                $responde = $abre->addMinutes($atraso)->addSeconds(mt_rand(0, 59));
-
-                if ($responde->gt($agora)) {
-                    continue;
-                }
-
-                $contato = $contatos[$n % count($contatos)];
-                $id = $this->ticket($canal->id, $contato, $setores[$n++ % count($setores)], $atendentes[$ator], $abre, $responde);
-                $mensagens[] = $this->mensagem($id, $canal->id, $contato, MessageDirection::IN, MessageOrigin::CONTATO, null, $abre);
-                $mensagens[] = $this->mensagem($id, $canal->id, $contato, MessageDirection::OUT, MessageOrigin::PAINEL, $atendentes[$ator], $responde);
+            if ($responde->gt(now())) {
+                continue;
             }
 
-            // Mensagens recebidas do dia (inclusive domingo e noite) ficam num ticket sem resposta medida.
-            $horarios = collect(range(1, 8 + $i * 3 % 7))
-                ->map(fn () => $dia->setTime(self::HORAS_DAS_MENSAGENS[array_rand(self::HORAS_DAS_MENSAGENS)], mt_rand(0, 59)))
-                ->reject(fn (CarbonImmutable $h) => $h->gt($agora))
-                ->sort()
-                ->values();
-
-            if ($horarios->isNotEmpty()) {
-                $contato = $contatos[$n++ % count($contatos)];
-                $id = $this->ticket($canal->id, $contato, null, null, $horarios->firstOrFail(), null, $horarios->last());
-                array_push($mensagens, ...$horarios->map(fn (CarbonImmutable $h) => $this->mensagem($id, $canal->id, $contato, MessageDirection::IN, MessageOrigin::CONTATO, null, $h))->all());
-            }
+            $contato = $this->contatos[$this->n % count($this->contatos)];
+            $id = $this->ticket($canal, $contato, $this->setores[$this->n++ % count($this->setores)], $this->atendentes[$ator], $abre, $responde);
+            $mensagens[] = $this->mensagem($id, $canal, $contato, MessageDirection::IN, MessageOrigin::CONTATO, null, $abre);
+            $mensagens[] = $this->mensagem($id, $canal, $contato, MessageDirection::OUT, MessageOrigin::PAINEL, $this->atendentes[$ator], $responde);
         }
 
-        DB::table('messages')->insert($mensagens);
-        mt_srand();
+        return $mensagens;
+    }
+
+    /**
+     * Mensagens recebidas do dia (inclusive domingo e noite), num ticket sem resposta medida.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function mensagensRecebidas(int $canal, CarbonImmutable $dia, int $i): array
+    {
+        $horarios = collect(range(1, 8 + $i * 3 % 7))
+            ->map(fn () => $dia->setTime(self::HORAS_DAS_MENSAGENS[array_rand(self::HORAS_DAS_MENSAGENS)], mt_rand(0, 59)))
+            ->reject(fn (CarbonImmutable $h) => $h->gt(now()))
+            ->sort()
+            ->values();
+
+        if ($horarios->isEmpty()) {
+            return [];
+        }
+
+        $contato = $this->contatos[$this->n++ % count($this->contatos)];
+        $id = $this->ticket($canal, $contato, null, null, $horarios->firstOrFail(), null, $horarios->last());
+
+        return array_values($horarios->map(fn (CarbonImmutable $h) => $this->mensagem($id, $canal, $contato, MessageDirection::IN, MessageOrigin::CONTATO, null, $h))->all());
     }
 
     /** Seg a sex 8h às 18h e sábado 8h às 12h, só se ainda não houver faixa cadastrada. */

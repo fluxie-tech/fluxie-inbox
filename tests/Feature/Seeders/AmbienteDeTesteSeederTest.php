@@ -19,6 +19,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Reports\AttendanceReport;
 use App\Services\Setup\DefaultSectors;
 use Database\Seeders\AmbienteDeTesteSeeder;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
@@ -334,5 +335,10 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertGreaterThanOrEqual(1, Ticket::query()->slaOverdue(now())->count());
         $this->assertGreaterThanOrEqual(1, Ticket::query()->slaNear(now())->count());
         $this->assertSame(0, Ticket::query()->whereNotNull('sla_due_at')->whereNull('sla_warn_at')->count());
+
+        // Trava das medianas: o relatório de 30 dias precisa ter quem fica acima e quem fica abaixo do SLA de 10 min (600 s).
+        $medianas = array_filter(array_column(app(AttendanceReport::class)->for(now()->subDays(30), now(), 10)['by_agent'], 'median_seconds'), fn ($m) => $m !== null);
+        $this->assertNotEmpty(array_filter($medianas, fn (int $m) => $m > 600));
+        $this->assertNotEmpty(array_filter($medianas, fn (int $m) => $m <= 600));
     }
 }
