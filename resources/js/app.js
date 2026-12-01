@@ -16,6 +16,7 @@ import './quote-jump';
 import './alerts';
 import './alert-ui';
 import './ticket-details';
+import './details-memory';
 import './tag-picker';
 import './popover';
 import './confirm-dialog';

@@ -55,14 +55,20 @@ class TicketDetailsBlocksTest extends TestCase
         return $m[0];
     }
 
-    public function test_etiquetas_vem_abertas_e_observacoes_anteriores_e_linha_do_tempo_fechadas(): void
+    public function test_etiquetas_e_anteriores_vem_abertas_observacoes_e_linha_do_tempo_fechadas(): void
     {
         $inbox = $this->inboxHtml();
 
         $this->assertMatchesRegularExpression('/\sopen[\s>]/', $this->tag($inbox, 'details-tags'));
         $this->assertDoesNotMatchRegularExpression('/\sopen[\s>]/', $this->tag($inbox, 'details-notes'));
-        $this->assertDoesNotMatchRegularExpression('/\sopen[\s>]/', $this->tag($inbox, 'details-history'));
+        $this->assertMatchesRegularExpression('/\sopen[\s>]/', $this->tag($inbox, 'details-history'));
         $this->assertDoesNotMatchRegularExpression('/\sopen[\s>]/', $this->tag($this->historyHtml(), 'details-timeline'));
+    }
+
+    public function test_ticket_e_linha_do_tempo_lembram_aberto_fechado(): void
+    {
+        $this->assertStringContainsString("x-data=\"detailsMemory('ticket', true)\"", $this->tag($this->inboxHtml(), 'details-ticket'));
+        $this->assertStringContainsString("x-data=\"detailsMemory('timeline', false)\"", $this->tag($this->historyHtml(), 'details-timeline'));
     }
 
     public function test_blocos_ignoram_o_morph_do_livewire(): void

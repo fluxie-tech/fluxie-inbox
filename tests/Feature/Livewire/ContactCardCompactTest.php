@@ -80,22 +80,26 @@ class ContactCardCompactTest extends TestCase
         $this->card(['compact' => true])->assertSee('Atendimentos anteriores (5)')->assertDontSee('Ver todos no Histórico');
     }
 
-    public function test_sem_anteriores_o_bloco_vem_fechado(): void
-    {
-        $tag = $this->detailsTag($this->card(['compact' => true])->html(), 'details-history');
-
-        $this->assertDoesNotMatchRegularExpression('/\sopen[\s>]/', $tag);
-    }
-
-    /** Menos informação na tela: Anteriores vem recolhido mesmo com histórico; o título já diz quantos são. */
-    public function test_bloco_de_anteriores_vem_fechado_mesmo_com_anteriores(): void
+    /** O dono quer Anteriores aberto por padrão, mesmo sem anteriores; o navegador lembra a escolha de cada bloco. */
+    public function test_bloco_de_anteriores_vem_aberto_por_padrao_e_lembra_a_escolha(): void
     {
         $this->past(2);
 
         $html = $this->card(['compact' => true])->html();
 
         $this->assertStringContainsString('Atendimentos anteriores (2)', $html);
-        $this->assertDoesNotMatchRegularExpression('/\sopen[\s>]/', $this->detailsTag($html, 'details-history'));
+        $tag = $this->detailsTag($html, 'details-history');
+        $this->assertMatchesRegularExpression('/\sopen[\s>]/', $tag);
+        $this->assertStringContainsString("x-data=\"detailsMemory('history', true)\"", $tag);
+    }
+
+    public function test_blocos_do_cartao_lembram_aberto_fechado_com_chave_estavel(): void
+    {
+        $html = $this->card(['compact' => true])->html();
+
+        foreach (['tags' => 'true', 'notes' => 'false', 'contact' => 'true'] as $key => $default) {
+            $this->assertStringContainsString("x-data=\"detailsMemory('{$key}', {$default})\"", $this->detailsTag($html, 'details-'.$key));
+        }
     }
 
     public function test_ficha_completa_tambem_limita_a_5_sem_blocos(): void

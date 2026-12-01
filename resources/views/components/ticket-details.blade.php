@@ -14,7 +14,7 @@
 
     {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha logo antes do rodapé de ações, e assim a ordem do DOM (e da tabulação) é a da tela. --}}
     <livewire:contacts.contact-card :contact-id="$ticket->contact_id" :compact="true" :readonly="$readonly" :current-ticket-id="$ticket->id" :key="'contact-'.$ticket->contact_id">
-        <x-disclosure title="Ticket" testid="details-ticket">
+        <x-disclosure title="Ticket" remember="ticket" testid="details-ticket">
             <p data-testid="details-ticket-line" class="text-sm text-ink">
                 <span class="font-mono font-medium">{{ $ticket->protocol }}</span>
                 <span class="tabular-nums text-ink-2">aberto {{ $ticket->opened_at->timezone($tz)->format('d/m H:i') }}</span>
@@ -51,7 +51,7 @@
         </x-disclosure>
 
         @if ($events !== null && $timeline !== null)
-            <x-disclosure title="Linha do tempo" :open="false" testid="details-timeline">
+            <x-disclosure title="Linha do tempo" :open="false" remember="timeline" testid="details-timeline">
                 <ol class="space-y-2 text-xs">
                     @forelse ($events as $event)
                         <li wire:key="event-{{ $event->id }}">
