@@ -35,13 +35,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $google_payload_hash
  * @property CarbonImmutable|null $google_synced_at
  * @property CarbonImmutable|null $google_attempted_at
+ * @property CarbonImmutable|null $google_auto_at
  * @property string|null $google_error
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
     'wa_id', 'lid', 'name', 'name_source', 'nickname', 'phone2', 'email', 'company', 'job_title', 'address', 'notes', 'birthday', 'urls', 'edited_at',
-    'google_resource_name', 'google_etag', 'google_payload_hash', 'google_synced_at', 'google_attempted_at', 'google_error',
+    'google_resource_name', 'google_etag', 'google_payload_hash', 'google_synced_at', 'google_attempted_at', 'google_auto_at', 'google_error',
 ])]
 class Contact extends Model
 {
@@ -80,6 +81,7 @@ class Contact extends Model
             'edited_at' => 'datetime',
             'google_synced_at' => 'datetime',
             'google_attempted_at' => 'datetime',
+            'google_auto_at' => 'datetime',
             'avatar_checked_at' => 'datetime',
         ];
     }

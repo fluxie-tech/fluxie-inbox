@@ -22,6 +22,7 @@ enum AuditAction: string
     case RestoreSwitched = 'restore.switched';
     case GoogleConnected = 'google.connected';
     case GoogleDisconnected = 'google.disconnected';
+    case GoogleAutoCreateChanged = 'google.auto_create_changed';
     case ChannelCreated = 'channel.created';
     case ChannelDeleted = 'channel.deleted';
     case RetentionPurgeRequested = 'retention.purge_requested';
@@ -54,6 +55,7 @@ enum AuditAction: string
             self::RestoreSwitched => 'Volta ao banco guardado pedida',
             self::GoogleConnected => 'Google conectado',
             self::GoogleDisconnected => 'Google desconectado',
+            self::GoogleAutoCreateChanged => 'Cadastro automático no Google alterado',
             self::ChannelCreated => 'Canal criado',
             self::ChannelDeleted => 'Canal apagado',
             self::RetentionPurgeRequested => 'Expurgo de anexos pedido',
@@ -74,7 +76,7 @@ enum AuditAction: string
             self::Login, self::LoginFailed, self::Logout => 'Acesso',
             self::UserCreated, self::UserUpdated, self::UserRoleChanged, self::UserPasswordSet, self::UserDeactivated, self::UserActivated => 'Usuários',
             self::BackupDownloaded, self::BackupManualRequested, self::RestoreRequested, self::RestoreSucceeded, self::RestoreFailed, self::RestoreSwitched => 'Backup',
-            self::GoogleConnected, self::GoogleDisconnected, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested, self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated, self::SlaUpdated, self::AccessContactUpdated => 'Configurações',
+            self::GoogleConnected, self::GoogleDisconnected, self::GoogleAutoCreateChanged, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested, self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated, self::SlaUpdated, self::AccessContactUpdated => 'Configurações',
             self::CspViolation => 'Segurança',
         };
     }

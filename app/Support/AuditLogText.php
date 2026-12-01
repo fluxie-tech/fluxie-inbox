@@ -40,6 +40,7 @@ final class AuditLogText
             AuditAction::RestoreFailed => trim("Restauração falhou ({$subject}), pedida por {$who}. ".self::message($log)),
             AuditAction::GoogleConnected => "{$who} conectou a conta Google {$subject}",
             AuditAction::GoogleDisconnected => "{$who} desconectou a conta Google",
+            AuditAction::GoogleAutoCreateChanged => "{$who} {$subject} o cadastro automático de clientes no Google",
             AuditAction::ChannelCreated => "{$who} criou o canal {$subject}",
             AuditAction::ChannelDeleted => "{$who} apagou o canal {$subject}",
             AuditAction::RetentionPurgeRequested => "{$who} pediu o expurgo de anexos antigos",
