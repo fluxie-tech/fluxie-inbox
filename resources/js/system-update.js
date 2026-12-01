@@ -114,8 +114,11 @@ if (typeof document !== 'undefined') {
 
         // O restante da página fica inerte (o foco não chega atrás do aviso); a página recarrega, então nunca se desfaz. A região
         // de leitura (sempre presente, fora do aviso) recebe o texto depois de o aviso aparecer, só quando muda.
+        // O Flux desfaz o `inert` do próprio `ui-sidebar` (controla a barra no celular): nele, os filhos é que ficam inertes.
         for (const element of document.body.children) {
-            element.inert = element !== overlay && element !== status;
+            for (const target of element.localName === 'ui-sidebar' ? element.children : [element]) {
+                target.inert = target !== overlay && target !== status;
+            }
         }
 
         if (status && status.textContent !== text) {
