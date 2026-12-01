@@ -58,6 +58,19 @@ class QueueDensityTest extends TestCase
         $menu->dispatch('queue-density-changed', density: 'compacto')->assertSet('density', 'compacto');
     }
 
+    public function test_sem_usuario_autenticado_nao_grava_nem_avisa_a_fila(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::test(QueueDensityComponent::class)
+            ->assertSet('density', 'confortavel')
+            ->set('density', 'compacto')
+            ->assertSet('density', 'confortavel')
+            ->assertNotDispatched('queue-density-changed');
+
+        $this->assertSame(QueueDensity::CONFORTAVEL, $user->fresh()->queue_density);
+    }
+
     public function test_o_menu_da_pagina_mostra_o_grupo_fila_abaixo_de_sistema(): void
     {
         $this->actingAs(User::factory()->create())->get(route('profile.edit'))
