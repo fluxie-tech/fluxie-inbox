@@ -17,8 +17,11 @@ use Illuminate\Support\Facades\Log;
  */
 class SyncContactToGoogle
 {
-    /** Um envio nunca passa disto em chamadas e esperas; o job tem 110 s. */
+    /** Um envio nunca passa disto, contando desde antes do refresh do token (15 s), as chamadas, as esperas e a renovação; o job tem 110 s. */
     private const DEADLINE_SECONDS = 90;
+
+    /** O tempo limite do refresh em `GoogleAccount`: só se renova com este tempo de sobra. */
+    private const RENEW_SECONDS = 15;
 
     public function __construct(private readonly GoogleAccount $account, private readonly ContactToPerson $mapper) {}
 
@@ -43,6 +46,7 @@ class SyncContactToGoogle
             return 'unchanged';
         }
 
+        $deadline = now()->addSeconds(self::DEADLINE_SECONDS);
         $token = $this->account->accessToken();
         $contact->forceFill(['google_attempted_at' => now()])->save();
 
@@ -51,7 +55,7 @@ class SyncContactToGoogle
         }
 
         try {
-            [$result, $google] = $this->pushRenewingOnce($token, $contact, $person, $auto, now()->addSeconds(self::DEADLINE_SECONDS));
+            [$result, $google] = $this->pushRenewingOnce($token, $contact, $person, $auto, $deadline);
         } catch (GooglePeopleException $e) {
             return $this->fail($contact, $e->reason, $e);
         }
@@ -87,6 +91,10 @@ class SyncContactToGoogle
         try {
             return $this->push(new PeopleClient($token, $this->accountEmail(), $deadline), $contact, $person, $auto);
         } catch (GooglePeopleException $e) {
+            if ($e->reason === 'unauthorized' && now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                throw new GooglePeopleException('unavailable');
+            }
+
             $renewed = $e->reason === 'unauthorized' ? $this->account->renew() : null;
 
             if ($renewed === null) {

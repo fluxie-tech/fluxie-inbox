@@ -69,6 +69,7 @@ class PeopleClient
         }
 
         $this->request('GET', '/people:searchContacts', ['query' => '', 'readMask' => self::READ_FIELDS, 'pageSize' => 10]);
+        $this->assertTimeLeft(self::WARMUP_WAIT_SECONDS, 'unavailable');
         Cache::put($key, true, self::WARMUP_TTL_SECONDS);
         Sleep::for(self::WARMUP_WAIT_SECONDS)->seconds();
     }

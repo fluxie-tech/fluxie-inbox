@@ -474,6 +474,68 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertCount(1, $this->sent(':createContact'), 'o client novo não ganha prazo novo');
     }
 
+    public function test_o_prazo_conta_desde_antes_do_refresh_do_token(): void
+    {
+        $this->connect();
+        GoogleConnection::query()->update(['expires_at' => now()->subMinute()]);
+        Carbon::setTestNow(now());
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                Carbon::setTestNow(now()->addSeconds(85));
+
+                return Http::response(['access_token' => 'novo', 'expires_in' => 3600], 200);
+            }
+
+            return Http::response([], 200);
+        });
+        $contact = $this->contact();
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $this->assertSame('unavailable', $contact->fresh()?->google_error);
+        $this->assertCount(0, $this->sent(':searchContacts'), 'o refresh de 85 s já gastou o prazo');
+    }
+
+    public function test_sem_tempo_para_renovar_o_token_nao_chama_o_refresh(): void
+    {
+        $this->connect();
+        Carbon::setTestNow(now());
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), ':createContact')) {
+                Carbon::setTestNow(now()->addSeconds(80));
+
+                return Http::response(['error' => ['code' => 401]], 401);
+            }
+
+            return Http::response([], 200);
+        });
+        $contact = $this->contact();
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $this->assertSame('unavailable', $contact->fresh()?->google_error);
+        $this->assertCount(0, $this->sent('oauth2.googleapis.com'), 'sobram 10 s e o refresh pode levar 15');
+        $this->assertCount(1, $this->sent(':createContact'));
+    }
+
+    public function test_a_espera_do_aquecimento_tambem_respeita_o_prazo(): void
+    {
+        $this->connect();
+        Carbon::setTestNow(now());
+        Http::fake(function (Request $request) {
+            Carbon::setTestNow(now()->addSeconds(88));
+
+            return Http::response([], 200);
+        });
+        $contact = $this->contact();
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $this->assertSame('unavailable', $contact->fresh()?->google_error);
+        $this->assertCount(1, $this->sent(':searchContacts'), 'só o aquecimento: a espera de 3 s não cabe');
+        Sleep::assertNeverSlept();
+    }
+
     public function test_401_renova_o_token_uma_vez_e_conclui_o_envio(): void
     {
         $this->connect();
