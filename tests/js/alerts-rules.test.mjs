@@ -128,14 +128,15 @@ test('com alerta crítico ativo e o áudio ainda bloqueado, a faixa volta mesmo 
     assert.equal(audioStripHidden({ sound: {} }, { state: 'suspended' }, true, true), true);
 });
 
-test('DISMISSALS: os tempos combinados (1, 2 e 3 min; som só até a próxima visita)', async () => {
+test('DISMISSALS: os tempos combinados (1, 2 e 3 min; aviso de volta 10 s; o som saiu da faixa)', async () => {
     const { DISMISSALS } = await import('../../resources/js/alerts-rules.js');
 
     assert.equal(DISMISSALS.offline.ms, 60000);
     assert.equal(DISMISSALS.whatsapp.ms, 120000);
     assert.equal(DISMISSALS.sla.ms, 180000);
-    assert.equal(DISMISSALS.audio.ms, null);
-    assert.equal(DISMISSALS.audio.store, 'session');
+    assert.equal(DISMISSALS.recovered.ms, 10000);
+    assert.equal(DISMISSALS.recovered.store, 'session');
+    assert.equal(DISMISSALS.audio, undefined);
     assert.equal(DISMISSALS.offline.store, 'local');
 });
 
@@ -165,12 +166,27 @@ test('isDismissed: SLA só volta quando o número aumenta (15 → 14 segue escon
     assert.equal(isDismissed(entry, NOW + 1000, '16', 'sla'), false);
 });
 
-test('isDismissed: o som dispensado não vence no mesmo acesso', async () => {
+test('isDismissed: o aviso de volta vale por 10 s com a mesma assinatura e não com outra', async () => {
     const { dismissEntry, isDismissed } = await import('../../resources/js/alerts-rules.js');
-    const entry = dismissEntry('audio', NOW, '');
+    const entry = dismissEntry('recovered', NOW, '1');
 
-    assert.equal(entry.until, null);
-    assert.equal(isDismissed(entry, NOW + 10 * 3600 * 1000, '', 'audio'), true);
+    assert.equal(entry.until, NOW + 10000);
+    assert.equal(isDismissed(entry, NOW + 9999, '1', 'recovered'), true);
+    assert.equal(isDismissed(entry, NOW + 10000, '1', 'recovered'), false);
+    assert.equal(isDismissed(entry, NOW + 1000, '2', 'recovered'), false);
+});
+
+test('connectionPhase: reconectando nos primeiros 30 s da queda e grave depois', async () => {
+    const { RECONNECT_GRACE_MS, connectionPhase } = await import('../../resources/js/alerts-rules.js');
+    const t = NOW;
+
+    assert.equal(RECONNECT_GRACE_MS, 30_000);
+    assert.equal(connectionPhase(false, 123, t), 'ok');
+    assert.equal(connectionPhase(true, t, t), 'reconnecting');
+    assert.equal(connectionPhase(true, t, t + 29_999), 'reconnecting');
+    assert.equal(connectionPhase(true, t, t + 30_000), 'down');
+    assert.equal(connectionPhase(true, null, t), 'down');
+    assert.equal(connectionPhase(true, t, t - 5_000), 'reconnecting');
 });
 
 test('isDismissed: entrada ausente, corrompida ou de tipo errado não esconde nada', async () => {

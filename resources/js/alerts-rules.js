@@ -91,8 +91,20 @@ export const DISMISSALS = {
     offline: { ms: 60000, store: 'local' },
     whatsapp: { ms: 120000, store: 'local', set: true },
     sla: { ms: 180000, store: 'local', grows: true },
-    audio: { ms: null, store: 'session' },
+    recovered: { ms: 10000, store: 'session' },
 };
+
+// A queda da conexão com o servidor é "reconectando" (âmbar) nos primeiros 30 s e grave (vermelha) depois.
+export const RECONNECT_GRACE_MS = 30_000;
+
+/** Fase da conexão: sem marca de queda trata como grave; relógio para trás conta como recém-caída. */
+export function connectionPhase(offline, droppedAt, now) {
+    if (!offline) {
+        return 'ok';
+    }
+
+    return droppedAt !== null && now - droppedAt < RECONNECT_GRACE_MS ? 'reconnecting' : 'down';
+}
 
 /** A entrada que o navegador guarda ao dispensar a faixa `kind`. */
 export function dismissEntry(kind, now, signature) {
