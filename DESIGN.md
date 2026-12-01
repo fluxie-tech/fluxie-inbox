@@ -200,6 +200,9 @@ contexto. O sistema é Flux 2 (versão grátis) sobre Tailwind 4; componente pr�
 e escuro, escolhidos pela pessoa (Claro, Escuro, Sistema); todo token tem par nos dois, e os pares de texto têm contraste medido
 em teste (`tests/Unit/ThemeTokensTest.php`). O movimento é curto e funcional: 200 ms com `cubic-bezier(0.22, 1, 0.36, 1)`, e
 com `prefers-reduced-motion: reduce` toda animação e transição cai para 0,01 ms.
+A fila e a conversa só se movem quando chega mensagem (View Transitions do Livewire; `skipTransition()` em toda outra requisição):
+o card que recebe mensagem desliza para o novo lugar e a bolha nova sobe 8 px com opacidade de 0 a 1, em 200 ms. Cada lista
+rolável é um grupo contido (`view-transition-group: contain`, `overflow: clip`), a raiz fica sem nome e sem clique.
 
 Anti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de
 terminal (monoespaçada como estilo, caixa-alta espalhada).

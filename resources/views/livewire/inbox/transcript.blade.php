@@ -6,6 +6,8 @@
 
 @php
     $tz = config('app.display_timezone');
+    // Só as 20 últimas bolhas levam nome de transição (cada nome é único na página e o morph custa por nome).
+    $recentIds = $messages->take(-20)->pluck('id');
 @endphp
 
 @php
@@ -85,7 +87,7 @@
         <p data-testid="author-line" class="flex px-1 text-xs text-ink-3 {{ $loop->first ? '' : 'mt-2' }} {{ $out ? 'justify-end' : 'justify-start' }}"><span class="font-semibold text-ink-2">{{ $row->author }}</span></p>
     @endif
 
-    <div wire:key="message-{{ $message->id }}" id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->author ? 'mt-1' : ($loop->first ? '' : ($row->continues ? 'mt-0.5' : 'mt-2')) }}">
+    <div wire:key="message-{{ $message->id }}" @if ($recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->author ? 'mt-1' : ($loop->first ? '' : ($row->continues ? 'mt-0.5' : 'mt-2')) }}">
         <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-xl px-3 py-2 {{ $row->continues ? ($out ? 'rounded-se-sm' : 'rounded-ss-sm') : '' }} text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
             // Cada tipo tem a sua cara: cliente (branca com borda), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
             // (tracejada). O âmbar fica só para nota interna e aviso.

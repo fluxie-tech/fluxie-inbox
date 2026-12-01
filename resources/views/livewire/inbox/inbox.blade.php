@@ -61,7 +61,7 @@
             @endif
         </header>
 
-        <div class="relative min-h-0 flex-1 overflow-y-auto">
+        <div class="vt-queue-list relative min-h-0 flex-1 overflow-y-auto">
             @php
                 $searching = trim($search) !== '';
             @endphp
@@ -110,6 +110,7 @@
                             type="button"
                             wire:click="select({{ $item->id }})"
                             wire:key="ticket-{{ $item->id }}"
+                            wire:transition="card-{{ $item->id }}"
                             class="flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
                         >
                             @php
@@ -368,7 +369,7 @@
                 <div class="border-b border-warn-line bg-warn-soft px-4 py-2 text-sm text-warn" role="alert">{{ $notice }}</div>
             @endif
 
-            <div class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-4">
+            <div class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-4">
                 {{-- Coluna de leitura: a rolagem fica na área toda, o conteúdo numa coluna de 860 px centralizada. --}}
                 <div data-testid="reading-column" class="flex flex-col-reverse mx-auto w-full max-w-[860px]">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}

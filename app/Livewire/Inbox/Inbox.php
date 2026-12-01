@@ -34,6 +34,9 @@ class Inbox extends Component
 
     public ?int $ticketId = null;
 
+    /** Vale só nesta requisição (propriedade privada não persiste): `messageArrived` a liga. */
+    private bool $animate = false;
+
     /** O ticket que estava aberto antes do atual, para o botão "Voltar". */
     public ?int $previousTicketId = null;
 
@@ -225,7 +228,6 @@ class Inbox extends Component
      * Qualquer evento do inbox só pede nova leitura do banco; o texto nunca viaja pelo websocket.
      */
     #[On('echo-private:inbox,.ticket.updated')]
-    #[On('echo-private:inbox,.message.created')]
     #[On('echo-private:inbox,.channel.status')]
     #[On('realtime-reconnected')]
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.
@@ -233,6 +235,13 @@ class Inbox extends Component
     // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
     #[On('queue-density-changed')]
     public function refresh(): void {}
+
+    /** Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`. */
+    #[On('echo-private:inbox,.message.created')]
+    public function messageArrived(): void
+    {
+        $this->animate = true;
+    }
 
     private function user(): User
     {
@@ -262,6 +271,10 @@ class Inbox extends Component
 
     public function render(): View
     {
+        if (! $this->animate) {
+            $this->skipTransition();
+        }
+
         $user = $this->user();
         $ticket = $this->lookup()->detailed($user, $this->ticketId);
         $panel = $this->ticketPanel();

@@ -1,0 +1,140 @@
+<?php
+
+namespace Tests\Feature\Livewire;
+
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Transcript;
+use App\Models\Channel;
+use App\Models\Contact;
+use App\Models\Message;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Movimento da fila e da bolha nova: anima só quando chegou mensagem (View Transitions do Livewire; o visual se confere no navegador). */
+class InboxMotionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $me;
+
+    private Ticket $ticket;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Queue::fake();
+
+        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->ticket = Ticket::factory()->create([
+            'channel_id' => Channel::factory()->connected()->create()->id,
+            'contact_id' => Contact::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $this->me->id,
+        ]);
+    }
+
+    private function inbox(): Testable
+    {
+        return Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
+    }
+
+    private function transcript(): Testable
+    {
+        return Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+    }
+
+    private function mensagens(int $quantas): void
+    {
+        Message::factory()->count($quantas)->for($this->ticket)->create();
+    }
+
+    private function pulou(Testable $t): bool
+    {
+        return ($t->effects['transition']['skip'] ?? false) === true;
+    }
+
+    public function test_a_mensagem_que_chega_anima_a_fila(): void
+    {
+        $t = $this->inbox()->dispatch('echo-private:inbox,.message.created');
+
+        $this->assertFalse($this->pulou($t));
+    }
+
+    public function test_abrir_ticket_trocar_aba_e_buscar_nao_animam(): void
+    {
+        $t = $this->inbox();
+        $this->assertTrue($this->pulou($t));
+
+        $this->assertTrue($this->pulou($t->call('select', $this->ticket->id)));
+        $this->assertTrue($this->pulou($t->set('tab', 'meus')));
+        $this->assertTrue($this->pulou($t->set('search', 'maria')));
+        $this->assertTrue($this->pulou($t->dispatch('echo-private:inbox,.ticket.updated')));
+    }
+
+    public function test_o_card_aberto_leva_o_nome_da_transicao(): void
+    {
+        $this->inbox()->assertSeeHtml('wire:transition="card-'.$this->ticket->id.'"');
+    }
+
+    public function test_so_as_vinte_ultimas_mensagens_levam_nome(): void
+    {
+        $this->mensagens(25);
+
+        preg_match_all('/wire:transition="message-(\d+)"/', $this->transcript()->html(), $achadas);
+        $ultimas = Message::query()->orderByDesc('id')->limit(20)->pluck('id')->map(fn ($id) => (string) $id)->all();
+
+        $this->assertEqualsCanonicalizing($ultimas, $achadas[1]);
+    }
+
+    public function test_a_conversa_sem_mensagem_nova_nao_anima_e_com_mensagem_nova_anima(): void
+    {
+        $this->mensagens(2);
+        $t = $this->transcript();
+
+        $this->assertTrue($this->pulou($t->call('refresh')));
+
+        $this->mensagens(1);
+
+        $this->assertFalse($this->pulou($t->call('refresh')));
+        $this->assertTrue($this->pulou($t->call('refresh')));
+    }
+
+    public function test_os_nomes_das_transicoes_sao_unicos_na_pagina(): void
+    {
+        $this->mensagens(5);
+
+        preg_match_all('/wire:transition="([^"]+)"/', $this->inbox()->html(), $nomes);
+
+        $this->assertNotEmpty($nomes[1]);
+        $this->assertSame($nomes[1], array_values(array_unique($nomes[1])));
+    }
+
+    public function test_os_conteineres_rolaveis_levam_a_classe_do_nome(): void
+    {
+        $html = $this->inbox()->html();
+
+        $this->assertMatchesRegularExpression('/class="[^"]*\bvt-queue-list\b[^"]*overflow-y-auto/', $html);
+        $this->assertMatchesRegularExpression('/class="[^"]*\bvt-talk-list\b[^"]*overflow-y-auto/', $html);
+    }
+
+    public function test_o_css_contem_o_grupo_contido_e_a_raiz_sem_nome(): void
+    {
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertStringContainsString('view-transition-group: contain', $css);
+        $this->assertStringContainsString('::view-transition-group-children(queue-list)', $css);
+        $this->assertStringContainsString('::view-transition-group-children(talk-list)', $css);
+        $this->assertStringContainsString('overflow: clip', $css);
+        $this->assertMatchesRegularExpression('/:root\s*\{\s*view-transition-name:\s*none/', $css);
+        $this->assertMatchesRegularExpression('/::view-transition\s*\{\s*pointer-events:\s*none/', $css);
+        $this->assertStringContainsString('@supports not (view-transition-group: contain)', $css);
+    }
+}

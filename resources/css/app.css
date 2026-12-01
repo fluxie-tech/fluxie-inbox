@@ -135,6 +135,25 @@ select:focus[data-flux-control] {
     }
 }
 
+/* Movimento da fila e da conversa (View Transitions do Livewire, só quando chega mensagem). A raiz não tem nome e o overlay não
+   pega clique; cada lista rolável é um grupo contido, cujos filhos (cards, bolhas) ficam cortados por ela. */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+.vt-queue-list { view-transition-name: queue-list; view-transition-group: contain; }
+.vt-talk-list { view-transition-name: talk-list; view-transition-group: contain; }
+::view-transition-group-children(queue-list),
+::view-transition-group-children(talk-list) { overflow: clip; }
+::view-transition-group(*) { animation-duration: 200ms; animation-timing-function: var(--ease-out); }
+/* Bolha nova: só tem o lado novo, sobe 8 px com opacidade de 0 a 1. */
+::view-transition-new(*):only-child { animation: vt-bolha-nova 200ms var(--ease-out) both; }
+@keyframes vt-bolha-nova { from { opacity: 0; transform: translateY(8px); } }
+/* Sem `view-transition-group` o contêiner não corta e o card vazaria por cima do cabeçalho: sem animação. */
+@supports not (view-transition-group: contain) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) { animation: none; }
+}
+
 /* Variantes da Inter: cv05 (l com rabo) e cv08 (I maiúsculo com serifa) separam l, I e 1 em nomes e protocolos. Na mono, cv05/cv08
    escolhem outros glifos: volta ao padrão. */
 @layer base {
