@@ -237,22 +237,21 @@ document.addEventListener('alpine:init', () => {
         },
 
         seekTo(fraction) {
+            if (this.duration > 0) {
+                this.$refs.audio.currentTime = Math.min(1, Math.max(0, fraction)) * this.duration;
+                this.afterSeek();
+            }
+        },
+
+        // Depois de um seek a posição pendente perde o sentido; pausado, a nova posição é a guardada (até 1 s apaga).
+        afterSeek() {
+            const audio = this.$refs.audio;
             this.pendingResume = false;
             this.resumeAt = 0;
 
-            if (this.duration > 0) {
-                this.$refs.audio.currentTime = Math.min(1, Math.max(0, fraction)) * this.duration;
-            }
-
-            this.forgetNearStart();
-        },
-
-        // Seek para o início (até 1 s) com o áudio pausado apaga a posição guardada.
-        forgetNearStart() {
-            const audio = this.$refs.audio;
-
-            if (this.inbound && audio.paused && audio.currentTime <= 1) {
+            if (this.inbound && audio.paused) {
                 remember(storage(), this.id, audio.currentTime);
+                this.resumeAt = audio.currentTime > 1 ? audio.currentTime : 0;
             }
         },
 
@@ -277,10 +276,8 @@ document.addEventListener('alpine:init', () => {
 
             if (step !== undefined) {
                 event.preventDefault();
-                this.pendingResume = false;
-                this.resumeAt = 0;
                 this.$refs.audio.currentTime = Math.max(0, this.$refs.audio.currentTime + step);
-                this.forgetNearStart();
+                this.afterSeek();
             }
         },
     }));

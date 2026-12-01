@@ -37,12 +37,24 @@ function save(storage, id, value) {
     }
 }
 
+function stored(storage, id) {
+    try {
+        return storage.getItem(KEY_PREFIX + id) !== null;
+    } catch {
+        return false;
+    }
+}
+
 export function remember(storage, id, at) {
     if (!Number.isFinite(at)) {
         return;
     }
 
-    // Até 1 s não é "parou no meio": apaga a posição guardada (mantém `heard`).
+    // Até 1 s não é "parou no meio": apaga a posição guardada (mantém `heard`), sem escrever se não há nada guardado.
+    if (at <= 1 && !stored(storage, id)) {
+        return;
+    }
+
     save(storage, id, { heard: recall(storage, id).heard, at: at <= 1 ? 0 : at });
 }
 

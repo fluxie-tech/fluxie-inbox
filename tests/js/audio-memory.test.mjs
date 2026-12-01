@@ -92,6 +92,13 @@ test('remember com até 1 s apaga a posição guardada', () => {
     assert.equal(recall(s, 7).at, 0);
 });
 
+test('remember até 1 s com storage vazio não cria a chave', () => {
+    const s = fakeStorage();
+    remember(s, 9, 0.5);
+
+    assert.equal(s.map.size, 0);
+});
+
 test('heard marca ouvido e zera a posição; remember depois mantém heard', () => {
     const s = fakeStorage();
     remember(s, 7, 30);
