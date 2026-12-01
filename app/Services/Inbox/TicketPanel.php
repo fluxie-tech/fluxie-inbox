@@ -47,7 +47,7 @@ final class TicketPanel
      *
      * @return array<string, list<mixed>>
      */
-    public function transferRules(Ticket $ticket, ?int $sectorId, ?int $userId): array
+    public function transferRules(Ticket $ticket, User $by, ?int $sectorId, ?int $userId): array
     {
         $keepsSector = $userId !== null && $sectorId === $ticket->sector_id;
 
@@ -57,7 +57,7 @@ final class TicketPanel
                 : ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', self::receivingStatuses())],
             'transferUserId' => $userId === null
                 ? ['nullable', 'integer']
-                : ['integer', Rule::in(collect($this->people($ticket, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
+                : ['integer', Rule::in(collect($this->people($ticket, $by, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
             'transferNote' => ['nullable', 'string', 'max:500'],
         ];
     }
@@ -143,11 +143,12 @@ final class TicketPanel
     /**
      * Quem pode receber o ticket ao transferir para o setor `$sectorId` (nulo: todos os atendentes): os atendentes ativos do setor e,
      * à parte, supervisores e admins ativos, com a carga (tickets em atendimento). O responsável atual só sai da lista no próprio setor;
-     * `$keepOwner` (validação) o mantém, para que escolhê-lo depois de outra pessoa o ter tomado vire aviso, não erro de campo.
+     * `$keepOwner` (validação) o mantém, para que escolhê-lo depois de outra pessoa o ter tomado vire aviso, não erro de campo. Quem transfere,
+     * sendo atendente, nunca aparece como destino de si mesmo (supervisor e admin podem se escolher).
      *
      * @return array{members: Collection<int, User>, supervision: Collection<int, User>}
      */
-    public function people(Ticket $ticket, ?int $sectorId, bool $keepOwner = false): array
+    public function people(Ticket $ticket, User $by, ?int $sectorId, bool $keepOwner = false): array
     {
         $people = fn (): Builder => User::query()
             ->where('active', true)
@@ -157,6 +158,7 @@ final class TicketPanel
 
         return [
             'members' => $people()->where('role', UserRole::ATENDENTE->value)
+                ->when($by->role === UserRole::ATENDENTE, fn (Builder $q) => $q->whereKeyNot($by->id))
                 ->when($sectorId !== null, fn (Builder $q) => $q->whereHas('sectors', fn (Builder $s) => $s->whereKey($sectorId)))
                 ->get(),
             'supervision' => $people()->whereIn('role', [UserRole::SUPERVISOR->value, UserRole::ADMIN->value])->get(),

@@ -209,6 +209,46 @@ class InboxRoutingTest extends TestCase
         $this->assertNull($ticket->fresh()?->assigned_user_id);
     }
 
+    public function test_atendente_com_a_chave_num_ticket_pendente_nao_se_ve_na_lista(): void
+    {
+        $me = $this->attendant($this->vendas, name: 'Eu Mesmo');
+        $this->attendant($this->vendas, name: 'Colega');
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+
+        Livewire::actingAs($me)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->assertSee('Colega')
+            ->assertDontSee('Eu Mesmo');
+    }
+
+    public function test_atendente_forjando_o_proprio_id_da_erro_no_campo_e_o_ticket_fica_intacto(): void
+    {
+        $me = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+
+        Livewire::actingAs($me)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferUserId', $me->id)
+            ->call('transfer')
+            ->assertHasErrors(['transferUserId' => 'in']);
+
+        $this->assertNull($ticket->fresh()?->assigned_user_id);
+        $this->assertSame(TicketStatus::PENDENTE, $ticket->fresh()?->status);
+    }
+
+    public function test_supervisor_ainda_se_ve_na_lista(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Super Visor']);
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->assertSee('Super Visor');
+    }
+
     public function test_pessoa_de_fora_da_lista_da_erro_no_campo_e_nada_muda(): void
     {
         $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);

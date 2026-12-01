@@ -203,7 +203,7 @@ class Inbox extends Component
             $this->authorize('transferToPerson', $ticket);
         }
 
-        $this->validate($this->ticketPanel()->transferRules($ticket, $this->transferSectorId, $this->transferUserId), TicketPanel::transferMessages($ticket, $this->transferSectorId));
+        $this->validate($this->ticketPanel()->transferRules($ticket, $this->user(), $this->transferSectorId, $this->transferUserId), TicketPanel::transferMessages($ticket, $this->transferSectorId));
 
         $moved = $this->ticketPanel()->transfer($ticket, $this->user(), $this->transferSectorId, $this->transferUserId, $this->transferNote);
 
@@ -344,7 +344,7 @@ class Inbox extends Component
             'canTakeover' => $ticket !== null && $user->can('takeover', $ticket),
             'sectors' => $this->panel === 'transfer' ? $panel->sectors() : collect(),
             'people' => $ticket !== null && $this->panel === 'transfer' && $user->can('transferToPerson', $ticket)
-                ? $panel->people($ticket, $this->transferSectorId)
+                ? $panel->people($ticket, $user, $this->transferSectorId)
                 : ['members' => collect(), 'supervision' => collect()],
             ...$panel->closeForm($this->panel, (int) $this->closeReasonId),
         ]);
