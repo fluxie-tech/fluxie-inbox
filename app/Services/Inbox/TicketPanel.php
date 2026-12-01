@@ -3,8 +3,8 @@
 namespace App\Services\Inbox;
 
 use App\Actions\Inbox\CloseTicket;
+use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\PauseAutoClose;
-use App\Actions\Inbox\ReassignTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\ClosedReason;
 use App\Enums\SectorStatus;
@@ -81,7 +81,7 @@ final class TicketPanel
 
     public function reassign(Ticket $ticket, User $by, int $userId): bool
     {
-        return (new ReassignTicket)($ticket, $by, User::findOrFail($userId));
+        return (new HandOverTicket)($ticket, $by, null, User::findOrFail($userId));
     }
 
     public function close(Ticket $ticket, User $by, int $closeReasonId, string $summary): bool

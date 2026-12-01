@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Actions\Inbox;
+
+use App\Enums\TicketStatus;
+use App\Events\TicketUpdated;
+use App\Models\BotSession;
+use App\Models\Sector;
+use App\Models\Ticket;
+use App\Models\TicketEvent;
+use App\Models\User;
+use App\Services\Alerts\TicketAlerts;
+use Illuminate\Support\Facades\DB;
+
+class HandOverTicket
+{
+    /**
+     * Entrega o ticket a uma pessoa, opcionalmente em outro setor, numa transação só. `$to` nulo ou igual ao setor atual mantém o
+     * setor (evento `reassigned`); outro setor grava um `transferred`. Falso quando a pessoa não pode atender o setor final
+     * (inativa ou de fora), o setor não recebe tickets, o ticket está encerrado ou nada mudaria.
+     */
+    public function __invoke(Ticket $ticket, User $actor, ?Sector $to, User $person, ?string $note = null): bool
+    {
+        $newSectorId = $to !== null && $to->id !== $ticket->sector_id ? $to->id : null;
+
+        if (! $person->active || ! $person->canHandleSector($newSectorId ?? $ticket->sector_id)) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($ticket, $actor, $newSectorId, $person, $note): bool {
+            // O setor é relido com trava antes do ticket (mesma ordem do DeleteSector): o modelo recebido pode estar velho.
+            if ($newSectorId !== null && Sector::lockForReceiving($newSectorId) === null) {
+                return false;
+            }
+
+            $wasPending = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'status'])?->status === TicketStatus::PENDENTE;
+
+            $changed = Ticket::query()
+                ->whereKey($ticket->id)
+                ->where('status', '<>', TicketStatus::ENCERRADO->value)
+                ->where(fn ($q) => $q
+                    ->whereNull('assigned_user_id')
+                    ->orWhere('assigned_user_id', '<>', $person->id)
+                    ->when($newSectorId !== null, fn ($q) => $q->orWhereNull('sector_id')->orWhere('sector_id', '<>', $newSectorId)))
+                ->update([
+                    ...($newSectorId !== null ? ['sector_id' => $newSectorId] : []),
+                    'assigned_user_id' => $person->id,
+                    'status' => TicketStatus::EM_ATENDIMENTO->value,
+                    'updated_at' => now(),
+                    // Saindo da triagem automática o cliente passa a esperar um humano: o relógio de SLA começa agora.
+                    ...($wasPending ? ['waiting_since' => now(), 'sla_warn_at' => null, 'sla_due_at' => null, 'sla_warned_at' => null, 'sla_breached_at' => null] : []),
+                ]) === 1;
+
+            if ($changed) {
+                $this->record($ticket, $actor, $newSectorId, $person, $note);
+
+                if ($wasPending) {
+                    BotSession::query()->where('ticket_id', $ticket->id)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
+                    TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_abandoned']);
+                }
+            }
+
+            $previousOwner = $ticket->assigned_user_id;
+            $ticket->refresh();
+
+            if ($changed) {
+                TicketUpdated::dispatch($ticket);
+
+                if ($previousOwner !== $person->id) {
+                    app(TicketAlerts::class)->assigned($ticket, $person, $actor);
+                }
+            }
+
+            return $changed;
+        });
+    }
+
+    private function record(Ticket $ticket, User $actor, ?int $newSectorId, User $person, ?string $note): void
+    {
+        $payload = $newSectorId !== null
+            ? ['from_sector' => $ticket->sector_id, 'to_sector' => $newSectorId, 'from_user' => $ticket->assigned_user_id, 'to_user' => $person->id]
+            : ['from_user' => $ticket->assigned_user_id, 'to_user' => $person->id];
+
+        TicketEvent::create([
+            'ticket_id' => $ticket->id,
+            'type' => $newSectorId !== null ? 'transferred' : 'reassigned',
+            'actor_user_id' => $actor->id,
+            'payload' => array_filter([...$payload, 'note' => $note !== null && trim($note) !== '' ? trim($note) : null], fn ($value) => $value !== null),
+        ]);
+    }
+}

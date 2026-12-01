@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Actions\Inbox\CloseTicket;
-use App\Actions\Inbox\ReassignTicket;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\ClosedReason;
@@ -155,35 +154,6 @@ class RoutingActionsTest extends TestCase
         $this->assertTrue((new TransferTicket)($ticket, User::factory()->create(), $this->vendas));
 
         $this->assertSame(['to_sector' => $this->vendas->id], $ticket->events()->where('type', 'transferred')->sole()->payload);
-    }
-
-    public function test_reatribuir_escolhe_o_responsavel_e_registra_de_quem_para_quem(): void
-    {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $before = $this->attendant($this->vendas);
-        $after = $this->attendant($this->vendas);
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $before);
-
-        $this->assertTrue((new ReassignTicket)($ticket, $supervisor, $after));
-
-        $this->assertSame($after->id, $ticket->assigned_user_id);
-        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
-        $this->assertSame(['from_user' => $before->id, 'to_user' => $after->id], $ticket->events()->where('type', 'reassigned')->sole()->payload);
-    }
-
-    public function test_reatribuir_recusa_inativo_outro_setor_e_o_mesmo_responsavel(): void
-    {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $owner = $this->attendant($this->vendas);
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
-
-        $inactive = $this->attendant($this->vendas);
-        $inactive->forceFill(['active' => false])->save();
-
-        $this->assertFalse((new ReassignTicket)($ticket, $supervisor, $inactive));
-        $this->assertFalse((new ReassignTicket)($ticket, $supervisor, $this->attendant($this->financeiro)));
-        $this->assertFalse((new ReassignTicket)($ticket, $supervisor, $owner));
-        $this->assertSame($owner->id, $ticket->fresh()?->assigned_user_id);
     }
 
     public function test_tomar_passa_o_ticket_para_quem_tomou(): void

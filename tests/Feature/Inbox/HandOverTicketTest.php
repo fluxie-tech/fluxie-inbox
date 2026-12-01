@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests\Feature\Inbox;
+
+use App\Actions\Inbox\HandOverTicket;
+use App\Enums\SectorStatus;
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Events\TicketQueued;
+use App\Events\TicketUpdated;
+use App\Models\BotSession;
+use App\Models\Channel;
+use App\Models\Sector;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Notifications\TicketAssigned;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class HandOverTicketTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Channel $channel;
+
+    private Sector $vendas;
+
+    private Sector $financeiro;
+
+    private User $supervisor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->channel = Channel::factory()->create();
+        $this->vendas = Sector::factory()->create(['name' => 'Vendas']);
+        $this->financeiro = Sector::factory()->create(['name' => 'Financeiro']);
+        $this->supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+    }
+
+    private function attendant(Sector ...$sectors): User
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user->sectors()->attach(array_map(fn (Sector $s): int => $s->id, $sectors));
+
+        return $user;
+    }
+
+    private function ticket(TicketStatus $status, ?Sector $sector, ?User $owner = null): Ticket
+    {
+        return Ticket::factory()->create([
+            'channel_id' => $this->channel->id,
+            'status' => $status,
+            'sector_id' => $sector?->id,
+            'assigned_user_id' => $owner?->id,
+        ]);
+    }
+
+    public function test_mesmo_setor_troca_o_responsavel_e_grava_reassigned_com_nota(): void
+    {
+        $before = $this->attendant($this->vendas);
+        $after = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $before);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $after, 'cliente VIP'));
+
+        $this->assertSame($after->id, $ticket->assigned_user_id);
+        $this->assertSame($this->vendas->id, $ticket->sector_id);
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
+        $this->assertSame(['from_user' => $before->id, 'to_user' => $after->id, 'note' => 'cliente VIP'], $ticket->events()->where('type', 'reassigned')->sole()->payload);
+        $this->assertSame(0, $ticket->events()->where('type', 'transferred')->count());
+    }
+
+    public function test_outro_setor_com_pessoa_muda_setor_e_dono_numa_acao_e_grava_um_transferred(): void
+    {
+        Notification::fake();
+        Event::fake([TicketUpdated::class, TicketQueued::class]);
+        $before = $this->attendant($this->vendas);
+        $person = $this->attendant($this->financeiro);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $before);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, $this->financeiro, $person, '  boleto  '));
+
+        $this->assertSame($this->financeiro->id, $ticket->sector_id);
+        $this->assertSame($person->id, $ticket->assigned_user_id);
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
+        $this->assertSame(1, $ticket->events()->count());
+        $this->assertSame([
+            'from_sector' => $this->vendas->id,
+            'to_sector' => $this->financeiro->id,
+            'from_user' => $before->id,
+            'to_user' => $person->id,
+            'note' => 'boleto',
+        ], $ticket->events()->where('type', 'transferred')->sole()->payload);
+        Notification::assertSentTo($person, TicketAssigned::class);
+        Event::assertDispatchedTimes(TicketQueued::class, 0);
+        Event::assertDispatchedTimes(TicketUpdated::class, 1);
+    }
+
+    public function test_outro_setor_mantendo_o_mesmo_responsavel_nao_avisa_ninguem(): void
+    {
+        Notification::fake();
+        $owner = $this->attendant($this->vendas, $this->financeiro);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, $this->financeiro, $owner));
+
+        $this->assertSame($this->financeiro->id, $ticket->sector_id);
+        $this->assertSame($owner->id, $ticket->assigned_user_id);
+        Notification::assertNothingSent();
+    }
+
+    public function test_triagem_para_pessoa_comeca_o_relogio_e_abandona_a_sessao_do_bot(): void
+    {
+        $person = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        $ticket->forceFill(['waiting_since' => null, 'sla_due_at' => now()->addHour()])->save();
+        $session = BotSession::factory()->create(['ticket_id' => $ticket->id, 'state' => BotSession::ACTIVE, 'waiting' => 'menu', 'expires_at' => now()->addHour()]);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $person));
+
+        $this->assertNotNull($ticket->waiting_since);
+        $this->assertNull($ticket->sla_due_at);
+        $this->assertSame(BotSession::ABANDONED, $session->fresh()?->state);
+        $this->assertNull($session->fresh()?->waiting);
+        $this->assertNull($session->fresh()?->expires_at);
+        $this->assertSame(1, $ticket->events()->where('type', 'bot_abandoned')->count());
+        $this->assertFalse(BotSession::query()->active()->where('ticket_id', $ticket->id)->exists());
+    }
+
+    public function test_recusa_pessoa_inativa_de_outro_setor_e_o_mesmo_responsavel_no_mesmo_setor(): void
+    {
+        $owner = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+        $inactive = $this->attendant($this->vendas);
+        $inactive->forceFill(['active' => false])->save();
+
+        $this->assertFalse((new HandOverTicket)($ticket, $this->supervisor, null, $inactive));
+        $this->assertFalse((new HandOverTicket)($ticket, $this->supervisor, null, $this->attendant($this->financeiro)));
+        $this->assertFalse((new HandOverTicket)($ticket, $this->supervisor, null, $owner));
+        $this->assertSame($owner->id, $ticket->fresh()?->assigned_user_id);
+        $this->assertSame(0, $ticket->events()->count());
+    }
+
+    public function test_setor_desativado_depois_de_carregado_e_recusado(): void
+    {
+        $stale = Sector::factory()->create(['name' => 'Antigo']);
+        $person = $this->attendant($stale);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
+        Sector::query()->whereKey($stale->id)->update(['status' => SectorStatus::DESATIVADO]);
+
+        $this->assertFalse((new HandOverTicket)($ticket, $this->supervisor, $stale, $person));
+
+        $fresh = $ticket->fresh();
+        $this->assertSame($this->vendas->id, $fresh?->sector_id);
+        $this->assertNotSame($person->id, $fresh->assigned_user_id);
+        $this->assertSame(0, $ticket->events()->count());
+    }
+
+    public function test_supervisor_de_fora_do_setor_pode_receber(): void
+    {
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->attendant($this->vendas), $this->financeiro, $this->supervisor));
+
+        $this->assertSame($this->supervisor->id, $ticket->assigned_user_id);
+        $this->assertSame($this->financeiro->id, $ticket->sector_id);
+    }
+}
