@@ -21,11 +21,12 @@ export function envelope(samples, points = ENVELOPE_POINTS) {
 }
 
 export function barCount(width) {
-    if (!(width > 0)) return 1;
+    if (!(width > 0) || !Number.isFinite(width)) return 1;
     return Math.max(1, Math.floor((width + BAR_GAP) / (BAR_WIDTH + BAR_GAP)));
 }
 
-// Reagrupa o envelope em `count` barras, normaliza pelo maior e aplica o mínimo.
+// Reagrupa o envelope em `count` barras (count >= 1, garantido por barCount), normaliza pelo maior e aplica o mínimo.
+// O grupo é a RMS dos valores do envelope (RMS de RMS), de propósito.
 export function bars(env, count) {
     const groups = [];
     for (let i = 0; i < count && env.length > 0; i++) {
@@ -44,6 +45,6 @@ export function fallbackBars(count) {
 
 // Quanto da barra `index` já foi tocado, de 0 a 1.
 export function fill(index, count, progress) {
-    const p = Math.min(1, Math.max(0, progress));
+    const p = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
     return Math.min(1, Math.max(0, p * count - index));
 }

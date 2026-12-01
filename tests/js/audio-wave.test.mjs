@@ -41,3 +41,21 @@ test('fill dá a fração tocada da barra', () => {
     assert.equal(fill(0, 4, -1), 0);
     assert.equal(fill(3, 4, 2), 1);
 });
+
+test('fill e barCount tratam valor não finito', () => {
+    assert.equal(fill(0, 4, NaN), 0);
+    assert.equal(barCount(Infinity), 1);
+});
+
+test('envelope com poucas amostras', () => {
+    assert.deepEqual(envelope([], 4), []);
+    assert.equal(envelope([0.1, 0.2, 0.3], 512).length, 3);
+});
+
+test('bars com menos envelope que barras repete o vizinho', () => {
+    assert.deepEqual(bars([0.2, 0.4], 4), [0.5, 0.5, 1, 1]);
+});
+
+test('fallbackBars fica entre 0.3 e 0.5', () => {
+    fallbackBars(40).forEach((v) => assert.ok(v >= 0.3 && v <= 0.5));
+});
