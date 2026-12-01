@@ -150,14 +150,47 @@ class AttendanceReportTest extends TestCase
     {
         $this->weekdayWindows();
         $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
-        $this->waited('2026-10-30 10:00', '2026-10-30 10:50', $this->ana);
+        $this->waited('2026-10-30 17:30', '2026-11-02 08:20', $this->ana);
         $this->waited('2026-10-30 11:00', '2026-10-30 11:20', $this->bia);
 
-        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00', 15);
+        $report = $this->reportFor('2026-10-30 00:00', '2026-11-02 23:00', 15);
 
         $this->assertSame(1200, $report['median_seconds']);
         $this->assertSame(33.3, $report['sla_percent'], 'só a de 10 min cumpre o SLA de 15');
         $this->assertSame([1800, 1200], array_column($report['by_agent'], 'median_seconds'));
+    }
+
+    public function test_mediana_com_numero_par_e_a_media_dos_dois_do_meio_arredondada(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->waited('2026-10-30 10:00', '2026-10-30 10:10:01', $this->ana);
+
+        $report = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00');
+
+        $this->assertSame(601, $report['median_seconds'], '(600 + 601) / 2 = 600,5 arredonda para 601');
+        $this->assertSame(601, $report['by_agent'][0]['median_seconds']);
+    }
+
+    public function test_importado_fica_fora_do_desempenho_por_atendente(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->bia, ['closed_reason' => ClosedReason::IMPORTADO]);
+
+        $this->assertSame(['Ana'], array_column($this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['by_agent'], 'name'));
+    }
+
+    public function test_atendente_sem_resposta_medida_fica_com_mediana_nula(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->ticket($this->a, '10:00', null, TicketStatus::EM_ATENDIMENTO, $this->bia);
+
+        $byAgent = $this->reportFor('2026-10-30 00:00', '2026-10-30 23:00')['by_agent'];
+
+        $this->assertSame([600, null], array_column($byAgent, 'median_seconds'));
+        $this->assertSame(['Ana', 'Bia'], array_column($byAgent, 'name'));
     }
 
     public function test_importado_fica_fora_das_respostas(): void

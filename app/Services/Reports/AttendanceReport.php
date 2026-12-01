@@ -41,7 +41,7 @@ class AttendanceReport
         return [
             'opened' => $this->period($from, $to)->count(),
             'median_seconds' => $this->median($seconds),
-            'sla_percent' => $seconds === [] ? null : round(count(array_filter($seconds, fn (int $s): bool => $s <= $slaMinutes * 60)) / count($seconds) * 100, 1),
+            'sla_percent' => $this->slaPercent($seconds, $slaMinutes),
             'responses' => $responses,
             'overdue' => $overdue,
             ...$this->waiting($now, $overdue),
@@ -76,6 +76,12 @@ class AttendanceReport
     {
         return DB::table('tickets')->whereBetween('tickets.opened_at', [$from, $to])
             ->where(fn (Builder $q) => $q->whereNull('tickets.closed_reason')->orWhere('tickets.closed_reason', '<>', ClosedReason::IMPORTADO->value));
+    }
+
+    /** @param  list<int>  $seconds */
+    private function slaPercent(array $seconds, int $slaMinutes): ?float
+    {
+        return $seconds === [] ? null : round(count(array_filter($seconds, fn (int $s): bool => $s <= $slaMinutes * 60)) / count($seconds) * 100, 1);
     }
 
     /**
@@ -151,6 +157,12 @@ class AttendanceReport
      */
     private function byAgent(Builder $period, array $responses): array
     {
+        $secondsByAgent = [];
+
+        foreach ($responses as $response) {
+            $secondsByAgent[$response['agent_id']][] = $response['seconds'];
+        }
+
         return array_values($period->join('users', 'users.id', '=', 'tickets.assigned_user_id')
             ->groupBy('users.id', 'users.name')
             ->selectRaw("users.id as id, users.name as name, count(*) as assigned, count(*) filter (where tickets.status = 'encerrado') as closed")
@@ -160,7 +172,7 @@ class AttendanceReport
                 'name' => $this->text($row->name),
                 'assigned' => $this->int($row->assigned),
                 'closed' => $this->int($row->closed),
-                'median_seconds' => $this->median(array_column(array_filter($responses, fn (array $r): bool => $r['agent_id'] === $this->int($row->id)), 'seconds')),
+                'median_seconds' => $this->median($secondsByAgent[$this->int($row->id)] ?? []),
             ])
             ->all());
     }

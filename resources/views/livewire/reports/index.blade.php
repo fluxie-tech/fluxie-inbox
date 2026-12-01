@@ -85,7 +85,7 @@
         <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
             <div class="border-b border-line px-4 py-3.5">
                 <h2 class="text-base font-semibold text-ink">Desempenho por atendente</h2>
-                <p class="text-xs text-ink-3">Assumidos, primeira resposta e encerrados no período.</p>
+                <p class="text-xs text-ink-3">Assumidos, primeira resposta e encerrados no período. Tempos em horário de expediente.</p>
             </div>
             <div class="overflow-x-auto">
                 <flux:table class="w-full min-w-[40rem]">
@@ -93,7 +93,7 @@
                     <flux:table.columns class="bg-canvas">
                         <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Atendente</span></flux:table.column>
                         <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Assumidos</span></flux:table.column>
-                        <flux:table.column align="end" class="w-44 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">1ª resposta mediana (horário de expediente)</span></flux:table.column>
+                        <flux:table.column align="end" class="w-44 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">1ª resposta mediana</span></flux:table.column>
                         <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrados</span></flux:table.column>
                     </flux:table.columns>
                     <flux:table.rows>
