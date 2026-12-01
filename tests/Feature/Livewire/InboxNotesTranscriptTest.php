@@ -36,6 +36,20 @@ class InboxNotesTranscriptTest extends TestCase
             ->assertSee('Nenhuma mensagem neste atendimento ainda.');
     }
 
+    public function test_estado_vazio_some_quando_chega_a_primeira_mensagem(): void
+    {
+        [$me, $ticket] = $this->mine();
+
+        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
+            ->assertSee('Nenhuma mensagem neste atendimento ainda.');
+
+        Message::factory()->for($ticket)->create(['body' => 'chegou']);
+
+        $component->call('$refresh')
+            ->assertSee('chegou')
+            ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
+    }
+
     public function test_conversa_com_so_uma_nota_ou_com_mensagem_nao_mostra_o_estado_vazio(): void
     {
         [$me, $ticket] = $this->mine();

@@ -46,6 +46,16 @@ class TranscriptTest extends TestCase
         $this->assertStringNotContainsString('Reenviar', $readonly);
     }
 
+    public function test_modo_leitura_sem_mensagem_mostra_o_estado_vazio(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $ticket = Ticket::factory()->create();
+
+        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+
+        $this->assertStringContainsString('Nenhuma mensagem neste atendimento ainda.', $html);
+    }
+
     public function test_modo_normal_continua_oferecendo_o_reenviar(): void
     {
         $this->assertStringContainsString('Reenviar', $this->render(false));
