@@ -5,6 +5,7 @@
 // O "digitando…" ao cliente só vale no modo Responder (ver o `x-on:input` do campo e o evento `composer-mode`).
 
 import { insertAt } from './composer-insert.js';
+import { consumeEscape } from './escape-consumer.js';
 import { draftTicketId, draftTicketIds, parseDraft, staleDraftKeys } from './draft-store.js';
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -134,8 +135,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         // Esc fecha a lista de respostas rápidas e devolve o foco ao campo.
-        closeQuickReplies() {
-            if ($wire.showQuickReplies) {
+        closeQuickReplies(event) {
+            if (consumeEscape($wire.showQuickReplies === true, event)) {
                 $wire.set('showQuickReplies', false);
                 this.$dispatch('composer-focus');
             }

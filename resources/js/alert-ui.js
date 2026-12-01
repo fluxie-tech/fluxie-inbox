@@ -2,6 +2,7 @@
 // porque o build CSP do Alpine (livewire.csp.js) não avalia strings: ver tests/Unit/AlpineCspSubsetTest.php.
 
 import { bellNewWhileOpen, bellOpenChanged } from './bell-seen';
+import { consumeEscape } from './escape-consumer.js';
 
 const BELL_GAP = 8;
 const RECOVERED_MS = 10000;
@@ -29,6 +30,13 @@ document.addEventListener('alpine:init', () => {
 
         get menuStyle() {
             return `left: ${this.x}px; top: ${this.y}px`;
+        },
+
+        // Esc na captura da janela: fecha o sino só se estava aberto (o painel da conversa não fecha junto).
+        escape(event) {
+            if (consumeEscape(this.open, event)) {
+                this.open = false;
+            }
         },
 
         toggle(event) {

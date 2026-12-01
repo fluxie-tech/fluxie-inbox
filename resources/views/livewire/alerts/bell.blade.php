@@ -2,7 +2,7 @@
     $tones = ['danger' => 'bg-danger/10 text-danger', 'warn' => 'bg-warn-soft text-warn', 'accent' => 'bg-accent/10 text-accent-content'];
 @endphp
 
-<div class="relative" x-data="alertBell" @keydown.escape.window="open = false" @click.outside="open = false">
+<div class="relative" x-data="alertBell" @keydown.escape.window.capture="escape" @click.outside="open = false">
     {{-- O menu lateral rola (overflow) e cortaria o painel: ele é `fixed`, posicionado pelo botão. --}}
     <button type="button" @click="toggle($event)" :aria-expanded="open" aria-haspopup="true" aria-describedby="alerts-audio-status" aria-label="Alertas{{ $unread > 0 ? ', '.$unread.' não lidos' : '' }}"
         class="relative flex size-10 items-center justify-center rounded-lg text-ink-2 hover:bg-muted hover:text-ink">

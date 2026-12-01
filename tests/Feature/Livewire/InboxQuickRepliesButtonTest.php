@@ -106,7 +106,7 @@ class InboxQuickRepliesButtonTest extends TestCase
 
         // O rodapé escuta `composer-focus` e foca o campo; ao fechar com Esc a lista dispara esse evento (resources/js/composer-mode.js).
         $this->assertStringContainsString('x-on:composer-focus="focusField()"', $html);
-        $this->assertStringContainsString('x-on:keydown.escape.window="closeQuickReplies()"', $html);
+        $this->assertStringContainsString('x-on:keydown.escape.window.capture="closeQuickReplies($event)"', $html);
         $this->assertStringNotContainsString('emoji-closed', $html);
     }
 

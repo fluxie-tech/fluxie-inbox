@@ -1,5 +1,7 @@
 // Lupa da Fila (resources/views/livewire/inbox/inbox.blade.php): abre o campo de busca por nome, telefone ou protocolo; fechar limpa a busca.
 // Fica aqui, e não num `x-data` inline, porque o build CSP do Alpine não aceita método dentro do atributo.
+import { consumeEscape } from './escape-consumer.js';
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('queueSearch', () => ({
         open: false,
@@ -33,8 +35,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         /** Esc fecha só com o campo aberto: fora dele a tecla segue para o resto da tela. */
-        escape() {
-            if (this.open) {
+        escape(event) {
+            if (consumeEscape(this.open, event)) {
                 this.close();
             }
         },
