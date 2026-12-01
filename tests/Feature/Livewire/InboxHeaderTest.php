@@ -276,6 +276,7 @@ class InboxHeaderTest extends TestCase
         $xpath = $this->domOf($component->html());
         $this->assertSame(1, $xpath->query('//header//*[@data-testid="header-title"]/*[@data-testid="keep-open-lock"]')->length, 'cadeado no cabeçalho, ao lado do selo');
         $this->assertSame(1, $xpath->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"]')->length, 'cadeado no card, antes da hora');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"][contains(@class,"self-center")]')->length, 'o cadeado do card se centraliza na linha em vez de ficar na linha de base (4 px acima da hora)');
         $this->assertSame(0, $xpath->query('//*[@data-testid="keep-open-lock"]/text()[normalize-space()]')->length, 'sem texto visível');
 
         $component->call('toggleAutoClosePause', false);
