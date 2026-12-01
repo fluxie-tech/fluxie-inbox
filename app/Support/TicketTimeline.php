@@ -98,9 +98,14 @@ final class TicketTimeline
         return match ($event->type) {
             'transferred' => implode(' · ', array_filter([
                 'de '.$this->sector($payload['from_sector'] ?? null).' para '.$this->sector($payload['to_sector'] ?? null),
+                isset($payload['to_user']) ? 'para '.$this->user($payload['to_user']) : null,
                 is_string($payload['note'] ?? null) ? $payload['note'] : null,
             ])),
-            'reassigned', 'taken_over' => 'para '.$this->user($payload['to_user'] ?? null),
+            'reassigned' => implode(' · ', array_filter([
+                'para '.$this->user($payload['to_user'] ?? null),
+                is_string($payload['note'] ?? null) ? $payload['note'] : null,
+            ])),
+            'taken_over' => 'para '.$this->user($payload['to_user'] ?? null),
             'merged' => 'em outro ticket do mesmo cliente',
             'closed' => $this->closedDetail($payload),
             'sla_breached' => TicketEventText::detail($event),
