@@ -90,7 +90,10 @@ final class TicketTimeline
         return $events->reject(fn (TicketEvent $event): bool => in_array($event->type, self::CONVERSATION, true) || ! array_key_exists($event->type, TicketEventText::TYPES))->values();
     }
 
-    /** O que aconteceu, sem o nome de quem fez: "de Comercial para Financeiro · nota". */
+    /**
+     * O que aconteceu, sem o nome de quem fez: "de Comercial para Financeiro · nota"; com pessoa, "de Vendas para Financeiro · para Ana · nota";
+     * em `reassigned`, "para Ana · nota".
+     */
     public function detail(TicketEvent $event): string
     {
         $payload = $event->payload ?? [];
