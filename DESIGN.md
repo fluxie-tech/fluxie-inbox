@@ -302,13 +302,17 @@ não é alvo.
   o cabeçalho e as faixas ocupam a largura toda e a barra de rolagem fica na borda da área.
   Painel de detalhes, em ordem de uso: Etiquetas, Observações, Atendimentos anteriores, Contato e Ticket. O Ticket é uma linha
   (protocolo em mono e "aberto dd/mm HH:mm"); canal, setor e responsável ficam só no cabeçalho.
-- **Cabeçalho da conversa:** o Inbox e o Histórico usam o mesmo componente (`x-conversation-header-line`): nome em 16 px semibold, selos de setor e responsável e a linha protocolo (mono) · telefone · canal. O canal só aparece com 2 ou mais canais ativos e sai da vista em coluna estreita. O rótulo de SLA é só do Inbox.
+- **Cabeçalho da conversa:** o Inbox e o Histórico usam o mesmo componente (`x-conversation-header-line`): nome em 16 px semibold,
+  selos de setor e responsável e a linha protocolo (mono) · telefone · canal. O canal só aparece com 2 ou mais canais ativos e sai
+  da vista em coluna estreita. O rótulo de SLA é só do Inbox.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.
-  A partir de `2xl`, as páginas com vários painéis independentes (Sistema, Horário e SLA, Meus alertas, Segurança, Backup, Canais e
+  A partir de `2xl`, as páginas com vários painéis independentes (Sistema, Horário e SLA, Meus alertas, Segurança,
+  Backup, Canais e
   Relatórios) põem os painéis numa grade de duas colunas (`grid gap-5 2xl:grid-cols-2 2xl:items-start`; nos Relatórios, Volume por
-  setor e Desempenho por atendente) e as de formulário alargam a seção para `max-w-7xl` (`x-settings-page width="split"`). Painel de
+  setor e Desempenho por atendente) e as de formulário alargam a seção para `max-w-7xl` (`x-settings-page
+  width="split"`). Painel de
   tabela, lista longa ou formulário de campos lado a lado ocupa as duas colunas (`2xl:col-span-2`). Abaixo de `2xl` nada muda de
   lugar: toda classe da grade leva o prefixo `2xl:`. Páginas de um painel só continuam numa coluna. Backup e Canais seguem sem
   limite de largura (`width="wide"`) e só ganham a grade.
@@ -379,7 +383,8 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
 - **Menu lateral:** itens do Flux sidebar com ícone de 16 px, grupos com título em `ink-3` (o zinc-400 do Flux não passava
   contraste), Configuração separada no fim, recolhível para só ícones. Item ativo pelo estado do Flux.
 - **Sino:** o aviso de som desligado mora nele: ícone `speaker-x-mark` de 12 px no canto do botão e, no rodapé do popover, a linha
-  "Som desligado neste navegador" com "Ativar som". Mesma regra de antes (sem som ativo e sem lembrança, ou alerta crítico); não é faixa e não se dispensa.
+  "Som desligado neste navegador" com "Ativar som". Mesma regra de antes (sem som ativo e sem lembrança, ou alerta crítico); não é
+  faixa e não se dispensa.
   Um `role="status"` fora do botão anuncia o aviso ao leitor de tela quando o ícone aparece.
 - **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
 
@@ -405,7 +410,8 @@ leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um t
 Linha densa com avatar (ícone do canal no canto de baixo, ponto de SLA âmbar ou vermelho no canto de cima), nome 14 px/600,
 chips de setor e etiquetas em 12 px, prévia da última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o
 número em Inter com `tabular-nums`. A linha do selo tem só o selo de status e, à direita, o primeiro nome do atendente em `ink-2`,
-cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador
+cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra. Abas da fila
+(Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador
 em Inter com `tabular-nums`.
 
 ## Do's and Don'ts
