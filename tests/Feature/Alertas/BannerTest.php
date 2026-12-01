@@ -11,6 +11,8 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Alerts\AlertRecipients;
+use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -75,6 +77,18 @@ class BannerTest extends TestCase
 
         $this->actingAs($outro);
         Livewire::test(Banner::class)->assertDontSee('SLA estourado');
+    }
+
+    public function test_vencido_sem_aviso_gravado_conta_na_faixa_e_na_barra_lateral(): void
+    {
+        $dono = User::factory()->create();
+        Ticket::factory()->create([
+            'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $dono->id,
+            'waiting_since' => now()->subHour(), 'sla_warn_at' => null, 'sla_due_at' => now()->subMinutes(5),
+        ]);
+
+        $this->assertSame(1, app(AlertRecipients::class)->breachedFor($dono)->count());
+        $this->assertSame(1, app(SidebarState::class)->counts($dono)['breached']);
     }
 
     public function test_silenciar_grava_so_15_min_ou_1_h_e_avisa_o_navegador(): void

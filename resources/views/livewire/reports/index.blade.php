@@ -11,7 +11,11 @@
         <x-stat label="Tickets abertos" :value="number_format($data['opened'], 0, ',', '.')" />
         <x-stat label="1ª resposta (mediana)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" />
         <x-stat label="SLA cumprido" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" />
-        <x-stat label="Sem resposta além do SLA" :value="$data['overdue']" note="tickets vencidos agora" :tone="$data['overdue'] > 0 ? 'danger' : null" />
+        <x-stat
+            label="Sem resposta além do SLA"
+            :value="$data['overdue']"
+            :note="$schedulerStale ? 'desatualizado: verificador parado' : ($data['overdue'] === 1 ? '1 ticket vencido agora' : $data['overdue'].' tickets vencidos agora')"
+            :tone="$schedulerStale ? 'muted' : ($data['overdue'] > 0 ? 'danger' : null)" />
     </dl>
 
     @if ($schedulerStale)
@@ -28,7 +32,7 @@
         </div>
 
         @if ($data['waiting'] === [])
-            <x-empty-state icon="clock" title="Ninguém esperando além do SLA agora." />
+            <x-empty-state icon="clock" title="Ninguém perto nem além do SLA agora." />
         @else
             <div class="overflow-x-auto">
                 <flux:table class="w-full min-w-[52rem]">
@@ -58,6 +62,9 @@
                     </flux:table.rows>
                 </flux:table>
             </div>
+            @if ($data['waiting_more'] > 0)
+                <p class="border-t border-line px-4 py-3 text-xs text-ink-3">e mais {{ $data['waiting_more'] }}</p>
+            @endif
         @endif
     </div>
 

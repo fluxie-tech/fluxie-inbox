@@ -57,7 +57,7 @@ final class AlertRecipients
      */
     public function breachedFor(User $user): Builder
     {
-        $query = Ticket::query()->open()->whereNotNull('waiting_since')->where('sla_due_at', '<=', now());
+        $query = Ticket::query()->slaOverdue(now());
 
         if (! $user->active) {
             return $query->whereRaw('false');

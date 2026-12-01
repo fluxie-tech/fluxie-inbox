@@ -4,6 +4,7 @@
     $valueTone = match ($tone) {
         null => 'text-ink',
         'danger' => 'text-danger',
+        'muted' => 'text-ink-3',
         default => throw new \InvalidArgumentException('x-stat: tom desconhecido "'.$tone.'".'),
     };
 @endphp

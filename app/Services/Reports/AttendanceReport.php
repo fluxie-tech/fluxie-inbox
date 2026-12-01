@@ -3,7 +3,6 @@
 namespace App\Services\Reports;
 
 use App\Enums\ClosedReason;
-use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -28,7 +27,7 @@ class AttendanceReport
      * `overdue` e `waiting` não dependem do período: são os tickets de agora que esperam resposta e já passaram do vencimento do SLA
      * (contado só no expediente) ou estão perto dele.
      *
-     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null, overdue: int, waiting: list<Waiting>, by_sector: list<array{name: string, count: int}>, by_agent: list<Agent>}
+     * @return array{opened: int, median_seconds: int|null, sla_percent: float|null, overdue: int, waiting: list<Waiting>, waiting_more: int, by_sector: list<array{name: string, count: int}>, by_agent: list<Agent>}
      */
     public function for(CarbonInterface $from, CarbonInterface $to, int $slaMinutes): array
     {
@@ -44,37 +43,32 @@ class AttendanceReport
             'opened' => $period()->count(),
             'median_seconds' => $this->nullableInt($answered()->selectRaw(self::MEDIAN.' as median')->value('median')),
             'sla_percent' => $total === 0 ? null : round($this->int($sla->within ?? 0) / $total * 100, 1),
-            'overdue' => DB::table('tickets')
-                ->where('status', '<>', TicketStatus::ENCERRADO->value)
-                ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
-                ->whereNotNull('waiting_since')
-                ->where('sla_due_at', '<=', now())
-                ->count(),
-            'waiting' => $this->waiting(),
+            'overdue' => Ticket::query()->slaOverdue(now())->count(),
+            ...$this->waiting(),
             'by_sector' => $this->bySector($period()),
             'by_agent' => $this->byAgent($period()),
         ];
     }
 
     /**
-     * @return list<Waiting>
+     * Vencidos primeiro (do mais antigo), depois os perto de estourar, até 50 linhas; `waiting_more` é quanto passou disso.
+     *
+     * @return array{waiting: list<Waiting>, waiting_more: int}
      */
     private function waiting(): array
     {
         $now = now();
-        $rows = [];
+        $overdue = Ticket::query()->slaOverdue($now);
+        $near = Ticket::query()->slaNear($now);
+        $total = (clone $overdue)->count() + (clone $near)->count();
 
-        $tickets = Ticket::query()
-            ->open()
-            ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
-            ->whereNotNull('waiting_since')
-            ->whereNotNull('sla_due_at')
-            ->where('sla_warn_at', '<=', $now)
-            ->with(['contact', 'sector', 'assignee'])
-            ->orderBy('sla_due_at')
-            ->orderBy('id')
-            ->limit(self::WAITING_LIMIT)
-            ->get();
+        $tickets = $overdue->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT)->get();
+
+        if ($tickets->count() < self::WAITING_LIMIT) {
+            $tickets = $tickets->concat($near->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT - $tickets->count())->get());
+        }
+
+        $rows = [];
 
         foreach ($tickets as $ticket) {
             if ($ticket->waiting_since === null || $ticket->sla_due_at === null) {
@@ -91,7 +85,7 @@ class AttendanceReport
             ];
         }
 
-        return $rows;
+        return ['waiting' => $rows, 'waiting_more' => max(0, $total - self::WAITING_LIMIT)];
     }
 
     /**

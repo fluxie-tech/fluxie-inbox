@@ -373,7 +373,7 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
 - **Painel** (`x-panel`): cantos de 12 px, borda `line`, fundo `surface`, sem sombra. Faixa de cabeçalho com título 16 px/600,
   subtítulo 12 px em `ink-3` e ações à direita, separada por borda.
 - **Resumo** (`x-stat`): mesmo contêiner, 16 px de respiro, rótulo 12 px e valor em Inter 24 px com `tabular-nums`
-  (vermelho só quando o valor é atraso).
+  (vermelho só quando o valor é atraso; em `ink-3`, `tone="muted"`, quando o número está desatualizado, como com o verificador de SLA parado).
 - **Estado vazio** (`x-empty-state`): ícone num círculo `muted` de 44 px, título 14 px/600, descrição 12 px em `ink-3`, ação
   opcional.
 

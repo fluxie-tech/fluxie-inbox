@@ -115,6 +115,34 @@ class Ticket extends Model
     }
 
     /**
+     * Vencido agora: esperando resposta humana e já passou do vencimento do SLA. A única definição, usada pelo cartão e pela lista
+     * de Relatórios, pela faixa de alerta e pelo selo da barra lateral.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    public function scopeSlaOverdue(Builder $query, CarbonInterface $now): void
+    {
+        $query->open()
+            ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
+            ->whereNotNull('waiting_since')
+            ->where('sla_due_at', '<=', $now);
+    }
+
+    /**
+     * Perto de estourar: esperando, passou do aviso e ainda não do vencimento.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    public function scopeSlaNear(Builder $query, CarbonInterface $now): void
+    {
+        $query->open()
+            ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
+            ->whereNotNull('waiting_since')
+            ->where('sla_due_at', '>', $now)
+            ->where('sla_warn_at', '<=', $now);
+    }
+
+    /**
      * Supervisor/admin veem tudo; inativo, nada. O atendente vê os que assumiu, a fila `aguardando` sem setor ou de
      * um dos seus setores e os `em_atendimento` dos seus setores (para poder tomar o ticket de um colega).
      *
