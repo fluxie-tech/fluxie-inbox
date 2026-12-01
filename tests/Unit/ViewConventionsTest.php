@@ -23,6 +23,15 @@ class ViewConventionsTest extends TestCase
         return $out;
     }
 
+    /** O layout `inbox` empilha a faixa de alertas e a tela: a tela ocupa o que sobra (`flex-1`), nunca `h-dvh` inteiro, senão estoura a viewport. */
+    public function test_historico_ocupa_o_espaco_que_sobra_como_o_inbox(): void
+    {
+        $historico = $this->views()['livewire/history/index.blade.php'];
+
+        $this->assertDoesNotMatchRegularExpression('/^<div\s+class="[^"]*h-dvh/m', $historico);
+        $this->assertMatchesRegularExpression('/^<div\s+class="grid min-h-0 flex-1 /m', $historico);
+    }
+
     public function test_views_nao_usam_mais_status_color_nem_selo_a_mao(): void
     {
         // Contadores numéricos (não são estado): o selo de SLA da sidebar e o contador do sino.
