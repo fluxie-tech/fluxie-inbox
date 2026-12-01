@@ -3,6 +3,7 @@
 namespace App\Services\Google;
 
 use App\Models\Contact;
+use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -69,7 +70,7 @@ class SyncContactToGoogle
     private function pushRenewingOnce(string $token, Contact $contact, array $person, bool $auto): array
     {
         try {
-            return $this->push(new PeopleClient($token), $contact, $person, $auto);
+            return $this->push(new PeopleClient($token, $this->accountEmail()), $contact, $person, $auto);
         } catch (GooglePeopleException $e) {
             $renewed = $e->reason === 'unauthorized' ? $this->account->renew() : null;
 
@@ -77,7 +78,7 @@ class SyncContactToGoogle
                 throw $e;
             }
 
-            return $this->push(new PeopleClient($renewed), $contact, $person, $auto);
+            return $this->push(new PeopleClient($renewed, $this->accountEmail()), $contact, $person, $auto);
         }
     }
 
@@ -148,14 +149,20 @@ class SyncContactToGoogle
         return $fresh;
     }
 
-    /** A busca do Google é por prefixo: só vale quem tem exatamente o mesmo telefone (dígitos) ou o mesmo e-mail. */
+    private function accountEmail(): string
+    {
+        return $this->account->current()->account_email ?? '';
+    }
+
+    /**
+     * A busca do Google é por prefixo e o telefone pode estar salvo de qualquer jeito (com `+`, sem 55, sem o 9): busca pelas
+     * três formas, mas só liga quem tem um telefone que, normalizado, é o do contato (DDD incluído); o fim igual nunca basta.
+     */
     private function findExisting(PeopleClient $client, Contact $contact): ?GooglePerson
     {
-        $digits = str_ends_with((string) $contact->wa_id, '@c.us') ? preg_replace('/\D/', '', (string) $contact->wa_id) : null;
-
-        if ($digits !== null) {
-            foreach ($client->searchContacts('+'.$digits) as $candidate) {
-                if (in_array($digits, array_map(fn (string $phone): ?string => preg_replace('/\D/', '', $phone), $candidate->phones), true)) {
+        foreach ($this->phoneQueries($contact) as $query) {
+            foreach ($client->searchContacts($query) as $candidate) {
+                if ($this->hasPhoneOf($contact, $candidate)) {
                     return $candidate;
                 }
             }
@@ -174,6 +181,26 @@ class SyncContactToGoogle
         }
 
         return null;
+    }
+
+    /** @return list<string> */
+    private function phoneQueries(Contact $contact): array
+    {
+        if (! str_ends_with((string) $contact->wa_id, '@c.us')) {
+            return [];
+        }
+
+        $digits = (string) preg_replace('/\D/', '', (string) $contact->wa_id);
+        $national = str_starts_with($digits, '55') ? substr($digits, 2) : $digits;
+
+        return array_values(array_unique(['+'.$digits, $national, substr($digits, -8)]));
+    }
+
+    private function hasPhoneOf(Contact $contact, GooglePerson $candidate): bool
+    {
+        $variants = PhoneFormat::variants((string) $contact->wa_id);
+
+        return array_filter($candidate->phones, fn (string $phone): bool => in_array(PhoneFormat::toWaId($phone), $variants, true)) !== [];
     }
 
     /**

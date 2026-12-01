@@ -72,15 +72,21 @@ class ContactToPersonTest extends TestCase
         $this->assertSame([['title' => 'Compras']], $this->map(['job_title' => 'Compras'])['organizations']);
     }
 
-    public function test_texto_com_caractere_bidi_ou_de_controle_e_descartado(): void
+    public function test_texto_com_caractere_de_controle_e_descartado(): void
     {
-        $person = $this->map(['name' => "Maria\u{202E}", 'company' => "Ac\x00me", 'email' => "a@b.com\u{200F}", 'address' => "Rua\u{202A}", 'notes' => "ok\x07"]);
+        $person = $this->map(['name' => 'Maria', 'company' => "Ac\x00me", 'notes' => "ok\x07"]);
 
-        $this->assertArrayNotHasKey('names', $person);
         $this->assertArrayNotHasKey('organizations', $person);
-        $this->assertArrayNotHasKey('emailAddresses', $person);
-        $this->assertArrayNotHasKey('addresses', $person);
         $this->assertArrayNotHasKey('biographies', $person);
+    }
+
+    public function test_marca_de_direcao_e_removida_e_o_texto_segue(): void
+    {
+        $person = $this->map(['name' => "\u{202A}Maria\u{202E} Silva\u{200F}", 'company' => "\u{2066}Acme\u{2069}", 'email' => "a@b.com\u{200E}"]);
+
+        $this->assertSame([['unstructuredName' => 'Maria Silva']], $person['names']);
+        $this->assertSame([['name' => 'Acme']], $person['organizations']);
+        $this->assertSame([['value' => 'a@b.com']], $person['emailAddresses']);
     }
 
     public function test_quebra_de_linha_so_vale_em_endereco_e_observacoes(): void

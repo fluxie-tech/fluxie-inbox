@@ -4,6 +4,7 @@ namespace App\Services\Google;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
@@ -28,23 +29,23 @@ class PeopleClient
 
     private const MAX_BACKOFF_SECONDS = 30;
 
-    private bool $warmedUp = false;
+    private const WARMUP_TTL_SECONDS = 600;
+
+    private const WARMUP_WAIT_SECONDS = 3;
 
     private int $waitedSeconds = 0;
 
-    public function __construct(private readonly string $accessToken) {}
+    public function __construct(private readonly string $accessToken, private readonly string $account = '') {}
 
     /**
-     * A busca do Google é por prefixo e usa um cache preguiçoso: a primeira consulta de cada instância é vazia, só para aquecê-lo.
+     * A busca do Google é por prefixo e usa um cache preguiçoso: uma consulta vazia o aquece (uma vez por conta a cada 10 minutos) e só
+     * alguns segundos depois a busca de verdade acha o contato; sem a espera o existente não aparece e vira duplicado.
      *
      * @return list<GooglePerson>
      */
     public function searchContacts(string $query): array
     {
-        if (! $this->warmedUp) {
-            $this->warmedUp = true;
-            $this->request('GET', '/people:searchContacts', ['query' => '', 'readMask' => self::READ_FIELDS, 'pageSize' => 10]);
-        }
+        $this->warmUp();
 
         $results = $this->request('GET', '/people:searchContacts', ['query' => $query, 'readMask' => self::READ_FIELDS, 'pageSize' => 10])->json('results');
         $found = [];
@@ -56,6 +57,19 @@ class PeopleClient
         }
 
         return $found;
+    }
+
+    private function warmUp(): void
+    {
+        $key = 'google:warmup:'.$this->account;
+
+        if (Cache::has($key)) {
+            return;
+        }
+
+        $this->request('GET', '/people:searchContacts', ['query' => '', 'readMask' => self::READ_FIELDS, 'pageSize' => 10]);
+        Cache::put($key, true, self::WARMUP_TTL_SECONDS);
+        Sleep::for(self::WARMUP_WAIT_SECONDS)->seconds();
     }
 
     public function getContact(string $resourceName): ?GooglePerson

@@ -120,7 +120,7 @@ class SyncContactToGoogleTest extends TestCase
 
             return (string) $q['query'];
         }, $this->sent(':searchContacts'));
-        $this->assertSame(['', self::PHONE, 'maria@silva.com.br'], $queries);
+        $this->assertSame(['', self::PHONE, '16997524950', '97524950', 'maria@silva.com.br'], $queries);
         $this->assertCount(1, $this->sent(':createContact'));
         $fresh = $contact->fresh();
         $this->assertSame('people/c9', $fresh?->google_resource_name);
@@ -225,6 +225,47 @@ class SyncContactToGoogleTest extends TestCase
 
         $this->assertSame('created', $this->sync($this->contact()));
         $this->assertCount(0, $this->sent(':updateContact'));
+    }
+
+    public function test_acha_o_telefone_salvo_sem_55_e_sem_o_nono_digito(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['search' => ['16997524950' => [$this->person('people/c1', 'E1', '(16) 9752-4950')]]]);
+        $contact = $this->contact();
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertCount(0, $this->sent(':createContact'));
+        $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
+    }
+
+    public function test_telefone_de_outro_ddd_com_os_mesmos_oito_finais_nao_e_ligado(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['search' => ['97524950' => [$this->person('people/c1', 'E1', '(11) 99752-4950')]]]);
+        $contact = $this->contact();
+
+        $this->assertSame('created', $this->sync($contact));
+
+        $this->assertCount(1, $this->sent(':createContact'));
+        $this->assertSame('people/c9', $contact->fresh()?->google_resource_name);
+    }
+
+    public function test_dois_envios_seguidos_aquecem_uma_vez_e_esperam_uma_vez(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['search' => ['+5516991112222' => [$this->person('people/c1', 'E1', '+5516991112222')]]]);
+
+        $this->assertSame('created', $this->sync($this->contact()));
+        $this->assertSame('updated', $this->sync($this->contact(['wa_id' => '5516991112222@c.us'])));
+
+        $warmups = array_filter($this->sent(':searchContacts'), function (Request $r): bool {
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+            return $q['query'] === '';
+        });
+        $this->assertCount(1, $warmups);
+        Sleep::assertSequence([Sleep::for(3)->seconds()]);
     }
 
     public function test_adota_o_contato_existente_atualizando_so_o_que_o_app_tem(): void

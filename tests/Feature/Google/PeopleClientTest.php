@@ -6,6 +6,7 @@ use App\Services\Google\GooglePeopleException;
 use App\Services\Google\GooglePerson;
 use App\Services\Google\PeopleClient;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
@@ -23,7 +24,7 @@ class PeopleClientTest extends TestCase
 
     private function client(): PeopleClient
     {
-        return new PeopleClient('tok-123');
+        return new PeopleClient('tok-123', 'fluxie@gmail.com');
     }
 
     /** @return array<string, mixed> */
@@ -132,7 +133,22 @@ class PeopleClientTest extends TestCase
 
             return (string) ($query['query'] ?? '?');
         })->all();
-        $this->assertSame(['', '+5516997524950', 'a@b.com'], $queries, 'aquecimento com query vazia, uma única vez por instância');
+        $this->assertSame(['', '+5516997524950', 'a@b.com'], $queries, 'aquecimento com query vazia, uma única vez');
+        Sleep::assertSequence([Sleep::for(3)->seconds()]);
+    }
+
+    public function test_o_aquecimento_vale_por_conta_a_cada_10_minutos_em_qualquer_instancia(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+
+        $this->client()->searchContacts('a');
+        $this->client()->searchContacts('b');
+        $this->assertCount(3, Http::recorded());
+
+        Cache::forget('google:warmup:fluxie@gmail.com');
+        $this->client()->searchContacts('c');
+        $this->assertCount(5, Http::recorded());
+        Sleep::assertSequence([Sleep::for(3)->seconds(), Sleep::for(3)->seconds()]);
     }
 
     public function test_search_sem_resultado_devolve_lista_vazia(): void

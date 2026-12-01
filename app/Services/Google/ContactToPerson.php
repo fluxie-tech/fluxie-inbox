@@ -9,7 +9,7 @@ use App\Support\PhoneFormat;
 
 /**
  * Contato do sistema -> `Person` do People API. Só entra o que o app tem e o Google aceita: texto com caractere de
- * controle ou de direção (bidi) é descartado, URL só http(s) sem usuário e senha, e `names`, `birthdays` e `biographies`
+ * controle é descartado e as marcas de direção (bidi) são removidas, URL só http(s) sem usuário e senha, e `names`, `birthdays` e `biographies`
  * levam no máximo um valor. O apelido interno nunca vai.
  */
 class ContactToPerson
@@ -86,10 +86,10 @@ class ContactToPerson
         return $value;
     }
 
-    /** O texto limpo, ou `null` se estiver vazio ou tiver caractere que o Google não aceita. */
+    /** O texto limpo, ou `null` se estiver vazio ou tiver caractere de controle. */
     private function text(?string $value, bool $multiline = false): ?string
     {
-        $value = trim((string) $value);
+        $value = trim((string) preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', (string) $value));
 
         return $value !== '' && NoControlChars::isClean($value, $multiline) ? $value : null;
     }
