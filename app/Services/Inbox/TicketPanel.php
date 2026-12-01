@@ -128,6 +128,23 @@ final class TicketPanel
             : ['closeReasons' => new Collection, 'summaryRequired' => false];
     }
 
+    /**
+     * O que a view do painel Transferir precisa: os setores e a lista de pessoas (só com o painel aberto e quem pode escolher pessoa).
+     *
+     * @return array{sectors: Collection<int, Sector>, people: array{members: Collection<int, User>, supervision: Collection<int, User>}}
+     */
+    public function transferForm(?string $panel, ?Ticket $ticket, User $user, ?int $sectorId): array
+    {
+        $open = $ticket !== null && $panel === 'transfer';
+
+        return [
+            'sectors' => $open ? $this->sectors() : new Collection,
+            'people' => $open && $user->can('transferToPerson', $ticket)
+                ? $this->people($ticket, $user, $sectorId)
+                : ['members' => new Collection, 'supervision' => new Collection],
+        ];
+    }
+
     /** Outra pessoa encerrou enquanto o painel estava aberto. */
     public function alreadyClosed(Ticket $ticket): bool
     {

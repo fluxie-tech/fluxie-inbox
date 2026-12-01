@@ -342,10 +342,7 @@ class Inbox extends Component
             'canTransfer' => $ticket !== null && $user->can('transfer', $ticket),
             'canTransferToPerson' => $ticket !== null && $user->can('transferToPerson', $ticket),
             'canTakeover' => $ticket !== null && $user->can('takeover', $ticket),
-            'sectors' => $this->panel === 'transfer' ? $panel->sectors() : collect(),
-            'people' => $ticket !== null && $this->panel === 'transfer' && $user->can('transferToPerson', $ticket)
-                ? $panel->people($ticket, $user, $this->transferSectorId)
-                : ['members' => collect(), 'supervision' => collect()],
+            ...$panel->transferForm($this->panel, $ticket, $user, $this->transferSectorId),
             ...$panel->closeForm($this->panel, (int) $this->closeReasonId),
         ]);
     }

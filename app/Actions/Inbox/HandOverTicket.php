@@ -45,40 +45,56 @@ class HandOverTicket
                 return false;
             }
 
-            $changed = Ticket::query()
-                ->whereKey($ticket->id)
-                ->where('status', '<>', TicketStatus::ENCERRADO->value)
-                ->where(fn ($q) => $q
-                    ->whereNull('assigned_user_id')
-                    ->orWhere('assigned_user_id', '<>', $person->id)
-                    ->when($newSectorId !== null, fn ($q) => $q->orWhereNull('sector_id')->orWhere('sector_id', '<>', $newSectorId)))
-                ->update([
-                    ...($newSectorId !== null ? ['sector_id' => $newSectorId] : []),
-                    'assigned_user_id' => $person->id,
-                    'status' => TicketStatus::EM_ATENDIMENTO->value,
-                    'updated_at' => now(),
-                    // Saindo da triagem automática o cliente passa a esperar um humano: o relógio de SLA começa agora.
-                    ...($wasPending ? ['waiting_since' => now(), 'sla_warn_at' => null, 'sla_due_at' => null, 'sla_warned_at' => null, 'sla_breached_at' => null] : []),
-                ]) === 1;
+            $changed = $this->moveToPerson($ticket, $newSectorId, $person, $wasPending);
 
-            if ($changed) {
-                $this->record($ticket, $actor, $locked, $newSectorId, $person, $note);
-                $this->abandonBot($ticket, $wasPending);
-            }
+            $this->recordChange($changed, $ticket, $actor, $locked, $newSectorId, $person, $note, $wasPending);
 
             $previousOwner = $locked?->assigned_user_id;
             $ticket->refresh();
 
             if ($changed) {
-                TicketUpdated::dispatch($ticket);
-
-                if ($previousOwner !== $person->id) {
-                    app(TicketAlerts::class)->assigned($ticket, $person, $actor);
-                }
+                $this->announce($ticket, $actor, $person, $previousOwner);
             }
 
             return $changed;
         });
+    }
+
+    /** Grava o novo dono (e o setor, se mudou); falso quando nada mudaria ou o ticket está encerrado. */
+    private function moveToPerson(Ticket $ticket, ?int $newSectorId, User $person, bool $wasPending): bool
+    {
+        return Ticket::query()
+            ->whereKey($ticket->id)
+            ->where('status', '<>', TicketStatus::ENCERRADO->value)
+            ->where(fn ($q) => $q
+                ->whereNull('assigned_user_id')
+                ->orWhere('assigned_user_id', '<>', $person->id)
+                ->when($newSectorId !== null, fn ($q) => $q->orWhereNull('sector_id')->orWhere('sector_id', '<>', $newSectorId)))
+            ->update([
+                ...($newSectorId !== null ? ['sector_id' => $newSectorId] : []),
+                'assigned_user_id' => $person->id,
+                'status' => TicketStatus::EM_ATENDIMENTO->value,
+                'updated_at' => now(),
+                // Saindo da triagem automática o cliente passa a esperar um humano: o relógio de SLA começa agora.
+                ...($wasPending ? ['waiting_since' => now(), 'sla_warn_at' => null, 'sla_due_at' => null, 'sla_warned_at' => null, 'sla_breached_at' => null] : []),
+            ]) === 1;
+    }
+
+    private function announce(Ticket $ticket, User $actor, User $person, ?int $previousOwner): void
+    {
+        TicketUpdated::dispatch($ticket);
+
+        if ($previousOwner !== $person->id) {
+            app(TicketAlerts::class)->assigned($ticket, $person, $actor);
+        }
+    }
+
+    private function recordChange(bool $changed, Ticket $ticket, User $actor, ?Ticket $locked, ?int $newSectorId, User $person, ?string $note, bool $wasPending): void
+    {
+        if ($changed) {
+            $this->record($ticket, $actor, $locked, $newSectorId, $person, $note);
+            $this->abandonBot($ticket, $wasPending);
+        }
     }
 
     private function abandonBot(Ticket $ticket, bool $wasPending): void
