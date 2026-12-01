@@ -147,6 +147,26 @@ Painel (Blade, esboço da spec): select do setor `wire:model.live` com label "Tr
 
 ---
 
+### Task 5: Conversa na largura da tela (sem a coluna de 860 px)
+
+Pedido do dono (01/12, print em 1920x1080): a transcrição e o compositor ficaram presos numa coluna de 860 px centralizada,
+com faixas vazias dos lados. Devem acompanhar a largura disponível (esticar em 1080p/2K, encolher em 720p). Decisão minha:
+vale também para a transcrição do Histórico, que usa a mesma coluna.
+
+**Files:**
+- Modify: `resources/views/livewire/inbox/inbox.blade.php:311-312` e `:334` (`reading-column`, `composer-column`: tirar `mx-auto max-w-[860px]`, manter `w-full` e o resto; atualizar o comentário)
+- Modify: a view do Histórico que tem a mesma coluna (achar por `max-w-[860px]` em `resources/views`)
+- Modify: `DESIGN.md:305` (descrever: transcrição e compositor ocupam a largura da área da conversa)
+- Test: `tests/Feature/Livewire/InboxHeaderTest.php:211-221`, `tests/Feature/History/HistoryPageTest.php:147-157`
+
+- [ ] **Step 1: Write the failing tests** — renomear para `test_transcricao_e_composer_ocupam_a_largura_da_area_da_conversa` e `test_a_transcricao_do_historico_ocupa_a_largura_da_area`: as colunas (`reading-column`, `composer-column` e a do histórico) existem, têm `w-full` e **não** têm `max-w-` nem `mx-auto`.
+- [ ] **Step 2: Run to verify they fail** — `php artisan test --filter='ocupam_a_largura|ocupa_a_largura'` → FAIL.
+- [ ] **Step 3: Implement** — tirar as classes; nenhum `grep -rn "max-w-\[860px\]" resources/views` pode sobrar.
+- [ ] **Step 4: Run** os dois arquivos de teste → PASS.
+- [ ] **Step 5: Commit** — `fix: conversa e compositor acompanham a largura da tela, sem a coluna de 860 px` (com o `DESIGN.md` no mesmo commit).
+
+---
+
 ### Depois das tarefas (controladora)
 
 - Conferência visual pelo `conferente-visual` no servidor local (seed `AmbienteDeTesteSeeder`), nas resoluções 720p, 1080p e 2K, claro e escuro: painel numa linha que quebra antes de sumir, campos e botões de 32 px alinhados, grupos do select legíveis, foco volta ao Transferir com Esc.
