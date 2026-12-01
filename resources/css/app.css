@@ -238,8 +238,14 @@ flow-node { display: block; }
     display: none !important;
 }
 
-/* A linha dos avisos do topo (banner.blade.php) some inteira quando nenhum aviso está à vista. */
+/* A linha dos avisos do topo (banner.blade.php) fica na página, com as regiões de leitor de tela, mas sem ocupar espaço quando nenhum aviso está à vista. */
 [data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) {
+    padding: 0;
+    border-width: 0;
+    min-height: 0;
+    margin: 0 !important;
+}
+[data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) [data-dismiss-all] {
     display: none;
 }
 

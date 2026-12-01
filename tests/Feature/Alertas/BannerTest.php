@@ -217,4 +217,20 @@ class BannerTest extends TestCase
         $this->assertStringNotContainsString('data-dismiss-button', $html);
         $this->assertStringNotContainsString('text-[13px]', (string) file_get_contents(resource_path('views/livewire/alerts/banner.blade.php')));
     }
+
+    public function test_linha_vazia_perde_o_espaco_mas_nao_esconde_as_regioes_do_leitor_de_tela(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+        $empty = ':not(:has([data-dismiss]:not([hidden]):not([data-dismissed])))';
+
+        preg_match('/\[data-alert-line\]'.preg_quote($empty, '/').'\s*\{([^}]*)\}/', $css, $line);
+        preg_match('/\[data-alert-line\]'.preg_quote($empty, '/').' \[data-dismiss-all\]\s*\{([^}]*)\}/', $css, $button);
+
+        $this->assertNotEmpty($line, 'falta a regra da linha vazia');
+        $this->assertStringNotContainsString('display', $line[1]);
+        $this->assertStringContainsString('padding', $line[1]);
+        $this->assertStringContainsString('margin', $line[1]);
+        $this->assertNotEmpty($button, 'falta esconder o botão da linha vazia');
+        $this->assertStringContainsString('display: none', $button[1]);
+    }
 }
