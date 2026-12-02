@@ -10,6 +10,7 @@ use App\Services\Holidays\HolidayImportRow;
 use App\Services\Holidays\HolidayPrompt;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -25,6 +26,8 @@ class Holidays extends Component
     public string $holidayDate = '';
 
     public string $holidayName = '';
+
+    public string $holidayKind = 'manual';
 
     public string $promptCity = '';
 
@@ -57,7 +60,10 @@ class Holidays extends Component
         $this->validate([
             'holidayDate' => ['required', 'date_format:Y-m-d', 'unique:holidays,date'],
             'holidayName' => ['required', 'string', 'max:120'],
+            'holidayKind' => ['required', Rule::enum(HolidayKind::class)],
         ], [
+            'holidayKind.enum' => 'Escolha o tipo do feriado.',
+            'holidayKind.required' => 'Escolha o tipo do feriado.',
             'holidayDate.required' => 'Informe a data do feriado.',
             'holidayDate.date_format' => 'Data inválida.',
             'holidayDate.unique' => 'Essa data já está cadastrada.',
@@ -65,9 +71,23 @@ class Holidays extends Component
             'holidayName.max' => 'O nome passa de 120 caracteres.',
         ]);
 
-        Holiday::create(['date' => $this->holidayDate, 'name' => trim($this->holidayName), 'kind' => HolidayKind::MANUAL, 'closes' => true]);
+        $kind = HolidayKind::from($this->holidayKind);
 
-        $this->reset('holidayDate', 'holidayName');
+        Holiday::create(['date' => $this->holidayDate, 'name' => trim($this->holidayName), 'kind' => $kind, 'closes' => $kind !== HolidayKind::FACULTATIVO]);
+
+        $this->reset('holidayDate', 'holidayName', 'holidayKind');
+    }
+
+    /** Troca só o tipo; "a empresa fecha" é decisão separada. */
+    public function setKind(int $id, string $kind): void
+    {
+        $this->authorize('admin');
+
+        $enum = HolidayKind::tryFrom($kind);
+
+        if ($enum !== null) {
+            Holiday::query()->whereKey($id)->update(['kind' => $enum]);
+        }
     }
 
     public function removeHoliday(int $id): void

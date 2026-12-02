@@ -54,6 +54,12 @@
                 </flux:dropdown>
             </div>
 
+            @if ($tab !== 'encerrados')
+                <div class="mt-2 flex justify-end">
+                    <flux:button size="sm" variant="subtle" icon="arrows-up-down" wire:click="setQueueSort('{{ $queueSort->other()->value }}')" data-testid="queue-sort" aria-label="Ordem da fila: {{ $queueSort->label() }}" tooltip="Trocar para {{ $queueSort->other()->label() }}" class="text-xs!">{{ $queueSort->label() }}</flux:button>
+                </div>
+            @endif
+
             @if ($contactTags->isNotEmpty() || $ticketTags->isNotEmpty())
                 <div class="mt-3">
                     <x-tag-picker :tags="$contactTags->concat($ticketTags)" grouped label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />
@@ -204,20 +210,31 @@
                         <flux:button size="sm" icon="arrow-uturn-left" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Tomar este ticket de {{ $ticket->assignee?->name }}?" data-confirm-label="Tomar" data-confirm-tone="primary">Tomar</flux:button>
                     @endif
 
-                    {{-- Ação menos frequente num menu: "Não fecha sozinho" (só quem pode encerrar, com a rotina ligada). --}}
+                    {{-- Ações menos frequentes num menu, só para quem pode encerrar: "Não fecha sozinho" (com a rotina ligada) e "Silenciar alarme do SLA" (com o SLA estourado, ou já silenciado, para poder religar). --}}
                     @php
                         $canPauseAutoClose = $canClose && \App\Settings\AutoCloseSettings::enabled();
+                        $slaMuted = $ticket->isSlaAlarmMuted();
+                        $canMuteSla = $canClose && ($slaMuted || $ticket->slaState() === 'estourou');
                     @endphp
-                    @if ($canPauseAutoClose)
+                    @if ($canPauseAutoClose || $canMuteSla)
                         <flux:dropdown position="bottom" align="end">
                             <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" title="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
-                                <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
-                                    @if ($ticket->auto_close_paused_at)
-                                        <span class="sr-only">(ligado)</span>
-                                    @endif
-                                </flux:menu.item>
+                                @if ($canPauseAutoClose)
+                                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
+                                        @if ($ticket->auto_close_paused_at)
+                                            <span class="sr-only">(ligado)</span>
+                                        @endif
+                                    </flux:menu.item>
+                                @endif
+                                @if ($canMuteSla)
+                                    <flux:menu.item icon="bell-slash" :icon-trailing="$slaMuted ? 'check' : null" wire:click="toggleSlaAlarm({{ $slaMuted ? 'false' : 'true' }})">Silenciar alarme do SLA
+                                        @if ($slaMuted)
+                                            <span class="sr-only">(ligado)</span>
+                                        @endif
+                                    </flux:menu.item>
+                                @endif
                             </flux:menu>
                         </flux:dropdown>
                     @endif
@@ -237,11 +254,9 @@
                         $chosenSector = $sectors->firstWhere('id', $transferSectorId) ?? ($transferSectorId === $ticket->sector_id ? $ticket->sector : null);
                     @endphp
                     <div class="w-48">
-                        <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor">
+                        <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor" :placeholder="$currentOutside ? null : 'Escolha o setor'">
                             @if ($currentOutside)
                                 <flux:select.option :value="$ticket->sector_id ?? ''">{{ $ticket->sector?->name ?? 'Fila geral' }} (atual)</flux:select.option>
-                            @else
-                                <flux:select.option value="">Escolha o setor</flux:select.option>
                             @endif
                             @foreach ($sectors as $sector)
                                 <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>
@@ -283,8 +298,7 @@
                     <div x-data="{ summary: false }" class="space-y-2">
                         <div class="flex flex-wrap items-start gap-2">
                             <div class="w-56">
-                                <flux:select size="sm" wire:model.live="closeReasonId" aria-label="Motivo do encerramento">
-                                    <flux:select.option value="">Motivo do encerramento</flux:select.option>
+                                <flux:select size="sm" wire:model.live="closeReasonId" aria-label="Motivo do encerramento" placeholder="Motivo do encerramento">
                                     @foreach ($closeReasons as $closeReason)
                                         <flux:select.option :value="$closeReason->id">{{ $closeReason->name }}</flux:select.option>
                                     @endforeach

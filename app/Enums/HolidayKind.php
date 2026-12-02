@@ -17,7 +17,7 @@ enum HolidayKind: string
             self::ESTADUAL => 'Estadual',
             self::MUNICIPAL => 'Municipal',
             self::FACULTATIVO => 'Facultativo',
-            self::MANUAL => 'Cadastrado à mão',
+            self::MANUAL => 'Da empresa',
         };
     }
 

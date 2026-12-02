@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\QueueDensity;
+use App\Enums\QueueSort;
 use App\Enums\UserRole;
 use App\Models\Concerns\HasAvatar;
 use App\Support\AlertSettings;
@@ -32,6 +33,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property bool $sign_messages sem uso desde que a assinatura ficou sempre ativa (a coluna fica, sem migração destrutiva)
  * @property array<string, mixed>|null $alert_settings
  * @property QueueDensity $queue_density
+ * @property QueueSort $queue_sort
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -47,7 +49,7 @@ class User extends Authenticatable implements PasskeyUser
     use HasAvatar, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /** @var array<string, mixed> */
-    protected $attributes = ['queue_density' => QueueDensity::CONFORTAVEL->value];
+    protected $attributes = ['queue_density' => QueueDensity::CONFORTAVEL->value, 'queue_sort' => QueueSort::URGENTE->value];
 
     protected function avatarPrefix(): string
     {
@@ -70,6 +72,7 @@ class User extends Authenticatable implements PasskeyUser
             'sign_messages' => 'boolean',
             'alert_settings' => 'array',
             'queue_density' => QueueDensity::class,
+            'queue_sort' => QueueSort::class,
         ];
     }
 
@@ -130,6 +133,16 @@ class User extends Authenticatable implements PasskeyUser
     public function canSeeAllSectors(): bool
     {
         return $this->role !== UserRole::ATENDENTE;
+    }
+
+    /** Grava a ordem da Fila; valor que não é uma das ordens é ignorado. */
+    public function chooseQueueSort(string $sort): void
+    {
+        $chosen = QueueSort::tryFrom($sort);
+
+        if ($chosen !== null) {
+            $this->forceFill(['queue_sort' => $chosen])->save();
+        }
     }
 
     /** Fila no modo Compacto (escolha do usuário no menu dele). */

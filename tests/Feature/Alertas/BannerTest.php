@@ -79,6 +79,21 @@ class BannerTest extends TestCase
         Livewire::test(Banner::class)->assertDontSee('SLA estourado');
     }
 
+    public function test_faixa_conta_so_os_estourados_que_tocam(): void
+    {
+        $dono = User::factory()->create();
+        $base = ['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $dono->id, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5)];
+        Ticket::factory()->create($base);
+        $mudo = Ticket::factory()->create($base + ['sla_alarm_muted_at' => now()]);
+
+        $this->actingAs($dono);
+        Livewire::test(Banner::class)->assertSee('SLA estourado: 1');
+
+        Ticket::query()->update(['sla_alarm_muted_at' => now()]);
+        Livewire::test(Banner::class)->assertDontSee('data-alert="sla-breached"', false);
+        $this->assertNotNull($mudo->fresh()?->sla_alarm_muted_at);
+    }
+
     public function test_vencido_sem_aviso_gravado_conta_na_faixa_e_na_barra_lateral(): void
     {
         $dono = User::factory()->create();

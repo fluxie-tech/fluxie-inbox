@@ -4,6 +4,7 @@ namespace App\Services\Inbox;
 
 use App\Actions\Inbox\CloseTicket;
 use App\Actions\Inbox\HandOverTicket;
+use App\Actions\Inbox\MuteSlaAlarm;
 use App\Actions\Inbox\PauseAutoClose;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\ClosedReason;
@@ -108,6 +109,12 @@ final class TicketPanel
     public function setAutoClosePause(Ticket $ticket, User $by, bool $paused): bool
     {
         return (new PauseAutoClose)($ticket, $by, $paused);
+    }
+
+    /** Silencia ou religa o alarme do SLA ao estado que estava na tela de quem clicou; falso se já estava nele ou não pode. */
+    public function setSlaAlarmMuted(Ticket $ticket, User $by, bool $muted): bool
+    {
+        return (new MuteSlaAlarm)($ticket, $by, $muted);
     }
 
     /** @return Collection<int, CloseReason> */

@@ -3,6 +3,7 @@
 namespace App\Services\Inbox;
 
 use App\Enums\ClosedReason;
+use App\Enums\QueueSort;
 use App\Enums\TicketStatus;
 use App\Models\Channel;
 use App\Models\Message;
@@ -14,7 +15,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
-/** Tudo o que a Fila lê do banco para se desenhar: a lista aberta, as abas, os encerrados recentes, a presença do cliente e as etiquetas. */
+/**
+ * Tudo o que a Fila lê do banco para se desenhar: a lista aberta, as abas, os encerrados recentes, a presença do cliente e as etiquetas.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects") a Fila junta tickets, mensagens, etiquetas, canais e as ordens num só retrato
+ */
 final class TicketQueueQuery
 {
     /** Prévia da lista: o texto ou, quando não há, o nome do tipo de conteúdo. */
@@ -35,9 +40,9 @@ final class TicketQueueQuery
      *
      * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, pending: EloquentCollection<int, Ticket>, waiting: EloquentCollection<int, Ticket>, active: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{pendentes: int, aguardando: int, meus: int}, summary: array{waiting: int, mine: int, nearest: ?Ticket}|null, showSector: bool, showChannel: bool}
      */
-    public function snapshot(User $user, string $tab, ?int $tagId, string $search, ?Ticket $ticket): array
+    public function snapshot(User $user, string $tab, ?int $tagId, string $search, ?Ticket $ticket, QueueSort $sort): array
     {
-        $list = $this->open($user, $tab, $tagId, $search);
+        $list = $this->open($user, $tab, $tagId, $search, $sort);
         $counts = $this->counts($user);
 
         return [
@@ -59,7 +64,7 @@ final class TicketQueueQuery
     }
 
     /** @return EloquentCollection<int, Ticket> */
-    private function open(User $user, string $tab, ?int $tagId, string $search): EloquentCollection
+    private function open(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort): EloquentCollection
     {
         return Ticket::query()
             ->open()
@@ -73,10 +78,11 @@ final class TicketQueueQuery
             ->when($tab === 'meus', fn (Builder $q) => $q->where('assigned_user_id', $user->id))
             ->when($tagId !== null, fn (Builder $q) => TicketQueue::withTag($q, (int) $tagId))
             ->tap(fn (Builder $q) => TicketTextSearch::apply($q, $search))
-            // Mesmo instante que o card mostra: quem espera há mais tempo (e estourou o SLA primeiro) fica no topo, mesmo que tenha
-            // escrito de novo enquanto esperava.
-            ->orderByRaw('coalesce(waiting_since, last_inbound_at, opened_at)')
-            ->orderBy('id')
+            // Mais urgente: quem espera resposta vem antes (o mais antigo primeiro); quem já foi respondido segue pela última mensagem do cliente.
+            // Mais recente: só a última mensagem do cliente.
+            ->when($sort === QueueSort::URGENTE,
+                fn (Builder $q) => $q->orderByRaw('waiting_since is null')->orderBy('waiting_since')->orderByRaw('coalesce(last_inbound_at, opened_at) desc')->orderBy('id'),
+                fn (Builder $q) => $q->orderByRaw('coalesce(last_inbound_at, opened_at) desc')->orderByDesc('id'))
             ->get();
     }
 

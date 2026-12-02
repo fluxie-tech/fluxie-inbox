@@ -40,6 +40,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $agent_seen_at
  * @property CarbonImmutable|null $auto_close_warned_at
  * @property CarbonImmutable|null $auto_close_paused_at
+ * @property CarbonImmutable|null $sla_alarm_muted_at
  * @property int|null $agent_seen_message_id
  * @property ClosedReason|null $closed_reason
  * @property int|null $close_reason_id
@@ -98,6 +99,7 @@ class Ticket extends Model
             'agent_seen_at' => 'datetime',
             'auto_close_warned_at' => 'datetime',
             'auto_close_paused_at' => 'datetime',
+            'sla_alarm_muted_at' => 'datetime',
             'closed_reason' => ClosedReason::class,
         ];
     }
@@ -278,6 +280,12 @@ class Ticket extends Model
         );
 
         $this->refresh();
+    }
+
+    /** Silenciado vale só para o estouro em que foi pedido: uma resposta e um novo vencimento (depois do silêncio) religam o alarme. */
+    public function isSlaAlarmMuted(): bool
+    {
+        return $this->sla_alarm_muted_at !== null && $this->sla_due_at !== null && $this->sla_alarm_muted_at >= $this->sla_due_at;
     }
 
     /**

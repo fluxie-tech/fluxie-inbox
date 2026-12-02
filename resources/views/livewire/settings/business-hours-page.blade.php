@@ -1,7 +1,7 @@
 <x-settings-page route="configuracoes.horario" width="split" title="Horário e SLA" subtitle="Faixas por dia, feriados, resposta fora do horário e prazo de primeira resposta">
     @php
         // Em `@php` o `{{` fica literal; num atributo de componente o Blade o tomaria por eco.
-        $afterHoursSubtitle = 'Enviada uma vez por ticket, só quando o cliente escreve primeiro e ninguém da equipe respondeu. Variáveis: {{horario}} e {{proximo_horario}}.';
+        $afterHoursSubtitle = 'Enviada uma vez a cada período fechado, quando o cliente escreve fora do horário, também em conversa já em atendimento. Não é enviada se alguém da equipe respondeu nos últimos 5 minutos ou se a automação já avisou. Variáveis: {{horario}} e {{proximo_horario}}.';
     @endphp
 
     <div data-testid="split-grid" class="mt-6 grid gap-5 2xl:grid-cols-2 2xl:items-start">

@@ -57,6 +57,87 @@ class HolidaysTest extends TestCase
         $this->assertTrue($holiday->refresh()->closes);
     }
 
+    public function test_cadastro_a_mao_grava_o_tipo_escolhido(): void
+    {
+        Livewire::actingAs($this->admin())->test(Holidays::class)
+            ->set('holidayDate', '2026-09-08')->set('holidayName', 'Padroeira')->set('holidayKind', 'municipal')
+            ->call('addHoliday')->assertHasNoErrors();
+
+        $holiday = Holiday::query()->sole();
+        $this->assertSame(HolidayKind::MUNICIPAL, $holiday->kind);
+        $this->assertTrue($holiday->closes);
+    }
+
+    public function test_facultativo_a_mao_entra_sem_fechar(): void
+    {
+        Livewire::actingAs($this->admin())->test(Holidays::class)
+            ->set('holidayDate', '2026-12-24')->set('holidayName', 'Véspera')->set('holidayKind', 'facultativo')
+            ->call('addHoliday')->assertHasNoErrors();
+
+        $holiday = Holiday::query()->sole();
+        $this->assertSame(HolidayKind::FACULTATIVO, $holiday->kind);
+        $this->assertFalse($holiday->closes);
+    }
+
+    public function test_tipo_padrao_e_da_empresa(): void
+    {
+        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+            ->assertSet('holidayKind', 'manual')
+            ->set('holidayDate', '2026-12-25')->set('holidayName', 'Natal')
+            ->call('addHoliday');
+
+        $this->assertSame(HolidayKind::MANUAL, Holiday::query()->sole()->kind);
+        $component->assertSee('Da empresa')->assertDontSee('Cadastrado à mão');
+    }
+
+    public function test_tipo_invalido_e_recusado(): void
+    {
+        Livewire::actingAs($this->admin())->test(Holidays::class)
+            ->set('holidayDate', '2026-12-25')->set('holidayName', 'Natal')->set('holidayKind', 'feriadao')
+            ->call('addHoliday')->assertHasErrors('holidayKind')
+            ->set('holidayKind', '')->call('addHoliday')->assertHasErrors('holidayKind');
+
+        $this->assertSame(0, Holiday::query()->count());
+    }
+
+    public function test_trocar_o_tipo_nao_mexe_no_fecha(): void
+    {
+        $holiday = Holiday::create(['date' => '2026-12-24', 'name' => 'Véspera', 'kind' => HolidayKind::FACULTATIVO, 'closes' => false]);
+
+        Livewire::actingAs($this->admin())->test(Holidays::class)->call('setKind', $holiday->id, 'nacional');
+
+        $holiday->refresh();
+        $this->assertSame(HolidayKind::NACIONAL, $holiday->kind);
+        $this->assertFalse($holiday->closes);
+    }
+
+    public function test_set_kind_e_admin_somente_e_recusa_tipo_invalido(): void
+    {
+        $holiday = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        try {
+            (new Holidays)->setKind($holiday->id, 'municipal');
+            $this->fail('A chamada forjada passou.');
+        } catch (AuthorizationException) {
+            $this->assertSame(HolidayKind::NACIONAL, $holiday->refresh()->kind);
+        }
+
+        Livewire::actingAs($this->admin())->test(Holidays::class)->call('setKind', $holiday->id, 'xyz');
+        $this->assertSame(HolidayKind::NACIONAL, $holiday->refresh()->kind);
+    }
+
+    public function test_seletor_da_linha_marca_so_o_tipo_atual(): void
+    {
+        $holiday = Holiday::create(['date' => '2026-09-08', 'name' => 'Padroeira', 'kind' => HolidayKind::MUNICIPAL, 'closes' => true]);
+
+        $html = Livewire::actingAs($this->admin())->test(Holidays::class)->html();
+
+        $this->assertSame(1, preg_match('/holiday-'.$holiday->id.'".*?<\/li>/s', $html, $item));
+        $this->assertSame(1, preg_match_all('/<option[^>]*\sselected[\s>=]/', $item[0]));
+        $this->assertMatchesRegularExpression('/<option(?=[^>]*\sselected[\s>=])(?=[^>]*value="municipal")/', $item[0]);
+    }
+
     public function test_lista_mostra_tipo_e_chave(): void
     {
         $natal = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);

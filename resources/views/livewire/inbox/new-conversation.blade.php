@@ -42,16 +42,14 @@
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <flux:select wire:model="channelId" label="Canal">
-                        <flux:select.option value="">Escolha o canal</flux:select.option>
+                    <flux:select wire:model="channelId" label="Canal" placeholder="Escolha o canal">
                         @foreach ($channels as $channel)
                             <flux:select.option :value="$channel->id" :disabled="! $channel->isConnected()">{{ $channel->name }}@unless ($channel->isConnected()) (fora do ar)@endunless</flux:select.option>
                         @endforeach
                     </flux:select>
                 </div>
                 <div>
-                    <flux:select wire:model="sectorId" label="Setor">
-                        <flux:select.option value="">Escolha o setor</flux:select.option>
+                    <flux:select wire:model="sectorId" label="Setor" placeholder="Escolha o setor">
                         @foreach ($sectors as $sector)
                             <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>
                         @endforeach

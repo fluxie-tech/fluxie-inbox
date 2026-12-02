@@ -37,6 +37,9 @@
                 @if ($item->auto_close_paused_at)
                     <x-keep-open-lock class="self-center" />
                 @endif
+                @if ($item->isSlaAlarmMuted())
+                    <x-sla-alarm-muted class="self-center" />
+                @endif
                 @if ($sla)<span data-testid="card-sla" class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span>@endif
                 <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($sla) title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" @endif x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
                 @if ($unread > 0)
@@ -45,6 +48,9 @@
             @else
                 @if ($item->auto_close_paused_at)
                     <x-keep-open-lock class="self-center" />
+                @endif
+                @if ($item->isSlaAlarmMuted())
+                    <x-sla-alarm-muted class="self-center" />
                 @endif
                 @if ($sla)<span data-testid="card-sla" class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span>@endif
                 <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($sla) title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" @endif x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>

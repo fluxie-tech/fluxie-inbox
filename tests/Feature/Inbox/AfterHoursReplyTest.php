@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
@@ -12,7 +13,9 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Setting;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\WahaEvent;
+use App\Models\Workflow;
 use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\SendTicketMessage;
 use Carbon\CarbonImmutable;
@@ -54,7 +57,7 @@ class AfterHoursReplyTest extends TestCase
 
     private function at(string $localTime): void
     {
-        CarbonImmutable::setTestNow(CarbonImmutable::parse($localTime, 'America/Sao_Paulo'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse($localTime, 'America/Sao_Paulo')->utc());
     }
 
     protected function tearDown(): void
@@ -175,18 +178,175 @@ class AfterHoursReplyTest extends TestCase
         $this->assertStringStartsWith('Fechados. Atendemos de segunda a sexta', Message::query()->where('origin', MessageOrigin::BOT->value)->sole()->body);
     }
 
-    public function test_ticket_que_um_humano_ja_respondeu_nao_recebe_resposta_automatica(): void
+    private function openTicket(TicketStatus $status, bool $withWorkflow = false, ?CarbonImmutable $humanAt = null): Ticket
     {
-        Ticket::factory()->create([
+        if ($withWorkflow) {
+            $this->channel->update(['workflow_id' => Workflow::factory()->create()->id]);
+        }
+
+        return Ticket::factory()->create([
             'contact_id' => Contact::factory()->create(['wa_id' => self::PEER]),
             'channel_id' => $this->channel->id,
-            'status' => TicketStatus::EM_ATENDIMENTO,
-            'first_human_reply_at' => now()->subHour(),
+            'status' => $status,
+            'first_human_reply_at' => $humanAt,
         ]);
+    }
+
+    private function outgoing(Ticket $ticket, MessageOrigin $origin, string $localTime, bool $autoReply = false): void
+    {
+        Message::factory()->create([
+            'ticket_id' => $ticket->id,
+            'direction' => MessageDirection::OUT,
+            'origin' => $origin,
+            'auto_reply' => $autoReply,
+            'sent_at' => CarbonImmutable::parse($localTime, 'America/Sao_Paulo')->utc(),
+        ]);
+    }
+
+    public function test_conversa_em_atendimento_recebe_o_aviso_fora_do_horario(): void
+    {
+        $this->openTicket(TicketStatus::EM_ATENDIMENTO, withWorkflow: true, humanAt: CarbonImmutable::now()->subDay());
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(1, $this->botMessages());
+    }
+
+    public function test_conversa_aguardando_de_canal_com_automacao_recebe_o_aviso(): void
+    {
+        $this->openTicket(TicketStatus::AGUARDANDO, withWorkflow: true);
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(1, $this->botMessages());
+    }
+
+    public function test_ticket_na_automacao_nao_recebe_o_aviso(): void
+    {
+        $this->openTicket(TicketStatus::PENDENTE, withWorkflow: true);
 
         $this->ingest($this->inbound());
 
         $this->assertSame(0, $this->botMessages());
+    }
+
+    public function test_mesmo_fechamento_nao_repete(): void
+    {
+        $this->ingest($this->inbound());
+        $this->at('2026-10-31 07:00');
+        $this->ingest($this->inbound('false_5516997524950@c.us_A2'));
+
+        $this->assertSame(1, $this->botMessages());
+    }
+
+    public function test_proximo_fechamento_avisa_de_novo(): void
+    {
+        $this->ingest($this->inbound());
+        $this->at('2026-10-31 13:00');
+        $this->ingest($this->inbound('false_5516997524950@c.us_A2'));
+
+        $this->assertSame(2, $this->botMessages());
+    }
+
+    public function test_resposta_humana_ha_menos_de_5_min_segura_o_aviso(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
+        $this->outgoing($ticket, MessageOrigin::PAINEL, '2026-10-30 21:57');
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(0, $this->botMessages());
+    }
+
+    public function test_resposta_pelo_celular_ha_menos_de_5_min_segura_o_aviso(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
+        $this->outgoing($ticket, MessageOrigin::FORA_DO_PAINEL, '2026-10-30 21:58');
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(0, $this->botMessages());
+    }
+
+    public function test_resposta_humana_ha_mais_de_5_min_nao_segura(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
+        $this->outgoing($ticket, MessageOrigin::PAINEL, '2026-10-30 21:54');
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(1, $this->botMessages());
+    }
+
+    public function test_fluxo_que_ja_falou_neste_fechamento_segura_o_aviso(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 21:50');
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(1, $this->botMessages());
+    }
+
+    public function test_fluxo_que_falou_no_expediente_nao_segura(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 17:00');
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(2, $this->botMessages());
+    }
+
+    public function test_aviso_do_encerramento_automatico_nao_conta_como_avisado(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 21:00', autoReply: true);
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(2, $this->botMessages());
+    }
+
+    public function test_resposta_humana_que_falhou_no_envio_nao_segura_o_aviso(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
+        $this->outgoing($ticket, MessageOrigin::PAINEL, '2026-10-30 21:57');
+        Message::query()->where('ticket_id', $ticket->id)->update(['delivery_status' => DeliveryStatus::FAILED->value]);
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(1, $this->botMessages());
+    }
+
+    public function test_aviso_gravado_segundos_depois_da_mensagem_do_cliente_conta_como_mesmo_fechamento(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'after_hours_reply', 'created_at' => now()->addSeconds(10)]);
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(0, $this->botMessages());
+    }
+
+    public function test_fala_do_fluxo_gravada_segundos_depois_da_mensagem_do_cliente_conta_como_mesmo_fechamento(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 22:00:10');
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(1, $this->botMessages());
+    }
+
+    public function test_duas_mensagens_seguidas_em_atendimento_geram_um_aviso(): void
+    {
+        $this->openTicket(TicketStatus::EM_ATENDIMENTO, humanAt: CarbonImmutable::now()->subDay());
+
+        $this->ingest($this->inbound());
+        $this->ingest($this->inbound('false_5516997524950@c.us_A2'));
+
+        $this->assertSame(1, $this->botMessages());
     }
 
     public function test_mensagem_antiga_do_historico_nao_dispara_resposta(): void
