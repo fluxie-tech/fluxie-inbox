@@ -174,7 +174,7 @@ class SyncContactToGoogle
         }
 
         try {
-            return $client->updateContact($current, $this->body($person, $fields, $current), $fields);
+            return $client->updateContact($current, GooglePatchBody::build($person, $fields, $current), $fields);
         } catch (GooglePeopleException $e) {
             $fresh = $e->reason === 'conflict' ? $client->getContact($current->resourceName) : null;
 
@@ -182,20 +182,8 @@ class SyncContactToGoogle
                 throw $e;
             }
 
-            return $client->updateContact($fresh, $this->body($person, $fields, $fresh), $fields);
+            return $client->updateContact($fresh, GooglePatchBody::build($person, $fields, $fresh), $fields);
         }
-    }
-
-    /**
-     * O corpo do PATCH leva só os campos da máscara (telefones, e-mails, endereços e sites somados aos do Google).
-     *
-     * @param  array<string, mixed>  $person
-     * @param  list<string>  $fields
-     * @return array<string, mixed>
-     */
-    private function body(array $person, array $fields, GooglePerson $google): array
-    {
-        return array_intersect_key(GoogleLists::merge(GooglePhones::merge($person, $fields, $google), $fields, $google), array_flip($fields));
     }
 
     /**

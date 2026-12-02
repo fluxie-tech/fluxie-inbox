@@ -46,10 +46,10 @@ final class GoogleLists
 
             $norm = fn (string $value): string => $ignoreCase ? strtolower(trim($value)) : trim($value);
             $merged = $google->{$property};
-            $seen = array_map(fn (array $entry): string => $norm($entry[$key] ?? ''), $merged);
+            $seen = array_map(fn (array $entry): string => $norm(self::text($entry, $key)), $merged);
 
             foreach (is_array($person[$field] ?? null) ? $person[$field] : [] as $item) {
-                $value = is_array($item) && is_string($item[$key] ?? null) ? trim($item[$key]) : '';
+                $value = is_array($item) ? trim(self::text($item, $key)) : '';
 
                 if ($value !== '' && ! in_array($norm($value), $seen, true)) {
                     $merged[] = [$key => $value];
@@ -61,5 +61,11 @@ final class GoogleLists
         }
 
         return $person;
+    }
+
+    /** @param  array<mixed>  $entry */
+    private static function text(array $entry, string $key): string
+    {
+        return is_string($entry[$key] ?? null) ? $entry[$key] : '';
     }
 }

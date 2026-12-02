@@ -48,6 +48,7 @@ class ContactToPersonTest extends TestCase
             notes: 'nota', birthday: ['year' => 1990, 'month' => 5, 'day' => 10], urls: ['https://a.com', 'https://b.com', 'https://c.com'],
             entries: [
                 'emailAddresses' => [['value' => 'a@x.com'], ['value' => 'b@x.com']],
+                'organizations' => [['name' => 'Acme', 'title' => 'Gerente']],
                 'addresses' => [['formattedValue' => 'Rua A, 1'], ['formattedValue' => 'Rua B, 2']],
                 'urls' => [['value' => 'https://a.com'], ['value' => 'https://b.com'], ['value' => 'https://c.com']],
             ],
@@ -61,7 +62,7 @@ class ContactToPersonTest extends TestCase
     public function test_fields_to_send_so_leva_o_que_o_app_tem_e_difere_e_nunca_limpa_campo_vazio(): void
     {
         $mapper = new ContactToPerson;
-        $google = $this->google(new GoogleAgenda(email: 'a@x.com', company: 'Acme', entries: ['emailAddresses' => [['value' => 'a@x.com']]]), 'a@x.com');
+        $google = $this->google(new GoogleAgenda(email: 'a@x.com', company: 'Acme', entries: ['emailAddresses' => [['value' => 'a@x.com']], 'organizations' => [['name' => 'Acme']]]), 'a@x.com');
         $person = $mapper->map($this->contact(['email' => 'novo@x.com', 'company' => 'Acme']));
 
         $this->assertSame(['names', 'phoneNumbers', 'emailAddresses'], $mapper->fieldsToSend($person, $google));

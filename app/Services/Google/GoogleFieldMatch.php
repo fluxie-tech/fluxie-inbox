@@ -16,7 +16,7 @@ final class GoogleFieldMatch
             $item === [] => false,
             $field === 'names' => $text('unstructuredName') === $google->name,
             GoogleLists::handles($field) => ! GoogleLists::adds($field, $person, $google),
-            $field === 'organizations' => $text('name') === $google->company && $text('title') === $google->jobTitle,
+            $field === 'organizations' => ! GoogleOrganization::differs($person, $google),
             $field === 'biographies' => $text('value') === $google->notes,
             $field === 'birthdays' => ($item['date'] ?? null) == $google->birthday, // chaves em ordem diferente: `==` de propósito
             default => false,

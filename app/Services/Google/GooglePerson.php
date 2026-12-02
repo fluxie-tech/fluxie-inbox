@@ -23,14 +23,17 @@ final readonly class GooglePerson
     /** @var array{year: int, month: int, day: int}|null */
     public ?array $birthday;
 
-    /** @var list<array<string, string>> */
+    /** @var list<array<string, mixed>> */
     public array $emailEntries;
 
-    /** @var list<array<string, string>> */
+    /** @var list<array<string, mixed>> */
     public array $addressEntries;
 
-    /** @var list<array<string, string>> */
+    /** @var list<array<string, mixed>> */
     public array $urlEntries;
+
+    /** @var list<array<string, mixed>> */
+    public array $organizationEntries;
 
     /** @var list<string> */
     public array $urls;
@@ -65,6 +68,7 @@ final readonly class GooglePerson
         $this->emailEntries = $agenda->entries['emailAddresses'] ?? [];
         $this->addressEntries = $agenda->entries['addresses'] ?? [];
         $this->urlEntries = $agenda->entries['urls'] ?? [];
+        $this->organizationEntries = $agenda->entries['organizations'] ?? [];
     }
 
     /** Lê uma `Person` da resposta do People API; sem `resourceName` a resposta é inútil. */
@@ -101,25 +105,12 @@ final readonly class GooglePerson
         foreach (is_array($data['phoneNumbers'] ?? null) ? $data['phoneNumbers'] : [] as $item) {
             $value = is_array($item) ? ($item['value'] ?? $item['canonicalForm'] ?? null) : null;
 
-            if (is_array($item) && self::isContactItem($item) && is_string($value) && $value !== '') {
+            if (is_array($item) && GoogleAgenda::isContactItem($item) && is_string($value) && $value !== '') {
                 $entries[] = ['value' => $value] + (is_string($item['type'] ?? null) && $item['type'] !== '' ? ['type' => $item['type']] : []);
             }
         }
 
         return $entries;
-    }
-
-    /**
-     * Só o que é do contato (fonte CONTACT) volta ao Google; o telefone do perfil de outra pessoa nunca é copiado.
-     *
-     * @param  array<mixed>  $item
-     */
-    private static function isContactItem(array $item): bool
-    {
-        $metadata = is_array($item['metadata'] ?? null) ? $item['metadata'] : [];
-        $source = is_array($metadata['source'] ?? null) ? $metadata['source'] : [];
-
-        return ! is_string($source['type'] ?? null) || $source['type'] === 'CONTACT';
     }
 
     /**

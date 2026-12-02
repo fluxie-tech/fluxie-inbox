@@ -493,6 +493,34 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame([['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
     }
 
+    public function test_organizacao_do_google_e_preservada_e_so_os_subcampos_do_app_sobrepoem(): void
+    {
+        $this->connect();
+        $google = array_merge($this->person('people/c1', 'E1'), [
+            'organizations' => [['name' => 'Acme', 'title' => 'Gerente', 'formattedType' => 'x', 'metadata' => ['source' => ['type' => 'CONTACT']]]],
+        ]);
+        $this->fakeGoogle(['get' => Http::response($google, 200)]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'company' => 'Acme X', 'job_title' => null]);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $patch = $this->sent(':updateContact', 'PATCH')[0];
+        $this->assertContains('organizations', $this->mask($patch));
+        $this->assertSame([['name' => 'Acme X', 'title' => 'Gerente']], $patch->data()['organizations']);
+    }
+
+    public function test_e_mail_sem_metadado_de_fonte_sobrevive_a_soma(): void
+    {
+        $this->connect();
+        $google = array_merge($this->person('people/c1', 'E1'), ['emailAddresses' => [['value' => 'u@x.com', 'type' => 'home']]]);
+        $this->fakeGoogle(['get' => Http::response($google, 200)]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'email' => 'novo@x.com']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertSame([['value' => 'u@x.com', 'type' => 'home'], ['value' => 'novo@x.com']], $this->patchBody()['emailAddresses']);
+    }
+
     public function test_prefixo_nao_e_igualdade(): void
     {
         $this->connect();

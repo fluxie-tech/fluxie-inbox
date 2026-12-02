@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Google;
 
+use App\Services\Google\GoogleAgenda;
 use App\Services\Google\GooglePeopleException;
 use App\Services\Google\GooglePerson;
 use App\Services\Google\PeopleClient;
@@ -55,7 +56,7 @@ class PeopleClientTest extends TestCase
 
         $created = $this->client()->createContact(['names' => [['unstructuredName' => 'Maria']]]);
 
-        $this->assertEquals(new GooglePerson('people/c1', 'E1', ['+5516997524950'], ['a@b.com'], ['CONTACT'], 'c1', [['value' => '+55 16 99752-4950']]), $created);
+        $this->assertEquals(new GooglePerson('people/c1', 'E1', ['+5516997524950'], ['a@b.com'], ['CONTACT'], 'c1', [['value' => '+55 16 99752-4950']], new GoogleAgenda(email: 'a@b.com', entries: ['emailAddresses' => [['value' => 'a@b.com']]])), $created);
         Http::assertSent(fn (Request $r) => $r->method() === 'POST'
             && str_starts_with($r->url(), self::BASE.'/people:createContact')
             && $r->hasHeader('Authorization', 'Bearer tok-123')

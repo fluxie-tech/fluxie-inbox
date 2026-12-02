@@ -9,7 +9,7 @@ final readonly class GoogleAgenda
      * @param  list<string>  $addresses  todos os endereços da fonte CONTACT
      * @param  array{year: int, month: int, day: int}|null  $birthday  só com ano, mês e dia
      * @param  list<string>  $urls
-     * @param  array<string, list<array<string, string>>>  $entries  por campo (`emailAddresses`, `addresses`, `urls`), as entradas da fonte CONTACT como o Google as guarda (sem metadados nem campos de leitura)
+     * @param  array<string, list<array<string, mixed>>>  $entries  por campo (`emailAddresses`, `addresses`, `urls`, `organizations`), as entradas da fonte CONTACT como o Google as guarda (sem metadados nem campos de leitura)
      */
     public function __construct(
         public ?string $name = null,
@@ -29,6 +29,7 @@ final readonly class GoogleAgenda
         'emailAddresses' => ['value', 'type', 'displayName'],
         'addresses' => ['streetAddress', 'extendedAddress', 'poBox', 'city', 'region', 'postalCode', 'country', 'countryCode', 'formattedValue', 'type'],
         'urls' => ['value', 'type'],
+        'organizations' => ['name', 'title', 'department', 'type', 'location', 'jobDescription', 'symbol', 'phoneticName', 'domain', 'costCenter', 'startDate', 'endDate', 'current'],
     ];
 
     /** @param  array<mixed>  $data */
@@ -59,10 +60,7 @@ final readonly class GoogleAgenda
         $items = [];
 
         foreach (is_array($data[$field] ?? null) ? $data[$field] : [] as $item) {
-            $metadata = is_array($item) && is_array($item['metadata'] ?? null) ? $item['metadata'] : [];
-            $source = is_array($metadata['source'] ?? null) ? $metadata['source'] : [];
-
-            if (is_array($item) && ($source['type'] ?? null) === 'CONTACT') {
+            if (is_array($item) && self::isContactItem($item)) {
                 $items[] = $item;
             }
         }
@@ -70,6 +68,19 @@ final readonly class GoogleAgenda
         usort($items, fn (array $a, array $b): int => self::isPrimary($b) <=> self::isPrimary($a));
 
         return $items;
+    }
+
+    /**
+     * Item sem fonte informada conta como do contato; com fonte explícita, só a CONTACT (o perfil público da pessoa nunca é copiado).
+     *
+     * @param  array<mixed>  $item
+     */
+    public static function isContactItem(array $item): bool
+    {
+        $metadata = is_array($item['metadata'] ?? null) ? $item['metadata'] : [];
+        $source = is_array($metadata['source'] ?? null) ? $metadata['source'] : [];
+
+        return ! is_string($source['type'] ?? null) || $source['type'] === 'CONTACT';
     }
 
     /** @param  array<mixed>  $item */
@@ -114,14 +125,14 @@ final readonly class GoogleAgenda
 
     /**
      * @param  array<mixed>  $data
-     * @return list<array<string, string>>
+     * @return list<array<string, mixed>>
      */
     private static function entriesOf(array $data, string $field): array
     {
         $entries = [];
 
         foreach (self::contactItems($data, $field) as $item) {
-            $entry = array_filter(array_intersect_key($item, array_flip(self::WRITABLE[$field])), fn (mixed $value): bool => is_string($value) && $value !== '');
+            $entry = array_filter(array_intersect_key($item, array_flip(self::WRITABLE[$field])), fn (mixed $value): bool => $value !== '' && $value !== null && $value !== []);
 
             if ($entry !== []) {
                 $entries[] = $entry;
