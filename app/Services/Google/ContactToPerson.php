@@ -4,17 +4,16 @@ namespace App\Services\Google;
 
 use App\Models\Contact;
 use App\Rules\NoControlChars;
+use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
 
 /**
  * Contato do sistema -> `Person` do People API. Só entra o que o app tem e o Google aceita: texto com caractere de
- * controle ou de direção (bidi) é descartado, URL só http(s) sem usuário e senha, e `names`, `birthdays` e `biographies`
+ * controle é descartado e as marcas de direção (bidi) são removidas, URL só http(s) sem usuário e senha, e `names`, `birthdays` e `biographies`
  * levam no máximo um valor. O apelido interno nunca vai.
  */
 class ContactToPerson
 {
-    private const FIELDS = ['names', 'phoneNumbers', 'emailAddresses', 'organizations', 'addresses', 'biographies', 'birthdays', 'urls'];
-
     /**
      * @return array<string, mixed>
      */
@@ -35,13 +34,18 @@ class ContactToPerson
     }
 
     /**
-     * A máscara completa: o campo que ficou vazio no app é limpo no Google junto com o resto.
+     * Só os campos que o app tem e que diferem do contato do Google (`$current`): campo vazio no app nunca entra na máscara, então o
+     * app nunca apaga nem encolhe dado no Google. E-mails, endereços e sites são somados aos de lá (`GoogleLists`) e saem da máscara
+     * se nada do app falta no Google; telefones ficam sempre (somados por `GooglePhones`).
      *
+     * @param  array<string, mixed>  $person
      * @return list<string>
      */
-    public function fields(): array
+    public function fieldsToSend(array $person, ?GooglePerson $current = null): array
     {
-        return self::FIELDS;
+        $fields = array_keys($person);
+
+        return $current === null ? $fields : array_values(array_filter($fields, fn (string $field): bool => ! GoogleFieldMatch::same($field, $person, $current)));
     }
 
     /**
@@ -52,10 +56,18 @@ class ContactToPerson
         return hash('sha256', (string) json_encode($this->sorted($person), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
-    /** Editado e com como ser achado no Google: telefone do WhatsApp (`@c.us`) ou e-mail. */
+    /** Com como ser achado no Google (telefone do WhatsApp `@c.us` ou e-mail) e editado, ou automático com a chave ligada. */
     public function isEligible(Contact $contact): bool
     {
-        return $contact->edited_at !== null && ($this->whatsappDigits($contact) !== null || $this->text($contact->email) !== null);
+        $findable = $this->whatsappDigits($contact) !== null || $this->text($contact->email) !== null;
+
+        return $findable && ($contact->edited_at !== null || ($this->isAuto($contact) && GoogleSettings::autoCreate()));
+    }
+
+    /** Marcado para o cadastro automático e ainda não espelhado no Google. */
+    public function isAuto(Contact $contact): bool
+    {
+        return $contact->google_auto_at !== null && $contact->google_resource_name === null;
     }
 
     /**
@@ -77,10 +89,10 @@ class ContactToPerson
         return $value;
     }
 
-    /** O texto limpo, ou `null` se estiver vazio ou tiver caractere que o Google não aceita. */
+    /** O texto limpo, ou `null` se estiver vazio ou tiver caractere de controle. */
     private function text(?string $value, bool $multiline = false): ?string
     {
-        $value = trim((string) $value);
+        $value = trim((string) preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', (string) $value));
 
         return $value !== '' && NoControlChars::isClean($value, $multiline) ? $value : null;
     }

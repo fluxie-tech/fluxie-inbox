@@ -42,6 +42,10 @@ class GoogleConnectionController extends Controller
             return $this->back('Não foi possível concluir a conexão com o Google. Tente de novo.');
         }
 
+        if (! in_array(self::SCOPES[0], (array) $user->approvedScopes, true)) {
+            return $this->back('Autorize o acesso aos Contatos do Google para conectar.');
+        }
+
         $account->connect((string) $user->getEmail(), $user->token, $user->refreshToken, $user->expiresIn);
         Auditor::record(AuditAction::GoogleConnected, auth()->user(), (string) $user->getEmail());
 

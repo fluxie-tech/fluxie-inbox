@@ -2,16 +2,21 @@
 
 namespace App\Services\Inbox;
 
+use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\WahaEvent;
+use App\Services\Google\ContactToPerson;
+use App\Settings\GoogleSettings;
 use Carbon\CarbonInterface;
 
 /**
  * Transforma um evento `message`/`message.any` do WAHA em contato + ticket + mensagem.
  *
  * Idempotente: o mesmo `wa_message_id` no mesmo canal nunca gera segunda linha.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects") a ingestão é o ponto onde contato, ticket, mensagem e as filas se encontram
  */
 class IngestMessage
 {
@@ -42,6 +47,7 @@ class IngestMessage
 
         $contact = ($this->resolveContact)($incoming->peer, $incoming->alternateJid, $incoming->pushName);
         $mode = IngestMode::of($event);
+        $this->markForGoogle($contact, $mode);
         $this->queueEnrichment($contact, $channel, $mode);
 
         // Já há ticket aberto do contato que começou antes desta mensagem: ela pertence a ele, não ao histórico.
@@ -58,6 +64,23 @@ class IngestMessage
         $freshAt = $this->freshAt($event, $incoming, $mode);
 
         return ($this->store)($channel, $contact, $incoming, $mode, $freshAt, $event->received_at);
+    }
+
+    /**
+     * Cliente novo ao vivo com celular entra no Google sozinho (a chave do cadastro automático ligada); a marca fica mesmo sem conta, para a varredura.
+     * Sem nome na chegada ele só é procurado no Google (`google_link_only`), nunca cadastrado.
+     */
+    private function markForGoogle(Contact $contact, IngestMode $mode): void
+    {
+        $newLiveClient = $mode === IngestMode::LIVE && $contact->wasRecentlyCreated;
+
+        if (! $newLiveClient || ! str_ends_with((string) $contact->wa_id, '@c.us') || ! GoogleSettings::autoCreate()) {
+            return;
+        }
+
+        $named = isset(app(ContactToPerson::class)->map($contact)['names']); // o mesmo nome limpo que vai ao Google
+        $contact->forceFill(['google_auto_at' => now(), 'google_link_only' => ! $named])->save();
+        SyncContactToGoogleJob::dispatchWhenConnected($contact);
     }
 
     /**

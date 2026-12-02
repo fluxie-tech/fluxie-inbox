@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
 use Carbon\CarbonImmutable;
 use Database\Factories\ContactFactory;
@@ -35,6 +36,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $google_payload_hash
  * @property CarbonImmutable|null $google_synced_at
  * @property CarbonImmutable|null $google_attempted_at
+ * @property CarbonImmutable|null $google_auto_at
+ * @property CarbonImmutable|null $google_pulled_at
+ * @property bool $google_link_only
  * @property string|null $google_error
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -80,6 +84,9 @@ class Contact extends Model
             'edited_at' => 'datetime',
             'google_synced_at' => 'datetime',
             'google_attempted_at' => 'datetime',
+            'google_auto_at' => 'datetime',
+            'google_pulled_at' => 'datetime',
+            'google_link_only' => 'boolean',
             'avatar_checked_at' => 'datetime',
         ];
     }
@@ -114,14 +121,17 @@ class Contact extends Model
     }
 
     /**
-     * Editado, com como ser achado no Google (telefone do WhatsApp ou e-mail) e ainda não enviado, ou alterado depois do último
+     * Editado (ou marcado para o cadastro automático, ainda não espelhado e com a chave ligada), com como ser achado no Google (telefone do WhatsApp ou e-mail) e ainda não enviado, ou alterado depois do último
      * envio. O envio grava `google_synced_at` e `updated_at` no mesmo instante; qualquer edição posterior desfaz a igualdade.
      *
      * @param  Builder<Contact>  $query
      */
     public function scopePendingGoogle(Builder $query): void
     {
-        $query->whereNotNull('edited_at')
+        $auto = GoogleSettings::autoCreate();
+
+        $query->where(fn (Builder $query) => $query->whereNotNull('edited_at')
+            ->when($auto, fn (Builder $query) => $query->orWhere(fn (Builder $query) => $query->whereNotNull('google_auto_at')->whereNull('google_resource_name'))))
             ->where(fn (Builder $query) => $query->where('wa_id', 'like', '%@c.us')->orWhereNotNull('email'))
             ->where(fn (Builder $query) => $query->whereNull('google_synced_at')->orWhereColumn('updated_at', '>', 'google_synced_at'));
     }

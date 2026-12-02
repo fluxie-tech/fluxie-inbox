@@ -4,6 +4,7 @@
 // public/vendor/emoji/pt.json: nada é pedido a CDN nem a terceiros. O emoji escolhido sobe como o evento `emoji-insert`, que o
 // `composerMode` trata inserindo no cursor do campo; fechar com Esc devolve o foco ao campo (`composer-focus`).
 
+import { consumeEscape } from './escape-consumer.js';
 import { shown } from './shown.js';
 
 document.addEventListener('alpine:init', () => {
@@ -50,9 +51,13 @@ document.addEventListener('alpine:init', () => {
         },
 
         // Esc devolve o foco ao campo; o clique fora só fecha (o foco fica onde a pessoa clicou).
-        close(refocus = false) {
+        close(refocus = false, event = null) {
             if (! this.open) {
                 return;
+            }
+
+            if (event !== null) {
+                consumeEscape(true, event);
             }
 
             this.open = false;

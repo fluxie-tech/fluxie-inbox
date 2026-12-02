@@ -230,7 +230,7 @@
             </header>
 
             @if ($panel === 'transfer')
-                <form wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
+                <form wire:key="panel-transfer" wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
                     {{-- Setor atual que não recebe tickets (desativado ou nenhum) segue como primeira opção, marcada e válida só junto com uma pessoa. --}}
                     @php
                         $currentOutside = $ticket->sector_id === null || ! $sectors->contains('id', $ticket->sector_id);
@@ -278,7 +278,7 @@
             @elseif ($panel === 'close')
                 {{-- Uma linha (motivo + botões) para não engolir a conversa; o resumo abre sozinho quando o motivo exige e, nos outros casos,
                      fica a um clique ("Adicionar resumo"). --}}
-                <form wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="space-y-2 border-b border-line bg-surface px-4 py-3">
+                <form wire:key="panel-close" wire:submit="close" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="space-y-2 border-b border-line bg-surface px-4 py-3">
                     <p class="text-xs text-ink-3">Encerrar {{ $ticket->protocol }}. A próxima mensagem do cliente abre um ticket novo.</p>
                     <div x-data="{ summary: false }" class="space-y-2">
                         <div class="flex flex-wrap items-start gap-2">
@@ -439,13 +439,13 @@
                                 {{-- Coluna larga (@md): uma linha só. Coluna estreita (1280 px com o painel de contato aberto): o campo ocupa a linha de cima e as ferramentas ficam embaixo. --}}
                                 <div data-testid="composer-tools" class="flex flex-wrap items-end gap-2">
                                 {{-- Seletor de emoji: o elemento vive no Alpine (wire:ignore); ver resources/js/emoji-picker.js --}}
-                                <div class="relative" wire:ignore x-data="emojiPicker" x-on:keydown.escape="close(true)" x-on:click.outside="close()">
+                                <div class="relative" wire:ignore x-data="emojiPicker" x-on:keydown.escape.window.capture="close(true, $event)" x-on:click.outside="close()">
                                     <flux:button type="button" variant="subtle" icon="face-smile" aria-label="Emoji" title="Emoji" aria-haspopup="dialog" x-bind:aria-expanded="open.toString()" x-on:click="toggle()" />
                                     <div x-ref="panel" x-show="open" x-cloak x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" role="dialog" aria-label="Seletor de emoji" class="origin-bottom-left absolute bottom-full start-0 z-20 mb-2 overflow-hidden rounded-lg border border-line shadow-lg"></div>
                                 </div>
                                 <flux:button type="button" variant="subtle" icon="paper-clip" aria-label="Anexar arquivo" title="Anexar arquivo" x-show="mode === 'reply'" x-on:click="$refs.picker.click()" />
 
-                                <div class="relative" x-on:keydown.escape.window="closeQuickReplies()" x-on:click.outside="$wire.showQuickReplies && $wire.set('showQuickReplies', false)">
+                                <div class="relative" x-on:keydown.escape.window.capture="closeQuickReplies($event)" x-on:click.outside="$wire.showQuickReplies && $wire.set('showQuickReplies', false)">
                                     {{-- Coluna muito estreita (celular): o gatilho vira "+", e a lista é a mesma. --}}
                                     <flux:button type="button" variant="subtle" icon="bolt" class="@max-sm:hidden" aria-label="Respostas rápidas" title="Respostas rápidas" aria-haspopup="true" aria-expanded="{{ $showQuickReplies ? 'true' : 'false' }}" wire:click="toggleQuickReplies" />
                                     <flux:button type="button" variant="subtle" icon="plus" class="@sm:hidden" aria-label="Mais ações do compositor" title="Mais ações: respostas rápidas" aria-haspopup="true" aria-expanded="{{ $showQuickReplies ? 'true' : 'false' }}" wire:click="toggleQuickReplies" />

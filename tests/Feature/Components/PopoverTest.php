@@ -27,7 +27,7 @@ class PopoverTest extends TestCase
     {
         $html = $this->html();
 
-        $this->assertStringContainsString('x-on:keydown.escape.window="escape"', $html);
+        $this->assertStringContainsString('x-on:keydown.escape.window.capture="escape"', $html);
         $this->assertStringContainsString('x-on:click.outside="dismiss"', $html);
     }
 

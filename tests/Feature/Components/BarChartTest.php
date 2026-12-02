@@ -42,7 +42,7 @@ class BarChartTest extends TestCase
     {
         $html = $this->chart([['label' => 'Vendas', 'value' => 6]]);
 
-        $this->assertStringContainsString('<table class="sr-only">', $html);
+        $this->assertMatchesRegularExpression('/<div class="sr-only">\s*<table>/', $html);
         $this->assertStringContainsString('<caption>Volume por setor</caption>', $html);
         $this->assertStringContainsString('aria-hidden="true"', $html);
     }

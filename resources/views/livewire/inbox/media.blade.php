@@ -32,7 +32,7 @@
     @else
         {{-- Foto como no WhatsApp: largura fixa e altura máxima; a mais alta que o limite é cortada. --}}
         {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. --}}
-        <div x-data="{ open: false }" x-on:keydown.escape.window="open = false" class="relative w-fit max-w-full">
+        <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
             <button type="button" data-photo-box x-on:click="open = true" class="block w-72 max-w-full cursor-zoom-in overflow-hidden rounded-lg"><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="max-h-80 w-full object-cover"></button>
             <template x-teleport="body">
                 <div data-photo-preview x-show="open" x-cloak x-on:click="open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">

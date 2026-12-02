@@ -2,8 +2,10 @@
 
 namespace App\Services\Google;
 
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
@@ -17,34 +19,36 @@ class PeopleClient
 {
     private const BASE = 'https://people.googleapis.com/v1';
 
-    private const READ_FIELDS = 'names,phoneNumbers,emailAddresses,metadata';
+    private const READ_FIELDS = 'names,phoneNumbers,emailAddresses,organizations,addresses,biographies,birthdays,urls,metadata';
+
+    private const BATCH_LIMIT = 200;
 
     private const MAX_ATTEMPTS = 4;
 
-    // Pior caso de um envio: 6 chamadas de 10 s mais 40 s de espera cabem nos 110 s do job (`SyncContactToGoogleJob`).
+    // Garantia: um envio nunca passa de 90 s de chamadas e esperas (prazo único, `$deadline`); o job (`SyncContactToGoogleJob`) tem 110 s.
     private const TIMEOUT_SECONDS = 10;
 
-    private const MAX_TOTAL_WAIT_SECONDS = 40;
+    private const MAX_TOTAL_WAIT_SECONDS = 30;
 
     private const MAX_BACKOFF_SECONDS = 30;
 
-    private bool $warmedUp = false;
+    private const WARMUP_TTL_SECONDS = 600;
+
+    private const WARMUP_WAIT_SECONDS = 3;
 
     private int $waitedSeconds = 0;
 
-    public function __construct(private readonly string $accessToken) {}
+    public function __construct(private readonly string $accessToken, private readonly string $account = '', private readonly ?CarbonInterface $deadline = null) {}
 
     /**
-     * A busca do Google é por prefixo e usa um cache preguiçoso: a primeira consulta de cada instância é vazia, só para aquecê-lo.
+     * A busca do Google é por prefixo e usa um cache preguiçoso: uma consulta vazia o aquece (uma vez por conta a cada 10 minutos) e só
+     * alguns segundos depois a busca de verdade acha o contato; sem a espera o existente não aparece e vira duplicado.
      *
      * @return list<GooglePerson>
      */
     public function searchContacts(string $query): array
     {
-        if (! $this->warmedUp) {
-            $this->warmedUp = true;
-            $this->request('GET', '/people:searchContacts', ['query' => '', 'readMask' => self::READ_FIELDS, 'pageSize' => 10]);
-        }
+        $this->warmUp();
 
         $results = $this->request('GET', '/people:searchContacts', ['query' => $query, 'readMask' => self::READ_FIELDS, 'pageSize' => 10])->json('results');
         $found = [];
@@ -56,6 +60,20 @@ class PeopleClient
         }
 
         return $found;
+    }
+
+    private function warmUp(): void
+    {
+        $key = 'google:warmup:'.$this->account;
+
+        if (Cache::has($key)) {
+            return;
+        }
+
+        $this->request('GET', '/people:searchContacts', ['query' => '', 'readMask' => self::READ_FIELDS, 'pageSize' => 10]);
+        $this->assertTimeLeft(self::WARMUP_WAIT_SECONDS, 'unavailable');
+        Cache::put($key, true, self::WARMUP_TTL_SECONDS);
+        Sleep::for(self::WARMUP_WAIT_SECONDS)->seconds();
     }
 
     public function getContact(string $resourceName): ?GooglePerson
@@ -71,6 +89,33 @@ class PeopleClient
 
             throw $e;
         }
+    }
+
+    /**
+     * Lê vários contatos de uma vez (até 200). A chave é o nome pedido (o `resourceName` devolvido muda em contato mesclado);
+     * `null` é contato que não existe mais; item com outro erro fica fora, para o chamador tentar de novo depois.
+     *
+     * @param  list<string>  $resourceNames
+     * @return array<string, ?GooglePerson>
+     */
+    public function batchGet(array $resourceNames): array
+    {
+        if ($resourceNames === []) {
+            return [];
+        }
+
+        if (count($resourceNames) > self::BATCH_LIMIT) {
+            throw new GooglePeopleException('bad_request');
+        }
+
+        foreach ($resourceNames as $name) {
+            $this->assertResourceName($name);
+        }
+
+        // `resourceNames` se repete sem colchetes; um array na query do Laravel viria como `resourceNames[0]`.
+        $query = implode('&', array_map(fn (string $name): string => 'resourceNames='.rawurlencode($name), $resourceNames)).'&personFields='.rawurlencode(self::READ_FIELDS);
+
+        return GoogleBatch::parse($this->request('GET', '/people:batchGet', $query)->json('responses'));
     }
 
     /**
@@ -103,22 +148,29 @@ class PeopleClient
         return GooglePerson::fromApi($response->json());
     }
 
+    public static function isResourceName(string $resourceName): bool
+    {
+        return preg_match('#^people/[A-Za-z0-9_-]+$#', $resourceName) === 1;
+    }
+
     private function assertResourceName(string $resourceName): void
     {
-        if (preg_match('#^people/[A-Za-z0-9_-]+$#', $resourceName) !== 1) {
+        if (! self::isResourceName($resourceName)) {
             throw new GooglePeopleException('bad_request');
         }
     }
 
     /**
-     * @param  array<string, mixed>  $query
+     * @param  array<string, mixed>|string  $query
      * @param  array<string, mixed>|null  $body
      */
-    private function request(string $method, string $path, array $query, ?array $body = null): Response
+    private function request(string $method, string $path, array|string $query, ?array $body = null): Response
     {
         $isRead = $method === 'GET';
 
         for ($attempt = 1; ; $attempt++) {
+            $this->assertTimeLeft(self::TIMEOUT_SECONDS, 'unavailable');
+
             try {
                 $response = Http::withToken($this->accessToken)->acceptJson()->timeout(self::TIMEOUT_SECONDS)
                     ->send($method, self::BASE.$path, array_filter(['query' => $query, 'json' => $body === null ? null : ($body === [] ? (object) [] : $body)], fn ($v) => $v !== null));
@@ -171,12 +223,22 @@ class PeopleClient
         $this->pause(min(self::MAX_BACKOFF_SECONDS, 2 ** ($attempt - 1)), $reason, random_int(0, 250));
     }
 
+    /** Desiste com o motivo dado se o próximo passo (chamada ou espera) passaria do prazo do envio. */
+    private function assertTimeLeft(int $seconds, string $reason): void
+    {
+        if ($this->deadline !== null && now()->addSeconds($seconds)->greaterThan($this->deadline)) {
+            throw new GooglePeopleException($reason);
+        }
+    }
+
     /**
      * Espera, dentro de um orçamento por envio: o job tem tempo limite e, se estourar, o Laravel derruba o processo da fila.
      * Sem orçamento para esperar, desiste com o motivo da falha; a varredura reenvia depois.
      */
     private function pause(int $seconds, string $reason, int $jitterMs = 0): void
     {
+        $this->assertTimeLeft($seconds, $reason);
+
         if ($this->waitedSeconds + $seconds > self::MAX_TOTAL_WAIT_SECONDS) {
             throw new GooglePeopleException($reason);
         }

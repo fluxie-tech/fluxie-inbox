@@ -3,26 +3,41 @@
 namespace App\Services\Google;
 
 use App\Models\Contact;
+use App\Settings\GoogleSettings;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Espelha um contato editado no Google Contatos (só de ida). Devolve `created`, `updated`, `unchanged`, `skipped` ou `failed`
+ * Espelha um contato editado no Google Contatos (só de ida). Devolve `created`, `linked` (só ligado ao que já existia, no envio automático), `updated`, `unchanged`, `skipped` ou `failed`
  * e nunca lança erro do Google: a falha fica em `contacts.google_error`, para a ficha mostrar e a rotina reenviar.
  *
- * Contato que já existe no Google (mesmo telefone ou e-mail) é adotado, nunca duplicado, e nesse primeiro envio só vão os
- * campos que o app tem. Depois, o contato já espelhado leva a máscara completa e o campo esvaziado no app é limpo lá.
+ * Contato que já existe no Google (mesmo telefone ou e-mail) é adotado, nunca duplicado. A máscara do envio só leva o que o app
+ * tem e difere do Google; as listas (telefones, e-mails...) são somadas ao que lá existe. Nunca apaga nem encolhe nada no Google:
+ * campo esvaziado no app fica como está lá.
  */
 class SyncContactToGoogle
 {
-    public function __construct(private readonly GoogleAccount $account, private readonly ContactToPerson $mapper) {}
+    /** Um envio nunca passa disto, contando desde antes do refresh do token (15 s), as chamadas, as esperas e a renovação; o job tem 110 s. */
+    private const DEADLINE_SECONDS = 90;
+
+    /** O tempo limite do refresh em `GoogleAccount`: só se renova com este tempo de sobra. */
+    private const RENEW_SECONDS = 15;
+
+    public function __construct(private readonly GoogleAccount $account, private readonly ContactToPerson $mapper, private readonly GoogleToContact $puller, private readonly GoogleContactFinder $finder) {}
 
     public function __invoke(Contact $contact): string
     {
         if (! $this->account->isConnected() || ! $this->mapper->isEligible($contact)) {
-            return 'skipped';
+            return $this->skip($contact);
         }
 
+        $auto = $this->mapper->isAuto($contact) && $contact->edited_at === null;
         $person = $this->mapper->map($contact);
+
+        if ($auto) {
+            $person = array_intersect_key($person, ['names' => true, 'phoneNumbers' => true]);
+        }
+
         $hash = $this->mapper->hash($person);
 
         if ($contact->google_resource_name !== null && $contact->google_payload_hash === $hash) {
@@ -31,6 +46,7 @@ class SyncContactToGoogle
             return 'unchanged';
         }
 
+        $deadline = now()->addSeconds(self::DEADLINE_SECONDS);
         $token = $this->account->accessToken();
         $contact->forceFill(['google_attempted_at' => now()])->save();
 
@@ -39,18 +55,46 @@ class SyncContactToGoogle
         }
 
         try {
-            [$result, $google] = $this->pushRenewingOnce($token, $contact, $person);
+            [$result, $google, $sent] = $this->pushRenewingOnce($token, $contact, $person, $auto, $deadline);
         } catch (GooglePeopleException $e) {
             return $this->fail($contact, $e->reason, $e);
+        }
+
+        return $this->record($contact, $result, $google, $sent);
+    }
+
+    /**
+     * Grava o resultado do envio. O hash é o do que foi enviado de fato: na adoção o cadastro do Google foi aplicado antes e o
+     * contato remapeado. Sem contato do Google (marcado sem nome na chegada: só se procura, nunca se cria, mesmo que o nome tenha
+     * chegado depois) o contato sai da fila.
+     *
+     * @param  array<string, mixed>  $sent
+     */
+    private function record(Contact $contact, string $result, ?GooglePerson $google, array $sent): string
+    {
+        if ($google === null) {
+            $contact->forceFill(['google_auto_at' => null, 'google_error' => null])->save();
+
+            return $result;
         }
 
         $this->settle($contact, [
             'google_resource_name' => $google->resourceName,
             'google_etag' => $google->etag,
-            'google_payload_hash' => $hash,
-        ]);
+            'google_payload_hash' => $result === 'linked' ? null : $this->mapper->hash($sent),
+        ] + ($result === 'created' ? ['google_pulled_at' => now()] : []));
 
         return $result;
+    }
+
+    /** Conectado mas inelegível: registra a tentativa, senão o contato preso voltaria no começo de toda varredura (com a chave desligada ele nem é pendente). */
+    private function skip(Contact $contact): string
+    {
+        if ($this->account->isConnected() && ($contact->edited_at !== null || GoogleSettings::autoCreate())) {
+            Contact::query()->whereKey($contact->id)->toBase()->update(['google_attempted_at' => now()]);
+        }
+
+        return 'skipped';
     }
 
     /**
@@ -58,42 +102,62 @@ class SyncContactToGoogle
      * administrador que reconecte a conta.
      *
      * @param  array<string, mixed>  $person
-     * @return array{string, GooglePerson}
+     * @return array{string, GooglePerson|null, array<string, mixed>}
      */
-    private function pushRenewingOnce(string $token, Contact $contact, array $person): array
+    private function pushRenewingOnce(string $token, Contact $contact, array $person, bool $auto, CarbonInterface $deadline): array
     {
         try {
-            return $this->push(new PeopleClient($token), $contact, $person);
+            return $this->push(new PeopleClient($token, $this->accountEmail(), $deadline), $contact, $person, $auto);
         } catch (GooglePeopleException $e) {
-            $renewed = $e->reason === 'unauthorized' ? $this->account->renew() : null;
-
-            if ($renewed === null) {
+            if ($e->reason !== 'unauthorized') {
                 throw $e;
             }
 
-            return $this->push(new PeopleClient($renewed), $contact, $person);
+            if (now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                throw new GooglePeopleException('unavailable');
+            }
+
+            $renewed = $this->account->renew() ?? throw new GooglePeopleException('unavailable');
+
+            return $this->push(new PeopleClient($renewed, $this->accountEmail(), $deadline), $contact, $person, $auto);
         }
     }
 
     /**
+     * Devolve o resultado, o contato do Google (`null` se não achado e só se procurava) e o `Person` enviado.
+     *
      * @param  array<string, mixed>  $person
-     * @return array{string, GooglePerson}
+     * @return array{string, GooglePerson|null, array<string, mixed>}
      */
-    private function push(PeopleClient $client, Contact $contact, array $person): array
+    private function push(PeopleClient $client, Contact $contact, array $person, bool $auto): array
     {
         $known = $contact->google_resource_name === null ? null : $client->getContact($contact->google_resource_name);
 
         if ($known !== null) {
-            return ['updated', $this->update($client, $known, $person, $this->mapper->fields())];
+            return ['updated', $this->update($client, $known, $person, $this->mapper->fieldsToSend($person, $known)), $person];
         }
 
-        $existing = $this->findExisting($client, $contact);
+        $existing = $this->finder->find($client, $contact);
 
-        if ($existing !== null) {
-            return ['updated', $this->update($client, $existing, $person, array_keys($person))];
+        if ($existing === null) {
+            return $auto && $contact->google_link_only ? ['not_found', null, $person] : ['created', $client->createContact($person), $person];
         }
 
-        return ['created', $client->createContact($person)];
+        // A busca do Google pode não trazer a fonte de cada campo: relê o achado e aplica o que veio dessa leitura.
+        $read = $client->getContact($existing->resourceName) ?? $existing;
+        $pull = GoogleSettings::autoCreate();
+
+        if ($pull) {
+            $this->puller->apply($contact, $read, false);
+        }
+
+        if ($auto) {
+            return ['linked', $read, $person];
+        }
+
+        $person = $pull ? $this->mapper->map($contact) : $person;
+
+        return ['updated', $this->update($client, $read, $person, $this->mapper->fieldsToSend($person, $read)), $person];
     }
 
     /**
@@ -106,8 +170,12 @@ class SyncContactToGoogle
     {
         $current = $this->withEtag($client, $current);
 
+        if ($fields === []) {
+            return $current;
+        }
+
         try {
-            return $client->updateContact($current, $person, $fields);
+            return $client->updateContact($current, GooglePatchBody::build($person, $fields, $current), $fields);
         } catch (GooglePeopleException $e) {
             $fresh = $e->reason === 'conflict' ? $client->getContact($current->resourceName) : null;
 
@@ -115,7 +183,7 @@ class SyncContactToGoogle
                 throw $e;
             }
 
-            return $client->updateContact($fresh, $person, $fields);
+            return $client->updateContact($fresh, GooglePatchBody::build($person, $fields, $fresh), $fields);
         }
     }
 
@@ -138,32 +206,9 @@ class SyncContactToGoogle
         return $fresh;
     }
 
-    /** A busca do Google é por prefixo: só vale quem tem exatamente o mesmo telefone (dígitos) ou o mesmo e-mail. */
-    private function findExisting(PeopleClient $client, Contact $contact): ?GooglePerson
+    private function accountEmail(): string
     {
-        $digits = str_ends_with((string) $contact->wa_id, '@c.us') ? preg_replace('/\D/', '', (string) $contact->wa_id) : null;
-
-        if ($digits !== null) {
-            foreach ($client->searchContacts('+'.$digits) as $candidate) {
-                if (in_array($digits, array_map(fn (string $phone): ?string => preg_replace('/\D/', '', $phone), $candidate->phones), true)) {
-                    return $candidate;
-                }
-            }
-        }
-
-        $email = strtolower(trim((string) $contact->email));
-
-        if ($email === '') {
-            return null;
-        }
-
-        foreach ($client->searchContacts($email) as $candidate) {
-            if (in_array($email, array_map(strtolower(...), $candidate->emails), true)) {
-                return $candidate;
-            }
-        }
-
-        return null;
+        return $this->account->current()->account_email ?? '';
     }
 
     /**

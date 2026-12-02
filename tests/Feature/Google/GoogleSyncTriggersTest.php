@@ -7,11 +7,16 @@ use App\Actions\Contacts\SaveContact;
 use App\Actions\Contacts\SyncPendingContacts;
 use App\Enums\GoogleConnectionStatus;
 use App\Enums\UserRole;
+use App\Jobs\PullFromGoogleJob;
 use App\Jobs\SyncContactToGoogleJob;
+use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Models\User;
+use App\Models\WahaEvent;
+use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\ResolveContact;
+use App\Settings\GoogleSettings;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,6 +26,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class GoogleSyncTriggersTest extends TestCase
@@ -79,6 +85,126 @@ class GoogleSyncTriggersTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    /** @param array<string, mixed> $extra */
+    private function ingest(string $from, ?string $push = 'Push Name', string $mode = 'live', array $extra = []): void
+    {
+        $channel = Channel::query()->first() ?? Channel::factory()->connected()->create(['waha_session' => 'main']);
+        $data = ['id' => 'false_'.uniqid(), 'from' => $from, 'fromMe' => false, 'body' => 'oi', 'timestamp' => now()->timestamp, 'notifyName' => $push] + $extra;
+        $event = WahaEvent::create([
+            'waha_event_id' => 'evt_'.uniqid(), 'channel_id' => $channel->id, 'event' => 'message', 'session' => 'main', 'received_at' => now(),
+            'payload' => ['event' => 'message', 'session' => 'main', 'mode' => $mode, 'payload' => $data],
+        ]);
+
+        app(IngestMessage::class)($event);
+    }
+
+    public function test_cliente_novo_ao_vivo_com_nome_e_celular_fica_marcado_e_enfileira(): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('5516997524950@c.us');
+
+        $contact = Contact::query()->where('wa_id', '5516997524950@c.us')->firstOrFail();
+        $this->assertNotNull($contact->google_auto_at);
+        $this->assertQueuedFor($contact);
+    }
+
+    public function test_cliente_novo_com_nome_nao_fica_so_para_procurar(): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('5516997524950@c.us');
+
+        $this->assertFalse(Contact::query()->firstOrFail()->google_link_only);
+    }
+
+    /** @return array<string, array{string|null}> */
+    public static function semNome(): array
+    {
+        return ['sem nome' => [null], 'nome em branco' => ['   '], 'nome só de marcas bidi' => ["\u{200E}\u{200F}"]];
+    }
+
+    #[DataProvider('semNome')]
+    public function test_cliente_novo_sem_nome_e_marcado_so_para_procurar_e_enfileira(?string $push): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('5516997524950@c.us', $push);
+
+        $contact = Contact::query()->where('wa_id', '5516997524950@c.us')->firstOrFail();
+        $this->assertNotNull($contact->google_auto_at);
+        $this->assertTrue($contact->google_link_only);
+        $this->assertQueuedFor($contact);
+    }
+
+    public function test_lid_com_telefone_no_sender_alt_vira_cliente_com_celular_e_e_marcado(): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('98765@lid', 'Ana', 'live', ['_data' => ['Info' => ['SenderAlt' => '5516997524950@s.whatsapp.net']]]);
+
+        $contact = Contact::query()->where('wa_id', '5516997524950@c.us')->firstOrFail();
+        $this->assertNotNull($contact->google_auto_at);
+        $this->assertQueuedFor($contact);
+    }
+
+    public function test_chave_ligada_com_conta_a_reautenticar_marca_sem_enfileirar(): void
+    {
+        Queue::fake();
+        $this->connect(GoogleConnectionStatus::NEEDS_REAUTH);
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('5516997524950@c.us');
+
+        $this->assertNotNull(Contact::query()->firstOrFail()->google_auto_at);
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
+    }
+
+    /** @return array<string, array{string, ?string, string, bool}> */
+    public static function semMarca(): array
+    {
+        return [
+            'lid sem telefone' => ['98765@lid', 'Ana', 'live', true],
+            'recuperada' => ['5516997524950@c.us', 'Ana', 'recovered', true],
+            'importada' => ['5516997524950@c.us', 'Ana', 'imported', true],
+            'chave desligada' => ['5516997524950@c.us', 'Ana', 'live', false],
+        ];
+    }
+
+    #[DataProvider('semMarca')]
+    public function test_casos_que_nao_marcam_nem_enfileiram(string $from, ?string $push, string $mode, bool $toggle): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate($toggle);
+
+        $this->ingest($from, $push, $mode);
+
+        $this->assertNull(Contact::query()->firstOrFail()->google_auto_at);
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
+    }
+
+    public function test_contato_que_ja_existia_nao_e_marcado(): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+        $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'name' => 'Já tinha nome']);
+
+        $this->ingest('5516997524950@c.us');
+
+        $this->assertNull($contact->fresh()?->google_auto_at);
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
+    }
+
     public function test_job_e_unico_por_contato_e_nao_prende_a_proxima_edicao(): void
     {
         $job = new SyncContactToGoogleJob(7);
@@ -113,6 +239,7 @@ class GoogleSyncTriggersTest extends TestCase
         $user->token = 'access';
         $user->refreshToken = 'refresh';
         $user->expiresIn = 3600;
+        $user->approvedScopes = ['https://www.googleapis.com/auth/contacts', 'email'];
         $provider = Mockery::mock(GoogleProvider::class);
         $provider->shouldReceive('user')->andReturn($user);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
@@ -142,6 +269,69 @@ class GoogleSyncTriggersTest extends TestCase
             $this->assertQueuedFor($contact);
         }
         Queue::assertPushed(SyncContactToGoogleJob::class, 3);
+    }
+
+    public function test_varredura_inclui_automatico_so_com_a_chave_ligada_e_ate_ser_espelhado(): void
+    {
+        Queue::fake();
+        $this->connect();
+        $auto = fn (array $attributes = []): Contact => tap(Contact::factory()->create($attributes + ['wa_id' => '5516997524950@c.us']), fn (Contact $c) => $c->forceFill(['google_auto_at' => now()])->save());
+        $new = $auto();
+        $auto(['wa_id' => '5516997524951@c.us', 'google_resource_name' => 'people/c1', 'google_synced_at' => now(), 'updated_at' => now()->addMinute()]);
+
+        $this->assertSame(0, app(SyncPendingContacts::class)(), 'chave desligada');
+
+        GoogleSettings::setAutoCreate(true);
+        $this->assertSame(1, app(SyncPendingContacts::class)());
+        $this->assertQueuedFor($new);
+    }
+
+    public function test_varredura_enfileira_no_maximo_100_por_rodada_na_ordem_do_id(): void
+    {
+        Queue::fake();
+        $this->connect();
+        Contact::factory()->edited()->count(150)->create();
+
+        $this->assertSame(100, app(SyncPendingContacts::class)());
+
+        $first = Contact::query()->orderBy('id')->limit(100)->pluck('id')->all();
+        $pushed = Queue::pushed(SyncContactToGoogleJob::class)->map(fn (SyncContactToGoogleJob $job): int => $job->contactId)->all();
+        $this->assertSame($first, $pushed);
+    }
+
+    public function test_varredura_nao_deixa_os_ja_tentados_travarem_os_novos(): void
+    {
+        Queue::fake();
+        $this->connect();
+        Contact::factory()->edited()->count(100)->create(['google_attempted_at' => now()->subMinutes(5)]);
+        $fresh = $this->pending();
+
+        $this->assertSame(100, app(SyncPendingContacts::class)());
+
+        $this->assertQueuedFor($fresh);
+    }
+
+    public function test_varredura_despacha_a_passada_so_com_chave_ligada_conta_e_contato_a_ler(): void
+    {
+        Queue::fake();
+        Contact::factory()->create(['google_resource_name' => 'people/c1']);
+
+        GoogleSettings::setAutoCreate(true);
+        app(SyncPendingContacts::class)();
+        Queue::assertNotPushed(PullFromGoogleJob::class);
+
+        GoogleSettings::setAutoCreate(false);
+        $this->connect();
+        $this->assertSame(0, app(SyncPendingContacts::class)());
+        Queue::assertNotPushed(PullFromGoogleJob::class);
+
+        GoogleSettings::setAutoCreate(true);
+        $this->assertSame(0, app(SyncPendingContacts::class)());
+        Queue::assertPushed(PullFromGoogleJob::class, 1);
+
+        Contact::query()->update(['google_pulled_at' => now()]);
+        app(SyncPendingContacts::class)();
+        Queue::assertPushed(PullFromGoogleJob::class, 1);
     }
 
     public function test_varredura_nao_faz_nada_sem_conexao_ativa(): void

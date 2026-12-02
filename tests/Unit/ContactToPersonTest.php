@@ -4,10 +4,16 @@ namespace Tests\Unit;
 
 use App\Models\Contact;
 use App\Services\Google\ContactToPerson;
+use App\Services\Google\GoogleAgenda;
+use App\Services\Google\GooglePerson;
+use App\Settings\GoogleSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ContactToPersonTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -23,6 +29,44 @@ class ContactToPersonTest extends TestCase
     private function map(array $attributes = []): array
     {
         return (new ContactToPerson)->map($this->contact($attributes));
+    }
+
+    private function google(GoogleAgenda $agenda = new GoogleAgenda, string ...$emails): GooglePerson
+    {
+        return new GooglePerson('people/c1', 'E1', ['+5516997524950'], array_values($emails), agenda: $agenda);
+    }
+
+    public function test_fields_to_send_tira_o_que_ja_e_igual_no_google_e_mantem_telefones_e_o_que_mudou(): void
+    {
+        $mapper = new ContactToPerson;
+        $contact = $this->contact([
+            'name' => 'Maria S.', 'email' => 'a@x.com', 'company' => 'Acme', 'job_title' => 'Gerente', 'address' => 'Rua A, 1',
+            'notes' => 'nota', 'birthday' => '1990-05-10', 'urls' => ['https://a.com', 'https://b.com'],
+        ]);
+        $google = $this->google(new GoogleAgenda(
+            name: 'Maria Silva', email: 'a@x.com', company: 'Acme', jobTitle: 'Gerente', address: 'Rua A, 1', addresses: ['Rua A, 1', 'Rua B, 2'],
+            notes: 'nota', birthday: ['year' => 1990, 'month' => 5, 'day' => 10], urls: ['https://a.com', 'https://b.com', 'https://c.com'],
+            entries: [
+                'emailAddresses' => [['value' => 'a@x.com'], ['value' => 'b@x.com']],
+                'organizations' => [['name' => 'Acme', 'title' => 'Gerente']],
+                'addresses' => [['formattedValue' => 'Rua A, 1'], ['formattedValue' => 'Rua B, 2']],
+                'urls' => [['value' => 'https://a.com'], ['value' => 'https://b.com'], ['value' => 'https://c.com']],
+            ],
+        ), 'a@x.com', 'b@x.com');
+
+        $fields = $mapper->fieldsToSend($mapper->map($contact), $google);
+
+        $this->assertSame(['names', 'phoneNumbers'], $fields);
+    }
+
+    public function test_fields_to_send_so_leva_o_que_o_app_tem_e_difere_e_nunca_limpa_campo_vazio(): void
+    {
+        $mapper = new ContactToPerson;
+        $google = $this->google(new GoogleAgenda(email: 'a@x.com', company: 'Acme', entries: ['emailAddresses' => [['value' => 'a@x.com']], 'organizations' => [['name' => 'Acme']]]), 'a@x.com');
+        $person = $mapper->map($this->contact(['email' => 'novo@x.com', 'company' => 'Acme']));
+
+        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses'], $mapper->fieldsToSend($person, $google));
+        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses', 'organizations'], $mapper->fieldsToSend($person));
     }
 
     public function test_perfil_completo(): void
@@ -68,15 +112,21 @@ class ContactToPersonTest extends TestCase
         $this->assertSame([['title' => 'Compras']], $this->map(['job_title' => 'Compras'])['organizations']);
     }
 
-    public function test_texto_com_caractere_bidi_ou_de_controle_e_descartado(): void
+    public function test_texto_com_caractere_de_controle_e_descartado(): void
     {
-        $person = $this->map(['name' => "Maria\u{202E}", 'company' => "Ac\x00me", 'email' => "a@b.com\u{200F}", 'address' => "Rua\u{202A}", 'notes' => "ok\x07"]);
+        $person = $this->map(['name' => 'Maria', 'company' => "Ac\x00me", 'notes' => "ok\x07"]);
 
-        $this->assertArrayNotHasKey('names', $person);
         $this->assertArrayNotHasKey('organizations', $person);
-        $this->assertArrayNotHasKey('emailAddresses', $person);
-        $this->assertArrayNotHasKey('addresses', $person);
         $this->assertArrayNotHasKey('biographies', $person);
+    }
+
+    public function test_marca_de_direcao_e_removida_e_o_texto_segue(): void
+    {
+        $person = $this->map(['name' => "\u{202A}Maria\u{202E} Silva\u{200F}", 'company' => "\u{2066}Acme\u{2069}", 'email' => "a@b.com\u{200E}"]);
+
+        $this->assertSame([['unstructuredName' => 'Maria Silva']], $person['names']);
+        $this->assertSame([['name' => 'Acme']], $person['organizations']);
+        $this->assertSame([['value' => 'a@b.com']], $person['emailAddresses']);
     }
 
     public function test_quebra_de_linha_so_vale_em_endereco_e_observacoes(): void
@@ -103,14 +153,6 @@ class ContactToPersonTest extends TestCase
         $this->assertCount(1, $person['biographies']);
     }
 
-    public function test_mascara_completa_de_campos(): void
-    {
-        $this->assertSame(
-            ['names', 'phoneNumbers', 'emailAddresses', 'organizations', 'addresses', 'biographies', 'birthdays', 'urls'],
-            (new ContactToPerson)->fields(),
-        );
-    }
-
     public function test_hash_igual_para_o_mesmo_conteudo_em_qualquer_ordem(): void
     {
         $mapper = new ContactToPerson;
@@ -127,5 +169,24 @@ class ContactToPersonTest extends TestCase
         $this->assertTrue($mapper->isEligible($this->contact(['wa_id' => null, 'lid' => '123@lid', 'email' => 'a@b.com'])));
         $this->assertFalse($mapper->isEligible($this->contact(['wa_id' => null, 'lid' => '123@lid'])), 'só LID e sem e-mail');
         $this->assertFalse($mapper->isEligible($this->contact(['edited_at' => null])), 'nunca editado');
+    }
+
+    public function test_automatico_so_e_elegivel_com_a_chave_ligada_e_enquanto_nao_espelhado(): void
+    {
+        $mapper = new ContactToPerson;
+        $auto = $this->contact(['edited_at' => null]);
+        $auto->forceFill(['google_auto_at' => now()]);
+
+        $this->assertTrue($mapper->isAuto($auto));
+        $this->assertFalse($mapper->isEligible($auto), 'chave desligada');
+
+        GoogleSettings::setAutoCreate(true);
+        $this->assertTrue($mapper->isEligible($auto));
+
+        $auto->google_resource_name = 'people/c1';
+        $this->assertFalse($mapper->isAuto($auto), 'já espelhado');
+        $this->assertFalse($mapper->isEligible($auto));
+
+        $this->assertFalse($mapper->isEligible($this->contact(['edited_at' => null, 'wa_id' => null, 'lid' => '1@lid'])->forceFill(['google_auto_at' => now()])), 'sem como ser achado');
     }
 }

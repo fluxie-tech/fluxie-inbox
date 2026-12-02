@@ -3,14 +3,13 @@
 namespace App\Livewire\Forms;
 
 use App\Models\Contact;
-use App\Rules\NoControlChars;
-use Closure;
+use App\Support\ContactFieldRules;
 use Livewire\Form;
 
 /** Campos editáveis do contato: o mesmo formulário serve à ficha do inbox e à tela Contatos. */
 class ContactForm extends Form
 {
-    public const MAX_URLS = 5;
+    public const MAX_URLS = ContactFieldRules::MAX_URLS;
 
     public string $name = '';
 
@@ -71,19 +70,7 @@ class ContactForm extends Form
      */
     public function rules(): array
     {
-        return [
-            'name' => ['required', 'string', 'max:120', new NoControlChars],
-            'nickname' => ['nullable', 'string', 'max:120', new NoControlChars],
-            'phone2' => ['nullable', 'string', 'max:32', new NoControlChars],
-            'email' => ['nullable', 'email', 'max:255', new NoControlChars],
-            'company' => ['nullable', 'string', 'max:120', new NoControlChars],
-            'jobTitle' => ['nullable', 'string', 'max:120', new NoControlChars],
-            'address' => ['nullable', 'string', 'max:500', new NoControlChars(allowNewlines: true)],
-            'notes' => ['nullable', 'string', 'max:4000', new NoControlChars(allowNewlines: true)],
-            'birthday' => ['nullable', 'date_format:Y-m-d'],
-            'urls' => ['array', 'max:'.self::MAX_URLS],
-            'urls.*' => ['nullable', 'string', 'max:2048', new NoControlChars, $this->plainWebAddress(...)],
-        ];
+        return ContactFieldRules::all();
     }
 
     /**
@@ -100,23 +87,5 @@ class ContactForm extends Form
             'notes.max' => 'As observações podem ter até 4000 caracteres.',
             'address.max' => 'O endereço pode ter até 500 caracteres.',
         ];
-    }
-
-    /**
-     * Só http(s), sem usuário e senha na URL. A assinatura da regra em closure traz o atributo.
-     *
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter")
-     */
-    private function plainWebAddress(string $attribute, mixed $value, Closure $fail): void
-    {
-        if (! is_string($value) || trim($value) === '') {
-            return;
-        }
-
-        $parts = parse_url(trim($value));
-
-        if ($parts === false || ! in_array($parts['scheme'] ?? '', ['http', 'https'], true) || ! isset($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-            $fail('Endereço de site inválido: use http:// ou https:// e sem usuário e senha.');
-        }
     }
 }

@@ -2,9 +2,11 @@
 
 namespace App\Actions\Contacts;
 
+use App\Jobs\PullFromGoogleJob;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Contact;
 use App\Services\Google\GoogleAccount;
+use App\Settings\GoogleSettings;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -14,6 +16,8 @@ use Illuminate\Database\Eloquent\Builder;
 class SyncPendingContacts
 {
     private const RETRY_AFTER_ERROR_HOURS = 1;
+
+    private const MAX_PER_RUN = 100;
 
     public function __construct(private readonly GoogleAccount $account) {}
 
@@ -26,15 +30,25 @@ class SyncPendingContacts
 
         $count = 0;
 
+        // Em lotes: o que passar de 100 segue na próxima rodada (a varredura roda de tempos em tempos).
         Contact::query()
             ->pendingGoogle()
             ->where(fn (Builder $query) => $query
                 ->whereNull('google_error')
                 ->orWhere('google_attempted_at', '<=', now()->subHours(self::RETRY_AFTER_ERROR_HOURS)))
+            ->orderByRaw('google_attempted_at asc nulls first')
+            ->orderBy('id')
+            ->limit(self::MAX_PER_RUN)
+            ->get()
             ->each(function (Contact $contact) use (&$count): void {
                 SyncContactToGoogleJob::dispatch($contact->id);
                 $count++;
             });
+
+        // Com a chave ligada, a passada única lê o cadastro dos ligados que ainda não foram lidos; não entra na contagem de envios.
+        if (GoogleSettings::autoCreate() && PullFromGoogleJob::toRead()->exists()) {
+            PullFromGoogleJob::dispatch();
+        }
 
         return $count;
     }

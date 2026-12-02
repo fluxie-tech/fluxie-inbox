@@ -59,7 +59,7 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        // Na captura da janela e só com o menu aberto: o Esc fecha o menu e não chega ao que mais escuta Esc (respostas rápidas, emoji).
+        // Na captura da janela e só com o menu aberto: o Esc fecha o menu e não chega ao alvo nem à fase de bolha (o painel da conversa). Os outros ouvintes de captura na window (respostas rápidas, emoji) também rodam, mas só consomem o que estiver aberto.
         escape(event) {
             if (this.open) {
                 event.stopPropagation();

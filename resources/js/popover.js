@@ -3,6 +3,8 @@
 // o valor só vai ao servidor numa requisição. Para ele não vazar numa requisição qualquer, qualquer fechamento com mudança nos campos
 // (`touch`) aplica (`$wire.$refresh()`); "Limpar" descarta (`reset`). Visual e comportamento inspirados no Popover do Flux Pro; código próprio. Fica aqui, e não num `x-data` inline, porque o build CSP do Alpine não aceita método dentro do atributo.
 // `this.$el` muda conforme o elemento que dispara o evento: a raiz do componente fica guardada em `root`.
+import { consumeEscape } from './escape-consumer.js';
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('popover', () => ({
         root: null,
@@ -80,10 +82,9 @@ document.addEventListener('alpine:init', () => {
             this.open = false;
         },
 
-        /** Esc com o painel aberto fecha só ele: o evento não sobe para quem está em volta. */
+        /** Esc com o painel aberto fecha só ele (a captura da janela roda antes do painel da conversa). */
         escape(event) {
-            if (this.open) {
-                event.stopPropagation();
+            if (consumeEscape(this.open, event)) {
                 this.close();
             }
         },

@@ -32,4 +32,12 @@
             </div>
         @endif
     </x-panel>
+
+    <x-panel class="mt-6" title="Novos clientes">
+        <div class="space-y-2 p-4">
+            <flux:switch wire:model.live="autoCreate" label="Ligar os novos clientes ao Google Contatos" description="Quem chegar pelo WhatsApp com nome e celular entra na agenda do Google. Se o número já estiver lá, o app traz o nome salvo no Google e preenche os campos vazios da ficha." />
+            <p class="text-xs tabular-nums text-ink-3">{{ $autoCreated }} cadastrado{{ $autoCreated === 1 ? '' : 's' }} automaticamente</p>
+            <p class="text-xs tabular-nums text-ink-3">{{ $pulled }} trazido{{ $pulled === 1 ? '' : 's' }} do Google</p>
+        </div>
+    </x-panel>
 </x-settings-page>

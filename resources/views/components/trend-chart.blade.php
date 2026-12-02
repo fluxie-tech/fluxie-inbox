@@ -53,13 +53,15 @@
         @endif
     </p>
 
-    <table class="sr-only">
-        <caption>{{ $caption }} (meta {{ $target }}%)</caption>
-        <thead><tr><th scope="col">Dia</th><th scope="col">Cumprido</th><th scope="col">Situação</th></tr></thead>
-        <tbody>
-            @foreach ($points as $point)
-                <tr data-day="{{ $point['day'] }}"><th scope="row">{{ $point['label'] }}</th>@if ($point['percent'] === null)<td>sem resposta medida</td><td></td>@else<td>{{ round($point['percent']) }}%</td><td>{{ $point['percent'] < $target ? 'abaixo da meta' : 'na meta' }}</td>@endif</tr>
-            @endforeach
-        </tbody>
-    </table>
+    <div class="sr-only">
+        <table>
+            <caption>{{ $caption }} (meta {{ $target }}%)</caption>
+            <thead><tr><th scope="col">Dia</th><th scope="col">Cumprido</th><th scope="col">Situação</th></tr></thead>
+            <tbody>
+                @foreach ($points as $point)
+                    <tr data-day="{{ $point['day'] }}"><th scope="row">{{ $point['label'] }}</th>@if ($point['percent'] === null)<td>sem resposta medida</td><td></td>@else<td>{{ round($point['percent']) }}%</td><td>{{ $point['percent'] < $target ? 'abaixo da meta' : 'na meta' }}</td>@endif</tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </div>

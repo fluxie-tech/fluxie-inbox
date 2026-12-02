@@ -123,6 +123,23 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(0, $xpath->query('//header//*[contains(@class,"@3xl:hidden")]')->length);
     }
 
+    /** Trocar de Transferir para Encerrar direto: cada painel tem a própria chave, então o Livewire troca o form e o init() do inboxPanel (foco, quem abriu) roda de novo. */
+    public function test_trocar_de_painel_direto_recria_o_form_com_chave_propria(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => true]);
+        $ticket = $this->lockTicket($agent);
+        $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id)->call('openPanel', 'transfer');
+
+        $xpath = $this->domOf($component->html());
+        $this->assertSame(1, $xpath->query('//form[@*[name()="wire:key"]="panel-transfer"]')->length);
+
+        $component->call('openPanel', 'close');
+
+        $xpath = $this->domOf($component->html());
+        $this->assertSame(1, $xpath->query('//form[@*[name()="wire:key"]="panel-close"]')->length);
+        $this->assertSame(0, $xpath->query('//form[@*[name()="wire:key"]="panel-transfer"]')->length);
+    }
+
     public function test_ordem_das_acoes_do_cabecalho(): void
     {
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);

@@ -4,7 +4,7 @@
 @if ($compact && ! $editing)
     <div class="contents text-sm">
         {{-- Um bloco só: a linha "Conversa" (as etiquetas do ticket) e a linha "Contato". --}}
-        <x-disclosure title="Etiquetas" testid="details-tags">
+        <x-disclosure title="Etiquetas" remember="tags" testid="details-tags">
         <div class="space-y-3">
             @if ($currentTicketId !== null)
                 <livewire:inbox.ticket-tags :ticket-id="$currentTicketId" :readonly="$readonly" :key="'ticket-tags-'.$currentTicketId" />
@@ -13,7 +13,7 @@
         </div>
         </x-disclosure>
 
-        <x-disclosure :title="'Observações ('.($contact->notes ? 1 : 0).')'" :open="false" testid="details-notes">
+        <x-disclosure :title="'Observações ('.($contact->notes ? 1 : 0).')'" :open="false" remember="notes" testid="details-notes">
             @if ($contact->notes)
                 <p class="text-xs break-words whitespace-pre-wrap text-ink">{{ $contact->notes }}</p>
             @else
@@ -21,7 +21,7 @@
             @endif
         </x-disclosure>
 
-        <x-disclosure :title="'Atendimentos anteriores ('.$historyTotal.')'" :open="false" testid="details-history">
+        <x-disclosure :title="'Atendimentos anteriores ('.$historyTotal.')'" :open="true" remember="history" testid="details-history">
             <ul class="space-y-2">
                 @forelse ($history as $past)
                     @php($mine = in_array($past->id, $openable, true))
@@ -51,7 +51,7 @@
         </x-disclosure>
 
         {{-- O telefone já está no cabeçalho da conversa; só o Histórico (somente leitura, sem esse cabeçalho) o mostra aqui. --}}
-        <x-disclosure title="Contato" testid="details-contact">
+        <x-disclosure title="Contato" remember="contact" testid="details-contact">
         <dl class="space-y-2.5">
             @foreach (array_filter([
                 'Nome' => $contact->label(),
@@ -73,6 +73,9 @@
                 <span>{{ $google['text'] }}</span>
                 <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="resync">Reenviar</flux:button>
             </div>
+        @endif
+        @if ($canPullGoogle && ! $readonly)
+            <flux:button size="xs" variant="subtle" icon="arrow-down-tray" wire:click="previewGoogle">Atualizar do Google</flux:button>
         @endif
     </div>
 @elseif (! $compact && ! $editing)
@@ -164,6 +167,9 @@
             @if ($google['error'])
                 <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="resync">Reenviar</flux:button>
             @endif
+            @if ($canPullGoogle && ! $readonly)
+                <flux:button size="xs" variant="subtle" icon="arrow-down-tray" wire:click="previewGoogle">Atualizar do Google</flux:button>
+            @endif
         </div>
 
         {{-- Rodapé fixo da gaveta, no arranjo do painel da Inbox. `-bottom-8 -mx-8 -mb-8` acertam o `p-8` do `flux:modal` flyout. --}}
@@ -225,6 +231,9 @@
         @if ($google['error'])
             <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="resync">Reenviar</flux:button>
         @endif
+        @if ($canPullGoogle && ! $readonly)
+            <flux:button size="xs" variant="subtle" icon="arrow-down-tray" type="button" wire:click="previewGoogle">Atualizar do Google</flux:button>
+        @endif
     </div>
 </form>
 @endif
@@ -244,5 +253,27 @@
             @endunless
         </flux:button.group>
     </div>
+@endif
+@if ($canPullGoogle && ! $readonly)
+    <flux:modal name="google-pull-{{ $contactId }}" class="w-full max-w-lg">
+        <div class="space-y-4">
+            <flux:heading size="lg">Atualizar do Google</flux:heading>
+            <p class="text-sm text-ink-2">O cadastro do Google vai por cima do que está aqui:</p>
+            <dl class="space-y-2.5">
+                @foreach ($googleChanges as $change)
+                    <div class="space-y-0.5" wire:key="google-change-{{ $loop->index }}">
+                        <dt class="text-xs text-ink-3">{{ $change['label'] }}</dt>
+                        <dd class="text-sm break-words whitespace-pre-line text-ink">{{ $change['before'] }} → {{ $change['after'] }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button size="sm" variant="subtle">Cancelar</flux:button>
+                </flux:modal.close>
+                <flux:button size="sm" variant="primary" wire:click="confirmGoogle">Confirmar</flux:button>
+            </div>
+        </div>
+    </flux:modal>
 @endif
 </div>

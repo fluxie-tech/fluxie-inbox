@@ -3,14 +3,20 @@
 namespace App\Services\Google;
 
 use App\Enums\GoogleConnectionStatus;
+use App\Models\Contact;
 use App\Models\GoogleConnection;
+use App\Settings\GoogleSettings;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** A conta Google conectada: guarda os tokens e entrega um token de acesso válido, renovando quando preciso. */
 class GoogleAccount
 {
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+    private const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
     /** Renova com folga: um token que vence no meio de uma chamada falharia. */
     private const REFRESH_MARGIN_SECONDS = 60;
@@ -28,23 +34,53 @@ class GoogleAccount
     /** Grava a conta (a única linha). Sem refresh token novo, o antigo é mantido. */
     public function connect(string $email, string $accessToken, ?string $refreshToken, int $expiresIn): GoogleConnection
     {
-        $connection = $this->current() ?? new GoogleConnection;
+        return DB::transaction(function () use ($email, $accessToken, $refreshToken, $expiresIn): GoogleConnection {
+            // Outra conta: o espelho de contatos era da anterior, então recomeça (uma só UPDATE). A mesma conta não zera nada.
+            // Conexão de antes do registro do último e-mail: a conta salva é a anterior.
+            $last = GoogleSettings::lastAccountEmail() ?? $this->current()?->account_email;
 
-        $connection->fill([
-            'account_email' => $email,
-            'access_token' => $accessToken,
-            'refresh_token' => $refreshToken ?? $connection->refresh_token,
-            'expires_at' => now()->addSeconds($expiresIn),
-            'status' => GoogleConnectionStatus::CONNECTED,
-            'last_error' => null,
-            'connected_at' => now(),
-        ])->save();
+            if ($last !== null && $last !== $email) {
+                Contact::query()->toBase()->update([
+                    'google_resource_name' => null, 'google_etag' => null, 'google_payload_hash' => null,
+                    'google_synced_at' => null, 'google_error' => null, 'google_auto_at' => null, 'google_link_only' => false, 'google_pulled_at' => null,
+                ]);
+            }
 
-        return $connection;
+            GoogleSettings::rememberAccount($email);
+
+            $connection = $this->current() ?? new GoogleConnection;
+
+            $connection->fill([
+                'account_email' => $email,
+                'access_token' => $accessToken,
+                'refresh_token' => $refreshToken ?? $connection->refresh_token,
+                'expires_at' => now()->addSeconds($expiresIn),
+                'status' => GoogleConnectionStatus::CONNECTED,
+                'last_error' => null,
+                'connected_at' => now(),
+            ])->save();
+
+            return $connection;
+        });
     }
 
+    /** Revoga o acesso no Google (falha tolerada, sem o token no log) e apaga a conta. */
     public function disconnect(): void
     {
+        $token = $this->current()?->refresh_token;
+
+        if ($token !== null) {
+            try {
+                $response = Http::asForm()->timeout(15)->post(self::REVOKE_URL, ['token' => $token]);
+
+                if ($response->failed()) {
+                    Log::warning('Google: revogação do acesso recusada.', ['status' => $response->status()]);
+                }
+            } catch (Throwable $e) {
+                Log::warning('Google: revogação do acesso falhou.', ['exception' => $e::class]);
+            }
+        }
+
         GoogleConnection::query()->delete();
     }
 

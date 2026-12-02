@@ -103,4 +103,22 @@ class StatusBadgeTest extends TestCase
 
         $this->assertStringContainsString('ms-2', $span->getAttribute('class'));
     }
+
+    public function test_sem_wrap_o_selo_fica_numa_linha_e_em_pilula(): void
+    {
+        $span = $this->span((string) $this->blade('<x-status-badge tone="neutral">Rótulo</x-status-badge>'));
+
+        $this->assertStringContainsString('whitespace-nowrap', $span->getAttribute('class'));
+        $this->assertStringContainsString('rounded-full', $span->getAttribute('class'));
+    }
+
+    public function test_com_wrap_o_selo_quebra_linha_e_fica_em_canto_arredondado(): void
+    {
+        $span = $this->span((string) $this->blade('<x-status-badge tone="neutral" wrap>Rótulo longo</x-status-badge>'));
+
+        $this->assertStringContainsString('whitespace-normal', $span->getAttribute('class'));
+        $this->assertStringContainsString('rounded-md', $span->getAttribute('class'));
+        $this->assertStringNotContainsString('whitespace-nowrap', $span->getAttribute('class'));
+        $this->assertStringNotContainsString('rounded-full', $span->getAttribute('class'));
+    }
 }

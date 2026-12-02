@@ -62,13 +62,21 @@ Nenhum pendente. O chamado encerrado e depois reaberto saiu sem código: um cham
 
 ## Menores adiados da revisão final do impeccable na inbox (01/12/2026)
 
-Branch `feat/impeccable-inbox` (PR #182). Os baratos foram corrigidos no branch; estes pedem navegador ou mais testes.
+Branch `feat/impeccable-inbox` (PR #182).
 
-| # | Onde | O quê | Decisão |
-|---|------|-------|---------|
-| R2 | `resources/views/livewire/inbox/inbox.blade.php` (painéis, `x-on:keydown.escape.window`) | Esc na busca da fila, nas respostas rápidas ou no sino também fecha o painel aberto: esses handlers não chamam `preventDefault` e o `escape` do painel só respeita `defaultPrevented`. | dono |
-| R5 | `app/Services/Inbox/TicketQueueQuery.php:78`, `resources/js/inbox-panel.js` | Sem teste: ordem da fila por `coalesce(waiting_since, last_inbound_at, opened_at)`, ordem das seções, `inboxPanel` (`init`/`close`/foco de volta), `queue-reveal` e render do `x-file-picker`. | dono |
-| R7b | `inbox.blade.php` (`<form x-data="inboxPanel">`) | Trocar de painel direto (Transferir aberto → Encerrar) pode reaproveitar o form no morph sem rodar o `init()`: foco não vai ao primeiro campo e o `opener` fica velho. Confirmar no navegador. | dono |
+Nenhum pendente. R2 (Esc fechando o painel junto), R5 (testes da ordem da fila, das seções e do file-picker) e R7b (troca direta
+de painel sem recriar o form) fechados na rodada de debug de 01/12 (branch `fix/rodada-debug-01-12`).
+
+## Menores adiados de "trazer o cadastro do Google para a ficha" (02/12/2026)
+
+Branch `fix/rodada-debug-01-12` (PR #184).
+
+- `app/Services/Google/ContactToPerson.php` (`names`): nome editado no app vai ao Google como `unstructuredName`, e o Google
+  refaz nome e sobrenome a partir dele (o nome estruturado de lá é trocado). Anterior a este trabalho; o nome editado no app vale
+  por decisão do dono, só a estrutura se perde.
+- `app/Jobs/PullFromGoogleJob.php` (seleção por `id`): contato que o Google devolve com erro permanente por item nunca é marcado e
+  volta no começo de toda passada; 200 assim travariam o lote. Raro (erro por item no `people:batchGet`); se aparecer, ordenar por
+  uma tentativa registrada.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 

@@ -5,11 +5,46 @@ namespace App\Services\Google;
 /** O que o app precisa saber de um contato do Google: identidade, `etag` da fonte CONTACT e os telefones/e-mails dele. */
 final readonly class GooglePerson
 {
+    public ?string $name;
+
+    public ?string $email;
+
+    public ?string $company;
+
+    public ?string $jobTitle;
+
+    public ?string $address;
+
+    /** @var list<string> */
+    public array $addresses;
+
+    public ?string $notes;
+
+    /** @var array{year: int, month: int, day: int}|null */
+    public ?array $birthday;
+
+    /** @var list<array<string, mixed>> */
+    public array $emailEntries;
+
+    /** @var list<array<string, mixed>> */
+    public array $addressEntries;
+
+    /** @var list<array<string, mixed>> */
+    public array $urlEntries;
+
+    /** @var list<array<string, mixed>> */
+    public array $organizationEntries;
+
+    /** @var list<string> */
+    public array $urls;
+
     /**
      * @param  list<string>  $phones  forma canônica (+E.164) quando o Google a traz
      * @param  list<string>  $emails
      * @param  list<string>  $sources  tipos de fonte que o Google informou (CONTACT, PROFILE...), para explicar um `etag` ausente
      * @param  string  $sourceId  `id` da fonte CONTACT, que o Google exige junto do `etag` para saber qual fonte se atualiza
+     * @param  list<array{value: string, type?: string}>  $phoneEntries  os telefones da fonte CONTACT como o Google os guarda (valor e tipo), para devolvê-los intactos numa atualização
+     * @param  GoogleAgenda  $agenda  o que o dono guardou na agenda (fonte CONTACT), copiado para as propriedades abaixo
      */
     public function __construct(
         public string $resourceName,
@@ -18,7 +53,23 @@ final readonly class GooglePerson
         public array $emails,
         public array $sources = [],
         public string $sourceId = '',
-    ) {}
+        public array $phoneEntries = [],
+        GoogleAgenda $agenda = new GoogleAgenda,
+    ) {
+        $this->name = $agenda->name;
+        $this->email = $agenda->email;
+        $this->company = $agenda->company;
+        $this->jobTitle = $agenda->jobTitle;
+        $this->address = $agenda->address;
+        $this->addresses = $agenda->addresses;
+        $this->notes = $agenda->notes;
+        $this->birthday = $agenda->birthday;
+        $this->urls = $agenda->urls;
+        $this->emailEntries = $agenda->entries['emailAddresses'] ?? [];
+        $this->addressEntries = $agenda->entries['addresses'] ?? [];
+        $this->urlEntries = $agenda->entries['urls'] ?? [];
+        $this->organizationEntries = $agenda->entries['organizations'] ?? [];
+    }
 
     /** Lê uma `Person` da resposta do People API; sem `resourceName` a resposta é inútil. */
     public static function fromApi(mixed $data): self
@@ -38,7 +89,28 @@ final readonly class GooglePerson
             self::valuesOf($data, 'emailAddresses', false),
             self::sourceTypes($data),
             is_string($source['id'] ?? null) ? $source['id'] : '',
+            self::phoneEntries($data),
+            GoogleAgenda::fromApi($data),
         );
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     * @return list<array{value: string, type?: string}>
+     */
+    private static function phoneEntries(array $data): array
+    {
+        $entries = [];
+
+        foreach (is_array($data['phoneNumbers'] ?? null) ? $data['phoneNumbers'] : [] as $item) {
+            $value = is_array($item) ? ($item['value'] ?? $item['canonicalForm'] ?? null) : null;
+
+            if (is_array($item) && GoogleAgenda::isContactItem($item) && is_string($value) && $value !== '') {
+                $entries[] = ['value' => $value] + (is_string($item['type'] ?? null) && $item['type'] !== '' ? ['type' => $item['type']] : []);
+            }
+        }
+
+        return $entries;
     }
 
     /**
