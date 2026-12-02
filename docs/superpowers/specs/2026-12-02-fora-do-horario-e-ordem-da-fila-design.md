@@ -1,6 +1,6 @@
 # Aviso fora do horário em conversa aberta, ordem da Fila e ajustes (02/12/2026)
 
-Branch `feat/fora-do-horario-e-ordem-da-fila`. Seis partes independentes numa leva, decididas com o dono em 02/12.
+Branch `feat/fora-do-horario-e-ordem-da-fila`. Sete partes independentes numa leva, decididas com o dono em 02/12.
 
 ## Por quê
 
@@ -154,6 +154,30 @@ instrução e que a validação de obrigatório segue igual.
   teste antigo passa a recriar a coluna nullable antes de rodar a antiga; a nova ganha teste próprio (preenche, apaga, e
   rollback seguido de migrate). Em banco do zero a antiga roda antes da nova, sem problema.
 - Production: a coluna não é lida nem gravada pelo código desde a v0.2.0 (conferido 02/12); o dono autorizou remover.
+
+### 7. Silenciar o alarme do SLA de um ticket (acrescentado em 02/12, dono)
+
+Por quê: quando o atendente sabe que a resposta vai passar dos 15 min (o cliente pediu algo demorado), o alarme repetido do
+SLA estourado (faixa "SLA estourado: N" + som em laço em `resources/js/alerts.js` enquanto a faixa existe) incomoda sem ajudar.
+
+Decisões do dono (02/12):
+- **Por ticket**, e o botão **só aparece depois que o SLA estourou** (`slaState() === 'estourou'`), nunca antes.
+- **Todo mundo para de ouvir** o som desse ticket (responsável, supervisores, admin).
+- **Vale até a próxima resposta**: se o cliente escrever de novo depois de respondido e o SLA estourar outra vez, o alarme volta.
+- **Botão no menu ⋯ da conversa**, junto do "Não fecha sozinho": "Silenciar alarme do SLA"; com ele ligado, o mesmo item desfaz.
+
+Desenho (minhas decisões, no molde do "Não fecha sozinho" / `PauseAutoClose`):
+- Coluna `tickets.sla_alarm_muted_at` (timestamp nullable, aditiva). O ticket está silenciado quando
+  `sla_alarm_muted_at !== null && sla_due_at !== null && sla_alarm_muted_at >= sla_due_at`. Um novo ciclo de espera tem `sla_due_at`
+  novo, posterior ao silêncio, então o alarme volta sozinho, sem precisar limpar a coluna nos vários lugares que zeram o SLA.
+- `AlertRecipients::breachedFor` deixa de contar os silenciados: a faixa "SLA estourado: N" conta só os que tocam, e sem nenhum
+  a faixa e o som param. O card continua com o tempo em vermelho (o atraso é verdade) e ganha um ícone de alarme silenciado
+  (`bell-slash`) ao lado do cadeado, com texto acessível "Alarme do SLA silenciado". A notificação única do momento do estouro
+  continua (é ela que "faz barulho" antes do silêncio).
+- Quem pode: quem pode encerrar o ticket (mesma regra do "Não fecha sozinho"). Ticket encerrado ou SLA não estourado: recusa sem
+  erro (o item nem aparece).
+- Linha do tempo e Auditoria: eventos `sla_alarm_muted` ("Alarme do SLA silenciado") e `sla_alarm_unmuted` ("Alarme do SLA
+  religado"), com quem fez. `TicketUpdated` depois da mudança, para as outras telas tirarem o ticket da faixa.
 
 ## Restrições
 

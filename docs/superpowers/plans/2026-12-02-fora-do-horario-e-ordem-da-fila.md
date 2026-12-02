@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Aviso fora do horário em conversa aberta (uma vez por período fechado), Fila com ordem "Mais urgente"/"Mais recente" por pessoa, tipo do feriado à mão, seletores sem opção-instrução, menor do Google e remoção de `tickets.close_outcome`.
+**Goal:** Aviso fora do horário em conversa aberta (uma vez por período fechado), Fila com ordem "Mais urgente"/"Mais recente" por pessoa, tipo do feriado à mão, seletores sem opção-instrução, menor do Google, remoção de `tickets.close_outcome` e silenciar o alarme do SLA estourado por ticket.
 
 **Architecture:** Cada parte estende o dono atual da regra: `AfterHoursReply` (aviso), `TicketQueueQuery::open` + coluna `users.queue_sort` no molde de `queue_density` (ordem), `Livewire\Settings\Holidays` (feriado), `GoogleBatch::parse` (Google), migração contract (coluna). Sem serviço novo.
 
@@ -176,6 +176,39 @@ Ordens (spec, seção 2), dentro de cada seção (a separação por `status` em 
 - [ ] **Step 4:** `TicketQueueQuery::open` com as duas ordens (trocar o comentário da ordem); `Inbox::render` passa `$user->queue_sort`; `setQueueSort` grava com `forceFill(...)->save()` só se `QueueSort::tryFrom` não for nulo. Botão no cabeçalho da Fila: `flux:button size="sm" variant="subtle"` com ícone `arrows-up-down`, texto do modo atual, `aria-label` "Ordem da fila: {rótulo}" e dica "Trocar para {o outro}", `wire:click="setQueueSort('{o outro}')"`. Sem atalho. Buscar em `resources/views` outros usos de `snapshot(`/props da Fila.
 - [ ] **Step 5:** rodar `tests/Feature/Inbox` inteiro (inclui `QueueBotSectionTest`, `QueueSummaryTest`, `QueueSearchTest`) → PASS. Atualizar DESIGN.md (ordem da Fila e o botão). Commit `feat: ordem da Fila trocável (Mais urgente e Mais recente) e respondido ao cliente vai para baixo`.
 
-### Task 7: Conferência visual
+### Task 7: Silenciar o alarme do SLA de um ticket
 
-Agente `conferente-visual` (sonnet, medium) no servidor local (`dimetal_local`, porta 8123, seed `AmbienteDeTesteSeeder`) em 720p, 1080p e 2K, claro e escuro: botão de ordem da Fila (alinhamento no cabeçalho, troca e reordenação, dica no hover, foco), seletores com o texto de instrução (não escolhível, texto cinza), tela de Feriados (linha Data+Nome+Tipo+Adicionar em 32 px, seletor por linha), texto de ajuda do Horário, console e CSP sem erro. Achado vira correção com RED na tarefa dona.
+**Files:**
+- Create: `database/migrations/2026_12_02_000005_add_sla_alarm_muted_at_to_tickets.php`
+- Create: `app/Actions/Inbox/MuteSlaAlarm.php`
+- Modify: `app/Models/Ticket.php` (`@property`, cast, `isSlaAlarmMuted(): bool`)
+- Modify: `app/Services/Alerts/AlertRecipients.php` (`breachedFor` sem os silenciados)
+- Modify: `app/Services/Inbox/TicketPanel.php` (`setSlaAlarmMuted`, como `setAutoClosePause`)
+- Modify: `app/Livewire/Inbox/Inbox.php` (`toggleSlaAlarm(bool $muted)`, como `toggleAutoClosePause`)
+- Modify: `resources/views/livewire/inbox/inbox.blade.php` (item no menu ⋯, ~linha 207–216), `resources/views/livewire/inbox/queue-card.blade.php` (ícone)
+- Modify: `app/Support/TicketEventText.php` (2 tipos novos)
+- Modify: `DESIGN.md` (ícone no card e item do menu)
+- Test: `tests/Feature/Inbox/MuteSlaAlarmTest.php` (novo), `tests/Feature/Alertas/BannerTest.php`
+
+**Interfaces:**
+- Produces: `MuteSlaAlarm::__invoke(Ticket $ticket, User $by, bool $muted): bool` (devolve se mudou); `Ticket::isSlaAlarmMuted(): bool`; `Inbox::toggleSlaAlarm(bool $muted): void`; eventos `sla_alarm_muted` / `sla_alarm_unmuted`.
+
+Regra (spec, seção 7): silenciado ⇔ `sla_alarm_muted_at !== null && sla_due_at !== null && sla_alarm_muted_at >= sla_due_at`. Só muda com o ticket aberto e `slaState() === 'estourou'` (para silenciar; religar vale sempre que estiver silenciado). Autoriza como o "Não fecha sozinho" (`close`).
+
+- [ ] **Step 1: Testes que falham** (`MuteSlaAlarmTest`):
+  - `test_silenciar_tira_o_ticket_da_faixa_para_todos`: ticket estourado com responsável; supervisor e responsável têm `breachedFor` = 1; responsável silencia → os dois = 0; evento `sla_alarm_muted` com `actor_user_id`.
+  - `test_nao_silencia_antes_de_estourar`: `sla_due_at` no futuro → `__invoke` falso, coluna nula, e o item do menu não aparece no Inbox.
+  - `test_resposta_e_novo_estouro_fazem_o_alarme_voltar`: silenciado; `recordOutbound`; `recordInbound`; novo `sla_due_at` no passado (posterior ao silêncio) → `isSlaAlarmMuted()` falso e `breachedFor` = 1.
+  - `test_religar_volta_o_alarme`: `toggleSlaAlarm(false)` → `breachedFor` = 1, evento `sla_alarm_unmuted`.
+  - `test_quem_nao_pode_encerrar_nao_silencia`: atendente que só vê o ticket (não é o responsável) → 403 e nada muda.
+  - `test_encerrado_nao_silencia`.
+  - `test_card_mostra_o_icone_e_texto_acessivel`: Inbox com o ticket silenciado mostra "Alarme do SLA silenciado".
+  - Em `BannerTest`: `test_faixa_conta_so_os_estourados_que_tocam` (2 estourados, 1 silenciado → "SLA estourado: 1"; os 2 silenciados → sem a faixa `data-alert="sla-breached"`).
+- [ ] **Step 2:** rodar → FAIL.
+- [ ] **Step 3:** Migração aditiva + cast/propriedade/`isSlaAlarmMuted` no `Ticket`; `MuteSlaAlarm` no molde de `PauseAutoClose` (trava, recusa encerrado/não estourado/já no estado, `forceFill(['sla_alarm_muted_at' => $muted ? now() : null])`, `TicketEvent`, `TicketUpdated` depois). `breachedFor`: `where(fn ($q) => $q->whereNull('sla_alarm_muted_at')->orWhereColumn('sla_alarm_muted_at', '<', 'sla_due_at'))`. `TicketEventText`: rótulos "Alarme do SLA silenciado" e "Alarme do SLA religado".
+- [ ] **Step 4:** Inbox/TicketPanel/Blade: item `flux:menu.item icon="bell-slash"` "Silenciar alarme do SLA" (com `check` quando silenciado) no menu ⋯, só com `canClose` e (`slaState() === 'estourou'` ou silenciado); o menu ⋯ precisa existir mesmo com o encerramento automático desligado (hoje ele só aparece com a rotina ligada — conferir a condição da linha 207). Card: ícone `bell-slash` pequeno ao lado do cadeado, com `sr-only` "Alarme do SLA silenciado", no Compacto e no Confortável.
+- [ ] **Step 5:** rodar `MuteSlaAlarmTest`, `tests/Feature/Alertas`, `tests/Feature/Sla`, `tests/Feature/Inbox` e `node --test tests/js` → PASS. Atualizar DESIGN.md. Commit `feat: silenciar o alarme do SLA estourado por ticket, até a próxima resposta`.
+
+### Task 8: Conferência visual
+
+Agente `conferente-visual` (sonnet, medium) no servidor local (`dimetal_local`, porta 8123, seed `AmbienteDeTesteSeeder`) em 720p, 1080p e 2K, claro e escuro: item "Silenciar alarme do SLA" no menu ⋯ (só com SLA estourado) e o ícone no card, a faixa parando o som; botão de ordem da Fila (alinhamento no cabeçalho, troca e reordenação, dica no hover, foco), seletores com o texto de instrução (não escolhível, texto cinza), tela de Feriados (linha Data+Nome+Tipo+Adicionar em 32 px, seletor por linha), texto de ajuda do Horário, console e CSP sem erro. Achado vira correção com RED na tarefa dona.
