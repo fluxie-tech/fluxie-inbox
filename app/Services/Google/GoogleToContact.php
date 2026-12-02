@@ -102,7 +102,7 @@ class GoogleToContact
             'address' => $person->address,
             'notes' => $person->notes,
             'birthday' => $birthday,
-            'urls' => $person->urls === [] ? null : $person->urls,
+            'urls' => $this->urls($person),
         ];
         $values = [];
 
@@ -122,12 +122,34 @@ class GoogleToContact
         $variants = PhoneFormat::variants((string) $contact->wa_id);
 
         foreach ($person->phoneEntries as $entry) {
-            if (! in_array(PhoneFormat::toWaId($entry['value']), $variants, true)) {
+            $waId = PhoneFormat::toWaId($entry['value']);
+
+            if ($waId !== null && ! in_array($waId, $variants, true)) {
                 return $entry['value'];
             }
         }
 
         return null;
+    }
+
+    /**
+     * Cada site é validado sozinho: o inválido sai e os bons ficam, até o máximo da ficha.
+     *
+     * @return list<string>|null
+     */
+    private function urls(GooglePerson $person): ?array
+    {
+        $good = [];
+
+        foreach ($person->urls as $url) {
+            $url = trim($url);
+
+            if ($url !== '' && $this->valid('urls', [$url])) {
+                $good[] = $url;
+            }
+        }
+
+        return $good === [] ? null : array_slice($good, 0, ContactFieldRules::MAX_URLS);
     }
 
     private function valid(string $key, mixed $value): bool

@@ -96,23 +96,73 @@ class GoogleToContactTest extends TestCase
     public function test_contato_em_dia_continua_em_dia(): void
     {
         $contact = Contact::factory()->edited()->create(['wa_id' => self::PHONE]);
-        $contact->forceFill(['google_synced_at' => now(), 'updated_at' => now()])->save();
+        $past = now()->subMinutes(10)->startOfSecond();
+        Contact::query()->whereKey($contact->id)->toBase()->update(['google_synced_at' => $past, 'updated_at' => $past]);
 
         $this->apply($contact->fresh() ?? $contact, $this->person(new GoogleAgenda(name: 'Ana Souza')), true);
 
+        $fresh = $contact->fresh();
+        $this->assertTrue($fresh?->google_synced_at?->gt($past));
+        $this->assertEquals($fresh?->google_synced_at, $fresh?->updated_at);
         $this->assertSame(0, Contact::query()->pendingGoogle()->count());
     }
 
     public function test_contato_editado_pendente_continua_pendente(): void
     {
         $contact = Contact::factory()->edited()->create(['wa_id' => self::PHONE]);
-        $contact->forceFill(['google_synced_at' => now()->subMinutes(5), 'updated_at' => now()->subMinute()])->save();
-        $synced = $contact->fresh()?->google_synced_at;
+        $synced = now()->subMinutes(10)->startOfSecond();
+        Contact::query()->whereKey($contact->id)->toBase()->update(['google_synced_at' => $synced, 'updated_at' => now()->subMinutes(5)]);
 
         $this->apply($contact->fresh() ?? $contact, $this->person(new GoogleAgenda(company: 'Metal')));
 
-        $this->assertSame(1, Contact::query()->pendingGoogle()->count());
         $this->assertEquals($synced, $contact->fresh()?->google_synced_at);
+        $this->assertTrue(Contact::query()->pendingGoogle()->whereKey($contact->id)->exists());
+    }
+
+    public function test_urls_invalida_nao_derruba_as_boas(): void
+    {
+        $contact = Contact::factory()->create();
+
+        $this->apply($contact, $this->person(new GoogleAgenda(urls: ['ftp://x.com', ' https://a.com ', 'https://b.com'])));
+
+        $this->assertSame(['https://a.com', 'https://b.com'], $contact->fresh()?->urls);
+    }
+
+    public function test_urls_limitadas_a_cinco(): void
+    {
+        $contact = Contact::factory()->create();
+
+        $this->apply($contact, $this->person(new GoogleAgenda(urls: array_map(fn (int $i): string => "https://s{$i}.com", range(1, 7)))));
+
+        $this->assertCount(5, $contact->fresh()?->urls ?? []);
+    }
+
+    public function test_segundo_telefone_pula_entrada_sem_numero_util(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE]);
+
+        $this->apply($contact, $this->person(phones: [['value' => 'ramal 12'], ['value' => '(16) 3333-4444']]));
+
+        $this->assertSame('(16) 3333-4444', $contact->fresh()?->phone2);
+    }
+
+    public function test_botao_substitui_segundo_telefone_e_aniversario(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'phone2' => '(11) 1111-1111', 'birthday' => '1980-01-01']);
+
+        $this->apply($contact, $this->person(new GoogleAgenda(birthday: ['year' => 1990, 'month' => 5, 'day' => 17]), [['value' => '(16) 3333-4444']]), true);
+
+        $this->assertSame(['(16) 3333-4444', '1990-05-17'], [$contact->fresh()?->phone2, $contact->fresh()?->birthday?->toDateString()]);
+    }
+
+    public function test_edicao_gravada_por_fora_antes_do_apply_protege_o_nome(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Mari']);
+        Contact::query()->whereKey($contact->id)->toBase()->update(['edited_at' => now(), 'name' => 'Do atendente']);
+
+        $this->apply($contact, $this->person(new GoogleAgenda(name: 'Ana Souza')));
+
+        $this->assertSame('Do atendente', $contact->fresh()?->name);
     }
 
     public function test_diff_nao_grava(): void
