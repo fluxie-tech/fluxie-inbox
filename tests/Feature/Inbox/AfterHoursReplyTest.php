@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
@@ -12,6 +13,7 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Setting;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\WahaEvent;
 use App\Models\Workflow;
 use App\Services\Inbox\IngestMessage;
@@ -55,7 +57,7 @@ class AfterHoursReplyTest extends TestCase
 
     private function at(string $localTime): void
     {
-        CarbonImmutable::setTestNow(CarbonImmutable::parse($localTime, 'America/Sao_Paulo'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse($localTime, 'America/Sao_Paulo')->utc());
     }
 
     protected function tearDown(): void
@@ -304,6 +306,37 @@ class AfterHoursReplyTest extends TestCase
         $this->ingest($this->inbound());
 
         $this->assertSame(2, $this->botMessages());
+    }
+
+    public function test_resposta_humana_que_falhou_no_envio_nao_segura_o_aviso(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
+        $this->outgoing($ticket, MessageOrigin::PAINEL, '2026-10-30 21:57');
+        Message::query()->where('ticket_id', $ticket->id)->update(['delivery_status' => DeliveryStatus::FAILED->value]);
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(1, $this->botMessages());
+    }
+
+    public function test_aviso_gravado_segundos_depois_da_mensagem_do_cliente_conta_como_mesmo_fechamento(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'after_hours_reply', 'created_at' => now()->addSeconds(10)]);
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(0, $this->botMessages());
+    }
+
+    public function test_fala_do_fluxo_gravada_segundos_depois_da_mensagem_do_cliente_conta_como_mesmo_fechamento(): void
+    {
+        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
+        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 22:00:10');
+
+        $this->ingest($this->inbound());
+
+        $this->assertSame(1, $this->botMessages());
     }
 
     public function test_duas_mensagens_seguidas_em_atendimento_geram_um_aviso(): void

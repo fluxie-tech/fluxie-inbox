@@ -2,6 +2,7 @@
 
 namespace App\Services\Inbox;
 
+use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
@@ -106,6 +107,8 @@ class AfterHoursReply
         return Message::query()->where('ticket_id', $ticket->id)
             ->where('direction', MessageDirection::OUT->value)
             ->whereIn('origin', [MessageOrigin::PAINEL->value, MessageOrigin::FORA_DO_PAINEL->value])
+            // Resposta que falhou no envio não chegou ao cliente.
+            ->where(fn ($q) => $q->whereNull('delivery_status')->orWhere('delivery_status', '!=', DeliveryStatus::FAILED->value))
             ->where('sent_at', '>=', $at->copy()->subSeconds(self::HUMAN_QUIET_SECONDS))
             ->exists();
     }
