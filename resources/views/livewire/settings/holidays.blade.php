@@ -36,9 +36,9 @@
                 <span class="min-w-0 flex-1">
                     <span class="tabular-nums text-xs text-ink-3">{{ $holiday->date->format('d/m/Y') }} {{ $weekdays[$holiday->date->dayOfWeek] }}</span> · {{ $holiday->name }}
                 </span>
-                <flux:select size="sm" class="w-36" :value="$holiday->kind->value" wire:change="setKind({{ $holiday->id }}, $event.target.value)" aria-label="Tipo do feriado {{ $holiday->name }} em {{ $holiday->date->format('d/m/Y') }}">
+                <flux:select size="sm" class="w-36" wire:change="setKind({{ $holiday->id }}, $event.target.value)" aria-label="Tipo do feriado {{ $holiday->name }} em {{ $holiday->date->format('d/m/Y') }}">
                     @foreach (\App\Enums\HolidayKind::cases() as $kind)
-                        <flux:select.option value="{{ $kind->value }}">{{ $kind->label() }}</flux:select.option>
+                        <flux:select.option value="{{ $kind->value }}" :selected="$holiday->kind === $kind">{{ $kind->label() }}</flux:select.option>
                     @endforeach
                 </flux:select>
                 <flux:switch :checked="$holiday->closes" wire:change="setCloses({{ $holiday->id }}, {{ $holiday->closes ? 'false' : 'true' }})" label="A empresa fecha" aria-label="A empresa fecha em {{ $holiday->name }} ({{ $holiday->date->format('d/m/Y') }})" />

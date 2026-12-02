@@ -126,6 +126,17 @@ class HolidaysTest extends TestCase
         $this->assertSame(HolidayKind::NACIONAL, $holiday->refresh()->kind);
     }
 
+    public function test_seletor_da_linha_marca_so_o_tipo_atual(): void
+    {
+        $holiday = Holiday::create(['date' => '2026-09-08', 'name' => 'Padroeira', 'kind' => HolidayKind::MUNICIPAL, 'closes' => true]);
+
+        $html = Livewire::actingAs($this->admin())->test(Holidays::class)->html();
+
+        $this->assertSame(1, preg_match('/holiday-'.$holiday->id.'".*?<\/li>/s', $html, $item));
+        $this->assertSame(1, preg_match_all('/<option[^>]*\sselected[\s>=]/', $item[0]));
+        $this->assertMatchesRegularExpression('/<option(?=[^>]*\sselected[\s>=])(?=[^>]*value="municipal")/', $item[0]);
+    }
+
     public function test_lista_mostra_tipo_e_chave(): void
     {
         $natal = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
