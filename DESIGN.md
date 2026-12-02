@@ -310,7 +310,10 @@ não é alvo.
   selos de setor e responsável e a linha protocolo (mono) · telefone · canal. O canal só aparece com 2 ou mais canais ativos e sai
   da vista em coluna estreita. O rótulo de SLA é só do Inbox.
   Ticket marcado como "Não fecha sozinho" mostra, logo após o selo de status, um cadeado discreto (`lock-closed` micro, `text-ink-3`,
-  com `title` e `aria-label`, sem texto visível); sem a marca, nada aparece.
+  com `title` e `aria-label`, sem texto visível); sem a marca, nada aparece. Com o alarme do SLA silenciado, o card mostra ao lado do
+  cadeado um `bell-slash` micro (`text-ink-3`, `title`/`aria-label` "Alarme do SLA silenciado", Compacto e Confortável). No menu ⋯ do
+  cabeçalho, o item "Silenciar alarme do SLA" (`bell-slash`, `check` à direita quando silenciado) aparece para quem pode encerrar
+  quando o SLA estourou ou já está silenciado, mesmo com o encerramento automático desligado (o menu existe se houver ao menos um item).
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.

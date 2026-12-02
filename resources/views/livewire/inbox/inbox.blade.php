@@ -210,20 +210,31 @@
                         <flux:button size="sm" icon="arrow-uturn-left" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Tomar este ticket de {{ $ticket->assignee?->name }}?" data-confirm-label="Tomar" data-confirm-tone="primary">Tomar</flux:button>
                     @endif
 
-                    {{-- Ação menos frequente num menu: "Não fecha sozinho" (só quem pode encerrar, com a rotina ligada). --}}
+                    {{-- Ações menos frequentes num menu, só para quem pode encerrar: "Não fecha sozinho" (com a rotina ligada) e "Silenciar alarme do SLA" (com o SLA estourado, ou já silenciado, para poder religar). --}}
                     @php
                         $canPauseAutoClose = $canClose && \App\Settings\AutoCloseSettings::enabled();
+                        $slaMuted = $ticket->isSlaAlarmMuted();
+                        $canMuteSla = $canClose && ($slaMuted || $ticket->slaState() === 'estourou');
                     @endphp
-                    @if ($canPauseAutoClose)
+                    @if ($canPauseAutoClose || $canMuteSla)
                         <flux:dropdown position="bottom" align="end">
                             <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" title="Mais ações" />
 
                             <flux:menu data-testid="header-more-menu">
-                                <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
-                                    @if ($ticket->auto_close_paused_at)
-                                        <span class="sr-only">(ligado)</span>
-                                    @endif
-                                </flux:menu.item>
+                                @if ($canPauseAutoClose)
+                                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
+                                        @if ($ticket->auto_close_paused_at)
+                                            <span class="sr-only">(ligado)</span>
+                                        @endif
+                                    </flux:menu.item>
+                                @endif
+                                @if ($canMuteSla)
+                                    <flux:menu.item icon="bell-slash" :icon-trailing="$slaMuted ? 'check' : null" wire:click="toggleSlaAlarm({{ $slaMuted ? 'false' : 'true' }})">Silenciar alarme do SLA
+                                        @if ($slaMuted)
+                                            <span class="sr-only">(ligado)</span>
+                                        @endif
+                                    </flux:menu.item>
+                                @endif
                             </flux:menu>
                         </flux:dropdown>
                     @endif

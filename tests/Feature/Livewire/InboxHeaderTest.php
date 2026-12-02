@@ -62,7 +62,7 @@ class InboxHeaderTest extends TestCase
     /** Transferir é botão avulso e único (setor e pessoa no mesmo painel); o menu não tem "Passar para outra pessoa". */
     public function test_transferir_e_avulso_e_o_menu_nao_tem_passar_para_outra_pessoa(): void
     {
-        $owner = ['assigned_user_id' => User::factory()->create()->id];
+        $owner = ['assigned_user_id' => User::factory()->create()->id, 'sla_due_at' => null, 'sla_warn_at' => null];
 
         AutoCloseSettings::save(['enabled' => false]);
         $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, $owner);
@@ -79,7 +79,7 @@ class InboxHeaderTest extends TestCase
         AutoCloseSettings::save(['enabled' => false]);
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => true]);
 
-        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id, 'sla_due_at' => null, 'sla_warn_at' => null], $attendant);
 
         $this->assertNotNull($xpath->query('//header//button[@data-testid="header-transfer"]')->item(0));
         $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]')->length);
@@ -90,7 +90,7 @@ class InboxHeaderTest extends TestCase
         AutoCloseSettings::save(['enabled' => false]);
         $attendant = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => false]);
 
-        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id], $attendant);
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $attendant->id, 'sla_due_at' => null, 'sla_warn_at' => null], $attendant);
 
         $this->assertSame(0, $xpath->query('//header//button[@data-testid="header-transfer"]')->length);
         $this->assertSame(0, $xpath->query('//header//button[@aria-label="Mais ações"]')->length);
@@ -365,7 +365,7 @@ class InboxHeaderTest extends TestCase
     {
         $agent = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => false]);
 
-        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $agent->id], $agent);
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => $agent->id, 'sla_due_at' => null, 'sla_warn_at' => null], $agent);
 
         $this->assertSame(['Não fecha sozinho'], $this->menuItems($xpath));
     }

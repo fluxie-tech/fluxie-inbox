@@ -1,0 +1,147 @@
+<?php
+
+namespace Tests\Feature\Inbox;
+
+use App\Actions\Inbox\MuteSlaAlarm;
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Livewire\Inbox\Inbox;
+use App\Models\Channel;
+use App\Models\Contact;
+use App\Models\Sector;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\Alerts\AlertRecipients;
+use App\Settings\AutoCloseSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class MuteSlaAlarmTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private User $supervisor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->owner = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+    }
+
+    private function breached(array $override = []): Ticket
+    {
+        return Ticket::factory()->create(array_replace([
+            'channel_id' => (Channel::query()->first() ?? Channel::factory()->create())->id,
+            'contact_id' => Contact::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $this->owner->id,
+            'waiting_since' => now()->subHour(),
+            'sla_warn_at' => now()->subMinutes(30),
+            'sla_due_at' => now()->subMinutes(5),
+        ], $override));
+    }
+
+    private function alarms(User $user): int
+    {
+        return app(AlertRecipients::class)->breachedFor($user)->count();
+    }
+
+    private function menuItems(Ticket $ticket, User $as): int
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.Livewire::actingAs($as)->test(Inbox::class)->call('select', $ticket->id)->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return (new \DOMXPath($dom))->query('//header//*[@data-testid="header-more-menu"]//*[@data-flux-menu-item][contains(., "Silenciar alarme do SLA")]')->length;
+    }
+
+    public function test_silenciar_tira_o_ticket_da_faixa_para_todos(): void
+    {
+        $ticket = $this->breached();
+        $this->assertSame(1, $this->alarms($this->supervisor));
+        $this->assertSame(1, $this->alarms($this->owner));
+
+        $this->assertTrue((new MuteSlaAlarm)($ticket, $this->owner, true));
+
+        $this->assertSame(0, $this->alarms($this->supervisor));
+        $this->assertSame(0, $this->alarms($this->owner));
+        $this->assertSame($this->owner->id, $ticket->events()->where('type', 'sla_alarm_muted')->sole()->actor_user_id);
+    }
+
+    public function test_nao_silencia_antes_de_estourar(): void
+    {
+        $ticket = $this->breached(['sla_due_at' => now()->addHour(), 'sla_warn_at' => now()->addMinutes(30)]);
+
+        $this->assertFalse((new MuteSlaAlarm)($ticket, $this->owner, true));
+        $this->assertNull($ticket->fresh()?->sla_alarm_muted_at);
+        $this->assertSame(0, $this->menuItems($ticket, $this->owner));
+    }
+
+    public function test_resposta_e_novo_estouro_fazem_o_alarme_voltar(): void
+    {
+        $ticket = $this->breached();
+        (new MuteSlaAlarm)($ticket, $this->owner, true);
+        $ticket->refresh();
+        $this->assertTrue($ticket->isSlaAlarmMuted());
+
+        $ticket->recordOutbound(now());
+        $ticket->recordInbound(now()->addSecond());
+        $ticket->forceFill(['sla_due_at' => now()->addSeconds(2)])->save();
+        $this->travelTo(now()->addMinutes(5));
+        $ticket->refresh();
+
+        $this->assertFalse($ticket->isSlaAlarmMuted());
+        $this->assertSame(1, $this->alarms($this->owner));
+    }
+
+    public function test_religar_volta_o_alarme(): void
+    {
+        $ticket = $this->breached();
+        (new MuteSlaAlarm)($ticket, $this->owner, true);
+
+        Livewire::actingAs($this->owner)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleSlaAlarm', false);
+
+        $this->assertSame(1, $this->alarms($this->owner));
+        $this->assertSame(1, $ticket->events()->where('type', 'sla_alarm_unmuted')->count());
+    }
+
+    public function test_quem_nao_pode_encerrar_nao_silencia(): void
+    {
+        $sector = Sector::factory()->create();
+        $ticket = $this->breached(['sector_id' => $sector->id]);
+        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other->sectors()->attach($sector);
+
+        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleSlaAlarm', true)->assertForbidden();
+
+        $this->assertNull($ticket->fresh()?->sla_alarm_muted_at);
+    }
+
+    public function test_encerrado_nao_silencia(): void
+    {
+        $ticket = $this->breached(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
+
+        $this->assertFalse((new MuteSlaAlarm)($ticket, $this->owner, true));
+        $this->assertNull($ticket->fresh()?->sla_alarm_muted_at);
+    }
+
+    public function test_item_aparece_no_menu_mesmo_com_a_rotina_de_encerramento_desligada(): void
+    {
+        AutoCloseSettings::save(['enabled' => false]);
+        $ticket = $this->breached();
+
+        $this->assertSame(1, $this->menuItems($ticket, $this->owner));
+    }
+
+    public function test_card_mostra_o_icone_e_texto_acessivel(): void
+    {
+        $ticket = $this->breached();
+        (new MuteSlaAlarm)($ticket, $this->owner, true);
+
+        Livewire::actingAs($this->owner)->test(Inbox::class)->assertSee('Alarme do SLA silenciado');
+    }
+}

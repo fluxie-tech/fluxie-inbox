@@ -22,6 +22,9 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
+/**
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods") o componente da tela é uma ação pública por interação (o Livewire exige)
+ */
 #[Title('Atendimento')]
 #[Layout('layouts::inbox')]
 class Inbox extends Component
@@ -179,6 +182,22 @@ class Inbox extends Component
         $this->authorize('close', $ticket);
 
         $this->notice = $this->ticketPanel()->setAutoClosePause($ticket, $this->user(), $paused) ? null : 'Outra pessoa já tinha mudado esta opção.';
+    }
+
+    /** Silencia (ou religa) o alarme repetido do SLA estourado até a próxima resposta; mesma regra e mesmo cuidado do "Não fecha sozinho". */
+    public function toggleSlaAlarm(bool $muted): void
+    {
+        $ticket = $this->selected();
+
+        if ($this->ticketPanel()->alreadyClosed($ticket)) {
+            $this->notice = self::ALREADY_CLOSED;
+
+            return;
+        }
+
+        $this->authorize('close', $ticket);
+
+        $this->notice = $this->ticketPanel()->setSlaAlarmMuted($ticket, $this->user(), $muted) ? null : 'Outra pessoa já tinha mudado esta opção.';
     }
 
     /** A lista de pessoas é a do setor escolhido: trocar o setor desfaz a escolha. */

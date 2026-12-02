@@ -36,6 +36,8 @@ final class TicketEventText
         'auto_close_warned' => 'Automação avisou o cliente do encerramento por inatividade',
         'auto_close_paused' => 'Marcado para não fechar sozinho',
         'auto_close_resumed' => 'Voltou a fechar sozinho',
+        'sla_alarm_muted' => 'Alarme do SLA silenciado',
+        'sla_alarm_unmuted' => 'Alarme do SLA religado',
     ];
 
     public static function label(string $type): string
