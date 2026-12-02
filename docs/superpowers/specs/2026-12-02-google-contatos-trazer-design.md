@@ -136,9 +136,10 @@ A página mostra também "N trazidos do Google" (contatos com `google_pulled_at`
     a máscara é a de hoje (`fieldsToSend`) **menos** os campos em que o valor do app já é o que o Google tem (e-mail entre os
     e-mails de lá, cada site entre os sites de lá, endereço igual a um dos endereços, empresa/cargo, observações, aniversário e nome
     iguais). Telefones continuam somados. Vale para todo envio, inclusive a adoção.
-12. **Nome que chega antes do envio cria.** "Sem nome" é decidido na hora do envio, não na chegada: se o nome do cliente (push name
-    de uma mensagem seguinte ou nome da agenda do celular) chegar antes de o envio rodar, o contato é criado no Google com esse nome
-    (o objetivo do dono é alimentar a agenda). Sem nome na hora do envio e não achado: sai da fila de vez (decisão 9).
+12. **"Sem nome" é decidido na chegada (dono, 02/12: "sem push name não vai ao Google, espera a primeira edição").** O cliente
+    que chega sem push name é marcado como "só procurar" (`contacts.google_link_only = true`, coluna booleana nova, padrão falso):
+    o envio automático dele só procura no Google e liga/traz se achar; **nunca cria**, mesmo que um nome chegue antes do envio.
+    Não achado: sai da fila (decisão 9) e vai ao Google só na primeira edição, pela regra de hoje.
 13. **Ao ligar, relê o contato.** A busca do Google usa um cache preguiçoso e pode não trazer a fonte de cada campo; ao ligar, o app
     relê o contato achado (`people.get`, uma chamada) e aplica o que veio dessa leitura.
 14. **Botão com prazo curto:** a leitura do botão tem prazo de 15 s (sem esperas longas nem renovação demorada segurando a tela).
