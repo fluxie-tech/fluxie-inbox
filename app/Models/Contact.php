@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $google_synced_at
  * @property CarbonImmutable|null $google_attempted_at
  * @property CarbonImmutable|null $google_auto_at
+ * @property CarbonImmutable|null $google_pulled_at
  * @property string|null $google_error
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -83,6 +84,7 @@ class Contact extends Model
             'google_synced_at' => 'datetime',
             'google_attempted_at' => 'datetime',
             'google_auto_at' => 'datetime',
+            'google_pulled_at' => 'datetime',
             'avatar_checked_at' => 'datetime',
         ];
     }

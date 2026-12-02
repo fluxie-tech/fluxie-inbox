@@ -102,6 +102,35 @@ class FillContactNameTest extends TestCase
         $this->assertSame('Maria da Loja', $contact->fresh()?->name);
     }
 
+    public function test_agenda_do_celular_nao_troca_nome_do_google(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => 'Ana Souza', 'name_source' => 'google']);
+        $this->waha('Maria da Loja', 'Maria');
+
+        $this->fill($contact);
+
+        $this->assertSame('Ana Souza', $contact->fresh()?->name);
+        Http::assertNothingSent();
+    }
+
+    public function test_push_name_novo_nao_apaga_o_nome_do_google(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => 'Ana Souza', 'name_source' => 'google']);
+
+        app(ResolveContact::class)(self::PHONE, null, 'Mari 😎');
+
+        $this->assertSame('Ana Souza', $contact->fresh()?->name);
+    }
+
+    public function test_nome_do_google_nao_enfileira_a_consulta(): void
+    {
+        Queue::fake();
+
+        app(FillContactName::class)->queueFor(Contact::factory()->create(['name_source' => 'google']), $this->channel);
+
+        Queue::assertNothingPushed();
+    }
+
     public function test_contato_so_lid_consulta_pelo_lid(): void
     {
         $contact = Contact::factory()->create(['wa_id' => null, 'lid' => '98765@lid', 'name' => null]);
