@@ -197,14 +197,17 @@ class PeopleClientTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_batch_get_pessoa_invalida_fica_fora_e_o_lote_segue(): void
+    public function test_batch_get_pessoa_invalida_vira_null_e_o_lote_segue(): void
     {
         Http::fake(['*' => Http::response(['responses' => [
             ['status' => [], 'requestedResourceName' => 'people/c1', 'person' => ['etag' => 'x']],
             ['status' => [], 'requestedResourceName' => 'people/c2', 'person' => $this->person('people/c2')],
         ]], 200)]);
 
-        $this->assertSame(['people/c2'], array_keys($this->client()->batchGet(['people/c1', 'people/c2'])));
+        $found = $this->client()->batchGet(['people/c1', 'people/c2']);
+
+        $this->assertNull($found['people/c1']);
+        $this->assertSame('people/c2', $found['people/c2']?->resourceName);
     }
 
     public function test_search_contacts_pede_os_campos_novos(): void

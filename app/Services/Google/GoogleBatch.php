@@ -2,9 +2,15 @@
 
 namespace App\Services\Google;
 
-/** A resposta do `people:batchGet` como mapa nome pedido => pessoa (ou null se não existe mais). */
+/**
+ * A resposta do `people:batchGet` como mapa nome pedido => pessoa. `null` é item que não vai melhorar (não existe mais, erro
+ * permanente ou pessoa ilegível); item com erro passageiro (código gRPC em `TRANSIENT`) fica fora, para tentar de novo depois.
+ */
 final class GoogleBatch
 {
+    /** Códigos gRPC que podem passar sozinhos: cancelado, desconhecido, prazo, esgotado, aborto, indisponível, interno. */
+    private const TRANSIENT = [1, 2, 4, 8, 10, 13, 14];
+
     /** @return array<string, ?GooglePerson> */
     public static function parse(mixed $responses): array
     {
@@ -19,14 +25,14 @@ final class GoogleBatch
 
             $code = self::code($item);
 
-            if ($code === 5) {
-                $found[$name] = null;
-            } elseif ($code === 0 && is_array($item['person'] ?? null)) {
+            if ($code === 0 && is_array($item['person'] ?? null)) {
                 try {
                     $found[$name] = GooglePerson::fromApi($item['person']);
                 } catch (GooglePeopleException) {
-                    // pessoa sem `resourceName`: fica fora, como o item com erro, e o resto do lote segue.
+                    $found[$name] = null; // pessoa sem `resourceName`: não melhora numa nova passada.
                 }
+            } elseif ($code !== 0 && ! in_array($code, self::TRANSIENT, true)) {
+                $found[$name] = null;
             }
         }
 
@@ -48,7 +54,8 @@ final class GoogleBatch
         return match ($item['httpStatusCode'] ?? 200) {
             200 => 0,
             404 => 5,
-            default => 13,
+            429 => 13,
+            default => is_int($item['httpStatusCode']) && $item['httpStatusCode'] < 500 ? 3 : 13,
         };
     }
 }

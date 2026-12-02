@@ -79,19 +79,22 @@ class PullFromGoogleJobTest extends TestCase
         $this->assertNotNull($edited->fresh()?->google_pulled_at);
     }
 
-    public function test_404_marca_e_item_com_erro_nao_marca(): void
+    public function test_404_e_erro_permanente_marcam_e_erro_passageiro_nao(): void
     {
         $gone = $this->linked('people/c1');
         $bad = $this->linked('people/c2');
+        $permanent = $this->linked('people/c3');
         Http::fake([self::BATCH => Http::response(['responses' => [
             ['status' => ['code' => 5], 'requestedResourceName' => 'people/c1'],
             ['status' => ['code' => 13], 'requestedResourceName' => 'people/c2'],
+            ['status' => ['code' => 7], 'requestedResourceName' => 'people/c3'],
         ]])]);
 
         $this->runJob();
 
         $this->assertNotNull($gone->fresh()?->google_pulled_at);
         $this->assertNull($bad->fresh()?->google_pulled_at);
+        $this->assertNotNull($permanent->fresh()?->google_pulled_at);
     }
 
     public function test_nome_de_recurso_invalido_e_marcado_e_nao_trava_o_lote(): void

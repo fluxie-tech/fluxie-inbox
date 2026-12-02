@@ -71,12 +71,8 @@ de painel sem recriar o form) fechados na rodada de debug de 01/12 (branch `fix/
 
 Branch `fix/rodada-debug-01-12` (PR #184).
 
-- `app/Services/Google/ContactToPerson.php` (`names`): nome editado no app vai ao Google como `unstructuredName`, e o Google
-  refaz nome e sobrenome a partir dele (o nome estruturado de lá é trocado). Anterior a este trabalho; o nome editado no app vale
-  por decisão do dono, só a estrutura se perde.
-- `app/Jobs/PullFromGoogleJob.php` (seleção por `id`): contato que o Google devolve com erro permanente por item nunca é marcado e
-  volta no começo de toda passada; 200 assim travariam o lote. Raro (erro por item no `people:batchGet`); se aparecer, ordenar por
-  uma tentativa registrada.
+Nenhum pendente. `ContactToPerson::names` fechado sem código (dono, 02/12: só o nome, sem sobrenome); `PullFromGoogleJob`
+corrigido em `feat/fora-do-horario-e-ordem-da-fila` (erro permanente por item vira `null` e é marcado).
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 
