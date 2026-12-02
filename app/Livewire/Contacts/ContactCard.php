@@ -3,6 +3,7 @@
 namespace App\Livewire\Contacts;
 
 use App\Actions\Contacts\ContactTags;
+use App\Actions\Contacts\PullContactFromGoogle;
 use App\Actions\Contacts\ResyncContact;
 use App\Actions\Contacts\SaveContact;
 use App\Livewire\Forms\ContactForm;
@@ -66,6 +67,81 @@ class ContactCard extends Component
         $this->editing = false;
 
         $this->dispatch('contact-saved', contactId: $this->contactId);
+    }
+
+    /** Rótulos do formulário da ficha, por campo do `GoogleToContact`. */
+    private const GOOGLE_LABELS = [
+        'name' => 'Nome', 'phone2' => 'Outro telefone', 'email' => 'E-mail', 'company' => 'Empresa', 'job_title' => 'Cargo',
+        'address' => 'Endereço', 'notes' => 'Observações', 'birthday' => 'Aniversário', 'urls' => 'Sites',
+    ];
+
+    /** @var list<array{label: string, before: string, after: string}> o que o Google mudaria, para o modal de confirmação */
+    public array $googleChanges = [];
+
+    public function previewGoogle(PullContactFromGoogle $pull): void
+    {
+        abort_if($this->readonly, 403);
+
+        $result = $pull->preview($this->contact());
+
+        if ($result['status'] !== 'diff') {
+            $this->googleNotice($result['status']);
+
+            return;
+        }
+
+        $this->googleChanges = $this->describeChanges($result['changes']);
+        $this->dispatch('modal-show', name: 'google-pull-'.$this->contactId);
+    }
+
+    public function confirmGoogle(PullContactFromGoogle $pull): void
+    {
+        abort_if($this->readonly, 403);
+
+        $result = $pull->confirm($this->contact());
+        $this->googleChanges = [];
+        $this->dispatch('modal-close', name: 'google-pull-'.$this->contactId);
+
+        if ($result['status'] !== 'done') {
+            $this->googleNotice($result['status']);
+
+            return;
+        }
+
+        $this->form->fillFrom($this->contact());
+        $this->dispatch('contact-saved', contactId: $this->contactId);
+    }
+
+    private function googleNotice(string $status): void
+    {
+        $text = match ($status) {
+            'same' => 'Já está igual ao Google.',
+            'gone' => 'Este contato não está mais no Google.',
+            default => 'Não foi possível falar com o Google agora. Nada foi alterado.',
+        };
+
+        Flux::toast(text: $text);
+    }
+
+    /**
+     * @param  array<string, array{0: mixed, 1: mixed}>  $changes
+     * @return list<array{label: string, before: string, after: string}>
+     */
+    private function describeChanges(array $changes): array
+    {
+        $show = fn (mixed $value): string => match (true) {
+            is_array($value) && $value !== [] => implode(', ', array_filter($value, 'is_string')),
+            is_string($value) && $value !== '' => $value,
+            default => '(vazio)',
+        };
+
+        $rows = [];
+
+        foreach ($changes as $field => [$before, $after]) {
+            $rows[] = ['label' => self::GOOGLE_LABELS[$field] ?? $field, 'before' => $show($before), 'after' => $show($after)];
+        }
+
+        return $rows;
     }
 
     public function resync(ResyncContact $resync): void

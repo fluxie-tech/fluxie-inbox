@@ -17,6 +17,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
@@ -345,5 +346,71 @@ class ContactCardTest extends TestCase
         $this->card()->set('form.name', 'Maria')->call('save');
 
         Queue::assertPushed(SyncContactToGoogleJob::class);
+    }
+
+    private function linkGoogle(): void
+    {
+        GoogleConnection::query()->create([
+            'account_email' => 'fluxie@gmail.com', 'access_token' => 'tok', 'refresh_token' => 'ref',
+            'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now(),
+        ]);
+        $this->contact->forceFill(['google_resource_name' => 'people/c1'])->save();
+    }
+
+    /** @return array<string, mixed> */
+    private function googlePerson(string $name): array
+    {
+        return [
+            'resourceName' => 'people/c1', 'etag' => 'e',
+            'metadata' => ['sources' => [['type' => 'CONTACT', 'id' => 'c', 'etag' => 'e']]],
+            'names' => [['displayName' => $name, 'metadata' => ['source' => ['type' => 'CONTACT']]]],
+        ];
+    }
+
+    public function test_atualizar_do_google_mostra_o_que_muda_e_so_aplica_ao_confirmar(): void
+    {
+        $this->linkGoogle();
+        Http::fake(['people.googleapis.com/*' => Http::response($this->googlePerson('Nome Google'))]);
+
+        $card = $this->card()->assertSee('Atualizar do Google')
+            ->call('previewGoogle')
+            ->assertSee('Nome Google')
+            ->assertDispatched('modal-show');
+        $this->assertSame('Push Name', $this->contact->fresh()?->name);
+
+        $card->set('editing', true)->set('form.name', 'Digitado')->call('confirmGoogle')
+            ->assertSet('form.name', 'Nome Google')
+            ->assertDispatched('contact-saved');
+        $this->assertSame('Nome Google', $this->contact->fresh()?->name);
+    }
+
+    public function test_atualizar_do_google_avisa_quando_ja_esta_igual_e_nao_abre_o_modal(): void
+    {
+        $this->linkGoogle();
+        Http::fake(['people.googleapis.com/*' => Http::response($this->googlePerson('Push Name'))]);
+
+        $this->card()->call('previewGoogle')
+            ->assertDispatched('toast-show', fn (string $name, array $params) => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Já está igual ao Google.'))
+            ->assertNotDispatched('modal-show');
+    }
+
+    public function test_atualizar_do_google_avisa_quando_o_contato_nao_existe_mais(): void
+    {
+        $this->linkGoogle();
+        Http::fake(['people.googleapis.com/*' => Http::response(['error' => ['status' => 'NOT_FOUND']], 404)]);
+
+        $this->card()->call('previewGoogle')
+            ->assertDispatched('toast-show', fn (string $name, array $params) => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Este contato não está mais no Google.'));
+    }
+
+    public function test_botao_atualizar_do_google_so_aparece_com_conta_e_ligacao_e_fora_do_historico(): void
+    {
+        $this->card()->assertDontSee('Atualizar do Google');
+        $this->linkGoogle();
+        $this->card()->assertSee('Atualizar do Google');
+        $this->card()->set('compact', true)->assertSee('Atualizar do Google');
+        $readonly = fn () => Livewire::actingAs($this->user)->test(ContactCard::class, ['contactId' => $this->contact->id, 'readonly' => true]);
+        $readonly()->assertDontSee('Atualizar do Google')->call('previewGoogle')->assertForbidden();
+        $readonly()->call('confirmGoogle')->assertForbidden();
     }
 }

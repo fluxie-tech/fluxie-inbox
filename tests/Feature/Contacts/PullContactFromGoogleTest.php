@@ -1,0 +1,119 @@
+<?php
+
+namespace Tests\Feature\Contacts;
+
+use App\Actions\Contacts\PullContactFromGoogle;
+use App\Enums\GoogleConnectionStatus;
+use App\Models\Contact;
+use App\Models\GoogleConnection;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+use Tests\TestCase;
+
+class PullContactFromGoogleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const URL = 'https://people.googleapis.com/v1/people/c1*';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Sleep::fake();
+        GoogleConnection::query()->create([
+            'account_email' => 'fluxie@gmail.com', 'access_token' => 'tok', 'refresh_token' => 'ref',
+            'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now(),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function person(string $name): array
+    {
+        return [
+            'resourceName' => 'people/c1', 'etag' => 'e',
+            'metadata' => ['sources' => [['type' => 'CONTACT', 'id' => 'c', 'etag' => 'e']]],
+            'names' => [['displayName' => $name, 'metadata' => ['source' => ['type' => 'CONTACT']]]],
+        ];
+    }
+
+    private function linked(string $name = 'Local'): Contact
+    {
+        return Contact::factory()->create(['google_resource_name' => 'people/c1', 'name' => $name, 'edited_at' => now()]);
+    }
+
+    public function test_preview_lista_o_nome_que_muda_sem_gravar(): void
+    {
+        $contact = $this->linked();
+        Http::fake([self::URL => Http::response($this->person('Nome Google'))]);
+
+        $result = app(PullContactFromGoogle::class)->preview($contact);
+
+        $this->assertSame('diff', $result['status']);
+        $this->assertSame(['Local', 'Nome Google'], $result['changes']['name']);
+        $this->assertSame('Local', $contact->fresh()?->name);
+    }
+
+    public function test_preview_igual_ao_google_devolve_same(): void
+    {
+        $contact = $this->linked('Nome Google');
+        Http::fake([self::URL => Http::response($this->person('Nome Google'))]);
+
+        $this->assertSame('same', app(PullContactFromGoogle::class)->preview($contact)['status']);
+    }
+
+    public function test_preview_de_contato_que_sumiu_do_google_devolve_gone(): void
+    {
+        $contact = $this->linked();
+        Http::fake([self::URL => Http::response(['error' => ['status' => 'NOT_FOUND']], 404)]);
+
+        $this->assertSame('gone', app(PullContactFromGoogle::class)->preview($contact)['status']);
+    }
+
+    public function test_falha_de_rede_devolve_error_sem_mudar_nada(): void
+    {
+        $contact = $this->linked();
+        Http::fake([self::URL => Http::response([], 500)]);
+
+        $this->assertSame('error', app(PullContactFromGoogle::class)->preview($contact)['status']);
+        $this->assertSame('Local', $contact->fresh()?->name);
+    }
+
+    public function test_sem_conta_ou_sem_ligacao_devolve_error(): void
+    {
+        Http::fake();
+        $unlinked = Contact::factory()->create(['google_resource_name' => null]);
+
+        $this->assertSame('error', app(PullContactFromGoogle::class)->preview($unlinked)['status']);
+        GoogleConnection::query()->delete();
+        $this->assertSame('error', app(PullContactFromGoogle::class)->preview($this->linked())['status']);
+        Http::assertNothingSent();
+    }
+
+    public function test_confirmar_rele_o_google_e_aplica_por_cima_sem_marcar_edicao(): void
+    {
+        $contact = $this->linked();
+        $editedAt = $contact->edited_at;
+        Http::fake([self::URL => Http::sequence()->push($this->person('Nome Google'))->push($this->person('Nome Novo'))]);
+        $action = app(PullContactFromGoogle::class);
+
+        $action->preview($contact);
+        $result = $action->confirm($contact);
+
+        Http::assertSentCount(2);
+        $this->assertSame('done', $result['status']);
+        $this->assertSame(['Local', 'Nome Novo'], $result['changes']['name']);
+        $fresh = $contact->fresh();
+        $this->assertSame('Nome Novo', $fresh?->name);
+        $this->assertSame($editedAt?->timestamp, $fresh?->edited_at?->timestamp);
+    }
+
+    public function test_confirmar_sem_diferenca_devolve_same(): void
+    {
+        $contact = $this->linked('Nome Google');
+        Http::fake([self::URL => Http::response($this->person('Nome Google'))]);
+
+        $this->assertSame('same', app(PullContactFromGoogle::class)->confirm($contact)['status']);
+    }
+}
