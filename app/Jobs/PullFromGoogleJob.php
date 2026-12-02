@@ -107,13 +107,18 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
                 return (new PeopleClient($token, $email, $deadline))->batchGet($names);
             } catch (GooglePeopleException $e) {
                 // O token pareceu válido e o Google recusou: renova uma vez.
-                if ($e->reason !== 'unauthorized' || now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                if ($e->reason !== 'unauthorized') {
                     throw $e;
                 }
 
-                $renewed = $account->renew();
+                // Sem tempo ou sem token novo (falha passageira do refresh) não é revogação: só tenta de novo na próxima rodada.
+                if (now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                    throw new GooglePeopleException('unavailable');
+                }
 
-                return $renewed === null ? throw $e : (new PeopleClient($renewed, $email, $deadline))->batchGet($names);
+                $renewed = $account->renew() ?? throw new GooglePeopleException('unavailable');
+
+                return (new PeopleClient($renewed, $email, $deadline))->batchGet($names);
             }
         } catch (GooglePeopleException $e) {
             Log::warning('Google: passada de leitura falhou', ['reason' => $e->reason]);

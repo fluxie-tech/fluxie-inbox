@@ -189,6 +189,21 @@ class PullFromGoogleJobTest extends TestCase
 
         Http::assertSentCount(1);
         $this->assertNull($contact->fresh()?->google_pulled_at);
+        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->first()?->status);
+    }
+
+    public function test_refresh_com_falha_passageira_mantem_a_conexao_e_nao_marca(): void
+    {
+        $contact = $this->linked('people/c1');
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([], 500),
+            self::BATCH => Http::response([], 401),
+        ]);
+
+        $this->runJob();
+
+        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->first()?->status);
+        $this->assertNull($contact->fresh()?->google_pulled_at);
     }
 
     public function test_contato_apagado_no_meio_do_lote_nao_derruba_a_rodada(): void
