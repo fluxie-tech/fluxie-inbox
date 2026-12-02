@@ -100,6 +100,10 @@ class PeopleClient
      */
     public function batchGet(array $resourceNames): array
     {
+        if ($resourceNames === []) {
+            return [];
+        }
+
         if (count($resourceNames) > self::BATCH_LIMIT) {
             throw new GooglePeopleException('bad_request');
         }
@@ -110,24 +114,8 @@ class PeopleClient
 
         // `resourceNames` se repete sem colchetes; um array na query do Laravel viria como `resourceNames[0]`.
         $query = implode('&', array_map(fn (string $name): string => 'resourceNames='.rawurlencode($name), $resourceNames)).'&personFields='.rawurlencode(self::READ_FIELDS);
-        $responses = $this->request('GET', '/people:batchGet', $query)->json('responses');
-        $found = [];
 
-        foreach (is_array($responses) ? $responses : [] as $item) {
-            $name = is_array($item) ? ($item['requestedResourceName'] ?? null) : null;
-
-            if (! is_string($name)) {
-                continue;
-            }
-
-            if (($item['httpStatusCode'] ?? 200) === 404) {
-                $found[$name] = null;
-            } elseif (($item['httpStatusCode'] ?? 200) === 200 && is_array($item['person'] ?? null)) {
-                $found[$name] = GooglePerson::fromApi($item['person']);
-            }
-        }
-
-        return $found;
+        return GoogleBatch::parse($this->request('GET', '/people:batchGet', $query)->json('responses'));
     }
 
     /**

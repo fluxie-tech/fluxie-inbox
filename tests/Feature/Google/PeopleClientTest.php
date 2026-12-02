@@ -154,9 +154,9 @@ class PeopleClientTest extends TestCase
     public function test_batch_get_monta_a_url_sem_colchetes_e_separa_404_e_erro(): void
     {
         Http::fake(['*' => Http::response(['responses' => [
-            ['httpStatusCode' => 200, 'requestedResourceName' => 'people/c1', 'person' => $this->person('people/c9')],
-            ['httpStatusCode' => 404, 'requestedResourceName' => 'people/c2'],
-            ['httpStatusCode' => 500, 'requestedResourceName' => 'people/c3'],
+            ['status' => [], 'requestedResourceName' => 'people/c1', 'person' => $this->person('people/c9')],
+            ['status' => ['code' => 5], 'requestedResourceName' => 'people/c2'],
+            ['status' => ['code' => 13], 'requestedResourceName' => 'people/c3'],
         ]], 200)]);
 
         $result = $this->client()->batchGet(['people/c1', 'people/c2', 'people/c3']);
@@ -172,6 +172,47 @@ class PeopleClientTest extends TestCase
                 && ! str_contains($query, '%5B')
                 && str_contains($query, 'personFields=names%2CphoneNumbers%2CemailAddresses%2Corganizations%2Caddresses%2Cbiographies%2Cbirthdays%2Curls%2Cmetadata');
         });
+    }
+
+    public function test_batch_get_aceita_o_formato_antigo_com_http_status_code(): void
+    {
+        Http::fake(['*' => Http::response(['responses' => [
+            ['httpStatusCode' => 200, 'requestedResourceName' => 'people/c1', 'person' => $this->person()],
+            ['httpStatusCode' => 404, 'requestedResourceName' => 'people/c2'],
+            ['httpStatusCode' => 500, 'requestedResourceName' => 'people/c3'],
+        ]], 200)]);
+
+        $result = $this->client()->batchGet(['people/c1', 'people/c2', 'people/c3']);
+
+        $this->assertSame(['people/c1', 'people/c2'], array_keys($result));
+        $this->assertNull($result['people/c2']);
+    }
+
+    public function test_batch_get_lista_vazia_nao_chama_a_rede(): void
+    {
+        Http::fake();
+
+        $this->assertSame([], $this->client()->batchGet([]));
+        Http::assertNothingSent();
+    }
+
+    public function test_batch_get_pessoa_invalida_fica_fora_e_o_lote_segue(): void
+    {
+        Http::fake(['*' => Http::response(['responses' => [
+            ['status' => [], 'requestedResourceName' => 'people/c1', 'person' => ['etag' => 'x']],
+            ['status' => [], 'requestedResourceName' => 'people/c2', 'person' => $this->person('people/c2')],
+        ]], 200)]);
+
+        $this->assertSame(['people/c2'], array_keys($this->client()->batchGet(['people/c1', 'people/c2'])));
+    }
+
+    public function test_search_contacts_pede_os_campos_novos(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+
+        $this->client()->searchContacts('x');
+
+        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'readMask=names,phoneNumbers,emailAddresses,organizations,addresses,biographies,birthdays,urls,metadata') && str_contains($r->url(), 'query=x'));
     }
 
     public function test_batch_get_recusa_nome_invalido_e_mais_de_200(): void
