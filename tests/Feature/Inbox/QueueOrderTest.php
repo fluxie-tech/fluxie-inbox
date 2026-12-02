@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Enums\QueueSort;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
@@ -9,29 +10,106 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** A fila de AGUARDANDO sai por quem espera há mais tempo: coalesce(waiting_since, last_inbound_at, opened_at). */
+/** Ordem da Fila por pessoa: Mais urgente (quem espera primeiro) e Mais recente (última mensagem do cliente). */
 class QueueOrderTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_fila_ordena_pela_espera_mais_antiga_com_coalesce(): void
+    public function test_mais_urgente_poe_quem_espera_antes_e_depois_o_mais_recente_do_cliente(): void
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
         $channel = Channel::factory()->connected()->create();
 
-        // Com waiting_since (10 min) e opened_at antigo (2 h): cai no waiting_since, não no opened_at.
         $this->aguardando($channel, 'Ordem Waiting Recente', ['waiting_since' => now()->subMinutes(10), 'opened_at' => now()->subHours(2)]);
-        // Sem waiting_since: cai no last_inbound_at (40 min), mesmo com opened_at recente (5 min).
         $this->aguardando($channel, 'Ordem Inbound Medio', ['waiting_since' => null, 'last_inbound_at' => now()->subMinutes(40), 'opened_at' => now()->subMinutes(5)]);
-        // Só opened_at (60 min): é o mais antigo da fila.
         $this->aguardando($channel, 'Ordem Opened Antigo', ['waiting_since' => null, 'last_inbound_at' => null, 'opened_at' => now()->subMinutes(60)]);
 
         Livewire::actingAs($admin)->test(Inbox::class)
-            ->assertSeeInOrder(['Ordem Opened Antigo', 'Ordem Inbound Medio', 'Ordem Waiting Recente']);
+            ->assertSeeInOrder(['Ordem Waiting Recente', 'Ordem Inbound Medio', 'Ordem Opened Antigo']);
+    }
+
+    public function test_mais_urgente_respondido_ha_dias_vai_para_baixo(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $channel = Channel::factory()->connected()->create();
+
+        $this->emAtendimento($channel, 'Carla Respondida', ['waiting_since' => null, 'last_inbound_at' => now()->subDays(4)]);
+        $this->emAtendimento($channel, 'Ana Esperando', ['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
+
+        Livewire::actingAs($admin)->test(Inbox::class)
+            ->assertSeeInOrder(['Ana Esperando', 'Carla Respondida']);
+    }
+
+    public function test_mais_recente_segue_a_ultima_mensagem_do_cliente(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'queue_sort' => QueueSort::RECENTE]);
+        $channel = Channel::factory()->connected()->create();
+
+        $this->emAtendimento($channel, 'Carla Quatro Dias', ['waiting_since' => null, 'last_inbound_at' => now()->subDays(4)]);
+        $this->emAtendimento($channel, 'Davi Ontem', ['waiting_since' => null, 'last_inbound_at' => now()->subDay()]);
+        $this->emAtendimento($channel, 'Ana Duas Horas', ['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
+        $this->emAtendimento($channel, 'Bruno Um Minuto', ['waiting_since' => now()->subMinute(), 'last_inbound_at' => now()->subMinute()]);
+
+        Livewire::actingAs($admin)->test(Inbox::class)
+            ->assertSeeInOrder(['Bruno Um Minuto', 'Ana Duas Horas', 'Davi Ontem', 'Carla Quatro Dias']);
+    }
+
+    public function test_set_queue_sort_grava_na_conta_e_reordena(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $channel = Channel::factory()->connected()->create();
+
+        $this->emAtendimento($channel, 'Ana Esperando', ['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
+        $this->emAtendimento($channel, 'Bruno Recente', ['waiting_since' => null, 'last_inbound_at' => now()->subMinute()]);
+
+        Livewire::actingAs($admin)->test(Inbox::class)
+            ->assertSeeInOrder(['Ana Esperando', 'Bruno Recente'])
+            ->call('setQueueSort', 'recente')
+            ->assertSeeInOrder(['Bruno Recente', 'Ana Esperando']);
+
+        $this->assertSame(QueueSort::RECENTE, $admin->fresh()->queue_sort);
+    }
+
+    public function test_set_queue_sort_ignora_valor_forjado(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'queue_sort' => QueueSort::RECENTE]);
+
+        Livewire::actingAs($admin)->test(Inbox::class)->call('setQueueSort', 'qualquer')->assertOk();
+
+        $this->assertSame(QueueSort::RECENTE, $admin->fresh()->queue_sort);
+    }
+
+    public function test_usuario_novo_comeca_em_mais_urgente(): void
+    {
+        $this->assertSame(QueueSort::URGENTE, User::factory()->create()->fresh()->queue_sort);
+    }
+
+    public function test_aba_encerrados_nao_muda_com_a_ordem(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'queue_sort' => QueueSort::RECENTE]);
+        $channel = Channel::factory()->connected()->create();
+
+        $this->encerrado($channel, 'Fechado Antigo', now()->subDays(3));
+        $this->encerrado($channel, 'Fechado Novo', now()->subHour());
+
+        Livewire::actingAs($admin)->test(Inbox::class)->set('tab', 'encerrados')
+            ->assertSeeInOrder(['Fechado Novo', 'Fechado Antigo']);
+    }
+
+    /** @param  array<string, mixed>  $overrides */
+    private function emAtendimento(Channel $channel, string $nome, array $overrides): Ticket
+    {
+        return $this->aguardando($channel, $nome, ['status' => TicketStatus::EM_ATENDIMENTO, ...$overrides]);
+    }
+
+    private function encerrado(Channel $channel, string $nome, CarbonInterface $closedAt): Ticket
+    {
+        return $this->aguardando($channel, $nome, ['status' => TicketStatus::ENCERRADO, 'closed_at' => $closedAt]);
     }
 
     /** @param  array<string, mixed>  $overrides */

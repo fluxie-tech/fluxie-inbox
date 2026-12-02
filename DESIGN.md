@@ -450,8 +450,7 @@ de espera é o único sinal de SLA no card: `danger` semibold no estourado, `war
 visível (o rótulo da seção já diz o estado; o card o leva em `sr-only`). Com atendente, uma linha só com o primeiro nome em
 `ink-2`, cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra.
 Seções na ordem Aguardando, Em atendimento e, no fim, "Na automação · N" recolhida (`x-disclosure`; na visão Pendentes é a lista
-inteira). Rótulos de seção em `h2` neutros (`ink-2`), fixos no topo ao rolar (`sticky`, fundo `surface`), 16 px a mais acima de cada grupo. A lista
-segue o início da espera (`waiting_since`, o mesmo instante do card): quem espera há mais tempo fica em cima. Ticket marcado como "Não fecha sozinho" ganha
+inteira). Rótulos de seção em `h2` neutros (`ink-2`), fixos no topo ao rolar (`sticky`, fundo `surface`), 16 px a mais acima de cada grupo. A ordem é da pessoa (`users.queue_sort`) e vale dentro de cada seção. "Mais urgente" (padrão): quem espera resposta (`waiting_since`) vem antes, o mais antigo primeiro; quem já foi respondido segue pela última mensagem do cliente, a mais recente primeiro. "Mais recente": só pela última mensagem do cliente (`last_inbound_at`, ou a abertura). O horário do card não muda. Um botão `sm` `subtle` com ícone `arrows-up-down` e o nome da ordem atual ("Mais urgente" ou "Mais recente") fica sob as abas, à direita; clicar troca para a outra (dica "Trocar para …"), e some na aba Encerrados. Ticket marcado como "Não fecha sozinho" ganha
 um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois modos, centralizado na vertical da linha
 (`self-center`). Abas da fila (Todos, Aguardando, Meus, Mais) em controle segmentado do Flux, com o contador em Inter com
 `tabular-nums`. As três abas não encolhem abaixo do rótulo.

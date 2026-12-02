@@ -54,6 +54,12 @@
                 </flux:dropdown>
             </div>
 
+            @if ($tab !== 'encerrados')
+                <div class="mt-2 flex justify-end">
+                    <flux:button size="sm" variant="subtle" icon="arrows-up-down" wire:click="setQueueSort('{{ $queueSort->other()->value }}')" data-testid="queue-sort" aria-label="Ordem da fila: {{ $queueSort->label() }}" tooltip="Trocar para {{ $queueSort->other()->label() }}" class="text-xs!">{{ $queueSort->label() }}</flux:button>
+                </div>
+            @endif
+
             @if ($contactTags->isNotEmpty() || $ticketTags->isNotEmpty())
                 <div class="mt-3">
                     <x-tag-picker :tags="$contactTags->concat($ticketTags)" grouped label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />

@@ -322,6 +322,12 @@ class Inbox extends Component
         }
     }
 
+    /** Ordem da Fila gravada na conta; valor que não é uma das ordens é ignorado. */
+    public function setQueueSort(string $sort): void
+    {
+        $this->user()->chooseQueueSort($sort);
+    }
+
     public function render(): View
     {
         $this->skipTransitionUnlessMessageArrived();
@@ -331,8 +337,9 @@ class Inbox extends Component
         $panel = $this->ticketPanel();
 
         return view('livewire.inbox.inbox', [
-            ...app(TicketQueueQuery::class)->snapshot($user, $this->tab, $this->tagId, $this->search, $ticket),
+            ...app(TicketQueueQuery::class)->snapshot($user, $this->tab, $this->tagId, $this->search, $ticket, $user->queue_sort),
             'compact' => $user->prefersCompactQueue(),
+            'queueSort' => $user->queue_sort,
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),
