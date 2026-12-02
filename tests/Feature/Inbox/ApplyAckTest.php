@@ -6,6 +6,7 @@ use App\Enums\DeliveryStatus;
 use App\Jobs\HandleWahaEvent;
 use App\Models\Channel;
 use App\Models\Message;
+use App\Models\MessageEdit;
 use App\Models\Ticket;
 use App\Models\WahaEvent;
 use App\Services\Inbox\ApplyAck;
@@ -137,6 +138,56 @@ class ApplyAckTest extends TestCase
         $sent->update(['delivery_status' => DeliveryStatus::READ]);
         app(ApplyAck::class)($this->ack(-1));
         $this->assertSame(DeliveryStatus::READ, $sent->fresh()?->delivery_status);
+    }
+
+    public function test_ack_da_acao_de_edicao_vale_para_a_mensagem_editada(): void
+    {
+        $message = $this->message();
+        MessageEdit::query()->create([
+            'message_id' => $message->id,
+            'previous_body' => 'texto antigo',
+            'edited_at' => now(),
+            'action_id' => Message::waKey('true_5516997524950@c.us_EDIT1'),
+        ]);
+
+        $this->assertTrue(app(ApplyAck::class)($this->ack(3, 'true_5516997524950@c.us_EDIT1')));
+
+        $this->assertSame(DeliveryStatus::READ, $message->fresh()?->delivery_status);
+        $this->assertNotNull($message->fresh()?->read_at);
+    }
+
+    public function test_ack_da_acao_de_edicao_de_outro_canal_nao_vale(): void
+    {
+        $outro = Channel::factory()->connected()->create(['waha_session' => 'outro']);
+        $message = Message::factory()->for(Ticket::factory()->for($outro)->create())->create([
+            'wa_message_id' => Message::waKey(self::WA_ID),
+            'delivery_status' => DeliveryStatus::SENT,
+        ]);
+        MessageEdit::query()->create([
+            'message_id' => $message->id,
+            'previous_body' => 'texto antigo',
+            'edited_at' => now(),
+            'action_id' => Message::waKey('true_5516997524950@c.us_EDIT1'),
+        ]);
+
+        $this->assertFalse(app(ApplyAck::class)($this->ack(3, 'true_5516997524950@c.us_EDIT1')));
+
+        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
+    }
+
+    public function test_ack_da_acao_de_edicao_nao_rebaixa(): void
+    {
+        $message = $this->message(DeliveryStatus::READ);
+        MessageEdit::query()->create([
+            'message_id' => $message->id,
+            'previous_body' => 'texto antigo',
+            'edited_at' => now(),
+            'action_id' => Message::waKey('true_5516997524950@c.us_EDIT1'),
+        ]);
+
+        $this->assertTrue(app(ApplyAck::class)($this->ack(2, 'true_5516997524950@c.us_EDIT1')));
+
+        $this->assertSame(DeliveryStatus::READ, $message->fresh()?->delivery_status);
     }
 
     public function test_ack_de_mensagem_inexistente_devolve_false(): void
