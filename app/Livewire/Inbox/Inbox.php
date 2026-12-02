@@ -197,7 +197,7 @@ class Inbox extends Component
 
         $this->authorize('close', $ticket);
 
-        $this->notice = $this->ticketPanel()->setSlaAlarmMuted($ticket, $this->user(), $muted) ? null : 'Outra pessoa já tinha mudado esta opção.';
+        $this->notice = $this->ticketPanel()->setSlaAlarmMuted($ticket, $this->user(), $muted) ? null : 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.';
     }
 
     /** A lista de pessoas é a do setor escolhido: trocar o setor desfaz a escolha. */

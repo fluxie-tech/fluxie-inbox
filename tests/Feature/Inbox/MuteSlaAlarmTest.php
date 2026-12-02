@@ -137,6 +137,42 @@ class MuteSlaAlarmTest extends TestCase
         $this->assertSame(1, $this->menuItems($ticket, $this->owner));
     }
 
+    public function test_pedido_de_tela_velha_avisa_sem_culpar_outra_pessoa(): void
+    {
+        $ticket = $this->breached(['sla_due_at' => now()->addHour()]);
+
+        Livewire::actingAs($this->owner)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleSlaAlarm', true)
+            ->assertSet('notice', 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.');
+    }
+
+    /** @return list<string> */
+    private function menuLabels(Ticket $ticket): array
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $ticket->id)->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $labels = [];
+
+        foreach ((new \DOMXPath($dom))->query('//header//*[@data-testid="header-more-menu"]//*[@data-flux-menu-item]') as $item) {
+            $labels[] = trim((string) preg_replace('/\s+/', ' ', $item->textContent));
+        }
+
+        return $labels;
+    }
+
+    public function test_menu_com_a_rotina_ligada_tem_os_dois_itens(): void
+    {
+        AutoCloseSettings::save(['enabled' => true]);
+
+        $this->assertSame(['Não fecha sozinho', 'Silenciar alarme do SLA'], $this->menuLabels($this->breached()));
+    }
+
+    public function test_menu_com_a_rotina_desligada_tem_so_o_item_do_sla(): void
+    {
+        AutoCloseSettings::save(['enabled' => false]);
+
+        $this->assertSame(['Silenciar alarme do SLA'], $this->menuLabels($this->breached()));
+    }
+
     public function test_card_mostra_o_icone_e_texto_acessivel(): void
     {
         $ticket = $this->breached();
