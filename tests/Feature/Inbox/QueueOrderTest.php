@@ -101,6 +101,21 @@ class QueueOrderTest extends TestCase
             ->assertSeeInOrder(['Fechado Novo', 'Fechado Antigo']);
     }
 
+    public function test_botao_de_ordem_mostra_o_modo_atual_e_some_em_encerrados(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+
+        Livewire::actingAs($admin)->test(Inbox::class)
+            ->assertSeeHtml('data-testid="queue-sort"')
+            ->assertSeeHtml('aria-label="Ordem da fila: Mais urgente"')
+            ->assertSeeHtml('Trocar para Mais recente')
+            ->call('setQueueSort', 'recente')
+            ->assertSeeHtml('aria-label="Ordem da fila: Mais recente"')
+            ->assertSeeHtml('Trocar para Mais urgente')
+            ->set('tab', 'encerrados')
+            ->assertDontSeeHtml('data-testid="queue-sort"');
+    }
+
     /** @param  array<string, mixed>  $overrides */
     private function emAtendimento(Channel $channel, string $nome, array $overrides): Ticket
     {
