@@ -13,9 +13,11 @@ use Illuminate\Support\Facades\Log;
 /** O botão "Atualizar do Google": `preview` mostra o que mudaria; `confirm` relê o Google e aplica por cima do cadastro. */
 class PullContactFromGoogle
 {
-    private const DEADLINE_SECONDS = 15;
+    // Conta desde antes do refresh do token e cabe uma renovação (RENEW_SECONDS) mais as leituras.
+    private const DEADLINE_SECONDS = 30;
 
-    private const RENEW_SECONDS = 5;
+    // O tempo limite do refresh em `GoogleAccount`: só se renova com este tempo de sobra.
+    private const RENEW_SECONDS = 15;
 
     public function __construct(private readonly GoogleAccount $account, private readonly GoogleToContact $puller) {}
 
@@ -54,6 +56,7 @@ class PullContactFromGoogle
     /** @return GooglePerson|'gone'|'error' */
     private function read(Contact $contact): GooglePerson|string
     {
+        $deadline = now()->addSeconds(self::DEADLINE_SECONDS);
         $token = $contact->google_resource_name === null ? null : $this->account->accessToken();
 
         if ($token === null) {
@@ -61,18 +64,22 @@ class PullContactFromGoogle
         }
 
         $email = $this->account->current()->account_email ?? '';
-        $deadline = now()->addSeconds(self::DEADLINE_SECONDS);
 
         try {
             try {
                 $person = (new PeopleClient($token, $email, $deadline))->getContact((string) $contact->google_resource_name);
             } catch (GooglePeopleException $e) {
                 // O token pareceu válido e o Google recusou: renova uma vez, se ainda há tempo.
-                if ($e->reason !== 'unauthorized' || now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                if ($e->reason !== 'unauthorized') {
                     throw $e;
                 }
 
-                $renewed = $this->account->renew() ?? throw $e;
+                // Sem tempo ou sem token novo (falha passageira do refresh) não é revogação.
+                if (now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                    throw new GooglePeopleException('unavailable');
+                }
+
+                $renewed = $this->account->renew() ?? throw new GooglePeopleException('unavailable');
                 $person = (new PeopleClient($renewed, $email, $deadline))->getContact((string) $contact->google_resource_name);
             }
         } catch (GooglePeopleException $e) {

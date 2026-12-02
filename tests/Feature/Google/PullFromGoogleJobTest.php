@@ -94,6 +94,20 @@ class PullFromGoogleJobTest extends TestCase
         $this->assertNull($bad->fresh()?->google_pulled_at);
     }
 
+    public function test_nome_de_recurso_invalido_e_marcado_e_nao_trava_o_lote(): void
+    {
+        $invalid = $this->linked('contacts/xyz?');
+        $valid = $this->linked('people/c2');
+        Http::fake([self::BATCH => Http::response(['responses' => [$this->ok('people/c2', 'Nome G2')]])]);
+
+        $this->runJob();
+
+        Http::assertSent(fn (Request $r): bool => ! str_contains($r->url(), 'xyz') && str_contains($r->url(), 'people%2Fc2'));
+        $this->assertNotNull($invalid->fresh()?->google_pulled_at);
+        $this->assertSame('Nome G2', $valid->fresh()?->name);
+        $this->assertNotNull($valid->fresh()?->google_pulled_at);
+    }
+
     public function test_falha_de_rede_ou_429_nao_marca_ninguem(): void
     {
         $contact = $this->linked('people/c1');

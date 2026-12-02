@@ -14,12 +14,18 @@ final class GoogleFieldMatch
 
         return match (true) {
             $item === [] => false,
-            $field === 'names' => $text('unstructuredName') === $google->name,
+            $field === 'names' => self::sameName($text('unstructuredName'), $google->name),
             GoogleLists::handles($field) => ! GoogleLists::adds($field, $person, $google),
             $field === 'organizations' => ! GoogleOrganization::differs($person, $google),
             $field === 'biographies' => $text('value') === $google->notes,
             $field === 'birthdays' => ($item['date'] ?? null) == $google->birthday, // chaves em ordem diferente: `==` de propósito
             default => false,
         };
+    }
+
+    /** O app guarda o nome do Google cortado em 120 caracteres: o corte conta como igual, senão a próxima edição o encurtaria lá. */
+    private static function sameName(?string $app, ?string $google): bool
+    {
+        return $app === $google || ($app !== null && mb_strlen($app) === 120 && str_starts_with((string) $google, $app));
     }
 }

@@ -148,9 +148,14 @@ class PeopleClient
         return GooglePerson::fromApi($response->json());
     }
 
+    public static function isResourceName(string $resourceName): bool
+    {
+        return preg_match('#^people/[A-Za-z0-9_-]+$#', $resourceName) === 1;
+    }
+
     private function assertResourceName(string $resourceName): void
     {
-        if (preg_match('#^people/[A-Za-z0-9_-]+$#', $resourceName) !== 1) {
+        if (! self::isResourceName($resourceName)) {
             throw new GooglePeopleException('bad_request');
         }
     }

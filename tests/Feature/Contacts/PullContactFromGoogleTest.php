@@ -6,7 +6,9 @@ use App\Actions\Contacts\PullContactFromGoogle;
 use App\Enums\GoogleConnectionStatus;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
@@ -153,5 +155,46 @@ class PullContactFromGoogleTest extends TestCase
         ]);
 
         $this->assertSame('error', app(PullContactFromGoogle::class)->preview($contact)['status']);
+        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->first()?->status, 'falha passageira do refresh não é revogação');
+        $this->assertSame('Local', $contact->fresh()?->name);
+    }
+
+    public function test_401_sem_tempo_para_renovar_nao_chama_o_refresh_nem_pede_autorizacao(): void
+    {
+        $contact = $this->linked();
+        Carbon::setTestNow(now());
+        Http::fake(function (Request $request) {
+            Carbon::setTestNow(now()->addSeconds(20));
+
+            return Http::response(['error' => ['status' => 'UNAUTHENTICATED']], 401);
+        });
+
+        $this->assertSame('error', app(PullContactFromGoogle::class)->preview($contact)['status']);
+
+        Http::assertSentCount(1);
+        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->first()?->status);
+        $this->assertSame('Local', $contact->fresh()?->name);
+    }
+
+    public function test_o_prazo_conta_desde_antes_do_refresh_do_token(): void
+    {
+        $contact = $this->linked();
+        GoogleConnection::query()->update(['expires_at' => now()->subMinute()]);
+        config(['services.google' => ['client_id' => 'cid', 'client_secret' => 'secret', 'redirect' => 'http://localhost/cb']]);
+        Carbon::setTestNow(now());
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                Carbon::setTestNow(now()->addSeconds(20));
+
+                return Http::response(['access_token' => 'novo', 'expires_in' => 3600], 200);
+            }
+
+            return Http::response(['error' => ['status' => 'UNAUTHENTICATED']], 401);
+        });
+
+        $this->assertSame('error', app(PullContactFromGoogle::class)->preview($contact)['status']);
+
+        Http::assertSentCount(2);
+        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->first()?->status);
     }
 }

@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Log;
  * Espelha um contato editado no Google Contatos (só de ida). Devolve `created`, `linked` (só ligado ao que já existia, no envio automático), `updated`, `unchanged`, `skipped` ou `failed`
  * e nunca lança erro do Google: a falha fica em `contacts.google_error`, para a ficha mostrar e a rotina reenviar.
  *
- * Contato que já existe no Google (mesmo telefone ou e-mail) é adotado, nunca duplicado, e nesse primeiro envio só vão os
- * campos que o app tem. Depois, o contato já espelhado leva a máscara completa e o campo esvaziado no app é limpo lá.
+ * Contato que já existe no Google (mesmo telefone ou e-mail) é adotado, nunca duplicado. A máscara do envio só leva o que o app
+ * tem e difere do Google; as listas (telefones, e-mails...) são somadas ao que lá existe. Nunca apaga nem encolhe nada no Google:
+ * campo esvaziado no app fica como está lá.
  */
 class SyncContactToGoogle
 {
@@ -116,7 +117,7 @@ class SyncContactToGoogle
                 throw new GooglePeopleException('unavailable');
             }
 
-            $renewed = $this->account->renew() ?? throw $e;
+            $renewed = $this->account->renew() ?? throw new GooglePeopleException('unavailable');
 
             return $this->push(new PeopleClient($renewed, $this->accountEmail(), $deadline), $contact, $person, $auto);
         }

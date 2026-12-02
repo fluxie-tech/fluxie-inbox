@@ -102,6 +102,28 @@ class FillContactNameTest extends TestCase
         $this->assertSame('Maria da Loja', $contact->fresh()?->name);
     }
 
+    public function test_nome_do_google_gravado_durante_a_consulta_nao_e_sobrescrito(): void
+    {
+        $stale = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => null]);
+        Contact::query()->whereKey($stale->id)->update(['name' => 'Ana Souza', 'name_source' => 'google']);
+        $this->waha('Maria da Loja', 'Maria');
+
+        $this->fill($stale);
+
+        $this->assertSame(['Ana Souza', 'google'], [$stale->fresh()?->name, $stale->fresh()?->name_source]);
+    }
+
+    public function test_push_name_nao_sobrescreve_nome_do_google_gravado_durante_a_consulta(): void
+    {
+        $stale = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => null]);
+        Contact::query()->whereKey($stale->id)->update(['name' => 'Ana Souza', 'name_source' => 'google']);
+        $this->waha(null, 'Maria');
+
+        $this->fill($stale);
+
+        $this->assertSame(['Ana Souza', 'google'], [$stale->fresh()?->name, $stale->fresh()?->name_source]);
+    }
+
     public function test_agenda_do_celular_nao_troca_nome_do_google(): void
     {
         $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => 'Ana Souza', 'name_source' => 'google']);

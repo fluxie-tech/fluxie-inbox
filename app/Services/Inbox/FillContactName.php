@@ -26,10 +26,14 @@ class FillContactName
 
         $names = (new WahaContacts(new WahaClient($channel)))->contactNames($id);
 
+        // Update condicional no banco: o nome do Google pode ter chegado durante a consulta ao WAHA, e o modelo em memória é velho.
+        $open = Contact::query()->whereKey($contact->id)->whereNull('edited_at')
+            ->where(fn ($q) => $q->whereNull('name_source')->orWhere('name_source', '!=', 'google'));
+
         if ($names['agenda'] !== null) {
-            $contact->forceFill(['name' => $names['agenda'], 'name_source' => 'agenda'])->save();
+            $open->update(['name' => $names['agenda'], 'name_source' => 'agenda']);
         } elseif ($names['push'] !== null && ($contact->name === null || $contact->name === '')) {
-            $contact->forceFill(['name' => $names['push']])->save();
+            $open->where(fn ($q) => $q->whereNull('name')->orWhere('name', ''))->update(['name' => $names['push']]);
         }
     }
 

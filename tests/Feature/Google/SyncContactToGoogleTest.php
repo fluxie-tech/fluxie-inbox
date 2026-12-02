@@ -844,6 +844,26 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('novo', GoogleConnection::query()->firstOrFail()->access_token);
     }
 
+    public function test_401_com_falha_passageira_do_refresh_nao_pede_nova_autorizacao(): void
+    {
+        $this->connect();
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
+                return Http::response([], 500);
+            }
+
+            return str_contains($request->url(), ':createContact') ? Http::response(['error' => ['code' => 401]], 401) : Http::response([], 200);
+        });
+        $contact = $this->contact();
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $fresh = $contact->fresh();
+        $this->assertSame('unavailable', $fresh?->google_error);
+        $this->assertNotNull($fresh?->google_attempted_at);
+        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->firstOrFail()->status);
+    }
+
     public function test_401_que_persiste_depois_de_renovar_pede_nova_autorizacao(): void
     {
         $this->connect();

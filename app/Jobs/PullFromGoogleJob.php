@@ -73,6 +73,11 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
         $this->mark(array_values(array_map(fn (Contact $c): int => $c->id, $contacts->filter($isCreated)->all())));
         $toRead = $contacts->reject($isCreated);
 
+        // Nome fora do padrão derrubaria o lote inteiro (`bad_request`) e não há o que ler: marca e segue com os válidos.
+        $invalid = $toRead->reject(fn (Contact $c): bool => PeopleClient::isResourceName((string) $c->google_resource_name));
+        $this->mark(array_values(array_map(fn (Contact $c): int => $c->id, $invalid->all())));
+        $toRead = $toRead->diff($invalid);
+
         $found = $toRead->isEmpty() ? [] : $this->fetch($account, $token, array_values(array_map(fn (Contact $c): string => (string) $c->google_resource_name, $toRead->all())));
 
         foreach ($toRead as $contact) {
