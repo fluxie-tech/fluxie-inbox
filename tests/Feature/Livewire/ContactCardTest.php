@@ -434,6 +434,18 @@ class ContactCardTest extends TestCase
             ->assertNotDispatched('modal-show');
     }
 
+    public function test_na_ficha_compacta_o_botao_atualizar_do_google_fica_dentro_do_bloco_contato(): void
+    {
+        $this->linkGoogle();
+
+        $html = $this->card()->set('compact', true)->html();
+        $start = strpos($html, 'data-testid="details-contact"');
+        $this->assertNotFalse($start);
+        $block = substr($html, $start, strpos($html, '</details>', $start) - $start);
+
+        $this->assertStringContainsString('Atualizar do Google', $block);
+    }
+
     public function test_botao_atualizar_do_google_aparece_na_gaveta_e_no_formulario(): void
     {
         $this->linkGoogle();

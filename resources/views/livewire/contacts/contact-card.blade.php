@@ -66,6 +66,11 @@
                 </div>
             @endforeach
         </dl>
+        @if ($canPullGoogle && ! $readonly)
+            <div class="mt-2 flex justify-end">
+                <flux:button size="xs" variant="subtle" icon="arrow-down-tray" wire:click="previewGoogle">Atualizar do Google</flux:button>
+            </div>
+        @endif
         </x-disclosure>
 
         @if ($google['error'])
@@ -73,9 +78,6 @@
                 <span>{{ $google['text'] }}</span>
                 <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="resync">Reenviar</flux:button>
             </div>
-        @endif
-        @if ($canPullGoogle && ! $readonly)
-            <flux:button size="xs" variant="subtle" icon="arrow-down-tray" wire:click="previewGoogle">Atualizar do Google</flux:button>
         @endif
     </div>
 @elseif (! $compact && ! $editing)
