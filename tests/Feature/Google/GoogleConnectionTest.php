@@ -226,13 +226,13 @@ class GoogleConnectionTest extends TestCase
     public function test_conectar_outra_conta_zera_o_espelho_de_todos_os_contatos(): void
     {
         $contact = Contact::factory()->create($this->mirrored());
-        $contact->forceFill(['google_auto_at' => now(), 'google_link_only' => true])->save();
+        $contact->forceFill(['google_auto_at' => now(), 'google_link_only' => true, 'google_pulled_at' => now()])->save();
         app(GoogleAccount::class)->connect('antiga@gmail.com', 'a', 'r', 3600);
 
         app(GoogleAccount::class)->connect('nova@gmail.com', 'a', 'r', 3600);
 
         $contact->refresh();
-        foreach (['google_resource_name', 'google_etag', 'google_payload_hash', 'google_synced_at', 'google_error', 'google_auto_at'] as $column) {
+        foreach (['google_resource_name', 'google_etag', 'google_payload_hash', 'google_synced_at', 'google_error', 'google_auto_at', 'google_pulled_at'] as $column) {
             $this->assertNull($contact->{$column}, $column);
         }
         $this->assertFalse($contact->google_link_only);

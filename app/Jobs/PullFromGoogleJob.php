@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\Contact;
+use App\Services\Google\GoogleAccount;
+use App\Services\Google\GooglePeopleException;
+use App\Services\Google\GooglePerson;
+use App\Services\Google\GoogleToContact;
+use App\Services\Google\PeopleClient;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Passada única: traz o cadastro do Google para os contatos que já estavam ligados antes da chave existir. Até 200 por rodada
+ * (a varredura despacha de novo enquanto sobrar). Só marca `google_pulled_at` o que o Google respondeu; erro de rede, token ou
+ * 429 não marca ninguém, e a próxima rodada tenta de novo. Os criados pelo app já nasceram do que o app tinha: ganham só a marca.
+ */
+class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
+{
+    use Queueable;
+
+    private const BATCH = 200;
+
+    // Prazo único das chamadas e esperas: cabe no `timeout` do job, como no envio.
+    private const DEADLINE_SECONDS = 90;
+
+    public int $tries = 1;
+
+    public int $timeout = 110;
+
+    public function __construct()
+    {
+        $this->onQueue('google');
+    }
+
+    /** @return Builder<Contact> */
+    public static function toRead(): Builder
+    {
+        return Contact::query()->whereNotNull('google_resource_name')->whereNull('google_pulled_at');
+    }
+
+    public function uniqueId(): string
+    {
+        return 'pull-from-google';
+    }
+
+    public function handle(GoogleAccount $account, GoogleToContact $puller): void
+    {
+        $contacts = self::toRead()->orderBy('id')->limit(self::BATCH)->get();
+        $token = $contacts->isEmpty() ? null : $account->accessToken();
+
+        if ($token === null) {
+            return;
+        }
+
+        $isCreated = fn (Contact $c): bool => $c->google_auto_at !== null && $c->google_payload_hash !== null;
+        $this->mark(array_values(array_map(fn (Contact $c): int => $c->id, $contacts->filter($isCreated)->all())));
+        $toRead = $contacts->reject($isCreated);
+
+        $found = $toRead->isEmpty() ? [] : $this->fetch($account, $token, array_values(array_map(fn (Contact $c): string => (string) $c->google_resource_name, $toRead->all())));
+
+        foreach ($toRead as $contact) {
+            $name = (string) $contact->google_resource_name;
+
+            if (! array_key_exists($name, $found)) {
+                continue;
+            }
+
+            $person = $found[$name];
+            $person === null ? $this->mark([$contact->id]) : $puller->apply($contact, $person, false);
+        }
+    }
+
+    /**
+     * Sem resposta (rede, token, 429) devolve vazio: ninguém é marcado e a próxima rodada tenta de novo.
+     *
+     * @param  list<string>  $names
+     * @return array<string, ?GooglePerson>
+     */
+    private function fetch(GoogleAccount $account, string $token, array $names): array
+    {
+        $email = $account->current()->account_email ?? '';
+        $deadline = now()->addSeconds(self::DEADLINE_SECONDS);
+
+        try {
+            try {
+                return (new PeopleClient($token, $email, $deadline))->batchGet($names);
+            } catch (GooglePeopleException $e) {
+                // O token pareceu válido e o Google recusou: renova uma vez.
+                $renewed = $e->reason === 'unauthorized' ? $account->renew() : null;
+
+                return $renewed === null ? throw $e : (new PeopleClient($renewed, $email, $deadline))->batchGet($names);
+            }
+        } catch (GooglePeopleException $e) {
+            Log::warning('Google: passada de leitura falhou', ['reason' => $e->reason]);
+
+            return [];
+        }
+    }
+
+    /** @param list<int> $ids */
+    private function mark(array $ids): void
+    {
+        Contact::query()->whereIn('id', $ids)->toBase()->update(['google_pulled_at' => now()]);
+    }
+}

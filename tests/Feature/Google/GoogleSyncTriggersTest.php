@@ -7,6 +7,7 @@ use App\Actions\Contacts\SaveContact;
 use App\Actions\Contacts\SyncPendingContacts;
 use App\Enums\GoogleConnectionStatus;
 use App\Enums\UserRole;
+use App\Jobs\PullFromGoogleJob;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -308,6 +309,29 @@ class GoogleSyncTriggersTest extends TestCase
         $this->assertSame(100, app(SyncPendingContacts::class)());
 
         $this->assertQueuedFor($fresh);
+    }
+
+    public function test_varredura_despacha_a_passada_so_com_chave_ligada_conta_e_contato_a_ler(): void
+    {
+        Queue::fake();
+        Contact::factory()->create(['google_resource_name' => 'people/c1']);
+
+        GoogleSettings::setAutoCreate(true);
+        app(SyncPendingContacts::class)();
+        Queue::assertNotPushed(PullFromGoogleJob::class);
+
+        GoogleSettings::setAutoCreate(false);
+        $this->connect();
+        $this->assertSame(0, app(SyncPendingContacts::class)());
+        Queue::assertNotPushed(PullFromGoogleJob::class);
+
+        GoogleSettings::setAutoCreate(true);
+        $this->assertSame(0, app(SyncPendingContacts::class)());
+        Queue::assertPushed(PullFromGoogleJob::class, 1);
+
+        Contact::query()->update(['google_pulled_at' => now()]);
+        app(SyncPendingContacts::class)();
+        Queue::assertPushed(PullFromGoogleJob::class, 1);
     }
 
     public function test_varredura_nao_faz_nada_sem_conexao_ativa(): void

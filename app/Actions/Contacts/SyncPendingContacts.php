@@ -2,9 +2,11 @@
 
 namespace App\Actions\Contacts;
 
+use App\Jobs\PullFromGoogleJob;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Contact;
 use App\Services\Google\GoogleAccount;
+use App\Settings\GoogleSettings;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -42,6 +44,11 @@ class SyncPendingContacts
                 SyncContactToGoogleJob::dispatch($contact->id);
                 $count++;
             });
+
+        // Com a chave ligada, a passada única lê o cadastro dos ligados que ainda não foram lidos; não entra na contagem de envios.
+        if (GoogleSettings::autoCreate() && PullFromGoogleJob::toRead()->exists()) {
+            PullFromGoogleJob::dispatch();
+        }
 
         return $count;
     }

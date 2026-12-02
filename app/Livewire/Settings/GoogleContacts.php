@@ -51,6 +51,7 @@ class GoogleContacts extends Component
             // Editado e ainda não enviado (ou alterado depois do último envio).
             'pending' => Contact::query()->pendingGoogle()->count(),
             'autoCreated' => Contact::query()->whereNotNull('google_auto_at')->whereNotNull('google_resource_name')->count(),
+            'pulled' => Contact::query()->whereNotNull('google_pulled_at')->where('name_source', 'google')->count(),
             'failed' => Contact::query()->whereNotNull('google_error')->count(),
         ]);
     }

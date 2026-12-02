@@ -67,10 +67,14 @@ class GoogleAutoCreateSettingTest extends TestCase
         Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => 'people/c1']);
         Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => null]);
         Contact::factory()->create(['google_resource_name' => 'people/c2']);
+        Contact::factory()->create(['google_pulled_at' => now(), 'name_source' => 'google']);
+        Contact::factory()->create(['google_pulled_at' => now(), 'name_source' => 'whatsapp']);
+        Contact::factory()->create(['name_source' => 'google']);
 
         Livewire::actingAs($this->admin())->test(GoogleContacts::class)
-            ->assertSee('Cadastrar automaticamente os novos clientes')
-            ->assertSee('Quem chegar pelo WhatsApp com nome e celular entra na agenda do Google. Se o número já estiver lá, nada muda.')
-            ->assertSee('1 cadastrado automaticamente');
+            ->assertSee('Cadastrar e trazer do Google automaticamente')
+            ->assertSee('Quem chegar pelo WhatsApp com nome e celular entra na agenda do Google, e o cadastro que já está lá (nome, e-mail, empresa e outros) vem para a ficha do cliente. O app nunca apaga nada no Google.')
+            ->assertSee('1 cadastrado automaticamente')
+            ->assertSee('1 trazido do Google');
     }
 }
