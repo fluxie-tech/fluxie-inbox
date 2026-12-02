@@ -47,4 +47,9 @@ class GoogleBatchTest extends TestCase
     {
         $this->assertSame(['people/c1' => null], GoogleBatch::parse([['status' => ['code' => 0], 'requestedResourceName' => 'people/c1', 'person' => ['names' => []]]]));
     }
+
+    public function test_item_ok_sem_pessoa_vira_null(): void
+    {
+        $this->assertSame(['people/c1' => null], GoogleBatch::parse([['status' => ['code' => 0], 'requestedResourceName' => 'people/c1']]));
+    }
 }

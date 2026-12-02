@@ -31,7 +31,7 @@ final class GoogleBatch
                 } catch (GooglePeopleException) {
                     $found[$name] = null; // pessoa sem `resourceName`: não melhora numa nova passada.
                 }
-            } elseif ($code !== 0 && ! in_array($code, self::TRANSIENT, true)) {
+            } elseif (! in_array($code, self::TRANSIENT, true)) { // inclui o ok sem `person`
                 $found[$name] = null;
             }
         }
@@ -40,7 +40,7 @@ final class GoogleBatch
     }
 
     /**
-     * Resultado de um item como código gRPC: 0 ok, 5 não existe, outro = erro. `status` é o campo atual do Google;
+     * Resultado de um item como código gRPC: 0 ok, 5 não existe, outro = erro (os de `TRANSIENT` ficam fora do mapa em `parse`, o resto vira `null`). `status` é o campo atual do Google;
      * `httpStatusCode` (obsoleto) só vale quando `status` não vem.
      *
      * @param  array<mixed>  $item
