@@ -12,7 +12,9 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Alerts\AlertRecipients;
+use App\Services\Inbox\SlaClock;
 use App\Settings\AutoCloseSettings;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -83,18 +85,27 @@ class MuteSlaAlarmTest extends TestCase
 
     public function test_resposta_e_novo_estouro_fazem_o_alarme_voltar(): void
     {
-        $ticket = $this->breached();
+        $sp = fn (string $time): CarbonImmutable => CarbonImmutable::parse("2026-10-30 {$time}", 'America/Sao_Paulo')->utc();
+        $this->travelTo($sp('10:30'));
+        $ticket = $this->breached(['waiting_since' => $sp('10:00'), 'sla_warn_at' => $sp('10:07:30'), 'sla_due_at' => $sp('10:10')]);
         (new MuteSlaAlarm)($ticket, $this->owner, true);
         $ticket->refresh();
         $this->assertTrue($ticket->isSlaAlarmMuted());
 
-        $ticket->recordOutbound(now());
-        $ticket->recordInbound(now()->addSecond());
-        $ticket->forceFill(['sla_due_at' => now()->addSeconds(2)])->save();
-        $this->travelTo(now()->addMinutes(5));
+        $ticket->recordOutbound($sp('10:31'));
+        $this->travelTo($sp('10:35'));
+        $ticket->recordInbound($sp('10:35'));
+        app(SlaClock::class)();
         $ticket->refresh();
 
+        $this->assertNotNull($ticket->sla_due_at);
+        $this->assertTrue($ticket->sla_due_at->gt($ticket->sla_alarm_muted_at));
         $this->assertFalse($ticket->isSlaAlarmMuted());
+        $this->assertSame(0, $this->alarms($this->owner));
+
+        $this->travelTo($ticket->sla_due_at->addMinute());
+        app(SlaClock::class)();
+
         $this->assertSame(1, $this->alarms($this->owner));
     }
 
