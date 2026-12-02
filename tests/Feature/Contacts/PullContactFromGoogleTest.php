@@ -116,4 +116,42 @@ class PullContactFromGoogleTest extends TestCase
 
         $this->assertSame('same', app(PullContactFromGoogle::class)->confirm($contact)['status']);
     }
+
+    public function test_401_renova_o_token_uma_vez_e_le_de_novo(): void
+    {
+        $contact = $this->linked();
+        $calls = 0;
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'novo', 'expires_in' => 3600]),
+            self::URL => function () use (&$calls) {
+                return ++$calls === 1 ? Http::response(['error' => ['status' => 'UNAUTHENTICATED']], 401) : Http::response($this->person('Nome Google'));
+            },
+        ]);
+
+        $this->assertSame('diff', app(PullContactFromGoogle::class)->preview($contact)['status']);
+        $this->assertSame('novo', GoogleConnection::query()->first()?->access_token);
+    }
+
+    public function test_401_de_novo_com_token_renovado_pede_nova_autorizacao(): void
+    {
+        $contact = $this->linked();
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'novo', 'expires_in' => 3600]),
+            self::URL => Http::response(['error' => ['status' => 'UNAUTHENTICATED']], 401),
+        ]);
+
+        $this->assertSame('error', app(PullContactFromGoogle::class)->preview($contact)['status']);
+        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, GoogleConnection::query()->first()?->status);
+    }
+
+    public function test_401_sem_conseguir_renovar_devolve_error(): void
+    {
+        $contact = $this->linked();
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response([], 500),
+            self::URL => Http::response(['error' => ['status' => 'UNAUTHENTICATED']], 401),
+        ]);
+
+        $this->assertSame('error', app(PullContactFromGoogle::class)->preview($contact)['status']);
+    }
 }

@@ -413,4 +413,32 @@ class ContactCardTest extends TestCase
         $readonly()->assertDontSee('Atualizar do Google')->call('previewGoogle')->assertForbidden();
         $readonly()->call('confirmGoogle')->assertForbidden();
     }
+
+    public function test_atualizar_do_google_mostra_o_aniversario_em_dia_mes_ano(): void
+    {
+        $this->linkGoogle();
+        $this->contact->forceFill(['birthday' => '1990-02-28'])->save();
+        $person = $this->googlePerson('Push Name') + ['birthdays' => [['date' => ['year' => 1991, 'month' => 3, 'day' => 1], 'metadata' => ['source' => ['type' => 'CONTACT']]]]];
+        Http::fake(['people.googleapis.com/*' => Http::response($person)]);
+
+        $this->card()->call('previewGoogle')->assertSee('28/02/1990')->assertSee('01/03/1991');
+    }
+
+    public function test_atualizar_do_google_avisa_erro_de_rede_e_nao_abre_o_modal(): void
+    {
+        $this->linkGoogle();
+        Http::fake(['people.googleapis.com/*' => Http::response([], 500)]);
+
+        $this->card()->call('previewGoogle')
+            ->assertDispatched('toast-show', fn (string $name, array $params) => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Nada foi alterado.'))
+            ->assertNotDispatched('modal-show');
+    }
+
+    public function test_botao_atualizar_do_google_aparece_na_gaveta_e_no_formulario(): void
+    {
+        $this->linkGoogle();
+
+        $this->card()->assertSeeHtml('data-testid="contact-sheet"')->assertSee('Atualizar do Google');
+        $this->card()->set('editing', true)->assertSeeHtml('wire:submit="save"')->assertSee('Atualizar do Google');
+    }
 }

@@ -15,6 +15,8 @@ class PullContactFromGoogle
 {
     private const DEADLINE_SECONDS = 15;
 
+    private const RENEW_SECONDS = 5;
+
     public function __construct(private readonly GoogleAccount $account, private readonly GoogleToContact $puller) {}
 
     /**
@@ -58,11 +60,28 @@ class PullContactFromGoogle
             return 'error';
         }
 
+        $email = $this->account->current()->account_email ?? '';
+        $deadline = now()->addSeconds(self::DEADLINE_SECONDS);
+
         try {
-            $client = new PeopleClient($token, $this->account->current()->account_email ?? '', now()->addSeconds(self::DEADLINE_SECONDS));
-            $person = $client->getContact((string) $contact->google_resource_name);
+            try {
+                $person = (new PeopleClient($token, $email, $deadline))->getContact((string) $contact->google_resource_name);
+            } catch (GooglePeopleException $e) {
+                // O token pareceu válido e o Google recusou: renova uma vez, se ainda há tempo.
+                if ($e->reason !== 'unauthorized' || now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                    throw $e;
+                }
+
+                $renewed = $this->account->renew() ?? throw $e;
+                $person = (new PeopleClient($renewed, $email, $deadline))->getContact((string) $contact->google_resource_name);
+            }
         } catch (GooglePeopleException $e) {
             Log::warning('Google: leitura do botão falhou', ['reason' => $e->reason]);
+
+            // Só uma nova autorização resolve token recusado ou escopo faltando.
+            if (in_array($e->reason, ['unauthorized', 'insufficient_scope'], true)) {
+                $this->account->markNeedsReauth($e->reason);
+            }
 
             return 'error';
         }

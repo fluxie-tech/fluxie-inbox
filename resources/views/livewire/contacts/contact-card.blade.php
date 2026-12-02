@@ -74,6 +74,9 @@
                 <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="resync">Reenviar</flux:button>
             </div>
         @endif
+        @if ($canPullGoogle && ! $readonly)
+            <flux:button size="xs" variant="subtle" icon="arrow-down-tray" wire:click="previewGoogle">Atualizar do Google</flux:button>
+        @endif
     </div>
 @elseif (! $compact && ! $editing)
     {{-- Gaveta de Contatos: ficha de leitura; "Editar contato" troca para o formulário e salvar volta para cá. --}}
@@ -164,6 +167,9 @@
             @if ($google['error'])
                 <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="resync">Reenviar</flux:button>
             @endif
+            @if ($canPullGoogle && ! $readonly)
+                <flux:button size="xs" variant="subtle" icon="arrow-down-tray" wire:click="previewGoogle">Atualizar do Google</flux:button>
+            @endif
         </div>
 
         {{-- Rodapé fixo da gaveta, no arranjo do painel da Inbox. `-bottom-8 -mx-8 -mb-8` acertam o `p-8` do `flux:modal` flyout. --}}
@@ -225,6 +231,9 @@
         @if ($google['error'])
             <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="resync">Reenviar</flux:button>
         @endif
+        @if ($canPullGoogle && ! $readonly)
+            <flux:button size="xs" variant="subtle" icon="arrow-down-tray" type="button" wire:click="previewGoogle">Atualizar do Google</flux:button>
+        @endif
     </div>
 </form>
 @endif
@@ -244,5 +253,27 @@
             @endunless
         </flux:button.group>
     </div>
+@endif
+@if ($canPullGoogle && ! $readonly)
+    <flux:modal name="google-pull-{{ $contactId }}" class="w-full max-w-lg">
+        <div class="space-y-4">
+            <flux:heading size="lg">Atualizar do Google</flux:heading>
+            <p class="text-sm text-ink-2">O cadastro do Google vai por cima do que está aqui:</p>
+            <dl class="space-y-2.5">
+                @foreach ($googleChanges as $change)
+                    <div class="space-y-0.5" wire:key="google-change-{{ $loop->index }}">
+                        <dt class="text-xs text-ink-3">{{ $change['label'] }}</dt>
+                        <dd class="text-sm break-words whitespace-pre-line text-ink">{{ $change['before'] }} → {{ $change['after'] }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button size="sm" variant="subtle">Cancelar</flux:button>
+                </flux:modal.close>
+                <flux:button size="sm" variant="primary" wire:click="confirmGoogle">Confirmar</flux:button>
+            </div>
+        </div>
+    </flux:modal>
 @endif
 </div>

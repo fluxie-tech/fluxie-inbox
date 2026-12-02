@@ -129,7 +129,8 @@ class ContactCard extends Component
      */
     private function describeChanges(array $changes): array
     {
-        $show = fn (mixed $value): string => match (true) {
+        $show = fn (mixed $value, string $field): string => match (true) {
+            $field === 'birthday' && is_string($value) && $value !== '' => date('d/m/Y', (int) strtotime($value)),
             is_array($value) && $value !== [] => implode(', ', array_filter($value, 'is_string')),
             is_string($value) && $value !== '' => $value,
             default => '(vazio)',
@@ -138,7 +139,7 @@ class ContactCard extends Component
         $rows = [];
 
         foreach ($changes as $field => [$before, $after]) {
-            $rows[] = ['label' => self::GOOGLE_LABELS[$field] ?? $field, 'before' => $show($before), 'after' => $show($after)];
+            $rows[] = ['label' => self::GOOGLE_LABELS[$field] ?? $field, 'before' => $show($before, $field), 'after' => $show($after, $field)];
         }
 
         return $rows;
