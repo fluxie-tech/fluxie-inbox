@@ -60,9 +60,10 @@ class Holidays extends Component
         $this->validate([
             'holidayDate' => ['required', 'date_format:Y-m-d', 'unique:holidays,date'],
             'holidayName' => ['required', 'string', 'max:120'],
-            'holidayKind' => [Rule::enum(HolidayKind::class)],
+            'holidayKind' => ['required', Rule::enum(HolidayKind::class)],
         ], [
             'holidayKind.enum' => 'Escolha o tipo do feriado.',
+            'holidayKind.required' => 'Escolha o tipo do feriado.',
             'holidayDate.required' => 'Informe a data do feriado.',
             'holidayDate.date_format' => 'Data inválida.',
             'holidayDate.unique' => 'Essa data já está cadastrada.',

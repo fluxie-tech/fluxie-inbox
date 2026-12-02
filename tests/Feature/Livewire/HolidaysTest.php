@@ -94,7 +94,8 @@ class HolidaysTest extends TestCase
     {
         Livewire::actingAs($this->admin())->test(Holidays::class)
             ->set('holidayDate', '2026-12-25')->set('holidayName', 'Natal')->set('holidayKind', 'feriadao')
-            ->call('addHoliday')->assertHasErrors('holidayKind');
+            ->call('addHoliday')->assertHasErrors('holidayKind')
+            ->set('holidayKind', '')->call('addHoliday')->assertHasErrors('holidayKind');
 
         $this->assertSame(0, Holiday::query()->count());
     }
