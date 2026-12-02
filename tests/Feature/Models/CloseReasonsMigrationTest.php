@@ -7,10 +7,12 @@ use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class CloseReasonsMigrationTest extends TestCase
@@ -30,6 +32,10 @@ class CloseReasonsMigrationTest extends TestCase
     public function test_a_migracao_liga_os_tickets_e_os_eventos_antigos_ao_motivo(): void
     {
         Artisan::call('migrate:rollback', ['--path' => self::MIGRATION]);
+        // A coluna morta já foi apagada por outra migração: devolve-a para simular o banco de antes.
+        if (! Schema::hasColumn('tickets', 'close_outcome')) {
+            Schema::table('tickets', fn (Blueprint $table) => $table->string('close_outcome', 20)->nullable());
+        }
         $channel = Channel::factory()->create();
         $comMotivo = Ticket::factory()->create([
             'channel_id' => $channel->id,
@@ -51,6 +57,8 @@ class CloseReasonsMigrationTest extends TestCase
         $this->assertNull($semMotivo->fresh()?->close_reason_id);
         $this->assertSame($id, $evento->fresh()?->payload['close_reason_id']);
         $this->assertSame('sem_resposta', $evento->fresh()?->payload['outcome']);
+
+        Schema::table('tickets', fn (Blueprint $table) => $table->dropColumn('close_outcome'));
     }
 
     public function test_nome_repetido_sem_diferenciar_maiusculas_e_barrado_pelo_banco(): void
