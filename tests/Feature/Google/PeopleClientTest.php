@@ -151,6 +151,47 @@ class PeopleClientTest extends TestCase
         Sleep::assertSequence([Sleep::for(3)->seconds(), Sleep::for(3)->seconds()]);
     }
 
+    public function test_batch_get_monta_a_url_sem_colchetes_e_separa_404_e_erro(): void
+    {
+        Http::fake(['*' => Http::response(['responses' => [
+            ['httpStatusCode' => 200, 'requestedResourceName' => 'people/c1', 'person' => $this->person('people/c9')],
+            ['httpStatusCode' => 404, 'requestedResourceName' => 'people/c2'],
+            ['httpStatusCode' => 500, 'requestedResourceName' => 'people/c3'],
+        ]], 200)]);
+
+        $result = $this->client()->batchGet(['people/c1', 'people/c2', 'people/c3']);
+
+        $this->assertSame(['people/c1', 'people/c2'], array_keys($result));
+        $this->assertSame('people/c9', $result['people/c1']?->resourceName);
+        $this->assertNull($result['people/c2']);
+        Http::assertSent(function (Request $r) {
+            $query = (string) parse_url($r->url(), PHP_URL_QUERY);
+
+            return str_starts_with($r->url(), self::BASE.'/people:batchGet?')
+                && str_contains($query, 'resourceNames=people%2Fc1&resourceNames=people%2Fc2&resourceNames=people%2Fc3')
+                && ! str_contains($query, '%5B')
+                && str_contains($query, 'personFields=names%2CphoneNumbers%2CemailAddresses%2Corganizations%2Caddresses%2Cbiographies%2Cbirthdays%2Curls%2Cmetadata');
+        });
+    }
+
+    public function test_batch_get_recusa_nome_invalido_e_mais_de_200(): void
+    {
+        Http::fake();
+
+        $this->failsWith('bad_request', fn () => $this->client()->batchGet(['people/c1', 'x/../y']));
+        $this->failsWith('bad_request', fn () => $this->client()->batchGet(array_map(fn (int $i): string => 'people/c'.$i, range(1, 201))));
+        Http::assertNothingSent();
+    }
+
+    public function test_get_contact_pede_os_campos_novos(): void
+    {
+        Http::fake(['*' => Http::response($this->person(), 200)]);
+
+        $this->client()->getContact('people/c1');
+
+        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'personFields=names,phoneNumbers,emailAddresses,organizations,addresses,biographies,birthdays,urls,metadata'));
+    }
+
     public function test_search_sem_resultado_devolve_lista_vazia(): void
     {
         Http::fake(['*' => Http::response([], 200)]);

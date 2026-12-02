@@ -5,12 +5,34 @@ namespace App\Services\Google;
 /** O que o app precisa saber de um contato do Google: identidade, `etag` da fonte CONTACT e os telefones/e-mails dele. */
 final readonly class GooglePerson
 {
+    public ?string $name;
+
+    public ?string $email;
+
+    public ?string $company;
+
+    public ?string $jobTitle;
+
+    public ?string $address;
+
+    /** @var list<string> */
+    public array $addresses;
+
+    public ?string $notes;
+
+    /** @var array{year: int, month: int, day: int}|null */
+    public ?array $birthday;
+
+    /** @var list<string> */
+    public array $urls;
+
     /**
      * @param  list<string>  $phones  forma canônica (+E.164) quando o Google a traz
      * @param  list<string>  $emails
      * @param  list<string>  $sources  tipos de fonte que o Google informou (CONTACT, PROFILE...), para explicar um `etag` ausente
      * @param  string  $sourceId  `id` da fonte CONTACT, que o Google exige junto do `etag` para saber qual fonte se atualiza
      * @param  list<array{value: string, type?: string}>  $phoneEntries  os telefones como o Google os guarda (valor e tipo), para devolvê-los intactos numa atualização
+     * @param  GoogleAgenda  $agenda  o que o dono guardou na agenda (fonte CONTACT), copiado para as propriedades abaixo
      */
     public function __construct(
         public string $resourceName,
@@ -20,7 +42,18 @@ final readonly class GooglePerson
         public array $sources = [],
         public string $sourceId = '',
         public array $phoneEntries = [],
-    ) {}
+        GoogleAgenda $agenda = new GoogleAgenda,
+    ) {
+        $this->name = $agenda->name;
+        $this->email = $agenda->email;
+        $this->company = $agenda->company;
+        $this->jobTitle = $agenda->jobTitle;
+        $this->address = $agenda->address;
+        $this->addresses = $agenda->addresses;
+        $this->notes = $agenda->notes;
+        $this->birthday = $agenda->birthday;
+        $this->urls = $agenda->urls;
+    }
 
     /** Lê uma `Person` da resposta do People API; sem `resourceName` a resposta é inútil. */
     public static function fromApi(mixed $data): self
@@ -41,6 +74,7 @@ final readonly class GooglePerson
             self::sourceTypes($data),
             is_string($source['id'] ?? null) ? $source['id'] : '',
             self::phoneEntries($data),
+            GoogleAgenda::fromApi($data),
         );
     }
 
