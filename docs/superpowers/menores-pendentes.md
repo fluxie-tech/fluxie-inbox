@@ -67,6 +67,17 @@ Branch `feat/impeccable-inbox` (PR #182).
 Nenhum pendente. R2 (Esc fechando o painel junto), R5 (testes da ordem da fila, das seções e do file-picker) e R7b (troca direta
 de painel sem recriar o form) fechados na rodada de debug de 01/12 (branch `fix/rodada-debug-01-12`).
 
+## Menores adiados de "trazer o cadastro do Google para a ficha" (02/12/2026)
+
+Branch `fix/rodada-debug-01-12` (PR #184).
+
+- `app/Services/Google/ContactToPerson.php` (`names`): nome editado no app vai ao Google como `unstructuredName`, e o Google
+  refaz nome e sobrenome a partir dele (o nome estruturado de lá é trocado). Anterior a este trabalho; o nome editado no app vale
+  por decisão do dono, só a estrutura se perde.
+- `app/Jobs/PullFromGoogleJob.php` (seleção por `id`): contato que o Google devolve com erro permanente por item nunca é marcado e
+  volta no começo de toda passada; 200 assim travariam o lote. Raro (erro por item no `people:batchGet`); se aparecer, ordenar por
+  uma tentativa registrada.
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.

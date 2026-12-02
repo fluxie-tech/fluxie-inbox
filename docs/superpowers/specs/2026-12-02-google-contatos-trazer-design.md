@@ -142,7 +142,7 @@ A página mostra também "N trazidos do Google" (contatos com `google_pulled_at`
     Não achado: sai da fila (decisão 9) e vai ao Google só na primeira edição, pela regra de hoje.
 13. **Ao ligar, relê o contato.** A busca do Google usa um cache preguiçoso e pode não trazer a fonte de cada campo; ao ligar, o app
     relê o contato achado (`people.get`, uma chamada) e aplica o que veio dessa leitura.
-14. **Botão com prazo curto:** a leitura do botão tem prazo de 15 s (sem esperas longas nem renovação demorada segurando a tela).
+14. **Botão com prazo curto:** a leitura do botão tem prazo de 30 s contado antes de pegar o token (cabe uma renovação, que tem tempo limite de 15 s; sem tempo para renovar, avisa e nada muda).
 15. **`FillContactName`** confere `name_source = 'google'` dentro do próprio job (depois da fila), não só ao enfileirar.
 
 ## Não objetivos
