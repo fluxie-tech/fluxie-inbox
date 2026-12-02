@@ -133,7 +133,7 @@ class SyncContactToGoogle
         $known = $contact->google_resource_name === null ? null : $client->getContact($contact->google_resource_name);
 
         if ($known !== null) {
-            return ['updated', $this->update($client, $known, $person, $this->mapper->fieldsToSend($person, $contact->google_payload_hash, $known)), $person];
+            return ['updated', $this->update($client, $known, $person, $this->mapper->fieldsToSend($person, $known)), $person];
         }
 
         $existing = $this->finder->find($client, $contact);
@@ -156,7 +156,7 @@ class SyncContactToGoogle
 
         $person = $pull ? $this->mapper->map($contact) : $person;
 
-        return ['updated', $this->update($client, $read, $person, $this->mapper->fieldsToSend($person, null, $read)), $person];
+        return ['updated', $this->update($client, $read, $person, $this->mapper->fieldsToSend($person, $read)), $person];
     }
 
     /**
@@ -187,7 +187,7 @@ class SyncContactToGoogle
     }
 
     /**
-     * O corpo do PATCH leva só os campos da máscara (telefones somados aos do Google).
+     * O corpo do PATCH leva só os campos da máscara (telefones, e-mails, endereços e sites somados aos do Google).
      *
      * @param  array<string, mixed>  $person
      * @param  list<string>  $fields
@@ -195,7 +195,7 @@ class SyncContactToGoogle
      */
     private function body(array $person, array $fields, GooglePerson $google): array
     {
-        return array_intersect_key(GooglePhones::merge($person, $fields, $google), array_flip($fields));
+        return array_intersect_key(GoogleLists::merge(GooglePhones::merge($person, $fields, $google), $fields, $google), array_flip($fields));
     }
 
     /**

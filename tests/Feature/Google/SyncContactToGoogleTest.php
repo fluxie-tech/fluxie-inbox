@@ -249,6 +249,7 @@ class SyncContactToGoogleTest extends TestCase
             'organizations' => [['name' => 'Acme Google', 'title' => 'Gerente'] + $meta],
             'addresses' => [['formattedValue' => 'Rua A, 1'] + $meta, ['formattedValue' => 'Rua B, 2'] + $meta],
             'birthdays' => [['date' => ['month' => 5, 'day' => 10]] + $meta],
+            'urls' => [['value' => 'https://a.com'] + $meta, ['value' => 'https://b.com'] + $meta],
         ]);
     }
 
@@ -390,6 +391,59 @@ class SyncContactToGoogleTest extends TestCase
         }
     }
 
+    /** @return list<string> */
+    private function mask(Request $patch): array
+    {
+        parse_str((string) parse_url($patch->url(), PHP_URL_QUERY), $query);
+
+        return explode(',', (string) $query['updatePersonFields']);
+    }
+
+    public function test_segunda_edicao_so_do_nome_nao_leva_campos_que_o_app_nao_mudou(): void
+    {
+        $this->connect();
+        $ok = Http::response($this->rich(), 200);
+        $this->fakeGoogle(['search' => [self::PHONE => [$this->person('people/c1', 'E1')]], 'get' => Http::response($this->rich(), 200), 'patch' => [$ok, $ok]]);
+        GoogleSettings::setAutoCreate(true);
+        $contact = $this->auto(['email' => null, 'company' => null]);
+        $this->sync($contact);
+
+        foreach (['Maria S.', 'Maria T.'] as $name) {
+            $contact = $contact->fresh();
+            $this->assertInstanceOf(Contact::class, $contact);
+            $contact->forceFill(['edited_at' => now(), 'name' => $name])->save();
+            $this->assertSame('updated', $this->sync($contact->fresh() ?? $contact));
+        }
+
+        $patches = $this->sent(':updateContact', 'PATCH');
+        $this->assertCount(2, $patches);
+        $this->assertSame(['names', 'phoneNumbers'], $this->mask($patches[1]));
+    }
+
+    public function test_editar_o_endereco_soma_ao_que_o_google_tem_e_nenhum_some(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['get' => Http::response($this->rich(), 200)]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'name' => 'Maria do Google', 'address' => 'Rua C, 3']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $patch = $this->sent(':updateContact', 'PATCH')[0];
+        $this->assertSame(['phoneNumbers', 'addresses'], array_values(array_intersect($this->mask($patch), ['phoneNumbers', 'addresses'])));
+        $this->assertSame([['formattedValue' => 'Rua A, 1'], ['formattedValue' => 'Rua B, 2'], ['formattedValue' => 'Rua C, 3']], $patch->data()['addresses']);
+    }
+
+    public function test_esvaziar_o_email_no_app_nao_o_limpa_no_google(): void
+    {
+        $this->connect();
+        $this->fakeGoogle(['get' => Http::response($this->rich(), 200)]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'email' => null]);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertNotContains('emailAddresses', $this->mask($this->sent(':updateContact', 'PATCH')[0]));
+    }
+
     public function test_prefixo_nao_e_igualdade(): void
     {
         $this->connect();
@@ -520,7 +574,7 @@ class SyncContactToGoogleTest extends TestCase
             && str_contains((string) $context['detail'], 'PROFILE'));
     }
 
-    public function test_contato_ja_espelhado_usa_a_mascara_completa_e_limpa_o_campo_esvaziado(): void
+    public function test_contato_ja_espelhado_nunca_limpa_no_google_o_campo_esvaziado_no_app(): void
     {
         $this->connect();
         $this->fakeGoogle();
@@ -530,8 +584,7 @@ class SyncContactToGoogleTest extends TestCase
 
         $patch = $this->sent(':updateContact', 'PATCH')[0];
         parse_str((string) parse_url($patch->url(), PHP_URL_QUERY), $query);
-        $this->assertSame('names,phoneNumbers,emailAddresses,organizations,addresses,biographies,birthdays,urls', $query['updatePersonFields']);
-        $this->assertArrayNotHasKey('organizations', $patch->data());
+        $this->assertSame('names,phoneNumbers', $query['updatePersonFields']);
         $this->assertSame('E2', $contact->fresh()?->google_etag);
     }
 

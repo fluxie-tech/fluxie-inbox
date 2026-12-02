@@ -48,20 +48,19 @@ class ContactToPersonTest extends TestCase
             notes: 'nota', birthday: ['year' => 1990, 'month' => 5, 'day' => 10], urls: ['https://a.com', 'https://b.com', 'https://c.com'],
         ), 'a@x.com', 'b@x.com');
 
-        $fields = $mapper->fieldsToSend($mapper->map($contact), null, $google);
+        $fields = $mapper->fieldsToSend($mapper->map($contact), $google);
 
         $this->assertSame(['names', 'phoneNumbers'], $fields);
     }
 
-    public function test_fields_to_send_mantem_o_campo_que_difere_e_a_mascara_completa_limpa_o_vazio(): void
+    public function test_fields_to_send_so_leva_o_que_o_app_tem_e_difere_e_nunca_limpa_campo_vazio(): void
     {
         $mapper = new ContactToPerson;
         $google = $this->google(new GoogleAgenda(email: 'a@x.com', company: 'Acme'), 'a@x.com');
         $person = $mapper->map($this->contact(['email' => 'novo@x.com', 'company' => 'Acme']));
 
-        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses'], $mapper->fieldsToSend($person, null, $google));
-        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses', 'addresses', 'biographies', 'birthdays', 'urls'], $mapper->fieldsToSend($person, 'hash', $google));
-        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses', 'organizations'], $mapper->fieldsToSend($person, null));
+        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses'], $mapper->fieldsToSend($person, $google));
+        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses', 'organizations'], $mapper->fieldsToSend($person));
     }
 
     public function test_perfil_completo(): void
@@ -146,14 +145,6 @@ class ContactToPersonTest extends TestCase
         $this->assertCount(1, $person['names']);
         $this->assertCount(1, $person['birthdays']);
         $this->assertCount(1, $person['biographies']);
-    }
-
-    public function test_mascara_completa_de_campos(): void
-    {
-        $this->assertSame(
-            ['names', 'phoneNumbers', 'emailAddresses', 'organizations', 'addresses', 'biographies', 'birthdays', 'urls'],
-            (new ContactToPerson)->fields(),
-        );
     }
 
     public function test_hash_igual_para_o_mesmo_conteudo_em_qualquer_ordem(): void

@@ -14,8 +14,6 @@ use App\Support\PhoneFormat;
  */
 class ContactToPerson
 {
-    private const FIELDS = ['names', 'phoneNumbers', 'emailAddresses', 'organizations', 'addresses', 'biographies', 'birthdays', 'urls'];
-
     /**
      * @return array<string, mixed>
      */
@@ -36,27 +34,16 @@ class ContactToPerson
     }
 
     /**
-     * A máscara completa: o campo que ficou vazio no app é limpo no Google junto com o resto.
-     *
-     * @return list<string>
-     */
-    public function fields(): array
-    {
-        return self::FIELDS;
-    }
-
-    /**
-     * Sem hash nunca houve PATCH: o contato só foi ligado e o Google tem dados que o app não tem, que não se apagam; só vão os
-     * campos que o app tem. Com hash, a máscara completa. Com `$current` (o contato do Google), sai da máscara o campo em que o valor
-     * do app já é o de lá: o Google substitui o campo inteiro e perderia o segundo e-mail, os outros sites ou o endereço estruturado.
-     * Telefones ficam sempre (são somados aos do Google).
+     * Só os campos que o app tem e que diferem do contato do Google (`$current`): campo vazio no app nunca entra na máscara, então o
+     * app nunca apaga nem encolhe dado no Google. E-mails, endereços e sites são somados aos de lá (`GoogleLists`) e saem da máscara
+     * se nada do app falta no Google; telefones ficam sempre (somados por `GooglePhones`).
      *
      * @param  array<string, mixed>  $person
      * @return list<string>
      */
-    public function fieldsToSend(array $person, ?string $lastHash, ?GooglePerson $current = null): array
+    public function fieldsToSend(array $person, ?GooglePerson $current = null): array
     {
-        $fields = $lastHash === null ? array_keys($person) : $this->fields();
+        $fields = array_keys($person);
 
         return $current === null ? $fields : array_values(array_filter($fields, fn (string $field): bool => ! GoogleFieldMatch::same($field, $person, $current)));
     }

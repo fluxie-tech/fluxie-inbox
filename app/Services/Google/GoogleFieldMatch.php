@@ -15,12 +15,10 @@ final class GoogleFieldMatch
         return match (true) {
             $item === [] => false,
             $field === 'names' => $text('unstructuredName') === $google->name,
-            $field === 'emailAddresses' => in_array(strtolower($text('value') ?? ''), array_map(strtolower(...), $google->emails), true),
+            GoogleLists::handles($field) => ! GoogleLists::adds($field, $person, $google),
             $field === 'organizations' => $text('name') === $google->company && $text('title') === $google->jobTitle,
-            $field === 'addresses' => in_array($text('formattedValue'), $google->addresses, true),
             $field === 'biographies' => $text('value') === $google->notes,
             $field === 'birthdays' => ($item['date'] ?? null) == $google->birthday, // chaves em ordem diferente: `==` de propósito
-            $field === 'urls' => array_filter($items, fn (mixed $url): bool => ! is_array($url) || ! in_array($url['value'] ?? null, $google->urls, true)) === [],
             default => false,
         };
     }
