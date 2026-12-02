@@ -110,6 +110,38 @@ class GoogleSyncTriggersTest extends TestCase
         $this->assertQueuedFor($contact);
     }
 
+    public function test_cliente_novo_com_nome_nao_fica_so_para_procurar(): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('5516997524950@c.us');
+
+        $this->assertFalse(Contact::query()->firstOrFail()->google_link_only);
+    }
+
+    /** @return array<string, array{string|null}> */
+    public static function semNome(): array
+    {
+        return ['sem nome' => [null], 'nome em branco' => ['   '], 'nome só de marcas bidi' => ["\u{200E}\u{200F}"]];
+    }
+
+    #[DataProvider('semNome')]
+    public function test_cliente_novo_sem_nome_e_marcado_so_para_procurar_e_enfileira(?string $push): void
+    {
+        Queue::fake();
+        $this->connect();
+        GoogleSettings::setAutoCreate(true);
+
+        $this->ingest('5516997524950@c.us', $push);
+
+        $contact = Contact::query()->where('wa_id', '5516997524950@c.us')->firstOrFail();
+        $this->assertNotNull($contact->google_auto_at);
+        $this->assertTrue($contact->google_link_only);
+        $this->assertQueuedFor($contact);
+    }
+
     public function test_lid_com_telefone_no_sender_alt_vira_cliente_com_celular_e_e_marcado(): void
     {
         Queue::fake();
@@ -139,9 +171,6 @@ class GoogleSyncTriggersTest extends TestCase
     public static function semMarca(): array
     {
         return [
-            'sem nome' => ['5516997524950@c.us', null, 'live', true],
-            'nome em branco' => ['5516997524950@c.us', '   ', 'live', true],
-            'nome só de marcas bidi' => ['5516997524950@c.us', "\u{200E}\u{200F}", 'live', true],
             'lid sem telefone' => ['98765@lid', 'Ana', 'live', true],
             'recuperada' => ['5516997524950@c.us', 'Ana', 'recovered', true],
             'importada' => ['5516997524950@c.us', 'Ana', 'imported', true],

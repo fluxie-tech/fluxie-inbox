@@ -4,6 +4,8 @@ namespace Tests\Unit;
 
 use App\Models\Contact;
 use App\Services\Google\ContactToPerson;
+use App\Services\Google\GoogleAgenda;
+use App\Services\Google\GooglePerson;
 use App\Settings\GoogleSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -27,6 +29,39 @@ class ContactToPersonTest extends TestCase
     private function map(array $attributes = []): array
     {
         return (new ContactToPerson)->map($this->contact($attributes));
+    }
+
+    private function google(GoogleAgenda $agenda = new GoogleAgenda, string ...$emails): GooglePerson
+    {
+        return new GooglePerson('people/c1', 'E1', ['+5516997524950'], array_values($emails), agenda: $agenda);
+    }
+
+    public function test_fields_to_send_tira_o_que_ja_e_igual_no_google_e_mantem_telefones_e_o_que_mudou(): void
+    {
+        $mapper = new ContactToPerson;
+        $contact = $this->contact([
+            'name' => 'Maria S.', 'email' => 'a@x.com', 'company' => 'Acme', 'job_title' => 'Gerente', 'address' => 'Rua A, 1',
+            'notes' => 'nota', 'birthday' => '1990-05-10', 'urls' => ['https://a.com', 'https://b.com'],
+        ]);
+        $google = $this->google(new GoogleAgenda(
+            name: 'Maria Silva', email: 'a@x.com', company: 'Acme', jobTitle: 'Gerente', address: 'Rua A, 1', addresses: ['Rua A, 1', 'Rua B, 2'],
+            notes: 'nota', birthday: ['year' => 1990, 'month' => 5, 'day' => 10], urls: ['https://a.com', 'https://b.com', 'https://c.com'],
+        ), 'a@x.com', 'b@x.com');
+
+        $fields = $mapper->fieldsToSend($mapper->map($contact), null, $google);
+
+        $this->assertSame(['names', 'phoneNumbers'], $fields);
+    }
+
+    public function test_fields_to_send_mantem_o_campo_que_difere_e_a_mascara_completa_limpa_o_vazio(): void
+    {
+        $mapper = new ContactToPerson;
+        $google = $this->google(new GoogleAgenda(email: 'a@x.com', company: 'Acme'), 'a@x.com');
+        $person = $mapper->map($this->contact(['email' => 'novo@x.com', 'company' => 'Acme']));
+
+        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses'], $mapper->fieldsToSend($person, null, $google));
+        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses', 'addresses', 'biographies', 'birthdays', 'urls'], $mapper->fieldsToSend($person, 'hash', $google));
+        $this->assertSame(['names', 'phoneNumbers', 'emailAddresses', 'organizations'], $mapper->fieldsToSend($person, null));
     }
 
     public function test_perfil_completo(): void

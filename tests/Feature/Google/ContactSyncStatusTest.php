@@ -50,6 +50,13 @@ class ContactSyncStatusTest extends TestCase
         $this->assertSame('Será enviado ao Google automaticamente', $this->text([]));
     }
 
+    public function test_automatico_sem_nome_pendente_sera_procurado(): void
+    {
+        GoogleSettings::setAutoCreate(true);
+
+        $this->assertSame('Será procurado no Google', $this->text(['name' => null, 'google_link_only' => true]));
+    }
+
     public function test_automatico_pendente_com_a_chave_desligada(): void
     {
         $this->assertSame('Cadastro automático desligado: vai ao Google depois da primeira edição', $this->text([]));

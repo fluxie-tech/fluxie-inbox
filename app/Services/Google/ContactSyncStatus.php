@@ -36,6 +36,7 @@ class ContactSyncStatus
         $text = match (true) {
             ! $this->account->isConnected() => 'Google não conectado',
             $contact->edited_at === null && $contact->google_auto_at !== null && $contact->google_resource_name !== null => $this->syncedText($contact),
+            $contact->edited_at === null && $contact->google_auto_at !== null && $contact->google_link_only && GoogleSettings::autoCreate() => 'Será procurado no Google',
             $contact->edited_at === null && $contact->google_auto_at !== null => GoogleSettings::autoCreate()
                 ? 'Será enviado ao Google automaticamente'
                 : 'Cadastro automático desligado: vai ao Google depois da primeira edição',

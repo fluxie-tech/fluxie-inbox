@@ -66,17 +66,20 @@ class IngestMessage
         return ($this->store)($channel, $contact, $incoming, $mode, $freshAt, $event->received_at);
     }
 
-    /** Cliente novo ao vivo, com nome e celular, entra no Google sozinho (a chave do cadastro automático ligada); a marca fica mesmo sem conta, para a varredura. */
+    /**
+     * Cliente novo ao vivo com celular entra no Google sozinho (a chave do cadastro automático ligada); a marca fica mesmo sem conta, para a varredura.
+     * Sem nome na chegada ele só é procurado no Google (`google_link_only`), nunca cadastrado.
+     */
     private function markForGoogle(Contact $contact, IngestMode $mode): void
     {
         $newLiveClient = $mode === IngestMode::LIVE && $contact->wasRecentlyCreated;
-        $hasPhoneAndName = str_ends_with((string) $contact->wa_id, '@c.us') && isset(app(ContactToPerson::class)->map($contact)['names']); // o mesmo nome limpo que vai ao Google
 
-        if (! $newLiveClient || ! $hasPhoneAndName || ! GoogleSettings::autoCreate()) {
+        if (! $newLiveClient || ! str_ends_with((string) $contact->wa_id, '@c.us') || ! GoogleSettings::autoCreate()) {
             return;
         }
 
-        $contact->forceFill(['google_auto_at' => now()])->save();
+        $named = isset(app(ContactToPerson::class)->map($contact)['names']); // o mesmo nome limpo que vai ao Google
+        $contact->forceFill(['google_auto_at' => now(), 'google_link_only' => ! $named])->save();
         SyncContactToGoogleJob::dispatchWhenConnected($contact);
     }
 

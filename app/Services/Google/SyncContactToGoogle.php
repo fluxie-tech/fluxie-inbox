@@ -4,7 +4,6 @@ namespace App\Services\Google;
 
 use App\Models\Contact;
 use App\Settings\GoogleSettings;
-use App\Support\PhoneFormat;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
 
@@ -23,7 +22,7 @@ class SyncContactToGoogle
     /** O tempo limite do refresh em `GoogleAccount`: só se renova com este tempo de sobra. */
     private const RENEW_SECONDS = 15;
 
-    public function __construct(private readonly GoogleAccount $account, private readonly ContactToPerson $mapper) {}
+    public function __construct(private readonly GoogleAccount $account, private readonly ContactToPerson $mapper, private readonly GoogleToContact $puller, private readonly GoogleContactFinder $finder) {}
 
     public function __invoke(Contact $contact): string
     {
@@ -55,16 +54,34 @@ class SyncContactToGoogle
         }
 
         try {
-            [$result, $google] = $this->pushRenewingOnce($token, $contact, $person, $auto, $deadline);
+            [$result, $google, $sent] = $this->pushRenewingOnce($token, $contact, $person, $auto, $deadline);
         } catch (GooglePeopleException $e) {
             return $this->fail($contact, $e->reason, $e);
+        }
+
+        return $this->record($contact, $result, $google, $sent);
+    }
+
+    /**
+     * Grava o resultado do envio. O hash é o do que foi enviado de fato: na adoção o cadastro do Google foi aplicado antes e o
+     * contato remapeado. Sem contato do Google (marcado sem nome na chegada: só se procura, nunca se cria, mesmo que o nome tenha
+     * chegado depois) o contato sai da fila.
+     *
+     * @param  array<string, mixed>  $sent
+     */
+    private function record(Contact $contact, string $result, ?GooglePerson $google, array $sent): string
+    {
+        if ($google === null) {
+            $contact->forceFill(['google_auto_at' => null, 'google_error' => null])->save();
+
+            return $result;
         }
 
         $this->settle($contact, [
             'google_resource_name' => $google->resourceName,
             'google_etag' => $google->etag,
-            'google_payload_hash' => $result === 'linked' ? null : $hash,
-        ]);
+            'google_payload_hash' => $result === 'linked' ? null : $this->mapper->hash($sent),
+        ] + ($result === 'created' ? ['google_pulled_at' => now()] : []));
 
         return $result;
     }
@@ -84,7 +101,7 @@ class SyncContactToGoogle
      * administrador que reconecte a conta.
      *
      * @param  array<string, mixed>  $person
-     * @return array{string, GooglePerson}
+     * @return array{string, GooglePerson|null, array<string, mixed>}
      */
     private function pushRenewingOnce(string $token, Contact $contact, array $person, bool $auto, CarbonInterface $deadline): array
     {
@@ -106,28 +123,40 @@ class SyncContactToGoogle
     }
 
     /**
+     * Devolve o resultado, o contato do Google (`null` se não achado e só se procurava) e o `Person` enviado.
+     *
      * @param  array<string, mixed>  $person
-     * @return array{string, GooglePerson}
+     * @return array{string, GooglePerson|null, array<string, mixed>}
      */
     private function push(PeopleClient $client, Contact $contact, array $person, bool $auto): array
     {
         $known = $contact->google_resource_name === null ? null : $client->getContact($contact->google_resource_name);
 
         if ($known !== null) {
-            return ['updated', $this->update($client, $known, $person, $this->mapper->fieldsToSend($person, $contact->google_payload_hash))];
+            return ['updated', $this->update($client, $known, $person, $this->mapper->fieldsToSend($person, $contact->google_payload_hash, $known)), $person];
         }
 
-        $existing = $this->findExisting($client, $contact);
+        $existing = $this->finder->find($client, $contact);
 
-        if ($existing !== null && $auto) {
-            return ['linked', $existing];
+        if ($existing === null) {
+            return $auto && $contact->google_link_only ? ['not_found', null, $person] : ['created', $client->createContact($person), $person];
         }
 
-        if ($existing !== null) {
-            return ['updated', $this->update($client, $existing, $person, array_keys($person))];
+        // A busca do Google pode não trazer a fonte de cada campo: relê o achado e aplica o que veio dessa leitura.
+        $read = $client->getContact($existing->resourceName) ?? $existing;
+        $pull = GoogleSettings::autoCreate();
+
+        if ($pull) {
+            $this->puller->apply($contact, $read, false);
         }
 
-        return ['created', $client->createContact($person)];
+        if ($auto) {
+            return ['linked', $read, $person];
+        }
+
+        $person = $pull ? $this->mapper->map($contact) : $person;
+
+        return ['updated', $this->update($client, $read, $person, $this->mapper->fieldsToSend($person, null, $read)), $person];
     }
 
     /**
@@ -140,8 +169,12 @@ class SyncContactToGoogle
     {
         $current = $this->withEtag($client, $current);
 
+        if ($fields === []) {
+            return $current;
+        }
+
         try {
-            return $client->updateContact($current, GooglePhones::merge($person, $fields, $current), $fields);
+            return $client->updateContact($current, $this->body($person, $fields, $current), $fields);
         } catch (GooglePeopleException $e) {
             $fresh = $e->reason === 'conflict' ? $client->getContact($current->resourceName) : null;
 
@@ -149,8 +182,20 @@ class SyncContactToGoogle
                 throw $e;
             }
 
-            return $client->updateContact($fresh, GooglePhones::merge($person, $fields, $fresh), $fields);
+            return $client->updateContact($fresh, $this->body($person, $fields, $fresh), $fields);
         }
+    }
+
+    /**
+     * O corpo do PATCH leva só os campos da máscara (telefones somados aos do Google).
+     *
+     * @param  array<string, mixed>  $person
+     * @param  list<string>  $fields
+     * @return array<string, mixed>
+     */
+    private function body(array $person, array $fields, GooglePerson $google): array
+    {
+        return array_intersect_key(GooglePhones::merge($person, $fields, $google), array_flip($fields));
     }
 
     /**
@@ -175,59 +220,6 @@ class SyncContactToGoogle
     private function accountEmail(): string
     {
         return $this->account->current()->account_email ?? '';
-    }
-
-    /**
-     * A busca do Google é por prefixo e o telefone pode estar salvo de qualquer jeito (com `+`, sem 55, sem o 9): busca pelas
-     * três formas, mas só liga quem tem um telefone que, normalizado, é o do contato (DDD incluído); o fim igual nunca basta.
-     */
-    private function findExisting(PeopleClient $client, Contact $contact): ?GooglePerson
-    {
-        foreach ($this->phoneQueries($contact) as $query) {
-            foreach ($client->searchContacts($query) as $candidate) {
-                if ($this->hasPhoneOf($contact, $candidate)) {
-                    return $candidate;
-                }
-            }
-        }
-
-        $email = strtolower(trim((string) $contact->email));
-
-        if ($email === '') {
-            return null;
-        }
-
-        foreach ($client->searchContacts($email) as $candidate) {
-            if (in_array($email, array_map(strtolower(...), $candidate->emails), true)) {
-                return $candidate;
-            }
-        }
-
-        return null;
-    }
-
-    /** @return list<string> */
-    private function phoneQueries(Contact $contact): array
-    {
-        if (! str_ends_with((string) $contact->wa_id, '@c.us')) {
-            return [];
-        }
-
-        $digits = (string) preg_replace('/\D/', '', (string) $contact->wa_id);
-        $queries = ['+'.$digits];
-
-        if (str_starts_with($digits, '55')) {
-            $queries[] = substr($digits, 2);
-        }
-
-        return [...$queries, substr($digits, -8)];
-    }
-
-    private function hasPhoneOf(Contact $contact, GooglePerson $candidate): bool
-    {
-        $variants = PhoneFormat::variants((string) $contact->wa_id);
-
-        return array_filter($candidate->phones, fn (string $phone): bool => in_array(PhoneFormat::toWaId($phone), $variants, true)) !== [];
     }
 
     /**

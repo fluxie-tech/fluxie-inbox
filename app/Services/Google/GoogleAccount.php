@@ -42,7 +42,7 @@ class GoogleAccount
             if ($last !== null && $last !== $email) {
                 Contact::query()->toBase()->update([
                     'google_resource_name' => null, 'google_etag' => null, 'google_payload_hash' => null,
-                    'google_synced_at' => null, 'google_error' => null, 'google_auto_at' => null,
+                    'google_synced_at' => null, 'google_error' => null, 'google_auto_at' => null, 'google_link_only' => false,
                 ]);
             }
 

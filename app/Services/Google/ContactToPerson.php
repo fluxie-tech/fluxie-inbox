@@ -47,14 +47,18 @@ class ContactToPerson
 
     /**
      * Sem hash nunca houve PATCH: o contato só foi ligado e o Google tem dados que o app não tem, que não se apagam; só vão os
-     * campos que o app tem. Com hash, a máscara completa.
+     * campos que o app tem. Com hash, a máscara completa. Com `$current` (o contato do Google), sai da máscara o campo em que o valor
+     * do app já é o de lá: o Google substitui o campo inteiro e perderia o segundo e-mail, os outros sites ou o endereço estruturado.
+     * Telefones ficam sempre (são somados aos do Google).
      *
      * @param  array<string, mixed>  $person
      * @return list<string>
      */
-    public function fieldsToSend(array $person, ?string $lastHash): array
+    public function fieldsToSend(array $person, ?string $lastHash, ?GooglePerson $current = null): array
     {
-        return $lastHash === null ? array_keys($person) : $this->fields();
+        $fields = $lastHash === null ? array_keys($person) : $this->fields();
+
+        return $current === null ? $fields : array_values(array_filter($fields, fn (string $field): bool => ! GoogleFieldMatch::same($field, $person, $current)));
     }
 
     /**
