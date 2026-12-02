@@ -5,6 +5,7 @@ namespace App\Services\Inbox;
 use App\Enums\DeliveryStatus;
 use App\Events\MessageStatusChanged;
 use App\Models\Message;
+use App\Models\MessageEdit;
 use App\Models\WahaEvent;
 use Illuminate\Support\Facades\DB;
 
@@ -40,6 +41,13 @@ class ApplyAck
         $message = Message::query()
             ->where('channel_id', $event->channel_id)
             ->where('wa_message_id', $waId)
+            ->lockForUpdate()
+            ->first();
+
+        // Depois de editar, o WhatsApp manda os acks com o id da ação de edição: a mensagem é a editada.
+        $message ??= Message::query()
+            ->where('channel_id', $event->channel_id)
+            ->whereIn('id', MessageEdit::query()->select('message_id')->where('action_id', $waId))
             ->lockForUpdate()
             ->first();
 
