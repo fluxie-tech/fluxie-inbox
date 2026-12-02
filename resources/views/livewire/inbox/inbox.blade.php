@@ -237,11 +237,9 @@
                         $chosenSector = $sectors->firstWhere('id', $transferSectorId) ?? ($transferSectorId === $ticket->sector_id ? $ticket->sector : null);
                     @endphp
                     <div class="w-48">
-                        <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor">
+                        <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor" :placeholder="$currentOutside ? null : 'Escolha o setor'">
                             @if ($currentOutside)
                                 <flux:select.option :value="$ticket->sector_id ?? ''">{{ $ticket->sector?->name ?? 'Fila geral' }} (atual)</flux:select.option>
-                            @else
-                                <flux:select.option value="">Escolha o setor</flux:select.option>
                             @endif
                             @foreach ($sectors as $sector)
                                 <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>
@@ -283,8 +281,7 @@
                     <div x-data="{ summary: false }" class="space-y-2">
                         <div class="flex flex-wrap items-start gap-2">
                             <div class="w-56">
-                                <flux:select size="sm" wire:model.live="closeReasonId" aria-label="Motivo do encerramento">
-                                    <flux:select.option value="">Motivo do encerramento</flux:select.option>
+                                <flux:select size="sm" wire:model.live="closeReasonId" aria-label="Motivo do encerramento" placeholder="Motivo do encerramento">
                                     @foreach ($closeReasons as $closeReason)
                                         <flux:select.option :value="$closeReason->id">{{ $closeReason->name }}</flux:select.option>
                                     @endforeach
