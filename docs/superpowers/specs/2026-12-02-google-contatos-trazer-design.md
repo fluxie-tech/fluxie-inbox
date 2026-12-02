@@ -130,7 +130,19 @@ A página mostra também "N trazidos do Google" (contatos com `google_pulled_at`
    achou, limpa `google_auto_at` e grava `google_attempted_at` (sai da fila de pendentes; não é procurado de novo, e um nome que
    chegue depois não o faz entrar — a regra "nasce com nome" continua). `isEligible`/`scopePendingGoogle` aceitam o automático sem
    nome; `ContactToPerson` nunca monta `createContact` sem nome. O status da ficha para esse caso: "Será procurado no Google".
-10. **`FillContactName`** confere `name_source = 'google'` dentro do próprio job (depois da fila), não só ao enfileirar.
+11. **Nenhum campo vai ao Google sem ter mudado.** Hoje, sem hash, a máscara do PATCH é "os campos que o app tem"; depois de trazer
+    o cadastro, o app passa a ter e-mail, endereço, empresa, observações e sites, e a primeira edição (de qualquer campo) mandaria
+    todos eles — e o Google substitui o campo inteiro (perderia o segundo e-mail, o endereço estruturado, os outros sites). Regra:
+    a máscara é a de hoje (`fieldsToSend`) **menos** os campos em que o valor do app já é o que o Google tem (e-mail entre os
+    e-mails de lá, cada site entre os sites de lá, endereço igual a um dos endereços, empresa/cargo, observações, aniversário e nome
+    iguais). Telefones continuam somados. Vale para todo envio, inclusive a adoção.
+12. **Nome que chega antes do envio cria.** "Sem nome" é decidido na hora do envio, não na chegada: se o nome do cliente (push name
+    de uma mensagem seguinte ou nome da agenda do celular) chegar antes de o envio rodar, o contato é criado no Google com esse nome
+    (o objetivo do dono é alimentar a agenda). Sem nome na hora do envio e não achado: sai da fila de vez (decisão 9).
+13. **Ao ligar, relê o contato.** A busca do Google usa um cache preguiçoso e pode não trazer a fonte de cada campo; ao ligar, o app
+    relê o contato achado (`people.get`, uma chamada) e aplica o que veio dessa leitura.
+14. **Botão com prazo curto:** a leitura do botão tem prazo de 15 s (sem esperas longas nem renovação demorada segurando a tela).
+15. **`FillContactName`** confere `name_source = 'google'` dentro do próprio job (depois da fila), não só ao enfileirar.
 
 ## Não objetivos
 
