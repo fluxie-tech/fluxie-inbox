@@ -49,7 +49,7 @@ class SelectPlaceholdersTest extends TestCase
 
     private function assertDisabledOption(string $text, string $html): void
     {
-        $this->assertMatchesRegularExpression('/<option[^>]*disabled[^>]*>\s*'.preg_quote($text, '/').'/', $html);
+        $this->assertMatchesRegularExpression('/<option(?=[^>]*\bdisabled\b)(?=[^>]*\bselected\b)[^>]*>\s*'.preg_quote($text, '/').'/', $html);
     }
 
     private function assertChoosableOption(string $text, string $html): void
