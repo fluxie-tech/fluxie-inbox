@@ -78,7 +78,7 @@ class MergeLidContact
             'auto_close_paused_at' => $survivor->auto_close_paused_at ?? $loser->auto_close_paused_at,
         ])->forceFill($this->mergedWait($survivor, $loser))->save();
 
-        $loser->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'closed_reason' => ClosedReason::MESCLADO, 'auto_close_paused_at' => null])->save();
+        $loser->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'closed_reason' => ClosedReason::MESCLADO, 'auto_close_paused_at' => null, 'sla_alarm_muted_at' => null])->save();
         BotSession::query()->where('ticket_id', $loser->id)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
         TicketEvent::create(['ticket_id' => $loser->id, 'type' => 'merged', 'payload' => ['into_ticket_id' => $survivor->id]]);
 
@@ -94,7 +94,7 @@ class MergeLidContact
      */
     private function mergedWait(Ticket $survivor, Ticket $loser): array
     {
-        $columns = ['waiting_since', 'sla_warn_at', 'sla_due_at', 'sla_warned_at', 'sla_breached_at'];
+        $columns = ['waiting_since', 'sla_warn_at', 'sla_due_at', 'sla_warned_at', 'sla_breached_at', 'sla_alarm_muted_at'];
         $waiting = array_filter([$survivor, $loser], fn (Ticket $t): bool => $t->waiting_since !== null);
         usort($waiting, fn (Ticket $x, Ticket $y): int => $x->waiting_since <=> $y->waiting_since);
         $source = $waiting[0] ?? null;

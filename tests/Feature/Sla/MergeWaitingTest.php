@@ -123,4 +123,42 @@ class MergeWaitingTest extends TestCase
         $this->assertEquals($this->at('12:30'), $survivor->fresh()?->auto_close_paused_at);
         $this->assertNull($marked->fresh()?->auto_close_paused_at, 'o encerrado não guarda marca, como no CloseTicket');
     }
+
+    public function test_silencio_do_alarme_segue_a_espera_do_ticket_que_perdeu(): void
+    {
+        $agent = User::factory()->create();
+        $survivor = $this->ticket($this->phone, [
+            'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $agent->id, 'opened_at' => $this->at('09:00'),
+            'last_inbound_at' => $this->at('09:30'), 'last_outbound_at' => $this->at('09:40'),
+        ]);
+        $this->ticket($this->lid, [
+            'opened_at' => $this->at('12:00'), 'last_inbound_at' => $this->at('13:00'),
+            'waiting_since' => $this->at('13:00'), 'sla_warn_at' => $this->at('13:07'), 'sla_due_at' => $this->at('13:10'),
+            'sla_breached_at' => $this->at('13:10'), 'sla_alarm_muted_at' => $this->at('13:15'),
+        ]);
+
+        $this->merge();
+
+        $this->assertTrue($survivor->fresh()?->isSlaAlarmMuted());
+    }
+
+    public function test_silencio_antigo_do_que_ficou_some_se_a_espera_herdada_nao_tem_silencio(): void
+    {
+        $agent = User::factory()->create();
+        $survivor = $this->ticket($this->phone, [
+            'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $agent->id, 'opened_at' => $this->at('09:00'),
+            'last_inbound_at' => $this->at('09:30'), 'last_outbound_at' => $this->at('09:40'), 'sla_alarm_muted_at' => $this->at('09:35'),
+        ]);
+        $this->ticket($this->lid, [
+            'opened_at' => $this->at('12:00'), 'last_inbound_at' => $this->at('13:00'),
+            'waiting_since' => $this->at('13:00'), 'sla_warn_at' => $this->at('13:07'), 'sla_due_at' => $this->at('13:10'),
+            'sla_breached_at' => $this->at('13:10'),
+        ]);
+
+        $this->merge();
+
+        $kept = $survivor->fresh();
+        $this->assertNull($kept?->sla_alarm_muted_at);
+        $this->assertFalse($kept->isSlaAlarmMuted());
+    }
 }
