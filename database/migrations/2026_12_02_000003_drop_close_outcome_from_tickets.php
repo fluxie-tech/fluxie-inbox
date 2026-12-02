@@ -19,7 +19,7 @@ return new class extends Migration
         // Refaz a cópia da migração antiga: o motivo é achado pelo nome de hoje; renomeado ou apagado, o ticket fica sem motivo.
         $ids = [];
         foreach (self::REASONS as $slug => $name) {
-            $id = DB::table('close_reasons')->whereRaw('lower(name) = ?', [mb_strtolower($name)])->value('id');
+            $id = DB::table('close_reasons')->whereRaw('lower(name) = lower(?)', [$name])->value('id');
             if ($id !== null) {
                 $ids[$slug] = $id;
                 DB::table('tickets')->where('close_outcome', $slug)->whereNull('close_reason_id')->update(['close_reason_id' => $id]);

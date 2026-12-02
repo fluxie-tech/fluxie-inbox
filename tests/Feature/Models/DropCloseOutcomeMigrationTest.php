@@ -67,6 +67,23 @@ class DropCloseOutcomeMigrationTest extends TestCase
         $this->assertNull($ticket->fresh()?->close_reason_id);
     }
 
+    public function test_ticket_e_evento_com_motivo_ja_gravado_ficam_intactos(): void
+    {
+        $outro = CloseReason::factory()->create(['name' => 'Outro']);
+        $ticket = $this->encerrado('resolvido');
+        DB::table('tickets')->where('id', $ticket->id)->update(['close_reason_id' => $outro->id]);
+        $evento = TicketEvent::query()->create([
+            'ticket_id' => $ticket->id,
+            'type' => 'closed',
+            'payload' => ['reason' => 'manual', 'outcome' => 'resolvido', 'close_reason_id' => $outro->id],
+        ]);
+
+        Artisan::call('migrate', ['--path' => self::MIGRATION]);
+
+        $this->assertSame($outro->id, $ticket->fresh()?->close_reason_id);
+        $this->assertSame($outro->id, $evento->fresh()?->payload['close_reason_id']);
+    }
+
     public function test_rollback_recria_a_coluna_vazia(): void
     {
         $coluna = collect(Schema::getColumns('tickets'))->firstWhere('name', 'close_outcome');
