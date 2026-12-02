@@ -9,6 +9,7 @@ final readonly class GoogleAgenda
      * @param  list<string>  $addresses  todos os endereços da fonte CONTACT
      * @param  array{year: int, month: int, day: int}|null  $birthday  só com ano, mês e dia
      * @param  list<string>  $urls
+     * @param  array<string, list<array<string, string>>>  $entries  por campo (`emailAddresses`, `addresses`, `urls`), as entradas da fonte CONTACT como o Google as guarda (sem metadados nem campos de leitura)
      */
     public function __construct(
         public ?string $name = null,
@@ -20,7 +21,15 @@ final readonly class GoogleAgenda
         public ?string $notes = null,
         public ?array $birthday = null,
         public array $urls = [],
+        public array $entries = [],
     ) {}
+
+    /** Campos graváveis de cada lista (os de leitura, como `formattedType`, ficam de fora). */
+    private const WRITABLE = [
+        'emailAddresses' => ['value', 'type', 'displayName'],
+        'addresses' => ['streetAddress', 'extendedAddress', 'poBox', 'city', 'region', 'postalCode', 'country', 'countryCode', 'formattedValue', 'type'],
+        'urls' => ['value', 'type'],
+    ];
 
     /** @param  array<mixed>  $data */
     public static function fromApi(array $data): self
@@ -35,6 +44,7 @@ final readonly class GoogleAgenda
             self::first($data, 'biographies', ['value']),
             self::birthday($data),
             self::all($data, 'urls', 'value'),
+            array_combine(array_keys(self::WRITABLE), array_map(fn (string $field): array => self::entriesOf($data, $field), array_keys(self::WRITABLE))),
         );
     }
 
@@ -100,6 +110,25 @@ final readonly class GoogleAgenda
         }
 
         return $values;
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     * @return list<array<string, string>>
+     */
+    private static function entriesOf(array $data, string $field): array
+    {
+        $entries = [];
+
+        foreach (self::contactItems($data, $field) as $item) {
+            $entry = array_filter(array_intersect_key($item, array_flip(self::WRITABLE[$field])), fn (mixed $value): bool => is_string($value) && $value !== '');
+
+            if ($entry !== []) {
+                $entries[] = $entry;
+            }
+        }
+
+        return $entries;
     }
 
     /**

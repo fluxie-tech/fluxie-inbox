@@ -444,6 +444,55 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertNotContains('emailAddresses', $this->mask($this->sent(':updateContact', 'PATCH')[0]));
     }
 
+    public function test_somar_devolve_as_entradas_do_google_intactas_com_tipo_e_estrutura(): void
+    {
+        $this->connect();
+        $meta = ['metadata' => ['source' => ['type' => 'CONTACT']]];
+        $google = array_merge($this->person('people/c1', 'E1'), [
+            'addresses' => [['streetAddress' => 'Rua A, 1', 'city' => 'Ribeirão Preto', 'postalCode' => '14000-000', 'type' => 'home', 'formattedType' => 'Casa', 'formattedValue' => 'Rua A, 1, Ribeirão Preto'] + $meta],
+            'emailAddresses' => [['value' => 'w@x.com', 'type' => 'work', 'formattedType' => 'Trabalho'] + $meta],
+        ]);
+        $this->fakeGoogle(['get' => Http::response($google, 200)]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'email' => 'novo@x.com', 'address' => 'Rua Nova, 9']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $body = $this->patchBody();
+        $this->assertSame([
+            ['streetAddress' => 'Rua A, 1', 'city' => 'Ribeirão Preto', 'postalCode' => '14000-000', 'type' => 'home', 'formattedValue' => 'Rua A, 1, Ribeirão Preto'],
+            ['formattedValue' => 'Rua Nova, 9'],
+        ], $body['addresses']);
+        $this->assertSame([['value' => 'w@x.com', 'type' => 'work'], ['value' => 'novo@x.com']], $body['emailAddresses']);
+    }
+
+    public function test_somar_nao_copia_e_mail_de_outra_fonte_para_o_contato(): void
+    {
+        $this->connect();
+        $google = array_merge($this->person('people/c1', 'E1'), [
+            'emailAddresses' => [['value' => 'p@profile.com', 'metadata' => ['source' => ['type' => 'PROFILE']]]],
+        ]);
+        $this->fakeGoogle(['get' => Http::response($google, 200)]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo', 'email' => 'a@x.com']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertSame([['value' => 'a@x.com']], $this->patchBody()['emailAddresses']);
+    }
+
+    public function test_somar_nao_copia_telefone_de_outra_fonte_para_o_contato(): void
+    {
+        $this->connect();
+        $google = array_merge($this->person('people/c1', 'E1'), [
+            'phoneNumbers' => [['value' => '+551130001111', 'canonicalForm' => '+551130001111', 'metadata' => ['source' => ['type' => 'PROFILE']]]],
+        ]);
+        $this->fakeGoogle(['get' => Http::response($google, 200)]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertSame([['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
+    }
+
     public function test_prefixo_nao_e_igualdade(): void
     {
         $this->connect();
