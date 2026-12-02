@@ -6,6 +6,8 @@ use App\Enums\GoogleConnectionStatus;
 use App\Jobs\PullFromGoogleJob;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
+use App\Settings\GoogleSettings;
+use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -25,6 +27,7 @@ class PullFromGoogleJobTest extends TestCase
         parent::setUp();
 
         Sleep::fake();
+        GoogleSettings::setAutoCreate(true);
         GoogleConnection::query()->create([
             'account_email' => 'fluxie@gmail.com', 'access_token' => 'tok', 'refresh_token' => 'ref',
             'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now(),
@@ -137,11 +140,78 @@ class PullFromGoogleJobTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_chave_desligada_nao_chama_a_rede_nem_marca(): void
+    {
+        GoogleSettings::setAutoCreate(false);
+        $contact = $this->linked('people/c1');
+        Http::fake();
+
+        $this->runJob();
+
+        Http::assertNothingSent();
+        $this->assertNull($contact->fresh()?->google_pulled_at);
+    }
+
+    public function test_401_depois_de_renovar_pede_nova_autorizacao_e_nao_marca(): void
+    {
+        $contact = $this->linked('people/c1');
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'novo', 'expires_in' => 3600]),
+            self::BATCH => Http::response([], 401),
+        ]);
+
+        $this->runJob();
+
+        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, GoogleConnection::query()->first()?->status);
+        $this->assertNull($contact->fresh()?->google_pulled_at);
+    }
+
+    public function test_escopo_insuficiente_pede_nova_autorizacao(): void
+    {
+        $this->linked('people/c1');
+        Http::fake([self::BATCH => Http::response(['error' => ['status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]]], 403)]);
+
+        $this->runJob();
+
+        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, GoogleConnection::query()->first()?->status);
+    }
+
+    public function test_sem_tempo_para_renovar_sai_sem_marcar(): void
+    {
+        $contact = $this->linked('people/c1');
+        Http::fake([self::BATCH => function () {
+            Carbon::setTestNow(now()->addSeconds(80));
+
+            return Http::response([], 401);
+        }]);
+
+        $this->runJob();
+
+        Http::assertSentCount(1);
+        $this->assertNull($contact->fresh()?->google_pulled_at);
+    }
+
+    public function test_contato_apagado_no_meio_do_lote_nao_derruba_a_rodada(): void
+    {
+        $gone = $this->linked('people/c1');
+        $kept = $this->linked('people/c2');
+        Http::fake([self::BATCH => function () use ($gone) {
+            Contact::query()->whereKey($gone->id)->delete();
+
+            return Http::response(['responses' => [$this->ok('people/c1', 'G1'), $this->ok('people/c2', 'G2')]]);
+        }]);
+
+        $this->runJob();
+
+        $this->assertSame('G2', $kept->fresh()?->name);
+    }
+
     public function test_job_e_unico_na_fila_google(): void
     {
         $job = new PullFromGoogleJob;
 
         $this->assertInstanceOf(ShouldBeUnique::class, $job);
         $this->assertSame('google', $job->queue);
+        $this->assertGreaterThan($job->timeout, $job->uniqueFor);
     }
 }

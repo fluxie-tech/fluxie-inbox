@@ -8,9 +8,11 @@ use App\Services\Google\GooglePeopleException;
 use App\Services\Google\GooglePerson;
 use App\Services\Google\GoogleToContact;
 use App\Services\Google\PeopleClient;
+use App\Settings\GoogleSettings;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
@@ -28,9 +30,15 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
     // Prazo único das chamadas e esperas: cabe no `timeout` do job, como no envio.
     private const DEADLINE_SECONDS = 90;
 
+    // O tempo limite do refresh em `GoogleAccount`: só se renova com este tempo de sobra.
+    private const RENEW_SECONDS = 15;
+
     public int $tries = 1;
 
     public int $timeout = 110;
+
+    // Pouco acima do `timeout`: se o worker morrer, o bloqueio de unicidade não prende a passada para sempre.
+    public int $uniqueFor = 130;
 
     public function __construct()
     {
@@ -50,6 +58,10 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(GoogleAccount $account, GoogleToContact $puller): void
     {
+        if (! GoogleSettings::autoCreate()) {
+            return;
+        }
+
         $contacts = self::toRead()->orderBy('id')->limit(self::BATCH)->get();
         $token = $contacts->isEmpty() ? null : $account->accessToken();
 
@@ -71,7 +83,11 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
             }
 
             $person = $found[$name];
-            $person === null ? $this->mark([$contact->id]) : $puller->apply($contact, $person, false);
+            try {
+                $person === null ? $this->mark([$contact->id]) : $puller->apply($contact, $person, false);
+            } catch (ModelNotFoundException) {
+                // Apagado no meio da rodada: não há mais o que ler.
+            }
         }
     }
 
@@ -91,12 +107,21 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
                 return (new PeopleClient($token, $email, $deadline))->batchGet($names);
             } catch (GooglePeopleException $e) {
                 // O token pareceu válido e o Google recusou: renova uma vez.
-                $renewed = $e->reason === 'unauthorized' ? $account->renew() : null;
+                if ($e->reason !== 'unauthorized' || now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                    throw $e;
+                }
+
+                $renewed = $account->renew();
 
                 return $renewed === null ? throw $e : (new PeopleClient($renewed, $email, $deadline))->batchGet($names);
             }
         } catch (GooglePeopleException $e) {
             Log::warning('Google: passada de leitura falhou', ['reason' => $e->reason]);
+
+            // Só uma nova autorização resolve token recusado ou escopo faltando.
+            if (in_array($e->reason, ['unauthorized', 'insufficient_scope'], true)) {
+                $account->markNeedsReauth($e->reason);
+            }
 
             return [];
         }
