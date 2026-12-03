@@ -183,6 +183,11 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertSame([600, 800], array_slice($tamanhos('foto-em-pe.png'), 0, 2));
         $this->assertSame([800, 450], array_slice($tamanhos('foto-deitada.png'), 0, 2));
         $this->assertNotFalse($tamanhos('foto-sem-medida.png'));
+        $medida = fn (string $nome) => [$midias->firstWhere('media_name', $nome)->media_width, $midias->firstWhere('media_name', $nome)->media_height];
+        $this->assertSame([600, 800], $medida('foto-em-pe.png'));
+        $this->assertSame([800, 450], $medida('foto-deitada.png'));
+        $this->assertSame([null, null], $medida('foto-sem-medida.png'));
+        $this->assertSame([512, 512], $medida('figurinha.webp'));
         $this->assertSame([512, 512], array_slice($tamanhos('figurinha.webp'), 0, 2));
         $pdf = Message::mediaDisk()->get((string) $midias->firstWhere('media_mime', 'application/pdf')->media_path);
         $this->assertStringStartsWith('%PDF-', $pdf);

@@ -13,7 +13,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * Conversa longa com foto em pé, deitada e sem medida, figurinha, PDF e áudio, com arquivo real no disco de mídia,
- * para conferir o tamanho das bolhas e a rolagem. `media_width`/`media_height` ficam nulos (a medida é de outra etapa).
+ * para conferir o tamanho das bolhas e a rolagem. A foto em pé, a deitada e a figurinha gravam `media_width`/`media_height`;
+ * a de 640x480 fica sem medida (o caso "sem medida").
  */
 class MidiasDaConversa extends Seeder
 {
@@ -33,12 +34,12 @@ class MidiasDaConversa extends Seeder
             'assigned_user_id' => $admin->id,
         ]);
 
-        // [nome, mime, bytes, direção]; entram espalhados entre os textos
+        // [nome, mime, bytes, direção, medida (largura, altura) ou nada]; entram espalhados entre os textos
         $midias = [
-            ['foto-em-pe.png', 'image/png', self::imagem(600, 800, 'png'), MessageDirection::IN],
-            ['foto-deitada.png', 'image/png', self::imagem(800, 450, 'png'), MessageDirection::OUT],
+            ['foto-em-pe.png', 'image/png', self::imagem(600, 800, 'png'), MessageDirection::IN, [600, 800]],
+            ['foto-deitada.png', 'image/png', self::imagem(800, 450, 'png'), MessageDirection::OUT, [800, 450]],
             ['foto-sem-medida.png', 'image/png', self::imagem(640, 480, 'png'), MessageDirection::IN],
-            ['figurinha.webp', 'image/webp', self::imagem(512, 512, 'webp'), MessageDirection::IN],
+            ['figurinha.webp', 'image/webp', self::imagem(512, 512, 'webp'), MessageDirection::IN, [512, 512]],
             ['orcamento.pdf', 'application/pdf', self::pdf(), MessageDirection::OUT],
             ['audio.wav', 'audio/wav', AudiosDaConversa::wav(), MessageDirection::IN],
         ];
@@ -49,7 +50,7 @@ class MidiasDaConversa extends Seeder
             $this->mensagem($ticket, $admin->id, $i % 2 === 0 ? MessageDirection::IN : MessageDirection::OUT, ['body' => "Mensagem {$i} da conversa longa"]);
 
             if ($i % $passo === $passo - 1 && ($midia = array_shift($midias))) {
-                [$nome, $mime, $bytes, $direcao] = $midia;
+                [$nome, $mime, $bytes, $direcao, $medida] = $midia + [4 => [null, null]];
                 $disco->put("seed/{$nome}", $bytes);
                 $this->mensagem($ticket, $admin->id, $direcao, [
                     'type' => 'media',
@@ -58,6 +59,8 @@ class MidiasDaConversa extends Seeder
                     'media_name' => $nome,
                     'media_size' => strlen($bytes),
                     'media_path' => "seed/{$nome}",
+                    'media_width' => $medida[0],
+                    'media_height' => $medida[1],
                 ]);
             }
         }
