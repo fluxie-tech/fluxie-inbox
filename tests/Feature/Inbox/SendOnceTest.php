@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Actions\Inbox\SendComposedMessage;
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class SendOnceTest extends TestCase
@@ -95,11 +97,12 @@ class SendOnceTest extends TestCase
 
     public function test_codigo_invalido_vale_como_sem_codigo(): void
     {
-        foreach ([str_repeat('a', 65), 'a:b'] as $key) {
+        foreach ([str_repeat('a', 65), 'a:b', 'k-1
+'] as $key) {
             $this->inbox()->set('draft', 'oi')->call('send', null, false, $key)->set('draft', 'oi')->call('send', null, false, $key);
         }
 
-        $this->assertSame(4, $this->sent());
+        $this->assertSame(6, $this->sent());
     }
 
     public function test_envio_recusado_libera_o_codigo(): void
@@ -154,5 +157,23 @@ class SendOnceTest extends TestCase
         $this->inbox($other, $ticket)->set('draft', 'oi')->call('send', null, false, 'k-1')->assertSet('notice', null);
 
         $this->assertSame(2, $this->sent());
+    }
+
+    public function test_excecao_no_envio_libera_o_codigo(): void
+    {
+        $this->app->bind(SendComposedMessage::class, fn () => throw new RuntimeException('falhou'));
+        $component = $this->inbox()->set('draft', 'oi');
+
+        try {
+            $component->call('send', null, false, 'k-1');
+            $this->fail('A exceção devia subir.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('falhou', $e->getMessage());
+        }
+
+        $this->app->bind(SendComposedMessage::class);
+        $component->call('send', null, false, 'k-1')->assertSet('draft', '')->assertSet('notice', null);
+
+        $this->assertSame(1, $this->sent());
     }
 }

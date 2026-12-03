@@ -19,6 +19,7 @@ use InvalidArgumentException;
 use Livewire\Attributes\Renderless;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use Throwable;
 
 /**
  * A barra de envio do inbox: texto, bandeja de arquivos e gravador de voz. O componente que usa precisa oferecer
@@ -194,7 +195,22 @@ trait ComposesMessages
             return;
         }
 
-        $this->finishSend(app(SendComposedMessage::class)($ticket, $this->user(), $this->draft, $this->attachments, $this->quotedMessage($ticket->id)), $sendKey);
+        $this->finishSend($this->compose($ticket, $sendKey), $sendKey);
+    }
+
+    /**
+     * @return array{error: ?string, failures: list<string>}
+     */
+    private function compose(Ticket $ticket, ?string $sendKey): array
+    {
+        try {
+            return app(SendComposedMessage::class)($ticket, $this->user(), $this->draft, $this->attachments, $this->quotedMessage($ticket->id));
+        } catch (Throwable $e) {
+            // Nada saiu: sem liberar, o reenvio cairia em "já tinha saído" e a pessoa perderia o texto.
+            app(SendOnce::class)->release($this->user(), $sendKey);
+
+            throw $e;
+        }
     }
 
     /** @param  array{error: ?string, failures: list<string>}  $result */

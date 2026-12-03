@@ -27,7 +27,7 @@ final class SendOnce
     /** @phpstan-assert-if-true non-empty-string $key */
     private function valid(?string $key): bool
     {
-        return $key !== null && preg_match('/^[A-Za-z0-9-]{1,64}$/', $key) === 1;
+        return $key !== null && preg_match('/^[A-Za-z0-9-]{1,64}\z/', $key) === 1;
     }
 
     private function cacheKey(User $user, string $key): string
