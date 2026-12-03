@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use PDO;
 use PDOException;
 use Tests\TestCase;
+use Throwable;
 
 /** Postgres de verdade: os bancos criados aqui são descartáveis e têm sufixo aleatório (a suíte roda em paralelo). */
 class AdminDatabaseTest extends TestCase
@@ -33,7 +34,11 @@ class AdminDatabaseTest extends TestCase
     protected function tearDown(): void
     {
         foreach (array_unique($this->created) as $name) {
-            DB::connection('pgsql_admin')->statement('DROP DATABASE IF EXISTS "'.$name.'" WITH (FORCE)');
+            try {
+                DB::connection('pgsql_admin')->statement('DROP DATABASE IF EXISTS "'.$name.'" WITH (FORCE)');
+            } catch (Throwable) {
+                // Um DROP que falha não pode deixar os bancos seguintes de sobra para o próximo teste do processo.
+            }
         }
 
         parent::tearDown();
