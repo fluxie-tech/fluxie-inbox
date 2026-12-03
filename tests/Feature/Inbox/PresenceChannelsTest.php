@@ -74,4 +74,28 @@ class PresenceChannelsTest extends TestCase
     {
         $this->entrar(User::factory()->create(), 'presence-ticket.999999')->assertForbidden();
     }
+
+    public function test_id_que_nao_e_numero_de_ticket_nega_sem_erro(): void
+    {
+        $user = User::factory()->create();
+
+        $this->entrar($user, 'presence-ticket.abc')->assertForbidden();
+        $this->entrar($user, 'presence-ticket.99999999999999999999')->assertForbidden();
+    }
+
+    public function test_supervisor_entra_em_ticket_de_outro_atendente(): void
+    {
+        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()]);
+
+        $this->entrar($sup, 'presence-ticket.'.$ticket->id)->assertOk();
+    }
+
+    public function test_atendente_entra_em_ticket_atribuido_a_ele(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $user->id]);
+
+        $this->entrar($user, 'presence-ticket.'.$ticket->id)->assertOk();
+    }
 }
