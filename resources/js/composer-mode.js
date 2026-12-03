@@ -73,8 +73,10 @@ document.addEventListener('alpine:init', () => {
                 this.sync();
                 this.reanchor('restore');
 
-                // Conversa aberta pela lista: o campo já recebe o texto. Só se ninguém está digitando em outro lugar (busca, nota, ficha).
-                if (['BODY', undefined].includes(document.activeElement?.tagName)) {
+                // Conversa aberta pela lista (o card clicado segue focado): o campo recebe o foco, menos de quem digita em outro campo (busca, nota, ficha).
+                const active = document.activeElement;
+
+                if (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable)) {
                     this.focusField();
                 }
             });

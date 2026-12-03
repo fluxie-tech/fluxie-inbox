@@ -214,3 +214,21 @@ test('abrir a conversa não rouba o foco de outro campo', () => {
 test('abrir a conversa sem campo não lança nem foca', () => {
     assert.doesNotThrow(() => openedComposer({ field: null, active: { tagName: 'BODY' } }));
 });
+
+test('abrir a conversa com o card da Fila (botão) focado foca o campo', () => {
+    let focus = 0;
+
+    openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'BUTTON' } });
+
+    assert.equal(focus, 1);
+});
+
+for (const [nome, active] of [['textarea', { tagName: 'TEXTAREA' }], ['select', { tagName: 'SELECT' }], ['contenteditable', { tagName: 'DIV', isContentEditable: true }]]) {
+    test(`abrir a conversa não rouba o foco de ${nome}`, () => {
+        let focus = 0;
+
+        openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active });
+
+        assert.equal(focus, 0);
+    });
+}
