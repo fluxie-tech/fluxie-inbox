@@ -184,8 +184,11 @@ test('sendReply troca o código quando muda a citação e o mantém com a mesma'
     assert.equal(keys[2], keys[3]);
 });
 
-const openedComposer = ({ field, active }) => {
-    const composer = factories.composerMode({ attachments: [] }, 1, 2);
+let nextTicket = 100;
+
+// Cada abertura é de um ticket novo: o foco automático do init vale só na primeira vez de cada ticket.
+const openedComposer = ({ field, active, ticket = nextTicket++ }) => {
+    const composer = factories.composerMode({ attachments: [] }, ticket, 2);
 
     globalThis.document.activeElement = active;
     composer.$el = { querySelector: () => field };
@@ -232,3 +235,16 @@ for (const [nome, active] of [['textarea', { tagName: 'TEXTAREA' }], ['select', 
         assert.equal(focus, 0);
     });
 }
+
+test('recriar o footer do mesmo ticket (colega assume ou devolve) não foca o campo de novo', () => {
+    let focus = 0;
+    const open = (ticket) => openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'BODY' }, ticket });
+
+    open(1001);
+    open(1002);
+    open(1001);
+    assert.equal(focus, 3, 'A, B e A de novo focam: trocou de ticket');
+
+    open(1001);
+    assert.equal(focus, 3, 'footer de A recriado sem trocar de ticket não foca');
+});

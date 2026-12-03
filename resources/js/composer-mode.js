@@ -13,6 +13,9 @@ import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, nextSendKey, 
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// O último ticket aberto por um `init`: o footer é recriado em tempo real (colega assume ou devolve) e aí o foco não salta.
+let lastOpenedTicket = null;
+
 document.addEventListener('alpine:init', () => {
     // Uma vez por carga do Inbox (fica na raiz, existe mesmo sem ticket aberto): apaga os rascunhos com mais de 7 dias e os
     // dos tickets que o servidor diz estarem encerrados. Falha de storage ou de rede não atrapalha nada.
@@ -74,9 +77,13 @@ document.addEventListener('alpine:init', () => {
                 this.reanchor('restore');
 
                 // Conversa aberta pela lista (o card clicado segue focado): o campo recebe o foco, menos de quem digita em outro campo (busca, nota, ficha).
+                // Só na primeira vez do ticket: o footer recriado em tempo real não rouba o foco.
                 const active = document.activeElement;
+                const firstOpen = lastOpenedTicket !== ticketId;
 
-                if (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable)) {
+                lastOpenedTicket = ticketId;
+
+                if (firstOpen && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
                     this.focusField();
                 }
             });

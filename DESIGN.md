@@ -330,7 +330,7 @@ não é alvo.
   o título "Maria respondeu enquanto você escrevia. Enviar mesmo assim?" (ou "Chegou uma resposta pelo celular…"), botões Cancelar e
   Enviar, sem `confirm()` do navegador e sem atalho de teclado. "Cancelar" fecha e o texto (ou a gravação) continua onde estava;
   "Enviar" manda do mesmo jeito. Respostas do próprio usuário, do bot e do encerramento automático não perguntam.
-  Foco no campo: ao abrir uma conversa pela lista o campo de resposta já recebe o foco, desde que não haja foco num campo de texto fora do compositor (busca da Fila, ficha, nota); o card da Fila focado pelo clique não impede; sem campo (leitura, "Assuma o ticket para responder") nada é focado. "Responder" numa bolha também devolve o foco ao campo, com a barra "Respondendo a…" já desenhada.
+  Foco no campo: ao abrir uma conversa pela lista o campo de resposta já recebe o foco, desde que não haja foco num campo de texto fora do compositor (busca da Fila, ficha, nota); o card da Fila focado pelo clique não impede; só na primeira vez que aquele ticket é aberto (o campo recriado em tempo real, quando um colega assume ou devolve, não rouba o foco); sem campo (leitura, "Assuma o ticket para responder") nada é focado. "Responder" numa bolha também devolve o foco ao campo, com a barra "Respondendo a…" já desenhada.
   Envio repetido: cada envio do campo de resposta leva um código; se a resposta do servidor se perde depois de a mensagem sair e o
   atendente manda de novo o mesmo texto e anexos, nada sai em dobro: o campo é limpo e a faixa de aviso mostra "Essa mensagem já tinha saído.".
   Assumir ao responder: em conversa sem responsável que o usuário pode assumir, o campo de resposta aparece (e o Assumir some do
