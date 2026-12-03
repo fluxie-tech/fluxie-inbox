@@ -368,6 +368,8 @@ document.addEventListener('alpine:init', () => {
                 askConfirm(question, 'Enviar').then((ok) => (ok ? this.submit(true) : $wire.dismissSendQuestion()));
             } else if (($wire.draft ?? '') === '' && ($wire.attachments ?? []).length === 0) {
                 this.anchor = null;
+                // Quem assumiu ao responder ganha um campo novo (a key do Blade muda): o foco volta ao textarea que existe agora.
+                this.$nextTick(() => this.focusField());
             }
         },
     }));
