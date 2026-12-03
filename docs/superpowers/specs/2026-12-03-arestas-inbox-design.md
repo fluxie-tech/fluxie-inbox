@@ -34,7 +34,7 @@ abrir a conversa ou de clicar em Responder. O SLA marca como sem resposta uma co
 - Reação do atendente (painel ou celular) a uma mensagem do cliente conta como resposta: zera a espera e o SLA.
 - PDF abre por cima do app, na mesma janela, como a foto (pedido do dono, 03/12).
 - A onda do áudio aparece já com o desenho certo ao recarregar, e na primeira vez cresce sem salto.
-- Vídeo e foto HD aparecem numa bolha só; a bolha nasce com a versão normal e passa a mostrar a HD quando ela chega (dono, 03/12).
+- Vídeo e foto HD aparecem numa bolha só, com a versão normal (dono, 03/12).
 
 ## Não objetivos e anti-objetivos
 
@@ -80,12 +80,11 @@ Recomendação do assistente aceita pelo dono ("o que você acha melhor").
    lugar das barras mostra barras baixas e iguais (não o seno), e a onda real entra crescendo a altura em ~150 ms (sem animação com
    `prefers-reduced-motion`). Sem `localStorage` (modo privado), funciona como na primeira vez.
 
-7. **HD numa bolha só:** uma mensagem que chega como filha de HD (`associatedChildMessage` com `associationType` de HD: 5 para vídeo; o
-   da foto se confirma com uma foto HD real no staging antes de entrar) não cria linha. Acha a mãe pelo `parentMessageKey.ID` no mesmo
-   canal; achou, troca a mídia da mãe pelo arquivo da filha (baixa e copia como hoje; só depois de copiado apaga a cópia normal e grava
-   tipo, tamanho e medidas novas) e avisa a tela (`MessageStatusChanged`). A mãe ainda não gravada: o evento volta para a fila, como a
-   reação. Outros tipos de associação (álbum etc.) seguem como hoje. Vale para recebida e para a enviada pelo celular (`fromMe`). Sem
-   correção das linhas duplicadas que já existem.
+7. **HD numa bolha só, com a versão normal:** uma mensagem que chega como filha de HD (`associatedChildMessage` com `associationType` de
+   HD: 5 para vídeo; o da foto se confirma com uma foto HD real no staging antes de entrar) é ignorada: não cria linha nem baixa arquivo;
+   a bolha fica com a versão normal, que sempre chega antes (dono, 03/12: "somente a foto e o vídeo normal, mesmo recebendo em HD").
+   Outros tipos de associação (álbum etc.) seguem como hoje. Vale para recebida e enviada pelo celular (`fromMe`). Sem correção das linhas
+   duplicadas que já existem.
 
 ## Parte 2 (mesmo branch, depois): revisão da página da conversa
 

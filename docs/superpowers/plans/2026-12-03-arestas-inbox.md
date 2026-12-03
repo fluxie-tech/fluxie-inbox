@@ -179,28 +179,20 @@ Nota: o footer tem `wire:key="footer-{ticket}-…"`, então trocar de conversa r
 - [ ] **Step 4:** `node --test tests/js`, `npm run build`, `AlpineCspSubsetTest` → PASS.
 - [ ] **Step 5:** commit `fix: onda do áudio aparece certa ao recarregar e sem salto na primeira vez`.
 
-### Task 7: vídeo e foto HD numa bolha só
+### Task 7: vídeo e foto HD numa bolha só (fica a normal)
 
 **Files:**
-- Modify: o ponto de ingestão de mensagem (`app/Services/Inbox/IngestMessage.php` e quem lê `associatedChildMessage`; achar pelo
-  `codegraph_explore`), `app/Jobs/ResolveMessageMediaJob.php` (baixar o arquivo de OUTRA mensagem do WhatsApp para a linha da mãe),
-  `DESIGN.md`
+- Modify: o ponto de ingestão de mensagem (`app/Services/Inbox/IngestMessage.php` ou onde o evento `message`/`message.any` vira linha;
+  achar pelo `codegraph_explore`), `DESIGN.md`
 - Test: `tests/Feature/Inbox/HdMediaTest.php` (novo; molde dos testes de ingestão com `WahaEvent` e `HandleWahaEvent`)
-
-**Interfaces:**
-- Consumes: `media_width`/`media_height` da Task 1 (a troca grava as medidas da HD).
-- Produces: `ResolveMessageMediaJob(int $messageId, string $queue = 'inbound', ?string $sourceWaId = null)`: com `$sourceWaId`, baixa o
-  arquivo dessa mensagem do WhatsApp e SUBSTITUI a mídia da linha (a checagem "já copiada" não vale nesse modo).
 
 Constantes: `associationType` de HD = `5` (vídeo, visto no staging: evento 366) e o da foto, que o controlador passa no despacho depois
 de ver uma foto HD real; nenhum outro tipo muda de comportamento.
 
 - [ ] **Step 1: testes que falham** (payload no formato do evento 366: `_data.Message.associatedChildMessage.message.videoMessage` e
-  `_data.Message.messageContextInfo.messageAssociation = {associationType: 5, parentMessageKey: {ID}}`):
-  filha HD com a mãe gravada → nenhuma linha nova, o job de mídia sai para a mãe com o id da filha; mãe ainda não gravada → o evento
-  volta para a fila (nada gravado); `associationType` 1 (álbum) → grava como hoje; o job no modo troca substitui `media_path`, `media_ref`,
-  `media_mime`, `media_size` e medidas, e apaga a cópia normal só depois de gravar a nova; falha na cópia nova mantém a normal intacta;
-  filha `fromMe` (enviada pelo celular) segue a mesma regra.
-- [ ] **Step 2:** FAIL. **Step 3:** implementar. **Step 4:** os testes novos e os de ingestão/mídia afetados
-  (`codegraph affected`) → PASS; Pint, PHPStan, PHPMD.
-- [ ] **Step 5:** commit `fix: vídeo e foto HD aparecem numa bolha só`.
+  `_data.Message.messageContextInfo.messageAssociation = {associationType: 5, parentMessageKey: {ID}}`): filha HD → nenhuma linha nova
+  e nenhum job de mídia, o evento conta como tratado; a mensagem normal antes dela segue gravada como hoje; `associationType` 1 (álbum)
+  → grava como hoje; filha `fromMe` (enviada pelo celular, `message.any`) também é ignorada.
+- [ ] **Step 2:** FAIL. **Step 3:** implementar (um teste de "é filha HD" antes de gravar, com comentário de uma linha do porquê).
+- [ ] **Step 4:** os testes novos e os de ingestão afetados (`codegraph affected`) → PASS; Pint, PHPStan, PHPMD.
+- [ ] **Step 5:** commit `fix: vídeo e foto HD ficam numa bolha só, com a versão normal`.
