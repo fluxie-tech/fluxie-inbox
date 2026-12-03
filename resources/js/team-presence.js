@@ -1,3 +1,5 @@
+import { conversationOf } from './presence-state.js';
+
 // Quem da equipe está online (canal de presença `team`). Entra uma vez por página logada; o wire:navigate não recarrega este módulo.
 
 document.addEventListener('alpine:init', () => {
@@ -58,15 +60,20 @@ document.addEventListener('alpine:init', () => {
             return Alpine.store('teamPresence').online(userId);
         },
         get where() {
-            for (const el of document.querySelectorAll('[data-team-watch]')) {
-                const id = Number(el.dataset.teamWatch);
+            const presence = Alpine.store('ticketPresence');
 
-                if (Alpine.store('ticketPresence').viewers(id).some((v) => Number(v.id) === Number(userId))) {
-                    return { href: `/inbox?ticket=${id}`, protocol: el.dataset.protocol, contact: el.dataset.contact };
-                }
-            }
+            // Ler `version` sempre ensina o Alpine a reavaliar, mesmo quando ainda não há conversa na página.
+            void presence.version;
 
-            return null;
+            const list = [...document.querySelectorAll('[data-team-watch]')].map((el) => ({
+                id: Number(el.dataset.teamWatch),
+                protocol: el.dataset.protocol,
+                contact: el.dataset.contact,
+                viewerIds: presence.viewers(Number(el.dataset.teamWatch)).map((v) => v.id),
+            }));
+            const found = conversationOf(userId, list);
+
+            return found && { href: `/inbox?ticket=${found.id}`, protocol: found.protocol, contact: found.contact };
         },
     }));
 });

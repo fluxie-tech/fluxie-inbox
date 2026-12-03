@@ -130,3 +130,17 @@ test('authDelay: carga normal não atrasa; reconexão atrasa de 0 a RECONNECT_JI
     assert.equal(authDelay({ reconnecting: true, random: () => 0 }), 0);
     assert.equal(authDelay({ reconnecting: true, random: () => 0.5 }), RECONNECT_JITTER_MS / 2);
 });
+
+test('conversationOf devolve a primeira conversa em que o usuário aparece, ou null', async () => {
+    const { conversationOf } = await import('../../resources/js/presence-state.js');
+    const list = [
+        { id: 1, protocol: 'A', contact: 'X', viewerIds: [5] },
+        { id: 2, protocol: 'B', contact: 'Y', viewerIds: [7, 9] },
+        { id: 3, protocol: 'C', contact: 'Z', viewerIds: [9] },
+    ];
+
+    assert.equal(conversationOf(9, list).id, 2);
+    assert.equal(conversationOf('5', list).id, 1);
+    assert.equal(conversationOf(4, list), null);
+    assert.equal(conversationOf(4, []), null);
+});

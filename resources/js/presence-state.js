@@ -89,3 +89,8 @@ export function reconnectDelay(random = Math.random) {
 export function authDelay({ reconnecting, random = Math.random }) {
     return reconnecting ? reconnectDelay(random) : 0;
 }
+
+/** Primeira conversa da lista em que o usuário aparece como quem está vendo (`[{id, protocol, contact, viewerIds}]`), ou null. */
+export function conversationOf(userId, conversations) {
+    return conversations.find((c) => c.viewerIds.some((id) => Number(id) === Number(userId))) ?? null;
+}

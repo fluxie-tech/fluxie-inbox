@@ -33,13 +33,15 @@ class TeamPageTest extends TestCase
         $atendente = $this->user(UserRole::ATENDENTE);
 
         $this->actingAs($atendente)->get(route('team'))->assertForbidden();
-        $this->actingAs($atendente)->get(route('inbox'))->assertDontSee('data-test="nav-team"', false);
+        $this->actingAs($atendente)->get(route('inbox'))->assertDontSee('href="'.route('team').'"', false);
+        Livewire::actingAs($atendente)->test(Index::class)->assertForbidden();
     }
 
     public function test_item_equipe_no_menu_do_supervisor_e_do_admin(): void
     {
         foreach ([UserRole::SUPERVISOR, UserRole::ADMIN] as $role) {
-            $this->actingAs($this->user($role))->get(route('team'))->assertOk()->assertSee('aria-label="Equipe"', false);
+            $this->actingAs($this->user($role))->get(route('team'))->assertOk()->assertSee('href="'.route('team').'"', false);
+            $this->actingAs($this->user($role))->get(route('inbox'))->assertSee('href="'.route('team').'"', false);
         }
     }
 
@@ -76,12 +78,10 @@ class TeamPageTest extends TestCase
         $pendente = $this->ticket(TicketStatus::PENDENTE);
         $encerrado = $this->ticket(TicketStatus::ENCERRADO);
 
-        $page = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)
+        Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)
             ->assertSeeHtml('data-team-watch="'.$aguardando->id.'"')
             ->assertSeeHtml('data-team-watch="'.$atendendo->id.'"')
             ->assertDontSeeHtml('data-team-watch="'.$pendente->id.'"')
             ->assertDontSeeHtml('data-team-watch="'.$encerrado->id.'"');
-
-        $this->assertNotNull($page);
     }
 }
