@@ -71,7 +71,7 @@ final class ProtoMedia
         }
 
         // Foto em pé do celular grava deitada com a orientação no EXIF (5 a 8 giram 90 graus): a caixa usa o lado já girado.
-        return $orientation >= 5 ? self::pair($size[1], $size[0]) : self::pair($size[0], $size[1]);
+        return in_array($orientation, [5, 6, 7, 8], true) ? self::pair($size[1], $size[0]) : self::pair($size[0], $size[1]);
     }
 
     /**
@@ -89,7 +89,10 @@ final class ProtoMedia
         // Anda pelos segmentos (marcador FF xx, tamanho de 2 bytes) até achar o APP1 com "Exif"; o SOS (DA) encerra os metadados.
         for ($at = 2; ($head[$at] ?? '') === "\xFF" && ($head[$at + 1] ?? "\xDA") !== "\xDA"; $at += 2 + self::u16($head, 'n', $at + 2)) {
             if ($head[$at + 1] === "\xE1" && substr($head, $at + 4, 6) === "Exif\x00\x00") {
-                return self::tiffOrientation(substr($head, $at + 10, self::u16($head, 'n', $at + 2) - 8)); // só o que o segmento declara
+                $length = self::u16($head, 'n', $at + 2);
+
+                // Segmento menor que o cabeçalho "Exif" ou que declara mais bytes do que o arquivo tem: EXIF torto, medida crua.
+                return $length < 8 || $at + 2 + $length > strlen($head) ? 0 : self::tiffOrientation(substr($head, $at + 10, $length - 8));
             }
         }
 
@@ -118,14 +121,18 @@ final class ProtoMedia
             default => null,
         };
 
-        if ($short === null || strlen($tiff) < 10) {
+        // Cabeçalho TIFF: ordem (2 bytes), número mágico 42 (2) e o offset do IFD0 (4), que não é sempre 8.
+        if ($short === null || self::u16($tiff, $short, 2) !== 42) {
             return 0;
         }
 
-        $count = self::u16($tiff, $short, 8);
+        $high = self::u16($tiff, $short, $short === 'v' ? 6 : 4);
+        $low = self::u16($tiff, $short, $short === 'v' ? 4 : 6);
+        $ifd = $high * 65536 + $low;
+        $count = self::u16($tiff, $short, $ifd); // fora do buffer lança: medida crua
 
         for ($i = 0; $i < min($count, 64); $i++) {
-            $entry = substr($tiff, 10 + 12 * $i, 12);
+            $entry = substr($tiff, $ifd + 2 + 12 * $i, 12);
 
             if (strlen($entry) === 12 && self::u16($entry, $short, 0) === 0x0112) {
                 return self::u16($entry, $short, 8);

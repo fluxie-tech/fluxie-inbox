@@ -15,6 +15,7 @@ const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // O último ticket aberto por um `init`: o footer é recriado em tempo real (colega assume ou devolve) e aí o foco não salta.
 let lastOpenedTicket = null;
+let lastDestroy = { ticketId: null, at: 0 };
 
 document.addEventListener('alpine:init', () => {
     // Uma vez por carga do Inbox (fica na raiz, existe mesmo sem ticket aberto): apaga os rascunhos com mais de 7 dias e os
@@ -79,7 +80,9 @@ document.addEventListener('alpine:init', () => {
                 // Conversa aberta pela lista (o card clicado segue focado): o campo recebe o foco, menos de quem digita em outro campo (busca, nota, ficha).
                 // Só na primeira vez do ticket: o footer recriado em tempo real não rouba o foco.
                 const active = document.activeElement;
-                const firstOpen = lastOpenedTicket !== ticketId;
+                // Destroy do mesmo ticket há instantes = footer recriado (o Livewire troca o nó), não abertura nova.
+                const recreated = lastDestroy.ticketId === ticketId && Date.now() - lastDestroy.at < 1000;
+                const firstOpen = lastOpenedTicket !== ticketId && !recreated;
 
                 lastOpenedTicket = ticketId;
 
@@ -87,6 +90,11 @@ document.addEventListener('alpine:init', () => {
                     this.focusField();
                 }
             });
+        },
+
+        destroy() {
+            lastDestroy = { ticketId, at: Date.now() };
+            lastOpenedTicket = null; // fechar o ticket e voltar a ele foca de novo
         },
 
         key(mode) {

@@ -248,3 +248,33 @@ test('recriar o footer do mesmo ticket (colega assume ou devolve) não foca o ca
     open(1001);
     assert.equal(focus, 3, 'footer de A recriado sem trocar de ticket não foca');
 });
+
+test('fechar o ticket e abri-lo de novo foca; recriar o footer (destroy seguido de init na hora) não', () => {
+    let focus = 0;
+    const open = () => openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'BODY' }, ticket: 2001 });
+    const realNow = Date.now;
+    let now = 1_000_000;
+
+    Date.now = () => now;
+
+    try {
+        const first = open();
+        assert.equal(focus, 1);
+
+        first.destroy();
+        now += 100; // recriação: o init do mesmo ticket vem logo depois do destroy
+        open();
+        assert.equal(focus, 1);
+
+        now += 5000;
+        const second = open(); // sem destroy: segue sem focar
+        assert.equal(focus, 1);
+
+        second.destroy();
+        now += 5000; // fechou e voltou mais tarde
+        open();
+        assert.equal(focus, 2);
+    } finally {
+        Date.now = realNow;
+    }
+});
