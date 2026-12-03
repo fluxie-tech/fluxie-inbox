@@ -40,9 +40,9 @@ O áudio do cliente e o áudio mandado pelo celular mostram a mesma onda que o W
 - **Posição das bolhas:** fica como está. O dono aprovou.
 - **Cores:** sem verde. O dono escolheu as neutras, então a regra "pelo tom, nunca por cor de marca" do `DESIGN.md` continua.
 - **PDF:** sem miniatura da primeira página (dono: "não é necessário") e sem número de páginas, que exigiria ler o PDF.
-- **Onda do áudio gravado no painel:** não vai para o celular do cliente. O WAHA não aceita `waveform` no `sendVoice`, e o GOWS
-  deixa `Waveform()` como TODO. O dono testa no staging como a nota chega no celular. Se chegar reta, fica um pedido ao WAHA para
-  depois.
+- **Envio do áudio ao cliente:** não muda. Segue como o envio de hoje (`sendVoice`, pelas docs do WAHA). Se a onda chega ao
+  celular do cliente fica para outra fatia, que confere com o Swagger do WAHA ligado só durante a verificação (decisão do dono).
+  Nesta fatia a onda calculada no painel serve só para desenhar a bolha.
 - **Mensagens antigas:** sem preenchimento retroativo da onda no banco. As que chegaram antes desta mudança são decodificadas no
   navegador, já pelo método novo.
 - **Barra "Respondendo a…" acima do campo:** não entra. A escolha do dono foi sobre a citação dentro da bolha.
