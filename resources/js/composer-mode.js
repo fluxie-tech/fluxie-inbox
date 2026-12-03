@@ -60,7 +60,11 @@ document.addEventListener('alpine:init', () => {
         mentionStatus: '',
         found: null,
 
+        // O footer não é trocado no assumir (o bloco do campo é); `field()` parte dele.
+        footer: null,
+
         init() {
+            this.footer = this.$el;
             this.$nextTick(() => {
                 this.set(this.load('reply'), false);
                 this.sync();
@@ -73,7 +77,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         field() {
-            return this.$root.querySelector('textarea');
+            // Não `$root`: no escopo mesclado ele vira um x-data interno, dentro do bloco que o assumir troca (foco ia a um campo morto).
+            return this.footer.querySelector('textarea');
         },
 
         sync() {
@@ -349,6 +354,7 @@ document.addEventListener('alpine:init', () => {
 
                 if (sent === 'note' && ($wire.draft ?? '') === '') {
                     this.chosen = [];
+                    this.$nextTick(() => this.focusField());
                 }
 
                 this.$nextTick(() => this.sync());
@@ -368,7 +374,7 @@ document.addEventListener('alpine:init', () => {
                 askConfirm(question, 'Enviar').then((ok) => (ok ? this.submit(true) : $wire.dismissSendQuestion()));
             } else if (($wire.draft ?? '') === '' && ($wire.attachments ?? []).length === 0) {
                 this.anchor = null;
-                // Quem assumiu ao responder ganha um campo novo (a key do Blade muda): o foco volta ao textarea que existe agora.
+                // Quem assumiu ao responder ganha um campo novo (a key do Blade muda): `field()` busca no footer e acha o que existe agora.
                 this.$nextTick(() => this.focusField());
             }
         },

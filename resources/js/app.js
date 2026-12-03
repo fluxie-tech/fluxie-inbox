@@ -5,6 +5,7 @@
  */
 
 import './echo';
+import './livewire-fetch';
 import './audio-player';
 import './attach-tray';
 import './voice-recorder';
