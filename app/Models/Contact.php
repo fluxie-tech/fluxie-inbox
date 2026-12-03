@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\ContactUpdated;
 use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
 use Carbon\CarbonImmutable;
@@ -69,6 +70,20 @@ class Contact extends Model
 
             if ($synced !== null && ! $contact->isDirty(['google_synced_at', 'updated_at']) && ! now()->startOfSecond()->gt($synced)) {
                 $contact->updated_at = $synced->addSecond();
+            }
+        });
+
+        // Um ponto só para todos os caminhos que gravam contato. Colunas de controle (Google, checagem da foto) ficam mudas.
+        static::created(fn (Contact $contact) => ContactUpdated::dispatch($contact->id));
+
+        static::updated(function (Contact $contact): void {
+            $visible = array_filter(
+                array_keys($contact->getChanges()),
+                fn (string $column) => ! in_array($column, ['updated_at', 'avatar_checked_at'], true) && ! str_starts_with($column, 'google_'),
+            );
+
+            if ($visible !== []) {
+                ContactUpdated::dispatch($contact->id);
             }
         });
     }
