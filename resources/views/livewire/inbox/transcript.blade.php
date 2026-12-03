@@ -51,7 +51,7 @@
     @endif
 
     @if ($row->kind === 'note')
-        @include('livewire.inbox.note', ['note' => $row->item, 'first' => $loop->first, 'isNew' => $row->item->id > ($highlightNotesAfter ?? PHP_INT_MAX) && $row->item->user_id !== auth()->id()])
+        @include('livewire.inbox.note', ['note' => $row->item, 'first' => $loop->first, 'isNew' => $row->item->id > ($highlightNotesAfter ?? PHP_INT_MAX) && $row->item->created_at >= ($highlightNotesSince ?? now()->addYear()) && $row->item->user_id !== auth()->id()])
         @continue
     @endif
 

@@ -42,7 +42,45 @@ class NoteHighlightTest extends TestCase
             ->assertDontSeeHtml('data-new-note="'.$own->id.'"')
             ->assertDontSeeHtml('data-new-note="'.$old->id.'"');
 
-        // No render seguinte (nada novo) o destaque já foi.
+        // Outro render dentro da janela (tique de entrega, reconexão) mantém a marca: a animação não corta.
+        $component->call('$refresh')->assertSeeHtml('data-new-note="'.$colleague->id.'"');
+
+        // Passada a janela, a marca some.
+        $this->travel(10)->seconds();
         $component->call('$refresh')->assertDontSeeHtml('data-new-note');
+    }
+
+    public function test_segunda_nota_de_colega_tambem_e_marcada(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
+
+        $first = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
+        $component->call('$refresh');
+        $second = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
+
+        $component->call('$refresh')
+            ->assertSeeHtml('data-new-note="'.$first->id.'"')
+            ->assertSeeHtml('data-new-note="'.$second->id.'"');
+    }
+
+    /** Nota de automação ou sistema (sem `user_id`) também "chegou": é marcada. */
+    public function test_nota_sem_autor_tambem_chega_com_destaque(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
+
+        $system = TicketNote::factory()->for($ticket)->create(['user_id' => null]);
+
+        $component->call('$refresh')->assertSeeHtml('data-new-note="'.$system->id.'"');
+    }
+
+    public function test_conversa_aberta_depois_da_nota_nao_marca_nada(): void
+    {
+        [$me, $ticket] = $this->mine();
+        TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
+
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
+            ->assertDontSeeHtml('data-new-note');
     }
 }
