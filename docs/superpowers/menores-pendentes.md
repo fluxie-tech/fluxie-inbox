@@ -87,6 +87,22 @@ Branch `feat/tempo-real-e-presenca`.
   job indevido passaria. Saída: closure que exclui só `BroadcastEvent`.
 - `tests/Feature/Livewire/ContactLiveTest.php`, `test_evento_de_outro_contato_nao_renderiza`: prova o estado, não o `skipRender`.
 
+## Menores adiados da revisão final de "tempo real e presença", PR 2 (03/12/2026)
+
+Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar pelo símbolo.
+
+- T2, `tests/Feature/Inbox/AgentTypingTest.php`: o teste de limite usa a chave do rate limit escrita à mão (`presence:{id}`); se a chave mudar, o teste passa sem provar nada.
+- T3, `resources/js/presence-state.js` (`needsRequest`, `typingLabel:78`): `needsRequest` ignora membros; faltam testes de borda em 30 e 45 s; `typingLabel` com nome vazio; entradas vencidas ficam sem poda.
+- T4, `resources/js/ticket-presence.js`: `selfId` NaN sem a meta `alert-user`; `tick` incrementa `version` sem mudança (custo com N cards; medir no staging); o store não tem teste automatizado; `resources/js/echo.js:22-36` perde o status HTTP do erro do authorizer e captura o `socketId` antes do atraso; sem tratamento de pagehide/bfcache.
+- T5, `app/Livewire/Inbox/Concerns/ComposesMessages.php` e `app/Services/Inbox/ConcurrentReply.php:33`: voz cancelada e reenviada sobe outra cópia; `author_user_id <>` ignora autor apagado (nulo).
+- T6, `app/Livewire/Inbox/Concerns/ComposesMessages.php`: claim sem envio só em falha de disco ou arquivos todos recusados; falta teste node do texto "também está aqui" (`ticket-presence.js`, `colleagueLabel`).
+- T7, `resources/views/livewire/inbox/inbox.blade.php:197` e `queue-card.blade.php:36`: `data-presence-viewers` repetido no cabeçalho e no card; os testes só olham o markup.
+- T8, `app/Livewire/Team/Index.php` e `resources/js/team-presence.js`: refresh da Equipe sem debounce e lista sem limite; o `where` varre o DOM a cada segundo; o supervisor sempre aparece "na Fila" na própria linha.
+- T9, `app/Services/Inbox/NoteMentions.php:39` e `app/Support/NoteBody.php`: homônimos escolhidos e depois trocados notificam os dois; dois homônimos em `@` diferentes (o segundo perde o id); o teste de consultas depende de não haver mensagens; nome com `*`, `_` ou `~` perde o destaque (WhatsAppText); `notify` depois do create (mesmo padrão do `TicketAssigned`).
+- T10 (pré-existente), `app/Services/Inbox/TranscriptQuery.php`: pega as 200 notas mais antigas desde a mensagem mais antiga; notas mais novas somem quando passa de 200.
+- Revisão final M-4, `resources/js/voice-recorder.js` ~188-201: a gravação de voz é descartada no JS quando outro assume antes.
+- Revisão final M-5, `app/Livewire/Inbox/Inbox.php:38`: `send`/`sendVoice` sem filtro de visibilidade e `$ticketId` sem `#[Locked]` (pré-existente); com `ticketId` adulterado, o atendente vê o primeiro nome de quem respondeu numa EM_ATENDIMENTO sem setor; nada é enviado.
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
