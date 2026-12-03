@@ -475,7 +475,7 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
   ficam a 2 px da anterior, com o canto do lado do autor menor. Hora e tiques seguem em cada bolha. Automação e mensagem do
   celular não levam linha de autor.
 - **Áudio:** play leve de 36 px (`muted`, anel `line`, ícone `ink` de 20 px) e onda de barras fixas de 3 px com 2 px de vão, em
-  número que cabe na largura (recalculado ao redimensionar, sem novo download). Cada barra é a média de volume do trecho; o
+  número que cabe na largura (recalculado ao redimensionar, sem novo download). Cada barra é a média de volume do trecho, tirada de uma versão curta da onda (64 pontos) guardada no `localStorage` por mensagem (até 300) com a duração: ao recarregar a onda e o tempo já saem certos; sem onda guardada as barras esperam baixas e iguais e crescem para a real em 150 ms (sem transição com movimento reduzido). O
   progresso é contínuo (tocada `ink`, não tocada `ink-3` a 55 %, a em andamento com gradiente na fração). Só no áudio do cliente:
   microfone de 14 px na linha da duração, `ink-3` antes de ouvir e `read` depois do fim; ao pausar no meio, a linha mostra
   "continua em m:ss" e o próximo play retoma dali (memória no `localStorage` do navegador, sem servidor). Um áudio por vez.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { KEY_PREFIX, formatTime, recall, remember, heard, resumeLabel } from '../../resources/js/audio-memory.js';
+import { KEY_PREFIX, formatTime, recall, recallWave, remember, rememberWave, heard, resumeLabel } from '../../resources/js/audio-memory.js';
 
 const fakeStorage = () => {
     const map = new Map();
@@ -10,6 +10,7 @@ const fakeStorage = () => {
         map,
         getItem: (k) => (map.has(k) ? map.get(k) : null),
         setItem: (k, v) => map.set(k, String(v)),
+        removeItem: (k) => map.delete(k),
     };
 };
 
@@ -120,4 +121,32 @@ test('storage que lança nunca propaga erro', () => {
 test('resumeLabel mostra onde continua', () => {
     assert.equal(resumeLabel(72), 'continua em 1:12');
     assert.equal(resumeLabel(1), '');
+});
+
+test('rememberWave e recallWave fazem ida e volta', () => {
+    const store = fakeStorage();
+    rememberWave(store, 'a', { wave: [0, 50, 99], duration: 12.5 });
+    assert.deepEqual(recallWave(store, 'a'), { wave: [0, 50, 99], duration: 12.5 });
+    assert.equal(recallWave(store, 'b'), null);
+});
+
+test('rememberWave guarda no máximo 300 ondas e tira a mais antiga', () => {
+    const store = fakeStorage();
+    for (let i = 0; i < 301; i++) rememberWave(store, `m${i}`, { wave: [1], duration: 1 });
+    assert.equal(recallWave(store, 'm0'), null);
+    assert.notEqual(recallWave(store, 'm1'), null);
+    assert.notEqual(recallWave(store, 'm300'), null);
+});
+
+test('recallWave com JSON quebrado ou forma inválida vale null', () => {
+    const store = fakeStorage();
+    store.setItem('fluxie-wave:x', '{quebrado');
+    assert.equal(recallWave(store, 'x'), null);
+    store.setItem('fluxie-wave:y', JSON.stringify({ wave: 'abc', duration: 1 }));
+    assert.equal(recallWave(store, 'y'), null);
+});
+
+test('onda com store nulo não lança', () => {
+    assert.doesNotThrow(() => rememberWave(null, 'a', { wave: [1], duration: 1 }));
+    assert.equal(recallWave(null, 'a'), null);
 });

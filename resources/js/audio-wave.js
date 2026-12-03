@@ -39,8 +39,22 @@ export function bars(env, count) {
     return groups.map((g) => Math.max(MIN_BAR, g / max));
 }
 
-export function fallbackBars(count) {
-    return Array.from({ length: count }, (_, i) => 0.3 + 0.2 * Math.abs(Math.sin(i * 1.7)));
+// Versão curta do envelope (inteiros 0-99, o pico em 99): é o que se guarda no navegador e de onde saem as barras, para a
+// onda guardada e a recém-decodificada desenharem igual.
+export function compact(env, points = 64) {
+    const out = [];
+    for (let i = 0; i < points; i++) {
+        const from = Math.min(Math.floor((i * env.length) / points), env.length - 1);
+        const to = Math.max(from + 1, Math.floor(((i + 1) * env.length) / points));
+        out.push(env.length > 0 ? rms(env, from, to) : 0);
+    }
+    const max = Math.max(...out);
+    return out.map((v) => (max > 0 ? Math.round((v / max) * 99) : 0));
+}
+
+// Barras de espera, antes de haver onda: todas na mesma altura baixa.
+export function idleBars(count) {
+    return new Array(count).fill(0.3);
 }
 
 // Quanto da barra `index` já foi tocado, de 0 a 1.

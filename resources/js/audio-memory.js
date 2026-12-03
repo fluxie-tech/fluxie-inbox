@@ -65,3 +65,37 @@ export function heard(storage, id) {
 export function resumeLabel(at) {
     return at > 1 ? `continua em ${formatTime(at)}` : '';
 }
+
+// Onda e duração por mensagem, com teto: a mais antiga sai (o índice guarda a ordem de gravação).
+const WAVE_PREFIX = 'fluxie-wave:';
+const WAVE_INDEX = 'fluxie-wave-index';
+const WAVE_LIMIT = 300;
+
+export function recallWave(storage, id) {
+    try {
+        const saved = JSON.parse(storage.getItem(WAVE_PREFIX + id));
+
+        return Array.isArray(saved?.wave) && saved.wave.length > 0 && Number.isFinite(saved.duration)
+            ? { wave: saved.wave, duration: saved.duration }
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+export function rememberWave(storage, id, { wave, duration }) {
+    try {
+        const parsed = JSON.parse(storage.getItem(WAVE_INDEX));
+        const index = (Array.isArray(parsed) ? parsed : []).filter((known) => known !== id);
+        index.push(id);
+
+        while (index.length > WAVE_LIMIT) {
+            storage.removeItem(WAVE_PREFIX + index.shift());
+        }
+
+        storage.setItem(WAVE_PREFIX + id, JSON.stringify({ wave, duration }));
+        storage.setItem(WAVE_INDEX, JSON.stringify(index));
+    } catch {
+        // Sem storage ou cota cheia: a onda é redecodificada na próxima vez.
+    }
+}

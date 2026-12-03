@@ -1,10 +1,10 @@
 // Player de áudio do inbox (ver resources/views/livewire/inbox/audio-player.blade.php).
 //
 // O arquivo é buscado uma vez só: a mesma resposta serve para desenhar a onda (decodeAudioData) e, como blob, para
-// tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras fixas.
+// tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras de espera.
 
-import { barCount, bars, envelope, fallbackBars, fill } from './audio-wave.js';
-import { formatTime, heard, recall, remember, resumeLabel } from './audio-memory.js';
+import { barCount, bars, compact, envelope, fill, idleBars } from './audio-wave.js';
+import { formatTime, heard, recall, recallWave, remember, rememberWave, resumeLabel } from './audio-memory.js';
 
 const SPEEDS = [1, 1.5, 2];
 const MAX_DECODE_BYTES = 3_000_000;
@@ -38,7 +38,7 @@ document.addEventListener('alpine:init', () => {
         duration: 0,
         speed: 1,
         bars: [],
-        envelope: null,
+        wave: null,
         prepared: false,
         inbound: false,
         id: '',
@@ -58,6 +58,13 @@ document.addEventListener('alpine:init', () => {
                 const saved = recall(storage(), this.id);
                 this.heard = saved.heard;
                 this.resumeAt = saved.at;
+            }
+
+            // Onda guardada de uma visita anterior: desenha certa desde o primeiro quadro.
+            const wave = recallWave(storage(), this.id);
+            if (wave) {
+                this.wave = wave.wave;
+                this.duration = wave.duration;
             }
 
             // Reagrupa o envelope no número de barras que cabe na largura, sem novo download.
@@ -169,7 +176,8 @@ document.addEventListener('alpine:init', () => {
                 audio.src = this.blobUrl;
 
                 const decoded = await decode(buffer);
-                this.envelope = decoded.envelope;
+                this.wave = compact(decoded.envelope);
+                rememberWave(storage(), this.id, { wave: this.wave, duration: decoded.duration });
                 this.layout();
                 this.duration = this.duration || decoded.duration;
             } catch {
@@ -187,7 +195,7 @@ document.addEventListener('alpine:init', () => {
 
         layout() {
             const count = barCount(this.width);
-            this.bars = this.envelope ? bars(this.envelope, count) : fallbackBars(count);
+            this.bars = this.wave ? bars(this.wave, count) : idleBars(count);
         },
 
         // Altura da barra (0..1 do pico) e cor pelo progresso contínuo: tocada, não tocada ou gradiente na fração.

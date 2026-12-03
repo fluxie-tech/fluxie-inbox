@@ -33,7 +33,7 @@
         class="row-start-1 flex h-8 cursor-pointer touch-none items-center gap-[2px]"
     >
         <template x-for="(_, index) in bars" x-bind:key="index">
-            <span aria-hidden="true" class="w-[3px] shrink-0 rounded-full" x-bind:style="barStyle(index)"></span>
+            <span aria-hidden="true" class="w-[3px] shrink-0 rounded-full transition-[height] duration-150 motion-reduce:transition-none" x-bind:style="barStyle(index)"></span>
         </template>
     </div>
 
