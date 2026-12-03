@@ -167,3 +167,19 @@ test('sem crypto.randomUUID (http fora de contexto seguro) o código sai mesmo a
 
     assert.match(calls[0][2], /^[A-Za-z0-9-]{1,64}$/);
 });
+
+test('sendReply troca o código quando muda a citação e o mantém com a mesma', () => {
+    const keys = [];
+    const wire = { replyToId: 5, send: (_anchor, _confirmed, key) => keys.push(key) };
+    const composer = factories.composerMode(wire, 1, 2);
+
+    composer.sendReply('oi', false);
+    composer.sendReply('oi', false);
+    wire.replyToId = 9;
+    composer.sendReply('oi', false);
+    composer.sendReply('oi', false);
+
+    assert.equal(keys[0], keys[1]);
+    assert.notEqual(keys[1], keys[2]);
+    assert.equal(keys[2], keys[3]);
+});
