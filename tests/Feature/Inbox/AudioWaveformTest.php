@@ -98,13 +98,31 @@ class AudioWaveformTest extends TestCase
         $this->assertNull($msg->fresh()->media_waveform);
     }
 
-    public function test_duracao_ausente_zero_ou_negativa_vira_nula(): void
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function duracoesInvalidas(): iterable
     {
-        foreach ([['seconds' => 0], ['seconds' => -3], []] as $extra) {
-            $msg = $this->ingest(['audioMessage' => $extra]);
+        yield 'ausente' => [[]];
+        yield 'zero' => [['seconds' => 0]];
+        yield 'negativa' => [['seconds' => -3]];
+        yield 'fração abaixo de 1' => [['seconds' => 0.5]];
+        yield 'acima do teto de 24 h' => [['seconds' => 4_000_000_000]];
+        yield 'um segundo acima do teto' => [['seconds' => 86401]];
+    }
 
-            $this->assertNull($msg->fresh()->media_seconds);
-        }
+    /** @param  array<string, mixed>  $extra */
+    #[DataProvider('duracoesInvalidas')]
+    public function test_duracao_invalida_vira_nula_e_a_mensagem_e_gravada(array $extra): void
+    {
+        $msg = $this->ingest(['audioMessage' => $extra]);
+
+        $this->assertNotNull($msg->fresh());
+        $this->assertNull($msg->fresh()->media_seconds);
+    }
+
+    public function test_duracao_fracionada_usa_a_parte_inteira_e_o_teto_vale(): void
+    {
+        $this->assertSame(36, $this->ingest(['audioMessage' => ['seconds' => 36.9]])->fresh()->media_seconds);
+        $this->assertSame(86400, $this->ingest(['audioMessage' => ['seconds' => 86400]])->fresh()->media_seconds);
     }
 
     public function test_foto_nao_ganha_onda(): void

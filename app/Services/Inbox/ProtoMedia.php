@@ -48,7 +48,7 @@ final class ProtoMedia
     }
 
     /**
-     * Onda (64 valores de 0 a 100) e duração (s) do áudio, do `audioMessage`; cada uma é nula se faltar ou for inválida. Onda
+     * Onda (64 valores de 0 a 100) e duração (s) do áudio, do `audioMessage`; cada uma é nula se faltar ou for inválida (duração: parte inteira de 1 a 86400). Onda
      * toda igual (zerada ou constante) também é nula: o GOWS não calcula a onda do que foi gravado no painel.
      *
      * @return array{?list<int>, ?int}
@@ -62,7 +62,7 @@ final class ProtoMedia
         $wave = $bytes === false || strlen($bytes) !== 64 ? [] : array_map('ord', str_split($bytes));
         $valid = count($wave) === 64 && max($wave) <= 100 && count(array_unique($wave)) > 1;
 
-        return [$valid ? $wave : null, is_numeric($seconds) && (int) $seconds > 0 ? (int) $seconds : null];
+        return [$valid ? $wave : null, is_numeric($seconds) && (int) $seconds >= 1 && (int) $seconds <= 86400 ? (int) $seconds : null];
     }
 
     /**
