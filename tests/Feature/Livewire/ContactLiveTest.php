@@ -1,0 +1,89 @@
+<?php
+
+namespace Tests\Feature\Livewire;
+
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Livewire\Contacts\ContactCard;
+use App\Livewire\Inbox\Inbox;
+use App\Models\Channel;
+use App\Models\Contact;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Nome editado do contato chega à Fila, ao cabeçalho e à ficha sem clicar em outro cliente. */
+class ContactLiveTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const ECHO = 'echo-private:inbox,.contact.updated';
+
+    private Contact $contact;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->contact = Contact::factory()->create(['name' => 'Antigo']);
+    }
+
+    private function inbox(): Testable
+    {
+        $ticket = Ticket::factory()->create([
+            'channel_id' => Channel::factory()->connected()->create()->id,
+            'contact_id' => $this->contact->id,
+            'status' => TicketStatus::AGUARDANDO,
+        ]);
+
+        return Livewire::actingAs($this->user)->test(Inbox::class)->call('select', $ticket->id)->assertSee('Antigo');
+    }
+
+    public function test_fila_troca_o_nome_quando_a_ficha_salva(): void
+    {
+        $inbox = $this->inbox();
+        $this->contact->update(['name' => 'Novo']);
+
+        $inbox->dispatch('contact-saved', contactId: $this->contact->id)->assertSee('Novo')->assertDontSee('Antigo');
+    }
+
+    public function test_fila_troca_o_nome_pelo_websocket(): void
+    {
+        $inbox = $this->inbox();
+        $this->contact->update(['name' => 'Novo']);
+
+        $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertDontSee('Antigo');
+    }
+
+    public function test_ficha_fechada_rele_o_contato(): void
+    {
+        $card = Livewire::actingAs($this->user)->test(ContactCard::class, ['contactId' => $this->contact->id]);
+        $this->contact->update(['name' => 'Novo']);
+
+        $card->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertSet('form.name', 'Novo');
+    }
+
+    public function test_ficha_em_edicao_nao_e_sobrescrita(): void
+    {
+        $card = Livewire::actingAs($this->user)->test(ContactCard::class, ['contactId' => $this->contact->id])
+            ->call('toggleEdit')->set('form.name', 'Digitando');
+        $this->contact->update(['name' => 'Novo']);
+
+        $card->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSet('form.name', 'Digitando');
+    }
+
+    public function test_evento_de_outro_contato_nao_renderiza(): void
+    {
+        $card = Livewire::actingAs($this->user)->test(ContactCard::class, ['contactId' => $this->contact->id]);
+        $outro = Contact::factory()->create(['name' => 'Outro']);
+        $this->contact->update(['name' => 'Novo']);
+
+        $card->dispatch(self::ECHO, ['contact_id' => $outro->id])->assertSet('form.name', 'Antigo')->assertDontSee('Novo');
+    }
+}

@@ -226,6 +226,19 @@ class ContactCard extends Component
         }
     }
 
+    /** O contato mudou por fora (outra aba, agenda, Google): a ficha relê, menos a de outro contato ou com o formulário aberto. */
+    #[On('echo-private:inbox,.contact.updated')]
+    public function contactUpdated(array $payload = []): void
+    {
+        if (($payload['contact_id'] ?? null) !== $this->contactId || $this->editing) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->form->fillFrom($this->contact());
+    }
+
     public function render(ContactCardData $data): View
     {
         $contact = $this->contact();
