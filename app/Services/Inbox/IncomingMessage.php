@@ -93,8 +93,7 @@ final readonly class IncomingMessage
         }
 
         // O WhatsApp manda a mídia em HD como uma segunda mensagem (filha, tipo 5 vídeo e 10 foto); a bolha é a da versão normal.
-        if (in_array(data_get($data, '_data.Message.messageContextInfo.messageAssociation.associationType'), [5, 10], true)
-            && data_get($data, '_data.Message.associatedChildMessage.message') !== null) {
+        if (ProtoMedia::isHdChild($data)) {
             return null;
         }
 

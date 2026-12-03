@@ -55,6 +55,20 @@ class ImportIgnoredTest extends TestCase
         $this->assertSame(1, Message::query()->count());
     }
 
+    public function test_filha_hd_e_duplicata_e_nao_conta_como_ignorada(): void
+    {
+        $hd = $this->msg('5516997524950@c.us', 'HD', '') + ['hasMedia' => true, '_data' => ['Message' => [
+            'associatedChildMessage' => ['message' => ['videoMessage' => []]],
+            'messageContextInfo' => ['messageAssociation' => ['associationType' => 5]],
+        ]]];
+        Http::fake(['*/api/main/chats/all/messages*' => Http::response([$this->msg('5516997524950@c.us', 'N1'), $hd], 200)]);
+
+        $result = app(ImportHistory::class)($this->channel);
+
+        $this->assertSame([], $result->ignored);
+        $this->assertSame(1, Message::query()->count());
+    }
+
     public function test_aviso_final_leva_os_ignorados_da_ultima_rodada(): void
     {
         Notification::fake();
