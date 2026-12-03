@@ -266,9 +266,37 @@ class InboxMediaTest extends TestCase
     {
         $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])
             ->assertSeeHtml('data-photo-box')
-            ->assertSeeHtml('w-72 max-w-full')
-            ->assertSeeHtml('max-h-80 w-full object-cover')
+            ->assertSeeHtml('w-72 h-80 max-w-full')
+            ->assertSeeHtml('size-full object-cover')
             ->assertDontSeeHtml('max-h-72');
+    }
+
+    public function test_foto_com_medida_reserva_a_proporcao(): void
+    {
+        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg', 'media_width' => 600, 'media_height' => 800])
+            ->assertSeeHtml('aspect-ratio: 600 / 800')->assertSeeHtml('max-h-80')->assertDontSeeHtml(' h-80 ');
+    }
+
+    public function test_foto_sem_medida_reserva_a_caixa_fixa(): void
+    {
+        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])->assertSeeHtml('w-72 h-80')->assertDontSeeHtml('aspect-ratio');
+    }
+
+    public function test_video_em_pe_reserva_caixa_9_por_16(): void
+    {
+        $this->screen(['media_ref' => 'v.mp4', 'media_mime' => 'video/mp4', 'media_width' => 720, 'media_height' => 1280])
+            ->assertSeeHtml('aspect-[9/16]')->assertDontSeeHtml('aspect-video');
+    }
+
+    public function test_video_deitado_ou_sem_medida_reserva_caixa_16_por_9(): void
+    {
+        $this->screen(['media_ref' => 'v.mp4', 'media_mime' => 'video/mp4', 'media_width' => 1280, 'media_height' => 720])
+            ->assertSeeHtml('aspect-video')->assertDontSeeHtml('aspect-[9/16]');
+    }
+
+    public function test_video_sem_medida_reserva_caixa_16_por_9(): void
+    {
+        $this->screen(['media_ref' => 'v.mp4', 'media_mime' => 'video/mp4'])->assertSeeHtml('aspect-video')->assertSeeHtml('object-contain');
     }
 
     /** O `w-fit` encolhe o contêiner até o conteúdo; sem `max-w-full` a foto (w-72) passa da bolha no celular. */
@@ -292,12 +320,12 @@ class InboxMediaTest extends TestCase
 
     public function test_figurinha_nao_ganha_a_caixa_da_foto(): void
     {
-        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertDontSeeHtml('data-photo-box')->assertSeeHtml('max-h-40');
+        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertDontSeeHtml('data-photo-box')->assertSeeHtml('size-40')->assertSeeHtml('object-contain');
     }
 
     public function test_figurinha_aparece_menor_que_uma_foto(): void
     {
-        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertSeeHtml('max-h-40')->assertDontSeeHtml('max-h-72');
+        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertSeeHtml('size-40')->assertDontSeeHtml('max-h-72');
     }
 
     public function test_localizacao_e_um_cartao_de_mapa_que_abre_o_google_maps(): void
