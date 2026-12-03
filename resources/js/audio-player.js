@@ -327,7 +327,9 @@ document.addEventListener('alpine:init', () => {
 
                 // Como no seekTo: sem duração conhecida a tecla não mexe na posição nem na retomada.
                 if (Number.isFinite(this.duration) && this.duration > 0) {
-                    this.$refs.audio.currentTime = Math.max(0, this.$refs.audio.currentTime + step);
+                    // Parte de `current` (sem `src` o `currentTime` do <audio> fica em 0) e fica entre 0 e a duração.
+                    this.current = Math.min(this.duration, Math.max(0, this.current + step));
+                    this.$refs.audio.currentTime = this.current;
                     this.afterSeek();
                 }
             }

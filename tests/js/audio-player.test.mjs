@@ -110,3 +110,28 @@ test('seekTo com onda do servidor, antes de tocar, já move a posição e a boli
     assert.equal(player.current, 10);
     assert.equal(player.dotStyle, 'left:25%');
 });
+
+test('seekKey com onda do servidor, antes de tocar, anda a partir de current e respeita a duração', () => {
+    globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+
+    const player = factories.audioPlayer();
+    player.$refs = { audio: { addEventListener() {}, paused: true, currentTime: 0 }, wave: {} };
+    player.$el = { dataset: { src: '/m/1', messageId: '1', wave: JSON.stringify([...Array(64).keys()]), seconds: '40' } };
+    player.init();
+    const seta = (key) => player.seekKey({ key, preventDefault() {} });
+
+    seta('ArrowRight');
+    seta('ArrowRight');
+    assert.equal(player.current, 10);
+    assert.equal(player.dotStyle, 'left:25%');
+
+    player.current = 38;
+    seta('ArrowRight');
+    assert.equal(player.current, 40);
+
+    player.current = 2;
+    seta('ArrowLeft');
+    seta('ArrowLeft');
+    assert.equal(player.current, 0);
+});
