@@ -28,6 +28,8 @@ class InboundRow
             'media_size' => $incoming->media?->size,
             'media_width' => $incoming->media?->width,
             'media_height' => $incoming->media?->height,
+            'media_waveform' => $incoming->media?->waveform,
+            'media_seconds' => $incoming->media?->seconds,
             'origin' => $incoming->fromMe ? MessageOrigin::FORA_DO_PAINEL : MessageOrigin::CONTATO,
             'sent_at' => $incoming->sentAt,
             'delivery_status' => $incoming->fromMe ? (DeliveryStatus::fromAck($incoming->ack) ?? DeliveryStatus::SENT) : null,

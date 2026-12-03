@@ -42,6 +42,8 @@ use Illuminate\Support\Str;
  * @property int|null $media_size
  * @property int|null $media_width medida do WhatsApp (foto, vídeo, figurinha), para reservar a caixa antes de a mídia carregar
  * @property int|null $media_height
+ * @property list<int>|null $media_waveform onda do áudio (64 valores de 0 a 100) vinda do proto do WhatsApp
+ * @property int|null $media_seconds duração do áudio, em segundos, vinda do proto
  * @property string|null $media_path
  * @property CarbonImmutable|null $media_purged_at
  * @property CarbonImmutable|null $edited_at
@@ -76,6 +78,8 @@ use Illuminate\Support\Str;
     'media_size',
     'media_width',
     'media_height',
+    'media_waveform',
+    'media_seconds',
     'media_path',
     'media_purged_at',
     'edited_at',
@@ -151,6 +155,7 @@ class Message extends Model
             'delivered_at' => 'datetime',
             'read_at' => 'datetime',
             'media_purged_at' => 'datetime',
+            'media_waveform' => 'array',
             'edited_at' => 'datetime',
             'revoked_at' => 'datetime',
             'quoted_snapshot' => 'array',

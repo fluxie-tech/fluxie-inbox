@@ -48,6 +48,24 @@ final class ProtoMedia
     }
 
     /**
+     * Onda (64 valores de 0 a 100) e duração (s) do áudio, do `audioMessage`; cada uma é nula se faltar ou for inválida. Onda
+     * toda igual (zerada ou constante) também é nula: o GOWS não calcula a onda do que foi gravado no painel.
+     *
+     * @return array{?list<int>, ?int}
+     */
+    public static function audio(mixed $message): array
+    {
+        $node = self::key($message, 'audioMessage');
+        $seconds = self::key($node, 'seconds');
+        $raw = self::key($node, 'waveform');
+        $bytes = is_string($raw) ? base64_decode($raw, true) : false;
+        $wave = $bytes === false || strlen($bytes) !== 64 ? [] : array_map('ord', str_split($bytes));
+        $valid = count($wave) === 64 && max($wave) <= 100 && count(array_unique($wave)) > 1;
+
+        return [$valid ? $wave : null, is_numeric($seconds) && (int) $seconds > 0 ? (int) $seconds : null];
+    }
+
+    /**
      * Largura e altura de um arquivo de imagem local (o painel não tem proto); nulas se não der para ler.
      *
      * @return array{?int, ?int}

@@ -164,6 +164,7 @@ final readonly class IncomingMessage
         $mime = self::string(data_get($data, 'media.mimetype'));
         $size = data_get($data, 'media.size');
         [$width, $height] = ProtoMedia::dimensions(data_get($data, '_data.Message'));
+        [$waveform, $seconds] = ProtoMedia::audio(data_get($data, '_data.Message'));
 
         return new IncomingMedia(
             ref: IncomingMedia::safeRef($filename),
@@ -172,6 +173,8 @@ final readonly class IncomingMessage
             name: $displayName === null || trim($displayName) === '' ? null : Str::limit(trim($displayName), 255, ''),
             width: $width,
             height: $height,
+            waveform: $waveform,
+            seconds: $seconds,
         );
     }
 
