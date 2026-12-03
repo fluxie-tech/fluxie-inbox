@@ -19,6 +19,9 @@ abrir a conversa ou de clicar em Responder. O SLA marca como sem resposta uma co
    foco ao campo.
 3. **Abrir a conversa pela lista sem foco:** o `init` do `composerMode` recupera o rascunho mas não foca o campo.
 4. **Reação fora do SLA:** `MessageReaction` é, por regra escrita, "não é mensagem: não muda espera nem SLA".
+5. **Onda do áudio muda bruscamente ao carregar a página** (dono, 03/12): o player (`resources/js/audio-player.js`) desenha primeiro
+   barras de mentira (`fallbackBars`, um seno) e, quando o áudio aparece na tela, baixa o arquivo, decodifica e troca pela onda real.
+   Toda carga de página repete a troca: seno → onda real, sem transição.
 
 ## Objetivos
 
@@ -26,6 +29,7 @@ abrir a conversa ou de clicar em Responder. O SLA marca como sem resposta uma co
 - Abrir uma conversa pela lista e clicar em Responder deixam o cursor no campo, pronto para digitar.
 - Reação do atendente (painel ou celular) a uma mensagem do cliente conta como resposta: zera a espera e o SLA.
 - PDF abre por cima do app, na mesma janela, como a foto (pedido do dono, 03/12).
+- A onda do áudio aparece já com o desenho certo ao recarregar, e na primeira vez cresce sem salto.
 
 ## Não objetivos e anti-objetivos
 
@@ -65,11 +69,18 @@ Recomendação do assistente aceita pelo dono ("o que você acha melhor").
    (`default-src 'self'`) e o `X-Frame-Options: SAMEORIGIN` do nginx deixam a própria origem num quadro. Conferir no navegador que o
    leitor de PDF abre dentro do quadro (Chrome e Firefox) e que a CSP não registra violação.
 
+6. **Onda do áudio estável:** a onda decodificada vira uma versão curta (64 pontos, 0–99) guardada no `localStorage` por mensagem, ao lado
+   da memória de "ouvido" que o player já tem (`audio-memory.js`), com teto de entradas. As barras sempre saem dessa versão curta, então a
+   onda guardada e a recém-decodificada são idênticas: ao recarregar, a onda certa aparece desde o primeiro quadro. Sem onda guardada, o
+   lugar das barras mostra barras baixas e iguais (não o seno), e a onda real entra crescendo a altura em ~150 ms (sem animação com
+   `prefers-reduced-motion`). Sem `localStorage` (modo privado), funciona como na primeira vez.
+
 ## Parte 2 (mesmo branch, depois): revisão da página da conversa
 
 Pedido do dono: revisar a página da conversa comparando com o WhatsApp Web e com outros apps open source além dos registrados
 (memória `projetos-de-referencia`). A pesquisa só lê; a saída é uma lista de diferenças que o dono escolhe, item por item, e o que for
-escolhido ganha design e plano próprios neste mesmo branch. Tudo só em commits; um PR único no fim, quando o dono pedir.
+escolhido ganha design e plano próprios neste mesmo branch. Entram também, a pedido do dono (03/12): a posição das bolhas do cliente e as
+nossas, e as cores das bolhas de texto, imagem, áudio e arquivo — opções mostradas ao dono para escolher. Tudo só em commits; um PR único no fim, quando o dono pedir.
 
 ## Para o construtor
 

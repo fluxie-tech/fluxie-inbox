@@ -1,0 +1,140 @@
+# Arestas da inbox (parte 1) — plano
+
+> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
+
+**Goal:** a conversa não pula com mídia carregando, o campo fica pronto para digitar ao abrir a conversa e ao clicar em Responder,
+reação do atendente conta como resposta no SLA, o PDF abre por cima do app e a onda do áudio não salta ao carregar.
+
+**Architecture:** medida da imagem gravada junto da cópia local (colunas novas em `messages`) e usada para reservar a caixa na bolha;
+caixa fixa quando não há medida. Foco pelo `composerMode`. SLA pelo `recordOutbound` já existente, chamado na confirmação da reação.
+Prévia de PDF no mesmo padrão da prévia de foto.
+
+**Tech Stack:** Laravel 13, Livewire 4.4, Alpine CSP, Tailwind, PHPUnit, `node --test`.
+
+**Spec:** `docs/superpowers/specs/2026-12-03-arestas-inbox-design.md`
+
+## Global Constraints
+
+- Caixa da foto: largura 288 px (`w-72`, `max-w-full`), altura até 320 px; com medida, `aspect-ratio: {w} / {h}` inline e `object-cover`;
+  sem medida, 288 × 320 com `object-cover`. Figurinha: com medida, proporção dentro de 160 px; sem medida, 160 × 160 com `object-contain`.
+  Vídeo: 288 px de largura em 16:9 (`aspect-video`), `object-contain`, fundo escuro.
+- Medidas inválidas (zero, negativas, acima de 20000) valem como sem medida.
+- Reação conta como resposta só quando: `fromMe`, emoji não vazio, a mensagem alvo é do cliente (`direction` IN) e o ticket não está
+  encerrado. Instante: o da reação. Reação do cliente e reação retirada não mudam o ticket.
+- Foco ao abrir a conversa: só se o campo existe e `document.activeElement` não é um campo de texto (`input`, `textarea`, `select`,
+  `[contenteditable]`) fora do footer do compositor.
+- Prévia do PDF: Esc, clique fora ou o X fecham; tem "Baixar"; sem atalho de teclado novo.
+- Build CSP do Alpine: nada de expressão nova em atributo que o `AlpineCspSubsetTest` recuse.
+- `DESIGN.md` atualizado no mesmo commit que muda o comportamento descrito (bolha de mídia, foco, SLA, prévia).
+- Testes: `DB_PORT=5433`; nunca `travel()` com cache.
+
+## Review Focus
+
+- Foto recebida em HD acima de 5 MB (o temporário vai para o disco): a medida ainda sai.
+- Arquivo que não é imagem de verdade com mime de imagem: medida nula, sem exceção, cópia continua.
+- Reação do celular (eco `fromMe` sem passar pelo painel) também conta; reação a mensagem nossa não conta.
+- Abrir a conversa com a busca da Fila focada não rouba o foco; modo leitura e "Assuma o ticket" não focam nada.
+- PDF de conversa encerrada (Histórico) também abre a prévia; mídia expirada não mostra o botão.
+
+---
+
+### Task 1: medida da imagem gravada
+
+**Files:**
+- Create: migração `add_media_dimensions_to_messages` (`media_width`, `media_height`, `unsignedInteger`, nulos);
+  `app/Services/Inbox/ImageSize.php`
+- Modify: `app/Jobs/ResolveMessageMediaJob.php` (`copyToDisk`), `app/Services/Inbox/SendTicketMedia.php`, `app/Models/Message.php`
+  (casts/doc das colunas)
+- Test: `tests/Unit/Inbox/ImageSizeTest.php`, e casos novos nos testes existentes do `ResolveMessageMediaJob` e de `SendMediaTest`
+
+**Interfaces:**
+- Produces: `final class ImageSize { public static function fromString(string $bytes): ?array; public static function fromPath(string $path): ?array; }`
+  devolvendo `['width' => int, 'height' => int]` ou `null` (inválida, não imagem, fora de 1..20000).
+- Produces: `Message::$media_width`, `Message::$media_height` (`?int`).
+
+- [ ] **Step 1: testes que falham**: `ImageSize` com PNG gerado em memória (600×800 → `[600, 800]`), bytes aleatórios → `null`,
+  PNG 0×0 ou acima de 20000 → `null`; o job grava as medidas de uma imagem recebida e deixa nulas num PDF; `SendTicketMedia` grava as
+  medidas da foto enviada.
+- [ ] **Step 2:** rodar → FAIL.
+- [ ] **Step 3:** implementar (`getimagesizefromstring`/`getimagesize`, com `@` ou checagem do retorno; só para mime `image/*`). No job, ler
+  as medidas do temporário antes de enviar ao disco (rebobinar depois).
+- [ ] **Step 4:** testes do passo 1 e os do job e do envio de mídia → PASS; Pint, PHPStan, PHPMD.
+- [ ] **Step 5:** commit `feat: guarda largura e altura das imagens recebidas e enviadas`.
+
+### Task 2: bolha de mídia com espaço reservado
+
+**Files:**
+- Modify: `resources/views/livewire/inbox/media.blade.php` (foto, figurinha, vídeo), `DESIGN.md`
+- Test: teste Blade/Livewire da bolha (o que já cobre `media.blade.php`; procurar `data-photo-box`/`Figurinha recebida` em `tests/`)
+
+**Interfaces:** consumes `media_width`/`media_height` da Task 1.
+
+- [ ] **Step 1: testes que falham**: foto com 600×800 → a caixa traz `aspect-ratio: 600 / 800` e a imagem `object-cover`; foto sem medida
+  → caixa com `h-80`; figurinha sem medida → `size-40` e `object-contain`; vídeo → `aspect-video` e `object-contain`.
+- [ ] **Step 2:** rodar → FAIL.
+- [ ] **Step 3:** ajustar o markup pelas Global Constraints, mantendo `loading="lazy"`, a hora em overlay e o `photoPreview`.
+- [ ] **Step 4:** testes → PASS; `npm run build`; `AlpineCspSubsetTest`.
+- [ ] **Step 5:** commit `fix: bolha de mídia reserva o espaço e a conversa não pula ao carregar`.
+
+### Task 3: prévia do PDF na mesma janela
+
+**Files:**
+- Modify: `resources/views/livewire/inbox/media.blade.php` (ramo `application/pdf`, ~linha 90), JS da prévia (reusar `photoPreview` se
+  servir sem mudar o comportamento da foto; senão um `pdfPreview` irmão no mesmo arquivo), `DESIGN.md`
+- Test: Blade (o cartão do PDF abre a prévia com `iframe` apontando para `route('midia', id)` e tem "Baixar" com `download`); node se
+  houver JS novo
+
+- [ ] **Step 1:** testes que falham. **Step 2:** FAIL. **Step 3:** implementar (o cartão vira botão; a prévia teleportada ao `body` com o
+  quadro ocupando a tela com margem, título com o nome do arquivo, X e "Baixar"). **Step 4:** testes, build, `AlpineCspSubsetTest` → PASS.
+- [ ] **Step 5:** commit `feat: PDF abre por cima do app, sem nova aba`.
+
+### Task 4: foco no campo ao abrir a conversa e depois de Responder
+
+**Files:**
+- Modify: `resources/js/composer-mode.js` (`init`; ouvinte de `composer-focus` vindo de fora do footer),
+  `resources/views/livewire/inbox/transcript.blade.php:197` (o "Responder" pede o foco depois do `reply`),
+  `resources/views/livewire/inbox/inbox.blade.php:368` (ouvinte), `DESIGN.md`
+- Test: `tests/js/composer-focus.test.mjs`
+
+- [ ] **Step 1: testes que falham**: `init` com campo e foco no `body` → foca o campo; `init` com foco num `input` fora do footer → não
+  foca; `init` sem campo (modo leitura/assumir) → não lança e não foca; o evento de foco vindo do transcript foca o campo.
+- [ ] **Step 2:** FAIL. **Step 3:** implementar (o "Responder" dispara o evento depois que a chamada `reply` resolve, para o foco cair no
+  campo já com a barra "Respondendo a…"; o ouvinte do footer escuta no `window` e o seletor de emoji continua funcionando).
+- [ ] **Step 4:** `node --test tests/js`, build, `AlpineCspSubsetTest` → PASS.
+- [ ] **Step 5:** commit `fix: campo pronto para digitar ao abrir a conversa e depois de Responder`.
+
+### Task 5: reação do atendente conta como resposta no SLA
+
+**Files:**
+- Modify: `app/Services/Inbox/ApplyMessageChange.php` (`reaction`), `app/Models/MessageReaction.php` (comentário da regra), `DESIGN.md`
+- Test: `tests/Feature/Inbox/MessageChangesTest.php` (ou um `ReactionSlaTest` novo no mesmo molde)
+
+- [ ] **Step 1: testes que falham**: ticket esperando resposta; evento de reação `fromMe` a mensagem do cliente → `waiting_since` e
+  `sla_due_at` nulos, `first_human_reply_at` preenchido; reação do cliente → nada muda; reação retirada (`text` vazio) → nada muda;
+  reação `fromMe` a mensagem nossa → nada muda; ticket encerrado → nada muda.
+- [ ] **Step 2:** FAIL. **Step 3:** chamar `$target->ticket->recordOutbound($at)` nas condições das Global Constraints.
+- [ ] **Step 4:** testes de SLA (`tests/Feature/Sla`) e de mudanças de mensagem → PASS; Pint, PHPStan, PHPMD.
+- [ ] **Step 5:** commit `feat: reação do atendente conta como resposta no SLA`.
+
+### Task 6: onda do áudio sem salto ao carregar
+
+**Files:**
+- Modify: `resources/js/audio-wave.js` (versão curta da onda; barras de espera), `resources/js/audio-memory.js` (guardar/ler a onda por
+  mensagem, com teto), `resources/js/audio-player.js` (`init`, `prepare`, `layout`), o Blade do player (transição de altura), `DESIGN.md`
+- Test: `tests/js/audio-wave.test.mjs`, `tests/js/audio-memory.test.mjs`
+
+**Interfaces:**
+- Produces: em `audio-wave.js`, `export function compact(env, points = 64): number[]` (inteiros 0–99, RMS por trecho, normalizado pelo
+  maior) e `export function idleBars(count): number[]` (todas na mesma altura baixa, `0.3`); `bars()` passa a receber a versão curta.
+- Produces: em `audio-memory.js`, `rememberWave(store, id, wave)` e `recallWave(store, id): number[] | null`, com no máximo 300 ondas
+  guardadas (a mais antiga sai); valor inválido no storage vale `null`; `store` nulo não lança.
+
+- [ ] **Step 1: testes que falham**: `compact` devolve 64 inteiros 0–99 com o pico em 99; envelope todo zero → 64 zeros; `bars(compact(x), n)`
+  é igual chamado duas vezes (mesma entrada, mesma saída); `idleBars(5)` → 5 alturas iguais; `rememberWave`/`recallWave` ida e volta, teto de
+  300 (a 301ª tira a mais antiga), JSON quebrado → `null`, `store` nulo → `null` sem lançar.
+- [ ] **Step 2:** `node --test tests/js` → FAIL.
+- [ ] **Step 3:** no player: `init` lê `recallWave` e, se houver, usa como `envelope` desde o início; sem onda, `layout` usa `idleBars`;
+  `prepare` guarda `compact(envelope)` com `rememberWave` e desenha a partir dela. O Blade dá às barras `transition: height 150ms` com
+  `motion-reduce:transition-none`. `fallbackBars` sai se ficar sem uso.
+- [ ] **Step 4:** `node --test tests/js`, `npm run build`, `AlpineCspSubsetTest` → PASS.
+- [ ] **Step 5:** commit `fix: onda do áudio aparece certa ao recarregar e sem salto na primeira vez`.
