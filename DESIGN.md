@@ -485,7 +485,7 @@ Linha densa com avatar no meio da altura do card (`self-center`, nos dois modos 
 baixo; sem ponto de SLA no avatar), nome 14 px/600, chips de setor e etiquetas em 12 px, prévia da
 última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o número em Inter com `tabular-nums`. O tempo
 de espera é o único sinal de SLA no card: `danger` semibold no estourado, `warn` perto de estourar, `ink-3` no resto (`title` e
-`sr-only` com o estado). A reação do atendente (painel ou celular) a uma mensagem do cliente conta como resposta e zera a espera e o SLA; a do cliente, não. Sem selo de status
+`sr-only` com o estado). Sem selo de status
 visível (o rótulo da seção já diz o estado; o card o leva em `sr-only`). Com atendente, uma linha só com o primeiro nome em
 `ink-2`, cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra.
 Na linha do nome, entre o nome e a hora, as iniciais dos colegas que estão vendo a conversa (círculos de 24 px sobrepostos,
@@ -498,6 +498,8 @@ um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois 
 `tabular-nums`. As três abas não encolhem abaixo do rótulo.
 O "Mais" com visão escolhida (Pendentes ou Encerrados) perde o chevron em qualquer largura: a variante preenchida já marca o
 escolhido e o botão segue abrindo o menu.
+
+A reação do atendente (painel ou celular) a uma mensagem do cliente conta como resposta e zera a espera e o SLA; a do cliente, não.
 
 Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): a foto e o selo do canal ficam
 do tamanho do Confortável (pedido do dono: a foto não encolhe); muda só o respiro (`py-2`) e some a linha da
