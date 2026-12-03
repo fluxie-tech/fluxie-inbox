@@ -9,10 +9,22 @@ use Illuminate\Support\HtmlString;
 /** O corpo da nota em HTML: o texto é escapado primeiro (WhatsAppText) e só depois o `@Nome` de quem foi mencionado ganha destaque. */
 final class NoteBody
 {
+    /**
+     * @param  list<int>  $ids
+     * @return list<string>
+     */
+    public static function namesOf(array $ids): array
+    {
+        return $ids === [] ? [] : array_values(User::query()->whereKey($ids)->get()->map(fn (User $u): string => $u->name)->all());
+    }
+
     public static function html(TicketNote $note): HtmlString
     {
         $html = (string) WhatsAppText::html($note->body);
-        $names = ($note->mentions ?? []) === [] ? [] : User::query()->whereKey($note->mentions)->get()->map(fn (User $u): string => e($u->name))->all();
+        // Os nomes já vêm junto das notas da página (ver TranscriptQuery); sem isso, uma consulta só para esta nota.
+        $loaded = $note->relationLoaded('mentionedNames') ? $note->getRelation('mentionedNames') : null;
+        $names = is_array($loaded) ? array_values(array_filter($loaded, 'is_string')) : self::namesOf($note->mentions ?? []);
+        $names = array_map(fn (string $n): string => e($n), $names);
 
         if ($names === []) {
             return new HtmlString($html);

@@ -461,7 +461,7 @@
                                 <p class="mb-2 text-xs text-danger" role="alert">{{ $message }}</p>
                             @enderror
 
-                            <form data-testid="composer-form" x-on:submit.prevent="uploading === 0 && submit()" x-on:input="onInput($event)" class="flex flex-col gap-2" x-show="!voiceBusy">
+                            <form data-testid="composer-form" x-on:submit.prevent="uploading === 0 && submit()" x-on:input="onInput($event)" x-on:click="caretMoved($event)" x-on:keyup="caretMoved($event)" x-on:focusout="closeMention()" class="flex flex-col gap-2" x-show="!voiceBusy">
                                 <input
                                     type="file"
                                     multiple
@@ -528,7 +528,7 @@
                                     </ul>
                                     <p class="sr-only" role="status" aria-live="polite" x-text="mentionStatus"></p>
                                     {{-- 40 px numa linha, a altura dos botões ao lado (alinhados pela base); cresce sozinho com o texto, sem alça de redimensionar. --}}
-                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-bind:role="mode === 'note' ? 'combobox' : null" x-bind:aria-autocomplete="mode === 'note' ? 'list' : null" x-bind:aria-expanded="mode === 'note' ? mentionOpen : null" x-bind:aria-controls="mode === 'note' ? 'mention-list' : null" x-bind:aria-activedescendant="mentionActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
+                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-bind:aria-autocomplete="mode === 'note' ? 'list' : null" x-bind:aria-controls="mode === 'note' ? 'mention-list' : null" x-bind:aria-activedescendant="mentionActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
                                     @error('draft')
                                         <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                                     @enderror

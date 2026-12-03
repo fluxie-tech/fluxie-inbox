@@ -33,22 +33,32 @@ export function applyMention(text, caret, found, person) {
     return { value: text.slice(0, found.start) + insert + text.slice(caret), caret: found.start + insert.length };
 }
 
-/** Os ids escolhidos cujo `@Nome` ainda está no texto (apagar o `@Nome` desfaz a menção), sem repetir. */
-export function idsStillMentioned(text, chosen) {
-    const ids = chosen.filter((p) => mentions(text, p.name)).map((p) => p.id);
+/** O `@consulta` do cursor, só se ainda começa onde a lista foi aberta (o cursor pode ter andado sem digitar). */
+export function mentionAt(text, caret, start) {
+    const found = mentionQuery(text, caret);
 
-    return [...new Set(ids)];
+    return found !== null && found.start === start ? found : null;
 }
 
-// `@Nome` seguido de algo que não seja letra ou número (`@João` não vale para `@JoãoPedro`).
-function mentions(text, name) {
-    const token = `@${name}`;
+/**
+ * Os ids a enviar com a nota, lendo cada `@Nome` do texto: vale o escolhido na lista (`chosen`) e, sem escolha, a pessoa da lista
+ * `people` cujo nome bate; nome que bate com mais de uma pessoa e não foi escolhido fica sem id. Em cada `@` vence o nome mais
+ * longo ("@Ana Paula" não é "@Ana"). O servidor confere de novo quem pode ser avisado.
+ */
+export function resolveMentions(text, people, chosen) {
+    const ids = [];
 
-    for (let at = text.indexOf(token); at !== -1; at = text.indexOf(token, at + 1)) {
-        if (!/^[\p{L}\p{N}]/u.test(text.slice(at + token.length, at + token.length + 1))) {
-            return true;
+    for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
+        const rest = text.slice(at + 1);
+        const hits = people.filter((p) => rest.startsWith(p.name) && !/^[\p{L}\p{N}]/u.test(rest.slice(p.name.length, p.name.length + 1)));
+        const longest = Math.max(0, ...hits.map((p) => p.name.length));
+        const best = hits.filter((p) => p.name.length === longest);
+        const pick = best.find((p) => chosen.some((c) => c.id === p.id)) ?? (best.length === 1 ? best[0] : null);
+
+        if (pick !== null && !ids.includes(pick.id)) {
+            ids.push(pick.id);
         }
     }
 
-    return false;
+    return ids;
 }

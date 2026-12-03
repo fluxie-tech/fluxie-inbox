@@ -35,6 +35,14 @@ final class TranscriptQuery
             ->when($oldest !== null, fn ($query) => $query->where('created_at', '>=', $oldest))
             ->orderBy('created_at')->limit(self::LIMIT)->get();
 
+        // Os nomes das @menções de todas as notas da página, numa consulta só (a nota os usa em NoteBody).
+        $ids = $notes->flatMap(fn (TicketNote $n): array => $n->mentions ?? [])->unique()->values()->all();
+        $names = $ids === [] ? [] : User::query()->whereKey($ids)->get()->mapWithKeys(fn (User $u): array => [$u->id => $u->name])->all();
+
+        foreach ($notes as $note) {
+            $note->setRelation('mentionedNames', array_values(array_intersect_key($names, array_flip($note->mentions ?? []))));
+        }
+
         return ['messages' => $messages, 'notes' => $notes];
     }
 }

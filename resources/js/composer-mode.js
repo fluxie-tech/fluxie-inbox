@@ -7,7 +7,7 @@
 import { insertAt } from './composer-insert.js';
 import { askConfirm } from './confirm-dialog.js';
 import { consumeEscape } from './escape-consumer.js';
-import { applyMention, filterMentions, idsStillMentioned, mentionQuery } from './mention-search.js';
+import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from './mention-search.js';
 import { isReloadingForVersion } from './reload-marker.js';
 import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
@@ -164,10 +164,28 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            $wire.mentionable().then((list) => {
-                this.people = list;
+            this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
+        },
+
+        // A lista de quem pode ser mencionado: uma ida ao servidor por conversa.
+        loadPeople() {
+            return this.people !== null ? Promise.resolve(this.people) : $wire.mentionable().then((list) => (this.people = list));
+        },
+
+        // Com a lista aberta, o cursor andou sem digitar (clique, Home, End, setas laterais): recalcula o trecho ou fecha.
+        caretMoved(event) {
+            if (this.mentionOpen && (event.type === 'click' || ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))) {
                 this.refreshMention();
-            }).catch(() => this.closeMention());
+            }
+        },
+
+        // Ids da nota: os escolhidos e os `@Nome` do texto que batem com uma pessoa só. Sem a lista carregada, busca; se negar, só os escolhidos.
+        noteIds(text) {
+            if (!text.includes('@')) {
+                return Promise.resolve([]);
+            }
+
+            return this.loadPeople().catch(() => this.chosen).then((people) => resolveMentions(text, people, this.chosen));
         },
 
         refreshMention() {
@@ -212,11 +230,15 @@ document.addEventListener('alpine:init', () => {
         pickMention(person) {
             const field = this.field();
 
-            if (field === null || this.found === null) {
+            const found = field === null || this.found === null ? null : mentionAt(field.value, field.selectionStart, this.found.start);
+
+            if (found === null) {
+                this.closeMention();
+
                 return;
             }
 
-            const next = applyMention(field.value, field.selectionStart, this.found, person);
+            const next = applyMention(field.value, field.selectionStart, found, person);
 
             field.value = next.value;
             field.setSelectionRange(next.caret, next.caret);
@@ -310,7 +332,7 @@ document.addEventListener('alpine:init', () => {
 
             this.save(sent, '');
 
-            const call = sent === 'note' ? $wire.saveNote(idsStillMentioned(text, this.chosen)) : $wire.send(this.anchor, confirmed);
+            const call = sent === 'note' ? this.noteIds(text).then((ids) => $wire.saveNote(ids)) : $wire.send(this.anchor, confirmed);
             const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
 
             this.closeMention();

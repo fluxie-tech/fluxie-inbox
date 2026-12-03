@@ -457,8 +457,8 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
 - **@menção na nota:** no modo nota, digitar `@` abre uma lista (`listbox`, até 6 pessoas, filtrada pelo texto depois do `@`) acima do
   campo; clicar insere `@Nome ` e guarda o id. Com a lista aberta, setas movem a escolha, Enter escolhe (não envia a nota) e Esc
-  fecha; fechada, as teclas são as de sempre. O campo vira `combobox` (`aria-expanded`, `aria-activedescendant`) e um `role="status"`
-  anuncia a quantidade. Na nota gravada, o `@Nome` de quem foi avisado ganha `accent-soft` com texto `accent` e peso médio. O servidor
+  fecha; fechada, as teclas são as de sempre. O campo ganha `aria-autocomplete`, `aria-controls` e `aria-activedescendant` (sem papel `combobox`, que o textarea
+  não admite) e um `role="status"` anuncia a quantidade. A lista fecha ao perder o foco e recalcula se o cursor anda sem digitar. Na nota gravada, o `@Nome` de quem foi avisado ganha `accent-soft` com texto `accent` e peso médio. O servidor
   confere cada id (ativo, não o autor, pode ver o ticket); quem é avisado recebe no sino "Mencionou você numa nota", que abre a
   conversa, com o mesmo som de "Ticket atribuído".
 - **Separador de dia:** pílula centrada (`surface`, borda `line`, `rounded-full`, 12 px `ink-2`) com "Hoje", "Ontem", dia da

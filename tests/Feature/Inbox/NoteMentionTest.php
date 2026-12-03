@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\NoteMention;
 use App\Services\Inbox\NoteMentions;
 use App\Services\Inbox\TicketNoteTrash;
+use App\Services\Inbox\TranscriptQuery;
 use App\Support\NoteBody;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -175,6 +176,48 @@ class NoteMentionTest extends TestCase
 
         $this->assertSame([$maria->id], TicketNote::query()->where('ticket_id', $ticket->id)->firstOrFail()->mentions);
         Notification::assertNothingSent();
+    }
+
+    public function test_destaque_distingue_ana_de_ana_paula_e_aceita_aspas_no_nome(): void
+    {
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $paula = User::factory()->create(['name' => 'Ana Paula']);
+        $quote = User::factory()->create(['name' => 'Zé "Zeca"']);
+        $note = TicketNote::factory()->create(['body' => '@Ana Paula, @Ana e @Zé "Zeca"', 'mentions' => [$ana->id, $paula->id, $quote->id]]);
+
+        $html = (string) NoteBody::html($note);
+
+        $this->assertSame(3, substr_count($html, 'data-mention'));
+        $this->assertStringContainsString('>@Ana Paula</span>', $html);
+        $this->assertStringContainsString('>@Ana</span>', $html);
+        $this->assertStringContainsString('>@Zé &quot;Zeca&quot;</span>', $html);
+    }
+
+    public function test_as_notas_da_pagina_resolvem_os_nomes_com_uma_consulta(): void
+    {
+        $me = $this->writer();
+        $ticket = $this->ticket($me);
+        $maria = User::factory()->create(['name' => 'Maria']);
+        $joao = User::factory()->create(['name' => 'João']);
+        foreach (range(1, 5) as $i) {
+            TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id, 'body' => "@Maria @João {$i}", 'mentions' => [$maria->id, $joao->id]]);
+        }
+
+        \DB::enableQueryLog();
+        $notes = app(TranscriptQuery::class)->for($me, $ticket->id)['notes'];
+        $html = $notes->map(fn (TicketNote $n): string => (string) NoteBody::html($n))->implode('');
+        $users = collect(\DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "users"'))->count();
+
+        $this->assertSame(10, substr_count($html, 'data-mention'));
+        $this->assertLessThanOrEqual(2, $users);
+    }
+
+    public function test_mentionable_e_negado_em_conversa_encerrada(): void
+    {
+        $me = $this->writer();
+        $ticket = $this->ticket($me, TicketStatus::ENCERRADO);
+
+        Livewire::actingAs($me)->test(Inbox::class)->set('ticketId', $ticket->id)->call('mentionable')->assertForbidden();
     }
 
     public function test_sino_mostra_a_mencao_com_texto_e_link_para_a_conversa(): void

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyMention, filterMentions, idsStillMentioned, mentionQuery } from '../../resources/js/mention-search.js';
+import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from '../../resources/js/mention-search.js';
 
 const people = [{ id: 1, name: 'Maria Silva' }, { id: 2, name: 'João' }, { id: 3, name: 'Ana Maria' }, { id: 4, name: 'Mário' }];
 
@@ -28,11 +28,28 @@ test('applyMention: troca o trecho @consulta por @Nome e um espaço, com o curso
     assert.deepEqual(applyMention('oi @ma fim', 6, { start: 3, query: 'ma' }, people[3]), { value: 'oi @Mário  fim', caret: 10 });
 });
 
-test('idsStillMentioned: só quem ainda tem @Nome no texto, sem repetir', () => {
-    const chosen = [people[0], people[1], people[0], people[2]];
+test('mentionAt: só vale se o cursor ainda está no mesmo @consulta', () => {
+    assert.deepEqual(mentionAt('oi @ma', 6, 3), { start: 3, query: 'ma' });
+    assert.equal(mentionAt('oi @ma', 0, 3), null);
+    assert.equal(mentionAt('@a oi @ma', 9, 0), null);
+    assert.equal(mentionAt('oi', 2, 3), null);
+});
 
-    assert.deepEqual(idsStillMentioned('oi @Maria Silva e @João', chosen), [1, 2]);
-    assert.deepEqual(idsStillMentioned('oi @Ana Maria', chosen), [3]);
-    assert.deepEqual(idsStillMentioned('oi @Maria', chosen), []);
-    assert.deepEqual(idsStillMentioned('oi @JoãoPedro', chosen), []);
+const ana = [{ id: 1, name: 'Ana' }, { id: 2, name: 'Ana Paula' }, { id: 3, name: 'João' }, { id: 4, name: 'João' }];
+
+test('resolveMentions: escolhido com @Nome no texto vale; apagado o @Nome, some', () => {
+    assert.deepEqual(resolveMentions('oi @Ana', ana, [ana[0]]), [1]);
+    assert.deepEqual(resolveMentions('oi Ana', ana, [ana[0]]), []);
+    assert.deepEqual(resolveMentions('oi @JoãoPedro', ana, [ana[2]]), []);
+});
+
+test('resolveMentions: @Nome digitado que bate com uma pessoa só avisa; homônimo sem escolha fica sem id', () => {
+    assert.deepEqual(resolveMentions('oi @Ana', ana, []), [1]);
+    assert.deepEqual(resolveMentions('oi @João', ana, []), []);
+    assert.deepEqual(resolveMentions('oi @João', ana, [ana[3]]), [4]);
+});
+
+test('resolveMentions: Ana e Ana Paula, o nome mais longo ganha, sem repetir', () => {
+    assert.deepEqual(resolveMentions('@Ana Paula e @Ana e @Ana', ana, []), [2, 1]);
+    assert.deepEqual(resolveMentions('@Ana Paula', ana, [ana[0]]), [2]);
 });
