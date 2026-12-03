@@ -56,7 +56,7 @@ class InboxTranscriptTest extends TestCase
         return [$me, $ticket];
     }
 
-    public function test_bolha_da_equipe_usa_o_token_e_a_do_cliente_fica_vazada_no_escuro(): void
+    public function test_bolha_da_equipe_usa_o_token_e_a_do_cliente_e_cheia_nos_dois_temas(): void
     {
         [$me, $ticket] = $this->mine();
         $this->say($ticket, 'do cliente');
@@ -65,7 +65,7 @@ class InboxTranscriptTest extends TestCase
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
         $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $html);
-        $this->assertStringContainsString('dark:[--bubble-bg:var(--color-canvas)]', $html);
+        $this->assertStringNotContainsString('dark:[--bubble-bg:var(--color-canvas)]', $html);
         $this->assertStringContainsString('max-w-[min(75%,68ch)]', $html);
         $this->assertStringNotContainsString('max-w-[75%]', $html);
     }
@@ -84,18 +84,122 @@ class InboxTranscriptTest extends TestCase
         $this->assertMatchesRegularExpression('/Ontem.*Hoje/s', $html);
     }
 
-    public function test_primeira_bolha_do_grupo_tem_linha_de_autor_e_as_seguintes_nao(): void
+    public function test_primeira_bolha_do_grupo_tem_cauda_e_canto_reto_do_lado_do_autor(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'primeira');
+        $this->say($ticket, 'segunda')->update(['sent_at' => now()->addMinute()]);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe', 'sent_at' => now()->addMinutes(2)]);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+        $bubble = fn (string $text): string => $this->bubbleOf($html, $text);
+
+        $this->assertStringContainsString('data-testid="bubble-tail"', $bubble('primeira'));
+        $this->assertStringContainsString('rounded-ss-none', $bubble('primeira'));
+        $this->assertStringContainsString('-start-2', $bubble('primeira'));
+        $this->assertStringContainsString('data-continues="1"', $bubble('segunda'));
+        $this->assertStringNotContainsString('data-testid="bubble-tail"', $bubble('segunda'));
+        $this->assertStringContainsString('rounded-lg', $bubble('segunda'));
+        $this->assertStringNotContainsString('rounded-ss-', $bubble('segunda'));
+        $this->assertStringContainsString('rounded-se-none', $bubble('da equipe'));
+        $this->assertStringContainsString('-end-2 -scale-x-100', $bubble('da equipe'));
+    }
+
+    public function test_bolha_enviada_pelo_celular_nao_tem_cauda(): void
+    {
+        [$me, $ticket] = $this->mine();
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL, 'body' => 'do celular']);
+
+        $bubble = $this->bubbleOf(Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html(), 'do celular');
+
+        $this->assertStringNotContainsString('data-testid="bubble-tail"', $bubble);
+        $this->assertStringContainsString('border-dashed', $bubble);
+        $this->assertStringContainsString('rounded-lg', $bubble);
+        $this->assertStringNotContainsString('rounded-se-none', $bubble);
+    }
+
+    public function test_nome_do_atendente_fica_dentro_da_bolha_e_o_cliente_nao_tem_nome(): void
     {
         [$me, $ticket] = $this->mine();
         $ticket->contact->update(['name' => 'Joaquim Silva']);
-        Message::factory()->for($ticket)->create(['body' => 'primeira', 'sent_at' => now()->subMinutes(2)]);
-        Message::factory()->for($ticket)->create(['body' => 'segunda', 'sent_at' => now()->subMinute()]);
+        $this->say($ticket, 'do cliente');
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+        $this->assertStringNotContainsString('data-testid="author-line"', $html);
+        $this->assertStringNotContainsString('Joaquim Silva', $this->bubbleOf($html, 'do cliente'));
+
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe', 'sent_at' => now()->addMinutes(10)]);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe 2', 'sent_at' => now()->addMinutes(11)]);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+        $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
+        $this->assertMatchesRegularExpression('/id="message-\d+".*?<div x-data="messageEdit".*?data-testid="author-line"[^>]*text-xs font-semibold text-ink[^>]*>Você<\/p>.*?da equipe/s', $html);
+        $this->assertStringContainsString('data-testid="author-line"', $this->bubbleOf($html, 'da equipe'));
+        $this->assertStringNotContainsString('data-testid="author-line"', $this->bubbleOf($html, 'da equipe 2'));
+    }
+
+    /** O trecho da bolha que contém o texto: de um `messageEdit` até o próximo. */
+    private function bubbleOf(string $html, string $text): string
+    {
+        foreach (array_slice(explode('<div x-data="messageEdit"', $html), 1) as $chunk) {
+            if (preg_match('/>\s*'.preg_quote($text, '/').'\s*(?:<|$)/', $chunk) === 1) {
+                return $chunk;
+            }
+        }
+
+        $this->fail("bolha de '{$text}' ausente");
+    }
+
+    public function test_separador_de_dia_e_texto_entre_linhas(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'oi');
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
-        $this->assertSame(1, substr_count($html, 'data-continues="1"'));
-        $this->assertStringContainsString('Joaquim Silva', $html);
+        $this->assertSame(1, preg_match('/data-testid="day-separator".*?<\/div>/s', $html, $m));
+        $this->assertSame(2, substr_count($m[0], 'h-px flex-1 bg-line'));
+        $this->assertStringNotContainsString('rounded-full', $m[0]);
+    }
+
+    public function test_reacao_e_pilula_sem_borda_com_contorno_do_fundo(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $message = $this->say($ticket, 'Bom dia');
+        MessageReaction::create(['message_id' => $message->id, 'by' => 'client', 'emoji' => '❤️', 'reacted_at' => now()]);
+
+        $this->assertSame(1, preg_match('/data-testid="reactions".*?<\/div>/s', $this->menuHtml($me, $ticket), $m));
+        $this->assertStringContainsString('border-2 border-talk bg-surface', $m[0]);
+        $this->assertStringNotContainsString('border-line', $m[0]);
+    }
+
+    public function test_avisos_sem_caixa_alta_mono(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'apagada')->update(['revoked_at' => now()]);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL, 'body' => 'do celular']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(1, preg_match('/<p data-testid="revoked-notice"[^>]*>.*?<\/p>/s', $html, $revoked));
+        $this->assertStringContainsString('italic', $revoked[0]);
+        $this->assertStringContainsString('text-ink-2', $revoked[0]);
+        $this->assertStringContainsString('<svg', $revoked[0]);
+        $this->assertStringContainsString('Mensagem apagada pelo cliente', $revoked[0]);
+        $this->assertStringNotContainsString('font-mono', $revoked[0]);
+        $this->assertSame(1, preg_match('/<p[^>]*>(?:(?!<\/p>).)*Enviada pelo celular.*?<\/p>/s', $html, $phone));
+        $this->assertStringNotContainsString('font-mono', $phone[0]);
+        $this->assertStringNotContainsString('uppercase', $phone[0]);
+    }
+
+    public function test_conversa_tem_o_fundo_talk(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'oi');
+
+        $html = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->html();
+
+        $this->assertMatchesRegularExpression('/class="(?=[^"]*\bvt-talk-list\b)[^"]*\bbg-talk\b/', $html);
     }
 
     public function test_espaco_entre_itens_vem_da_margem_de_cima_de_cada_um_e_nao_do_conteiner(): void
@@ -125,17 +229,14 @@ class InboxTranscriptTest extends TestCase
         $separators = $classes('//*[@data-testid="day-separator"]');
         $this->assertNotContains('mt-2', $separators[0]);
         $this->assertContains('mt-2', $separators[1]);
-        // Linha de autor: 8 px, e a bolha logo depois dela, 4 px (a do cliente e a da equipe).
-        foreach ($classes('//*[@data-testid="author-line"]') as $author) {
-            $this->assertContains('mt-2', $author);
-        }
+        // Primeira bolha do grupo (nome, quando há, vai dentro dela): 4 px.
         $this->assertContains('mt-1', $classes($row('primeira'))[0]);
         $this->assertContains('mt-1', $classes($row('da equipe'))[0]);
         // Bolha que continua o grupo: 2 px.
         $this->assertContains('mt-0.5', $classes($row('segunda'))[0]);
-        // Automação e celular não levam linha de autor: a bolha abre o grupo com 8 px.
-        $this->assertContains('mt-2', $classes($row('da automacao'))[0]);
-        $this->assertContains('mt-2', $classes($row('do celular'))[0]);
+        // Automação e celular abrem o grupo como as demais: 4 px.
+        $this->assertContains('mt-1', $classes($row('da automacao'))[0]);
+        $this->assertContains('mt-1', $classes($row('do celular'))[0]);
     }
 
     public function test_mensagem_do_proprio_usuario_mostra_voce(): void
@@ -145,7 +246,7 @@ class InboxTranscriptTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        preg_match('/data-testid="author-line"[^>]*><span[^>]*>([^<]*)<\/span><\/p>/', $html, $author);
+        preg_match('/data-testid="author-line"[^>]*>([^<]*)<\/p>/', $html, $author);
         $this->assertSame('Você', $author[1] ?? null);
     }
 

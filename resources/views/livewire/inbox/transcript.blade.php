@@ -44,8 +44,10 @@
 
 @foreach ($timeline as $row)
     @if ($row->kind === 'day')
-        <div data-testid="day-separator" role="separator" class="flex justify-center py-1 {{ $loop->first ? '' : 'mt-2' }}">
-            <span class="rounded-full border border-line bg-surface px-2.5 text-xs text-ink-2">{{ $row->dayLabel }}</span>
+        <div data-testid="day-separator" role="separator" class="flex items-center gap-2.5 py-1 text-xs text-ink-2 {{ $loop->first ? '' : 'mt-2' }}">
+            <span class="h-px flex-1 bg-line"></span>
+            <span>{{ $row->dayLabel }}</span>
+            <span class="h-px flex-1 bg-line"></span>
         </div>
         @continue
     @endif
@@ -84,30 +86,40 @@
         // Degradê só funciona sobre texto; com citação ou mídia no topo da bolha (sem rótulo antes) o botão vira um círculo flutuante.
         $menuOverMedia = $message->origin !== \App\Enums\MessageOrigin::BOT && ! $outside
             && ($message->quoted_snapshot || $message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true));
+        // Cauda e canto reto só na primeira bolha do grupo; a tracejada (celular) fica sempre `rounded-lg`, sem cauda.
+        $tail = ! $row->continues && ! $outside;
         $resend = $out && ! $readonly && $message->delivery_status === \App\Enums\DeliveryStatus::FAILED
             ? app(\App\Services\Inbox\ResendTicketMessage::class)->kind($message, auth()->user())
             : 'none';
     @endphp
 
-    @if ($row->author)
-        <p data-testid="author-line" class="flex px-1 text-xs text-ink-3 {{ $loop->first ? '' : 'mt-2' }} {{ $out ? 'justify-end' : 'justify-start' }}"><span class="font-semibold text-ink-2">{{ $row->author }}</span></p>
-    @endif
-
-    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->author ? 'mt-1' : ($loop->first ? '' : ($row->continues ? 'mt-0.5' : 'mt-2')) }}">
-        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-xl px-3 py-2 {{ $row->continues ? ($out ? 'rounded-se-sm' : 'rounded-ss-sm') : '' }} text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
-            // Cada tipo tem a sua cara: cliente (branca com borda), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
+    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5' : 'mt-1' }}">
+        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-lg p-[3px] shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] {{ $tail ? ($out ? 'rounded-se-none' : 'rounded-ss-none') : '' }} text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
+            // Cada tipo tem a sua cara: cliente (cheia, branca), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
             // (tracejada). O âmbar fica só para nota interna e aviso.
             $outside => 'border border-dashed border-ink-3 bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
             $message->origin === \App\Enums\MessageOrigin::BOT => 'bg-(--bubble-bg) [--bubble-bg:color-mix(in_oklab,var(--color-bot)_15%,var(--color-canvas))]',
             $out => 'bg-(--bubble-bg) [--bubble-bg:var(--color-bubble-out)]',
-            default => 'border border-line bg-(--bubble-bg) [--bubble-bg:var(--color-surface)] dark:[--bubble-bg:var(--color-canvas)]',
+            default => 'bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
         } }}" @if ($row->continues) data-continues="1" @endif @if ($hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @endif>
+            @if ($tail)
+                @include('livewire.inbox.bubble-tail', ['out' => $out])
+            @endif
+
+            @if ($row->author)
+                <p data-testid="author-line" class="px-1.5 pt-[3px] text-xs font-semibold text-ink">{{ $row->author }}</p>
+            @endif
+
             @if ($message->origin === \App\Enums\MessageOrigin::BOT)
-                <p class="mb-0.5 font-mono text-xs tracking-wide text-bot uppercase">Automação · resposta automática</p>
+                <div class="px-1.5 py-[3px]">
+                    <p class="mb-0.5 font-mono text-xs tracking-wide text-bot uppercase">Automação · resposta automática</p>
+                </div>
             @endif
 
             @if ($outside)
-                <p class="mb-0.5 flex items-center gap-1 font-mono text-xs tracking-wide text-ink-2 uppercase"><flux:icon.device-phone-mobile class="size-3" />Celular · fora do painel</p>
+                <div class="px-1.5 py-[3px]">
+                    <p class="flex items-center gap-1 text-xs text-ink-2"><flux:icon.device-phone-mobile class="size-3.5" />Enviada pelo celular</p>
+                </div>
             @endif
 
             @if ($message->quoted_snapshot)
@@ -117,7 +129,9 @@
             @endif
 
             @if ($message->revoked_at)
-                <p class="mb-0.5 font-mono text-xs tracking-wide text-danger uppercase">{{ $out ? ($message->origin === \App\Enums\MessageOrigin::PAINEL ? 'Mensagem apagada pelo atendente' : 'Mensagem apagada no celular') : 'Mensagem apagada pelo cliente' }}</p>
+                <div class="px-1.5 py-[3px]">
+                    <p data-testid="revoked-notice" class="flex items-center gap-1 text-sm text-ink-2 italic"><flux:icon.no-symbol class="size-4" />{{ $out ? ($message->origin === \App\Enums\MessageOrigin::PAINEL ? 'Mensagem apagada pelo atendente' : 'Mensagem apagada no celular') : 'Mensagem apagada pelo cliente' }}</p>
+                </div>
             @endif
 
             @if ($message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true))
@@ -125,27 +139,33 @@
             @endif
 
             @if ($message->body !== '' && ! in_array($message->type, ['location', 'contact'], true))
-                <p x-show="! editing" class="break-words whitespace-pre-wrap">{{ \App\Support\WhatsAppText::html($message->body) }}@if ($timeMode === 'inline')@include('livewire.inbox.message-time', ['mode' => 'inline'])@endif</p>
-                @if (! $readonly)
-                    @can('edit', $message)
-                        <div x-cloak x-show="editing" class="space-y-1">
-                            <textarea x-model="text" rows="3" maxlength="4096" class="w-full rounded-md border border-line bg-surface px-2 py-1 text-sm" aria-label="Novo texto da mensagem"></textarea>
-                            <div class="flex justify-end gap-2 text-xs">
-                                <flux:button type="button" size="xs" variant="subtle" x-on:click="editing = false">Cancelar</flux:button>
-                                <flux:button type="button" size="xs" variant="primary" x-on:click="saveEdit({{ $message->id }})">Salvar</flux:button>
+                <div class="px-1.5 py-[3px]">
+                    <p x-show="! editing" class="break-words whitespace-pre-wrap">{{ \App\Support\WhatsAppText::html($message->body) }}@if ($timeMode === 'inline')@include('livewire.inbox.message-time', ['mode' => 'inline'])@endif</p>
+                    @if (! $readonly)
+                        @can('edit', $message)
+                            <div x-cloak x-show="editing" class="space-y-1">
+                                <textarea x-model="text" rows="3" maxlength="4096" class="w-full rounded-md border border-line bg-surface px-2 py-1 text-sm" aria-label="Novo texto da mensagem"></textarea>
+                                <div class="flex justify-end gap-2 text-xs">
+                                    <flux:button type="button" size="xs" variant="subtle" x-on:click="editing = false">Cancelar</flux:button>
+                                    <flux:button type="button" size="xs" variant="primary" x-on:click="saveEdit({{ $message->id }})">Salvar</flux:button>
+                                </div>
                             </div>
-                        </div>
-                    @endcan
-                @endif
+                        @endcan
+                    @endif
+                </div>
             @elseif ($message->body === '' && ! $message->hasMedia() && $message->type !== 'view_once')
-                <p class="break-words whitespace-pre-wrap">[{{ $message->type }}]</p>
+                <div class="px-1.5 py-[3px]">
+                    <p class="break-words whitespace-pre-wrap">[{{ $message->type }}]</p>
+                </div>
             @endif
 
             @if ($message->edits->isNotEmpty())
-                <div class="mt-1 space-y-0.5 border-l-2 border-line pl-2 text-xs text-ink-2">
-                    @foreach ($message->edits as $edit)
-                        <p class="break-words whitespace-pre-wrap"><span class="font-mono text-xs uppercase">Antes:</span> {{ $edit->previous_body }}</p>
-                    @endforeach
+                <div class="px-1.5 py-[3px]">
+                    <div class="space-y-0.5 border-l-2 border-line pl-2 text-xs text-ink-2">
+                        @foreach ($message->edits as $edit)
+                            <p class="break-words whitespace-pre-wrap"><span class="font-mono text-xs uppercase">Antes:</span> {{ $edit->previous_body }}</p>
+                        @endforeach
+                    </div>
                 </div>
             @endif
 
@@ -153,23 +173,31 @@
                 {{-- Pastilha presa à borda de baixo da bolha, por fora, como no WhatsApp; a linha ganha uma folga (`mb-3`) para ela não encostar na próxima. --}}
                 <div data-testid="reactions" class="absolute -bottom-3 start-2 flex gap-0.5 text-xs">
                     @foreach ($message->reactions as $reaction)
-                        <span class="rounded-full border border-line bg-surface px-1.5 py-0.5 shadow-sm" title="{{ $reaction->by === 'me' ? 'Reação do número da empresa' : 'Reação do cliente' }}">{{ $reaction->emoji }}</span>
+                        <span class="rounded-full border-2 border-talk bg-surface px-1.5 py-0.5" title="{{ $reaction->by === 'me' ? 'Reação do número da empresa' : 'Reação do cliente' }}">{{ $reaction->emoji }}</span>
                     @endforeach
                 </div>
             @endif
 
             @if ($message->failure_reason)
-                <p class="mt-1 text-xs text-danger">{{ $message->failure_reason }}</p>
+                <div class="px-1.5 py-[3px]">
+                    <p class="text-xs text-danger">{{ $message->failure_reason }}</p>
+                </div>
             @endif
 
             @if (! $readonly && $message->delivery_status === \App\Enums\DeliveryStatus::QUEUED)
-                <p class="mt-1 text-xs text-warn">Aguardando o WhatsApp reconectar. A mensagem sai sozinha quando a conexão voltar.</p>
+                <div class="px-1.5 py-[3px]">
+                    <p class="text-xs text-warn">Aguardando o WhatsApp reconectar. A mensagem sai sozinha quando a conexão voltar.</p>
+                </div>
             @endif
 
             @if ($resend === 'safe')
-                <flux:button type="button" size="xs" variant="subtle" class="mt-1" wire:click="$parent.resend({{ $message->id }}, true)">Reenviar</flux:button>
+                <div class="px-1.5 py-[3px]">
+                    <flux:button type="button" size="xs" variant="subtle" wire:click="$parent.resend({{ $message->id }}, true)">Reenviar</flux:button>
+                </div>
             @elseif ($resend === 'confirm')
-                <flux:button type="button" size="xs" variant="subtle" class="mt-1" wire:click="$parent.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de reenviar. Reenviar mesmo assim?" data-confirm-label="Reenviar" data-confirm-tone="primary">Reenviar</flux:button>
+                <div class="px-1.5 py-[3px]">
+                    <flux:button type="button" size="xs" variant="subtle" wire:click="$parent.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de reenviar. Reenviar mesmo assim?" data-confirm-label="Reenviar" data-confirm-tone="primary">Reenviar</flux:button>
+                </div>
             @endif
 
             @if ($hasMenu)
@@ -228,7 +256,9 @@
             @endif
 
             @if ($timeMode === 'below')
-                @include('livewire.inbox.message-time', ['mode' => 'below'])
+                <div class="px-1.5 py-[3px]">
+                    @include('livewire.inbox.message-time', ['mode' => 'below'])
+                </div>
             @endif
         </div>
 

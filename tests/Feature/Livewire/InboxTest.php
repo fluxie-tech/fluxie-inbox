@@ -241,7 +241,7 @@ class InboxTest extends TestCase
 
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->assertSee('fora do painel')
+            ->assertSee('Enviada pelo celular')
             ->assertSee('pelo celular');
     }
 }

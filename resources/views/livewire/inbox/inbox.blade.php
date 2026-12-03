@@ -344,7 +344,7 @@
                 <div class="border-b border-warn-line bg-warn-soft px-4 py-2 text-sm text-warn" role="alert">{{ $notice }}</div>
             @endif
 
-            <div class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-4">
+            <div class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-talk px-4 py-4">
                 {{-- Coluna de leitura: a rolagem e a largura ficam na área da conversa, que acompanha a tela. --}}
                 <div data-testid="reading-column" class="flex flex-col-reverse w-full has-[[data-empty-state]]:min-h-full">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}

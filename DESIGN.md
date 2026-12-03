@@ -455,12 +455,23 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
 - **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
 
 ### Conversa (signature)
-A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de marca:
-- **Cliente:** bolha `surface` com borda `line`; no escuro fica vazada (fundo `canvas`, só a borda desenha a bolha).
-- **Equipe:** bolha `bubble-out`, sem borda.
+A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de marca. Toda bolha é cheia, de cantos de 8 px (`rounded-lg`),
+sem borda e com uma sombra fina (`0 1px .5px rgb(0 0 0 / .13)`):
+- **Fundo da conversa:** token `talk`, nas duas áreas que rolam a conversa (Inbox e Histórico): `muted` (`#f4f4f5`) no claro, para a bolha
+  branca do cliente aparecer sem borda; no escuro, igual ao `canvas`. O texto secundário (`ink-2`) passa sobre ele nos dois temas.
+- **Cliente:** bolha `surface` (no escuro `#27272a`), sem borda e sem nome: o cabeçalho já diz quem é.
+- **Equipe:** bolha `bubble-out`, sem borda. Na primeira bolha do grupo leva o nome do atendente (12 px semibold `ink`; "Você" para o
+  próprio usuário) dentro dela, no topo.
 - **Automação:** bolha com 15 % de índigo sobre `canvas` e o rótulo "Automação · resposta automática" em JetBrains Mono 12 px,
   caixa-alta, índigo (`typography.code`).
-- **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
+- **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`, sempre de quatro cantos arredondados e sem cauda. O aviso
+  "Enviada pelo celular" (ícone de celular de 14 px e 12 px `ink-2`) abre a bolha, sem caixa-alta nem mono.
+- **Mensagem apagada:** ícone `no-symbol` de 16 px e o texto em 14 px `ink-2` itálico ("Mensagem apagada pelo cliente", "...pelo atendente"
+  ou "...no celular"), sem caixa-alta nem mono.
+- **Cauda:** só a primeira bolha de cada grupo, fora a tracejada, tem o canto de cima do lado do autor reto (`rounded-ss-none` no cliente,
+  `rounded-se-none` na equipe) e uma cauda curva de 8 × 13 px em SVG da cor da bolha (`--bubble-bg`), por fora dela e espelhada na equipe.
+  As seguintes ficam com os quatro cantos arredondados.
+- **Reação:** pílula `surface` sem borda, com contorno de 2 px da cor do fundo da conversa (`talk`), presa à borda de baixo da bolha.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
 - **@menção na nota:** no modo nota, digitar `@` abre uma lista (`listbox`, até 6 pessoas, filtrada pelo texto depois do `@`) acima do
   campo; clicar insere `@Nome ` e guarda o id. Com a lista aberta, setas movem a escolha, Enter escolhe (não envia a nota) e Esc
@@ -468,12 +479,11 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
   não admite) e um `role="status"` anuncia a quantidade. A lista fecha ao perder o foco e recalcula se o cursor anda sem digitar. Na nota gravada, o `@Nome` de quem foi avisado ganha `accent-soft` com texto `accent` e peso médio. O servidor
   confere cada id (ativo, não o autor, pode ver o ticket); quem é avisado recebe no sino "Mencionou você numa nota", que abre a
   conversa, com o mesmo som de "Ticket atribuído".
-- **Separador de dia:** pílula centrada (`surface`, borda `line`, `rounded-full`, 12 px `ink-2`) com "Hoje", "Ontem", dia da
+- **Separador de dia:** o texto (12 px `ink-2`) entre dois filetes de 1 px (`line`) que enchem a linha, com "Hoje", "Ontem", dia da
   semana e data, ou a data completa em outro ano.
 - **Agrupamento:** mensagens seguidas do mesmo autor, direção e origem em até 5 minutos formam um grupo. Só a primeira leva a
-  linha de autor (12 px `ink-3`, nome em `ink-2` semibold, do lado da bolha; "Você" para o próprio usuário); as seguintes
-  ficam a 2 px da anterior, com o canto do lado do autor menor. Hora e tiques seguem em cada bolha. Automação e mensagem do
-  celular não levam linha de autor.
+  cauda e, se for da equipe, o nome (dentro da bolha); as seguintes ficam a 2 px da anterior, com os quatro cantos arredondados.
+  Hora e tiques seguem em cada bolha. Automação e mensagem do celular não levam nome.
 - **Áudio:** estilo WhatsApp. Play sem círculo (ícone `ink` de 22 px) e onda de barras fixas de 2 px com 1,4 px de vão, em número que cabe na largura (recalculado ao redimensionar, sem novo download). Cada barra é a média da onda de 64 valores (0 a 100), desenhada direto, sem renormalizar. A onda vale o que vier do servidor (`media_waveform`, com `media_seconds`: aparece desde o primeiro quadro e o arquivo só baixa ao tocar); sem ela (áudio gravado no painel ou antigo) o navegador decodifica pelo método do WhatsApp (64 blocos, média do valor absoluto, normalizada pelo maior) e guarda no `localStorage` por mensagem (até 300, chaves `fluxie-wave2:`; as da versão antiga somem ao gravar a primeira nova), e até lá as barras esperam baixas e iguais e crescem para a real em 150 ms (sem transição com movimento reduzido). O progresso é contínuo (tocada `ink`, não tocada `ink-3` a 55 %, a em andamento com gradiente na fração) e uma bolinha `read` de 11 px marca a posição. A velocidade "1×" só aparece tocando; o espaço fica reservado (`invisible`) para a onda não mudar de largura. Só no áudio do cliente:
   microfone de 14 px na linha da duração, `ink-3` antes de ouvir e `read` depois do fim; ao pausar no meio, a linha mostra
   "continua em m:ss" e o próximo play retoma dali (memória no `localStorage` do navegador, sem servidor). Um áudio por vez.
@@ -483,7 +493,8 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
 - **Medida da mídia:** foto, vídeo e figurinha guardam `media_width` e `media_height` (px, 1 a 20000; os dois nulos se faltar ou for inválido). Vem do proto do WhatsApp (`imageMessage`, `videoMessage`, `stickerMessage`), também na importação do histórico; a foto enviada pelo painel é medida no arquivo (com a orientação EXIF de 5 a 8 aplicada: foto em pé não nasce deitada), e o vídeo enviado pelo painel fica sem medida. Serve para a bolha reservar a caixa antes de a mídia carregar. A caixa nasce no tamanho final: foto com medida `w-72` com `aspect-ratio: L / A` inline (inteiros) `max-h-80` e `min-h-20` (a panorâmica não vira faixa de 1 px; o `object-cover` corta as laterais), imagem `size-full object-cover`; foto sem medida `w-72 h-80`; figurinha `size-40` com `object-contain`; vídeo em pé `aspect-[9/16] w-44`, deitado ou sem medida `aspect-video w-72`, com `object-contain` sobre fundo preto.
 
 Bolhas ocupam até 75 % da largura e no máximo 68ch, cerca de 75 caracteres de texto (`max-w-[min(75%,68ch)]`, medida de
-leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
+leitura), 14 px de texto. O respiro vem do texto, não da bolha: a bolha tem 3 px de moldura e cada trecho de texto (rótulo, corpo,
+edição, falha, aviso, hora embaixo) leva `px-1.5 py-[3px]`; citação e mídia ficam fora desse respiro. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
 
 ### Card da fila (signature)
 Linha densa com avatar no meio da altura do card (`self-center`, nos dois modos e em Encerrados; ícone do canal no canto de

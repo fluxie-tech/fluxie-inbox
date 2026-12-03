@@ -92,12 +92,8 @@ final class TranscriptTimeline
 
     private function author(Message $message, ?int $viewerId): ?string
     {
-        if ($message->direction === MessageDirection::IN) {
-            // `label()` nunca volta vazio; o 'Cliente' cobre só mensagem sem contato.
-            return $message->contact?->label() ?? 'Cliente';
-        }
-
-        if ($message->origin !== MessageOrigin::PAINEL) {
+        // O cliente não leva nome: o cabeçalho da conversa já diz quem é. Automação e celular também não.
+        if ($message->direction === MessageDirection::IN || $message->origin !== MessageOrigin::PAINEL) {
             return null;
         }
 

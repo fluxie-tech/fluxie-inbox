@@ -329,9 +329,16 @@ class HistoryPageTest extends TestCase
 
         $html = $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('select', $ticket->id)->html();
 
-        preg_match('/data-testid="author-line"[^>]*><span[^>]*>([^<]*)<\/span><\/p>/', $html, $author);
+        preg_match('/data-testid="author-line"[^>]*>([^<]*)<\/p>/', $html, $author);
         $this->assertSame('Marina Alves', $author[1] ?? null);
         $this->assertStringNotContainsString('Você', $html);
+    }
+
+    public function test_a_area_rolavel_da_conversa_tem_o_fundo_talk(): void
+    {
+        $html = $this->page()->set('ticketId', $this->closed('Maria')->id)->html();
+
+        $this->assertMatchesRegularExpression('/class="(?=[^"]*\boverflow-y-auto\b)(?=[^"]*\bflex-col-reverse\b)[^"]*\bbg-talk\b/', $html);
     }
 
     public function test_ticket_de_outro_setor_responde_403_ao_selecionar_e_na_midia(): void

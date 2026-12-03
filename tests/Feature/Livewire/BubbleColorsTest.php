@@ -54,7 +54,7 @@ class BubbleColorsTest extends TestCase
         return $m[1];
     }
 
-    public function test_cliente_branca_com_borda_e_nossa_neutra_suave(): void
+    public function test_bolha_do_cliente_e_cheia_sem_borda_nos_dois_temas(): void
     {
         $this->message(MessageDirection::IN, MessageOrigin::CONTATO, 'Oi do cliente');
         $this->message(MessageDirection::OUT, MessageOrigin::PAINEL, 'Resposta do atendente');
@@ -62,7 +62,8 @@ class BubbleColorsTest extends TestCase
 
         $client = $this->bubble($html, 'Oi do cliente');
         $this->assertStringContainsString('[--bubble-bg:var(--color-surface)]', $client);
-        $this->assertStringContainsString('border-line', $client);
+        $this->assertStringNotContainsString('border-line', $client);
+        $this->assertStringNotContainsString('dark:[--bubble-bg:var(--color-canvas)]', $client);
         $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $this->bubble($html, 'Resposta do atendente'));
     }
 
@@ -112,6 +113,6 @@ class BubbleColorsTest extends TestCase
         $bubble = $this->bubble($html, 'Mandei pelo celular');
         $this->assertStringContainsString('border-dashed', $bubble);
         $this->assertStringNotContainsString('warn', $bubble);
-        $this->assertStringContainsString('Celular · fora do painel', $html);
+        $this->assertStringContainsString('Enviada pelo celular', $html);
     }
 }

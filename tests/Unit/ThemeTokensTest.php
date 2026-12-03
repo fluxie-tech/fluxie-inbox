@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 class ThemeTokensTest extends TestCase
 {
-    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'danger-foreground', 'warn-foreground'];
+    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'danger-foreground', 'warn-foreground'];
 
     public function test_todo_token_tem_algum_uso(): void
     {
@@ -224,6 +224,34 @@ class ThemeTokensTest extends TestCase
         }
 
         $this->assertSame([], $offenders);
+    }
+
+    /** O fundo da conversa (`talk`): claro `muted`, escuro igual ao `canvas`; o texto secundário passa sobre ele. */
+    public function test_texto_secundario_passa_sobre_o_fundo_da_conversa(): void
+    {
+        $themes = $this->themes();
+
+        foreach ($themes as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $t['talk']), "{$theme}: ink-2 sobre talk");
+        }
+
+        $this->assertSame($themes['dark']['canvas'], $themes['dark']['talk']);
+    }
+
+    /** Aviso de apagada e separador de dia ficam direto sobre o fundo da conversa: `ink-2`, nunca `ink-3`. */
+    public function test_aviso_de_apagada_e_separador_de_dia_nao_usam_ink_3(): void
+    {
+        $lines = file(dirname(__DIR__, 2).'/resources/views/livewire/inbox/transcript.blade.php') ?: [];
+        $checked = 0;
+
+        foreach ($lines as $line) {
+            if (str_contains($line, 'data-testid="revoked-notice"') || str_contains($line, 'data-testid="day-separator"')) {
+                $checked++;
+                $this->assertStringNotContainsString('text-ink-3', $line);
+            }
+        }
+
+        $this->assertSame(2, $checked);
     }
 
     /** O âmbar de aviso a 10% sobre claro vira um salmão rosado: o fundo de aviso e de nota é o token `warn-soft`. */

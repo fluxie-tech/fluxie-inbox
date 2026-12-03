@@ -10,7 +10,7 @@
 @endphp
 
 @if ($message->type === 'view_once')
-    <div class="flex items-start gap-2 text-ink-2">
+    <div class="flex items-start gap-2 px-1.5 py-[3px] text-ink-2">
         <flux:icon.eye-slash class="mt-0.5 size-4 shrink-0" />
         <p>
             <span class="font-medium">{{ $kind }} de visualização única.</span>
@@ -18,13 +18,13 @@
         </p>
     </div>
 @elseif ($message->type === 'location')
-    @include('livewire.inbox.location', ['message' => $message])
+    <div class="px-1.5 py-[3px]">@include('livewire.inbox.location', ['message' => $message])</div>
 @elseif ($message->type === 'contact')
-    @include('livewire.inbox.contact', ['message' => $message])
+    <div class="px-1.5 py-[3px]">@include('livewire.inbox.contact', ['message' => $message])</div>
 @elseif ($url === null && $message->media_purged_at !== null)
-    <p class="text-ink-2 italic">Arquivo expirado (os anexos são guardados por 90 dias).</p>
+    <p class="px-1.5 py-[3px] text-ink-2 italic">Arquivo expirado (os anexos são guardados por 90 dias).</p>
 @elseif ($url === null)
-    <p class="text-ink-2 italic">{{ $message->created_at?->gt(now()->subMinutes(2)) ? 'Carregando mídia…' : 'Mídia indisponível' }}</p>
+    <p class="px-1.5 py-[3px] text-ink-2 italic">{{ $message->created_at?->gt(now()->subMinutes(2)) ? 'Carregando mídia…' : 'Mídia indisponível' }}</p>
 @elseif (str_starts_with($mime, 'image/'))
     @if ($mime === 'image/webp')
         {{-- Figurinha (webp): caixa fixa de 160 px, com ou sem medida, para a conversa não pular ao carregar. --}}
@@ -48,7 +48,7 @@
     @endif
 @elseif (str_starts_with($mime, 'audio/'))
     {{-- A hora e os tiques ficam na linha da duração, dentro desta caixa e fora do `wire:ignore` do player. --}}
-    <div data-testid="audio-bubble" class="relative w-72 max-w-full">
+    <div data-testid="audio-bubble" class="relative w-72 max-w-full px-1.5 py-[3px]">
         @include('livewire.inbox.audio-player', ['url' => $url, 'messageId' => $message->id, 'inbound' => $message->direction === \App\Enums\MessageDirection::IN, 'wave' => $message->media_waveform, 'seconds' => $message->media_seconds])
         @if (($timeMode ?? null) === 'audio')
             @include('livewire.inbox.message-time', ['mode' => 'audio'])
