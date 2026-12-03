@@ -2,6 +2,7 @@
 
 namespace App\Services\Inbox;
 
+use App\Events\ContactUpdated;
 use App\Jobs\FillContactNameJob;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -30,10 +31,17 @@ class FillContactName
         $open = Contact::query()->whereKey($contact->id)->whereNull('edited_at')
             ->where(fn ($q) => $q->whereNull('name_source')->orWhere('name_source', '!=', 'google'));
 
+        $updated = 0;
+
         if ($names['agenda'] !== null) {
-            $open->update(['name' => $names['agenda'], 'name_source' => 'agenda']);
+            $updated = $open->update(['name' => $names['agenda'], 'name_source' => 'agenda']);
         } elseif ($names['push'] !== null && ($contact->name === null || $contact->name === '')) {
-            $open->where(fn ($q) => $q->whereNull('name')->orWhere('name', ''))->update(['name' => $names['push']]);
+            $updated = $open->where(fn ($q) => $q->whereNull('name')->orWhere('name', ''))->update(['name' => $names['push']]);
+        }
+
+        // Update por query não passa pelos ganchos do modelo: o aviso às telas é explícito.
+        if ($updated > 0) {
+            ContactUpdated::dispatch($contact->id);
         }
     }
 

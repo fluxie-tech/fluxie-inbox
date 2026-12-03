@@ -73,7 +73,8 @@ class Contact extends Model
             }
         });
 
-        // Um ponto só para todos os caminhos que gravam contato. Colunas de controle (Google, checagem da foto) ficam mudas.
+        // Aviso às telas de toda gravação pelo modelo; colunas de controle (Google, checagem da foto) ficam mudas. Quem grava sem
+        // gancho avisa por conta própria (FillContactName, GoogleToContact). PurgeMediaCommand (limpeza em massa) não avisa de propósito.
         static::created(fn (Contact $contact) => ContactUpdated::dispatch($contact->id));
 
         static::updated(function (Contact $contact): void {
