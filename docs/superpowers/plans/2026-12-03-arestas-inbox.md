@@ -57,9 +57,8 @@ Prévia de PDF no mesmo padrão da prévia de foto.
 - [ ] **Step 1:** teste que falha no `AmbienteDeTesteSeederTest`: existe o contato "Cliente com Mídias" com um ticket em atendimento do
   admin e, nele, ≥ 40 mensagens, entre elas foto em pé (600×800), foto deitada (800×450), foto sem medida, figurinha, PDF e áudio,
   todas com `media_path` existente no disco de mídia.
-- [ ] **Step 2:** FAIL. **Step 3:** o cenário gera as imagens com GD (PNG; figurinha WEBP se o GD tiver, senão PNG 512×512 com
-  `media_mime` `image/webp` não — use `image/png` e `media_name` de figurinha só se o Blade distinguir figurinha por outro campo; ver como
-  `media.blade.php` decide figurinha), um PDF mínimo de 1 página escrito à mão (texto fixo), reaproveita o WAV do `AudiosDaConversa`, e
+- [ ] **Step 2:** FAIL. **Step 3:** o cenário gera as fotos com GD em PNG e a figurinha em WEBP 512×512 (`imagewebp`; o Blade chama de
+  figurinha toda imagem `image/webp`), um PDF mínimo de 1 página escrito à mão (texto fixo), reaproveita o WAV do `AudiosDaConversa`, e
   intercala ~35 textos para a conversa ser longa. Medidas (`media_width`/`media_height`) ficam nulas aqui; a Task 1 preenche as que
   tiverem. Vídeo fica fora (não há como gerar MP4 sem ferramenta externa).
 - [ ] **Step 4:** teste → PASS; `php artisan migrate:fresh --seed --seeder=AmbienteDeTesteSeeder` no `dimetal_local` sem erro.
