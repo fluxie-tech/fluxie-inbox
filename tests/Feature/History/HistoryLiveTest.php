@@ -1,0 +1,79 @@
+<?php
+
+namespace Tests\Feature\History;
+
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Livewire\History\Index;
+use App\Models\Channel;
+use App\Models\Contact;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** O Histórico relê o banco quando o websocket avisa, sem mexer nos filtros da URL. */
+class HistoryLiveTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function closed(Contact $contact): Ticket
+    {
+        return Ticket::factory()->create([
+            'channel_id' => Channel::factory()->create()->id,
+            'contact_id' => $contact->id,
+            'status' => TicketStatus::ENCERRADO,
+            'closed_at' => now(),
+        ]);
+    }
+
+    public function test_ticket_encerrado_depois_de_montar_aparece_e_os_filtros_ficam(): void
+    {
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))
+            ->test(Index::class)
+            ->set('q', 'Maria')
+            ->set('outcome', 'resolvido');
+
+        $ticket = $this->closed(Contact::factory()->create(['name' => 'Maria Silva']));
+
+        $page->assertDontSee('Maria Silva')
+            ->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
+            ->assertSet('q', 'Maria')
+            ->assertSet('outcome', 'resolvido');
+
+        $page->set('outcome', '')->assertSee('Maria Silva');
+    }
+
+    public function test_ticket_encerrado_depois_de_montar_aparece_com_o_evento(): void
+    {
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        $ticket = $this->closed(Contact::factory()->create(['name' => 'Joana Lima']));
+
+        $page->assertDontSee('Joana Lima')
+            ->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
+            ->assertSee('Joana Lima');
+    }
+
+    public function test_contato_renomeado_aparece_com_o_nome_novo(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Nome Antigo']);
+        $this->closed($contact);
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+
+        $contact->update(['name' => 'Nome Novo']);
+
+        $page->assertSee('Nome Antigo')
+            ->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id])
+            ->assertSee('Nome Novo')
+            ->assertDontSee('Nome Antigo');
+    }
+
+    public function test_reconexao_tambem_relê(): void
+    {
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        $this->closed(Contact::factory()->create(['name' => 'Rita Souza']));
+
+        $page->assertDontSee('Rita Souza')->dispatch('realtime-reconnected')->assertSee('Rita Souza');
+    }
+}

@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -113,6 +114,12 @@ class Index extends Component
 
         $this->ticketId = $ticket->id;
     }
+
+    /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
+    #[On('echo-private:inbox,.ticket.updated')]
+    #[On('echo-private:inbox,.contact.updated')]
+    #[On('realtime-reconnected')]
+    public function refresh(): void {}
 
     public function render(HistoryTicketView $ticketView): View
     {
