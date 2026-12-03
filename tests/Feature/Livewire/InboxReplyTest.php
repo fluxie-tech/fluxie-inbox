@@ -86,6 +86,12 @@ class InboxReplyTest extends TestCase
         $this->inbox()->call('reply', $document->id)->assertSee('Respondendo a')->assertSee('orcamento.pdf');
     }
 
+    public function test_responder_pede_o_foco_no_campo_so_quando_grava_a_citacao(): void
+    {
+        $this->inbox()->call('reply', $this->original->id)->assertDispatched('composer-focus');
+        $this->inbox()->call('reply', 999999)->assertNotDispatched('composer-focus');
+    }
+
     public function test_cancelar_tira_a_barra(): void
     {
         $this->inbox()->call('reply', $this->original->id)->call('cancelReply')->assertSet('replyToId', null)->assertDontSee('Respondendo a');

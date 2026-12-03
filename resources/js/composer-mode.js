@@ -72,6 +72,11 @@ document.addEventListener('alpine:init', () => {
                 this.set(this.load('reply'), false);
                 this.sync();
                 this.reanchor('restore');
+
+                // Conversa aberta pela lista: o campo já recebe o texto. Só se ninguém está digitando em outro lugar (busca, nota, ficha).
+                if (['BODY', undefined].includes(document.activeElement?.tagName)) {
+                    this.focusField();
+                }
             });
         },
 

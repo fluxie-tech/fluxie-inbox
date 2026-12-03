@@ -34,6 +34,7 @@ trait ActsOnMessages
         // Quem só pode assumir também cita: o envio assume.
         $this->authorizeCompose($this->selected());
         $this->replyToId = $message->id;
+        $this->dispatch('composer-focus');
     }
 
     public function cancelReply(): void

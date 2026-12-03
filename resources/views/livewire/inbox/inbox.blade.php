@@ -366,7 +366,7 @@
                     x-on:keydown.alt.p.window.prevent="toggle()"
                     x-on:note-from-message.window="addToNote($event.detail)"
                     x-on:emoji-insert="insert($event.detail)"
-                    x-on:composer-focus="focusField()"
+                    x-on:composer-focus.window="focusField()"
                     x-on:attachments-changed="attachmentsChanged()"
                     x-bind:class="mode === 'note' ? 'border-warn-line bg-warn-soft' : 'border-line bg-surface'"
                 @endif

@@ -183,3 +183,34 @@ test('sendReply troca o código quando muda a citação e o mantém com a mesma'
     assert.notEqual(keys[1], keys[2]);
     assert.equal(keys[2], keys[3]);
 });
+
+const openedComposer = ({ field, active }) => {
+    const composer = factories.composerMode({ attachments: [] }, 1, 2);
+
+    globalThis.document.activeElement = active;
+    composer.$el = { querySelector: () => field };
+    composer.$nextTick = (fn) => fn();
+    composer.init();
+
+    return composer;
+};
+
+test('abrir a conversa com o foco no body foca o campo', () => {
+    let focus = 0;
+
+    openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'BODY' } });
+
+    assert.equal(focus, 1);
+});
+
+test('abrir a conversa não rouba o foco de outro campo', () => {
+    let focus = 0;
+
+    openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'INPUT' } });
+
+    assert.equal(focus, 0);
+});
+
+test('abrir a conversa sem campo não lança nem foca', () => {
+    assert.doesNotThrow(() => openedComposer({ field: null, active: { tagName: 'BODY' } }));
+});
