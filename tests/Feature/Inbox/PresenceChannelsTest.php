@@ -1,0 +1,77 @@
+<?php
+
+namespace Tests\Feature\Inbox;
+
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Broadcast;
+use Tests\TestCase;
+
+class PresenceChannelsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function entrar(User $user, string $canal)
+    {
+        // Só depois de criar os dados: com o driver real, os eventos de modelo tentariam falar com o Reverb.
+        config([
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'k',
+            'broadcasting.connections.reverb.secret' => 's',
+            'broadcasting.connections.reverb.app_id' => '1',
+        ]);
+        Broadcast::purge();
+        require base_path('routes/channels.php');
+
+        return $this->actingAs($user)->postJson('/broadcasting/auth', ['socket_id' => '1.1', 'channel_name' => $canal]);
+    }
+
+    private function membro(User $user): array
+    {
+        return ['id' => $user->id, 'name' => $user->name, 'initials' => $user->initials()];
+    }
+
+    public function test_quem_ve_o_ticket_entra_no_canal_da_conversa(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
+
+        $response = $this->entrar($user, 'presence-ticket.'.$ticket->id)->assertOk();
+
+        $this->assertSame($this->membro($user), json_decode($response->json('channel_data'), true)['user_info']);
+    }
+
+    public function test_quem_nao_ve_o_ticket_nao_entra(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()]);
+
+        $this->entrar($user, 'presence-ticket.'.$ticket->id)->assertForbidden();
+    }
+
+    public function test_usuario_inativo_nao_entra_em_nenhum(): void
+    {
+        $user = User::factory()->create(['active' => false]);
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
+
+        $this->entrar($user, 'presence-ticket.'.$ticket->id)->assertForbidden();
+        $this->entrar($user, 'presence-team')->assertForbidden();
+    }
+
+    public function test_todo_ativo_entra_no_canal_da_equipe(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+
+        $response = $this->entrar($user, 'presence-team')->assertOk();
+
+        $this->assertSame($this->membro($user), json_decode($response->json('channel_data'), true)['user_info']);
+    }
+
+    public function test_ticket_inexistente_nega(): void
+    {
+        $this->entrar(User::factory()->create(), 'presence-ticket.999999')->assertForbidden();
+    }
+}
