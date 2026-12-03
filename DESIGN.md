@@ -440,6 +440,11 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   WhatsApp desconectado, sem conexão com o servidor (vermelhos, `role="alert"`), reconectando (âmbar), SLA estourado e "WhatsApp
   voltou" (`role="status"`). A conexão é âmbar nos primeiros 30 s e vermelha depois; som crítico e balão só no vermelho. Só a
   lista de canais encolhe (nome inteiro no `title`). Um ✕ dispensa todos os avisos à vista; sem nenhum à vista, a linha some.
+- **Tela Equipe** (`/equipe`, supervisor e admin; item `users` no menu): uma linha por usuário ativo num painel `divide-y`:
+  ponto de 8 px (`ok` cheio online, só borda `ink-3` offline) com o texto "online"/"offline" ao lado (leitor de tela lê o estado),
+  nome, "em 2026-000010 (Contato)" com link `/inbox?ticket=ID` quando o usuário está vendo uma conversa Aguardando ou Em atendimento,
+  "na Fila" quando online sem conversa, e à direita "N em atendimento" (do banco). Um elemento oculto por conversa assina o canal de
+  presença sem se anunciar; pendente e encerrada não assinam.
 - **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
 
 ### Conversa (signature)

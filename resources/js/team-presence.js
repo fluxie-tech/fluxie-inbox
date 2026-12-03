@@ -51,4 +51,22 @@ document.addEventListener('alpine:init', () => {
             this.observer?.disconnect();
         },
     }));
+
+    // Linha da tela Equipe: online pelo canal `team`; a conversa vem dos `viewers` das conversas assinadas na página (`data-team-watch`).
+    Alpine.data('teamMember', (userId) => ({
+        get online() {
+            return Alpine.store('teamPresence').online(userId);
+        },
+        get where() {
+            for (const el of document.querySelectorAll('[data-team-watch]')) {
+                const id = Number(el.dataset.teamWatch);
+
+                if (Alpine.store('ticketPresence').viewers(id).some((v) => Number(v.id) === Number(userId))) {
+                    return { href: `/inbox?ticket=${id}`, protocol: el.dataset.protocol, contact: el.dataset.contact };
+                }
+            }
+
+            return null;
+        },
+    }));
 });

@@ -32,6 +32,7 @@ use App\Livewire\Settings\Tags;
 use App\Livewire\Settings\Users;
 use App\Livewire\Setup\FirstSteps;
 use App\Livewire\Setup\Install;
+use App\Livewire\Team\Index as TeamIndex;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -64,6 +65,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 Route::middleware(['auth', 'can:supervisor'])->group(function () {
+    Route::get('equipe', TeamIndex::class)->name('team');
     Route::get('relatorios', ReportsIndex::class)->name('relatorios');
     Route::get('configuracoes/usuarios', Users::class)->name('configuracoes.usuarios');
     Route::get('configuracoes/respostas-rapidas', QuickReplies::class)->name('configuracoes.respostas');

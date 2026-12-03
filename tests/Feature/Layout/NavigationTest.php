@@ -51,8 +51,8 @@ class NavigationTest extends TestCase
     public function test_primary_por_papel(): void
     {
         $this->assertSame(['Fila', 'Contatos', 'Histórico'], $this->primaryLabels(UserRole::ATENDENTE));
-        $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Relatórios', 'Automação', 'Auditoria'], $this->primaryLabels(UserRole::SUPERVISOR));
-        $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Relatórios', 'Automação', 'Auditoria'], $this->primaryLabels(UserRole::ADMIN));
+        $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Equipe', 'Relatórios', 'Automação', 'Auditoria'], $this->primaryLabels(UserRole::SUPERVISOR));
+        $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Equipe', 'Relatórios', 'Automação', 'Auditoria'], $this->primaryLabels(UserRole::ADMIN));
     }
 
     public function test_settings_groups_por_papel(): void
