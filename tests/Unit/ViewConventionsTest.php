@@ -177,7 +177,7 @@ class ViewConventionsTest extends TestCase
             'livewire/history/index.blade.php' => 1, // linha da lista do Histórico
             'livewire/inbox/audio-player.blade.php' => 2, // controles do player
             'livewire/inbox/inbox.blade.php' => 6, // cartão de Encerrados, abas Responder/Nota (2), itens de resposta rápida (sugestão do / e lista do botão), Salvar nota (colorido do modo nota)
-            'livewire/inbox/media.blade.php' => 2, // abrir a foto e fechar a prévia (sobre fundo escuro)
+            'livewire/inbox/media.blade.php' => 4, // abrir a foto e o PDF e fechar as prévias (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
             'livewire/inbox/transcript.blade.php' => 11, // citação clicável, menu da mensagem (chevron que se funde à bolha) e seus itens, emojis da reação, item do menu Copiar da seleção
