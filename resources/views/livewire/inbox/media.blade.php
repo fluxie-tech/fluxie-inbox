@@ -31,7 +31,7 @@
         <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="size-40 rounded-lg object-contain"></a>
     @else
         {{-- Foto como no WhatsApp: largura fixa e altura máxima; a mais alta que o limite é cortada. A caixa nasce no tamanho final (proporção medida, ou 288 × 320 sem medida). --}}
-        @php $photoBox = $message->media_width && $message->media_height ? 'max-h-80' : 'h-80'; @endphp
+        @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp
         {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. --}}
         <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
             <button type="button" data-photo-box x-on:click="open = true" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-lg" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="size-full object-cover"></button>

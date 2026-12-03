@@ -277,6 +277,11 @@ class InboxMediaTest extends TestCase
             ->assertSeeHtml('aspect-ratio: 600 / 800')->assertSeeHtml('max-h-80')->assertDontSeeHtml(' h-80 ');
     }
 
+    public function test_foto_panoramica_tem_altura_minima(): void
+    {
+        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg', 'media_width' => 2000, 'media_height' => 10])->assertSeeHtml('min-h-20');
+    }
+
     public function test_foto_sem_medida_reserva_a_caixa_fixa(): void
     {
         $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])->assertSeeHtml('w-72 h-80')->assertDontSeeHtml('aspect-ratio');
