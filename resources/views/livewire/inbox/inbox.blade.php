@@ -192,6 +192,17 @@
                     @endif
                 </div>
 
+                {{-- Iniciais de quem mais está vendo esta conversa (resources/js/ticket-presence.js); o key refaz o componente ao trocar de conversa. --}}
+                @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
+                    <div wire:key="presence-viewers-{{ $ticket->id }}" data-presence-viewers="{{ $ticket->id }}" x-data="ticketViewers({{ $ticket->id }})" x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
+                        <template x-for="viewer in shown" x-bind:key="viewer.id">
+                            <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-[10px] font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
+                        </template>
+                        <span class="ps-2.5 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
+                        <span class="sr-only" role="status" x-text="description"></span>
+                    </div>
+                @endif
+
                 {{-- Abaixo de 2xl as ações ficam sempre na própria linha: o nome tem a largura toda e a altura não muda quando o Assumir some. Em 2xl+ ficam na linha do nome, para não pularem quando os Detalhes abrem ao lado. --}}
                 <div class="ms-auto flex flex-wrap items-center justify-end gap-2 max-2xl:basis-full 2xl:shrink-0">
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
@@ -356,6 +367,10 @@
                 @endif
                 class="border-t p-3 {{ $canReply ? '' : 'border-line bg-surface' }}"
             >
+                @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
+                    {{-- "Maria está digitando…" de um colega da conversa (nota interna não gera aviso). --}}
+                    <p data-presence-typing="{{ $ticket->id }}" x-cloak x-show="$store.ticketPresence.typingText({{ $ticket->id }})" class="mb-1.5 text-xs font-medium text-ink-2" role="status" aria-live="polite" x-text="$store.ticketPresence.typingText({{ $ticket->id }})"></p>
+                @endif
                 <div data-testid="composer-column" class="w-full">
                     @if ($replyTo)
                         <div @if ($canReply) x-show="mode === 'reply'" @endif class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-accent bg-canvas px-3 py-2 text-xs" role="status">

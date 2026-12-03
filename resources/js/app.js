@@ -12,6 +12,7 @@ import './typing-presence';
 import './composer-mode';
 import './emoji-picker';
 import './client-presence';
+import './ticket-presence';
 import './quote-jump';
 import './asset-version';
 import './alerts';

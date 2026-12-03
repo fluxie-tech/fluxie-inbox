@@ -112,3 +112,15 @@ test('reconnectDelay fica em [0, jitter]', () => {
     assert.equal(reconnectDelay(() => 0.999999), RECONNECT_JITTER_MS);
     assert.ok(Number.isInteger(reconnectDelay()));
 });
+
+test('ids em string (metadata.user_id) casam com ids numéricos', () => {
+    const p = createPresence(5);
+    p.members([{ id: '5', name: 'Eu', initials: 'E' }, { id: '7', name: 'Zé', initials: 'Z' }]);
+    p.viewing('5', 'a', 0);
+    p.typing('5', true, false, 0);
+    p.viewing(7, 'a', 0);
+    assert.deepEqual(p.viewers(1).map((m) => m.name), ['Zé']);
+    assert.equal(p.typist(1), null);
+    p.left('7', 'a');
+    assert.deepEqual(p.viewers(1), []);
+});

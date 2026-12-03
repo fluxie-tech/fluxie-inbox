@@ -1,0 +1,239 @@
+// Quem está vendo a conversa e quem está digitando nela (canal de presença `ticket.{id}`; ver resources/js/presence-state.js).
+//
+// Um canal por conversa, com contagem de referências: várias partes da tela pedem o mesmo `watch`. O estado puro vive em
+// presence-state.js; aqui só ficam o Echo, o relógio de 1 s (só com canal assinado) e a reatividade do Alpine (`version`).
+
+import {
+    createPresence, initialsBadge, typingLabel, reconnectDelay, VIEWING_HEARTBEAT_MS,
+} from './presence-state.js';
+
+const REQUEST_MIN_MS = 15000;
+const DOWN = ['unavailable', 'disconnected', 'failed'];
+
+// Id aleatório desta aba: duas abas do mesmo usuário não se apagam ao fechar uma.
+const TAB = (() => {
+    const fresh = Math.random().toString(36).slice(2);
+
+    try {
+        const saved = sessionStorage.getItem('presence-tab');
+
+        if (saved) return saved;
+        sessionStorage.setItem('presence-tab', fresh);
+    } catch {
+        // sessionStorage bloqueado: vale o id desta carga da página.
+    }
+
+    return fresh;
+})();
+
+document.addEventListener('alpine:init', () => {
+    const Alpine = window.Alpine;
+    const selfId = Number(document.querySelector('meta[name="alert-user"]')?.content);
+
+    Alpine.store('ticketPresence', {
+        version: 0,
+        entries: {},
+        clock: null,
+
+        watch(ticketId) {
+            if (!window.Echo) return;
+
+            const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), viewingOn: false, beat: 0, asked: 0 });
+
+            if (entry.refs++ === 0) this.subscribe(ticketId);
+            this.clock ??= setInterval(() => this.tick(), 1000);
+        },
+
+        unwatch(ticketId) {
+            const entry = this.entries[ticketId];
+
+            if (!entry || --entry.refs > 0) return;
+
+            this.notViewing(ticketId);
+            window.Echo.leave(`ticket.${ticketId}`);
+            delete this.entries[ticketId];
+
+            if (Object.keys(this.entries).length === 0) {
+                clearInterval(this.clock);
+                this.clock = null;
+            }
+        },
+
+        subscribe(ticketId) {
+            const entry = this.entries[ticketId];
+            const p = entry.presence;
+            const bump = () => this.version++;
+
+            window.Echo.join(`ticket.${ticketId}`)
+                .here((list) => {
+                    p.members(list);
+                    this.announce(ticketId);
+                    this.request(ticketId);
+                    bump();
+                })
+                .joining((member) => {
+                    p.join(member);
+                    this.announce(ticketId);
+                    bump();
+                })
+                .leaving((member) => {
+                    p.leave(member.id);
+                    bump();
+                })
+                // A identidade vem só do 2º argumento (metadata.user_id, preenchido pelo servidor), nunca do data.
+                .listenForWhisper('viewing', (data, meta) => {
+                    p.viewing(meta.user_id, data?.tab, Date.now());
+                    bump();
+                })
+                .listenForWhisper('left', (data, meta) => {
+                    p.left(meta.user_id, data?.tab);
+                    bump();
+                })
+                // Callback de websocket não sofre o limite de timers da aba oculta: responde na hora.
+                .listenForWhisper('request', () => this.announce(ticketId, true))
+                .listen('.agent.typing', (e) => {
+                    p.typing(e.user_id, e.on, e.recording, Date.now());
+                    bump();
+                });
+        },
+
+        resubscribe() {
+            Object.keys(this.entries).forEach((id) => {
+                setTimeout(() => {
+                    if (!this.entries[id]) return;
+
+                    window.Echo.leave(`ticket.${id}`);
+                    this.subscribe(id);
+                }, reconnectDelay());
+            });
+        },
+
+        whisper(ticketId, event, data) {
+            // Antes de assinar o canal não há por onde falar: o `here` repete o aviso depois.
+            try {
+                window.Echo.join(`ticket.${ticketId}`).whisper(event, data);
+            } catch {
+                // conexão caída: o próximo batimento tenta de novo.
+            }
+        },
+
+        announce(ticketId, force = false) {
+            const entry = this.entries[ticketId];
+
+            if (!entry?.viewingOn || (!force && Date.now() - entry.beat < 1000)) return;
+
+            entry.beat = Date.now();
+            this.whisper(ticketId, 'viewing', { tab: TAB });
+        },
+
+        request(ticketId) {
+            const entry = this.entries[ticketId];
+
+            if (!entry || Date.now() - entry.asked < REQUEST_MIN_MS) return;
+
+            entry.asked = Date.now();
+            this.whisper(ticketId, 'request', {});
+        },
+
+        viewing(ticketId) {
+            const entry = this.entries[ticketId];
+
+            if (!entry) return;
+
+            entry.viewingOn = true;
+            this.announce(ticketId, true);
+        },
+
+        notViewing(ticketId) {
+            const entry = this.entries[ticketId];
+
+            if (!entry?.viewingOn) return;
+
+            entry.viewingOn = false;
+            this.whisper(ticketId, 'left', { tab: TAB });
+        },
+
+        tick() {
+            const now = Date.now();
+
+            Object.entries(this.entries).forEach(([id, entry]) => {
+                if (entry.viewingOn && now - entry.beat >= VIEWING_HEARTBEAT_MS) this.announce(id, true);
+                if (entry.presence.needsRequest(now)) this.request(id);
+            });
+
+            this.version++;
+        },
+
+        // Leituras reativas: ler `version` ensina o Alpine a reavaliar quando algo muda (o estado puro não é reativo).
+        read(ticketId, fn) {
+            void this.version;
+            const entry = this.entries[ticketId];
+
+            return entry ? fn(entry.presence, Date.now()) : null;
+        },
+
+        viewers: (ticketId) => Alpine.store('ticketPresence').read(ticketId, (p, now) => p.viewers(now)) ?? [],
+        typist: (ticketId) => Alpine.store('ticketPresence').read(ticketId, (p, now) => p.typist(now)),
+        typingText: (ticketId) => typingLabel(Alpine.store('ticketPresence').typist(ticketId)),
+        known: (ticketId) => Alpine.store('ticketPresence').read(ticketId, (p) => p.known()) ?? false,
+        // Sem a lista dos membros ainda, ou com alguém vendo: trata como "há colega" (as Tarefas 6 a 8 decidem com isto).
+        colleagueViewing(ticketId) {
+            return !this.known(ticketId) || this.viewers(ticketId).length > 0;
+        },
+    });
+
+    // Iniciais de quem vê, no cabeçalho da conversa (até 3 e "+N").
+    Alpine.data('ticketViewers', (ticketId) => ({
+        init() {
+            const store = Alpine.store('ticketPresence');
+
+            store.watch(ticketId);
+            store.viewing(ticketId);
+        },
+        get badge() {
+            return initialsBadge(Alpine.store('ticketPresence').viewers(ticketId));
+        },
+        get shown() {
+            return this.badge.shown;
+        },
+        get any() {
+            return this.badge.shown.length > 0;
+        },
+        get extraLabel() {
+            return this.badge.extra > 0 ? `+${this.badge.extra}` : '';
+        },
+        get description() {
+            const names = Alpine.store('ticketPresence').viewers(ticketId).map((v) => v.name);
+
+            return names.length ? `Vendo esta conversa: ${names.join(', ')}` : '';
+        },
+        destroy() {
+            const store = Alpine.store('ticketPresence');
+
+            store.notViewing(ticketId);
+            store.unwatch(ticketId);
+        },
+    }));
+
+    const store = Alpine.store('ticketPresence');
+
+    // Aba que volta ao primeiro plano: pede quem está vendo e se anuncia (os timers dela ficaram limitados em segundo plano).
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+
+        Object.keys(store.entries).forEach((id) => {
+            store.request(id);
+            store.announce(id, true);
+        });
+    });
+
+    let down = false;
+
+    window.Echo?.connector?.pusher?.connection?.bind('state_change', ({ current }) => {
+        if (DOWN.includes(current)) down = true;
+        else if (current === 'connected' && down) {
+            down = false;
+            store.resubscribe();
+        }
+    });
+});

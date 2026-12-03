@@ -5,7 +5,9 @@ export const VIEWING_TTL_MS = 45000;
 export const TYPING_TTL_MS = 8000;
 export const RECONNECT_JITTER_MS = 10000;
 
-export function createPresence(selfId) {
+export function createPresence(rawSelfId) {
+    // Ids chegam como número (membros) ou string (metadata.user_id do whisper): tudo vira número.
+    const selfId = Number(rawSelfId);
     const people = new Map(); // id -> {id, name, initials}
     const seen = new Map(); // id -> Map(tabId -> último "vendo")
     const typers = new Map(); // id -> {recording, at}
@@ -17,25 +19,28 @@ export function createPresence(selfId) {
     return {
         members(list) {
             people.clear();
-            list.forEach((m) => people.set(m.id, m));
+            list.forEach((m) => people.set(Number(m.id), { ...m, id: Number(m.id) }));
             isKnown = true;
         },
         join(member) {
-            people.set(member.id, member);
+            people.set(Number(member.id), { ...member, id: Number(member.id) });
         },
-        leave(userId) {
+        leave(rawId) {
+            const userId = Number(rawId);
             people.delete(userId);
             seen.delete(userId);
             typers.delete(userId);
         },
-        viewing(userId, tabId, now) {
+        viewing(rawId, tabId, now) {
+            const userId = Number(rawId);
             if (!seen.has(userId)) seen.set(userId, new Map());
             seen.get(userId).set(tabId, now);
         },
-        left(userId, tabId) {
-            seen.get(userId)?.delete(tabId);
+        left(rawId, tabId) {
+            seen.get(Number(rawId))?.delete(tabId);
         },
-        typing(userId, on, recording, now) {
+        typing(rawId, on, recording, now) {
+            const userId = Number(rawId);
             if (on) typers.set(userId, { recording: !!recording, at: now });
             else typers.delete(userId);
         },
@@ -43,7 +48,7 @@ export function createPresence(selfId) {
             return colleagues()
                 .filter((id) => people.has(id) && now - freshest(id) < VIEWING_TTL_MS)
                 .map((id) => people.get(id))
-                .sort((a, b) => a.name.localeCompare(b.name));
+                .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
         },
         typist(now) {
             for (const [id, t] of typers) {

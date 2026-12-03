@@ -314,6 +314,11 @@ não é alvo.
   cadeado um `bell-slash` micro (`text-ink-3`, `title`/`aria-label` "Alarme do SLA silenciado", Compacto e Confortável). No menu ⋯ do
   cabeçalho, o item "Silenciar alarme do SLA" (`bell-slash`, `check` à direita quando silenciado) aparece para quem pode encerrar
   quando o SLA estourou ou já está silenciado, mesmo com o encerramento automático desligado (o menu existe se houver ao menos um item).
+  Presença da equipe (conversa aberta, não encerrada): antes das ações do cabeçalho, as iniciais dos colegas que estão vendo a
+  conversa, em círculos de 24 px sobrepostos (`bg-accent-soft`, 10 px semibold, `title` com o nome completo), até 3 e "+N" ao lado;
+  sem ninguém, nada aparece; um texto só para leitor de tela lista os nomes. Acima do campo de resposta, uma linha de 12 px
+  `text-ink-2` ("Maria está digitando…" ou "está gravando áudio…", `aria-live="polite"`) enquanto um colega digita; nota interna não
+  gera o aviso e a linha some sozinha em 8 s sem sinal. Estado em `resources/js/ticket-presence.js` (store `ticketPresence`).
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.
