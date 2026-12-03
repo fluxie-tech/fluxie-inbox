@@ -79,7 +79,8 @@ class ClaimOnReplyTest extends TestCase
     private function maria(Ticket $ticket): User
     {
         $maria = User::factory()->create(['name' => 'Maria Souza', 'role' => UserRole::ATENDENTE]);
-        assert((new ClaimTicket)($ticket, $maria));
+        // assert() some com zend.assertions=-1 (CI): a corrida precisa acontecer de fato.
+        $this->assertTrue((new ClaimTicket)($ticket, $maria));
 
         return $maria;
     }
