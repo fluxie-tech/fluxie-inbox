@@ -83,7 +83,9 @@ Prévia de PDF no mesmo padrão da prévia de foto.
   medidas da foto enviada; JPEG com EXIF `Orientation` 6 (gravado 800×600) → `[600, 800]` (orientações 5–8 trocam largura e altura);
   o cenário da Task 0 passa a gravar as medidas das fotos em pé e deitada (a "sem medida" segue nula).
 - [ ] **Step 2:** rodar → FAIL.
-- [ ] **Step 3:** implementar (`getimagesizefromstring`/`getimagesize`, com `@` ou checagem do retorno; só para mime `image/*`). No job, ler
+- [ ] **Step 3:** implementar (`getimagesizefromstring`/`getimagesize`, com `@` ou checagem do retorno; só para mime `image/*`). A
+  extensão `exif` não está na imagem Docker nem local: a orientação do JPEG sai de uma leitura curta do bloco APP1 (tag `0x0112`), sem
+  dependência nova; sem EXIF ou com erro de leitura, vale a medida crua. No job, ler
   as medidas do temporário antes de enviar ao disco (rebobinar depois).
 - [ ] **Step 4:** testes do passo 1 e os do job e do envio de mídia → PASS; Pint, PHPStan, PHPMD.
 - [ ] **Step 5:** commit `feat: guarda largura e altura das imagens recebidas e enviadas`.
