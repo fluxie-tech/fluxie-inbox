@@ -148,6 +148,24 @@ class SendOnceTest extends TestCase
         $this->assertSame(1, $this->sent());
     }
 
+    public function test_repeticao_com_anexo_ja_apagado_nao_envia_e_zera_a_bandeja(): void
+    {
+        $attach = fn (Testable $c) => $c->set('upload', UploadedFile::fake()->createWithContent('a.jpg', self::JPEG))->call('commitUpload', $this->ticket->id);
+
+        $component = $this->inbox()->set('draft', 'oi');
+        $attach($component)->call('send', null, false, 'k-1');
+        $this->assertSame(1, $this->sent());
+
+        // O navegador repete com a bandeja de antes: o primeiro envio já apagou o temporário.
+        $component->set('draft', 'oi');
+        $attach($component)->assertCount('attachments', 1);
+        $component->get('attachments')[0]->delete();
+        $component->call('send', null, false, 'k-1');
+
+        $component->assertCount('attachments', 0)->assertSet('notice', self::ALREADY_SENT);
+        $this->assertSame(1, $this->sent());
+    }
+
     public function test_mesmo_codigo_de_usuarios_diferentes_nao_se_bloqueia(): void
     {
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
