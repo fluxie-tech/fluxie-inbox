@@ -69,3 +69,71 @@ test('nota recusada não move o foco', async () => {
 
     assert.equal(focused(), 0);
 });
+
+const replyComposer = (results) => {
+    const calls = [];
+    const field = { value: 'oi', focus() {} };
+    const $wire = { draft: '', attachments: [], send: (...args) => { calls.push(args); return results.shift(); } };
+    const composer = factories.composerMode($wire, 1, 2);
+
+    composer.$el = { querySelector: () => field };
+    composer.$root = composer.$el;
+    composer.$dispatch = () => {};
+    composer.$nextTick = () => {};
+    composer.init();
+    composer.$nextTick = (fn) => fn();
+    globalThis.document.querySelector = () => null;
+
+    return { composer, calls, field };
+};
+
+test('resposta que falhou e é reenviada com o mesmo texto leva o mesmo código', async () => {
+    const { composer, calls, field } = replyComposer([Promise.reject(new Error('rede')), Promise.resolve()]);
+
+    composer.submit();
+    await settle();
+    field.dispatchEvent = () => composer.onInput({ isTrusted: false, target: field });
+    composer.set('oi'); // o texto devolvido ao campo depois da falha dispara input com o mesmo texto
+    composer.submit();
+    await settle();
+
+    assert.equal(calls.length, 2);
+    assert.match(calls[0][2], /^[A-Za-z0-9-]{1,64}$/);
+    assert.equal(calls[1][2], calls[0][2]);
+});
+
+test('resposta enviada faz o próximo envio levar código novo', async () => {
+    const { composer, calls } = replyComposer([Promise.resolve(), Promise.resolve()]);
+
+    composer.submit();
+    await settle();
+    composer.submit();
+    await settle();
+
+    assert.notEqual(calls[1][2], calls[0][2]);
+});
+
+test('anexo mudado zera o código do envio', async () => {
+    const { composer, calls } = replyComposer([Promise.reject(new Error('rede')), Promise.resolve()]);
+
+    composer.submit();
+    await settle();
+    composer.attachmentsChanged();
+    composer.submit();
+    await settle();
+
+    assert.notEqual(calls[1][2], calls[0][2]);
+});
+
+test('confirmar a pergunta reenvia com o mesmo código', async () => {
+    const { composer, calls } = replyComposer([Promise.reject(new Error('rede')), Promise.resolve()]);
+
+    composer.submit();
+    await settle();
+    composer.submit(true);
+    await settle();
+
+    assert.equal(calls[1][1], true);
+    assert.ok(calls[0][2]);
+    assert.equal(calls[1][2], calls[0][2]);
+});

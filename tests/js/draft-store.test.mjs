@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from '../../resources/js/draft-store.js';
+import { anchorFor, draftAfterSend, nextSendKey, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from '../../resources/js/draft-store.js';
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -88,4 +88,14 @@ test('visibleMax lê o maior id de mensagem da conversa na tela; vazio ou ausent
 test('anchorFor: trocar de Nota para Responder usa typing e mantém a âncora; só a troca de conversa reancora', () => {
     assert.equal(anchorFor({ anchor: 5, visibleMax: 9, event: 'typing' }), 5);
     assert.equal(anchorFor({ anchor: 5, visibleMax: 9, event: 'restore' }), 9);
+});
+
+test('nextSendKey cria código na primeira vez, repete com o mesmo texto e troca com outro', () => {
+    let n = 0;
+    const make = () => `k${++n}`;
+    const first = nextSendKey(null, 'oi', make);
+
+    assert.deepEqual(first, { key: 'k1', text: 'oi' });
+    assert.equal(nextSendKey(first, 'oi', make), first);
+    assert.deepEqual(nextSendKey(first, 'oi!', make), { key: 'k2', text: 'oi!' });
 });

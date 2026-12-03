@@ -9,7 +9,7 @@ import { askConfirm } from './confirm-dialog.js';
 import { consumeEscape } from './escape-consumer.js';
 import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from './mention-search.js';
 import { isReloadingForVersion } from './reload-marker.js';
-import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
+import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -47,6 +47,9 @@ document.addEventListener('alpine:init', () => {
         // O maior id de mensagem na tela quando começou a escrever (ver `anchorFor`): se um colega ou o celular responder depois,
         // o servidor pergunta antes de enviar. Sem texto, sem âncora.
         anchor: null,
+
+        // O código do envio em curso (`{ key, text }`): a repetição do mesmo texto leva o mesmo código e o servidor não envia em dobro.
+        sendKey: null,
 
         // Lista do @ (só no modo nota): a lista de quem pode ser mencionado vem do servidor uma vez por conversa; `chosen` são
         // os escolhidos na lista, e só os cujo `@Nome` ainda está no texto seguem no envio (o servidor confere de novo).
@@ -90,6 +93,12 @@ document.addEventListener('alpine:init', () => {
             const active = this.filled || ($wire.attachments ?? []).length > 0;
 
             this.anchor = active ? anchorFor({ anchor: this.anchor, visibleMax: visibleMax(), event }) : null;
+        },
+
+        // Anexo entrou ou saiu: o envio é outro, com código novo.
+        attachmentsChanged() {
+            this.sendKey = null;
+            this.reanchor('typing');
         },
 
         load(mode) {
@@ -343,7 +352,7 @@ document.addEventListener('alpine:init', () => {
 
             this.save(sent, '');
 
-            const call = sent === 'note' ? this.noteIds(text).then((ids) => $wire.saveNote(ids)) : $wire.send(this.anchor, confirmed);
+            const call = sent === 'note' ? this.noteIds(text).then((ids) => $wire.saveNote(ids)) : this.sendReply(text, confirmed);
             const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
 
             this.closeMention();
@@ -361,8 +370,18 @@ document.addEventListener('alpine:init', () => {
 
                 if (sent === 'reply') {
                     this.afterSend();
+
+                    if (($wire.draft ?? '') === '') {
+                        this.sendKey = null;
+                    }
                 }
             }).catch(() => restore(true));
+        },
+
+        sendReply(text, confirmed) {
+            this.sendKey = nextSendKey(this.sendKey, text, () => crypto.randomUUID());
+
+            return $wire.send(this.anchor, confirmed, this.sendKey.key);
         },
 
         // O servidor não enviou e perguntou (alguém respondeu enquanto escrevia): "Enviar" volta por `submit`, com o mesmo cuidado
