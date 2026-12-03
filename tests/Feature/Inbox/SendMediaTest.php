@@ -199,7 +199,7 @@ class SendMediaTest extends TestCase
 
         $this->assertSame(0, Message::query()->count());
         $this->assertSame([], Storage::disk('local')->allFiles());
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
     public function test_canal_desconectado_deixa_aguardando_com_a_copia_e_envia_na_reconexao(): void

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Google;
 
+use App\Events\ContactUpdated;
 use App\Models\Contact;
 use App\Services\Google\GoogleAgenda;
 use App\Services\Google\GooglePerson;
 use App\Services\Google\GoogleToContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class GoogleToContactTest extends TestCase
@@ -174,5 +176,21 @@ class GoogleToContactTest extends TestCase
         $this->assertSame(['name' => ['Mari', 'Ana Souza']], $changes);
         $this->assertSame('Mari', $contact->fresh()?->name);
         $this->assertNull($contact->fresh()?->google_pulled_at);
+    }
+
+    public function test_pull_que_muda_o_nome_avisa_as_telas_e_sem_mudanca_nao(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Antes']);
+        Event::fake([ContactUpdated::class]);
+
+        $this->apply($contact, $this->person(new GoogleAgenda(name: 'Ana Souza')));
+
+        Event::assertDispatchedTimes(ContactUpdated::class, 1);
+        Event::assertDispatched(ContactUpdated::class, fn (ContactUpdated $e) => $e->contactId === $contact->id);
+
+        Event::fake([ContactUpdated::class]);
+        $this->apply($contact, $this->person(new GoogleAgenda(name: 'Ana Souza')));
+
+        Event::assertNotDispatched(ContactUpdated::class);
     }
 }

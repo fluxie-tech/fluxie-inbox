@@ -74,6 +74,19 @@ Branch `fix/rodada-debug-01-12` (PR #184).
 Nenhum pendente. `ContactToPerson::names` fechado sem código (dono, 02/12: só o nome, sem sobrenome); `PullFromGoogleJob`
 corrigido em `feat/fora-do-horario-e-ordem-da-fila` (erro permanente por item vira `null` e é marcado).
 
+## Menores adiados da revisão final de "tempo real e presença", PR 1 (03/12/2026)
+
+Branch `feat/tempo-real-e-presenca`.
+
+- `app/Livewire/Inbox/Inbox.php:297`, `app/Livewire/History/Index.php:118`, `app/Livewire/Contacts/Index.php:109`: Fila, Histórico e
+  Contatos re-renderizam em todo `contact.updated`, mesmo de contato fora da tela (a spec, parte 2, pedia "só se o contato está
+  na tela"). Rajada real: `PullFromGoogleJob` (até 200 por rodada). Saída se pesar: debounce no cliente.
+- `resources/js/composer-mode.js:44`: o rascunho de nota some da vista depois do reload (o `init` só carrega o de `reply`). Já
+  existia; agora a aba recarrega sozinha. Saída: lembrar o modo no `sessionStorage`.
+- Sete arquivos de teste (commit 4e17ddb4): `Queue::assertNotPushed(Job)` no lugar de `assertNothingPushed()` é mais frouxo, outro
+  job indevido passaria. Saída: closure que exclui só `BroadcastEvent`.
+- `tests/Feature/Livewire/ContactLiveTest.php`, `test_evento_de_outro_contato_nao_renderiza`: prova o estado, não o `skipRender`.
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.

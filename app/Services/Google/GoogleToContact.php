@@ -2,6 +2,7 @@
 
 namespace App\Services\Google;
 
+use App\Events\ContactUpdated;
 use App\Models\Contact;
 use App\Support\ContactFieldRules;
 use App\Support\PhoneFormat;
@@ -40,6 +41,11 @@ class GoogleToContact
             // Sem evento: o gancho de `Contact` empurraria `updated_at` 1 s à frente se os dois instantes já fossem iguais ao de agora.
             $locked->forceFill($attributes + ['google_pulled_at' => $now] + $stamps)->saveQuietly();
             $contact->setRawAttributes($locked->getAttributes(), true);
+
+            // `saveQuietly` não passa pelo gancho do modelo: o aviso às telas é explícito, só se algo visível mudou.
+            if ($changes !== []) {
+                ContactUpdated::dispatch($contact->id);
+            }
 
             return $changes;
         });

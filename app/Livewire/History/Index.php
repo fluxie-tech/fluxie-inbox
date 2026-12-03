@@ -11,10 +11,10 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\HistorySearch;
 use App\Services\Inbox\HistoryTicketView;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -63,7 +63,7 @@ class Index extends Component
     {
         // Vindo do "Ver todos" de um contato, o que interessa são os antigos: sem a janela padrão.
         $this->defaultFrom = $this->contactId === null
-            ? CarbonImmutable::now(config()->string('app.display_timezone'))->subDays(self::DEFAULT_DAYS)->toDateString()
+            ? now(config()->string('app.display_timezone'))->subDays(self::DEFAULT_DAYS)->toDateString()
             : '';
 
         if ($this->from === '') {
@@ -113,6 +113,12 @@ class Index extends Component
 
         $this->ticketId = $ticket->id;
     }
+
+    /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
+    #[On('echo-private:inbox,.ticket.updated')]
+    #[On('echo-private:inbox,.contact.updated')]
+    #[On('realtime-reconnected')]
+    public function refresh(): void {}
 
     public function render(HistoryTicketView $ticketView): View
     {

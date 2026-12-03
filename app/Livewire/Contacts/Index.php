@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Tag;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -104,6 +105,11 @@ class Index extends Component
         $this->notice = $result['created'] ? '' : 'Este número já estava cadastrado: abri o contato existente.';
         $this->reset('newPhone', 'newName', 'showNew');
     }
+
+    /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
+    #[On('echo-private:inbox,.contact.updated')]
+    #[On('realtime-reconnected')]
+    public function refresh(): void {}
 
     public function render(): View
     {

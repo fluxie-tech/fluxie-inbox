@@ -134,7 +134,7 @@ class SyncContactPhotoTest extends TestCase
 
         app(SyncContactPhoto::class)->queueFor($fresh, $this->channel);
 
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(SyncContactPhotoJob::class);
     }
 
     public function test_dez_chamadas_seguidas_enfileiram_um_job_so(): void

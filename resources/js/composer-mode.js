@@ -6,7 +6,8 @@
 
 import { insertAt } from './composer-insert.js';
 import { consumeEscape } from './escape-consumer.js';
-import { draftTicketId, draftTicketIds, parseDraft, staleDraftKeys } from './draft-store.js';
+import { isReloadingForVersion } from './reload-marker.js';
+import { draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys } from './draft-store.js';
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -177,17 +178,21 @@ document.addEventListener('alpine:init', () => {
             this.save('note', this.field()?.value ?? '');
         },
 
+        // O rascunho sai do storage antes do envio: se a resposta do Enviar fizer a página recarregar (versão nova), o texto que já
+        // saiu não volta ao campo. Validação recusada ou falha devolvem o texto ao storage.
         submit() {
             const sent = this.mode;
+            const text = this.field()?.value ?? '';
+
+            this.save(sent, '');
+
             const call = sent === 'note' ? $wire.saveNote() : $wire.send();
+            const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
 
             call.then(() => {
-                if ($wire.draft === '') {
-                    this.save(sent, '');
-                }
-
+                restore(false);
                 this.$nextTick(() => this.sync());
-            });
+            }).catch(() => restore(true));
         },
     }));
 });

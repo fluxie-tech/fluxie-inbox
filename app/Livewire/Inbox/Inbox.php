@@ -294,6 +294,9 @@ class Inbox extends Component
      */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('echo-private:inbox,.channel.status')]
+    // Nome do contato mudou (ficha, agenda, Google): lista e cabeçalho relêem o banco.
+    #[On('echo-private:inbox,.contact.updated')]
+    #[On('contact-saved')]
     #[On('realtime-reconnected')]
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.
     #[On('tags-changed')]

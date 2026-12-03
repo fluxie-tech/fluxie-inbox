@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { draftTicketId, draftTicketIds, parseDraft, staleDraftKeys } from '../../resources/js/draft-store.js';
+import { draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys } from '../../resources/js/draft-store.js';
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -52,4 +52,11 @@ test('draftTicketIds mantém a ordem de entrada quando duas datas empatam', () =
         ['rascunho:1:20:reply', at],
     ];
     assert.deepEqual(draftTicketIds(entries, 1), [30, 10, 20]);
+});
+
+test('draftAfterSend: enviou, some; validação recusou, fica o que o servidor devolveu; falha de rede devolve o texto guardado; cancelada pelo reload por versão não devolve nada', () => {
+    assert.equal(draftAfterSend('oi', '', false), '');
+    assert.equal(draftAfterSend('oi', 'oi editado', false), 'oi editado');
+    assert.equal(draftAfterSend('oi', '', true), 'oi');
+    assert.equal(draftAfterSend('oi', '', true, true), '');
 });

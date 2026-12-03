@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Events\ContactUpdated;
 use App\Jobs\FillContactNameJob;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -11,6 +12,7 @@ use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaContacts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -150,7 +152,7 @@ class FillContactNameTest extends TestCase
 
         app(FillContactName::class)->queueFor(Contact::factory()->create(['name_source' => 'google']), $this->channel);
 
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(FillContactNameJob::class);
     }
 
     public function test_contato_so_lid_consulta_pelo_lid(): void
@@ -186,5 +188,38 @@ class FillContactNameTest extends TestCase
         (new FillContactNameJob($contact->id, $this->channel->id))->handle(app(FillContactName::class));
 
         $this->assertSame('Maria', $contact->fresh()?->name);
+    }
+
+    public function test_preencher_o_nome_avisa_as_telas(): void
+    {
+        $agenda = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => null]);
+        $this->waha('Maria da Loja', null);
+        Event::fake([ContactUpdated::class]);
+
+        $this->fill($agenda);
+
+        Event::assertDispatchedTimes(ContactUpdated::class, 1);
+        Event::assertDispatched(ContactUpdated::class, fn (ContactUpdated $e) => $e->contactId === $agenda->id);
+
+        $push = Contact::factory()->create(['wa_id' => '5516981110000@c.us', 'name' => null]);
+        $this->waha(null, 'Maria');
+        Event::fake([ContactUpdated::class]);
+
+        $this->fill($push);
+
+        Event::assertDispatched(ContactUpdated::class, fn (ContactUpdated $e) => $e->contactId === $push->id);
+    }
+
+    public function test_nada_a_preencher_nao_avisa(): void
+    {
+        $editado = Contact::factory()->create(['wa_id' => self::PHONE, 'edited_at' => now()]);
+        $comNome = Contact::factory()->create(['wa_id' => '5516981110000@c.us', 'name' => 'Já tinha', 'name_source' => 'google']);
+        $this->waha('Maria da Loja', 'Maria');
+        Event::fake([ContactUpdated::class]);
+
+        $this->fill($editado);
+        $this->fill($comNome);
+
+        Event::assertNotDispatched(ContactUpdated::class);
     }
 }

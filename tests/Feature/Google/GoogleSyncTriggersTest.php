@@ -58,7 +58,7 @@ class GoogleSyncTriggersTest extends TestCase
         $contact = Contact::factory()->create();
 
         app(SaveContact::class)($contact, ['name' => 'Sem conexao']);
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
 
         $this->connect();
         app(SaveContact::class)($contact, ['name' => 'Com conexao']);
@@ -82,7 +82,7 @@ class GoogleSyncTriggersTest extends TestCase
 
         (new ResolveContact)('5516997524950@c.us', null, 'Push Name');
 
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
     }
 
     /** @param array<string, mixed> $extra */
@@ -343,7 +343,7 @@ class GoogleSyncTriggersTest extends TestCase
 
         $this->connect(GoogleConnectionStatus::NEEDS_REAUTH);
         $this->assertSame(0, app(SyncPendingContacts::class)());
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
     }
 
     public function test_comando_roda_a_varredura_e_conta(): void

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\ContactUpdated;
 use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
 use Carbon\CarbonImmutable;
@@ -69,6 +70,21 @@ class Contact extends Model
 
             if ($synced !== null && ! $contact->isDirty(['google_synced_at', 'updated_at']) && ! now()->startOfSecond()->gt($synced)) {
                 $contact->updated_at = $synced->addSecond();
+            }
+        });
+
+        // Aviso às telas de toda gravação pelo modelo; colunas de controle (Google, checagem da foto) ficam mudas. Quem grava sem
+        // gancho avisa por conta própria (FillContactName, GoogleToContact). PurgeMediaCommand (limpeza em massa) não avisa de propósito.
+        static::created(fn (Contact $contact) => ContactUpdated::dispatch($contact->id));
+
+        static::updated(function (Contact $contact): void {
+            $visible = array_filter(
+                array_keys($contact->getChanges()),
+                fn (string $column) => ! in_array($column, ['updated_at', 'avatar_checked_at'], true) && ! str_starts_with($column, 'google_'),
+            );
+
+            if ($visible !== []) {
+                ContactUpdated::dispatch($contact->id);
             }
         });
     }

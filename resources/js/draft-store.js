@@ -55,3 +55,15 @@ export function draftTicketIds(entries, userId) {
     // sort é estável: empate fica na ordem de entrada
     return [...oldest.keys()].sort((a, b) => (oldest.get(a) < oldest.get(b) ? -1 : Number(oldest.get(a) > oldest.get(b))));
 }
+
+/**
+ * O que o rascunho guarda depois do envio: o texto de volta se a chamada falhou (rede), senão o que o servidor deixou no campo
+ * (vazio = enviou). Cancelada pelo reload por versão (`reloading`): a resposta chegou, o servidor já processou, nada volta.
+ */
+export function draftAfterSend(sent, serverDraft, failed, reloading = false) {
+    if (reloading) {
+        return '';
+    }
+
+    return failed ? sent : serverDraft;
+}
