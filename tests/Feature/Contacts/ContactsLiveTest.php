@@ -34,12 +34,21 @@ class ContactsLiveTest extends TestCase
     public function test_busca_etiqueta_e_pagina_seguem_iguais_depois_do_evento(): void
     {
         $tag = Tag::factory()->create(['scope' => 'contato']);
-        $page = $this->page()->set('search', 'a')->set('tagId', $tag->id)->call('gotoPage', 2);
+        $contacts = collect(range(1, 26))->map(function (int $i) use ($tag): Contact {
+            $contact = Contact::factory()->create(['name' => sprintf('Ana %02d', $i)]);
+            $contact->tags()->attach($tag);
 
-        $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => 1])
+            return $contact;
+        });
+        $page = $this->page()->set('search', 'a')->set('tagId', $tag->id)->call('gotoPage', 2)
+            ->assertSee('Ana 26')->assertDontSee('Ana 01');
+
+        $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contacts->first()->id])
             ->assertSet('search', 'a')
             ->assertSet('tagId', $tag->id)
-            ->assertSet('paginators.page', 2);
+            ->assertSet('paginators.page', 2)
+            ->assertSee('Ana 26')
+            ->assertDontSee('Ana 01');
     }
 
     public function test_reconexao_tambem_re_renderiza(): void

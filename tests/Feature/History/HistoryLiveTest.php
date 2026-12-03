@@ -18,13 +18,15 @@ class HistoryLiveTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function closed(Contact $contact): Ticket
+    private ?Channel $channel = null;
+
+    private function closed(Contact $contact, int $minutesAgo = 0): Ticket
     {
         return Ticket::factory()->create([
-            'channel_id' => Channel::factory()->create()->id,
+            'channel_id' => ($this->channel ??= Channel::factory()->create())->id,
             'contact_id' => $contact->id,
             'status' => TicketStatus::ENCERRADO,
-            'closed_at' => now(),
+            'closed_at' => now()->subMinutes($minutesAgo),
         ]);
     }
 
@@ -67,6 +69,19 @@ class HistoryLiveTest extends TestCase
             ->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id])
             ->assertSee('Nome Novo')
             ->assertDontSee('Nome Antigo');
+    }
+
+    public function test_pagina_2_segue_a_mesma_depois_do_evento(): void
+    {
+        $tickets = collect(range(1, 26))->map(fn (int $i): Ticket => $this->closed(Contact::factory()->create(['name' => sprintf('Cliente %02d', $i)]), $i));
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)
+            ->call('gotoPage', 2)
+            ->assertSee('Cliente 26')->assertDontSee('Cliente 01');
+
+        $page->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $tickets->first()->id])
+            ->assertSet('paginators.page', 2)
+            ->assertSee('Cliente 26')
+            ->assertDontSee('Cliente 01');
     }
 
     public function test_reconexao_tambem_relê(): void
