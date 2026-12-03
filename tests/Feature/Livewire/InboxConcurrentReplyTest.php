@@ -109,4 +109,35 @@ class InboxConcurrentReplyTest extends TestCase
         $this->inbox()->set('draft', 'Olá')->call('send', $this->anchor)->call('dismissSendQuestion')
             ->assertSet('confirmSendQuestion', null)->assertSet('draft', 'Olá');
     }
+
+    public function test_envio_so_de_anexo_pergunta_e_confirmado_envia(): void
+    {
+        $jpeg = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00";
+        $component = $this->inbox()
+            ->set('upload', UploadedFile::fake()->createWithContent('foto.jpg', $jpeg))->call('commitUpload', $this->ticket->id)
+            ->call('send', $this->anchor);
+
+        $component->assertSet('confirmSendQuestion', self::QUESTION);
+        $this->assertSame(0, $this->outgoing());
+
+        $component->call('send', $this->anchor, true)->assertSet('confirmSendQuestion', null);
+        $this->assertSame(1, $this->outgoing());
+    }
+
+    public function test_retorno_antecipado_nao_deixa_a_pergunta_velha_aberta(): void
+    {
+        $this->inbox()->set('draft', 'Olá')->call('send', $this->anchor)
+            ->assertSet('confirmSendQuestion', self::QUESTION)
+            ->set('draft', '')->call('send', $this->anchor)
+            ->assertSet('confirmSendQuestion', null);
+    }
+
+    public function test_voz_de_outro_ticket_nao_deixa_a_pergunta_velha_aberta(): void
+    {
+        $voice = UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64));
+        $this->inbox()->set('voice', $voice)->call('sendVoice', $this->ticket->id, $this->anchor)
+            ->assertSet('confirmSendQuestion', self::QUESTION)
+            ->call('sendVoice', $this->ticket->id + 999, $this->anchor)
+            ->assertSet('confirmSendQuestion', null);
+    }
 }

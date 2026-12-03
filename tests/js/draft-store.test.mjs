@@ -84,3 +84,8 @@ test('visibleMax lê o maior id de mensagem da conversa na tela; vazio ou ausent
     assert.equal(visibleMax(page('')), null);
     assert.equal(visibleMax(page(undefined)), null);
 });
+
+test('anchorFor: trocar de Nota para Responder usa typing e mantém a âncora; só a troca de conversa reancora', () => {
+    assert.equal(anchorFor({ anchor: 5, visibleMax: 9, event: 'typing' }), 5);
+    assert.equal(anchorFor({ anchor: 5, visibleMax: 9, event: 'restore' }), 9);
+});

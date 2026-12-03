@@ -69,7 +69,9 @@ document.addEventListener('alpine:init', () => {
 
         // Âncora de acordo com o evento; campo vazio solta a âncora.
         reanchor(event) {
-            this.anchor = this.filled ? anchorFor({ anchor: this.anchor, visibleMax: visibleMax(), event }) : null;
+            const active = this.filled || ($wire.attachments ?? []).length > 0;
+
+            this.anchor = active ? anchorFor({ anchor: this.anchor, visibleMax: visibleMax(), event }) : null;
         },
 
         load(mode) {
@@ -177,7 +179,7 @@ document.addEventListener('alpine:init', () => {
             this.save(this.mode, this.field()?.value ?? '');
             this.mode = next;
             this.set(this.load(next));
-            this.reanchor(next === 'reply' ? 'switch' : 'typing');
+            this.reanchor('typing'); // trocar de modo mantém a âncora; só a troca de conversa (init) reancora
             this.$dispatch('composer-mode', next);
             this.field()?.focus();
         },
@@ -220,7 +222,7 @@ document.addEventListener('alpine:init', () => {
 
             if (question) {
                 askConfirm(question, 'Enviar').then((ok) => (ok ? this.submit(true) : $wire.dismissSendQuestion()));
-            } else if (($wire.draft ?? '') === '') {
+            } else if (($wire.draft ?? '') === '' && ($wire.attachments ?? []).length === 0) {
                 this.anchor = null;
             }
         },

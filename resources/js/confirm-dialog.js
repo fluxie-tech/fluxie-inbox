@@ -32,8 +32,9 @@ let pendingKey = '';
 export function askConfirm(message, label = 'Confirmar') {
     const dialog = document.getElementById('confirm-dialog');
 
+    // Sem o diálogo no layout não há como confirmar: nada é enviado.
     if (!dialog) {
-        return Promise.resolve(window.confirm(message));
+        return Promise.resolve(false);
     }
 
     return new Promise((resolve) => {

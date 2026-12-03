@@ -147,6 +147,7 @@ trait ComposesMessages
     {
         $ticket = $this->selected();
         $this->authorize('reply', $ticket);
+        $this->confirmSendQuestion = null;
 
         $this->draft = trim($this->draft);
 
@@ -229,6 +230,7 @@ trait ComposesMessages
     {
         $ticket = $this->selected();
         $this->authorize('reply', $ticket);
+        $this->confirmSendQuestion = null;
         $this->resetErrorBag('voice');
 
         $file = $this->voice;
