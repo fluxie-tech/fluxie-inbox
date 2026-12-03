@@ -2,7 +2,7 @@
 // deixa o pedido pendurado para sempre (a conversa congela). Lendo o corpo aqui dentro, a falha vira
 // rejeição do fetch e cai no catch do Livewire (failure + finish).
 // shortcut: tirar quando o Livewire ler o corpo dentro do try do sendRequest.
-const NO_BODY = [101, 204, 205, 304];
+const NO_BODY = [204, 205, 304];
 
 export function guardLivewireFetch(fetchImpl) {
     return async function (input, init) {
