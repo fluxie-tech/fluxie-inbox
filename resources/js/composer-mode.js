@@ -379,7 +379,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         sendReply(text, confirmed) {
-            this.sendKey = nextSendKey(this.sendKey, text, () => crypto.randomUUID());
+            this.sendKey = nextSendKey(this.sendKey, text, () => globalThis.crypto?.randomUUID?.() ?? `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`);
 
             return $wire.send(this.anchor, confirmed, this.sendKey.key);
         },

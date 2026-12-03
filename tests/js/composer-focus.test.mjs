@@ -70,10 +70,10 @@ test('nota recusada não move o foco', async () => {
     assert.equal(focused(), 0);
 });
 
-const replyComposer = (results) => {
+const replyComposer = (results, wire = {}) => {
     const calls = [];
     const field = { value: 'oi', focus() {} };
-    const $wire = { draft: '', attachments: [], send: (...args) => { calls.push(args); return results.shift(); } };
+    const $wire = { draft: '', attachments: [], ...wire, send: (...args) => { calls.push(args); return results.shift(); } };
     const composer = factories.composerMode($wire, 1, 2);
 
     composer.$el = { querySelector: () => field };
@@ -136,4 +136,34 @@ test('confirmar a pergunta reenvia com o mesmo código', async () => {
     assert.equal(calls[1][1], true);
     assert.ok(calls[0][2]);
     assert.equal(calls[1][2], calls[0][2]);
+});
+
+test('pergunta pendente mantém o código e o envio confirmado leva o mesmo', async () => {
+    const { composer, calls } = replyComposer([Promise.resolve(), Promise.resolve()], { draft: 'oi', confirmSendQuestion: 'Enviar mesmo?', dismissSendQuestion() {} });
+
+    globalThis.document.getElementById = () => null;
+    composer.submit();
+    await settle();
+    composer.submit(true);
+    await settle();
+
+    assert.equal(calls[1][1], true);
+    assert.ok(calls[0][2]);
+    assert.equal(calls[1][2], calls[0][2]);
+});
+
+test('sem crypto.randomUUID (http fora de contexto seguro) o código sai mesmo assim', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    const { composer, calls } = replyComposer([Promise.resolve()]);
+
+    Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+
+    try {
+        composer.submit();
+        await settle();
+    } finally {
+        Object.defineProperty(globalThis, 'crypto', original);
+    }
+
+    assert.match(calls[0][2], /^[A-Za-z0-9-]{1,64}$/);
 });
