@@ -3,6 +3,7 @@
 namespace App\Livewire\Inbox\Concerns;
 
 use App\Actions\Inbox\SendComposedMessage;
+use App\Events\AgentTyping;
 use App\Models\QuickReply;
 use App\Models\Ticket;
 use App\Services\Inbox\AgentRateLimits;
@@ -209,6 +210,7 @@ trait ComposesMessages
         }
 
         app(Presence::class)->announce($ticket, $on, $recording);
+        AgentTyping::dispatch($ticket->id, $this->user()->id, $on, $recording);
     }
 
     /** Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. */
