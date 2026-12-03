@@ -42,6 +42,7 @@ const noteComposer = (saveNote) => {
     const composer = factories.composerMode({ saveNote, draft: '' }, 1, 2);
 
     composer.$el = { querySelector: () => field };
+    composer.$root = composer.$el;
     composer.$nextTick = () => {};
     composer.$dispatch = () => {};
     composer.init();
