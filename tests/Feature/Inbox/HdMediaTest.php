@@ -96,4 +96,24 @@ class HdMediaTest extends TestCase
 
         $this->assertSame(1, Message::query()->count());
     }
+
+    public function test_a_filha_hd_com_chaves_em_pascal_case_tambem_e_ignorada(): void
+    {
+        $this->assertNull($this->ingest('false_'.self::PEER.'_HD', [
+            'AssociatedChildMessage' => ['Message' => ['VideoMessage' => ['mimetype' => 'video/mp4']]],
+            'MessageContextInfo' => ['MessageAssociation' => ['AssociationType' => 5]],
+        ]));
+
+        $this->assertSame(0, Message::query()->count());
+    }
+
+    public function test_a_filha_hd_com_o_tipo_em_texto_tambem_e_ignorada(): void
+    {
+        $child = $this->child(10, 'imageMessage');
+        $child['messageContextInfo']['messageAssociation']['associationType'] = '10';
+
+        $this->assertNull($this->ingest('false_'.self::PEER.'_HD', $child));
+
+        $this->assertSame(0, Message::query()->count());
+    }
 }

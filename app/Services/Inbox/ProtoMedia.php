@@ -14,8 +14,18 @@ final class ProtoMedia
      */
     public static function isHdChild(array $data): bool
     {
-        return in_array(data_get($data, '_data.Message.messageContextInfo.messageAssociation.associationType'), [5, 10], true)
-            && data_get($data, '_data.Message.associatedChildMessage.message') !== null;
+        $message = data_get($data, '_data.Message');
+        $association = self::key(self::key($message, 'messageContextInfo'), 'messageAssociation');
+        $type = self::key($association, 'associationType');
+
+        return is_scalar($type) && in_array((string) $type, ['5', '10'], true)
+            && self::key(self::key($message, 'associatedChildMessage'), 'message') !== null;
+    }
+
+    /** O filho de um nó do proto, em camelCase ou PascalCase (o GOWS manda das duas formas). */
+    private static function key(mixed $node, string $key): mixed
+    {
+        return is_array($node) ? ($node[$key] ?? $node[ucfirst($key)] ?? null) : null;
     }
 
     /**
