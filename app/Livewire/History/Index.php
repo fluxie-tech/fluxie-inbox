@@ -11,7 +11,6 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\HistorySearch;
 use App\Services\Inbox\HistoryTicketView;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -64,7 +63,7 @@ class Index extends Component
     {
         // Vindo do "Ver todos" de um contato, o que interessa são os antigos: sem a janela padrão.
         $this->defaultFrom = $this->contactId === null
-            ? CarbonImmutable::now(config()->string('app.display_timezone'))->subDays(self::DEFAULT_DAYS)->toDateString()
+            ? now(config()->string('app.display_timezone'))->subDays(self::DEFAULT_DAYS)->toDateString()
             : '';
 
         if ($this->from === '') {

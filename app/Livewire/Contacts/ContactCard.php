@@ -226,7 +226,11 @@ class ContactCard extends Component
         }
     }
 
-    /** O contato mudou por fora (outra aba, agenda, Google): a ficha relê, menos a de outro contato ou com o formulário aberto. */
+    /**
+     * O contato mudou por fora (outra aba, agenda, Google): a ficha relê, menos a de outro contato ou com o formulário aberto.
+     *
+     * @param  array{contact_id?: int}  $payload
+     */
     #[On('echo-private:inbox,.contact.updated')]
     public function contactUpdated(array $payload = []): void
     {

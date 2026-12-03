@@ -36,8 +36,10 @@ class AdminDatabaseTest extends TestCase
         foreach (array_unique($this->created) as $name) {
             try {
                 DB::connection('pgsql_admin')->statement('DROP DATABASE IF EXISTS "'.$name.'" WITH (FORCE)');
-            } catch (Throwable) {
+            } catch (Throwable $e) {
                 // Um DROP que falha não pode deixar os bancos seguintes de sobra para o próximo teste do processo.
+                fwrite(STDERR, "tearDown: DROP DATABASE {$name} falhou: {$e->getMessage()}
+");
             }
         }
 

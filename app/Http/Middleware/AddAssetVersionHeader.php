@@ -9,11 +9,16 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AddAssetVersionHeader
 {
+    /**
+     * @param  Closure(Request): Response  $next
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
 
-        if (($version = AssetVersion::current()) !== null) {
+        $version = AssetVersion::current();
+
+        if ($version !== null) {
             $response->headers->set('X-App-Version', $version);
         }
 
