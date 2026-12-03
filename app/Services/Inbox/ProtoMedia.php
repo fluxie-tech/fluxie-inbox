@@ -2,6 +2,8 @@
 
 namespace App\Services\Inbox;
 
+use Throwable;
+
 /** O que o proto cru do GOWS (`_data.Message`) diz sobre uma mídia quando o evento normalizado do WAHA não diz. */
 final class ProtoMedia
 {
@@ -14,6 +16,58 @@ final class ProtoMedia
     {
         return in_array(data_get($data, '_data.Message.messageContextInfo.messageAssociation.associationType'), [5, 10], true)
             && data_get($data, '_data.Message.associatedChildMessage.message') !== null;
+    }
+
+    /**
+     * Largura e altura (px) de foto, vídeo ou figurinha, do primeiro desses tipos presente; nulas fora de 1..20000.
+     *
+     * @return array{?int, ?int}
+     */
+    public static function dimensions(mixed $message): array
+    {
+        foreach (['imageMessage', 'videoMessage', 'stickerMessage'] as $kind) {
+            $node = is_array($message) ? ($message[$kind] ?? $message[ucfirst($kind)] ?? null) : null;
+
+            if (is_array($node)) {
+                return self::pair($node['width'] ?? $node['Width'] ?? null, $node['height'] ?? $node['Height'] ?? null);
+            }
+        }
+
+        return [null, null];
+    }
+
+    /**
+     * Largura e altura de um arquivo de imagem local (o painel não tem proto); nulas se não der para ler.
+     *
+     * @return array{?int, ?int}
+     */
+    public static function imageFile(string $path): array
+    {
+        try {
+            $size = getimagesize($path);
+        } catch (Throwable) {
+            $size = false; // imagem corrompida: sem medida, o envio segue
+        }
+
+        return $size === false ? [null, null] : self::pair($size[0], $size[1]);
+    }
+
+    /**
+     * Medida só vale inteira: um lado fora de 1..20000 ou não numérico descarta os dois.
+     *
+     * @return array{?int, ?int}
+     */
+    private static function pair(mixed $width, mixed $height): array
+    {
+        $w = self::pixels($width);
+        $h = self::pixels($height);
+
+        return $w === null || $h === null ? [null, null] : [$w, $h];
+    }
+
+    private static function pixels(mixed $value): ?int
+    {
+        return is_numeric($value) && (int) $value >= 1 && (int) $value <= 20000 ? (int) $value : null;
     }
 
     /**

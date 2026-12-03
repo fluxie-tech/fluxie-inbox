@@ -1,0 +1,136 @@
+<?php
+
+namespace Tests\Feature\Inbox;
+
+use App\Enums\TicketStatus;
+use App\Models\Channel;
+use App\Models\Contact;
+use App\Models\Message;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Models\WahaEvent;
+use App\Services\Inbox\IngestMessage;
+use App\Services\Inbox\SendTicketMedia;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class MediaDimensionsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PEER = '5516997524950@c.us';
+
+    private Channel $channel;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Queue::fake();
+        Storage::fake('local');
+        $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+    }
+
+    /** @param  array<string, mixed>  $proto */
+    private function ingest(array $proto): Message
+    {
+        $event = WahaEvent::create([
+            'waha_event_id' => 'evt_'.uniqid(),
+            'channel_id' => $this->channel->id,
+            'event' => 'message',
+            'session' => 'main',
+            'payload' => ['event' => 'message', 'session' => 'main', 'payload' => [
+                'id' => 'false_'.self::PEER.'_'.uniqid(),
+                'from' => self::PEER,
+                'to' => self::PEER,
+                'fromMe' => false,
+                'body' => '',
+                'timestamp' => 1_793_000_000,
+                'hasMedia' => true,
+                'media' => ['filename' => null, 'mimetype' => 'image/jpeg'],
+                '_data' => ['Message' => $proto],
+            ]],
+            'received_at' => now(),
+        ]);
+
+        return app(IngestMessage::class)($event) ?? $this->fail('mensagem não gravada');
+    }
+
+    /** @return iterable<string, array{string, int, int}> */
+    public static function tipos(): iterable
+    {
+        yield 'vídeo em pé' => ['videoMessage', 720, 1280];
+        yield 'foto' => ['imageMessage', 1600, 1200];
+        yield 'figurinha' => ['stickerMessage', 512, 512];
+    }
+
+    #[DataProvider('tipos')]
+    public function test_grava_a_medida_do_proto(string $kind, int $width, int $height): void
+    {
+        $message = $this->ingest([$kind => ['width' => $width, 'height' => $height]]);
+
+        $this->assertSame([$width, $height], [$message->media_width, $message->media_height]);
+    }
+
+    public function test_sem_a_medida_fica_nulo(): void
+    {
+        $message = $this->ingest(['imageMessage' => ['mimetype' => 'image/jpeg']]);
+
+        $this->assertNull($message->media_width);
+        $this->assertNull($message->media_height);
+    }
+
+    /** @return iterable<string, array{mixed, mixed}> */
+    public static function invalidas(): iterable
+    {
+        yield 'zero' => [0, 100];
+        yield 'enorme' => [20001, 100];
+        yield 'texto' => ['abc', 'x'];
+        yield 'negativo' => [-5, 100];
+    }
+
+    #[DataProvider('invalidas')]
+    public function test_medida_invalida_fica_nula(mixed $width, mixed $height): void
+    {
+        $message = $this->ingest(['imageMessage' => ['width' => $width, 'height' => $height]]);
+
+        $this->assertNull($message->media_width);
+        $this->assertNull($message->media_height);
+    }
+
+    private function send(string $name, string $bytes): Message
+    {
+        $path = tempnam(sys_get_temp_dir(), 'dim');
+        file_put_contents($path, $bytes);
+        $ticket = Ticket::factory()->for(Contact::factory()->create(['wa_id' => self::PEER]))->for($this->channel)->create(['status' => TicketStatus::EM_ATENDIMENTO]);
+
+        try {
+            return app(SendTicketMedia::class)($ticket, User::factory()->create(), new UploadedFile($path, $name, null, null, true));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_foto_enviada_pelo_painel_grava_a_medida_do_arquivo(): void
+    {
+        $image = imagecreatetruecolor(600, 800);
+        ob_start();
+        imagepng($image);
+        $png = (string) ob_get_clean();
+
+        $message = $this->send('foto.png', $png);
+
+        $this->assertSame([600, 800], [$message->media_width, $message->media_height]);
+    }
+
+    public function test_video_enviado_pelo_painel_fica_sem_medida(): void
+    {
+        $message = $this->send('video.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom\x00\x00\x00\x08free");
+
+        $this->assertNull($message->media_width);
+    }
+}

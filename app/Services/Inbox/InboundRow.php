@@ -26,6 +26,8 @@ class InboundRow
             'media_mime' => $incoming->media?->mime,
             'media_name' => $incoming->media?->name,
             'media_size' => $incoming->media?->size,
+            'media_width' => $incoming->media?->width,
+            'media_height' => $incoming->media?->height,
             'origin' => $incoming->fromMe ? MessageOrigin::FORA_DO_PAINEL : MessageOrigin::CONTATO,
             'sent_at' => $incoming->sentAt,
             'delivery_status' => $incoming->fromMe ? (DeliveryStatus::fromAck($incoming->ack) ?? DeliveryStatus::SENT) : null,

@@ -40,6 +40,8 @@ use Illuminate\Support\Str;
  * @property string|null $media_mime
  * @property string|null $media_name
  * @property int|null $media_size
+ * @property int|null $media_width medida do WhatsApp (foto, vídeo, figurinha), para reservar a caixa antes de a mídia carregar
+ * @property int|null $media_height
  * @property string|null $media_path
  * @property CarbonImmutable|null $media_purged_at
  * @property CarbonImmutable|null $edited_at
@@ -72,6 +74,8 @@ use Illuminate\Support\Str;
     'media_mime',
     'media_name',
     'media_size',
+    'media_width',
+    'media_height',
     'media_path',
     'media_purged_at',
     'edited_at',

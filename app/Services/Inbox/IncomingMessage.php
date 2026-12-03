@@ -163,12 +163,15 @@ final readonly class IncomingMessage
         $displayName = $filename ?? self::documentNameFromProto($data);
         $mime = self::string(data_get($data, 'media.mimetype'));
         $size = data_get($data, 'media.size');
+        [$width, $height] = ProtoMedia::dimensions(data_get($data, '_data.Message'));
 
         return new IncomingMedia(
             ref: IncomingMedia::safeRef($filename),
             mime: $mime === null ? null : trim(explode(';', $mime)[0]),
             size: is_int($size) && $size >= 0 ? $size : ProtoMedia::fileLength(data_get($data, '_data.Message')),
             name: $displayName === null || trim($displayName) === '' ? null : Str::limit(trim($displayName), 255, ''),
+            width: $width,
+            height: $height,
         );
     }
 
