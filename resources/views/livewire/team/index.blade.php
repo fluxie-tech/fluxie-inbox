@@ -16,7 +16,7 @@
                 </span>
                 <span x-cloak x-show="online" class="min-w-0 truncate text-sm text-ink-2">
                     <template x-if="where">
-                        <span>em <a x-bind:href="where.href" wire:navigate class="font-mono underline-offset-2 hover:underline" x-text="where.protocol"></a> <span x-text="'(' + where.contact + ')'"></span></span>
+                        <span>em <a x-bind:href="where.href" wire:navigate class="inline-flex min-h-6 items-center tabular-nums underline-offset-2 hover:underline" x-text="where.protocol"></a> <span x-text="'(' + where.contact + ')'"></span></span>
                     </template>
                     <span x-show="!where">na Fila</span>
                 </span>

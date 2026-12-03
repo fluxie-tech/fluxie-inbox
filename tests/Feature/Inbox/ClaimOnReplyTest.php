@@ -243,7 +243,7 @@ class ClaimOnReplyTest extends TestCase
 
         RateLimiter::clear('send-message:'.$this->me->id);
         $this->inbox()->set('draft', 'oi')->call('send');
-        $this->assertSame(1, RateLimiter::attempts('send-message:'.$this->me->id));
+        $this->assertSame(1, (int) RateLimiter::attempts('send-message:'.$this->me->id)); // Redis devolve string
         $this->assertSame($this->me->id, $this->ticket->refresh()->assigned_user_id);
     }
 

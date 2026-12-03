@@ -35,7 +35,7 @@
             @if (in_array($item->status, [\App\Enums\TicketStatus::AGUARDANDO, \App\Enums\TicketStatus::EM_ATENDIMENTO], true))
             <span wire:key="card-viewers-{{ $item->id }}" data-presence-viewers="{{ $item->id }}" x-data="ticketViewers({{ $item->id }}, false)" x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1">
                 <template x-for="viewer in shown" x-bind:key="viewer.id">
-                    <span aria-hidden="true" class="inline-flex size-5 items-center justify-center rounded-full border border-surface bg-accent-soft text-[9px] font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
+                    <span aria-hidden="true" class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-xs font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
                 </template>
                 <span x-show="extraLabel" aria-hidden="true" class="ps-2 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
                 <span class="sr-only" x-text="description"></span>

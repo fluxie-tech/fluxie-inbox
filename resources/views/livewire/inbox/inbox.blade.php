@@ -196,7 +196,7 @@
                 @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
                     <div wire:key="presence-viewers-{{ $ticket->id }}" data-presence-viewers="{{ $ticket->id }}" x-data="ticketViewers({{ $ticket->id }})" x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
                         <template x-for="viewer in shown" x-bind:key="viewer.id">
-                            <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-[10px] font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
+                            <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-xs font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
                         </template>
                         <span class="ps-2.5 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
                         <span class="sr-only" role="status" x-text="description"></span>
