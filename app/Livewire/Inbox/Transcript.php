@@ -33,6 +33,9 @@ class Transcript extends Component
     #[Locked]
     public ?int $newestId = null;
 
+    /** Maior id de nota já mostrado; `null` até o primeiro render, quando nenhuma nota conta como nova. */
+    public ?int $newestNoteId = null;
+
     /** @param  array<string, mixed>  $payload */
     #[On('echo-private:inbox,.message.created')]
     #[On('echo-private:inbox,.message.status')]
@@ -148,6 +151,11 @@ class Transcript extends Component
         }
 
         $this->newestId = max($newest, (int) $this->newestId);
+
+        // Nota nova de colega ganha um destaque breve; a do próprio autor e tudo que já estava na tela, não.
+        $newestNote = max([0, ...array_map('intval', $data['notes']->modelKeys())]);
+        $data['highlightNotesAfter'] = $this->newestNoteId ?? PHP_INT_MAX;
+        $this->newestNoteId = max($newestNote, (int) $this->newestNoteId);
 
         return view('livewire.inbox.messages', $data);
     }

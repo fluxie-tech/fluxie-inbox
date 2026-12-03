@@ -204,6 +204,8 @@ A fila e a conversa só se movem quando chega mensagem (View Transitions do Live
 o card que recebe mensagem desliza para o novo lugar e a bolha nova sobe 8 px com opacidade de 0 a 1, em 200 ms. Cada lista
 rolável é um grupo contido (`view-transition-group: contain`, `overflow: clip`), a raiz fica sem nome e sem clique.
 A resposta do próprio atendente também anima: bolha nova é bolha nova, de quem for.
+Nota interna nova de colega (não a própria, não as que já estavam na tela) chega com o fundo âmbar saindo da cor da borda em 1,2 s
+(`data-new-note`), sem som; reduced-motion a reduz a 0,01 ms.
 
 Anti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de
 terminal (monoespaçada como estilo, caixa-alta espalhada).
