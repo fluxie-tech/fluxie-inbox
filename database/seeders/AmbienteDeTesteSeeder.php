@@ -12,6 +12,7 @@ use Database\Seeders\Cenarios\ConversaDeDoisDias;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
 use Database\Seeders\Cenarios\EtiquetasDosDoisEscopos;
 use Database\Seeders\Cenarios\FilaCheia;
+use Database\Seeders\Cenarios\MidiasDaConversa;
 use Database\Seeders\Cenarios\NomesLongos;
 use Database\Seeders\Cenarios\NotaInterna;
 use Database\Seeders\Cenarios\RelatoriosDoMes;
@@ -52,6 +53,7 @@ class AmbienteDeTesteSeeder extends Seeder
             TicketsComSla::class,
             EncerradosComMotivo::class,
             AudiosDaConversa::class,
+            MidiasDaConversa::class,
             RelatoriosDoMes::class,
             FilaCheia::class,
         ]);

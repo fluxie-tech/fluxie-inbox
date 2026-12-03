@@ -1,0 +1,109 @@
+<?php
+
+namespace Database\Seeders\Cenarios;
+
+use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
+use App\Enums\TicketStatus;
+use App\Models\Contact;
+use App\Models\Message;
+use App\Models\Ticket;
+use Database\Seeders\SoRodaEmAmbienteDeTeste;
+use Illuminate\Database\Seeder;
+
+/**
+ * Conversa longa com foto em pé, deitada e sem medida, figurinha, PDF e áudio, com arquivo real no disco de mídia,
+ * para conferir o tamanho das bolhas e a rolagem. `media_width`/`media_height` ficam nulos (a medida é de outra etapa).
+ */
+class MidiasDaConversa extends Seeder
+{
+    use SoRodaEmAmbienteDeTeste;
+
+    private const TEXTOS = 35;
+
+    public function run(): void
+    {
+        $this->exigirAmbienteDeTeste();
+
+        $admin = UsuariosDeTeste::admin();
+        $ticket = Ticket::factory()->create([
+            'contact_id' => Contact::factory()->create(['name' => 'Cliente com Mídias'])->id,
+            'channel_id' => CanalConectado::canal()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $admin->id,
+        ]);
+
+        // [nome, mime, bytes, direção]; entram espalhados entre os textos
+        $midias = [
+            ['foto-em-pe.png', 'image/png', self::imagem(600, 800, 'png'), MessageDirection::IN],
+            ['foto-deitada.png', 'image/png', self::imagem(800, 450, 'png'), MessageDirection::OUT],
+            ['foto-sem-medida.png', 'image/png', self::imagem(640, 480, 'png'), MessageDirection::IN],
+            ['figurinha.webp', 'image/webp', self::imagem(512, 512, 'webp'), MessageDirection::IN],
+            ['orcamento.pdf', 'application/pdf', self::pdf(), MessageDirection::OUT],
+            ['audio.wav', 'audio/wav', AudiosDaConversa::wav(), MessageDirection::IN],
+        ];
+        $passo = intdiv(self::TEXTOS, count($midias));
+        $disco = Message::mediaDisk();
+
+        for ($i = 0; $i < self::TEXTOS; $i++) {
+            $this->mensagem($ticket, $admin->id, $i % 2 === 0 ? MessageDirection::IN : MessageDirection::OUT, ['body' => "Mensagem {$i} da conversa longa"]);
+
+            if ($i % $passo === $passo - 1 && ($midia = array_shift($midias))) {
+                [$nome, $mime, $bytes, $direcao] = $midia;
+                $disco->put("seed/{$nome}", $bytes);
+                $this->mensagem($ticket, $admin->id, $direcao, [
+                    'type' => 'media',
+                    'body' => '',
+                    'media_mime' => $mime,
+                    'media_name' => $nome,
+                    'media_size' => strlen($bytes),
+                    'media_path' => "seed/{$nome}",
+                ]);
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $campos */
+    private function mensagem(Ticket $ticket, int $adminId, MessageDirection $direcao, array $campos): void
+    {
+        $entrada = $direcao === MessageDirection::IN;
+        Message::factory()->create([
+            'ticket_id' => $ticket->id,
+            'direction' => $direcao,
+            'origin' => $entrada ? MessageOrigin::CONTATO : MessageOrigin::PAINEL,
+            'author_user_id' => $entrada ? null : $adminId,
+        ] + $campos);
+    }
+
+    /** Imagem lisa com uma diagonal, para ver o corte e a proporção. */
+    /**
+     * @param  int<1, max>  $largura
+     * @param  int<1, max>  $altura
+     */
+    private static function imagem(int $largura, int $altura, string $formato): string
+    {
+        $img = imagecreatetruecolor($largura, $altura);
+        imagefill($img, 0, 0, (int) imagecolorallocate($img, 70, 130, 180));
+        imagesetthickness($img, 6);
+        imageline($img, 0, 0, $largura, $altura, (int) imagecolorallocate($img, 255, 255, 255));
+
+        ob_start();
+        $formato === 'webp' ? imagewebp($img) : imagepng($img);
+
+        return (string) ob_get_clean();
+    }
+
+    /** PDF mínimo de 1 página com texto fixo; o xref não é exato, os leitores reconstroem. */
+    private static function pdf(): string
+    {
+        $fluxo = 'BT /F1 18 Tf 72 720 Td (Orcamento de teste) Tj ET';
+
+        return "%PDF-1.4\n"
+            ."1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+            ."2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+            ."3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+            .'4 0 obj<</Length '.strlen($fluxo)."  >>stream\n{$fluxo}\nendstream endobj\n"
+            ."5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
+            ."trailer<</Root 1 0 R/Size 6>>\n%%EOF\n";
+    }
+}

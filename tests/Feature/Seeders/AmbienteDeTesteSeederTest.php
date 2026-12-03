@@ -141,7 +141,8 @@ class AmbienteDeTesteSeederTest extends TestCase
     {
         $this->seed(AmbienteDeTesteSeeder::class);
 
-        $audios = Message::query()->where('type', 'media')->where('media_mime', 'audio/wav')->get();
+        $audios = Message::query()->where('type', 'media')->where('media_mime', 'audio/wav')
+            ->whereHas('ticket.contact', fn ($q) => $q->where('name', 'Cliente com Áudios'))->get();
         $this->assertCount(2, $audios);
         $this->assertSame($audios->first()->ticket_id, $audios->last()->ticket_id);
         $this->assertNotSame(TicketStatus::ENCERRADO, $audios->first()->ticket->status);
@@ -157,6 +158,33 @@ class AmbienteDeTesteSeederTest extends TestCase
             $this->assertSame($audio->media_size, strlen($bytes));
             $this->assertGreaterThan(40_000, strlen($bytes));
         }
+    }
+
+    public function test_tem_conversa_longa_com_fotos_figurinha_pdf_e_audio_no_disco_de_midia(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $contato = Contact::query()->where('name', 'Cliente com Mídias')->firstOrFail();
+        $ticket = $contato->tickets()->where('status', TicketStatus::EM_ATENDIMENTO)->firstOrFail();
+        $this->assertSame(AmbienteDeTesteSeeder::ADMIN_EMAIL, $ticket->assignee->email);
+
+        $mensagens = $ticket->messages()->get();
+        $this->assertGreaterThanOrEqual(40, $mensagens->count());
+
+        $midias = $mensagens->where('type', 'media');
+        foreach (['image/png' => 3, 'image/webp' => 1, 'application/pdf' => 1, 'audio/wav' => 1] as $mime => $quantas) {
+            $this->assertCount($quantas, $midias->where('media_mime', $mime), $mime);
+        }
+        foreach ($midias as $m) {
+            $this->assertTrue(Message::mediaDisk()->exists((string) $m->media_path), (string) $m->media_name);
+        }
+
+        $tamanhos = fn (string $nome) => getimagesizefromstring(Message::mediaDisk()->get((string) $midias->firstWhere('media_name', $nome)->media_path));
+        $this->assertSame([600, 800], array_slice($tamanhos('foto-em-pe.png'), 0, 2));
+        $this->assertSame([800, 450], array_slice($tamanhos('foto-deitada.png'), 0, 2));
+        $this->assertNotFalse($tamanhos('foto-sem-medida.png'));
+        $this->assertSame([512, 512], array_slice($tamanhos('figurinha.webp'), 0, 2));
+        $this->assertStringStartsWith('%PDF-', Message::mediaDisk()->get((string) $midias->firstWhere('media_mime', 'application/pdf')->media_path));
     }
 
     public function test_alertas_do_sino_gravam_so_no_banco_sem_broadcast(): void
