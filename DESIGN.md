@@ -478,6 +478,7 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
   progresso é contínuo (tocada `ink`, não tocada `ink-3` a 55 %, a em andamento com gradiente na fração). Só no áudio do cliente:
   microfone de 14 px na linha da duração, `ink-3` antes de ouvir e `read` depois do fim; ao pausar no meio, a linha mostra
   "continua em m:ss" e o próximo play retoma dali (memória no `localStorage` do navegador, sem servidor). Um áudio por vez.
+- **Vídeo e foto em HD:** o WhatsApp manda a cópia HD como segunda mensagem (filha, `associationType` 5 no vídeo e 10 na foto); ela é ignorada na entrada e fica só a bolha da versão normal.
 
 Bolhas ocupam até 75 % da largura e no máximo 68ch, cerca de 75 caracteres de texto (`max-w-[min(75%,68ch)]`, medida de
 leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
