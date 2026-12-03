@@ -13,6 +13,9 @@
 
 <meta name="reverb-key" content="{{ config('broadcasting.connections.reverb.key') }}">
 <meta name="reverb-url" content="{{ config('broadcasting.connections.reverb.public_url') }}">
+@if (($appVersion = \App\Support\AssetVersion::current()) !== null)
+    <meta name="app-version" content="{{ $appVersion }}">
+@endif
 
 @fonts
 
