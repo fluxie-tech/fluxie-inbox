@@ -44,6 +44,18 @@ class QueuePresenceMarkupTest extends TestCase
             ->assertSeeHtml('data-online-user="'.$colleague->id.'"');
     }
 
+    public function test_card_pendente_ou_encerrado_nao_assina_o_canal_de_presenca(): void
+    {
+        $agent = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $channel = Channel::factory()->connected()->create();
+        $pending = Ticket::factory()->for(Contact::factory()->create())->for($channel)->create(['status' => TicketStatus::PENDENTE]);
+        $open = Ticket::factory()->for(Contact::factory()->create())->for($channel)->create(['status' => TicketStatus::AGUARDANDO]);
+
+        Livewire::actingAs($agent)->test(Inbox::class)
+            ->assertSeeHtml('data-presence-viewers="'.$open->id.'"')
+            ->assertDontSeeHtml('data-presence-viewers="'.$pending->id.'"');
+    }
+
     public function test_o_modulo_de_presenca_da_equipe_entra_uma_vez_pelo_app_js(): void
     {
         $app = file_get_contents(resource_path('js/app.js'));

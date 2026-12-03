@@ -75,11 +75,6 @@ export function initialsBadge(viewers, max = 3) {
     return { shown: viewers.slice(0, max), extra: Math.max(0, viewers.length - max) };
 }
 
-// Diferença entre as conversas que a Fila já assina e as da lista nova.
-export function diffWatched(current, next) {
-    return { add: next.filter((id) => !current.includes(id)), remove: current.filter((id) => !next.includes(id)) };
-}
-
 export function typingLabel(typist) {
     if (!typist) return '';
 

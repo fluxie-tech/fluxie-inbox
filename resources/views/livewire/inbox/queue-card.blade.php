@@ -31,14 +31,16 @@
     <span class="min-w-0 flex-1">
         <span class="flex items-baseline justify-between gap-2">
             <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title="{{ $item->contact->label() }}">{{ $item->contact->label() }}</span>
-            {{-- Iniciais de quem está vendo esta conversa (resources/js/ticket-presence.js): o card assina o canal, mas não se anuncia. --}}
+            {{-- Iniciais de quem está vendo esta conversa (resources/js/ticket-presence.js): o card assina o canal, mas não se anuncia. Pendente (automação) e encerrada ninguém atende: não assinam, para poupar a autorização do canal. --}}
+            @if (in_array($item->status, [\App\Enums\TicketStatus::AGUARDANDO, \App\Enums\TicketStatus::EM_ATENDIMENTO], true))
             <span wire:key="card-viewers-{{ $item->id }}" data-presence-viewers="{{ $item->id }}" x-data="ticketViewers({{ $item->id }}, false)" x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1">
                 <template x-for="viewer in shown" x-bind:key="viewer.id">
                     <span aria-hidden="true" class="inline-flex size-5 items-center justify-center rounded-full border border-surface bg-accent-soft text-[9px] font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
                 </template>
-                <span aria-hidden="true" class="ps-2 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
+                <span x-show="extraLabel" aria-hidden="true" class="ps-2 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
                 <span class="sr-only" x-text="description"></span>
             </span>
+            @endif
             @if ($compact)
                 {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). --}}
                 <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>

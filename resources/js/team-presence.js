@@ -42,7 +42,9 @@ document.addEventListener('alpine:init', () => {
 
             this.observer = new MutationObserver(apply);
             this.observer.observe(this.$el, { childList: true, subtree: true, characterData: true });
-            Alpine.effect(apply);
+            apply();
+            // $watch morre com o componente (Alpine.effect solto ficaria vivo preso ao DOM removido); a lista é sempre trocada, nunca mutada.
+            this.$watch(() => Alpine.store('teamPresence').list, apply);
         },
 
         destroy() {
