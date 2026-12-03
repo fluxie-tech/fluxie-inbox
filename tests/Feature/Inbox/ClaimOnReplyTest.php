@@ -306,6 +306,6 @@ class ClaimOnReplyTest extends TestCase
             ->assertSeeHtml('data-claim-composer')
             ->assertSeeHtml('data-claim-prompt')
             ->assertSeeHtml('$store.ticketPresence.colleagueViewing('.$this->ticket->id.')')
-            ->assertSeeHtml('também está aqui');
+            ->assertSeeHtml('colleagueLabel(');
     }
 }

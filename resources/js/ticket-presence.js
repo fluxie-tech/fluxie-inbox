@@ -173,6 +173,12 @@ document.addEventListener('alpine:init', () => {
         colleagueViewing(ticketId) {
             return !this.known(ticketId) || this.viewers(ticketId).length > 0;
         },
+        // "Maria também está aqui" (primeiro nome do primeiro colega), ou '' sem colega conhecido: o Blade só chama (build CSP do Alpine).
+        colleagueLabel(ticketId) {
+            const first = this.viewers(ticketId)[0];
+
+            return first ? `${first.name.split(' ')[0]} também está aqui` : '';
+        },
     });
 
     // Iniciais de quem vê, no cabeçalho da conversa e na linha da Fila (até 3 e "+N"). Só o cabeçalho se anuncia como "vendo".

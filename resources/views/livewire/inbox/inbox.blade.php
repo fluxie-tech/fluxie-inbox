@@ -393,11 +393,11 @@
                         @if (! $canReply)
                             {{-- Sem dono: com colega na conversa (ou presença ainda desconhecida) fica o Assumir; sem colega, o campo e o envio assume. --}}
                             <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }}) && !(filled || $wire.attachments.length > 0)" class="flex flex-wrap items-center justify-between gap-2">
-                                <p class="text-sm text-ink-3">Assuma o ticket para responder. <span x-show="$store.ticketPresence.viewers({{ $ticket->id }}).length > 0" x-text="(($store.ticketPresence.viewers({{ $ticket->id }})[0]?.name ?? '').split(' ')[0]) + ' também está aqui'"></span></p>
+                                <p class="text-sm text-ink-3">Assuma o ticket para responder. <span x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></span></p>
                                 <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:loading.attr="disabled">Assumir</flux:button>
                             </div>
                             {{-- Colega chegou com texto ou anexo já no campo: o campo fica (perder o foco no meio da digitação é pior); só o aviso aparece. --}}
-                            <p data-claim-colleague x-cloak x-show="$store.ticketPresence.viewers({{ $ticket->id }}).length > 0 && (filled || $wire.attachments.length > 0)" class="mb-1.5 text-xs text-ink-3" role="status" x-text="(($store.ticketPresence.viewers({{ $ticket->id }})[0]?.name ?? '').split(' ')[0]) + ' também está aqui'"></p>
+                            <p data-claim-colleague x-cloak x-show="$store.ticketPresence.colleagueLabel({{ $ticket->id }}) && (filled || $wire.attachments.length > 0)" class="mb-1.5 text-xs text-ink-3" role="status" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></p>
                         @endif
 
                         <div
