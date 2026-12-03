@@ -38,339 +38,347 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    window.Alpine.data('composerMode', ($wire, ticketId, userId) => ({
-        mode: 'reply',
+    window.Alpine.data('composerMode', ($wire, ticketId, userId) => {
+        // O footer (`$el` do init) não é trocado no assumir; fica fora do estado reativo.
+        let footer = null;
 
-        // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em inbox.blade.php).
-        filled: false,
+        return {
+            mode: 'reply',
 
-        // O maior id de mensagem na tela quando começou a escrever (ver `anchorFor`): se um colega ou o celular responder depois,
-        // o servidor pergunta antes de enviar. Sem texto, sem âncora.
-        anchor: null,
+            // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em inbox.blade.php).
+            filled: false,
 
-        // Lista do @ (só no modo nota): a lista de quem pode ser mencionado vem do servidor uma vez por conversa; `chosen` são
-        // os escolhidos na lista, e só os cujo `@Nome` ainda está no texto seguem no envio (o servidor confere de novo).
-        people: null,
-        chosen: [],
-        sending: false,
-        mentionItems: [],
-        mentionOpen: false,
-        mentionActive: 0,
-        mentionActiveId: null,
-        mentionStatus: '',
-        found: null,
+            // O maior id de mensagem na tela quando começou a escrever (ver `anchorFor`): se um colega ou o celular responder depois,
+            // o servidor pergunta antes de enviar. Sem texto, sem âncora.
+            anchor: null,
 
-        init() {
-            this.$nextTick(() => {
-                this.set(this.load('reply'), false);
+            // Lista do @ (só no modo nota): a lista de quem pode ser mencionado vem do servidor uma vez por conversa; `chosen` são
+            // os escolhidos na lista, e só os cujo `@Nome` ainda está no texto seguem no envio (o servidor confere de novo).
+            people: null,
+            chosen: [],
+            sending: false,
+            mentionItems: [],
+            mentionOpen: false,
+            mentionActive: 0,
+            mentionActiveId: null,
+            mentionStatus: '',
+            found: null,
+
+            init() {
+                footer = this.$el;
+                this.$nextTick(() => {
+                    this.set(this.load('reply'), false);
+                    this.sync();
+                    this.reanchor('restore');
+                });
+            },
+
+            key(mode) {
+                return `rascunho:${userId}:${ticketId}:${mode}`;
+            },
+
+            field() {
+                // Não `$root`: no escopo mesclado ele vira um x-data interno, dentro do bloco que o assumir troca (foco ia a um campo morto).
+                return footer.querySelector('textarea');
+            },
+
+            sync() {
+                this.filled = (this.field()?.value ?? '').trim() !== '';
+            },
+
+            // Âncora de acordo com o evento; campo vazio solta a âncora.
+            reanchor(event) {
+                const active = this.filled || ($wire.attachments ?? []).length > 0;
+
+                this.anchor = active ? anchorFor({ anchor: this.anchor, visibleMax: visibleMax(), event }) : null;
+            },
+
+            load(mode) {
+                try {
+                    return parseDraft(window.localStorage.getItem(this.key(mode))).text;
+                } catch {
+                    return ''; // storage bloqueado: sem rascunho, o compositor segue
+                }
+            },
+
+            save(mode, value) {
+                try {
+                    if (value.trim() === '') {
+                        window.localStorage.removeItem(this.key(mode));
+                    } else {
+                        window.localStorage.setItem(this.key(mode), JSON.stringify({ text: value, at: Date.now() }));
+                    }
+                } catch {
+                    // storage bloqueado: o rascunho não persiste
+                }
+            },
+
+            // Põe o texto no campo e avisa o `wire:model` (evento sintético: não é digitação, não anuncia presença).
+            set(value, force = true) {
+                const field = this.field();
+
+                if (field === null || (! force && field.value.trim() !== '')) {
+                    return;
+                }
+
+                field.value = value;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
                 this.sync();
-                this.reanchor('restore');
-            });
-        },
+            },
 
-        key(mode) {
-            return `rascunho:${userId}:${ticketId}:${mode}`;
-        },
+            // Emoji e respostas rápidas entram no cursor, sem apagar o que já está escrito; o rascunho do modo atual é guardado.
+            insert(text) {
+                const field = this.field();
 
-        field() {
-            return this.$root.querySelector('textarea');
-        },
-
-        sync() {
-            this.filled = (this.field()?.value ?? '').trim() !== '';
-        },
-
-        // Âncora de acordo com o evento; campo vazio solta a âncora.
-        reanchor(event) {
-            const active = this.filled || ($wire.attachments ?? []).length > 0;
-
-            this.anchor = active ? anchorFor({ anchor: this.anchor, visibleMax: visibleMax(), event }) : null;
-        },
-
-        load(mode) {
-            try {
-                return parseDraft(window.localStorage.getItem(this.key(mode))).text;
-            } catch {
-                return ''; // storage bloqueado: sem rascunho, o compositor segue
-            }
-        },
-
-        save(mode, value) {
-            try {
-                if (value.trim() === '') {
-                    window.localStorage.removeItem(this.key(mode));
-                } else {
-                    window.localStorage.setItem(this.key(mode), JSON.stringify({ text: value, at: Date.now() }));
+                if (field === null) {
+                    return;
                 }
-            } catch {
-                // storage bloqueado: o rascunho não persiste
-            }
-        },
 
-        // Põe o texto no campo e avisa o `wire:model` (evento sintético: não é digitação, não anuncia presença).
-        set(value, force = true) {
-            const field = this.field();
+                const at = insertAt(field.value, field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length, text);
 
-            if (field === null || (! force && field.value.trim() !== '')) {
-                return;
-            }
+                field.value = at.value;
+                field.setSelectionRange(at.caret, at.caret);
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                this.save(this.mode, at.value);
+                this.sync();
+                this.reanchor('typing');
+                field.focus();
+            },
 
-            field.value = value;
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            this.sync();
-        },
+            // Digitar no formulário: guarda o rascunho e atualiza se há texto (o mic vira Enviar).
+            onInput(event) {
+                this.remember(event);
+                this.sync();
+                this.reanchor('typing');
+                this.onMention(event);
+            },
 
-        // Emoji e respostas rápidas entram no cursor, sem apagar o que já está escrito; o rascunho do modo atual é guardado.
-        insert(text) {
-            const field = this.field();
+            // Digitou no modo nota: se o cursor está num `@consulta`, abre a lista (digitação de verdade; o texto que o código põe não conta).
+            onMention(event) {
+                if (!event.isTrusted || event.target.tagName !== 'TEXTAREA') {
+                    return;
+                }
 
-            if (field === null) {
-                return;
-            }
+                if (this.mode !== 'note' || mentionQuery(event.target.value, event.target.selectionStart) === null) {
+                    this.closeMention();
 
-            const at = insertAt(field.value, field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length, text);
+                    return;
+                }
 
-            field.value = at.value;
-            field.setSelectionRange(at.caret, at.caret);
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            this.save(this.mode, at.value);
-            this.sync();
-            this.reanchor('typing');
-            field.focus();
-        },
+                if (this.people !== null) {
+                    this.refreshMention();
 
-        // Digitar no formulário: guarda o rascunho e atualiza se há texto (o mic vira Enviar).
-        onInput(event) {
-            this.remember(event);
-            this.sync();
-            this.reanchor('typing');
-            this.onMention(event);
-        },
+                    return;
+                }
 
-        // Digitou no modo nota: se o cursor está num `@consulta`, abre a lista (digitação de verdade; o texto que o código põe não conta).
-        onMention(event) {
-            if (!event.isTrusted || event.target.tagName !== 'TEXTAREA') {
-                return;
-            }
+                this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
+            },
 
-            if (this.mode !== 'note' || mentionQuery(event.target.value, event.target.selectionStart) === null) {
-                this.closeMention();
+            // A lista de quem pode ser mencionado: uma ida ao servidor por conversa.
+            loadPeople() {
+                return this.people !== null ? Promise.resolve(this.people) : $wire.mentionable().then((list) => (this.people = list));
+            },
 
-                return;
-            }
+            // Com a lista aberta, o cursor andou sem digitar (clique, Home, End, setas laterais): recalcula o trecho ou fecha.
+            caretMoved(event) {
+                if (this.mentionOpen && (event.type === 'click' || ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))) {
+                    this.refreshMention();
+                }
+            },
 
-            if (this.people !== null) {
-                this.refreshMention();
+            // Ids da nota: os escolhidos e os `@Nome` do texto que batem com uma pessoa só. Sem a lista carregada, busca; se negar, só os escolhidos.
+            noteIds(text) {
+                if (!text.includes('@')) {
+                    return Promise.resolve([]);
+                }
 
-                return;
-            }
+                return this.loadPeople().catch(() => this.chosen).then((people) => resolveMentions(text, people, this.chosen));
+            },
 
-            this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
-        },
+            refreshMention() {
+                const field = this.field();
+                const found = field === null ? null : mentionQuery(field.value, field.selectionStart);
+                const items = found === null ? [] : filterMentions(this.people, found.query).map((p) => ({ ...p, domId: `mention-${p.id}` }));
 
-        // A lista de quem pode ser mencionado: uma ida ao servidor por conversa.
-        loadPeople() {
-            return this.people !== null ? Promise.resolve(this.people) : $wire.mentionable().then((list) => (this.people = list));
-        },
+                this.found = found;
+                this.mentionItems = items;
+                this.mentionOpen = items.length > 0;
+                this.mentionActive = 0;
+                this.mentionActiveId = this.mentionOpen ? items[0].domId : null;
+                this.mentionStatus = this.mentionOpen ? `${items.length} pessoas. Use as setas e Enter para escolher.` : '';
+            },
 
-        // Com a lista aberta, o cursor andou sem digitar (clique, Home, End, setas laterais): recalcula o trecho ou fecha.
-        caretMoved(event) {
-            if (this.mentionOpen && (event.type === 'click' || ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))) {
-                this.refreshMention();
-            }
-        },
+            closeMention(event = null) {
+                const was = this.mentionOpen;
 
-        // Ids da nota: os escolhidos e os `@Nome` do texto que batem com uma pessoa só. Sem a lista carregada, busca; se negar, só os escolhidos.
-        noteIds(text) {
-            if (!text.includes('@')) {
-                return Promise.resolve([]);
-            }
+                this.mentionOpen = false;
+                this.mentionItems = [];
+                this.mentionActiveId = null;
+                this.mentionStatus = '';
 
-            return this.loadPeople().catch(() => this.chosen).then((people) => resolveMentions(text, people, this.chosen));
-        },
+                if (event !== null && was) {
+                    event.preventDefault();
+                }
+            },
 
-        refreshMention() {
-            const field = this.field();
-            const found = field === null ? null : mentionQuery(field.value, field.selectionStart);
-            const items = found === null ? [] : filterMentions(this.people, found.query).map((p) => ({ ...p, domId: `mention-${p.id}` }));
+            // Setas só enquanto a lista está aberta (combobox); fechada, a tecla segue seu caminho.
+            mentionKey(event) {
+                const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
 
-            this.found = found;
-            this.mentionItems = items;
-            this.mentionOpen = items.length > 0;
-            this.mentionActive = 0;
-            this.mentionActiveId = this.mentionOpen ? items[0].domId : null;
-            this.mentionStatus = this.mentionOpen ? `${items.length} pessoas. Use as setas e Enter para escolher.` : '';
-        },
+                if (!this.mentionOpen || step === undefined) {
+                    return;
+                }
 
-        closeMention(event = null) {
-            const was = this.mentionOpen;
-
-            this.mentionOpen = false;
-            this.mentionItems = [];
-            this.mentionActiveId = null;
-            this.mentionStatus = '';
-
-            if (event !== null && was) {
                 event.preventDefault();
-            }
-        },
+                this.mentionActive = (this.mentionActive + step + this.mentionItems.length) % this.mentionItems.length;
+                this.mentionActiveId = this.mentionItems[this.mentionActive].domId;
+            },
 
-        // Setas só enquanto a lista está aberta (combobox); fechada, a tecla segue seu caminho.
-        mentionKey(event) {
-            const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+            pickMention(person) {
+                const field = this.field();
 
-            if (!this.mentionOpen || step === undefined) {
-                return;
-            }
+                const found = field === null || this.found === null ? null : mentionAt(field.value, field.selectionStart, this.found.start);
 
-            event.preventDefault();
-            this.mentionActive = (this.mentionActive + step + this.mentionItems.length) % this.mentionItems.length;
-            this.mentionActiveId = this.mentionItems[this.mentionActive].domId;
-        },
+                if (found === null) {
+                    this.closeMention();
 
-        pickMention(person) {
-            const field = this.field();
+                    return;
+                }
 
-            const found = field === null || this.found === null ? null : mentionAt(field.value, field.selectionStart, this.found.start);
+                const next = applyMention(field.value, field.selectionStart, found, person);
 
-            if (found === null) {
+                field.value = next.value;
+                field.setSelectionRange(next.caret, next.caret);
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                this.save(this.mode, next.value);
+                this.sync();
+
+                if (!this.chosen.some((p) => p.id === person.id)) {
+                    this.chosen.push({ id: person.id, name: person.name });
+                }
+
                 this.closeMention();
+                field.focus();
+            },
 
-                return;
-            }
+            focusField() {
+                this.field()?.focus();
+            },
 
-            const next = applyMention(field.value, field.selectionStart, found, person);
+            // Enter envia (Shift+Enter quebra a linha); não envia enquanto há arquivo subindo.
+            enter(event, uploading) {
+                // Com a lista do @ aberta, Enter escolhe a pessoa e não envia a nota.
+                if (this.mentionOpen) {
+                    event.preventDefault();
+                    this.pickMention(this.mentionItems[this.mentionActive]);
 
-            field.value = next.value;
-            field.setSelectionRange(next.caret, next.caret);
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            this.save(this.mode, next.value);
-            this.sync();
+                    return;
+                }
 
-            if (!this.chosen.some((p) => p.id === person.id)) {
-                this.chosen.push({ id: person.id, name: person.name });
-            }
+                if (event.shiftKey) {
+                    return;
+                }
 
-            this.closeMention();
-            field.focus();
-        },
-
-        focusField() {
-            this.field()?.focus();
-        },
-
-        // Enter envia (Shift+Enter quebra a linha); não envia enquanto há arquivo subindo.
-        enter(event, uploading) {
-            // Com a lista do @ aberta, Enter escolhe a pessoa e não envia a nota.
-            if (this.mentionOpen) {
                 event.preventDefault();
-                this.pickMention(this.mentionItems[this.mentionActive]);
 
-                return;
-            }
+                if (uploading === 0) {
+                    this.submit();
+                }
+            },
 
-            if (event.shiftKey) {
-                return;
-            }
+            // Esc fecha a lista de respostas rápidas e devolve o foco ao campo.
+            closeQuickReplies(event) {
+                if (consumeEscape($wire.showQuickReplies === true, event)) {
+                    $wire.set('showQuickReplies', false);
+                    this.$dispatch('composer-focus');
+                }
+            },
 
-            event.preventDefault();
-
-            if (uploading === 0) {
-                this.submit();
-            }
-        },
-
-        // Esc fecha a lista de respostas rápidas e devolve o foco ao campo.
-        closeQuickReplies(event) {
-            if (consumeEscape($wire.showQuickReplies === true, event)) {
+            insertQuickReply(body) {
+                this.insert(body);
                 $wire.set('showQuickReplies', false);
-                this.$dispatch('composer-focus');
-            }
-        },
+            },
 
-        insertQuickReply(body) {
-            this.insert(body);
-            $wire.set('showQuickReplies', false);
-        },
+            remember(event) {
+                if (event.isTrusted && event.target.tagName === 'TEXTAREA') {
+                    this.save(this.mode, event.target.value);
+                }
+            },
 
-        remember(event) {
-            if (event.isTrusted && event.target.tagName === 'TEXTAREA') {
-                this.save(this.mode, event.target.value);
-            }
-        },
+            toggle(to = null) {
+                const next = to ?? (this.mode === 'note' ? 'reply' : 'note');
 
-        toggle(to = null) {
-            const next = to ?? (this.mode === 'note' ? 'reply' : 'note');
-
-            if (next === this.mode) {
-                return;
-            }
-
-            this.save(this.mode, this.field()?.value ?? '');
-            this.mode = next;
-            this.closeMention();
-            this.set(this.load(next));
-            this.reanchor('typing'); // trocar de modo mantém a âncora; só a troca de conversa (init) reancora
-            this.$dispatch('composer-mode', next);
-            this.field()?.focus();
-        },
-
-        // "Adicionar texto às notas" (menu da bolha): leva o texto da mensagem ao campo, no modo nota, sem gravar.
-        addToNote(text) {
-            this.toggle('note');
-
-            const current = this.field()?.value ?? '';
-
-            this.set(current.trim() === '' ? text : `${current}\n${text}`);
-            this.save('note', this.field()?.value ?? '');
-        },
-
-        // O rascunho sai do storage antes do envio: se a resposta do Enviar fizer a página recarregar (versão nova), o texto que já
-        // saiu não volta ao campo. Validação recusada ou falha devolvem o texto ao storage.
-        submit(confirmed = false) {
-            // Enter repetido enquanto a lista de mencionáveis carrega não cria uma segunda nota.
-            if (this.sending) {
-                return;
-            }
-
-            const sent = this.mode;
-            const text = this.field()?.value ?? '';
-
-            this.save(sent, '');
-
-            const call = sent === 'note' ? this.noteIds(text).then((ids) => $wire.saveNote(ids)) : $wire.send(this.anchor, confirmed);
-            const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
-
-            this.closeMention();
-            this.sending = true;
-
-            call.finally(() => (this.sending = false)).then(() => {
-                restore(false);
-
-                if (sent === 'note' && ($wire.draft ?? '') === '') {
-                    this.chosen = [];
+                if (next === this.mode) {
+                    return;
                 }
 
-                this.$nextTick(() => this.sync());
+                this.save(this.mode, this.field()?.value ?? '');
+                this.mode = next;
+                this.closeMention();
+                this.set(this.load(next));
+                this.reanchor('typing'); // trocar de modo mantém a âncora; só a troca de conversa (init) reancora
+                this.$dispatch('composer-mode', next);
+                this.field()?.focus();
+            },
 
-                if (sent === 'reply') {
-                    this.afterSend();
+            // "Adicionar texto às notas" (menu da bolha): leva o texto da mensagem ao campo, no modo nota, sem gravar.
+            addToNote(text) {
+                this.toggle('note');
+
+                const current = this.field()?.value ?? '';
+
+                this.set(current.trim() === '' ? text : `${current}\n${text}`);
+                this.save('note', this.field()?.value ?? '');
+            },
+
+            // O rascunho sai do storage antes do envio: se a resposta do Enviar fizer a página recarregar (versão nova), o texto que já
+            // saiu não volta ao campo. Validação recusada ou falha devolvem o texto ao storage.
+            submit(confirmed = false) {
+                // Enter repetido enquanto a lista de mencionáveis carrega não cria uma segunda nota.
+                if (this.sending) {
+                    return;
                 }
-            }).catch(() => restore(true));
-        },
 
-        // O servidor não enviou e perguntou (alguém respondeu enquanto escrevia): "Enviar" volta por `submit`, com o mesmo cuidado
-        // com o rascunho e o reload; "Cancelar" fecha e o texto fica no campo. Saiu: a âncora acaba.
-        afterSend() {
-            const question = $wire.confirmSendQuestion;
+                const sent = this.mode;
+                const text = this.field()?.value ?? '';
 
-            if (question) {
-                askConfirm(question, 'Enviar').then((ok) => (ok ? this.submit(true) : $wire.dismissSendQuestion()));
-            } else if (($wire.draft ?? '') === '' && ($wire.attachments ?? []).length === 0) {
-                this.anchor = null;
-                // Quem assumiu ao responder ganha um campo novo (a key do Blade muda): o foco volta ao textarea que existe agora.
-                this.$nextTick(() => this.focusField());
-            }
-        },
-    }));
+                this.save(sent, '');
+
+                const call = sent === 'note' ? this.noteIds(text).then((ids) => $wire.saveNote(ids)) : $wire.send(this.anchor, confirmed);
+                const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
+
+                this.closeMention();
+                this.sending = true;
+
+                call.finally(() => (this.sending = false)).then(() => {
+                    restore(false);
+
+                    if (sent === 'note' && ($wire.draft ?? '') === '') {
+                        this.chosen = [];
+                        this.$nextTick(() => this.focusField());
+                    }
+
+                    this.$nextTick(() => this.sync());
+
+                    if (sent === 'reply') {
+                        this.afterSend();
+                    }
+                }).catch(() => restore(true));
+            },
+
+            // O servidor não enviou e perguntou (alguém respondeu enquanto escrevia): "Enviar" volta por `submit`, com o mesmo cuidado
+            // com o rascunho e o reload; "Cancelar" fecha e o texto fica no campo. Saiu: a âncora acaba.
+            afterSend() {
+                const question = $wire.confirmSendQuestion;
+
+                if (question) {
+                    askConfirm(question, 'Enviar').then((ok) => (ok ? this.submit(true) : $wire.dismissSendQuestion()));
+                } else if (($wire.draft ?? '') === '' && ($wire.attachments ?? []).length === 0) {
+                    this.anchor = null;
+                    // Quem assumiu ao responder ganha um campo novo (a key do Blade muda): `field()` busca no footer e acha o que existe agora.
+                    this.$nextTick(() => this.focusField());
+                }
+            },
+        };
+    });
 });
