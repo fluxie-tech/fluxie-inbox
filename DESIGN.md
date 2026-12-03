@@ -316,6 +316,8 @@ não é alvo.
   cadeado um `bell-slash` micro (`text-ink-3`, `title`/`aria-label` "Alarme do SLA silenciado", Compacto e Confortável). No menu ⋯ do
   cabeçalho, o item "Silenciar alarme do SLA" (`bell-slash`, `check` à direita quando silenciado) aparece para quem pode encerrar
   quando o SLA estourou ou já está silenciado, mesmo com o encerramento automático desligado (o menu existe se houver ao menos um item).
+  O botão "Encerrar" é o último do cabeçalho, afastado das outras ações, e é o único cheio (`variant="primary"`, cor da marca:
+  escuro no tema claro e claro no escuro): é a ação que se procura de relance.
   Presença da equipe (conversa aberta, não encerrada): antes das ações do cabeçalho, as iniciais dos colegas que estão vendo a
   conversa, em círculos de 24 px sobrepostos (`bg-accent-soft`, 12 px semibold, `title` com o nome completo), até 3 e "+N" ao lado;
   sem ninguém, nada aparece; um texto só para leitor de tela lista os nomes. Acima do campo de resposta, uma linha de 12 px

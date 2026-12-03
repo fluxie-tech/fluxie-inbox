@@ -251,8 +251,9 @@
                     @endif
 
                     @if ($canClose)
-                        {{-- Afastado das outras ações: encerrar não é vizinho de transferir. --}}
-                        <flux:button size="sm" class="ms-3" wire:click="openPanel('close')">Encerrar</flux:button>
+                        {{-- Afastado das outras ações: encerrar não é vizinho de transferir. Cheio (cor da marca) para ser a ação que se acha
+                             de relance; a marca é escura no claro e clara no escuro, então o destaque vale nos dois temas. --}}
+                        <flux:button size="sm" variant="primary" class="ms-3" wire:click="openPanel('close')">Encerrar</flux:button>
                     @endif
                 </div>
             </header>
