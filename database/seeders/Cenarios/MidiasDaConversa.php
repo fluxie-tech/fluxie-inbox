@@ -75,8 +75,9 @@ class MidiasDaConversa extends Seeder
         ] + $campos);
     }
 
-    /** Imagem lisa com uma diagonal, para ver o corte e a proporção. */
     /**
+     * Imagem lisa com uma diagonal, para ver o corte e a proporção.
+     *
      * @param  int<1, max>  $largura
      * @param  int<1, max>  $altura
      */
@@ -93,17 +94,25 @@ class MidiasDaConversa extends Seeder
         return (string) ob_get_clean();
     }
 
-    /** PDF mínimo de 1 página com texto fixo; o xref não é exato, os leitores reconstroem. */
+    /** PDF mínimo de 1 página com texto fixo, com xref e startxref calculados. */
     private static function pdf(): string
     {
         $fluxo = 'BT /F1 18 Tf 72 720 Td (Orcamento de teste) Tj ET';
+        $objetos = [
+            '<</Type/Catalog/Pages 2 0 R>>',
+            '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+            '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+            '<</Length '.strlen($fluxo).">>\nstream\n{$fluxo}\nendstream",
+            '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+        ];
 
-        return "%PDF-1.4\n"
-            ."1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-            ."2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-            ."3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
-            .'4 0 obj<</Length '.strlen($fluxo)."  >>stream\n{$fluxo}\nendstream endobj\n"
-            ."5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
-            ."trailer<</Root 1 0 R/Size 6>>\n%%EOF\n";
+        $pdf = "%PDF-1.4\n";
+        $xref = "xref\n0 ".(count($objetos) + 1)."\n0000000000 65535 f \n";
+        foreach ($objetos as $n => $corpo) {
+            $xref .= sprintf("%010d 00000 n \n", strlen($pdf));
+            $pdf .= ($n + 1)." 0 obj\n{$corpo}\nendobj\n";
+        }
+
+        return $pdf.$xref.'trailer<</Root 1 0 R/Size '.(count($objetos) + 1).">>\nstartxref\n".strlen($pdf)."\n%%EOF\n";
     }
 }

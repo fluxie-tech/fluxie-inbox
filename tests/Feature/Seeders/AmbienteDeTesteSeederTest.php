@@ -184,7 +184,10 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertSame([800, 450], array_slice($tamanhos('foto-deitada.png'), 0, 2));
         $this->assertNotFalse($tamanhos('foto-sem-medida.png'));
         $this->assertSame([512, 512], array_slice($tamanhos('figurinha.webp'), 0, 2));
-        $this->assertStringStartsWith('%PDF-', Message::mediaDisk()->get((string) $midias->firstWhere('media_mime', 'application/pdf')->media_path));
+        $pdf = Message::mediaDisk()->get((string) $midias->firstWhere('media_mime', 'application/pdf')->media_path);
+        $this->assertStringStartsWith('%PDF-', $pdf);
+        $this->assertSame(1, preg_match('/startxref\n(\d+)\n%%EOF\n$/', $pdf, $m));
+        $this->assertSame('xref', substr($pdf, (int) $m[1], 4));
     }
 
     public function test_alertas_do_sino_gravam_so_no_banco_sem_broadcast(): void
