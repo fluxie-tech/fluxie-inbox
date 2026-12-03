@@ -81,7 +81,7 @@ Recomendação do assistente aceita pelo dono ("o que você acha melhor").
    `prefers-reduced-motion`). Sem `localStorage` (modo privado), funciona como na primeira vez.
 
 7. **HD numa bolha só, com a versão normal:** uma mensagem que chega como filha de HD (`associatedChildMessage` com `associationType` de
-   HD: 5 para vídeo; o da foto se confirma com uma foto HD real no staging antes de entrar) é ignorada: não cria linha nem baixa arquivo;
+   HD: 5 para vídeo e 10 para foto, vistos no staging nos eventos 366 e 371) é ignorada: não cria linha nem baixa arquivo;
    a bolha fica com a versão normal, que sempre chega antes (dono, 03/12: "somente a foto e o vídeo normal, mesmo recebendo em HD").
    Outros tipos de associação (álbum etc.) seguem como hoje. Vale para recebida e enviada pelo celular (`fromMe`). Sem correção das linhas
    duplicadas que já existem.

@@ -186,11 +186,11 @@ Nota: o footer tem `wire:key="footer-{ticket}-…"`, então trocar de conversa r
   achar pelo `codegraph_explore`), `DESIGN.md`
 - Test: `tests/Feature/Inbox/HdMediaTest.php` (novo; molde dos testes de ingestão com `WahaEvent` e `HandleWahaEvent`)
 
-Constantes: `associationType` de HD = `5` (vídeo, visto no staging: evento 366) e o da foto, que o controlador passa no despacho depois
-de ver uma foto HD real; nenhum outro tipo muda de comportamento.
+Constantes: `associationType` de HD = `5` (vídeo, evento 366 do staging) e `10` (foto, evento 371 do staging); nenhum outro tipo muda
+de comportamento.
 
 - [ ] **Step 1: testes que falham** (payload no formato do evento 366: `_data.Message.associatedChildMessage.message.videoMessage` e
-  `_data.Message.messageContextInfo.messageAssociation = {associationType: 5, parentMessageKey: {ID}}`): filha HD → nenhuma linha nova
+  `_data.Message.messageContextInfo.messageAssociation = {associationType: 5, parentMessageKey: {ID}}`): filha HD (5 com `videoMessage`, 10 com `imageMessage`) → nenhuma linha nova
   e nenhum job de mídia, o evento conta como tratado; a mensagem normal antes dela segue gravada como hoje; `associationType` 1 (álbum)
   → grava como hoje; filha `fromMe` (enviada pelo celular, `message.any`) também é ignorada.
 - [ ] **Step 2:** FAIL. **Step 3:** implementar (um teste de "é filha HD" antes de gravar, com comentário de uma linha do porquê).
