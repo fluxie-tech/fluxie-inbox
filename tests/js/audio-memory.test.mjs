@@ -144,6 +144,8 @@ test('recallWave com JSON quebrado ou forma inválida vale null', () => {
     assert.equal(recallWave(store, 'x'), null);
     store.setItem('fluxie-wave:y', JSON.stringify({ wave: 'abc', duration: 1 }));
     assert.equal(recallWave(store, 'y'), null);
+    store.setItem('fluxie-wave:z', JSON.stringify({ wave: ['a', 1], duration: 1 }));
+    assert.equal(recallWave(store, 'z'), null);
 });
 
 test('onda com store nulo não lança', () => {

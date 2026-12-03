@@ -71,5 +71,3 @@ test('envelope com poucas amostras', () => {
 test('bars com menos envelope que barras repete o vizinho', () => {
     assert.deepEqual(bars([0.2, 0.4], 4), [0.5, 0.5, 1, 1]);
 });
-
-

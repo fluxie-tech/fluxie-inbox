@@ -75,7 +75,7 @@ export function recallWave(storage, id) {
     try {
         const saved = JSON.parse(storage.getItem(WAVE_PREFIX + id));
 
-        return Array.isArray(saved?.wave) && saved.wave.length > 0 && Number.isFinite(saved.duration)
+        return Array.isArray(saved?.wave) && saved.wave.length > 0 && saved.wave.every(Number.isFinite) && Number.isFinite(saved.duration)
             ? { wave: saved.wave, duration: saved.duration }
             : null;
     } catch {
