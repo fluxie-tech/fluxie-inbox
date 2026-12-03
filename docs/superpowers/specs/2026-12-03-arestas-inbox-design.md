@@ -57,11 +57,13 @@ Recomendação do assistente aceita pelo dono ("o que você acha melhor").
 
 ## Design
 
-1. **Medida da imagem:** colunas `media_width` e `media_height` (inteiros nulos) em `messages`, preenchidas quando a cópia local da imagem
-   é gravada (recebida e enviada), com `getimagesize` sobre o arquivo; sem medida (falha, não é imagem), ficam nulas.
-   Na bolha: foto com medida reserva a proporção na caixa de 288 px de largura, altura até 320 px (`aspect-ratio` inline, `object-cover`
-   como hoje); sem medida, caixa fixa 288 × 320. Figurinha com medida reserva a proporção dentro de 160 px; sem medida, caixa 160 × 160
-   com `object-contain`. Vídeo: caixa fixa 288 px de largura em 16:9 com `object-contain` sobre fundo escuro.
+1. **Medida da mídia e caixa reservada** (revisto com o dono em 03/12, depois das medições no local e no staging, onde o pulo não se
+   reproduziu; a foto e a figurinha nascem com 0 px e crescem ao carregar, e esse é o candidato que sobrou): colunas `media_width` e
+   `media_height` em `messages`, vindas do próprio WhatsApp (`width`/`height` de `imageMessage`, `videoMessage`, `stickerMessage`); foto
+   enviada pelo painel mede com `getimagesize`; vídeo do painel fica sem medida. Na bolha: foto com medida reserva a proporção (288 px de
+   largura, até 320 px de altura, `object-cover`); sem medida, 288 × 320. Figurinha sempre 160 × 160 com `object-contain`. Vídeo em pé
+   em 9:16, deitado ou sem medida em 16:9 (dono: "vídeo 16:9 e 9:16"), com `object-contain`. Se o pulo voltar na produção, o dono passa
+   ticket e horário para ler a trilha.
 2. **Foco no Responder:** depois que `reply` resolve, o campo recebe o foco (o `composerMode` já escuta `composer-focus`).
 3. **Foco ao abrir a conversa:** o `init` do `composerMode` foca o campo depois de carregar o rascunho, só se o campo existe e o foco
    não está num campo de texto fora do compositor.

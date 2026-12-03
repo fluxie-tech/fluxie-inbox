@@ -64,44 +64,46 @@ Prévia de PDF no mesmo padrão da prévia de foto.
 - [ ] **Step 4:** teste → PASS; `php artisan migrate:fresh --seed --seeder=AmbienteDeTesteSeeder` no `dimetal_local` sem erro.
 - [ ] **Step 5:** commit `test: cenário de conferência com fotos, figurinha, PDF e áudio`.
 
-### Task 1: medida da imagem gravada
+### Task 1: medida da mídia gravada (vinda do WhatsApp)
+
+Decisão do dono (03/12, depois das medições): caixa reservada antes de carregar, com vídeo em 16:9 (deitado) e 9:16 (em pé). A medida
+vem do próprio WhatsApp (o proto traz `width`/`height` em `imageMessage`, `videoMessage` e `stickerMessage`), sem ler o arquivo nem EXIF.
 
 **Files:**
-- Create: migração `add_media_dimensions_to_messages` (`media_width`, `media_height`, `unsignedInteger`, nulos);
-  `app/Services/Inbox/ImageSize.php`
-- Modify: `app/Jobs/ResolveMessageMediaJob.php` (`copyToDisk`), `app/Services/Inbox/SendTicketMedia.php`, `app/Models/Message.php`
-  (casts/doc das colunas)
-- Test: `tests/Unit/Inbox/ImageSizeTest.php`, e casos novos nos testes existentes do `ResolveMessageMediaJob` e de `SendMediaTest`
+- Create: migration `add_media_dimensions_to_messages_table` (`media_width`, `media_height`: `unsignedInteger` nulos)
+- Modify: `app/Models/Message.php` (casts/fillable conforme o modelo), o ponto onde a mensagem recebida (e a `fromMe` do celular) vira
+  linha com mídia (achar pelo `codegraph_explore`, perto de `IncomingMessage`/`StoreInbound`), `app/Services/Inbox/SendTicketMedia.php`
+  (foto enviada pelo painel: `getimagesize` sobre o arquivo enviado; vídeo do painel fica sem medida), `DESIGN.md`
+- Test: `tests/Feature/Inbox/MediaDimensionsTest.php`
 
 **Interfaces:**
-- Produces: `final class ImageSize { public static function fromString(string $bytes): ?array; public static function fromPath(string $path): ?array; }`
-  devolvendo `['width' => int, 'height' => int]` ou `null` (inválida, não imagem, fora de 1..20000).
 - Produces: `Message::$media_width`, `Message::$media_height` (`?int`).
 
-- [ ] **Step 1: testes que falham**: `ImageSize` com PNG gerado em memória (600×800 → `[600, 800]`), bytes aleatórios → `null`,
-  PNG 0×0 ou acima de 20000 → `null`; o job grava as medidas de uma imagem recebida e deixa nulas num PDF; `SendTicketMedia` grava as
-  medidas da foto enviada; JPEG com EXIF `Orientation` 6 (gravado 800×600) → `[600, 800]` (orientações 5–8 trocam largura e altura);
-  o cenário da Task 0 passa a gravar as medidas das fotos em pé e deitada (a "sem medida" segue nula).
-- [ ] **Step 2:** rodar → FAIL.
-- [ ] **Step 3:** implementar (`getimagesizefromstring`/`getimagesize`, com `@` ou checagem do retorno; só para mime `image/*`). A
-  extensão `exif` não está na imagem Docker nem local: a orientação do JPEG sai de uma leitura curta do bloco APP1 (tag `0x0112`), sem
-  dependência nova; sem EXIF ou com erro de leitura, vale a medida crua. No job, ler
-  as medidas do temporário antes de enviar ao disco (rebobinar depois).
-- [ ] **Step 4:** testes do passo 1 e os do job e do envio de mídia → PASS; Pint, PHPStan, PHPMD.
-- [ ] **Step 5:** commit `feat: guarda largura e altura das imagens recebidas e enviadas`.
+- [ ] **Step 1: testes que falham**: payload com `_data.Message.videoMessage.width = 720`, `height = 1280` grava 720 × 1280; `imageMessage`
+  1600 × 1200 grava; `stickerMessage` 512 × 512 grava; sem os campos → nulos; valor fora de 1..20000 ou não numérico → nulos; foto PNG
+  600 × 800 enviada pelo painel grava 600 × 800; vídeo enviado pelo painel → nulos.
+- [ ] **Step 2:** FAIL. **Step 3:** implementar (uma função pequena que lê `width`/`height` do primeiro dos três tipos presente).
+- [ ] **Step 4:** testes novos e afetados → PASS; Pint, PHPStan, PHPMD.
+- [ ] **Step 5:** commit `feat: guarda a medida da foto, do vídeo e da figurinha`.
 
 ### Task 2: bolha de mídia com espaço reservado
 
 **Files:**
 - Modify: `resources/views/livewire/inbox/media.blade.php` (foto, figurinha, vídeo), `DESIGN.md`
-- Test: teste Blade/Livewire da bolha (o que já cobre `media.blade.php`; procurar `data-photo-box`/`Figurinha recebida` em `tests/`)
+- Test: o teste que já cobre `media.blade.php` (procurar `data-photo-box`/`Figurinha recebida` em `tests/`)
 
 **Interfaces:** consumes `media_width`/`media_height` da Task 1.
 
-- [ ] **Step 1: testes que falham**: foto com 600×800 → a caixa traz `aspect-ratio: 600 / 800` e a imagem `object-cover`; foto sem medida
-  → caixa com `h-80`; figurinha sem medida → `size-40` e `object-contain`; vídeo → `aspect-video` e `object-contain`.
-- [ ] **Step 2:** rodar → FAIL.
-- [ ] **Step 3:** ajustar o markup pelas Global Constraints, mantendo `loading="lazy"`, a hora em overlay e o `photoPreview`.
+Regras (dono, 03/12): a caixa existe com o tamanho final antes de a mídia carregar.
+- Foto com medida: caixa `w-72` com `aspect-ratio: W / H` inline e `max-h-80`; imagem `size-full object-cover` (a alta demais é cortada,
+  como hoje). Sem medida: caixa fixa 288 × 320 (`w-72 h-80`) com `object-cover`.
+- Figurinha: caixa fixa `size-40` (160 × 160) com `object-contain`, com ou sem medida.
+- Vídeo: em pé (altura > largura) → caixa 9:16 (`aspect-[9/16] w-44`); deitado ou sem medida → 16:9 (`aspect-video w-72`); o vídeo
+  ocupa a caixa com `object-contain` sobre fundo escuro.
+
+- [ ] **Step 1: testes que falham**: foto 600 × 800 → `aspect-ratio: 600 / 800`; foto sem medida → `h-80`; figurinha → `size-40` e
+  `object-contain`; vídeo 720 × 1280 → `aspect-[9/16]`; vídeo 1280 × 720 e sem medida → `aspect-video`.
+- [ ] **Step 2:** FAIL. **Step 3:** ajustar o markup, mantendo `loading="lazy"`, a hora em overlay, o `photoPreview` e o link da figurinha.
 - [ ] **Step 4:** testes → PASS; `npm run build`; `AlpineCspSubsetTest`.
 - [ ] **Step 5:** commit `fix: bolha de mídia reserva o espaço e a conversa não pula ao carregar`.
 
