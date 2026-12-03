@@ -13,6 +13,7 @@ import './composer-mode';
 import './emoji-picker';
 import './client-presence';
 import './quote-jump';
+import './asset-version';
 import './alerts';
 import './alert-ui';
 import './ticket-details';
