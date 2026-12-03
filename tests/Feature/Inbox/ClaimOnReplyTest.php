@@ -308,4 +308,14 @@ class ClaimOnReplyTest extends TestCase
             ->assertSeeHtml('$store.ticketPresence.colleagueViewing('.$this->ticket->id.')')
             ->assertSeeHtml('colleagueLabel(');
     }
+
+    public function test_campo_troca_de_elemento_quando_quem_assumiu_passa_a_poder_responder(): void
+    {
+        $id = $this->ticket->id;
+        $screen = $this->inbox()->assertSeeHtml('wire:key="composer-'.$id.'-claim"')->assertDontSeeHtml('wire:key="composer-'.$id.'-reply"');
+
+        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+
+        $screen->call('$refresh')->assertSeeHtml('wire:key="composer-'.$id.'-reply"')->assertDontSeeHtml('data-claim-composer');
+    }
 }

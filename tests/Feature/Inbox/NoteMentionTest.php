@@ -162,6 +162,17 @@ class NoteMentionTest extends TestCase
         $this->assertStringNotContainsString('data-mention class="'.'">@Outro', $html);
     }
 
+    public function test_arroba_no_meio_de_palavra_nao_ganha_destaque(): void
+    {
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $note = TicketNote::factory()->create(['body' => 'fulano@Ana.com e (@Ana)', 'mentions' => [$ana->id]]);
+
+        $html = (string) NoteBody::html($note);
+
+        $this->assertSame(1, substr_count($html, 'data-mention'));
+        $this->assertStringContainsString('fulano@Ana.com', $html);
+    }
+
     public function test_desfazer_apagar_mantem_as_mencoes(): void
     {
         Notification::fake();

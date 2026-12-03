@@ -44,7 +44,7 @@ final class SendComposedMessage
         return $this->limits->canSend($by, count($files) + ($separateText ? 1 : 0)) ? null : self::RATE_ERROR;
     }
 
-    private const RATE_ERROR = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
+    public const RATE_ERROR = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
 
     /** Legenda de mídia no WhatsApp: acima disto o texto sai como mensagem separada. */
     private const CAPTION_LIMIT = 1024;

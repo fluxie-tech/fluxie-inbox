@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,17 @@ class PresenceChannelsTest extends TestCase
         $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()]);
 
         $this->entrar($sup, 'presence-ticket.'.$ticket->id)->assertOk();
+    }
+
+    public function test_supervisor_de_outro_setor_e_admin_entram_em_ticket_de_outro_atendente(): void
+    {
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory(), 'sector_id' => Sector::factory()]);
+        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $sup->sectors()->attach(Sector::factory()->create());
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+
+        $this->entrar($sup, 'presence-ticket.'.$ticket->id)->assertOk();
+        $this->entrar($admin, 'presence-ticket.'.$ticket->id)->assertOk();
     }
 
     public function test_atendente_entra_em_ticket_atribuido_a_ele(): void

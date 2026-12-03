@@ -85,9 +85,16 @@ export function reconnectDelay(random = Math.random) {
     return Math.floor(random() * (RECONNECT_JITTER_MS + 1));
 }
 
-// Autorização dos canais: só atrasa quando vem de uma reconexão (queda em massa não pode voltar toda no mesmo instante).
-export function authDelay({ reconnecting, random = Math.random }) {
-    return reconnecting ? reconnectDelay(random) : 0;
+// Autorização dos canais: só atrasa canais de presença numa reconexão (queda em massa não pode voltar toda no mesmo instante);
+// private-inbox e private-users reautorizam na hora, senão perdem eventos entre a reconexão e a releitura.
+export function authDelay({ reconnecting, channelName = 'presence-', random = Math.random }) {
+    return reconnecting && channelName.startsWith('presence-') ? reconnectDelay(random) : 0;
+}
+
+/** Queda do websocket: a entrada deixa de estar assinada e a presença volta a "desconhecida" (conta como "tem colega"). */
+export function markOffline(entry, selfId) {
+    entry.subscribed = false;
+    entry.presence = createPresence(selfId);
 }
 
 /** Primeira conversa da lista em que o usuário aparece como quem está vendo (`[{id, protocol, contact, viewerIds}]`), ou null. */

@@ -53,3 +53,9 @@ test('resolveMentions: Ana e Ana Paula, o nome mais longo ganha, sem repetir', (
     assert.deepEqual(resolveMentions('@Ana Paula e @Ana e @Ana', ana, []), [2, 1]);
     assert.deepEqual(resolveMentions('@Ana Paula', ana, [ana[0]]), [2]);
 });
+
+test('resolveMentions: @ no meio de palavra (e-mail) não menciona', () => {
+    assert.deepEqual(resolveMentions('fulano@Ana.com', ana, []), []);
+    assert.deepEqual(resolveMentions('oi (@Ana)', ana, []), [1]);
+    assert.deepEqual(resolveMentions('@Ana oi', ana, []), [1]);
+});

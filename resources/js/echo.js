@@ -33,7 +33,7 @@ window.Echo = new Echo({
                 })
                     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
                     .then((data) => callback(null, data), (error) => callback(error, null));
-            }, authDelay({ reconnecting }));
+            }, authDelay({ reconnecting, channelName }));
         },
     },
 });

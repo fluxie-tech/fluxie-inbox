@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    createPresence, initialsBadge, typingLabel, reconnectDelay, authDelay,
+    createPresence, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -129,6 +129,22 @@ test('authDelay: carga normal não atrasa; reconexão atrasa de 0 a RECONNECT_JI
     assert.equal(authDelay({ reconnecting: false, random: () => 0.9 }), 0);
     assert.equal(authDelay({ reconnecting: true, random: () => 0 }), 0);
     assert.equal(authDelay({ reconnecting: true, random: () => 0.5 }), RECONNECT_JITTER_MS / 2);
+});
+
+test('authDelay: só canais de presença esperam; private-inbox e private-users reautorizam na hora', () => {
+    assert.equal(authDelay({ reconnecting: true, channelName: 'private-inbox', random: () => 0.5 }), 0);
+    assert.equal(authDelay({ reconnecting: true, channelName: 'private-users.3', random: () => 0.5 }), 0);
+    assert.equal(authDelay({ reconnecting: true, channelName: 'presence-ticket.9', random: () => 0.5 }), RECONNECT_JITTER_MS / 2);
+});
+
+test('markOffline: queda do websocket desassina a entrada e esquece a presença (desconhecida conta como colega)', () => {
+    const entry = { subscribed: true, asked: 5, presence: createPresence(1) };
+    entry.presence.members([{ id: 2, name: 'Ana' }]);
+    entry.presence.viewing(2, 'a', 0);
+    markOffline(entry, 1);
+    assert.equal(entry.subscribed, false);
+    assert.equal(entry.presence.known(), false);
+    assert.deepEqual(entry.presence.viewers(0), []);
 });
 
 test('conversationOf devolve a primeira conversa em que o usuário aparece, ou null', async () => {

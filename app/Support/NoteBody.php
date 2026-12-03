@@ -32,7 +32,7 @@ final class NoteBody
 
         // Nome mais longo primeiro: "@Ana Maria" não pode virar "@Ana" + " Maria".
         usort($names, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
-        $pattern = '/@('.implode('|', array_map(fn (string $n): string => preg_quote($n, '/'), $names)).')(?![\p{L}\p{N}])/u';
+        $pattern = '/(?<![\p{L}\p{N}])@('.implode('|', array_map(fn (string $n): string => preg_quote($n, '/'), $names)).')(?![\p{L}\p{N}])/u';
 
         return new HtmlString(preg_replace($pattern, '<span data-mention class="rounded bg-accent-soft px-0.5 font-medium text-accent">$0</span>', $html) ?? $html);
     }

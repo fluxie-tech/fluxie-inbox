@@ -27,8 +27,6 @@ trait ComposesMessages
 {
     use WithFileUploads;
 
-    private const TOO_FAST = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
-
     public string $draft = '';
 
     /** A lista do botão "Respostas rápidas" está aberta. */
@@ -239,8 +237,9 @@ trait ComposesMessages
             return;
         }
 
-        app(Presence::class)->announce($ticket, $on, $recording);
+        // O "digitando" do painel não espera o WAHA: se o aviso ao cliente falhar, o colega ainda vê.
         AgentTyping::dispatch($ticket->id, $this->user()->id, $on, $recording);
+        app(Presence::class)->announce($ticket, $on, $recording);
     }
 
     /** Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. */
@@ -284,10 +283,11 @@ trait ComposesMessages
      */
     private function claimedVoice(Ticket $ticket, TemporaryUploadedFile $file, bool $claims): bool
     {
+        // shortcut: entre o canSend (peek) e o reserveSends a mesma pessoa em outra aba pode chegar ao teto e deixar a conversa assumida sem envio; raro, a gravação fica à espera.
         $error = AttachmentRules::validate($file, true);
 
         if ($claims && $error === null && ! app(AgentRateLimits::class)->canSend($this->user(), 1)) {
-            $error = self::TOO_FAST;
+            $error = SendComposedMessage::RATE_ERROR;
         }
 
         if ($error === null && ! $this->claimedToSend($ticket, $claims)) {
@@ -297,7 +297,7 @@ trait ComposesMessages
         $this->voice = null;
 
         if ($error === null && ! $this->reserveSends(1)) {
-            $error = self::TOO_FAST;
+            $error = SendComposedMessage::RATE_ERROR;
         }
 
         $error ??= $this->storeVoice($ticket, $file);

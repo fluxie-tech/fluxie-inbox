@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Ticket;
@@ -82,5 +83,16 @@ class NoteHighlightTest extends TestCase
 
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
             ->assertDontSeeHtml('data-new-note');
+    }
+
+    public function test_trocar_de_conversa_nao_marca_nada(): void
+    {
+        [$me, $first] = $this->mine();
+        $second = Ticket::factory()->create(['channel_id' => $first->channel_id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
+        $inbox = Livewire::actingAs($me)->test(Inbox::class)->call('select', $first->id);
+
+        TicketNote::factory()->for($second)->create(['user_id' => User::factory()->create()->id]);
+
+        $inbox->call('select', $second->id)->assertDontSeeHtml('data-new-note');
     }
 }

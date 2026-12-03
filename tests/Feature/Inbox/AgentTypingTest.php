@@ -10,6 +10,9 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\Presence;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -83,6 +86,37 @@ class AgentTypingTest extends TestCase
         $screen->call('typing', true, $this->ticket->id)->assertForbidden();
 
         Event::assertNotDispatched(AgentTyping::class);
+    }
+
+    public function test_parar_sem_poder_responder_nao_gera_evento_nem_403(): void
+    {
+        $screen = $this->screen();
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        $screen->call('typing', false, $this->ticket->id)->assertOk();
+
+        Event::assertNotDispatched(AgentTyping::class);
+    }
+
+    public function test_falha_no_aviso_ao_whatsapp_nao_segura_o_digitando_do_painel(): void
+    {
+        $this->mock(Presence::class)->shouldReceive('announce')->andThrow(new \RuntimeException('waha fora'));
+
+        try {
+            $this->screen()->call('typing', true, $this->ticket->id);
+        } catch (\RuntimeException) {
+            // o aviso ao cliente falhou; o que importa é o evento já ter saído
+        }
+
+        $this->assertAnnounced(true, false);
+    }
+
+    public function test_evento_vai_por_broadcast_depois_do_commit(): void
+    {
+        $event = new AgentTyping(7, 3, true, false);
+
+        $this->assertInstanceOf(ShouldBroadcast::class, $event);
+        $this->assertInstanceOf(ShouldDispatchAfterCommit::class, $event);
     }
 
     public function test_acima_do_limite_nao_gera(): void

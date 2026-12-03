@@ -4,7 +4,7 @@
 // presence-state.js; aqui só ficam o Echo, o relógio de 1 s (só com canal assinado) e a reatividade do Alpine (`version`).
 
 import {
-    createPresence, initialsBadge, typingLabel, VIEWING_HEARTBEAT_MS,
+    createPresence, initialsBadge, markOffline, typingLabel, VIEWING_HEARTBEAT_MS,
 } from './presence-state.js';
 
 const REQUEST_MIN_MS = 15000;
@@ -33,14 +33,31 @@ document.addEventListener('alpine:init', () => {
         version: 0,
         entries: {},
         clock: null,
+        offlineBound: false,
 
         watch(ticketId) {
             if (!window.Echo) return;
+            this.bindOffline();
 
             const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0 });
 
             if (entry.refs++ === 0) this.subscribe(ticketId);
             this.clock ??= setInterval(() => this.tick(), 1000);
+        },
+
+        // Queda do websocket: o `here` repovoa depois que o pusher-js reassina.
+        bindOffline() {
+            const connection = window.Echo.connector?.pusher?.connection;
+
+            if (this.offlineBound || !connection) return;
+
+            this.offlineBound = true;
+            connection.bind('state_change', ({ current }) => {
+                if (current === 'connected') return;
+
+                Object.values(this.entries).forEach((entry) => markOffline(entry, selfId));
+                this.version++;
+            });
         },
 
         unwatch(ticketId) {

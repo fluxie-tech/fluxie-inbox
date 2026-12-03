@@ -49,6 +49,11 @@ export function resolveMentions(text, people, chosen) {
     const ids = [];
 
     for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
+        // "fulano@Ana.com" não é menção: o @ abre uma menção só no início ou depois de algo que não é letra nem número.
+        if (at > 0 && /[\p{L}\p{N}]/u.test(text[at - 1])) {
+            continue;
+        }
+
         const rest = text.slice(at + 1);
         const hits = people.filter((p) => rest.startsWith(p.name) && !/^[\p{L}\p{N}]/u.test(rest.slice(p.name.length, p.name.length + 1)));
         const longest = Math.max(0, ...hits.map((p) => p.name.length));

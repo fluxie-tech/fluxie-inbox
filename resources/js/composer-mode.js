@@ -52,6 +52,7 @@ document.addEventListener('alpine:init', () => {
         // os escolhidos na lista, e só os cujo `@Nome` ainda está no texto seguem no envio (o servidor confere de novo).
         people: null,
         chosen: [],
+        sending: false,
         mentionItems: [],
         mentionOpen: false,
         mentionActive: 0,
@@ -327,6 +328,11 @@ document.addEventListener('alpine:init', () => {
         // O rascunho sai do storage antes do envio: se a resposta do Enviar fizer a página recarregar (versão nova), o texto que já
         // saiu não volta ao campo. Validação recusada ou falha devolvem o texto ao storage.
         submit(confirmed = false) {
+            // Enter repetido enquanto a lista de mencionáveis carrega não cria uma segunda nota.
+            if (this.sending) {
+                return;
+            }
+
             const sent = this.mode;
             const text = this.field()?.value ?? '';
 
@@ -336,8 +342,9 @@ document.addEventListener('alpine:init', () => {
             const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
 
             this.closeMention();
+            this.sending = true;
 
-            call.then(() => {
+            call.finally(() => (this.sending = false)).then(() => {
                 restore(false);
 
                 if (sent === 'note' && ($wire.draft ?? '') === '') {
