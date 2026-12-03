@@ -67,8 +67,11 @@ export function resumeLabel(at) {
 }
 
 // Onda e duração por mensagem, com teto: a mais antiga sai (o índice guarda a ordem de gravação).
-const WAVE_PREFIX = 'fluxie-wave:';
-const WAVE_INDEX = 'fluxie-wave-index';
+const WAVE_PREFIX = 'fluxie-wave2:';
+const WAVE_INDEX = 'fluxie-wave2-index';
+// Versão antiga (onda por RMS): as chaves saem ao gravar a primeira onda nova.
+const OLD_WAVE_PREFIX = 'fluxie-wave:';
+const OLD_WAVE_INDEX = 'fluxie-wave-index';
 const WAVE_LIMIT = 300;
 
 export function recallWave(storage, id) {
@@ -85,6 +88,12 @@ export function recallWave(storage, id) {
 
 export function rememberWave(storage, id, { wave, duration }) {
     try {
+        const old = JSON.parse(storage.getItem(OLD_WAVE_INDEX));
+        if (Array.isArray(old)) {
+            old.forEach((known) => storage.removeItem(OLD_WAVE_PREFIX + known));
+        }
+        storage.removeItem(OLD_WAVE_INDEX);
+
         const parsed = JSON.parse(storage.getItem(WAVE_INDEX));
         const index = (Array.isArray(parsed) ? parsed : []).filter((known) => known !== id);
         index.push(id);

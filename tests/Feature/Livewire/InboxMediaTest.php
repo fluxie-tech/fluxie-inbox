@@ -160,6 +160,28 @@ class InboxMediaTest extends TestCase
             ->assertDontSeeHtml('<audio controls');
     }
 
+    public function test_player_recebe_a_onda_e_a_duracao_do_servidor(): void
+    {
+        $this->screen(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg', 'media_waveform' => range(0, 63), 'media_seconds' => 36])
+            ->assertSeeHtml('data-wave="[0,1,2,')
+            ->assertSeeHtml('data-seconds="36"');
+    }
+
+    public function test_player_sem_onda_nao_tem_data_wave(): void
+    {
+        $this->screen(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg'])
+            ->assertDontSeeHtml('data-wave')
+            ->assertDontSeeHtml('data-seconds');
+    }
+
+    public function test_play_sem_circulo_e_velocidade_reservada_escondida(): void
+    {
+        $this->screen(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg'])
+            ->assertDontSee('rounded-full bg-muted')
+            ->assertSee("playing ? '' : 'invisible'", false)
+            ->assertSee('w-[2px]', false);
+    }
+
     public function test_video_aparece_com_controles(): void
     {
         $this->screen(['media_ref' => 'a.mp4', 'media_mime' => 'video/mp4'])->assertSeeHtml('<video controls');

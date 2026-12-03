@@ -68,3 +68,31 @@ test('o callback do IntersectionObserver desliga o próprio observer', () => {
     assert.equal(criados[0].disconnected, true);
     assert.equal(criados[1].disconnected, false);
 });
+
+test('com data-wave o player usa a onda do servidor e a duração, e não busca o arquivo ao aparecer', () => {
+    const criados = [];
+    globalThis.IntersectionObserver = class {
+        constructor() { criados.push(this); }
+        observe() {}
+        disconnect() {}
+    };
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+
+    const onda = [...Array(64).keys()];
+    const player = factories.audioPlayer();
+    player.$refs = { audio: { addEventListener() {} }, wave: {} };
+    player.$el = { dataset: { src: '/m/1', messageId: '1', wave: JSON.stringify(onda), seconds: '36' } };
+    player.init();
+
+    assert.deepEqual(player.wave, onda);
+    assert.equal(player.duration, 36);
+    assert.equal(criados.length, 0);
+});
+
+test('dotStyle põe a bolinha na fração tocada', () => {
+    const player = factories.audioPlayer();
+    player.duration = 40;
+    player.current = 10;
+
+    assert.equal(player.dotStyle, 'left:25%');
+});

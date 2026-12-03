@@ -140,15 +140,31 @@ test('rememberWave guarda no máximo 300 ondas e tira a mais antiga', () => {
 
 test('recallWave com JSON quebrado ou forma inválida vale null', () => {
     const store = fakeStorage();
-    store.setItem('fluxie-wave:x', '{quebrado');
+    store.setItem('fluxie-wave2:x', '{quebrado');
     assert.equal(recallWave(store, 'x'), null);
-    store.setItem('fluxie-wave:y', JSON.stringify({ wave: 'abc', duration: 1 }));
+    store.setItem('fluxie-wave2:y', JSON.stringify({ wave: 'abc', duration: 1 }));
     assert.equal(recallWave(store, 'y'), null);
-    store.setItem('fluxie-wave:z', JSON.stringify({ wave: ['a', 1], duration: 1 }));
+    store.setItem('fluxie-wave2:z', JSON.stringify({ wave: ['a', 1], duration: 1 }));
     assert.equal(recallWave(store, 'z'), null);
 });
 
 test('onda com store nulo não lança', () => {
     assert.doesNotThrow(() => rememberWave(null, 'a', { wave: [1], duration: 1 }));
     assert.equal(recallWave(null, 'a'), null);
+});
+
+test('onda gravada pela versão antiga (fluxie-wave:) não é lida', () => {
+    const store = fakeStorage();
+    store.setItem('fluxie-wave:7', JSON.stringify({ wave: [1, 2, 3], duration: 4 }));
+    assert.equal(recallWave(store, '7'), null);
+});
+
+test('rememberWave apaga as chaves da versão antiga e o índice antigo', () => {
+    const store = fakeStorage();
+    store.setItem('fluxie-wave:7', JSON.stringify({ wave: [1, 2, 3], duration: 4 }));
+    store.setItem('fluxie-wave-index', JSON.stringify(['7']));
+    rememberWave(store, '9', { wave: [1], duration: 1 });
+    assert.equal(store.getItem('fluxie-wave:7'), null);
+    assert.equal(store.getItem('fluxie-wave-index'), null);
+    assert.notEqual(recallWave(store, '9'), null);
 });
