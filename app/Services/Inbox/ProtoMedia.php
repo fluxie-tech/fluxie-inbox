@@ -2,6 +2,7 @@
 
 namespace App\Services\Inbox;
 
+use RuntimeException;
 use Throwable;
 
 /** O que o proto cru do GOWS (`_data.Message`) diz sobre uma mídia quando o evento normalizado do WAHA não diz. */
@@ -79,20 +80,33 @@ final class ProtoMedia
      */
     private static function exifOrientation(string $path): int
     {
-        $head = @file_get_contents($path, false, null, 0, 65536);
+        $head = file_get_contents($path, false, null, 0, 65536);
 
         if ($head === false || ! str_starts_with($head, "\xFF\xD8")) {
             return 0;
         }
 
         // Anda pelos segmentos (marcador FF xx, tamanho de 2 bytes) até achar o APP1 com "Exif"; o SOS (DA) encerra os metadados.
-        for ($at = 2; ($head[$at] ?? '') === "\xFF" && ($head[$at + 1] ?? "\xDA") !== "\xDA"; $at += 2 + (unpack('n', $head, $at + 2)[1] ?? 65535)) {
+        for ($at = 2; ($head[$at] ?? '') === "\xFF" && ($head[$at + 1] ?? "\xDA") !== "\xDA"; $at += 2 + self::u16($head, 'n', $at + 2)) {
             if ($head[$at + 1] === "\xE1" && substr($head, $at + 4, 6) === "Exif\x00\x00") {
-                return self::tiffOrientation(substr($head, $at + 10, unpack('n', $head, $at + 2)[1] - 8)); // só o que o segmento declara
+                return self::tiffOrientation(substr($head, $at + 10, self::u16($head, 'n', $at + 2) - 8)); // só o que o segmento declara
             }
         }
 
         return 0;
+    }
+
+    /** Inteiro de 16 bits em `$at`; lança se o dado acabou antes (quem chama trata como EXIF ilegível). */
+    private static function u16(string $data, string $format, int $at): int
+    {
+        $bytes = substr($data, $at, 2);
+
+        if (strlen($bytes) < 2) {
+            throw new RuntimeException('leitura além do fim');
+        }
+
+        // 'v' é little-endian, 'n' big-endian.
+        return $format === 'v' ? ord($bytes[1]) * 256 + ord($bytes[0]) : ord($bytes[0]) * 256 + ord($bytes[1]);
     }
 
     /** Lê a tag Orientation do primeiro IFD de um TIFF; 0 se o cabeçalho ou a tag não estiverem lá. */
@@ -108,13 +122,13 @@ final class ProtoMedia
             return 0;
         }
 
-        $count = unpack($short, $tiff, 8)[1];
+        $count = self::u16($tiff, $short, 8);
 
         for ($i = 0; $i < min($count, 64); $i++) {
             $entry = substr($tiff, 10 + 12 * $i, 12);
 
-            if (strlen($entry) === 12 && unpack($short, $entry)[1] === 0x0112) {
-                return unpack($short, $entry, 8)[1];
+            if (strlen($entry) === 12 && self::u16($entry, $short, 0) === 0x0112) {
+                return self::u16($entry, $short, 8);
             }
         }
 
