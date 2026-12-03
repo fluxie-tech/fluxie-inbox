@@ -92,6 +92,11 @@ export function rememberWave(storage, id, { wave, duration }) {
         if (Array.isArray(old)) {
             old.forEach((known) => storage.removeItem(OLD_WAVE_PREFIX + known));
         }
+    } catch {
+        // Índice antigo corrompido: só some, sem impedir a gravação da onda nova.
+    }
+
+    try {
         storage.removeItem(OLD_WAVE_INDEX);
 
         const parsed = JSON.parse(storage.getItem(WAVE_INDEX));

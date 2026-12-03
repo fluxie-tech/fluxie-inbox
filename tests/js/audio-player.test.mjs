@@ -96,3 +96,17 @@ test('dotStyle põe a bolinha na fração tocada', () => {
 
     assert.equal(player.dotStyle, 'left:25%');
 });
+
+test('seekTo com onda do servidor, antes de tocar, já move a posição e a bolinha', () => {
+    globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+
+    const player = factories.audioPlayer();
+    player.$refs = { audio: { addEventListener() {}, paused: true, currentTime: 0 }, wave: {} };
+    player.$el = { dataset: { src: '/m/1', messageId: '1', wave: JSON.stringify([...Array(64).keys()]), seconds: '40' } };
+    player.init();
+    player.seekTo(0.25);
+
+    assert.equal(player.current, 10);
+    assert.equal(player.dotStyle, 'left:25%');
+});

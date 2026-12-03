@@ -81,7 +81,7 @@ document.addEventListener('alpine:init', () => {
                 }
             }
 
-            // Reagrupa o envelope no número de barras que cabe na largura, sem novo download.
+            // Reagrupa a onda no número de barras que cabe na largura, sem novo download.
             this.resizer = new ResizeObserver((entries) => {
                 this.width = entries[0].contentRect.width;
                 this.layout();
@@ -284,7 +284,9 @@ document.addEventListener('alpine:init', () => {
 
         seekTo(fraction) {
             if (this.duration > 0) {
-                this.$refs.audio.currentTime = Math.min(1, Math.max(0, fraction)) * this.duration;
+                // Também `current`: sem `src` (onda do servidor, antes de tocar) não há `timeupdate` que mova a bolinha.
+                this.current = Math.min(1, Math.max(0, fraction)) * this.duration;
+                this.$refs.audio.currentTime = this.current;
                 this.afterSeek();
             }
         },

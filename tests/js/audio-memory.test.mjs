@@ -168,3 +168,11 @@ test('rememberWave apaga as chaves da versão antiga e o índice antigo', () => 
     assert.equal(store.getItem('fluxie-wave-index'), null);
     assert.notEqual(recallWave(store, '9'), null);
 });
+
+test('índice antigo corrompido não impede gravar a onda e é apagado', () => {
+    const store = fakeStorage();
+    store.setItem('fluxie-wave-index', '{oops');
+    rememberWave(store, '9', { wave: [1], duration: 1 });
+    assert.notEqual(recallWave(store, '9'), null);
+    assert.equal(store.getItem('fluxie-wave-index'), null);
+});
