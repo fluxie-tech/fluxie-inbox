@@ -2,7 +2,9 @@
 
 namespace App\Services\Inbox;
 
+use App\Enums\MessageDirection;
 use App\Events\MessageStatusChanged;
+use App\Events\TicketUpdated;
 use App\Models\Message;
 use App\Models\MessageEdit;
 use App\Models\MessageReaction;
@@ -15,7 +17,7 @@ use Illuminate\Support\Str;
 /**
  * Aplica em uma mensagem que já existe uma reação, uma edição ou um apagamento (`message.reaction`, `message.edited`,
  * `message.revoked`). Devolve `false` quando a mensagem de destino ainda não foi gravada (o job tenta de novo, como no ack)
- * e `true` nos demais casos, inclusive payload sem o que precisamos. Nenhum dos três mexe no ticket.
+ * e `true` nos demais casos, inclusive payload sem o que precisamos. Só a reação do atendente a uma mensagem do cliente mexe no ticket (conta como resposta no SLA).
  */
 class ApplyMessageChange
 {
@@ -57,6 +59,8 @@ class ApplyMessageChange
         );
 
         MessageStatusChanged::dispatch($target);
+
+        $this->countAsReply($target, $by, $data['timestamp'] ?? null, $at);
 
         return true;
     }
@@ -130,6 +134,21 @@ class ApplyMessageChange
         MessageStatusChanged::dispatch($target);
 
         return true;
+    }
+
+    /** Reação do atendente a mensagem do cliente é resposta. Só com `timestamp` no evento: sem ele o instante cairia em `now()` e uma reentrega tardia fecharia a espera. */
+    private function countAsReply(Message $target, string $by, mixed $timestamp, CarbonImmutable $at): void
+    {
+        if ($by !== 'me' || $target->direction !== MessageDirection::IN || ! is_numeric($timestamp) || (int) $timestamp <= 0) {
+            return;
+        }
+
+        $ticket = $target->ticket()->first();
+
+        if ($ticket !== null && ! $ticket->isClosed()) {
+            $ticket->recordOutbound($at);
+            TicketUpdated::dispatch($ticket);
+        }
     }
 
     /**
