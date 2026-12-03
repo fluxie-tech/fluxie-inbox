@@ -49,7 +49,66 @@ final class ProtoMedia
             $size = false; // imagem corrompida: sem medida, o envio segue
         }
 
-        return $size === false ? [null, null] : self::pair($size[0], $size[1]);
+        if ($size === false) {
+            return [null, null];
+        }
+
+        try {
+            $orientation = self::exifOrientation($path);
+        } catch (Throwable) {
+            $orientation = 0; // EXIF truncado ou torto: fica a medida crua
+        }
+
+        // Foto em pé do celular grava deitada com a orientação no EXIF (5 a 8 giram 90 graus): a caixa usa o lado já girado.
+        return $orientation >= 5 ? self::pair($size[1], $size[0]) : self::pair($size[0], $size[1]);
+    }
+
+    /**
+     * Orientação (tag 0x0112) do APP1/Exif de um JPEG, lida à mão porque a imagem Docker não tem a extensão exif; 0 se faltar ou
+     * qualquer leitura falhar.
+     */
+    private static function exifOrientation(string $path): int
+    {
+        $head = @file_get_contents($path, false, null, 0, 65536);
+
+        if ($head === false || ! str_starts_with($head, "\xFF\xD8")) {
+            return 0;
+        }
+
+        // Anda pelos segmentos (marcador FF xx, tamanho de 2 bytes) até achar o APP1 com "Exif"; o SOS (DA) encerra os metadados.
+        for ($at = 2; ($head[$at] ?? '') === "\xFF" && ($head[$at + 1] ?? "\xDA") !== "\xDA"; $at += 2 + (unpack('n', $head, $at + 2)[1] ?? 65535)) {
+            if ($head[$at + 1] === "\xE1" && substr($head, $at + 4, 6) === "Exif\x00\x00") {
+                return self::tiffOrientation(substr($head, $at + 10, unpack('n', $head, $at + 2)[1] - 8)); // só o que o segmento declara
+            }
+        }
+
+        return 0;
+    }
+
+    /** Lê a tag Orientation do primeiro IFD de um TIFF; 0 se o cabeçalho ou a tag não estiverem lá. */
+    private static function tiffOrientation(string $tiff): int
+    {
+        $short = match (substr($tiff, 0, 2)) {
+            'II' => 'v',
+            'MM' => 'n',
+            default => null,
+        };
+
+        if ($short === null || strlen($tiff) < 10) {
+            return 0;
+        }
+
+        $count = unpack($short, $tiff, 8)[1];
+
+        for ($i = 0; $i < min($count, 64); $i++) {
+            $entry = substr($tiff, 10 + 12 * $i, 12);
+
+            if (strlen($entry) === 12 && unpack($short, $entry)[1] === 0x0112) {
+                return unpack($short, $entry, 8)[1];
+            }
+        }
+
+        return 0;
     }
 
     /**

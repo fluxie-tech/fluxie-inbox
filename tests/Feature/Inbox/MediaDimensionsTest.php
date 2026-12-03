@@ -149,4 +149,50 @@ class MediaDimensionsTest extends TestCase
         $this->assertNull($message->media_width);
         $this->assertNull($message->media_height);
     }
+
+    /** JPEG 400x300 com um APP1/Exif mínimo (só a tag Orientation) logo depois do SOI. */
+    private function jpegComOrientacao(int $orientation, string $order = 'II', bool $truncar = false): string
+    {
+        $image = imagecreatetruecolor(400, 300);
+        ob_start();
+        imagejpeg($image);
+        $jpeg = (string) ob_get_clean();
+
+        $pack = fn (int $n): string => pack($order === 'II' ? 'v' : 'n', $n);
+        $tiff = $order.($order === 'II' ? "*\x00" : "\x00*").pack($order === 'II' ? 'V' : 'N', 8)
+            .$pack(1).$pack(0x0112).$pack(3).pack($order === 'II' ? 'V' : 'N', 1).$pack($orientation)."\x00\x00"
+            .pack('V', 0);
+        $app1 = "Exif\x00\x00".$tiff;
+
+        if ($truncar) {
+            $app1 = substr($app1, 0, 20);
+        }
+
+        return substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($app1) + 2).$app1.substr($jpeg, 2);
+    }
+
+    /** @return iterable<string, array{int, string, array{int, int}}> */
+    public static function orientacoes(): iterable
+    {
+        yield 'em pé (6), little-endian' => [6, 'II', [300, 400]];
+        yield 'em pé (8), big-endian' => [8, 'MM', [300, 400]];
+        yield 'normal (1)' => [1, 'II', [400, 300]];
+        yield 'espelhada sem giro (2)' => [2, 'MM', [400, 300]];
+    }
+
+    /** @param  array{int, int}  $esperado */
+    #[DataProvider('orientacoes')]
+    public function test_foto_do_painel_respeita_a_orientacao_exif(int $orientation, string $order, array $esperado): void
+    {
+        $message = $this->send('foto.jpg', $this->jpegComOrientacao($orientation, $order));
+
+        $this->assertSame($esperado, [$message->media_width, $message->media_height]);
+    }
+
+    public function test_exif_truncado_deixa_a_medida_crua_sem_erro(): void
+    {
+        $message = $this->send('foto.jpg', $this->jpegComOrientacao(6, truncar: true));
+
+        $this->assertSame([400, 300], [$message->media_width, $message->media_height]);
+    }
 }
