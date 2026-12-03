@@ -107,7 +107,7 @@ Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar
 
 Branch `fix/foco-e-congelamento`.
 
-- F1, `resources/js/composer-mode.js:365` (`restore(true)`), `resources/js/livewire-fetch.js:15` e `app/Services/Inbox/ConcurrentReply.php:33`: resposta de `send` com 200 e corpo cortado depois de o servidor já ter enviado devolve o texto ao campo sem aviso; Enter de novo manda em dobro (o `ConcurrentReply` ignora mensagens do próprio usuário). Raro e já existia para qualquer queda depois do processamento. **Decisão (dono):** aviso na tela na falha ("pode ter sido enviada, confira antes de reenviar") ou idempotência no `send`.
+Nenhum pendente. F1 (envio repetido saindo em dobro após resposta cortada) corrigido em `fix/envio-repetido` (03/12): código por envio, conferido no servidor.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 

@@ -328,6 +328,8 @@ não é alvo.
   o título "Maria respondeu enquanto você escrevia. Enviar mesmo assim?" (ou "Chegou uma resposta pelo celular…"), botões Cancelar e
   Enviar, sem `confirm()` do navegador e sem atalho de teclado. "Cancelar" fecha e o texto (ou a gravação) continua onde estava;
   "Enviar" manda do mesmo jeito. Respostas do próprio usuário, do bot e do encerramento automático não perguntam.
+  Envio repetido: cada envio do campo de resposta leva um código; se a resposta do servidor se perde depois de a mensagem sair e o
+  atendente manda de novo o mesmo texto e anexos, nada sai em dobro: o campo é limpo e a faixa de aviso mostra "Essa mensagem já tinha saído.".
   Assumir ao responder: em conversa sem responsável que o usuário pode assumir, o campo de resposta aparece (e o Assumir some do
   rodapé) quando a presença é conhecida e nenhum colega está nela; com colega, ou enquanto a presença é desconhecida, o rodapé mostra
   "Assuma o ticket para responder." com o botão Assumir (o do cabeçalho segue) e, havendo colega, "Maria também está aqui" (primeiro
