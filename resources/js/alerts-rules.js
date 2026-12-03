@@ -26,6 +26,7 @@ export function soundFor(kind, settings, ctx = {}) {
         case 'queue':
             return sound.queue ? 'comum' : null;
         case 'assigned':
+        case 'mention':
             return sound.assigned ? 'comum' : null;
         case 'sla_warn':
         case 'sla_breached':

@@ -218,7 +218,7 @@ class SidebarTest extends TestCase
             $names[] = $link->getAttribute('aria-label');
         }
 
-        $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Relatórios', 'Automação', 'Auditoria', 'Configuração'], $names);
+        $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Equipe', 'Relatórios', 'Automação', 'Auditoria', 'Configuração'], $names);
         // Com a inicial do monograma (texto visível) na frente do nome: WCAG 2.5.3, o nome acessível contém o rótulo visível.
         $this->assertSame(mb_strtoupper(mb_substr((string) config('app.name'), 0, 1)).' '.config('app.name'), $xpath->query('//a[@data-flux-sidebar-brand]')->item(0)?->getAttribute('aria-label'));
     }

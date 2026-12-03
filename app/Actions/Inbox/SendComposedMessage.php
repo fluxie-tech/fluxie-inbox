@@ -24,6 +24,28 @@ final class SendComposedMessage
     /** Tamanho máximo de uma mensagem de texto do WhatsApp na tela. */
     public const MESSAGE_LIMIT = 4096;
 
+    private const SIGNED_LIMIT_ERROR = 'Com a assinatura, a mensagem passa de '.self::MESSAGE_LIMIT.' caracteres.';
+
+    /**
+     * O que recusaria este envio de forma previsível (texto acima do limite já com a assinatura, teto de envios), sem enviar nem gastar o
+     * teto: quem vai assumir a conversa antes de enviar pergunta isto antes, para não ficar com ela sem mandar nada.
+     *
+     * @param  array<int, TemporaryUploadedFile>  $files
+     */
+    public function refusal(Ticket $ticket, User $by, string $draft, array $files): ?string
+    {
+        $captioned = $this->captionsFirstFile($draft, $files);
+        $separateText = $draft !== '' && ! $captioned;
+
+        if ($separateText && mb_strlen(Signature::apply($draft, $by, $ticket->sector)) > self::MESSAGE_LIMIT) {
+            return self::SIGNED_LIMIT_ERROR;
+        }
+
+        return $this->limits->canSend($by, count($files) + ($separateText ? 1 : 0)) ? null : self::RATE_ERROR;
+    }
+
+    public const RATE_ERROR = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
+
     /** Legenda de mídia no WhatsApp: acima disto o texto sai como mensagem separada. */
     private const CAPTION_LIMIT = 1024;
 
@@ -46,14 +68,13 @@ final class SendComposedMessage
 
         $text = $separateText ? Signature::apply($draft, $by, $ticket->sector) : '';
 
-        // O limite vale para o texto que sai, já com a assinatura.
         if (mb_strlen($text) > self::MESSAGE_LIMIT) {
-            return ['error' => 'Com a assinatura, a mensagem passa de '.self::MESSAGE_LIMIT.' caracteres.', 'failures' => []];
+            return ['error' => self::SIGNED_LIMIT_ERROR, 'failures' => []];
         }
 
         // Freio contra conta comprometida ou laço no navegador: cada mensagem enviada conta, arquivo inclusive.
         if (! $this->limits->reserveSends($by, count($files) + ($separateText ? 1 : 0))) {
-            return ['error' => 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.', 'failures' => []];
+            return ['error' => self::RATE_ERROR, 'failures' => []];
         }
 
         if ($separateText) {

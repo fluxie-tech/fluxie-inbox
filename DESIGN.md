@@ -204,6 +204,8 @@ A fila e a conversa só se movem quando chega mensagem (View Transitions do Live
 o card que recebe mensagem desliza para o novo lugar e a bolha nova sobe 8 px com opacidade de 0 a 1, em 200 ms. Cada lista
 rolável é um grupo contido (`view-transition-group: contain`, `overflow: clip`), a raiz fica sem nome e sem clique.
 A resposta do próprio atendente também anima: bolha nova é bolha nova, de quem for.
+Nota interna nova de colega (não a própria, não as que já estavam na tela) chega com o fundo âmbar saindo da cor da borda em 1,2 s
+(`data-new-note`), sem som; reduced-motion a reduz a 0,01 ms.
 
 Anti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de
 terminal (monoespaçada como estilo, caixa-alta espalhada).
@@ -314,6 +316,27 @@ não é alvo.
   cadeado um `bell-slash` micro (`text-ink-3`, `title`/`aria-label` "Alarme do SLA silenciado", Compacto e Confortável). No menu ⋯ do
   cabeçalho, o item "Silenciar alarme do SLA" (`bell-slash`, `check` à direita quando silenciado) aparece para quem pode encerrar
   quando o SLA estourou ou já está silenciado, mesmo com o encerramento automático desligado (o menu existe se houver ao menos um item).
+  Presença da equipe (conversa aberta, não encerrada): antes das ações do cabeçalho, as iniciais dos colegas que estão vendo a
+  conversa, em círculos de 24 px sobrepostos (`bg-accent-soft`, 12 px semibold, `title` com o nome completo), até 3 e "+N" ao lado;
+  sem ninguém, nada aparece; um texto só para leitor de tela lista os nomes. Acima do campo de resposta, uma linha de 12 px
+  `text-ink-2` ("Maria está digitando…" ou "está gravando áudio…", `aria-live="polite"`) enquanto um colega digita; nota interna não
+  gera o aviso e a linha some sozinha em 8 s sem sinal. Estado em `resources/js/ticket-presence.js` (store `ticketPresence`).
+  Transferir: a lista de pessoas marca com " · online" no fim do texto da opção quem está no canal `team` (`<option>` nativo não
+  aceita cor nem ícone; store `teamPresence` em `resources/js/team-presence.js`).
+  Confirmação no envio: se um colega do painel ou o celular respondeu ao cliente depois de o atendente começar a escrever (ou gravar), o
+  envio não sai e abre o diálogo único de confirmação do app (`confirm-dialog`, mesmo visual das ações destrutivas, tom primário) com
+  o título "Maria respondeu enquanto você escrevia. Enviar mesmo assim?" (ou "Chegou uma resposta pelo celular…"), botões Cancelar e
+  Enviar, sem `confirm()` do navegador e sem atalho de teclado. "Cancelar" fecha e o texto (ou a gravação) continua onde estava;
+  "Enviar" manda do mesmo jeito. Respostas do próprio usuário, do bot e do encerramento automático não perguntam.
+  Assumir ao responder: em conversa sem responsável que o usuário pode assumir, o campo de resposta aparece (e o Assumir some do
+  rodapé) quando a presença é conhecida e nenhum colega está nela; com colega, ou enquanto a presença é desconhecida, o rodapé mostra
+  "Assuma o ticket para responder." com o botão Assumir (o do cabeçalho segue) e, havendo colega, "Maria também está aqui" (primeiro
+  nome, `text-ink-3`), alternados por `x-show` com `$store.ticketPresence.colleagueViewing(id)`, sem atalho de teclado. Se um colega aparece
+  quando já há texto ou anexo no campo, o campo não some (perder o foco no meio da digitação é pior): fica, com "Maria também está aqui"
+  acima dele; a regra do servidor e a corrida do assumir seguem protegendo. Enviar texto,
+  anexo ou voz nesse campo assume a conversa e envia, nesta ordem: validação (inclusive limite com assinatura, arquivo e teto de envios), pergunta de resposta concorrente, assumir, envio;
+  quem ficou com a conversa antes recebe o aviso "Maria assumiu esta conversa antes de você." e o rascunho, os anexos e a gravação
+  ficam como estavam. Quem só pode assumir não gera "digitando…" nem "gravando áudio…". Pendente (triagem do bot) segue sem campo.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.
@@ -419,6 +442,11 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   WhatsApp desconectado, sem conexão com o servidor (vermelhos, `role="alert"`), reconectando (âmbar), SLA estourado e "WhatsApp
   voltou" (`role="status"`). A conexão é âmbar nos primeiros 30 s e vermelha depois; som crítico e balão só no vermelho. Só a
   lista de canais encolhe (nome inteiro no `title`). Um ✕ dispensa todos os avisos à vista; sem nenhum à vista, a linha some.
+- **Tela Equipe** (`/equipe`, supervisor e admin; item `users` no menu): uma linha por usuário ativo num painel `divide-y`:
+  ponto de 8 px (`ok` cheio online, só borda `ink-3` offline) com o texto "online"/"offline" ao lado (leitor de tela lê o estado),
+  nome, "em 2026-000010 (Contato)" com link `/inbox?ticket=ID` quando o usuário está vendo uma conversa Aguardando ou Em atendimento,
+  "na Fila" quando online sem conversa, e à direita "N em atendimento" (do banco). Um elemento oculto por conversa assina o canal de
+  presença sem se anunciar; pendente e encerrada não assinam.
 - **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
 
 ### Conversa (signature)
@@ -429,6 +457,12 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
   caixa-alta, índigo (`typography.code`).
 - **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
+- **@menção na nota:** no modo nota, digitar `@` abre uma lista (`listbox`, até 6 pessoas, filtrada pelo texto depois do `@`) acima do
+  campo; clicar insere `@Nome ` e guarda o id. Com a lista aberta, setas movem a escolha, Enter escolhe (não envia a nota) e Esc
+  fecha; fechada, as teclas são as de sempre. O campo ganha `aria-autocomplete`, `aria-controls` e `aria-activedescendant` (sem papel `combobox`, que o textarea
+  não admite) e um `role="status"` anuncia a quantidade. A lista fecha ao perder o foco e recalcula se o cursor anda sem digitar. Na nota gravada, o `@Nome` de quem foi avisado ganha `accent-soft` com texto `accent` e peso médio. O servidor
+  confere cada id (ativo, não o autor, pode ver o ticket); quem é avisado recebe no sino "Mencionou você numa nota", que abre a
+  conversa, com o mesmo som de "Ticket atribuído".
 - **Separador de dia:** pílula centrada (`surface`, borda `line`, `rounded-full`, 12 px `ink-2`) com "Hoje", "Ontem", dia da
   semana e data, ou a data completa em outro ano.
 - **Agrupamento:** mensagens seguidas do mesmo autor, direção e origem em até 5 minutos formam um grupo. Só a primeira leva a
@@ -452,6 +486,9 @@ de espera é o único sinal de SLA no card: `danger` semibold no estourado, `war
 `sr-only` com o estado). Sem selo de status
 visível (o rótulo da seção já diz o estado; o card o leva em `sr-only`). Com atendente, uma linha só com o primeiro nome em
 `ink-2`, cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra.
+Na linha do nome, entre o nome e a hora, as iniciais dos colegas que estão vendo a conversa (círculos de 24 px sobrepostos,
+`bg-accent-soft`, 12 px semibold, `title` com o nome, até 3 e "+N"; nada sem ninguém; `sr-only` com os nomes). O card assina o
+canal da conversa (`ticketViewers`) mas não se anuncia como "vendo": só quem abriu a conversa aparece.
 Seções na ordem Aguardando, Em atendimento e, no fim, "Na automação · N" recolhida (`x-disclosure`; na visão Pendentes é a lista
 inteira). Rótulos de seção em `h2` neutros (`ink-2`), fixos no topo ao rolar (`sticky`, fundo `surface`), 16 px a mais acima de cada grupo. A ordem é da pessoa (`users.queue_sort`) e vale dentro de cada seção. "Mais urgente" (padrão): quem espera resposta (`waiting_since`) vem antes, o mais antigo primeiro; quem já foi respondido segue pela última mensagem do cliente, a mais recente primeiro. "Mais recente": só pela última mensagem do cliente (`last_inbound_at`, ou a abertura). O horário do card não muda. Um botão `sm` `subtle` com ícone `arrows-up-down` e o nome da ordem atual ("Mais urgente" ou "Mais recente") fica sob as abas, à direita; clicar troca para a outra (dica "Trocar para …"), e some na aba Encerrados. Ticket marcado como "Não fecha sozinho" ganha
 um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois modos, centralizado na vertical da linha

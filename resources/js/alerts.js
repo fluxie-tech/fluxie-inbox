@@ -260,7 +260,7 @@ function start(id) {
         .listen('.message.created', (e) => e.direction === 'in' && once('message', { ticketId: e.ticket_id }))
         .listen('.alert.queue', (e) => once('queue', { ticketId: e.ticket_id }))
         .notification((n) => {
-            if (['assigned', 'sla_warn'].includes(n.kind)) {
+            if (['assigned', 'mention', 'sla_warn'].includes(n.kind)) {
                 once(n.kind, { ticketId: n.ticket_id });
             } else if (n.kind === 'sla_breached') {
                 once('sla_breached');

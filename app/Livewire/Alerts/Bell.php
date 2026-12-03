@@ -209,6 +209,7 @@ class Bell extends Component
             'sla_breached' => ['clock', 'danger', 'SLA estourado', $detail],
             'sla_warn' => ['clock', 'warn', 'SLA perto de estourar', $detail],
             'assigned' => ['user-plus', 'accent', 'Ticket atribuído a você', $detail],
+            'mention' => ['at-symbol', 'accent', 'Mencionou você numa nota', $detail],
             'connection' => match ($state) {
                 'down' => ['exclamation-triangle', 'danger', 'WhatsApp desconectado', $channel],
                 'number_changed' => ['arrow-path', 'warn', 'Número do WhatsApp mudou', $channel],

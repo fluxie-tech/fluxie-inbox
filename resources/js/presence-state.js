@@ -1,0 +1,103 @@
+// Estado de presença da conversa (quem está vendo, quem está digitando). Lógica pura: sem DOM, sem window, `now` em ms por argumento.
+
+export const VIEWING_HEARTBEAT_MS = 15000;
+export const VIEWING_TTL_MS = 45000;
+export const TYPING_TTL_MS = 8000;
+export const RECONNECT_JITTER_MS = 10000;
+
+export function createPresence(rawSelfId) {
+    // Ids chegam como número (membros) ou string (metadata.user_id do whisper): tudo vira número.
+    const selfId = Number(rawSelfId);
+    const people = new Map(); // id -> {id, name, initials}
+    const seen = new Map(); // id -> Map(tabId -> último "vendo")
+    const typers = new Map(); // id -> {recording, at}
+    let isKnown = false;
+
+    const freshest = (id) => Math.max(-Infinity, ...(seen.get(id)?.values() ?? []));
+    const colleagues = () => [...seen.keys()].filter((id) => id !== selfId);
+
+    return {
+        members(list) {
+            people.clear();
+            list.forEach((m) => people.set(Number(m.id), { ...m, id: Number(m.id) }));
+            isKnown = true;
+        },
+        join(member) {
+            people.set(Number(member.id), { ...member, id: Number(member.id) });
+        },
+        leave(rawId) {
+            const userId = Number(rawId);
+            people.delete(userId);
+            seen.delete(userId);
+            typers.delete(userId);
+        },
+        viewing(rawId, tabId, now) {
+            const userId = Number(rawId);
+            if (!seen.has(userId)) seen.set(userId, new Map());
+            seen.get(userId).set(tabId, now);
+        },
+        left(rawId, tabId) {
+            seen.get(Number(rawId))?.delete(tabId);
+        },
+        typing(rawId, on, recording, now) {
+            const userId = Number(rawId);
+            if (on) typers.set(userId, { recording: !!recording, at: now });
+            else typers.delete(userId);
+        },
+        viewers(now) {
+            return colleagues()
+                .filter((id) => people.has(id) && now - freshest(id) < VIEWING_TTL_MS)
+                .map((id) => people.get(id))
+                .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        },
+        typist(now) {
+            for (const [id, t] of typers) {
+                if (id !== selfId && people.has(id) && now - t.at < TYPING_TTL_MS) {
+                    return { name: people.get(id).name, recording: t.recording };
+                }
+            }
+
+            return null;
+        },
+        // Aba oculta tem timer limitado a 1/min: perto de expirar, a Tarefa 4 manda `request` para quem vê responder na hora.
+        needsRequest(now) {
+            return colleagues().some((id) => {
+                const age = now - freshest(id);
+
+                return age > 2 * VIEWING_HEARTBEAT_MS && age < VIEWING_TTL_MS;
+            });
+        },
+        known: () => isKnown,
+    };
+}
+
+export function initialsBadge(viewers, max = 3) {
+    return { shown: viewers.slice(0, max), extra: Math.max(0, viewers.length - max) };
+}
+
+export function typingLabel(typist) {
+    if (!typist) return '';
+
+    return `${typist.name.split(' ')[0]} ${typist.recording ? 'está gravando áudio…' : 'está digitando…'}`;
+}
+
+export function reconnectDelay(random = Math.random) {
+    return Math.floor(random() * (RECONNECT_JITTER_MS + 1));
+}
+
+// Autorização dos canais: só atrasa canais de presença numa reconexão (queda em massa não pode voltar toda no mesmo instante);
+// private-inbox e private-users reautorizam na hora, senão perdem eventos entre a reconexão e a releitura.
+export function authDelay({ reconnecting, channelName = 'presence-', random = Math.random }) {
+    return reconnecting && channelName.startsWith('presence-') ? reconnectDelay(random) : 0;
+}
+
+/** Queda do websocket: a entrada deixa de estar assinada e a presença volta a "desconhecida" (conta como "tem colega"). */
+export function markOffline(entry, selfId) {
+    entry.subscribed = false;
+    entry.presence = createPresence(selfId);
+}
+
+/** Primeira conversa da lista em que o usuário aparece como quem está vendo (`[{id, protocol, contact, viewerIds}]`), ou null. */
+export function conversationOf(userId, conversations) {
+    return conversations.find((c) => c.viewerIds.some((id) => Number(id) === Number(userId))) ?? null;
+}

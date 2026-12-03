@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys } from '../../resources/js/draft-store.js';
+import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from '../../resources/js/draft-store.js';
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -59,4 +59,33 @@ test('draftAfterSend: enviou, some; validação recusou, fica o que o servidor d
     assert.equal(draftAfterSend('oi', 'oi editado', false), 'oi editado');
     assert.equal(draftAfterSend('oi', '', true), 'oi');
     assert.equal(draftAfterSend('oi', '', true, true), '');
+});
+
+test('anchorFor: começar, restaurar rascunho e trocar de conversa ancoram no maior id visível', () => {
+    for (const event of ['start', 'restore', 'switch']) {
+        assert.equal(anchorFor({ anchor: 5, visibleMax: 9, event }), 9);
+        assert.equal(anchorFor({ anchor: null, visibleMax: 9, event }), 9);
+    }
+});
+
+test('anchorFor: continuar digitando mantém a âncora; sem âncora usa o maior id visível', () => {
+    assert.equal(anchorFor({ anchor: 5, visibleMax: 9, event: 'typing' }), 5);
+    assert.equal(anchorFor({ anchor: null, visibleMax: 9, event: 'typing' }), 9);
+});
+
+test('anchorFor: conversa sem mensagem visível fica sem âncora', () => {
+    assert.equal(anchorFor({ anchor: null, visibleMax: null, event: 'start' }), null);
+});
+
+test('visibleMax lê o maior id de mensagem da conversa na tela; vazio ou ausente vira null', () => {
+    const page = (value) => ({ querySelector: () => (value === undefined ? null : { dataset: { newestMessageId: value } }) });
+
+    assert.equal(visibleMax(page('42')), 42);
+    assert.equal(visibleMax(page('')), null);
+    assert.equal(visibleMax(page(undefined)), null);
+});
+
+test('anchorFor: trocar de Nota para Responder usa typing e mantém a âncora; só a troca de conversa reancora', () => {
+    assert.equal(anchorFor({ anchor: 5, visibleMax: 9, event: 'typing' }), 5);
+    assert.equal(anchorFor({ anchor: 5, visibleMax: 9, event: 'restore' }), 9);
 });

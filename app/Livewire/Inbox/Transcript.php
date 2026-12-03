@@ -29,9 +29,16 @@ class Transcript extends Component
     /** A aba está visível? O navegador atualiza (resources/js/transcript-visibility.js): em segundo plano a mensagem fica não lida. */
     public bool $visible = true;
 
+    /** Duração do destaque da nota nova (a animação leva 1,2 s) com folga. */
+    private const NEW_NOTE_SECONDS = 3;
+
     /** O id da mensagem mais nova já mostrada: crescer a partir de um valor conhecido é o que anima a bolha. */
     #[Locked]
     public ?int $newestId = null;
+
+    /** Maior id de nota que já existia no primeiro render (fixo): só nota com id maior e criada há pouco ganha destaque. */
+    #[Locked]
+    public ?int $newestNoteId = null;
 
     /** @param  array<string, mixed>  $payload */
     #[On('echo-private:inbox,.message.created')]
@@ -148,6 +155,12 @@ class Transcript extends Component
         }
 
         $this->newestId = max($newest, (int) $this->newestId);
+
+        // Nota nova de colega ganha um destaque breve; a do próprio autor e tudo que já estava na tela, não.
+        // A base é a do primeiro render e não anda: renders seguintes dentro da janela mantêm a marca e a animação não corta.
+        $this->newestNoteId ??= max([0, ...array_map('intval', $data['notes']->modelKeys())]);
+        $data['highlightNotesAfter'] = $this->newestNoteId;
+        $data['highlightNotesSince'] = now()->subSeconds(self::NEW_NOTE_SECONDS);
 
         return view('livewire.inbox.messages', $data);
     }

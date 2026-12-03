@@ -127,7 +127,7 @@ class InboxVoiceTest extends TestCase
     public function test_quem_nao_pode_responder_nao_avisa_gravacao(): void
     {
         Http::fake();
-        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO]);
+        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
 
         Livewire::actingAs($this->me)->test(Inbox::class)->set('ticketId', $this->ticket->id)->call('recording', true, $this->ticket->id)->assertForbidden();
 
@@ -189,7 +189,7 @@ class InboxVoiceTest extends TestCase
 
     public function test_voz_sem_permissao_de_resposta_e_recusada(): void
     {
-        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO]);
+        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
 
         Livewire::actingAs($this->me)->test(Inbox::class)
             ->set('ticketId', $this->ticket->id)

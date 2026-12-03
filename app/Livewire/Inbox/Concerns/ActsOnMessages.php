@@ -31,7 +31,8 @@ trait ActsOnMessages
             return;
         }
 
-        $this->authorize('reply', $message);
+        // Quem só pode assumir também cita: o envio assume.
+        $this->authorizeCompose($this->selected());
         $this->replyToId = $message->id;
     }
 

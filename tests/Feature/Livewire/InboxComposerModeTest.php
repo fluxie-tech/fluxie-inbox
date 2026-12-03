@@ -83,7 +83,7 @@ class InboxComposerModeTest extends TestCase
     {
         $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO]);
+        $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::PENDENTE]);
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
             ->assertDontSeeHtml('data-testid="mode-note"');

@@ -5,6 +5,8 @@
 // como mensagem de voz. O WebM/Opus do Chrome vira OGG/Opus no navegador (sem recodificar, ver voice-config.js e webm-to-ogg.js);
 // o que não puder virar segue como veio e o WAHA converte.
 
+import { askConfirm } from './confirm-dialog.js';
+import { anchorFor, visibleMax } from './draft-store.js';
 import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, voiceFile } from './voice-config.js';
 
 const MAX_SECONDS = 300;
@@ -26,6 +28,9 @@ document.addEventListener('alpine:init', () => {
         mime: '',
         timer: null,
         beat: null,
+
+        // O maior id de mensagem na tela quando começou a gravar (ver `anchorFor`): se alguém respondeu depois, o servidor pergunta.
+        anchor: null,
 
         get clock() {
             const minutes = Math.floor(this.seconds / 60);
@@ -81,6 +86,7 @@ document.addEventListener('alpine:init', () => {
             this.recorder.start(250);
 
             this.seconds = 0;
+            this.anchor = anchorFor({ anchor: null, visibleMax: visibleMax(), event: 'start' });
             this.setPhase('recording');
             this.timer = setInterval(() => {
                 this.seconds += 1;
@@ -152,6 +158,7 @@ document.addEventListener('alpine:init', () => {
             this.blob = null;
             this.chunks = [];
             this.sending = false;
+            this.anchor = null;
             this.setPhase('idle');
 
             if (wasRecording) {
@@ -178,7 +185,20 @@ document.addEventListener('alpine:init', () => {
                 'voice',
                 file,
                 async () => {
-                    await $wire.sendVoice(ticketId);
+                    await $wire.sendVoice(ticketId, this.anchor, false);
+
+                    // Alguém respondeu enquanto gravava: a gravação já subida fica no servidor; "Enviar" reenvia a mesma, "Cancelar" mantém a prévia.
+                    if ($wire.confirmSendQuestion) {
+                        if (await askConfirm($wire.confirmSendQuestion, 'Enviar')) {
+                            await $wire.sendVoice(ticketId, this.anchor, true);
+                        } else {
+                            await $wire.dismissSendQuestion();
+                            this.sending = false;
+
+                            return;
+                        }
+                    }
+
                     this.discard();
                 },
                 () => {

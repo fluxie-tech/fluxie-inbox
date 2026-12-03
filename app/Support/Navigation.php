@@ -28,6 +28,7 @@ class Navigation
             $item('Fila', 'inbox', null, $work, '', 'inbox'),
             $item('Contatos', 'contatos', null, $work, '', 'user-group'),
             $item('Histórico', 'historico', null, $work, '', 'archive-box'),
+            $item('Equipe', 'team', 'supervisor', $follow, '', 'users'),
             $item('Relatórios', 'relatorios', 'supervisor', $follow, '', 'chart-bar'),
             // Supervisor e admin mexem nos workflows toda semana: fica na barra, não dentro de Configuração. A barra é plana (a seção só separa
             // Configuração do resto), então `$work` ou `$follow` não muda o que aparece; a ordem do array é a ordem da barra.

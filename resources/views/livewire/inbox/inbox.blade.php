@@ -192,6 +192,17 @@
                     @endif
                 </div>
 
+                {{-- Iniciais de quem mais está vendo esta conversa (resources/js/ticket-presence.js); o key refaz o componente ao trocar de conversa. --}}
+                @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
+                    <div wire:key="presence-viewers-{{ $ticket->id }}" data-presence-viewers="{{ $ticket->id }}" x-data="ticketViewers({{ $ticket->id }})" x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
+                        <template x-for="viewer in shown" x-bind:key="viewer.id">
+                            <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-xs font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
+                        </template>
+                        <span class="ps-2.5 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
+                        <span class="sr-only" role="status" x-text="description"></span>
+                    </div>
+                @endif
+
                 {{-- Abaixo de 2xl as ações ficam sempre na própria linha: o nome tem a largura toda e a altura não muda quando o Assumir some. Em 2xl+ ficam na linha do nome, para não pularem quando os Detalhes abrem ao lado. --}}
                 <div class="ms-auto flex flex-wrap items-center justify-end gap-2 max-2xl:basis-full 2xl:shrink-0">
                     <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
@@ -264,20 +275,20 @@
                         </flux:select>
                     </div>
                     @if ($canTransferToPerson)
-                        <div class="w-80">
+                        <div class="w-80" x-data="onlineOptions">
                             <flux:select size="sm" wire:model="transferUserId" label="Pessoa (opcional)">
                                 <flux:select.option value="">Ninguém: vai para a fila do setor</flux:select.option>
                                 @if ($people['members']->isNotEmpty())
                                     <flux:select.group :label="$chosenSector?->name ?? 'Atendentes'">
                                         @foreach ($people['members'] as $person)
-                                            <flux:select.option :value="$person->id">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
+                                            <flux:select.option :value="$person->id" data-online-user="{{ $person->id }}">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
                                         @endforeach
                                     </flux:select.group>
                                 @endif
                                 @if ($people['supervision']->isNotEmpty())
                                     <flux:select.group label="Supervisão">
                                         @foreach ($people['supervision'] as $person)
-                                            <flux:select.option :value="$person->id">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
+                                            <flux:select.option :value="$person->id" data-online-user="{{ $person->id }}">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
                                         @endforeach
                                     </flux:select.group>
                                 @endif
@@ -343,22 +354,30 @@
                 </div>
             </div>
 
-            {{-- Modo Responder/Nota privada e rascunhos por modo: ver resources/js/composer-mode.js --}}
+            {{-- Modo Responder/Nota privada e rascunhos por modo: ver resources/js/composer-mode.js. Quem só pode assumir também tem o campo: o envio assume (ver ReplyClaim). --}}
+            @php
+                $canCompose = $canReply || ($canClaim && $ticket->channel->active);
+            @endphp
             <footer
-                wire:key="footer-{{ $ticket->id }}-{{ $canReply ? 'reply' : 'read' }}"
-                @if ($canReply)
+                wire:key="footer-{{ $ticket->id }}-{{ $canCompose ? 'reply' : 'read' }}"
+                @if ($canCompose)
                     x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }})"
                     x-on:keydown.alt.p.window.prevent="toggle()"
                     x-on:note-from-message.window="addToNote($event.detail)"
                     x-on:emoji-insert="insert($event.detail)"
                     x-on:composer-focus="focusField()"
+                    x-on:attachments-changed="reanchor('typing')"
                     x-bind:class="mode === 'note' ? 'border-warn-line bg-warn-soft' : 'border-line bg-surface'"
                 @endif
-                class="border-t p-3 {{ $canReply ? '' : 'border-line bg-surface' }}"
+                class="border-t p-3 {{ $canCompose ? '' : 'border-line bg-surface' }}"
             >
+                @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
+                    {{-- "Maria está digitando…" de um colega da conversa (nota interna não gera aviso). --}}
+                    <div data-presence-typing="{{ $ticket->id }}" role="status" aria-live="polite"><p x-cloak x-show="$store.ticketPresence.typingText({{ $ticket->id }})" class="mb-1.5 text-xs font-medium text-ink-2" x-text="$store.ticketPresence.typingText({{ $ticket->id }})"></p></div>
+                @endif
                 <div data-testid="composer-column" class="w-full">
                     @if ($replyTo)
-                        <div @if ($canReply) x-show="mode === 'reply'" @endif class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-accent bg-canvas px-3 py-2 text-xs" role="status">
+                        <div @if ($canCompose) x-show="mode === 'reply'" @endif class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-accent bg-canvas px-3 py-2 text-xs" role="status">
                             <div class="min-w-0 flex-1">
                                 @include('livewire.inbox.quote-preview', ['quote' => $replyTo, 'heading' => 'Respondendo a '.$replyTo['author']])
                             </div>
@@ -366,14 +385,24 @@
                         </div>
                     @endif
 
-                    @if ($canReply && $ticket->channel->status !== \App\Enums\ChannelStatus::WORKING)
+                    @if ($canCompose && $ticket->channel->status !== \App\Enums\ChannelStatus::WORKING)
                         <p class="mb-1.5 truncate rounded-md bg-warn-soft px-3 py-1.5 text-xs text-warn" role="status" title="O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).">O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).</p>
                     @endif
 
-                    @if ($canReply)
+                    @if ($canCompose)
+                        @if (! $canReply)
+                            {{-- Sem dono: com colega na conversa (ou presença ainda desconhecida) fica o Assumir; sem colega, o campo e o envio assume. --}}
+                            <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }}) && !(filled || $wire.attachments.length > 0)" class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-sm text-ink-3">Assuma o ticket para responder.<span class="ml-1 empty:hidden" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></span></p>
+                                <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:loading.attr="disabled">Assumir</flux:button>
+                            </div>
+                            {{-- Colega chegou com texto ou anexo já no campo: o campo fica (perder o foco no meio da digitação é pior); só o aviso aparece. --}}
+                            <p data-claim-colleague x-cloak x-show="$store.ticketPresence.colleagueLabel({{ $ticket->id }}) && (filled || $wire.attachments.length > 0)" class="mb-1.5 text-xs text-ink-3" role="status" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></p>
+                        @endif
 
                         <div
-                            wire:key="composer-{{ $ticket->id }}"
+                            wire:key="composer-{{ $ticket->id }}-{{ $canReply ? 'reply' : 'claim' }}"
+                            @if (! $canReply) data-claim-composer x-cloak x-show="!$store.ticketPresence.colleagueViewing({{ $ticket->id }}) || filled || $wire.attachments.length > 0" @endif
                             x-data="attachTray($wire, {{ $ticket->id }})"
                             x-on:dragover.prevent="dragging = true"
                             x-on:dragleave.prevent="dragging = false"
@@ -432,7 +461,7 @@
                                 <p class="mb-2 text-xs text-danger" role="alert">{{ $message }}</p>
                             @enderror
 
-                            <form data-testid="composer-form" x-on:submit.prevent="uploading === 0 && submit()" x-on:input="onInput($event)" class="flex flex-col gap-2" x-show="!voiceBusy">
+                            <form data-testid="composer-form" x-on:submit.prevent="uploading === 0 && submit()" x-on:input="onInput($event)" x-on:click="caretMoved($event)" x-on:keyup="caretMoved($event)" x-on:focusout="closeMention()" class="flex flex-col gap-2" x-show="!voiceBusy">
                                 <input
                                     type="file"
                                     multiple
@@ -491,8 +520,15 @@
                                             @endforeach
                                         </ul>
                                     @endif
+                                    {{-- Lista do @ (só no modo nota): ver resources/js/composer-mode.js e mention-search.js. Setas e Enter só valem com ela aberta. --}}
+                                    <ul id="mention-list" x-show="mentionOpen" x-cloak role="listbox" aria-label="Mencionar colega" x-on:keydown.escape.window.capture="closeMention($event)" class="mb-2 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface text-sm">
+                                        <template x-for="(item, index) in mentionItems" x-bind:key="item.id">
+                                            <li role="option" x-bind:id="item.domId" x-bind:aria-selected="mentionActive === index" x-bind:class="mentionActive === index ? 'bg-surface-2' : ''" x-on:mousedown.prevent x-on:click="pickMention(item)" class="cursor-pointer px-3 py-2 text-ink hover:bg-surface-2" x-text="item.name"></li>
+                                        </template>
+                                    </ul>
+                                    <p class="sr-only" role="status" aria-live="polite" x-text="mentionStatus"></p>
                                     {{-- 40 px numa linha, a altura dos botões ao lado (alinhados pela base); cresce sozinho com o texto, sem alça de redimensionar. --}}
-                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
+                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-bind:aria-autocomplete="mode === 'note' ? 'list' : null" x-bind:aria-controls="mode === 'note' ? 'mention-list' : null" x-bind:aria-activedescendant="mentionActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
                                     @error('draft')
                                         <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                                     @enderror
@@ -505,7 +541,7 @@
                                 @endif
                                 <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-lg bg-warn px-4 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
                                 </div>
-                                <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. (Alt+P alterna)</p>
+                                <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. Digite @ para avisar um colega. (Alt+P alterna)</p>
                             </form>
                         </div>
                     @elseif ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)

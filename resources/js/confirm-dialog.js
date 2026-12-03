@@ -25,10 +25,42 @@ export function sameAction(key, element) {
     return actionKey(element) === key;
 }
 
-if (typeof document !== 'undefined') {
-    let pending = null;
-    let pendingKey = '';
+let pending = null;
+let pendingKey = '';
 
+/** Abre o diálogo único para quem não tem um elemento a reclicar (o servidor fez a pergunta): resolve `true` só em "confirmar". */
+export function askConfirm(message, label = 'Confirmar') {
+    const dialog = document.getElementById('confirm-dialog');
+
+    // Sem o diálogo no layout não há como confirmar: nada é enviado.
+    if (!dialog) {
+        return Promise.resolve(false);
+    }
+
+    return new Promise((resolve) => {
+        fillDialog(dialog, message, 'primary', label);
+        pending = null;
+        dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
+        dialog.returnValue = '';
+        dialog.showModal();
+        dialog.querySelector('[value=cancel]')?.focus();
+    });
+}
+
+function fillDialog(dialog, message, tone, label) {
+    const { title, text } = splitConfirm(message);
+
+    dialog.querySelector('[data-confirm-title]').textContent = title;
+    dialog.querySelector('[data-confirm-text]').textContent = text;
+    dialog.querySelector('[data-confirm-text]').hidden = text === '';
+
+    dialog.querySelectorAll('[data-confirm-ok]').forEach((button) => {
+        button.hidden = button.dataset.confirmOk !== tone;
+        button.textContent = label;
+    });
+}
+
+if (typeof document !== 'undefined') {
     document.addEventListener(
         'click',
         (event) => {
@@ -58,18 +90,7 @@ if (typeof document !== 'undefined') {
             event.preventDefault();
             event.stopImmediatePropagation();
 
-            const { title, text } = splitConfirm(element.dataset.confirm);
-            const tone = element.dataset.confirmTone === 'danger' ? 'danger' : 'primary';
-            const label = element.dataset.confirmLabel || 'Confirmar';
-
-            dialog.querySelector('[data-confirm-title]').textContent = title;
-            dialog.querySelector('[data-confirm-text]').textContent = text;
-            dialog.querySelector('[data-confirm-text]').hidden = text === '';
-
-            dialog.querySelectorAll('[data-confirm-ok]').forEach((button) => {
-                button.hidden = button.dataset.confirmOk !== tone;
-                button.textContent = label;
-            });
+            fillDialog(dialog, element.dataset.confirm, element.dataset.confirmTone === 'danger' ? 'danger' : 'primary', element.dataset.confirmLabel || 'Confirmar');
 
             pending = element;
             pendingKey = actionKey(element);

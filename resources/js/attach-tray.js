@@ -44,6 +44,9 @@ document.addEventListener('alpine:init', () => {
                     this.uploading -= 1;
                 }
             }
+
+            // A bandeja pode ter ganhado arquivo: o envio só de anexo também precisa de âncora (ver composer-mode.js).
+            this.$dispatch('attachments-changed');
         },
 
         // Seletor de arquivos: sobe o que foi escolhido e limpa o campo, para escolher o mesmo arquivo de novo.

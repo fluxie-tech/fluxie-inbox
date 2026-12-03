@@ -231,8 +231,8 @@ class InboxAttachmentsTest extends TestCase
 
     public function test_quem_nao_pode_responder_nao_anexa(): void
     {
-        // Na fila (sem responsável) o atendente vê o ticket, mas só responde depois de assumir.
-        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO]);
+        // Em triagem do bot o atendente vê o ticket, mas não responde nem assume (na fila, o envio assume: ClaimOnReplyTest).
+        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
 
         $component = Livewire::actingAs($this->me)->test(Inbox::class);
         $component->set('ticketId', $this->ticket->id);

@@ -23,6 +23,7 @@ test('cada tipo respeita o seu interruptor', () => {
     s.sound.sla = false;
     assert.equal(soundFor('queue', s), null);
     assert.equal(soundFor('assigned', s), 'comum');
+    assert.equal(soundFor('mention', s), 'comum');
     assert.equal(soundFor('sla_warn', s), null);
     assert.equal(soundFor('sla_breached', s), null);
 });

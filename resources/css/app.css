@@ -147,6 +147,9 @@ select:focus[data-flux-control] {
 /* Bolha nova: só tem o lado novo, sobe 8 px com opacidade de 0 a 1. */
 ::view-transition-new(*):only-child { animation: vt-bolha-nova 200ms var(--ease-out) both; }
 @keyframes vt-bolha-nova { from { opacity: 0; transform: translateY(8px); } }
+/* Nota nova de colega: o fundo âmbar sai de um tom mais forte em 1,2 s. Reduced-motion zera a animação (regra global). */
+[data-new-note] { animation: nota-nova 1200ms var(--ease-out) both; }
+@keyframes nota-nova { from { background-color: var(--color-warn-line); } }
 /* Sem `view-transition-group` o contêiner não corta e o card vazaria por cima do cabeçalho: sem animação. */
 @supports not (view-transition-group: contain) {
     ::view-transition-group(*),

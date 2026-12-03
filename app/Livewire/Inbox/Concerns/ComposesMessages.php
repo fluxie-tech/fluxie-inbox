@@ -3,12 +3,15 @@
 namespace App\Livewire\Inbox\Concerns;
 
 use App\Actions\Inbox\SendComposedMessage;
+use App\Events\AgentTyping;
 use App\Models\QuickReply;
 use App\Models\Ticket;
 use App\Services\Inbox\AgentRateLimits;
 use App\Services\Inbox\AttachmentRules;
+use App\Services\Inbox\ConcurrentReply;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\QuickReplyLookup;
+use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\SendTicketMedia;
 use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
@@ -35,6 +38,9 @@ trait ComposesMessages
     /** A gravação de voz que o navegador acabou de subir; `sendVoice` a envia. */
     public ?TemporaryUploadedFile $voice = null;
 
+    /** Alguém respondeu enquanto o atendente escrevia: a pergunta do diálogo "Enviar mesmo assim?"; nada foi enviado. */
+    public ?string $confirmSendQuestion = null;
+
     /** @var array<int, TemporaryUploadedFile> Bandeja: arquivos aceitos, na ordem de envio. */
     public array $attachments = [];
 
@@ -53,7 +59,7 @@ trait ComposesMessages
 
     public function toggleQuickReplies(): void
     {
-        $this->authorize('reply', $this->selected());
+        $this->authorizeCompose($this->selected());
 
         $this->showQuickReplies = ! $this->showQuickReplies;
     }
@@ -71,7 +77,7 @@ trait ComposesMessages
     /** O rascunho `/pre` chama as respostas rápidas do usuário; o texto entra no campo, editável. */
     public function useQuickReply(int $id): void
     {
-        $this->authorize('reply', $this->selected());
+        $this->authorizeCompose($this->selected());
 
         $this->draft = app(QuickReplyLookup::class)->body($this->user(), $id);
     }
@@ -88,7 +94,7 @@ trait ComposesMessages
     public function commitUpload(int $ticketId): void
     {
         $ticket = $this->selected();
-        $this->authorize('reply', $ticket);
+        $this->authorizeCompose($ticket);
         $this->resetErrorBag('attachments');
 
         $file = $this->upload;
@@ -134,11 +140,16 @@ trait ComposesMessages
      * Envia o texto e/ou os arquivos da bandeja. Cada arquivo é uma mensagem; o texto vira a legenda do primeiro, exceto
      * quando o primeiro é áudio (voz não tem legenda) ou a legenda passa de 1024 caracteres: nesses casos sai antes, como
      * mensagem própria. A ordem final é a da fila de saída.
+     *
+     * `$anchorId` é o maior id de mensagem que a tela mostrava quando o atendente começou a escrever: se um colega ou o celular
+     * respondeu depois dele, nada sai e `confirmSendQuestion` traz a pergunta (o diálogo chama de novo com `$confirmed`).
      */
-    public function send(): void
+    public function send(?int $anchorId = null, bool $confirmed = false): void
     {
-        $ticket = $this->selected();
-        $this->authorize('reply', $ticket);
+        // Sem o filtro de visibilidade: quem perde a corrida do assumir ainda precisa receber o aviso, não um 404.
+        $ticket = Ticket::findOrFail($this->ticketId);
+        $claims = $this->authorizeCompose($ticket);
+        $this->confirmSendQuestion = null;
 
         $this->draft = trim($this->draft);
 
@@ -153,6 +164,23 @@ trait ComposesMessages
 
         $this->resetErrorBag();
         $this->validateDraft();
+
+        if ($this->mustConfirmSend($ticket, $anchorId, $confirmed)) {
+            return;
+        }
+
+        // O que recusa de forma previsível vem antes do assumir: assumir sem enviar nada é o que esta ordem evita.
+        $refusal = $claims ? app(SendComposedMessage::class)->refusal($ticket, $this->user(), $this->draft, $this->attachments) : null;
+
+        if ($refusal !== null) {
+            $this->addError('draft', $refusal);
+
+            return;
+        }
+
+        if (! $this->claimedToSend($ticket, $claims)) {
+            return;
+        }
 
         $result = app(SendComposedMessage::class)($ticket, $this->user(), $this->draft, $this->attachments, $this->quotedMessage($ticket->id));
 
@@ -198,28 +226,31 @@ trait ComposesMessages
         // "parou" ainda precisa chegar ao cliente certo.
         $ticket = $this->lookup()->visibleOrFail($this->user(), $ticketId);
 
-        if (! $on && ! $this->user()->can('reply', $ticket)) {
+        if (! $this->user()->can('reply', $ticket)) {
+            // Só quem pode responder gera "digitando"; quem só pode assumir (o campo está na tela) volta em silêncio.
+            abort_unless(! $on || app(ReplyClaim::class)->needed($this->user(), $ticket), 403);
+
             return;
         }
-
-        $this->authorize('reply', $ticket);
 
         if ($on && ! app(AgentRateLimits::class)->allowPresence($this->user())) {
             return;
         }
 
+        // O "digitando" do painel não espera o WAHA: se o aviso ao cliente falhar, o colega ainda vê.
+        AgentTyping::dispatch($ticket->id, $this->user()->id, $on, $recording);
         app(Presence::class)->announce($ticket, $on, $recording);
     }
 
     /** Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. */
-    public function sendVoice(int $ticketId): void
+    public function sendVoice(int $ticketId, ?int $anchorId = null, bool $confirmed = false): void
     {
-        $ticket = $this->selected();
-        $this->authorize('reply', $ticket);
+        $ticket = Ticket::findOrFail($this->ticketId);
+        $claims = $this->authorizeCompose($ticket);
+        $this->confirmSendQuestion = null;
         $this->resetErrorBag('voice');
 
         $file = $this->voice;
-        $this->voice = null;
 
         if ($file === null) {
             return;
@@ -227,27 +258,96 @@ trait ComposesMessages
 
         // A gravação nasceu em outra conversa (o atendente trocou de ticket no meio): nunca vai para a que está na tela.
         if ($ticketId !== $ticket->id) {
+            $this->voice = null;
             $file->delete();
 
             return;
         }
 
+        // A gravação já subida fica à espera da resposta do diálogo: o "Enviar" reenvia a mesma.
+        if ($this->mustConfirmSend($ticket, $anchorId, $confirmed)) {
+            return;
+        }
+
+        if (! $this->claimedVoice($ticket, $file, $claims)) {
+            return;
+        }
+
+        $file->delete();
+        $this->dispatch('transcript-refresh');
+    }
+
+    /**
+     * Confere a gravação, assume (se for o caso) e grava. Arquivo e teto de envios são conferidos antes do assumir (que não se desfaz);
+     * a reserva do teto fica logo depois dele. Falso = perdeu a corrida do assumir: a gravação continua à espera, nada foi enviado.
+     */
+    private function claimedVoice(Ticket $ticket, TemporaryUploadedFile $file, bool $claims): bool
+    {
+        // shortcut: entre o canSend (peek) e o reserveSends a mesma pessoa em outra aba pode chegar ao teto e deixar a conversa assumida sem envio; raro, a gravação fica à espera.
         $error = AttachmentRules::validate($file, true);
 
-        if ($error === null && ! $this->reserveSends(1)) {
-            $error = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
+        if ($claims && $error === null && ! app(AgentRateLimits::class)->canSend($this->user(), 1)) {
+            $error = SendComposedMessage::RATE_ERROR;
         }
 
-        if ($error === null) {
-            $error = $this->storeVoice($ticket, $file);
+        if ($error === null && ! $this->claimedToSend($ticket, $claims)) {
+            return false;
         }
+
+        $this->voice = null;
+
+        if ($error === null && ! $this->reserveSends(1)) {
+            $error = SendComposedMessage::RATE_ERROR;
+        }
+
+        $error ??= $this->storeVoice($ticket, $file);
 
         if ($error !== null) {
             $this->addError('voice', $error);
         }
 
-        $file->delete();
-        $this->dispatch('transcript-refresh');
+        return true;
+    }
+
+    /** "Cancelar" do diálogo: fecha a pergunta; o texto (ou a gravação) continua onde estava. */
+    public function dismissSendQuestion(): void
+    {
+        $this->confirmSendQuestion = null;
+    }
+
+    /** O campo vale para quem responde e para quem pode assumir para responder; devolve se o envio precisa assumir antes (403 nos demais). */
+    private function authorizeCompose(Ticket $ticket): bool
+    {
+        return app(ReplyClaim::class)->needed($this->user(), $ticket);
+    }
+
+    /** Assume antes de enviar, quando o envio é de quem só podia assumir; falso = outra pessoa foi mais rápida (aviso na tela, nada enviado). */
+    private function claimedToSend(Ticket $ticket, bool $claims): bool
+    {
+        if (! $claims) {
+            return true;
+        }
+
+        $lost = app(ReplyClaim::class)->claim($this->user(), $ticket);
+
+        if ($lost !== null) {
+            $this->notice = $lost;
+
+            return false;
+        }
+
+        // O card muda para "Em atendimento", às vezes muito abaixo: a lista rola até ele (o mesmo aviso do Assumir).
+        $this->dispatch('queue-reveal', id: $ticket->id);
+
+        return true;
+    }
+
+    /** A checagem de resposta concorrente, depois da autorização e antes de gravar ou enfileirar; verdadeiro = pergunta feita, não envie. */
+    private function mustConfirmSend(Ticket $ticket, ?int $anchorId, bool $confirmed): bool
+    {
+        $this->confirmSendQuestion = $confirmed ? null : app(ConcurrentReply::class)->question($ticket, $this->user(), $anchorId);
+
+        return $this->confirmSendQuestion !== null;
     }
 
     private function storeVoice(Ticket $ticket, TemporaryUploadedFile $file): ?string
