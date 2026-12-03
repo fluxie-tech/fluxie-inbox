@@ -61,7 +61,7 @@ ficam colados na moldura. Dois tokens novos: `talk` (fundo da conversa) e `quote
 
 ---
 
-### Tarefa 1: Onda e duração do áudio vindas do proto
+### Task 1: Onda e duração do áudio vindas do proto
 
 **Files:**
 - Create: `database/migrations/2026_12_04_000001_add_audio_waveform_to_messages_table.php`
@@ -133,7 +133,7 @@ Rodar: `DB_PORT=5433 php artisan test --filter "AudioWaveformTest|MediaDimension
 
 ---
 
-### Tarefa 2: Player de áudio no estilo do WhatsApp
+### Task 2: Player de áudio no estilo do WhatsApp
 
 **Files:**
 - Modify:
@@ -236,7 +236,7 @@ Rodar os mesmos comandos do passo 2 e `node --test tests/js`. Esperado: PASS.
 
 ---
 
-### Tarefa 3: Moldura, cauda, nome, separador de dia, reação e avisos
+### Task 3: Moldura, cauda, nome, separador de dia, reação e avisos
 
 **Files:**
 - Create: `resources/views/livewire/inbox/bubble-tail.blade.php`
@@ -348,7 +348,7 @@ Rodar o comando do passo 2 e `DB_PORT=5433 php artisan test --filter "InboxMedia
 
 ---
 
-### Tarefa 4: Hora na linha do texto e citação
+### Task 4: Hora na linha do texto e citação
 
 **Files:**
 - Modify:
@@ -400,7 +400,7 @@ Rodar: `DB_PORT=5433 php artisan test --filter "ThemeTokensTest|InboxTranscriptT
 
 ---
 
-### Tarefa 5: Foto, vídeo, figurinha e arquivo
+### Task 5: Foto, vídeo, figurinha e arquivo
 
 **Files:**
 - Modify:
