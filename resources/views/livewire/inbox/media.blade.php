@@ -69,7 +69,8 @@
         $meta = implode(' · ', array_filter([$extension, \App\Support\MediaPresentation::size($message->media_size)]));
         $tones = ['blue' => 'bg-blue-600', 'green' => 'bg-green-600', 'orange' => 'bg-orange-500', 'red' => 'bg-red-600', 'gray' => 'bg-zinc-400'];
     @endphp
-    <div data-document-card class="w-72 max-w-full overflow-hidden rounded-lg border border-line bg-canvas/60">
+    @php $isPdf = $mime === 'application/pdf'; @endphp
+    <div @if ($isPdf) x-data="pdfPreview" x-on:keydown.escape.window.capture="escape" @endif data-document-card class="w-72 max-w-full overflow-hidden rounded-lg border border-line bg-canvas/60">
         <div class="flex items-center gap-3 px-3 py-2">
             <span class="flex size-10 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white {{ $tones[$badge['tone']] }}">
                 @if ($badge['label'] !== '')
@@ -85,10 +86,22 @@
                 @endif
             </span>
         </div>
-        {{-- Um botão só: o navegador não aciona o app do computador; PDF ele mostra na aba, o resto só baixa (e o sistema abre com o app padrão). --}}
+        {{-- Um botão só: o PDF abre numa prévia por cima do app (sem nova aba); o resto só baixa (e o sistema abre com o app padrão). --}}
         <div class="border-t border-line text-center text-sm font-medium text-accent-content">
-            @if ($mime === 'application/pdf')
-                <a href="{{ $url }}" target="_blank" rel="noopener" class="block py-1.5 hover:bg-canvas">Abrir</a>
+            @if ($isPdf)
+                <button type="button" data-pdf-open x-ref="opener" x-on:click="open = true" class="block w-full py-1.5 hover:bg-canvas">Abrir</button>
+                <template x-teleport="body">
+                    <div data-pdf-preview x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex flex-col gap-2 bg-black/85 p-4">
+                        <div class="flex items-center gap-3 text-white">
+                            <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ $message->media_name ?? 'Arquivo' }}</span>
+                            <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" x-on:click.stop class="rounded-full bg-black/50 px-3 py-1 text-sm">Baixar</a>
+                            <button type="button" aria-label="Fechar" class="rounded-full bg-black/50 px-3 py-1 text-xl">&times;</button>
+                        </div>
+                        <template x-if="open">
+                            <iframe src="{{ $url }}" title="{{ $message->media_name ?? 'PDF' }}" x-on:click.stop class="min-h-0 w-full flex-1 rounded-lg bg-white"></iframe>
+                        </template>
+                    </div>
+                </template>
             @else
                 <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" class="block py-1.5 hover:bg-canvas">Baixar</a>
             @endif

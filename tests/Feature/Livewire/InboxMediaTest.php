@@ -181,15 +181,29 @@ class InboxMediaTest extends TestCase
             ->assertSeeHtml('bg-blue-600');
     }
 
-    public function test_cartao_de_pdf_tem_so_abrir_em_nova_aba(): void
+    public function test_pdf_abre_em_previa_por_cima_do_app_com_baixar(): void
     {
         $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'orcamento.pdf']);
         $url = route('midia', $message);
 
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
-            ->assertSeeHtml('href="'.$url.'" target="_blank" rel="noopener"')
-            ->assertSee('Abrir')
-            ->assertDontSee('Salvar como');
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+
+        $this->assertStringContainsString('x-data="pdfPreview"', $html);
+        $this->assertStringContainsString('data-pdf-open', $html);
+        $this->assertStringContainsString('data-pdf-preview', $html);
+        $this->assertStringContainsString('x-teleport="body"', $html);
+        $this->assertStringContainsString('href="'.$url.'" download="orcamento.pdf"', $html);
+        $this->assertStringNotContainsString('target="_blank"', $html);
+        // O quadro só existe com a prévia aberta: dentro de um `template x-if`, senão todo PDF baixaria ao carregar a conversa.
+        $this->assertMatchesRegularExpression('/<template x-if="open">\s*<iframe[^>]*src="'.preg_quote($url, '/').'"/', $html);
+        $this->assertSame(1, substr_count($html, '<iframe'));
+    }
+
+    public function test_pdf_expirado_nao_tem_botao_de_abrir(): void
+    {
+        $this->screen(['media_ref' => null, 'media_path' => null, 'media_purged_at' => now(), 'media_mime' => 'application/pdf', 'media_name' => 'orcamento.pdf'])
+            ->assertDontSeeHtml('data-pdf-open')
+            ->assertDontSeeHtml('<iframe');
     }
 
     public function test_cartao_de_documento_que_o_navegador_nao_abre_tem_so_baixar_com_o_nome(): void
