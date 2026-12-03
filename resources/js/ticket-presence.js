@@ -175,13 +175,13 @@ document.addEventListener('alpine:init', () => {
         },
     });
 
-    // Iniciais de quem vê, no cabeçalho da conversa (até 3 e "+N").
-    Alpine.data('ticketViewers', (ticketId) => ({
+    // Iniciais de quem vê, no cabeçalho da conversa e na linha da Fila (até 3 e "+N"). Só o cabeçalho se anuncia como "vendo".
+    Alpine.data('ticketViewers', (ticketId, announce = true) => ({
         init() {
             const store = Alpine.store('ticketPresence');
 
             store.watch(ticketId);
-            store.viewing(ticketId);
+            if (announce) store.viewing(ticketId);
         },
         get badge() {
             return initialsBadge(Alpine.store('ticketPresence').viewers(ticketId));
@@ -203,7 +203,7 @@ document.addEventListener('alpine:init', () => {
         destroy() {
             const store = Alpine.store('ticketPresence');
 
-            store.notViewing(ticketId);
+            if (announce) store.notViewing(ticketId);
             store.unwatch(ticketId);
         },
     }));

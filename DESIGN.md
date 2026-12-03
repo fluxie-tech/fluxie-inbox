@@ -319,6 +319,8 @@ não é alvo.
   sem ninguém, nada aparece; um texto só para leitor de tela lista os nomes. Acima do campo de resposta, uma linha de 12 px
   `text-ink-2` ("Maria está digitando…" ou "está gravando áudio…", `aria-live="polite"`) enquanto um colega digita; nota interna não
   gera o aviso e a linha some sozinha em 8 s sem sinal. Estado em `resources/js/ticket-presence.js` (store `ticketPresence`).
+  Transferir: a lista de pessoas marca com " · online" no fim do texto da opção quem está no canal `team` (`<option>` nativo não
+  aceita cor nem ícone; store `teamPresence` em `resources/js/team-presence.js`).
   Confirmação no envio: se um colega do painel ou o celular respondeu ao cliente depois de o atendente começar a escrever (ou gravar), o
   envio não sai e abre o diálogo único de confirmação do app (`confirm-dialog`, mesmo visual das ações destrutivas, tom primário) com
   o título "Maria respondeu enquanto você escrevia. Enviar mesmo assim?" (ou "Chegou uma resposta pelo celular…"), botões Cancelar e
@@ -471,6 +473,9 @@ de espera é o único sinal de SLA no card: `danger` semibold no estourado, `war
 `sr-only` com o estado). Sem selo de status
 visível (o rótulo da seção já diz o estado; o card o leva em `sr-only`). Com atendente, uma linha só com o primeiro nome em
 `ink-2`, cortado com reticências (`title` com o nome completo); sem foto do atendente e sem protocolo, e a linha nunca quebra.
+Na linha do nome, entre o nome e a hora, as iniciais dos colegas que estão vendo a conversa (círculos de 20 px sobrepostos,
+`bg-accent-soft`, 9 px semibold, `title` com o nome, até 3 e "+N"; nada sem ninguém; `sr-only` com os nomes). O card assina o
+canal da conversa (`ticketViewers`) mas não se anuncia como "vendo": só quem abriu a conversa aparece.
 Seções na ordem Aguardando, Em atendimento e, no fim, "Na automação · N" recolhida (`x-disclosure`; na visão Pendentes é a lista
 inteira). Rótulos de seção em `h2` neutros (`ink-2`), fixos no topo ao rolar (`sticky`, fundo `surface`), 16 px a mais acima de cada grupo. A ordem é da pessoa (`users.queue_sort`) e vale dentro de cada seção. "Mais urgente" (padrão): quem espera resposta (`waiting_since`) vem antes, o mais antigo primeiro; quem já foi respondido segue pela última mensagem do cliente, a mais recente primeiro. "Mais recente": só pela última mensagem do cliente (`last_inbound_at`, ou a abertura). O horário do card não muda. Um botão `sm` `subtle` com ícone `arrows-up-down` e o nome da ordem atual ("Mais urgente" ou "Mais recente") fica sob as abas, à direita; clicar troca para a outra (dica "Trocar para …"), e some na aba Encerrados. Ticket marcado como "Não fecha sozinho" ganha
 um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois modos, centralizado na vertical da linha

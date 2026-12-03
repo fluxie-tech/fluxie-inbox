@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    createPresence, initialsBadge, typingLabel, reconnectDelay, authDelay,
+    createPresence, diffWatched, initialsBadge, typingLabel, reconnectDelay, authDelay,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -129,4 +129,12 @@ test('authDelay: carga normal não atrasa; reconexão atrasa de 0 a RECONNECT_JI
     assert.equal(authDelay({ reconnecting: false, random: () => 0.9 }), 0);
     assert.equal(authDelay({ reconnecting: true, random: () => 0 }), 0);
     assert.equal(authDelay({ reconnecting: true, random: () => 0.5 }), RECONNECT_JITTER_MS / 2);
+});
+
+test('diffWatched separa quem entrou na lista de quem saiu', () => {
+    assert.deepEqual(diffWatched([1, 2, 3], [2, 3, 4]), { add: [4], remove: [1] });
+});
+
+test('diffWatched com listas iguais não pede nada', () => {
+    assert.deepEqual(diffWatched([1, 2], [2, 1]), { add: [], remove: [] });
 });

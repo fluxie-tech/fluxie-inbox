@@ -275,20 +275,20 @@
                         </flux:select>
                     </div>
                     @if ($canTransferToPerson)
-                        <div class="w-80">
+                        <div class="w-80" x-data="onlineOptions">
                             <flux:select size="sm" wire:model="transferUserId" label="Pessoa (opcional)">
                                 <flux:select.option value="">Ninguém: vai para a fila do setor</flux:select.option>
                                 @if ($people['members']->isNotEmpty())
                                     <flux:select.group :label="$chosenSector?->name ?? 'Atendentes'">
                                         @foreach ($people['members'] as $person)
-                                            <flux:select.option :value="$person->id">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
+                                            <flux:select.option :value="$person->id" data-online-user="{{ $person->id }}">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
                                         @endforeach
                                     </flux:select.group>
                                 @endif
                                 @if ($people['supervision']->isNotEmpty())
                                     <flux:select.group label="Supervisão">
                                         @foreach ($people['supervision'] as $person)
-                                            <flux:select.option :value="$person->id">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
+                                            <flux:select.option :value="$person->id" data-online-user="{{ $person->id }}">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
                                         @endforeach
                                     </flux:select.group>
                                 @endif
