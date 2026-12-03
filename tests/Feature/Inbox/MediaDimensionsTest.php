@@ -36,7 +36,7 @@ class MediaDimensionsTest extends TestCase
     }
 
     /** @param  array<string, mixed>  $proto */
-    private function ingest(array $proto): Message
+    private function ingest(array $proto, bool $fromMe = false): Message
     {
         $event = WahaEvent::create([
             'waha_event_id' => 'evt_'.uniqid(),
@@ -44,10 +44,10 @@ class MediaDimensionsTest extends TestCase
             'event' => 'message',
             'session' => 'main',
             'payload' => ['event' => 'message', 'session' => 'main', 'payload' => [
-                'id' => 'false_'.self::PEER.'_'.uniqid(),
+                'id' => ($fromMe ? 'true' : 'false').'_'.self::PEER.'_'.uniqid(),
                 'from' => self::PEER,
                 'to' => self::PEER,
-                'fromMe' => false,
+                'fromMe' => $fromMe,
                 'body' => '',
                 'timestamp' => 1_793_000_000,
                 'hasMedia' => true,
@@ -74,6 +74,13 @@ class MediaDimensionsTest extends TestCase
         $message = $this->ingest([$kind => ['width' => $width, 'height' => $height]]);
 
         $this->assertSame([$width, $height], [$message->media_width, $message->media_height]);
+    }
+
+    public function test_enviada_pelo_celular_grava_a_medida(): void
+    {
+        $message = $this->ingest(['videoMessage' => ['width' => 720, 'height' => 1280]], fromMe: true);
+
+        $this->assertSame([720, 1280], [$message->media_width, $message->media_height]);
     }
 
     public function test_sem_a_medida_fica_nulo(): void
@@ -132,5 +139,14 @@ class MediaDimensionsTest extends TestCase
         $message = $this->send('video.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom\x00\x00\x00\x08free");
 
         $this->assertNull($message->media_width);
+        $this->assertNull($message->media_height);
+    }
+
+    public function test_foto_corrompida_enviada_pelo_painel_segue_sem_medida(): void
+    {
+        $message = $this->send('foto.png', "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR");
+
+        $this->assertNull($message->media_width);
+        $this->assertNull($message->media_height);
     }
 }
