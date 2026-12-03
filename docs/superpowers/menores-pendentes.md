@@ -103,6 +103,12 @@ Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar
 - Revisão final M-4, `resources/js/voice-recorder.js` ~188-201: a gravação de voz é descartada no JS quando outro assume antes.
 - Revisão final M-5, `app/Livewire/Inbox/Inbox.php:38`: `send`/`sendVoice` sem filtro de visibilidade e `$ticketId` sem `#[Locked]` (pré-existente); com `ticketId` adulterado, o atendente vê o primeiro nome de quem respondeu numa EM_ATENDIMENTO sem setor; nada é enviado.
 
+## Menores adiados da revisão final de "foco e congelamento" (03/12/2026)
+
+Branch `fix/foco-e-congelamento`.
+
+- F1, `resources/js/composer-mode.js:365` (`restore(true)`), `resources/js/livewire-fetch.js:15` e `app/Services/Inbox/ConcurrentReply.php:33`: resposta de `send` com 200 e corpo cortado depois de o servidor já ter enviado devolve o texto ao campo sem aviso; Enter de novo manda em dobro (o `ConcurrentReply` ignora mensagens do próprio usuário). Raro e já existia para qualquer queda depois do processamento. **Decisão (dono):** aviso na tela na falha ("pode ter sido enviada, confira antes de reenviar") ou idempotência no `send`.
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
