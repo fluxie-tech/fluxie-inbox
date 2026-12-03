@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    createPresence, initialsBadge, typingLabel, reconnectDelay,
+    VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS,
+} from '../../resources/js/presence-state.js';
+
+const ana = { id: 2, name: 'Ana Lima', initials: 'AL' };
+const bia = { id: 3, name: 'Bia Souza', initials: 'BS' };
+const eu = { id: 1, name: 'Eu Mesmo', initials: 'EM' };
+
+function setup() {
+    const p = createPresence(1);
+    p.members([eu, ana, bia]);
+    return p;
+}
+
+test('known() é false antes de members()', () => {
+    const p = createPresence(1);
+    assert.equal(p.known(), false);
+    p.members([]);
+    assert.equal(p.known(), true);
+});
+
+test('o próprio usuário nunca aparece em viewers nem em typist', () => {
+    const p = setup();
+    p.viewing(1, 'a', 0);
+    p.typing(1, true, false, 0);
+    assert.deepEqual(p.viewers(1), []);
+    assert.equal(p.typist(1), null);
+});
+
+test('viewing renovado a 44 s conta e a 45 s não', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    assert.deepEqual(p.viewers(VIEWING_TTL_MS - 1000), [ana]);
+    assert.deepEqual(p.viewers(VIEWING_TTL_MS), []);
+});
+
+test('viewers vem ordenado por nome', () => {
+    const p = setup();
+    p.viewing(3, 'a', 0);
+    p.viewing(2, 'a', 0);
+    assert.deepEqual(p.viewers(1), [ana, bia]);
+});
+
+test('duas abas: left de uma mantém o usuário se a outra renovou', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    p.viewing(2, 'b', 0);
+    p.left(2, 'a');
+    assert.deepEqual(p.viewers(1), [ana]);
+    p.left(2, 'b');
+    assert.deepEqual(p.viewers(1), []);
+});
+
+test('leave apaga vendo e digitando na hora e o membro', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    p.typing(2, true, false, 0);
+    p.leave(2);
+    assert.deepEqual(p.viewers(1), []);
+    assert.equal(p.typist(1), null);
+});
+
+test('join adiciona o membro', () => {
+    const p = createPresence(1);
+    p.members([]);
+    p.join(ana);
+    p.viewing(2, 'a', 0);
+    assert.deepEqual(p.viewers(1), [ana]);
+});
+
+test('typing some após 8 s sem renovar e na hora com on=false', () => {
+    const p = setup();
+    p.typing(2, true, false, 0);
+    assert.deepEqual(p.typist(TYPING_TTL_MS - 1), { name: 'Ana Lima', recording: false });
+    assert.equal(p.typist(TYPING_TTL_MS), null);
+    p.typing(2, true, true, 0);
+    assert.equal(p.typist(1).recording, true);
+    p.typing(2, false, false, 1);
+    assert.equal(p.typist(2), null);
+});
+
+test('needsRequest: só entre 2 batimentos e o TTL, e só com colega', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    assert.equal(p.needsRequest(29000), false);
+    assert.equal(p.needsRequest(31000), true);
+    assert.equal(p.needsRequest(46000), false);
+    const q = setup();
+    q.viewing(1, 'a', 0);
+    assert.equal(q.needsRequest(31000), false);
+});
+
+test('initialsBadge com 5 mostra 3 e extra 2', () => {
+    const five = [1, 2, 3, 4, 5].map((id) => ({ id, name: `n${id}`, initials: `${id}` }));
+    const { shown, extra } = initialsBadge(five);
+    assert.equal(shown.length, 3);
+    assert.equal(extra, 2);
+    assert.deepEqual(initialsBadge(five.slice(0, 2)), { shown: five.slice(0, 2), extra: 0 });
+});
+
+test('typingLabel usa o primeiro nome', () => {
+    assert.equal(typingLabel({ name: 'Maria Souza', recording: false }), 'Maria está digitando…');
+    assert.equal(typingLabel({ name: 'Maria Souza', recording: true }), 'Maria está gravando áudio…');
+    assert.equal(typingLabel(null), '');
+});
+
+test('reconnectDelay fica em [0, jitter]', () => {
+    assert.equal(reconnectDelay(() => 0), 0);
+    assert.equal(reconnectDelay(() => 0.999999), RECONNECT_JITTER_MS);
+    assert.ok(Number.isInteger(reconnectDelay()));
+});
