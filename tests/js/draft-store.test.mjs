@@ -54,8 +54,9 @@ test('draftTicketIds mantém a ordem de entrada quando duas datas empatam', () =
     assert.deepEqual(draftTicketIds(entries, 1), [30, 10, 20]);
 });
 
-test('draftAfterSend: enviou, some; validação recusou, fica o que o servidor devolveu; falha de rede devolve o texto guardado', () => {
+test('draftAfterSend: enviou, some; validação recusou, fica o que o servidor devolveu; falha de rede devolve o texto guardado; cancelada pelo reload por versão não devolve nada', () => {
     assert.equal(draftAfterSend('oi', '', false), '');
     assert.equal(draftAfterSend('oi', 'oi editado', false), 'oi editado');
     assert.equal(draftAfterSend('oi', '', true), 'oi');
+    assert.equal(draftAfterSend('oi', '', true, true), '');
 });

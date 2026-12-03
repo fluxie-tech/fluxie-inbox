@@ -2,6 +2,8 @@
 // Compara a versão da página (meta `app-version`, lida uma vez) com a do cabeçalho `X-App-Version` e recarrega ANTES do morph.
 // O rascunho do compositor já está no `localStorage` a cada digitação (`remember` em composer-mode.js), então sobrevive ao reload.
 
+import { markReloadingForVersion } from './reload-marker.js';
+
 export const RELOAD_COOLDOWN_MS = 60000;
 
 /** Recarrega só com as duas versões conhecidas e diferentes, e fora do intervalo da última recarga (evita laço se o servidor seguir diferente). */
@@ -37,6 +39,7 @@ if (typeof document !== 'undefined') {
             // idem
         }
 
+        markReloadingForVersion();
         window.location.reload();
 
         return true;
