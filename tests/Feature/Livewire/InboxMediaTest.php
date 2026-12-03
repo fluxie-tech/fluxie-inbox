@@ -197,6 +197,8 @@ class InboxMediaTest extends TestCase
         // O quadro só existe com a prévia aberta: dentro de um `template x-if`, senão todo PDF baixaria ao carregar a conversa.
         $this->assertMatchesRegularExpression('/<template x-if="open">\s*<iframe[^>]*src="'.preg_quote($url, '/').'"/', $html);
         $this->assertSame(1, substr_count($html, '<iframe'));
+        $this->assertMatchesRegularExpression('/<div data-pdf-preview[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="orcamento.pdf"/s', $html);
+        $this->assertStringContainsString('x-on:click="show"', $html);
     }
 
     public function test_pdf_expirado_nao_tem_botao_de_abrir(): void

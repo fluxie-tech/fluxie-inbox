@@ -18,6 +18,12 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('pdfPreview', () => ({
         open: false,
 
+        // Foco no X ao abrir: sem isso ele ficaria no "Abrir" atrás do véu e o Esc não chegaria aqui.
+        show() {
+            this.open = true;
+            this.$nextTick(() => this.$refs.closer.focus());
+        },
+
         close() {
             this.open = false;
             this.$refs.opener.focus();
