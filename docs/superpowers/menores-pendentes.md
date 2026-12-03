@@ -107,7 +107,9 @@ Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar
 
 Branch `fix/foco-e-congelamento`.
 
-Nenhum pendente. F1 (envio repetido saindo em dobro após resposta cortada) corrigido em `fix/envio-repetido` (03/12): código por envio, conferido no servidor.
+F1 (envio repetido saindo em dobro após resposta cortada) corrigido em `fix/envio-repetido` (03/12): código por envio, conferido no servidor.
+
+- F2, `app/Livewire/Inbox/Concerns/ComposesMessages.php` (`send`, `compose`): um erro fatal (tempo máximo, memória) ou um processo morto entre o `Cache::add` do `SendOnce` e o envio deixa o código preso por 600 s. O reenvio então diz "já tinha saído", limpa o campo e a mensagem não saiu. É raro: o envio só grava e enfileira. Saída possível: anotar o código só depois de gravar, dentro da transação.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 
