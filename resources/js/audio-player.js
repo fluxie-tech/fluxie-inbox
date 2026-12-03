@@ -48,6 +48,11 @@ document.addEventListener('alpine:init', () => {
         pendingResume: false,
         blobUrl: '',
 
+        // Declaradas aqui para ficarem no escopo deste player; sem isso o Alpine as grava no x-data mais externo e os players dividem.
+        visibility: null,
+        resizer: null,
+        onOtherPlay: null,
+
         init() {
             const audio = this.$refs.audio;
             this.src = this.$el.dataset.src;
@@ -115,9 +120,9 @@ document.addEventListener('alpine:init', () => {
             window.addEventListener('audio-player:play', this.onOtherPlay);
 
             // Só busca o arquivo quando o player aparece na tela.
-            this.visibility = new IntersectionObserver((entries) => {
+            this.visibility = new IntersectionObserver((entries, observer) => {
                 if (entries.some((entry) => entry.isIntersecting)) {
-                    this.visibility.disconnect();
+                    observer.disconnect();
                     this.prepare();
                 }
             });
