@@ -8,6 +8,7 @@ use App\Models\QuickReply;
 use App\Models\Ticket;
 use App\Services\Inbox\AgentRateLimits;
 use App\Services\Inbox\AttachmentRules;
+use App\Services\Inbox\ConcurrentReply;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\QuickReplyLookup;
 use App\Services\Inbox\SendTicketMedia;
@@ -35,6 +36,9 @@ trait ComposesMessages
 
     /** A gravação de voz que o navegador acabou de subir; `sendVoice` a envia. */
     public ?TemporaryUploadedFile $voice = null;
+
+    /** Alguém respondeu enquanto o atendente escrevia: a pergunta do diálogo "Enviar mesmo assim?"; nada foi enviado. */
+    public ?string $confirmSendQuestion = null;
 
     /** @var array<int, TemporaryUploadedFile> Bandeja: arquivos aceitos, na ordem de envio. */
     public array $attachments = [];
@@ -135,8 +139,11 @@ trait ComposesMessages
      * Envia o texto e/ou os arquivos da bandeja. Cada arquivo é uma mensagem; o texto vira a legenda do primeiro, exceto
      * quando o primeiro é áudio (voz não tem legenda) ou a legenda passa de 1024 caracteres: nesses casos sai antes, como
      * mensagem própria. A ordem final é a da fila de saída.
+     *
+     * `$anchorId` é o maior id de mensagem que a tela mostrava quando o atendente começou a escrever: se um colega ou o celular
+     * respondeu depois dele, nada sai e `confirmSendQuestion` traz a pergunta (o diálogo chama de novo com `$confirmed`).
      */
-    public function send(): void
+    public function send(?int $anchorId = null, bool $confirmed = false): void
     {
         $ticket = $this->selected();
         $this->authorize('reply', $ticket);
@@ -154,6 +161,10 @@ trait ComposesMessages
 
         $this->resetErrorBag();
         $this->validateDraft();
+
+        if ($this->mustConfirmSend($ticket, $anchorId, $confirmed)) {
+            return;
+        }
 
         $result = app(SendComposedMessage::class)($ticket, $this->user(), $this->draft, $this->attachments, $this->quotedMessage($ticket->id));
 
@@ -214,14 +225,13 @@ trait ComposesMessages
     }
 
     /** Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. */
-    public function sendVoice(int $ticketId): void
+    public function sendVoice(int $ticketId, ?int $anchorId = null, bool $confirmed = false): void
     {
         $ticket = $this->selected();
         $this->authorize('reply', $ticket);
         $this->resetErrorBag('voice');
 
         $file = $this->voice;
-        $this->voice = null;
 
         if ($file === null) {
             return;
@@ -229,10 +239,18 @@ trait ComposesMessages
 
         // A gravação nasceu em outra conversa (o atendente trocou de ticket no meio): nunca vai para a que está na tela.
         if ($ticketId !== $ticket->id) {
+            $this->voice = null;
             $file->delete();
 
             return;
         }
+
+        // A gravação já subida fica à espera da resposta do diálogo: o "Enviar" reenvia a mesma.
+        if ($this->mustConfirmSend($ticket, $anchorId, $confirmed)) {
+            return;
+        }
+
+        $this->voice = null;
 
         $error = AttachmentRules::validate($file, true);
 
@@ -250,6 +268,20 @@ trait ComposesMessages
 
         $file->delete();
         $this->dispatch('transcript-refresh');
+    }
+
+    /** "Cancelar" do diálogo: fecha a pergunta; o texto (ou a gravação) continua onde estava. */
+    public function dismissSendQuestion(): void
+    {
+        $this->confirmSendQuestion = null;
+    }
+
+    /** A checagem de resposta concorrente, depois da autorização e antes de gravar ou enfileirar; verdadeiro = pergunta feita, não envie. */
+    private function mustConfirmSend(Ticket $ticket, ?int $anchorId, bool $confirmed): bool
+    {
+        $this->confirmSendQuestion = $confirmed ? null : app(ConcurrentReply::class)->question($ticket, $this->user(), $anchorId);
+
+        return $this->confirmSendQuestion !== null;
     }
 
     private function storeVoice(Ticket $ticket, TemporaryUploadedFile $file): ?string

@@ -5,9 +5,10 @@
 // O "digitando…" ao cliente só vale no modo Responder (ver o `x-on:input` do campo e o evento `composer-mode`).
 
 import { insertAt } from './composer-insert.js';
+import { askConfirm } from './confirm-dialog.js';
 import { consumeEscape } from './escape-consumer.js';
 import { isReloadingForVersion } from './reload-marker.js';
-import { draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys } from './draft-store.js';
+import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -42,10 +43,15 @@ document.addEventListener('alpine:init', () => {
         // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em inbox.blade.php).
         filled: false,
 
+        // O maior id de mensagem na tela quando começou a escrever (ver `anchorFor`): se um colega ou o celular responder depois,
+        // o servidor pergunta antes de enviar. Sem texto, sem âncora.
+        anchor: null,
+
         init() {
             this.$nextTick(() => {
                 this.set(this.load('reply'), false);
                 this.sync();
+                this.reanchor('restore');
             });
         },
 
@@ -59,6 +65,11 @@ document.addEventListener('alpine:init', () => {
 
         sync() {
             this.filled = (this.field()?.value ?? '').trim() !== '';
+        },
+
+        // Âncora de acordo com o evento; campo vazio solta a âncora.
+        reanchor(event) {
+            this.anchor = this.filled ? anchorFor({ anchor: this.anchor, visibleMax: visibleMax(), event }) : null;
         },
 
         load(mode) {
@@ -109,6 +120,7 @@ document.addEventListener('alpine:init', () => {
             field.dispatchEvent(new Event('input', { bubbles: true }));
             this.save(this.mode, at.value);
             this.sync();
+            this.reanchor('typing');
             field.focus();
         },
 
@@ -116,6 +128,7 @@ document.addEventListener('alpine:init', () => {
         onInput(event) {
             this.remember(event);
             this.sync();
+            this.reanchor('typing');
         },
 
         focusField() {
@@ -164,6 +177,7 @@ document.addEventListener('alpine:init', () => {
             this.save(this.mode, this.field()?.value ?? '');
             this.mode = next;
             this.set(this.load(next));
+            this.reanchor(next === 'reply' ? 'switch' : 'typing');
             this.$dispatch('composer-mode', next);
             this.field()?.focus();
         },
@@ -180,19 +194,35 @@ document.addEventListener('alpine:init', () => {
 
         // O rascunho sai do storage antes do envio: se a resposta do Enviar fizer a página recarregar (versão nova), o texto que já
         // saiu não volta ao campo. Validação recusada ou falha devolvem o texto ao storage.
-        submit() {
+        submit(confirmed = false) {
             const sent = this.mode;
             const text = this.field()?.value ?? '';
 
             this.save(sent, '');
 
-            const call = sent === 'note' ? $wire.saveNote() : $wire.send();
+            const call = sent === 'note' ? $wire.saveNote() : $wire.send(this.anchor, confirmed);
             const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
 
             call.then(() => {
                 restore(false);
                 this.$nextTick(() => this.sync());
+
+                if (sent === 'reply') {
+                    this.afterSend();
+                }
             }).catch(() => restore(true));
+        },
+
+        // O servidor não enviou e perguntou (alguém respondeu enquanto escrevia): "Enviar" volta por `submit`, com o mesmo cuidado
+        // com o rascunho e o reload; "Cancelar" fecha e o texto fica no campo. Saiu: a âncora acaba.
+        afterSend() {
+            const question = $wire.confirmSendQuestion;
+
+            if (question) {
+                askConfirm(question, 'Enviar').then((ok) => (ok ? this.submit(true) : $wire.dismissSendQuestion()));
+            } else if (($wire.draft ?? '') === '') {
+                this.anchor = null;
+            }
         },
     }));
 });

@@ -319,6 +319,11 @@ não é alvo.
   sem ninguém, nada aparece; um texto só para leitor de tela lista os nomes. Acima do campo de resposta, uma linha de 12 px
   `text-ink-2` ("Maria está digitando…" ou "está gravando áudio…", `aria-live="polite"`) enquanto um colega digita; nota interna não
   gera o aviso e a linha some sozinha em 8 s sem sinal. Estado em `resources/js/ticket-presence.js` (store `ticketPresence`).
+  Confirmação no envio: se um colega do painel ou o celular respondeu ao cliente depois de o atendente começar a escrever (ou gravar), o
+  envio não sai e abre o diálogo único de confirmação do app (`confirm-dialog`, mesmo visual das ações destrutivas, tom primário) com
+  o título "Maria respondeu enquanto você escrevia. Enviar mesmo assim?" (ou "Chegou uma resposta pelo celular…"), botões Cancelar e
+  Enviar, sem `confirm()` do navegador e sem atalho de teclado. "Cancelar" fecha e o texto (ou a gravação) continua onde estava;
+  "Enviar" manda do mesmo jeito. Respostas do próprio usuário, do bot e do encerramento automático não perguntam.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.

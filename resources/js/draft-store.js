@@ -67,3 +67,18 @@ export function draftAfterSend(sent, serverDraft, failed, reloading = false) {
 
     return failed ? sent : serverDraft;
 }
+
+/** O maior id de mensagem que a conversa na tela mostra (`data-newest-message-id` do transcript), ou `null` sem mensagem. */
+export function visibleMax(doc = document) {
+    const id = Number(doc.querySelector('[data-newest-message-id]')?.dataset.newestMessageId);
+
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * A âncora do envio: o maior id de mensagem que o atendente tinha na tela quando começou a escrever (ou restaurou/trocou para um
+ * rascunho). O servidor pergunta antes de enviar se um colega respondeu depois dela. Continuar digitando mantém a âncora.
+ */
+export function anchorFor({ anchor, visibleMax, event }) {
+    return event === 'typing' && anchor !== null && anchor !== undefined ? anchor : (visibleMax ?? null);
+}
