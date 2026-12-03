@@ -18,9 +18,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $user_id
  * @property NoteOrigin $origin
  * @property string $body
+ * @property list<int>|null $mentions
  * @property CarbonImmutable $created_at
  */
-#[Fillable(['ticket_id', 'user_id', 'origin', 'body'])]
+#[Fillable(['ticket_id', 'user_id', 'origin', 'body', 'mentions'])]
 class TicketNote extends Model
 {
     /** @use HasFactory<TicketNoteFactory> */
@@ -31,7 +32,7 @@ class TicketNote extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['origin' => NoteOrigin::class];
+        return ['origin' => NoteOrigin::class, 'mentions' => 'array'];
     }
 
     /** @return BelongsTo<Ticket, $this> */

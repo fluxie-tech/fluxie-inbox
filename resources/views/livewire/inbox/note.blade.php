@@ -4,7 +4,7 @@
         <flux:icon.lock-closed class="size-3" />
         Nota interna · {{ $note->origin === \App\Enums\NoteOrigin::EQUIPE ? ($note->author?->name ?? 'Usuário removido') : $note->origin->label() }} · {{ $note->created_at->timezone(config('app.display_timezone'))->format('d/m H:i') }}
     </p>
-    <p class="break-words whitespace-pre-wrap">{{ \App\Support\WhatsAppText::html($note->body) }}</p>
+    <p class="break-words whitespace-pre-wrap">{{ \App\Support\NoteBody::html($note) }}</p>
     @if ($note->user_id === auth()->id())
         <flux:button type="button" size="xs" variant="ghost" class="mt-1" wire:click="deleteNote({{ $note->id }})">Apagar</flux:button>
     @endif

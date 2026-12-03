@@ -520,8 +520,15 @@
                                             @endforeach
                                         </ul>
                                     @endif
+                                    {{-- Lista do @ (só no modo nota): ver resources/js/composer-mode.js e mention-search.js. Setas e Enter só valem com ela aberta. --}}
+                                    <ul id="mention-list" x-show="mentionOpen" x-cloak role="listbox" aria-label="Mencionar colega" x-on:keydown.escape.window.capture="closeMention($event)" class="mb-2 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface text-sm">
+                                        <template x-for="(item, index) in mentionItems" x-bind:key="item.id">
+                                            <li role="option" x-bind:id="item.domId" x-bind:aria-selected="mentionActive === index" x-bind:class="mentionActive === index ? 'bg-surface-2' : ''" x-on:mousedown.prevent x-on:click="pickMention(item)" class="cursor-pointer px-3 py-2 text-ink hover:bg-surface-2" x-text="item.name"></li>
+                                        </template>
+                                    </ul>
+                                    <p class="sr-only" role="status" aria-live="polite" x-text="mentionStatus"></p>
                                     {{-- 40 px numa linha, a altura dos botões ao lado (alinhados pela base); cresce sozinho com o texto, sem alça de redimensionar. --}}
-                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
+                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-bind:role="mode === 'note' ? 'combobox' : null" x-bind:aria-autocomplete="mode === 'note' ? 'list' : null" x-bind:aria-expanded="mode === 'note' ? mentionOpen : null" x-bind:aria-controls="mode === 'note' ? 'mention-list' : null" x-bind:aria-activedescendant="mentionActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
                                     @error('draft')
                                         <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                                     @enderror
@@ -534,7 +541,7 @@
                                 @endif
                                 <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-lg bg-warn px-4 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
                                 </div>
-                                <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. (Alt+P alterna)</p>
+                                <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. Digite @ para avisar um colega. (Alt+P alterna)</p>
                             </form>
                         </div>
                     @elseif ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)

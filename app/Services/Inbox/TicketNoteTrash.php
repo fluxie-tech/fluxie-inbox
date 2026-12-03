@@ -26,7 +26,7 @@ final class TicketNoteTrash
     public function delete(TicketNote $note, User $by): string
     {
         $token = Str::random(32);
-        Cache::put($this->undoKey($by->id, $token), ['ticket_id' => $note->ticket_id, 'user_id' => $note->user_id, 'origin' => $note->origin->value, 'body' => $note->body, 'created_at' => $note->created_at->toIso8601String()], self::UNDO_SECONDS);
+        Cache::put($this->undoKey($by->id, $token), ['ticket_id' => $note->ticket_id, 'user_id' => $note->user_id, 'origin' => $note->origin->value, 'body' => $note->body, 'mentions' => $note->mentions, 'created_at' => $note->created_at->toIso8601String()], self::UNDO_SECONDS);
 
         $note->delete();
         TicketEvent::create(['ticket_id' => $note->ticket_id, 'type' => 'note_deleted', 'actor_user_id' => $by->id, 'payload' => ['note_id' => $note->id]]);
@@ -50,7 +50,7 @@ final class TicketNoteTrash
             return false;
         }
 
-        $note = new TicketNote(['ticket_id' => $ticketId, 'user_id' => $saved['user_id'], 'origin' => $saved['origin'], 'body' => $saved['body']]);
+        $note = new TicketNote(['ticket_id' => $ticketId, 'user_id' => $saved['user_id'], 'origin' => $saved['origin'], 'body' => $saved['body'], 'mentions' => $saved['mentions'] ?? null]);
         $note->created_at = CarbonImmutable::parse($createdAt);
         $note->save();
 

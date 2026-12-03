@@ -5,6 +5,8 @@ namespace App\Livewire\Inbox\Concerns;
 use App\Enums\NoteOrigin;
 use App\Events\TicketUpdated;
 use App\Models\TicketNote;
+use App\Models\User;
+use App\Services\Inbox\NoteMentions;
 
 /**
  * Nota interna: usa o mesmo campo (`draft`) da resposta, mas grava em `ticket_notes` e não toca no fluxo de envio.
@@ -14,7 +16,8 @@ trait TakesNotes
 {
     private const NOTE_LIMIT = 4096;
 
-    public function saveNote(): void
+    /** @param  list<int|string>  $mentionIds  os escolhidos na lista do @; o servidor confere cada um (ver NoteMentions) */
+    public function saveNote(array $mentionIds = []): void
     {
         $ticket = $this->selected();
         $this->authorize('note', $ticket);
@@ -32,10 +35,26 @@ trait TakesNotes
             return;
         }
 
-        TicketNote::create(['ticket_id' => $ticket->id, 'user_id' => $this->user()->id, 'origin' => NoteOrigin::EQUIPE, 'body' => $this->draft]);
+        $mentions = app(NoteMentions::class);
+        $valid = $mentions->valid($ticket, $this->user(), array_values(array_unique(array_map('intval', $mentionIds))));
+        $note = TicketNote::create(['ticket_id' => $ticket->id, 'user_id' => $this->user()->id, 'origin' => NoteOrigin::EQUIPE, 'body' => $this->draft, 'mentions' => $valid === [] ? null : $valid]);
+        $mentions->notify($note);
         TicketUpdated::dispatch($ticket);
 
         $this->reset('draft');
         $this->dispatch('transcript-refresh');
+    }
+
+    /**
+     * A lista do @ no campo de nota: quem pode ser mencionado nesta conversa.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    public function mentionable(): array
+    {
+        $ticket = $this->selected();
+        $this->authorize('note', $ticket);
+
+        return array_values(app(NoteMentions::class)->candidates($ticket, $this->user())->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->all());
     }
 }
