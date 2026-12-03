@@ -369,7 +369,7 @@
             >
                 @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
                     {{-- "Maria está digitando…" de um colega da conversa (nota interna não gera aviso). --}}
-                    <p data-presence-typing="{{ $ticket->id }}" x-cloak x-show="$store.ticketPresence.typingText({{ $ticket->id }})" class="mb-1.5 text-xs font-medium text-ink-2" role="status" aria-live="polite" x-text="$store.ticketPresence.typingText({{ $ticket->id }})"></p>
+                    <div data-presence-typing="{{ $ticket->id }}" role="status" aria-live="polite"><p x-cloak x-show="$store.ticketPresence.typingText({{ $ticket->id }})" class="mb-1.5 text-xs font-medium text-ink-2" x-text="$store.ticketPresence.typingText({{ $ticket->id }})"></p></div>
                 @endif
                 <div data-testid="composer-column" class="w-full">
                     @if ($replyTo)

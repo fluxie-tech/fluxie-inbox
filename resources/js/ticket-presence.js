@@ -4,11 +4,10 @@
 // presence-state.js; aqui só ficam o Echo, o relógio de 1 s (só com canal assinado) e a reatividade do Alpine (`version`).
 
 import {
-    createPresence, initialsBadge, typingLabel, reconnectDelay, VIEWING_HEARTBEAT_MS,
+    createPresence, initialsBadge, typingLabel, VIEWING_HEARTBEAT_MS,
 } from './presence-state.js';
 
 const REQUEST_MIN_MS = 15000;
-const DOWN = ['unavailable', 'disconnected', 'failed'];
 
 // Id aleatório desta aba: duas abas do mesmo usuário não se apagam ao fechar uma.
 const TAB = (() => {
@@ -38,7 +37,7 @@ document.addEventListener('alpine:init', () => {
         watch(ticketId) {
             if (!window.Echo) return;
 
-            const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), viewingOn: false, beat: 0, asked: 0 });
+            const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0 });
 
             if (entry.refs++ === 0) this.subscribe(ticketId);
             this.clock ??= setInterval(() => this.tick(), 1000);
@@ -61,51 +60,43 @@ document.addEventListener('alpine:init', () => {
 
         subscribe(ticketId) {
             const entry = this.entries[ticketId];
-            const p = entry.presence;
             const bump = () => this.version++;
 
             window.Echo.join(`ticket.${ticketId}`)
+                // Também dispara de novo quando o pusher-js reassina após uma queda: recomeça o estado deste canal.
                 .here((list) => {
-                    p.members(list);
-                    this.announce(ticketId);
+                    entry.subscribed = true;
+                    entry.asked = 0;
+                    entry.presence = createPresence(selfId);
+                    entry.presence.members(list);
+                    this.announce(ticketId, true);
                     this.request(ticketId);
                     bump();
                 })
                 .joining((member) => {
-                    p.join(member);
-                    this.announce(ticketId);
+                    entry.presence.join(member);
+                    this.announce(ticketId, true);
                     bump();
                 })
                 .leaving((member) => {
-                    p.leave(member.id);
+                    entry.presence.leave(member.id);
                     bump();
                 })
                 // A identidade vem só do 2º argumento (metadata.user_id, preenchido pelo servidor), nunca do data.
                 .listenForWhisper('viewing', (data, meta) => {
-                    p.viewing(meta.user_id, data?.tab, Date.now());
+                    entry.presence.viewing(meta.user_id, data?.tab, Date.now());
                     bump();
                 })
                 .listenForWhisper('left', (data, meta) => {
-                    p.left(meta.user_id, data?.tab);
+                    entry.presence.left(meta.user_id, data?.tab);
                     bump();
                 })
                 // Callback de websocket não sofre o limite de timers da aba oculta: responde na hora.
                 .listenForWhisper('request', () => this.announce(ticketId, true))
                 .listen('.agent.typing', (e) => {
-                    p.typing(e.user_id, e.on, e.recording, Date.now());
+                    entry.presence.typing(e.user_id, e.on, e.recording, Date.now());
                     bump();
                 });
-        },
-
-        resubscribe() {
-            Object.keys(this.entries).forEach((id) => {
-                setTimeout(() => {
-                    if (!this.entries[id]) return;
-
-                    window.Echo.leave(`ticket.${id}`);
-                    this.subscribe(id);
-                }, reconnectDelay());
-            });
         },
 
         whisper(ticketId, event, data) {
@@ -120,7 +111,8 @@ document.addEventListener('alpine:init', () => {
         announce(ticketId, force = false) {
             const entry = this.entries[ticketId];
 
-            if (!entry?.viewingOn || (!force && Date.now() - entry.beat < 1000)) return;
+            // Antes do `here` o canal não está assinado e o Reverb rejeitaria o whisper: o `here` anuncia depois.
+            if (!entry?.viewingOn || !entry.subscribed || (!force && Date.now() - entry.beat < 1000)) return;
 
             entry.beat = Date.now();
             this.whisper(ticketId, 'viewing', { tab: TAB });
@@ -129,7 +121,7 @@ document.addEventListener('alpine:init', () => {
         request(ticketId) {
             const entry = this.entries[ticketId];
 
-            if (!entry || Date.now() - entry.asked < REQUEST_MIN_MS) return;
+            if (!entry?.subscribed || Date.now() - entry.asked < REQUEST_MIN_MS) return;
 
             entry.asked = Date.now();
             this.whisper(ticketId, 'request', {});
@@ -150,6 +142,7 @@ document.addEventListener('alpine:init', () => {
             if (!entry?.viewingOn) return;
 
             entry.viewingOn = false;
+            if (!entry.subscribed) return;
             this.whisper(ticketId, 'left', { tab: TAB });
         },
 
@@ -227,13 +220,8 @@ document.addEventListener('alpine:init', () => {
         });
     });
 
-    let down = false;
-
-    window.Echo?.connector?.pusher?.connection?.bind('state_change', ({ current }) => {
-        if (DOWN.includes(current)) down = true;
-        else if (current === 'connected' && down) {
-            down = false;
-            store.resubscribe();
-        }
+    // Fechar a aba não passa por `destroy`: avisa que saiu (sem esperar resposta).
+    window.addEventListener('pagehide', () => {
+        Object.keys(store.entries).forEach((id) => store.notViewing(id));
     });
 });

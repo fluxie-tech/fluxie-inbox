@@ -84,3 +84,8 @@ export function typingLabel(typist) {
 export function reconnectDelay(random = Math.random) {
     return Math.floor(random() * (RECONNECT_JITTER_MS + 1));
 }
+
+// Autorização dos canais: só atrasa quando vem de uma reconexão (queda em massa não pode voltar toda no mesmo instante).
+export function authDelay({ reconnecting, random = Math.random }) {
+    return reconnecting ? reconnectDelay(random) : 0;
+}

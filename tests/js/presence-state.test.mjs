@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    createPresence, initialsBadge, typingLabel, reconnectDelay,
+    createPresence, initialsBadge, typingLabel, reconnectDelay, authDelay,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -123,4 +123,10 @@ test('ids em string (metadata.user_id) casam com ids numéricos', () => {
     assert.equal(p.typist(1), null);
     p.left('7', 'a');
     assert.deepEqual(p.viewers(1), []);
+});
+
+test('authDelay: carga normal não atrasa; reconexão atrasa de 0 a RECONNECT_JITTER_MS', () => {
+    assert.equal(authDelay({ reconnecting: false, random: () => 0.9 }), 0);
+    assert.equal(authDelay({ reconnecting: true, random: () => 0 }), 0);
+    assert.equal(authDelay({ reconnecting: true, random: () => 0.5 }), RECONNECT_JITTER_MS / 2);
 });
