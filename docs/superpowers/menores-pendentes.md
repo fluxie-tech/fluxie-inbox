@@ -111,6 +111,15 @@ F1 (envio repetido saindo em dobro após resposta cortada) corrigido em `fix/env
 
 - F2, `app/Livewire/Inbox/Concerns/ComposesMessages.php` (`send`, `compose`): um erro fatal (tempo máximo, memória) ou um processo morto entre o `Cache::add` do `SendOnce` e o envio deixa o código preso por 600 s. O reenvio então diz "já tinha saído", limpa o campo e a mensagem não saiu. É raro: o envio só grava e enfileira. Saída possível: anotar o código só depois de gravar, dentro da transação.
 
+## Menores adiados da revisão final de "arestas da inbox" (03/12/2026)
+
+Branch `fix/arestas-inbox`.
+
+- M2, `app/Jobs/HandleWahaEvent.php` (tentativas do ack) com `app/Services/Inbox/IncomingMessage.php` (filha HD ignorada): se o WAHA
+  mandar `message.ack` com o id da filha HD enviada pelo celular, o ack não acha linha, tenta 6 vezes e grava um `Log::warning`
+  ("Ack descartado"). Até 3 avisos por foto ou vídeo HD. Não confirmado se o ack vem com o id da filha. Saída: guardar o id da filha
+  num cache curto e tratar o ack como feito.
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
