@@ -28,6 +28,12 @@ final class AgentRateLimits
         return true;
     }
 
+    /** Só confere (sem gastar) se `$count` envios cabem: para recusar antes de uma ação que não se desfaz. */
+    public function canSend(User $user, int $count): bool
+    {
+        return RateLimiter::remaining('send-message:'.$user->id, config()->integer('security.send_message_per_minute')) >= $count;
+    }
+
     public function allowPresence(User $user): bool
     {
         return RateLimiter::attempt('presence:'.$user->id, self::PRESENCE_PER_MINUTE, fn (): bool => true, 60) === true;

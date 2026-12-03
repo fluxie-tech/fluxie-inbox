@@ -20,9 +20,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 use Tests\Unit\OggOpusTest;
 
@@ -218,6 +220,83 @@ class ClaimOnReplyTest extends TestCase
         $this->inbox()->call('reply', $message->id)->assertSet('replyToId', $message->id)->set('draft', 'oi')->call('send');
 
         $this->assertSame($message->wa_message_id, Message::query()->where('author_user_id', $this->me->id)->firstOrFail()->quoted_wa_message_id);
+    }
+
+    public function test_texto_acima_do_limite_com_assinatura_nao_assume(): void
+    {
+        $this->me->update(['sign_messages' => true]);
+
+        $this->inbox()->set('draft', str_repeat('a', 4090))->call('send')->assertHasErrors('draft');
+
+        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
+    public function test_envio_barrado_pelo_limite_de_chamadas_nao_assume_e_nao_conta_em_dobro(): void
+    {
+        config(['security.send_message_per_minute' => 2]);
+        RateLimiter::hit('send-message:'.$this->me->id, 60);
+        RateLimiter::hit('send-message:'.$this->me->id, 60);
+
+        $this->inbox()->set('draft', 'oi')->call('send')->assertHasErrors('draft')->assertSet('draft', 'oi');
+        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+
+        RateLimiter::clear('send-message:'.$this->me->id);
+        $this->inbox()->set('draft', 'oi')->call('send');
+        $this->assertSame(1, RateLimiter::attempts('send-message:'.$this->me->id));
+        $this->assertSame($this->me->id, $this->ticket->refresh()->assigned_user_id);
+    }
+
+    public function test_voz_invalida_nao_assume(): void
+    {
+        $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', 'isto nao e ogg'))->call('sendVoice', $this->ticket->id)
+            ->assertHasErrors('voice');
+
+        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+    }
+
+    public function test_voz_barrada_pelo_limite_de_chamadas_nao_assume(): void
+    {
+        config(['security.send_message_per_minute' => 1]);
+        RateLimiter::hit('send-message:'.$this->me->id, 60);
+        $voice = UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat(' ', 64));
+
+        $this->inbox()->set('voice', $voice)->call('sendVoice', $this->ticket->id)->assertHasErrors('voice');
+
+        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+        $this->assertSame(0, $this->mine());
+    }
+
+    /** @return array<string, array{string, int}> */
+    public static function foreignSectorActions(): array
+    {
+        return [
+            'commitUpload' => ['commitUpload', 404],
+            'sendVoice' => ['sendVoice', 403],
+            'typing' => ['typing', 404],
+            'recording' => ['recording', 404],
+        ];
+    }
+
+    #[DataProvider('foreignSectorActions')]
+    public function test_setor_alheio_em_aguardando_nao_usa_o_campo(string $action, int $status): void
+    {
+        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other->sectors()->attach(Sector::factory()->create());
+        $component = Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $this->ticket->id);
+
+        match ($action) {
+            'commitUpload', 'sendVoice' => $component->call($action, $this->ticket->id),
+            default => $component->call($action, true, $this->ticket->id),
+        };
+
+        $component->assertStatus($status);
+        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+    }
+
+    public function test_colega_que_chega_com_texto_no_campo_nao_tira_o_campo(): void
+    {
+        $this->inbox()->assertSeeHtml('filled || $wire.attachments.length > 0')->assertSeeHtml('data-claim-colleague');
     }
 
     public function test_tela_traz_campo_e_assumir_alternados_pela_presenca(): void

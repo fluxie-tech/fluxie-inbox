@@ -27,6 +27,8 @@ trait ComposesMessages
 {
     use WithFileUploads;
 
+    private const TOO_FAST = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
+
     public string $draft = '';
 
     /** A lista do botão "Respostas rápidas" está aberta. */
@@ -165,7 +167,20 @@ trait ComposesMessages
         $this->resetErrorBag();
         $this->validateDraft();
 
-        if ($this->mustConfirmSend($ticket, $anchorId, $confirmed) || ! $this->claimedToSend($ticket, $claims)) {
+        if ($this->mustConfirmSend($ticket, $anchorId, $confirmed)) {
+            return;
+        }
+
+        // O que recusa de forma previsível vem antes do assumir: assumir sem enviar nada é o que esta ordem evita.
+        $refusal = $claims ? app(SendComposedMessage::class)->refusal($ticket, $this->user(), $this->draft, $this->attachments) : null;
+
+        if ($refusal !== null) {
+            $this->addError('draft', $refusal);
+
+            return;
+        }
+
+        if (! $this->claimedToSend($ticket, $claims)) {
             return;
         }
 
@@ -251,28 +266,47 @@ trait ComposesMessages
         }
 
         // A gravação já subida fica à espera da resposta do diálogo: o "Enviar" reenvia a mesma.
-        if ($this->mustConfirmSend($ticket, $anchorId, $confirmed) || ! $this->claimedToSend($ticket, $claims)) {
+        if ($this->mustConfirmSend($ticket, $anchorId, $confirmed)) {
             return;
+        }
+
+        if (! $this->claimedVoice($ticket, $file, $claims)) {
+            return;
+        }
+
+        $file->delete();
+        $this->dispatch('transcript-refresh');
+    }
+
+    /**
+     * Confere a gravação, assume (se for o caso) e grava. Arquivo e teto de envios são conferidos antes do assumir (que não se desfaz);
+     * a reserva do teto fica logo depois dele. Falso = perdeu a corrida do assumir: a gravação continua à espera, nada foi enviado.
+     */
+    private function claimedVoice(Ticket $ticket, TemporaryUploadedFile $file, bool $claims): bool
+    {
+        $error = AttachmentRules::validate($file, true);
+
+        if ($claims && $error === null && ! app(AgentRateLimits::class)->canSend($this->user(), 1)) {
+            $error = self::TOO_FAST;
+        }
+
+        if ($error === null && ! $this->claimedToSend($ticket, $claims)) {
+            return false;
         }
 
         $this->voice = null;
 
-        $error = AttachmentRules::validate($file, true);
-
         if ($error === null && ! $this->reserveSends(1)) {
-            $error = 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.';
+            $error = self::TOO_FAST;
         }
 
-        if ($error === null) {
-            $error = $this->storeVoice($ticket, $file);
-        }
+        $error ??= $this->storeVoice($ticket, $file);
 
         if ($error !== null) {
             $this->addError('voice', $error);
         }
 
-        $file->delete();
-        $this->dispatch('transcript-refresh');
+        return true;
     }
 
     /** "Cancelar" do diálogo: fecha a pergunta; o texto (ou a gravação) continua onde estava. */

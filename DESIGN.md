@@ -327,8 +327,10 @@ não é alvo.
   Assumir ao responder: em conversa sem responsável que o usuário pode assumir, o campo de resposta aparece (e o Assumir some do
   rodapé) quando a presença é conhecida e nenhum colega está nela; com colega, ou enquanto a presença é desconhecida, o rodapé mostra
   "Assuma o ticket para responder." com o botão Assumir (o do cabeçalho segue) e, havendo colega, "Maria também está aqui" (primeiro
-  nome, `text-ink-3`), alternados por `x-show` com `$store.ticketPresence.colleagueViewing(id)`, sem atalho de teclado. Enviar texto,
-  anexo ou voz nesse campo assume a conversa e envia, nesta ordem: validação, pergunta de resposta concorrente, assumir, envio;
+  nome, `text-ink-3`), alternados por `x-show` com `$store.ticketPresence.colleagueViewing(id)`, sem atalho de teclado. Se um colega aparece
+  quando já há texto ou anexo no campo, o campo não some (perder o foco no meio da digitação é pior): fica, com "Maria também está aqui"
+  acima dele; a regra do servidor e a corrida do assumir seguem protegendo. Enviar texto,
+  anexo ou voz nesse campo assume a conversa e envia, nesta ordem: validação (inclusive limite com assinatura, arquivo e teto de envios), pergunta de resposta concorrente, assumir, envio;
   quem ficou com a conversa antes recebe o aviso "Maria assumiu esta conversa antes de você." e o rascunho, os anexos e a gravação
   ficam como estavam. Quem só pode assumir não gera "digitando…" nem "gravando áudio…". Pendente (triagem do bot) segue sem campo.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas

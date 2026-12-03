@@ -392,15 +392,17 @@
                     @if ($canCompose)
                         @if (! $canReply)
                             {{-- Sem dono: com colega na conversa (ou presença ainda desconhecida) fica o Assumir; sem colega, o campo e o envio assume. --}}
-                            <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }})" class="flex flex-wrap items-center justify-between gap-2">
+                            <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }}) && !(filled || $wire.attachments.length > 0)" class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-sm text-ink-3">Assuma o ticket para responder. <span x-show="$store.ticketPresence.viewers({{ $ticket->id }}).length > 0" x-text="(($store.ticketPresence.viewers({{ $ticket->id }})[0]?.name ?? '').split(' ')[0]) + ' também está aqui'"></span></p>
                                 <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:loading.attr="disabled">Assumir</flux:button>
                             </div>
+                            {{-- Colega chegou com texto ou anexo já no campo: o campo fica (perder o foco no meio da digitação é pior); só o aviso aparece. --}}
+                            <p data-claim-colleague x-cloak x-show="$store.ticketPresence.viewers({{ $ticket->id }}).length > 0 && (filled || $wire.attachments.length > 0)" class="mb-1.5 text-xs text-ink-3" role="status" x-text="(($store.ticketPresence.viewers({{ $ticket->id }})[0]?.name ?? '').split(' ')[0]) + ' também está aqui'"></p>
                         @endif
 
                         <div
                             wire:key="composer-{{ $ticket->id }}"
-                            @if (! $canReply) data-claim-composer x-cloak x-show="!$store.ticketPresence.colleagueViewing({{ $ticket->id }})" @endif
+                            @if (! $canReply) data-claim-composer x-cloak x-show="!$store.ticketPresence.colleagueViewing({{ $ticket->id }}) || filled || $wire.attachments.length > 0" @endif
                             x-data="attachTray($wire, {{ $ticket->id }})"
                             x-on:dragover.prevent="dragging = true"
                             x-on:dragleave.prevent="dragging = false"
