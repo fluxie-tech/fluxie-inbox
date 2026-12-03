@@ -354,10 +354,13 @@
                 </div>
             </div>
 
-            {{-- Modo Responder/Nota privada e rascunhos por modo: ver resources/js/composer-mode.js --}}
+            {{-- Modo Responder/Nota privada e rascunhos por modo: ver resources/js/composer-mode.js. Quem só pode assumir também tem o campo: o envio assume (ver ReplyClaim). --}}
+            @php
+                $canCompose = $canReply || ($canClaim && $ticket->channel->active);
+            @endphp
             <footer
-                wire:key="footer-{{ $ticket->id }}-{{ $canReply ? 'reply' : 'read' }}"
-                @if ($canReply)
+                wire:key="footer-{{ $ticket->id }}-{{ $canCompose ? 'reply' : 'read' }}"
+                @if ($canCompose)
                     x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }})"
                     x-on:keydown.alt.p.window.prevent="toggle()"
                     x-on:note-from-message.window="addToNote($event.detail)"
@@ -366,7 +369,7 @@
                     x-on:attachments-changed="reanchor('typing')"
                     x-bind:class="mode === 'note' ? 'border-warn-line bg-warn-soft' : 'border-line bg-surface'"
                 @endif
-                class="border-t p-3 {{ $canReply ? '' : 'border-line bg-surface' }}"
+                class="border-t p-3 {{ $canCompose ? '' : 'border-line bg-surface' }}"
             >
                 @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
                     {{-- "Maria está digitando…" de um colega da conversa (nota interna não gera aviso). --}}
@@ -374,7 +377,7 @@
                 @endif
                 <div data-testid="composer-column" class="w-full">
                     @if ($replyTo)
-                        <div @if ($canReply) x-show="mode === 'reply'" @endif class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-accent bg-canvas px-3 py-2 text-xs" role="status">
+                        <div @if ($canCompose) x-show="mode === 'reply'" @endif class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-accent bg-canvas px-3 py-2 text-xs" role="status">
                             <div class="min-w-0 flex-1">
                                 @include('livewire.inbox.quote-preview', ['quote' => $replyTo, 'heading' => 'Respondendo a '.$replyTo['author']])
                             </div>
@@ -382,14 +385,22 @@
                         </div>
                     @endif
 
-                    @if ($canReply && $ticket->channel->status !== \App\Enums\ChannelStatus::WORKING)
+                    @if ($canCompose && $ticket->channel->status !== \App\Enums\ChannelStatus::WORKING)
                         <p class="mb-1.5 truncate rounded-md bg-warn-soft px-3 py-1.5 text-xs text-warn" role="status" title="O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).">O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).</p>
                     @endif
 
-                    @if ($canReply)
+                    @if ($canCompose)
+                        @if (! $canReply)
+                            {{-- Sem dono: com colega na conversa (ou presença ainda desconhecida) fica o Assumir; sem colega, o campo e o envio assume. --}}
+                            <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }})" class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-sm text-ink-3">Assuma o ticket para responder. <span x-show="$store.ticketPresence.viewers({{ $ticket->id }}).length > 0" x-text="(($store.ticketPresence.viewers({{ $ticket->id }})[0]?.name ?? '').split(' ')[0]) + ' também está aqui'"></span></p>
+                                <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:loading.attr="disabled">Assumir</flux:button>
+                            </div>
+                        @endif
 
                         <div
                             wire:key="composer-{{ $ticket->id }}"
+                            @if (! $canReply) data-claim-composer x-cloak x-show="!$store.ticketPresence.colleagueViewing({{ $ticket->id }})" @endif
                             x-data="attachTray($wire, {{ $ticket->id }})"
                             x-on:dragover.prevent="dragging = true"
                             x-on:dragleave.prevent="dragging = false"

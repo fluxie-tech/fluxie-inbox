@@ -108,10 +108,15 @@ class InboxTest extends TestCase
     public function test_rodape_do_ticket_muda_de_chave_quando_o_atendente_ganha_ou_perde_o_direito_de_responder(): void
     {
         $me = $this->user();
-        $ticket = $this->ticket();
+        $ticket = $this->ticket(TicketStatus::PENDENTE);
 
         $tela = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
         $this->assertStringContainsString('wire:key="footer-'.$ticket->id.'-read"', $tela->html());
+
+        // Passa para a fila: o atendente pode assumir ao responder, então o campo (e o rascunho nele) já está lá, com a mesma chave depois de assumir.
+        $ticket->update(['status' => TicketStatus::AGUARDANDO]);
+        $tela->call('$refresh');
+        $this->assertStringContainsString('wire:key="footer-'.$ticket->id.'-reply"', $tela->html());
 
         $tela->call('claim');
         $this->assertStringContainsString('wire:key="footer-'.$ticket->id.'-reply"', $tela->html());
@@ -195,10 +200,10 @@ class InboxTest extends TestCase
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
-    public function test_atendente_nao_responde_ticket_nao_assumido(): void
+    public function test_atendente_nao_responde_ticket_em_triagem_do_bot(): void
     {
         Queue::fake();
-        $ticket = $this->ticket();
+        $ticket = $this->ticket(TicketStatus::PENDENTE);
 
         Livewire::actingAs($this->user())->test(Inbox::class)
             ->call('select', $ticket->id)
