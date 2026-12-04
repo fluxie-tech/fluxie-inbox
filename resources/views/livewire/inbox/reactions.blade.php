@@ -1,4 +1,4 @@
-{{-- Pastilha presa à borda de baixo, por fora, como no WhatsApp: da bolha, ou do invólucro da figurinha solta (`$sticker`), do lado em que fica a hora.
+{{-- Pastilha presa à borda de baixo, por fora, como no WhatsApp: da bolha, ou do invólucro da figurinha solta (`$v->sticker`), do lado em que fica a hora.
      A linha ganha uma folga (`mb-3`) para ela não encostar na próxima. --}}
 <div data-testid="reactions" @class(['absolute -bottom-3 flex gap-0.5 text-xs', 'start-2' => ! $v->sticker || ! $v->out, 'end-2' => $v->sticker && $v->out])>
     @foreach ($message->reactions as $reaction)
