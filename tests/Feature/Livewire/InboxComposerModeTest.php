@@ -23,7 +23,7 @@ class InboxComposerModeTest extends TestCase
         return Ticket::factory()->create(['channel_id' => ($this->channel ??= Channel::factory()->create())->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $owner->id]);
     }
 
-    public function test_rodape_tem_o_seletor_de_modo_com_rascunho_e_atalho(): void
+    public function test_rodape_tem_o_seletor_de_modo_com_rascunho_sem_atalho(): void
     {
         $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $ticket = $this->ticketFor($me);
@@ -36,7 +36,8 @@ class InboxComposerModeTest extends TestCase
             ->assertSee('Nota privada')
             ->assertSee('Só a equipe vê')
             ->assertSee('Salvar nota')
-            ->assertSeeHtml('x-on:keydown.alt.p.window.prevent="toggle()"')
+            ->assertDontSeeHtml('keydown.alt.p')
+            ->assertDontSee('Alt+P')
             ->assertSeeHtml('bg-warn-soft');
     }
 
@@ -49,6 +50,17 @@ class InboxComposerModeTest extends TestCase
             ->assertSeeHtml('x-on:submit.prevent="uploading === 0 && submit()"')
             ->assertDontSeeHtml('wire:submit="send"')
             ->assertSeeHtml("\$event.isTrusted && mode === 'reply'");
+    }
+
+    public function test_o_form_do_compositor_nao_navega_sem_o_alpine(): void
+    {
+        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $html = Livewire::actingAs($me)->test(Inbox::class)->call('select', $this->ticketFor($me)->id)->html();
+
+        $this->assertSame(1, preg_match('/<form[^>]*data-testid="composer-form"[^>]*>/', $html, $m));
+        $this->assertStringContainsString('method="dialog"', $m[0]);
+        $this->assertStringContainsString('x-on:submit.prevent="uploading === 0 && submit()"', $m[0]);
+        $this->assertStringNotContainsString(' action=', $m[0]);
     }
 
     public function test_trocar_de_ticket_nao_leva_o_texto_do_campo_para_o_outro(): void

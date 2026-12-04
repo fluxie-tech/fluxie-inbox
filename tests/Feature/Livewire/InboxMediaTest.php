@@ -46,6 +46,19 @@ class InboxMediaTest extends TestCase
         return Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
     }
 
+    /** O HTML do transcript, sem o compositor: as listas flutuantes dele usam `max-h-72`. */
+    private function transcriptHtml(Testable $screen): string
+    {
+        $html = $screen->html();
+        $start = strpos($html, 'data-bubble');
+        $end = strpos($html, 'id="quick-reply-list"');
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $this->assertLessThan($end, $start);
+
+        return substr($html, $start, $end - $start);
+    }
+
     /** @return list<string> Os modos de posição da hora, um por bolha. */
     private function timeModes(array $attributes): array
     {
@@ -226,6 +239,20 @@ class InboxMediaTest extends TestCase
         $this->assertStringContainsString('x-on:click="show"', $html);
     }
 
+    public function test_foto_ampliada_so_nasce_com_a_previa_aberta(): void
+    {
+        $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 'a.jpg', 'media_mime' => 'image/jpeg']);
+        $url = preg_quote(route('midia', $message), '/');
+
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+
+        // A grande só existe dentro do `template x-if` do véu, senão toda foto baixaria ao abrir a conversa.
+        $this->assertMatchesRegularExpression('/<div data-photo-preview[^>]*x-show="open".*?<template x-if="open">\s*<img[^>]*src="'.$url.'"[^>]*object-contain/s', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*data-photo-box[^>]*x-on:click="open = true"[^>]*><img src="'.$url.'"[^>]*loading="lazy"/', $html);
+        $this->assertStringContainsString('x-data="photoPreview" x-on:keydown.escape.window.capture="escape"', $html);
+        $this->assertStringContainsString('x-teleport="body"', $html);
+    }
+
     public function test_pdf_expirado_nao_tem_botao_de_abrir(): void
     {
         $this->screen(['media_ref' => null, 'media_path' => null, 'media_purged_at' => now(), 'media_mime' => 'application/pdf', 'media_name' => 'orcamento.pdf'])
@@ -289,11 +316,11 @@ class InboxMediaTest extends TestCase
 
     public function test_foto_tem_largura_fixa_e_altura_maxima_com_corte(): void
     {
-        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])
-            ->assertSeeHtml('data-photo-box')
-            ->assertSeeHtml('w-72 h-80 max-w-full')
-            ->assertSeeHtml('size-full object-cover')
-            ->assertDontSeeHtml('max-h-72');
+        $html = $this->transcriptHtml($this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg']));
+        $this->assertStringContainsString('data-photo-box', $html);
+        $this->assertStringContainsString('w-72 h-80 max-w-full', $html);
+        $this->assertStringContainsString('size-full object-cover', $html);
+        $this->assertStringNotContainsString('max-h-72', $html);
     }
 
     public function test_foto_com_medida_reserva_a_proporcao(): void
@@ -355,7 +382,9 @@ class InboxMediaTest extends TestCase
 
     public function test_figurinha_aparece_menor_que_uma_foto(): void
     {
-        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertSeeHtml('size-40')->assertDontSeeHtml('max-h-72');
+        $html = $this->transcriptHtml($this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp']));
+        $this->assertStringContainsString('size-40', $html);
+        $this->assertStringNotContainsString('max-h-72', $html);
     }
 
     public function test_localizacao_e_um_cartao_de_mapa_que_abre_o_google_maps(): void
@@ -428,7 +457,7 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
         $html = $this->standaloneSticker();
 
         $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
-        $this->assertMatchesRegularExpression('/<div x-data="messageEdit" class="[^"]*gap-3[^"]*items-start[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/<div data-bubble class="[^"]*gap-3[^"]*items-start[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
         $this->assertMatchesRegularExpression('/data-testid="message-time"[^>]*data-time-mode="pill"[^>]*class="[^"]*px-2 py-0\.5[^"]*bg-\(--bubble-bg\)/', $html);
     }
 
@@ -438,7 +467,7 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
 
         $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
 
-        $this->assertMatchesRegularExpression('/<div x-data="messageEdit" class="[^"]*items-end[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/<div data-bubble class="[^"]*items-end[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
         $this->assertMatchesRegularExpression('/data-time-mode="pill".*?aria-label="[A-Za-zê ]+"/s', $html);
     }
 

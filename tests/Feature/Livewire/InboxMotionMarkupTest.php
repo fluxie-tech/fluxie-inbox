@@ -71,13 +71,13 @@ class InboxMotionMarkupTest extends TestCase
         return substr($html, strrpos(substr($html, 0, $at), '<') ?: 0, 1200);
     }
 
-    public function test_o_menu_da_mensagem_tem_entrada_pelo_placed_e_saida_por_x_transition(): void
+    public function test_o_menu_de_acoes_tem_entrada_pelo_placed_e_saida_por_x_transition(): void
     {
         $this->mensagem(MessageDirection::IN);
 
-        $menu = $this->tagCom($this->inbox()->html(), 'x-ref="menu"');
+        $menu = $this->tagCom($this->inbox()->html(), 'x-ref="actions"');
 
-        $this->assertStringContainsString('x-bind:class="placed', $menu);
+        $this->assertStringContainsString('x-bind:class="actionsPlaced', $menu);
         $this->assertStringContainsString('duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]', $menu);
         $this->assertStringContainsString(self::SAIDA, $menu);
     }
@@ -101,22 +101,22 @@ class InboxMotionMarkupTest extends TestCase
         $this->assertStringContainsString(self::SAIDA, $painel);
     }
 
-    public function test_a_barra_de_reacao_abre_do_lado_da_bolha(): void
+    /** O lado de onde a barra cresce vem do `placeBar` (tests/js/menu-placement.test.mjs), não do markup. */
+    public function test_a_barra_de_reacao_unica_tem_entrada_e_saida(): void
     {
         $this->mensagem(MessageDirection::OUT);
         $this->mensagem(MessageDirection::IN);
 
         $html = $this->inbox()->html();
-        preg_match_all('/<div x-cloak x-show="open"[^>]*aria-label="Reagir"[^>]*>/', $html, $barras);
 
-        $this->assertCount(2, $barras[0]);
-        $this->assertStringContainsString('origin-right', $barras[0][0]);
-        $this->assertStringContainsString('origin-left', $barras[0][1]);
+        $this->assertSame(1, substr_count($html, 'data-testid="quick-react-bar"'));
 
-        foreach ($barras[0] as $barra) {
-            $this->assertStringContainsString(self::ENTRADA, $barra);
-            $this->assertStringContainsString(self::SAIDA, $barra);
-        }
+        $barra = $this->tagCom($html, 'data-testid="quick-react-bar"');
+
+        $this->assertStringContainsString(self::ENTRADA, $barra);
+        $this->assertStringContainsString(self::SAIDA, $barra);
+        $this->assertStringContainsString('x-bind:style="barStyle"', $barra);
+        $this->assertStringContainsString('fixed z-50', $barra);
     }
 
     public function test_as_faixas_de_audio_abrem_pela_altura(): void
@@ -147,7 +147,7 @@ class InboxMotionMarkupTest extends TestCase
         $this->assertStringContainsString('x-show="shown"', $bandeja);
         $this->assertStringContainsString('x-collapse.duration.200ms', $bandeja);
 
-        // "Respondendo a" não anima: o Alt+P alterna o bloco várias vezes por dia e ele continua instantâneo.
+        // "Respondendo a" não anima: as abas alternam o bloco várias vezes por dia e ele continua instantâneo.
         $resposta = $this->tagCom($html, 'border-l-4 border-accent');
         $this->assertStringNotContainsString('x-collapse', $resposta);
         $this->assertStringNotContainsString('starting:', $resposta);

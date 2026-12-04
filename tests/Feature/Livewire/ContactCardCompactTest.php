@@ -370,6 +370,70 @@ class ContactCardCompactTest extends TestCase
             ->assertSet('editing', true)->assertSet('form.name', 'Digitado');
     }
 
+    public function test_ticket_updated_so_redesenha_pelo_ticket_do_proprio_contato(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+        $foreign = Ticket::factory()->create(['channel_id' => $current->channel_id, 'contact_id' => Contact::factory()->create()->id]);
+
+        $other = $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $foreign->id]);
+        $this->assertArrayNotHasKey('html', $other->effects, 'ticket de outro contato não redesenha a ficha');
+
+        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $new->id])->assertSee((string) $new->protocol);
+    }
+
+    public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $screen->dispatch('realtime-reconnected')->assertSee((string) $new->protocol);
+    }
+
+    public function test_ticket_updated_sem_ticket_id_relê_sem_erro(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['outra' => 1])->assertSee((string) $new->protocol);
+    }
+
+    public function test_ticket_id_em_string_do_proprio_contato_redesenha(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => (string) $new->id])->assertSee((string) $new->protocol);
+    }
+
+    public function test_ticket_id_nao_numerico_nao_da_erro_e_nao_redesenha(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        $result = $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 'abc']);
+
+        $result->assertHasNoErrors();
+        $this->assertArrayNotHasKey('html', $result->effects);
+    }
+
+    public function test_ticket_id_numerico_que_nao_e_inteiro_nao_da_erro_e_nao_redesenha(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        foreach (['1.5', '1e3', '99999999999999999999'] as $id) {
+            $result = $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $id]);
+
+            $result->assertHasNoErrors();
+            $this->assertArrayNotHasKey('html', $result->effects, $id);
+        }
+    }
+
     private function dom(string $html): \DOMXPath
     {
         $dom = new \DOMDocument;

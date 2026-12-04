@@ -14,5 +14,6 @@ final readonly class TimelineRow
         public ?string $dayLabel = null,
         public bool $continues = false,
         public ?string $author = null,
+        public ?MessageView $view = null,
     ) {}
 }

@@ -48,6 +48,47 @@ class TicketTagsTest extends TestCase
         return Livewire::actingAs($as ?? $this->user)->test(TicketTags::class, ['ticketId' => $this->ticket->id, ...$props]);
     }
 
+    public function test_atualizacao_de_outro_ticket_nao_redesenha(): void
+    {
+        $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'contact_id' => Contact::factory()->create()->id]);
+
+        $screen = $this->block()->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $other->id]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_atualizacao_do_proprio_ticket_redesenha(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Por fora']));
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id])->assertSee('Por fora');
+    }
+
+    public function test_reconexao_sem_payload_relê_as_etiquetas(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Depois da queda']));
+
+        $screen->dispatch('realtime-reconnected')->assertSee('Depois da queda');
+    }
+
+    public function test_payload_sem_ticket_id_relê_sem_erro(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chave errada']));
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['outra' => 1])->assertSee('Chave errada');
+    }
+
+    public function test_ticket_id_em_string_do_proprio_ticket_redesenha(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Id em texto']));
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => (string) $this->ticket->id])->assertSee('Id em texto');
+    }
+
     public function test_aplica_a_etiqueta_da_conversa_com_evento_e_aviso_a_fila(): void
     {
         Event::fake([TicketUpdated::class]);

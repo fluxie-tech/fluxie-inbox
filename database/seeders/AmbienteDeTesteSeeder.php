@@ -13,6 +13,7 @@ use Database\Seeders\Cenarios\ConversaDeDoisDias;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
 use Database\Seeders\Cenarios\EtiquetasDosDoisEscopos;
 use Database\Seeders\Cenarios\FilaCheia;
+use Database\Seeders\Cenarios\FilaDe150ComConversaLonga;
 use Database\Seeders\Cenarios\MidiasDaConversa;
 use Database\Seeders\Cenarios\NomesLongos;
 use Database\Seeders\Cenarios\NotaInterna;
@@ -58,6 +59,7 @@ class AmbienteDeTesteSeeder extends Seeder
             MidiasDaConversa::class,
             RelatoriosDoMes::class,
             FilaCheia::class,
+            FilaDe150ComConversaLonga::class,
         ]);
 
         SetupState::markConcluded();

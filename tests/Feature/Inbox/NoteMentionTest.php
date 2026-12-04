@@ -137,6 +137,7 @@ class NoteMentionTest extends TestCase
         }
 
         $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
+        $this->assertArrayNotHasKey('html', $component->call('mentionable')->effects, 'o primeiro @ não redesenha o Inbox');
         \DB::flushQueryLog();
         \DB::enableQueryLog();
         $list = $component->instance()->mentionable();

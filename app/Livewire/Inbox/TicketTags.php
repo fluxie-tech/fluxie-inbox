@@ -36,10 +36,22 @@ class TicketTags extends Component
         $this->ticket();
     }
 
-    /** Outra pessoa mudou o ticket: as etiquetas se atualizam sem esperar uma interação. */
+    /**
+     * Outra pessoa mudou o ticket: as etiquetas se atualizam sem esperar uma interação. Evento de outro ticket não redesenha;
+     * a reconexão (sem payload) relê sempre.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
+     */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
-    public function refresh(): void {}
+    public function refresh(array $payload = []): void
+    {
+        $id = $payload['ticket_id'] ?? null;
+
+        if ($id !== null && (int) $id !== $this->ticketId) {
+            $this->skipRender();
+        }
+    }
 
     /** Só etiqueta do escopo `conversa`. O evento só nasce se esta chamada de fato aplicou (duas pessoas ao mesmo tempo não duplicam). */
     public function addTag(int $tagId): void

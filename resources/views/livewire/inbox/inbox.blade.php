@@ -363,7 +363,6 @@
                 wire:key="footer-{{ $ticket->id }}-{{ $canCompose ? 'reply' : 'read' }}"
                 @if ($canCompose)
                     x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }})"
-                    x-on:keydown.alt.p.window.prevent="toggle()"
                     x-on:note-from-message.window="addToNote($event.detail)"
                     x-on:emoji-insert="insert($event.detail)"
                     x-on:composer-focus.window="focusField()"
@@ -462,7 +461,7 @@
                                 <p class="mb-2 text-xs text-danger" role="alert">{{ $message }}</p>
                             @enderror
 
-                            <form data-testid="composer-form" x-on:submit.prevent="uploading === 0 && submit()" x-on:input="onInput($event)" x-on:click="caretMoved($event)" x-on:keyup="caretMoved($event)" x-on:focusout="closeMention()" class="flex flex-col gap-2" x-show="!voiceBusy">
+                            <form data-testid="composer-form" method="dialog" x-on:submit.prevent="uploading === 0 && submit()" x-on:input="onInput($event)" x-on:click="caretMoved($event)" x-on:keyup="caretMoved($event)" x-on:focusout="closeLists()" class="flex flex-col gap-2" x-show="!voiceBusy">
                                 <input
                                     type="file"
                                     multiple
@@ -489,47 +488,40 @@
                                 </div>
                                 <flux:button type="button" variant="subtle" icon="paper-clip" aria-label="Anexar arquivo" title="Anexar arquivo" x-show="mode === 'reply'" x-on:click="$refs.picker.click()" />
 
-                                <div class="relative" x-on:keydown.escape.window.capture="closeQuickReplies($event)" x-on:click.outside="$wire.showQuickReplies && $wire.set('showQuickReplies', false)">
-                                    {{-- Coluna muito estreita (celular): o gatilho vira "+", e a lista é a mesma. --}}
-                                    <flux:button type="button" variant="subtle" icon="bolt" class="@max-sm:hidden" aria-label="Respostas rápidas" title="Respostas rápidas" aria-haspopup="true" aria-expanded="{{ $showQuickReplies ? 'true' : 'false' }}" wire:click="toggleQuickReplies" />
-                                    <flux:button type="button" variant="subtle" icon="plus" class="@sm:hidden" aria-label="Mais ações do compositor" title="Mais ações: respostas rápidas" aria-haspopup="true" aria-expanded="{{ $showQuickReplies ? 'true' : 'false' }}" wire:click="toggleQuickReplies" />
-                                    @if ($showQuickReplies)
-                                        <div data-testid="quick-replies-popover" class="absolute bottom-full start-0 z-20 mb-2 w-72 max-w-[80vw] overflow-hidden rounded-lg border border-line bg-surface text-sm shadow-lg">
-                                            <p class="border-b border-line px-3 py-2 text-xs font-semibold text-ink-2">Respostas rápidas</p>
-                                            @forelse ($this->allQuickReplies() as $reply)
-                                                <button type="button" data-body="{{ $reply->body }}" class="flex w-full gap-2 px-3 py-2 text-start hover:bg-surface-2 focus-visible:bg-surface-2" wire:key="qr-all-{{ $reply->id }}" x-on:click="insertQuickReply($el.dataset.body)">
-                                                    <code class="shrink-0 font-semibold">/{{ $reply->shortcut }}</code>
-                                                    <span class="truncate text-ink-2">{{ $reply->body }}</span>
-                                                </button>
-                                            @empty
-                                                <p class="px-3 py-3 text-ink-3">Nenhuma resposta rápida. Cadastre em Configuração.</p>
-                                            @endforelse
-                                        </div>
-                                    @endif
+                                <div class="relative" x-on:keydown.escape.window.capture="closeQuickReplies($event)" x-on:click.outside="closeQuickMenu()">
+                                    {{-- Coluna muito estreita (celular): o gatilho vira "+", e a lista é a mesma. Ela vem do servidor uma vez; ver resources/js/composer-mode.js. --}}
+                                    <flux:button type="button" variant="subtle" icon="bolt" class="@max-sm:hidden" aria-label="Respostas rápidas" title="Respostas rápidas" aria-haspopup="true" x-bind:aria-expanded="quickMenuOpen.toString()" x-on:click="toggleQuickMenu()" />
+                                    <flux:button type="button" variant="subtle" icon="plus" class="@sm:hidden" aria-label="Mais ações do compositor" title="Mais ações: respostas rápidas" aria-haspopup="true" x-bind:aria-expanded="quickMenuOpen.toString()" x-on:click="toggleQuickMenu()" />
+                                    <div data-testid="quick-replies-popover" x-show="quickMenuOpen" x-cloak class="absolute bottom-full start-0 z-20 mb-2 w-72 max-w-[80vw] max-h-80 overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
+                                        <p class="border-b border-line px-3 py-2 text-xs font-semibold text-ink-2">Respostas rápidas</p>
+                                        <template x-for="reply in quickList" x-bind:key="reply.id">
+                                            <button type="button" class="flex w-full gap-2 px-3 py-2 text-start hover:bg-surface-2 focus-visible:bg-surface-2" x-on:click="insertQuickReply(reply.body)">
+                                                <code class="shrink-0 font-semibold" x-text="'/' + reply.shortcut"></code>
+                                                <span class="truncate text-ink-2" x-text="reply.body"></span>
+                                            </button>
+                                        </template>
+                                        <p x-show="quickEmpty" class="px-3 py-3 text-ink-3">Nenhuma resposta rápida. Cadastre em Configuração.</p>
+                                    </div>
                                 </div>
 
-                                <div class="min-w-0 flex-1 order-first basis-full @md:order-none @md:basis-0" x-data="typingPresence($wire, {{ $ticket->id }})" x-on:composer-mode.window="$event.detail === 'note' && stop()">
-                                    @if (str_starts_with($draft, '/') && ($suggestions = $this->quickReplies())->isNotEmpty())
-                                        <ul class="mb-2 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface text-sm" role="listbox" aria-label="Respostas rápidas">
-                                            @foreach ($suggestions as $suggestion)
-                                                <li wire:key="qr-{{ $suggestion->id }}">
-                                                    <button type="button" class="flex w-full gap-2 px-3 py-2 text-start hover:bg-surface-2" wire:click="useQuickReply({{ $suggestion->id }})">
-                                                        <code class="shrink-0 font-semibold">/{{ $suggestion->shortcut }}</code>
-                                                        <span class="truncate text-ink-2">{{ $suggestion->body }}</span>
-                                                    </button>
-                                                </li>
-                                            @endforeach
-                                        </ul>
-                                    @endif
+                                <div class="relative min-w-0 flex-1 order-first basis-full @md:order-none @md:basis-0" x-data="typingPresence($wire, {{ $ticket->id }})" x-on:composer-mode.window="$event.detail === 'note' && stop()">
+                                    {{-- Listas do compositor: balões por cima da conversa (absolute bottom-full), sem mudar a altura do rodapé. --}}
+                                    {{-- Lista do `/` (os dois modos): filtra no navegador (resources/js/quick-reply-search.js). Setas e Enter só valem com ela aberta. --}}
+                                    <ul id="quick-reply-list" x-show="quickOpen" x-cloak role="listbox" aria-label="Respostas rápidas" x-on:keydown.escape.window.capture="closeQuickList($event)" class="absolute bottom-full inset-x-0 z-20 mb-2 max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
+                                        <template x-for="(item, index) in quickItems" x-bind:key="item.id">
+                                            <li role="option" x-bind:id="item.domId" x-bind:aria-selected="quickActive === index" x-bind:class="quickActive === index ? 'bg-surface-2' : ''" x-on:mousedown.prevent x-on:click="pickQuickReply(item)" class="flex cursor-pointer gap-2 px-3 py-2 hover:bg-surface-2"><code class="shrink-0 font-semibold" x-text="item.label"></code><span class="truncate text-ink-2" x-text="item.body"></span></li>
+                                        </template>
+                                    </ul>
+                                    <p class="sr-only" role="status" aria-live="polite" x-text="quickStatus"></p>
                                     {{-- Lista do @ (só no modo nota): ver resources/js/composer-mode.js e mention-search.js. Setas e Enter só valem com ela aberta. --}}
-                                    <ul id="mention-list" x-show="mentionOpen" x-cloak role="listbox" aria-label="Mencionar colega" x-on:keydown.escape.window.capture="closeMention($event)" class="mb-2 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface text-sm">
+                                    <ul id="mention-list" x-show="mentionOpen" x-cloak role="listbox" aria-label="Mencionar colega" x-on:keydown.escape.window.capture="closeMention($event)" class="absolute bottom-full inset-x-0 z-20 mb-2 max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
                                         <template x-for="(item, index) in mentionItems" x-bind:key="item.id">
                                             <li role="option" x-bind:id="item.domId" x-bind:aria-selected="mentionActive === index" x-bind:class="mentionActive === index ? 'bg-surface-2' : ''" x-on:mousedown.prevent x-on:click="pickMention(item)" class="cursor-pointer px-3 py-2 text-ink hover:bg-surface-2" x-text="item.name"></li>
                                         </template>
                                     </ul>
                                     <p class="sr-only" role="status" aria-live="polite" x-text="mentionStatus"></p>
                                     {{-- 40 px numa linha, a altura dos botões ao lado (alinhados pela base); cresce sozinho com o texto, sem alça de redimensionar. --}}
-                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-bind:aria-autocomplete="mode === 'note' ? 'list' : null" x-bind:aria-controls="mode === 'note' ? 'mention-list' : null" x-bind:aria-activedescendant="mentionActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:input.debounce.250ms="$event.target.value.startsWith('/') && $wire.$set('draft', $event.target.value)" x-on:keydown.enter="enter($event, uploading)" />
+                                    <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" aria-autocomplete="list" x-bind:aria-controls="listControls" x-bind:aria-activedescendant="listActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:keydown.enter="enter($event, uploading)" />
                                     @error('draft')
                                         <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                                     @enderror
@@ -542,7 +534,7 @@
                                 @endif
                                 <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-lg bg-warn px-4 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
                                 </div>
-                                <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. Digite @ para avisar um colega. (Alt+P alterna)</p>
+                                <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. Digite @ para avisar um colega.</p>
                             </form>
                         </div>
                     @elseif ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)

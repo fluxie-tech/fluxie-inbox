@@ -18,10 +18,13 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ReactToMessage;
 use App\Services\Inbox\SendFailure;
+use App\Services\Inbox\TranscriptQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Attributes\On;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use ReflectionAttribute;
 use ReflectionMethod;
@@ -152,15 +155,15 @@ class InboxTranscriptTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
         $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
-        $this->assertMatchesRegularExpression('/id="message-\d+".*?<div x-data="messageEdit".*?data-testid="author-line"[^>]*text-xs font-semibold text-ink[^>]*>Você<\/p>.*?da equipe/s', $html);
+        $this->assertMatchesRegularExpression('/id="message-\d+".*?<div data-bubble.*?data-testid="author-line"[^>]*text-xs font-semibold text-ink[^>]*>Você<\/p>.*?da equipe/s', $html);
         $this->assertStringContainsString('data-testid="author-line"', $this->bubbleOf($html, 'da equipe'));
         $this->assertStringNotContainsString('data-testid="author-line"', $this->bubbleOf($html, 'da equipe 2'));
     }
 
-    /** O trecho da bolha que contém o texto: de um `messageEdit` até o próximo. */
+    /** O trecho da bolha que contém o texto: de um `data-bubble` até o próximo. */
     private function bubbleOf(string $html, string $text): string
     {
-        foreach (array_slice(explode('<div x-data="messageEdit"', $html), 1) as $chunk) {
+        foreach (array_slice(explode('<div data-bubble', $html), 1) as $chunk) {
             if (preg_match('/>\s*'.preg_quote($text, '/').'\s*(?:<|$)/', $chunk) === 1) {
                 return $chunk;
             }
@@ -269,18 +272,84 @@ class InboxTranscriptTest extends TestCase
         $this->assertSame('Você', $author[1] ?? null);
     }
 
-    public function test_mostra_as_200_ultimas_mensagens_em_ordem(): void
+    public function test_mostra_as_50_ultimas_mensagens_em_ordem(): void
     {
         $ticket = $this->ticket();
 
-        foreach (range(1, 205) as $n) {
+        foreach (range(1, 55) as $n) {
             $this->say($ticket, "msg-{$n};");
         }
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
             ->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSeeInOrder(['msg-6;', 'msg-100;', 'msg-205;'])
-            ->assertDontSee('msg-5;');
+            ->assertSeeInOrder(['msg-6;', 'msg-30;', 'msg-55;'])
+            ->assertDontSee('msg-5;')
+            ->assertSeeHtml('data-testid="load-older"');
+    }
+
+    public function test_ver_anteriores_passa_pelo_componente_que_segura_a_ancoragem_de_rolagem(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 60) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertMatchesRegularExpression('/x-data="loadOlder".*?<button[^>]*x-on:click="run\(\)"[^>]*data-testid="load-older"/s', $html);
+        $this->assertStringNotContainsString('wire:click="loadOlder"', $html);
+    }
+
+    public function test_ver_anteriores_traz_mais_50_e_some_no_fim(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 120) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $t->assertDontSee('msg-70;')->assertSee('msg-71;');
+
+        $t->call('loadOlder')->assertSee('msg-21;')->assertDontSee('msg-20;')->assertSeeHtml('data-testid="load-older"');
+        $t->call('loadOlder')->assertSee('msg-1;')->assertDontSeeHtml('data-testid="load-older"');
+    }
+
+    public function test_sem_mais_mensagens_nao_mostra_ver_anteriores(): void
+    {
+        $ticket = $this->ticket();
+        $this->say($ticket, 'unica;');
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+            ->test(Transcript::class, ['ticketId' => $ticket->id])
+            ->assertSee('unica;')
+            ->assertDontSeeHtml('data-testid="load-older"');
+    }
+
+    public function test_evento_mantem_as_mensagens_ja_carregadas(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 60) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $t->call('loadOlder');
+        $this->say($ticket, 'nova;');
+
+        $t->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
+            ->assertSee('msg-1;')->assertSee('nova;')->assertSet('shown', 100);
+    }
+
+    public function test_shown_e_travado(): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+            ->test(Transcript::class, ['ticketId' => $this->ticket()->id])
+            ->set('shown', 5000);
     }
 
     public function test_usuario_sem_acesso_ao_ticket_nao_ve_mensagens(): void
@@ -412,7 +481,7 @@ class InboxTranscriptTest extends TestCase
             $this->assertStringContainsString($classe, $c[1]);
         }
         $this->assertDoesNotMatchRegularExpression('/(^|\s)mt-2(\s|$)/', $c[1]);
-        $this->assertStringContainsString('<div class="flow-root px-1.5 py-[3px]"><p x-show="! editing"', preg_replace('/>\s+</', '><', $html), 'sem flow-root a hora que quebra de linha sai por baixo da bolha');
+        $this->assertStringContainsString('<div class="flow-root px-1.5 py-[3px]"><p ', preg_replace('/>\s+</', '><', $html), 'sem flow-root a hora que quebra de linha sai por baixo da bolha');
     }
 
     public function test_citacao_na_bolha_tem_barra_e_nome_na_cor_da_citacao_e_ate_duas_linhas(): void
@@ -459,7 +528,7 @@ class InboxTranscriptTest extends TestCase
         DB::enableQueryLog();
         $screen->set('draft', '/');
 
-        $transcriptQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'limit 200'));
+        $transcriptQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'limit '.(TranscriptQuery::PAGE + 1)));
         $this->assertSame([], $transcriptQueries);
     }
 
@@ -611,6 +680,30 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringNotContainsString('data-testid="message-menu-button"', $html);
     }
 
+    public function test_permissoes_da_conversa_nao_crescem_com_o_numero_de_mensagens(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $calls = [];
+        Gate::after(function ($user, $ability) use (&$calls) {
+            $calls[] = $ability;
+        });
+        $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1']);
+
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+        $one = $calls;
+
+        $calls = [];
+        $this->say($ticket, 'do cliente 2');
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'minha', 'wa_message_id' => 'W2']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'type' => 'media', 'media_mime' => 'image/jpeg', 'media_ref' => 'r', 'body' => '', 'wa_message_id' => 'W3']);
+        $this->say($ticket, 'apagada')->update(['wa_message_id' => 'W4', 'revoked_at' => now()]);
+        $this->say($ticket, 'outra');
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(['reply'], $calls);
+        $this->assertSame(count($one), count($calls));
+    }
+
     private function menuHtml(User $me, Ticket $ticket): string
     {
         return Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
@@ -621,12 +714,14 @@ class InboxTranscriptTest extends TestCase
         [$me, $ticket] = $this->mine();
         $this->say($ticket, 'Texto para copiar')->update(['wa_message_id' => 'W1']);
 
-        $this->assertStringContainsString('copy(', $this->menuHtml($me, $ticket));
+        $html = $this->menuHtml($me, $ticket);
+        $this->assertStringContainsString('copy()', $html);
+        $this->assertStringContainsString('data-body="Texto para copiar"', $html);
 
         $ticket->messages()->delete();
         Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);
 
-        $this->assertStringNotContainsString('copy(', $this->menuHtml($me, $ticket));
+        $this->assertStringNotContainsString('data-body', $this->menuHtml($me, $ticket));
     }
 
     public function test_menu_tem_adicionar_texto_as_notas_so_com_texto_e_com_permissao(): void
@@ -636,7 +731,8 @@ class InboxTranscriptTest extends TestCase
 
         $html = $this->menuHtml($me, $ticket);
         $this->assertStringContainsString('Adicionar texto às notas', $html);
-        $this->assertStringContainsString('noteFrom(', $html);
+        $this->assertStringContainsString('noteFrom()', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*data-message-menu[^>]* data-note[ >]/', $html);
 
         // Quem não pode responder o ticket não tem o campo de nota, então o item não aparece.
         $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
@@ -644,7 +740,9 @@ class InboxTranscriptTest extends TestCase
 
         $ticket->messages()->delete();
         Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);
-        $this->assertStringNotContainsString('Adicionar texto às notas', $this->menuHtml($me, $ticket));
+        $html = $this->menuHtml($me, $ticket);
+        $this->assertDoesNotMatchRegularExpression('/<div[^>]*data-message-menu[^>]* data-note[ >]/', $html);
+        $this->assertStringNotContainsString('data-body', $html);
     }
 
     public function test_dados_da_mensagem_lista_enviada_entregue_e_lida(): void
@@ -657,9 +755,11 @@ class InboxTranscriptTest extends TestCase
 
         $html = $this->menuHtml($me, $ticket);
 
+        // Os horários vão no `data-*` da bolha, no fuso de exibição, e o menu único os mostra.
         $this->assertStringContainsString('Dados da mensagem', $html);
-        foreach (['Enviada', 'Entregue', 'Lida'] as $label) {
-            $this->assertStringContainsString($label.'</dt>', $html);
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu[^>]*>/', $html, $tag));
+        foreach ([' data-out', 'data-sent="05/11 07:00"', 'data-delivered="05/11 07:01"', 'data-read="05/11 07:02"'] as $attr) {
+            $this->assertStringContainsString($attr, $tag[0]);
         }
     }
 
@@ -670,9 +770,11 @@ class InboxTranscriptTest extends TestCase
 
         $html = $this->menuHtml($me, $ticket);
 
-        $this->assertStringContainsString('Recebida</dt>', $html);
-        $this->assertStringNotContainsString('Entregue</dt>', $html);
-        $this->assertStringNotContainsString('Lida</dt>', $html);
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu[^>]*>/', $html, $tag));
+        $this->assertStringContainsString('data-sent="', $tag[0]);
+        foreach ([' data-out', ' data-delivered', ' data-read'] as $attr) {
+            $this->assertStringNotContainsString($attr, $tag[0]);
+        }
     }
 
     public function test_dados_da_mensagem_omite_horario_nulo(): void
@@ -682,9 +784,11 @@ class InboxTranscriptTest extends TestCase
 
         $html = $this->menuHtml($me, $ticket);
 
-        $this->assertStringContainsString('Enviada</dt>', $html);
-        $this->assertStringNotContainsString('Entregue</dt>', $html);
-        $this->assertStringNotContainsString('Lida</dt>', $html);
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu[^>]*>/', $html, $tag));
+        $this->assertStringContainsString(' data-out', $tag[0]);
+        $this->assertStringContainsString('data-sent="', $tag[0]);
+        $this->assertStringNotContainsString(' data-delivered', $tag[0]);
+        $this->assertStringNotContainsString(' data-read', $tag[0]);
     }
 
     public function test_carinha_de_reacao_aparece_com_permissao_e_traz_os_emojis_da_barra(): void

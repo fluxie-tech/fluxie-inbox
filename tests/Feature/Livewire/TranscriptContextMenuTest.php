@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Transcript;
@@ -10,6 +12,7 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ReactToMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -54,6 +57,15 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertMatchesRegularExpression('/<div[^>]*data-message-menu="'.$message->id.'"[^>]*tabindex="-1"|<div[^>]*tabindex="-1"[^>]*data-message-menu="'.$message->id.'"/', $html);
     }
 
+    public function test_chevron_ignora_o_morph_para_nao_perder_o_aria_expanded_com_mensagem_nova(): void
+    {
+        [$me, $ticket] = $this->conversa();
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertMatchesRegularExpression('/<button[^>]*data-menu-button[^>]*wire:ignore\.self|<button[^>]*wire:ignore\.self[^>]*data-menu-button/', $html);
+    }
+
     public function test_historico_tem_o_copiar_e_nenhuma_bolha_com_menu(): void
     {
         [$me, $ticket] = $this->conversa();
@@ -76,15 +88,146 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertStringNotContainsString('data-message-menu=', $html);
     }
 
-    public function test_os_dois_menus_fecham_quando_outro_abre_e_no_esc(): void
+    public function test_um_componente_fecha_todos_os_menus_no_esc_e_fora(): void
     {
         [$me, $ticket] = $this->conversa();
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        $this->assertMatchesRegularExpression('/<div[^>]*x-data="messageMenu"[^>]*x-on:conversation-menu-open\.window="closeUnless\(\$event\)"/', $html);
-        $this->assertMatchesRegularExpression('/<div[^>]*x-data="messageMenu"[^>]*x-on:keydown\.escape\.window\.capture="escape\(\$event\)"/', $html);
+        $this->assertStringNotContainsString('conversation-menu-open', $html);
+        $this->assertSame(0, substr_count($html, 'x-data="messageMenu"'));
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:click="onClick\(\$event\)"/', $html);
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:keydown\.escape\.window\.capture="escape\(\$event\)"/', $html);
-        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:conversation-menu-open\.window="closeUnless\(\$event\)"/', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:contextmenu\.window="outside\(\$event\)"/', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:scroll\.window\.capture="closeAll\(\)"/', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:resize\.window="closeAll\(\)"/', $html);
+    }
+
+    /** Acrescenta `$n` mensagens do cliente, com o id do WhatsApp (a carinha aparece). */
+    private function maisMensagens(Ticket $ticket, int $n): void
+    {
+        Message::factory()->for($ticket)->count($n)->sequence(fn ($s) => ['wa_message_id' => 'X'.$s->index])->create(['body' => 'Outra mensagem do cliente']);
+    }
+
+    private function html(User $me, Ticket $ticket): string
+    {
+        return Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+    }
+
+    public function test_um_menu_e_uma_barra_para_a_conversa_inteira(): void
+    {
+        [$me, $ticket] = $this->conversa();
+        $this->maisMensagens($ticket, 2);
+        $html = $this->html($me, $ticket);
+
+        $this->assertSame(1, substr_count($html, 'data-message-actions'));
+        $this->assertSame(1, substr_count($html, 'data-testid="quick-react-bar"'));
+        $this->assertSame(count(ReactToMessage::EMOJIS), substr_count($html, 'data-testid="quick-react-emoji"'));
+        $this->assertSame(0, substr_count($html, 'x-data="messageMenu"'));
+        $this->assertSame(0, substr_count($html, 'x-data="messageEdit"'));
+        $this->assertSame(3, substr_count($html, 'data-testid="quick-react"'));
+        $this->assertSame(3, substr_count($html, 'data-menu-button'));
+        $this->assertStringNotContainsString('conversation-menu-open', $html);
+    }
+
+    private function bubbleTag(string $html, int $id): string
+    {
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$id.'"[^>]*>/', $html, $m));
+
+        return $m[0];
+    }
+
+    public function test_bolha_leva_os_dados_do_menu(): void
+    {
+        [$me, $ticket, $message] = $this->conversa();
+        $foto = Message::factory()->for($ticket)->create(['type' => 'image', 'body' => '', 'wa_message_id' => 'W2']);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+        $tag = $this->bubbleTag($html, $message->id);
+
+        $this->assertStringContainsString(' data-react', $tag);
+        $this->assertStringContainsString('data-body="Bom dia"', $tag);
+        $this->assertMatchesRegularExpression('#data-sent="\d\d/\d\d \d\d:\d\d"#', $tag);
+        foreach ([' data-edit', ' data-revoke', ' data-out', ' data-delivered', ' data-read'] as $ausente) {
+            $this->assertStringNotContainsString($ausente, $tag);
+        }
+        $this->assertStringNotContainsString('data-body', $this->bubbleTag($html, $foto->id));
+    }
+
+    public function test_quem_ve_mas_nao_responde_nao_tem_menu_nem_barra(): void
+    {
+        [$me, $ticket] = $this->conversa();
+        $ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertStringContainsString('Bom dia', $html);
+        foreach (['data-message-actions', 'quick-react-bar', 'data-message-menu=', 'Adicionar texto às notas'] as $ausente) {
+            $this->assertStringNotContainsString($ausente, $html);
+        }
+        $this->assertStringContainsString('data-selection-menu', $html);
+    }
+
+    public function test_historico_nao_tem_menu_nem_barra_da_mensagem(): void
+    {
+        [$me, $ticket] = $this->conversa();
+        $this->actingAs($me);
+
+        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+
+        foreach (['data-message-actions', 'quick-react-bar', 'data-menu-button', 'editingId'] as $ausente) {
+            $this->assertStringNotContainsString($ausente, $html);
+        }
+        $this->assertStringContainsString('data-selection-menu', $html);
+        $this->assertStringContainsString('Bom dia', $html);
+    }
+
+    public function test_editor_so_na_bolha_editavel_e_ligado_pelo_navegador(): void
+    {
+        [$me, $ticket, $cliente] = $this->conversa();
+        $own = Message::factory()->for($ticket)->create([
+            'direction' => MessageDirection::OUT,
+            'origin' => MessageOrigin::PAINEL,
+            'author_user_id' => $me->id,
+            'wa_message_id' => 'W3',
+            'body' => 'Minha',
+            'sent_at' => now(),
+        ]);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(1, substr_count($html, 'x-show="editingId === '.$own->id.'"'));
+        $this->assertSame(1, substr_count($html, 'x-show="editingId !== '.$own->id.'"'));
+        $this->assertStringNotContainsString('editingId === '.$cliente->id.'"', $html);
+        $this->assertStringNotContainsString('editingId !== '.$cliente->id.'"', $html);
+        $this->assertSame(1, substr_count($html, 'x-model="editText"'));
+        $this->assertStringContainsString('saveEdit()', $html);
+        $this->assertDoesNotMatchRegularExpression('/saveEdit\(\d/', $html);
+    }
+
+    public function test_chevron_aberto_fica_visivel_mesmo_sem_o_ponteiro_na_bolha(): void
+    {
+        [$me, $ticket] = $this->conversa();
+
+        $html = $this->html($me, $ticket);
+
+        $this->assertSame(1, preg_match('/<button[^>]*data-menu-button[^>]*>/', $html, $m));
+        foreach (['aria-expanded:opacity-100', 'aria-expanded:translate-x-0', 'aria-expanded:pointer-events-auto'] as $classe) {
+            $this->assertStringContainsString($classe, $m[0]);
+        }
+    }
+
+    /**
+     * Medido em 04/12/2026: 5.240 bytes por mensagem do cliente (eram 13.088 com um menu por bolha). O teto tem
+     * ~25% de folga sobre o medido.
+     */
+    public function test_cada_mensagem_custa_pouco_html(): void
+    {
+        [$me, $ticket] = $this->conversa();
+        $um = strlen($this->html($me, $ticket));
+        $this->maisMensagens($ticket, 20);
+        $vinteEUm = strlen($this->html($me, $ticket));
+
+        $this->assertLessThan(6600, ($vinteEUm - $um) / 20);
     }
 }

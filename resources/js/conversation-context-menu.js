@@ -1,11 +1,11 @@
-// Botão direito na conversa, como no WhatsApp Web (resources/views/livewire/inbox/transcript.blade.php): na bolha abre o menu dela,
-// no texto selecionado abre o "Copiar". Link, imagem, vídeo, arquivo e campo ficam com o menu do navegador. A decisão está em
-// context-menu-rule.js; o menu da bolha é o `messageMenu` (message-menu.js). A lógica fica aqui porque o build CSP do Alpine não
-// aceita método dentro do atributo.
+// Menus da conversa (resources/views/livewire/inbox/transcript.blade.php), um só componente para a conversa inteira: o menu de ações
+// da mensagem, a barra de reações e a edição, todos lendo os `data-*` da bolha (`messageTarget`); e, no botão direito, o "Copiar" do
+// texto selecionado. Link, imagem, vídeo, arquivo e campo ficam com o menu do navegador. A decisão está em context-menu-rule.js. A
+// lógica fica aqui porque o build CSP do Alpine não aceita método dentro do atributo.
 
 import { contextMenuTarget } from './context-menu-rule.js';
-import { copyText, pointInRects, pointRect } from './context-menu-helpers.js';
-import { placeMenu } from './menu-placement.js';
+import { copyText, messageTarget, pointInRects, pointRect } from './context-menu-helpers.js';
+import { placeBar, placeMenu } from './menu-placement.js';
 import { shown } from './shown.js';
 
 const NATIVE = 'input, textarea, [contenteditable], a[href], img, video, audio, [data-document-card]';
@@ -22,30 +22,60 @@ function pointOnSelection(selection, x, y) {
     return Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some((range) => pointInRects(range.getClientRects(), x, y));
 }
 
-/** O `messageMenu` da bolha, ou nada se ela não tiver. */
-function bubbleMenu(bubble) {
-    const root = bubble?.querySelector('[x-data="messageMenu"]');
+const FOCUSABLE_ITEM = '[role="menuitem"], [data-testid="quick-react-emoji"]';
 
-    return root ? window.Alpine.$data(root) : null;
+/** Primeiro item que aparece na tela: o grupo de emojis, por exemplo, pode estar escondido. */
+function firstVisible(container) {
+    return Array.from(container.querySelectorAll(FOCUSABLE_ITEM)).find((item) => item.getClientRects().length > 0);
 }
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('conversationContextMenu', () => ({
+        // Menu "Copiar" da seleção.
         open: false,
         style: '',
         placed: false,
         text: '',
+        // Quem tinha o foco antes de abrir um menu: o Esc devolve o foco a ele.
         returnTo: null,
+        // Menu de ações da mensagem. A entrada (`actionsPlaced`) só toca depois de posicionar: antes o menu está escondido.
+        actionsOpen: false,
+        actionsStyle: '',
+        actionsPlaced: false,
+        info: false,
+        anchor: null,
+        // Barra de reações.
+        barOpen: false,
+        barStyle: '',
+        // A bolha em foco nos dois menus, lida do `dataset` dela. Fechar o menu NÃO o limpa: o diálogo do Apagar reclica o item depois.
+        target: messageTarget({}),
+        // Edição: uma bolha por vez.
+        editingId: null,
+        editText: '',
+
+        bubbleOf(id) {
+            return this.$root.querySelector(`[data-message-menu="${id}"]`);
+        },
+
+        onClick(event) {
+            const chevron = event.target.closest('[data-menu-button]');
+            const face = event.target.closest('[data-react-button]');
+
+            if (chevron) {
+                this.toggleActions(chevron.closest('[data-message-menu]'));
+            } else if (face) {
+                this.toggleBar(face);
+            }
+        },
 
         onContextMenu(event) {
             const bubble = event.target.closest('[data-message-menu]');
             const selection = window.getSelection();
-            const menu = bubbleMenu(bubble);
 
             // Tecla Menu e Shift+F10 também disparam `contextmenu` (sem o botão direito): quem abre é o `onKeydown`; aqui só se
             // impede o menu do navegador por cima, e sem fechar o menu que ele acabou de abrir.
             if (event.button !== 2 && !event.ctrlKey) {
-                if (menu) {
+                if (bubble) {
                     event.preventDefault();
                 }
 
@@ -58,55 +88,244 @@ document.addEventListener('alpine:init', () => {
                 selectionText: selection.toString(),
                 selectionInsideRoot: selectionInside(selection, this.$root),
                 pointInSelection: pointOnSelection(selection, event.clientX, event.clientY),
-                bubbleHasMenu: menu !== null,
+                bubbleHasMenu: bubble !== null,
             });
 
-            // Qualquer botão direito na conversa fecha o menu que estiver aberto; o escolhido abre em seguida.
-            window.dispatchEvent(new CustomEvent('conversation-menu-open', { detail: null }));
+            // Qualquer botão direito na conversa fecha o que estiver aberto; o escolhido abre em seguida. Com o menu de ações já
+            // aberto e a bolha como destino, ele não passa por `actionsOpen=false` (ver `openActions`).
+            if (decision === 'bubble') {
+                this.closeOthers();
+            } else {
+                this.closeAll();
+            }
 
             if (decision === 'selection') {
                 event.preventDefault();
                 this.showAt(event.clientX, event.clientY, selection.toString());
             } else if (decision === 'bubble') {
                 event.preventDefault();
-                menu.openAt(event.clientX, event.clientY);
+                this.openActions(bubble, { x: event.clientX, y: event.clientY });
             }
         },
 
         // Botão direito fora da conversa também fecha os menus abertos.
         outside(event) {
             if (!this.$root.contains(event.target)) {
-                window.dispatchEvent(new CustomEvent('conversation-menu-open', { detail: null }));
+                this.closeAll();
             }
         },
 
-        // Tecla Menu ou Shift+F10 numa bolha com menu (ou no botão dela): abre o menu da bolha pelo botão, como no clique na setinha.
+        // Tecla Menu ou Shift+F10 numa bolha com menu (ou no botão dela): abre o menu pelo botão, como no clique no chevron.
         onKeydown(event) {
             if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) {
                 return;
             }
 
-            const menu = event.target.closest(EDITABLE) ? null : bubbleMenu(event.target.closest('[data-message-menu]'));
+            const bubble = event.target.closest(EDITABLE) ? null : event.target.closest('[data-message-menu]');
 
-            if (menu) {
+            if (bubble) {
                 event.preventDefault();
-                menu.toggle();
+                this.toggleActions(bubble);
             }
         },
 
-        closeUnless(event) {
-            if (event.detail !== this.$root) {
-                this.open = false;
-            }
+        closeAll() {
+            this.closeOthers();
+            this.closeActions();
         },
 
-        // Na captura da janela e só com o menu aberto: o Esc fecha o menu e não chega ao alvo nem à fase de bolha (o painel da conversa). Os outros ouvintes de captura na window (respostas rápidas, emoji) também rodam, mas só consomem o que estiver aberto.
+        // Tudo menos o menu de ações: o "Copiar" da seleção e a barra de reações.
+        closeOthers() {
+            this.open = false;
+            this.barOpen = false;
+        },
+
+        // Na captura da janela e só com algum menu aberto: o Esc fecha tudo e não chega ao alvo nem à fase de bolha (o painel da conversa). Os outros ouvintes de captura na window (respostas rápidas, emoji) também rodam, mas só consomem o que estiver aberto.
         escape(event) {
-            if (this.open) {
+            if (this.open || this.actionsOpen || this.barOpen) {
                 event.stopPropagation();
-                this.open = false;
+                this.closeAll();
                 this.returnTo?.focus();
             }
+        },
+
+        toggleActions(bubble) {
+            if (this.actionsOpen && this.target.id === Number(bubble.dataset.messageMenu)) {
+                this.closeActions();
+            } else {
+                this.openActions(bubble, null);
+            }
+        },
+
+        async openActions(bubble, point) {
+            this.closeOthers();
+
+            // Com o menu já aberto (noutra bolha) ele não passa por `actionsOpen=false`: no build CSP o `x-show` esconde com atraso e o
+            // esconder cairia depois do mostrar, deixando o menu invisível e preso. Só volta o chevron antigo e reposiciona escondido.
+            if (this.actionsOpen) {
+                this.anchor?.setAttribute('aria-expanded', 'false');
+            }
+
+            this.target = messageTarget(bubble.dataset);
+            this.anchor = bubble.querySelector('[data-menu-button]');
+            this.returnTo = document.activeElement;
+            this.info = false;
+            this.actionsPlaced = false;
+            this.actionsStyle = 'top:0;left:0;visibility:hidden';
+            // Os itens mostram ou escondem pelo alvo: só depois do tick o tamanho do menu é o certo.
+            await this.$nextTick();
+            this.actionsOpen = true;
+            await this.$nextTick();
+
+            const menu = this.$refs.actions;
+
+            await shown(menu);
+
+            const { top, left, above } = placeMenu({
+                button: point ? pointRect(point.x, point.y, menu.offsetWidth) : this.anchor.getBoundingClientRect(),
+                menuWidth: menu.offsetWidth,
+                menuHeight: menu.offsetHeight,
+                area: this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null,
+                viewportWidth: window.innerWidth,
+                viewportHeight: window.innerHeight,
+            });
+
+            // A animação cresce do lado do botão (o menu fica alinhado à direita dele) ou do ponto do clique (à direita do ponto).
+            this.actionsStyle = `top:${top}px;left:${left}px;transform-origin:${above ? 'bottom' : 'top'} ${point ? 'left' : 'right'}`;
+            this.actionsPlaced = true;
+            this.anchor?.setAttribute('aria-expanded', 'true');
+            await this.$nextTick();
+            firstVisible(menu)?.focus({ preventScroll: true });
+        },
+
+        closeActions() {
+            this.actionsOpen = false;
+            this.info = false;
+            this.actionsPlaced = false;
+            this.anchor?.setAttribute('aria-expanded', 'false');
+        },
+
+        // O `.outside` do Alpine roda no document, depois do `onClick` da raiz: sem este guarda ele fecharia o menu que o clique no
+        // chevron (ou na carinha) de outra bolha acabou de abrir.
+        outsideActions(event) {
+            if (!event.target.closest('[data-menu-button], [data-react-button]')) {
+                this.closeActions();
+            }
+        },
+
+        outsideBar(event) {
+            if (!event.target.closest('[data-menu-button], [data-react-button]')) {
+                this.barOpen = false;
+            }
+        },
+
+        async toggleBar(button) {
+            const bubble = this.bubbleOf(button.dataset.reactButton);
+
+            if (!bubble) {
+                return;
+            }
+
+            if (this.barOpen && this.target.id === Number(button.dataset.reactButton)) {
+                this.barOpen = false;
+
+                return;
+            }
+
+            this.closeActions();
+            this.target = messageTarget(bubble.dataset);
+            this.returnTo = button;
+            this.barStyle = 'top:0;left:0;visibility:hidden';
+            this.barOpen = true;
+            await this.$nextTick();
+
+            const bar = this.$refs.bar;
+
+            await shown(bar);
+
+            const { top, left, origin } = placeBar({
+                button: button.getBoundingClientRect(),
+                barWidth: bar.offsetWidth,
+                barHeight: bar.offsetHeight,
+                out: this.target.out,
+                viewportWidth: window.innerWidth,
+            });
+
+            this.barStyle = `top:${top}px;left:${left}px;transform-origin:center ${origin}`;
+            await this.$nextTick();
+            firstVisible(bar)?.focus({ preventScroll: true });
+        },
+
+        // O tempo real pode ter apagado a bolha ou tirado uma permissão (os 15 min do Editar) com o menu aberto: relê o `dataset`
+        // antes de cada ação. Sem bolha, fecha tudo.
+        fresh() {
+            const bubble = this.target.id === null ? null : this.bubbleOf(this.target.id);
+
+            if (!bubble) {
+                this.closeAll();
+
+                return false;
+            }
+
+            this.target = messageTarget(bubble.dataset);
+
+            return true;
+        },
+
+        react(emoji) {
+            if (!this.fresh() || !this.target.react) {
+                return;
+            }
+
+            this.$wire.$parent.react(this.target.id, emoji);
+            this.barOpen = false;
+        },
+
+        reply() {
+            if (this.fresh()) {
+                this.$wire.$parent.reply(this.target.id);
+            }
+        },
+
+        revoke() {
+            if (this.fresh() && this.target.revoke) {
+                this.$wire.$parent.revoke(this.target.id);
+            }
+        },
+
+        copy() {
+            if (this.fresh() && this.target.hasText) {
+                copyText(this.target.body, { clipboard: navigator.clipboard, legacy: () => {} });
+            }
+        },
+
+        // "Adicionar texto às notas": leva o texto ao compositor, no modo nota (resources/js/composer-mode.js).
+        noteFrom() {
+            if (this.fresh() && this.target.note) {
+                this.$dispatch('note-from-message', this.target.body);
+            }
+        },
+
+        startEdit() {
+            if (this.fresh() && this.target.edit) {
+                this.editingId = this.target.id;
+                this.editText = this.target.body;
+            }
+        },
+
+        cancelEdit() {
+            this.editingId = null;
+        },
+
+        // Confere a bolha em edição (não o `target`, que é a última tocada nos menus e pode ser outra).
+        saveEdit() {
+            const bubble = this.editingId === null ? null : this.bubbleOf(this.editingId);
+
+            if (bubble && messageTarget(bubble.dataset).edit) {
+                this.$wire.$parent.editMessage(this.editingId, this.editText);
+            }
+
+            this.editingId = null;
         },
 
         showAt(x, y, text) {

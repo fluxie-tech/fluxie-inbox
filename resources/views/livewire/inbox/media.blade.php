@@ -30,23 +30,25 @@
         {{-- Figurinha (webp): caixa fixa de 160 px, com ou sem medida, para a conversa não pular ao carregar. --}}
         <div class="relative">
             <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="size-40 rounded-lg object-contain"></a>
-            @if ($message->reactions->isNotEmpty() && $sticker)
+            @if ($message->reactions->isNotEmpty() && $v->sticker)
                 @include('livewire.inbox.reactions')
             @endif
         </div>
     @else
         {{-- Foto como no WhatsApp: largura fixa e altura máxima; a mais alta que o limite é cortada. A caixa nasce no tamanho final (proporção medida, ou 288 × 320 sem medida). --}}
         @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp
-        {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. --}}
+        {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. A imagem grande só nasce aberta (x-if), senão toda foto baixava ao abrir a conversa. --}}
         <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
             <button type="button" data-photo-box x-on:click="open = true" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="size-full object-cover"></button>
             <template x-teleport="body">
                 <div data-photo-preview x-show="open" x-cloak x-on:click="open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
                     <button type="button" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
-                    <img src="{{ $url }}" alt="Imagem recebida" class="max-h-full max-w-full object-contain">
+                    <template x-if="open">
+                        <img src="{{ $url }}" alt="Imagem recebida" class="max-h-full max-w-full object-contain">
+                    </template>
                 </div>
             </template>
-            @if (($timeMode ?? null) === 'overlay')
+            @if ($v->timeMode === 'overlay')
                 @include('livewire.inbox.message-time', ['mode' => 'overlay'])
             @endif
         </div>
@@ -55,7 +57,7 @@
     {{-- A hora e os tiques ficam na linha da duração, dentro desta caixa e fora do `wire:ignore` do player. --}}
     <div data-testid="audio-bubble" class="relative w-72 max-w-full px-1.5 py-[3px]">
         @include('livewire.inbox.audio-player', ['url' => $url, 'messageId' => $message->id, 'inbound' => $message->direction === \App\Enums\MessageDirection::IN, 'wave' => $message->media_waveform, 'seconds' => $message->media_seconds])
-        @if (($timeMode ?? null) === 'audio')
+        @if ($v->timeMode === 'audio')
             @include('livewire.inbox.message-time', ['mode' => 'audio'])
         @endif
     </div>
@@ -63,7 +65,7 @@
     <div class="relative w-fit max-w-full">
         <video controls preload="metadata" src="{{ $url }}" class="{{ $message->media_height > $message->media_width ? 'aspect-[9/16] w-44' : 'aspect-video w-72' }} max-w-full rounded-md bg-black object-contain"></video>
         {{-- No vídeo a hora sobe acima da barra de controles nativa. --}}
-        @if (($timeMode ?? null) === 'overlay')
+        @if ($v->timeMode === 'overlay')
             <div class="pointer-events-none absolute inset-x-0 top-0 h-7">@include('livewire.inbox.message-time', ['mode' => 'overlay'])</div>
         @endif
     </div>
@@ -93,7 +95,7 @@
                 @endif
             </span>
         </div>
-        @if (($timeMode ?? null) === 'card')
+        @if ($v->timeMode === 'card')
             @include('livewire.inbox.message-time', ['mode' => 'card'])
         @endif
         </div>

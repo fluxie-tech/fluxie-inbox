@@ -99,7 +99,6 @@ Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar
 - T7, `resources/views/livewire/inbox/inbox.blade.php:197` e `queue-card.blade.php:36`: `data-presence-viewers` repetido no cabeçalho e no card; os testes só olham o markup.
 - T8, `app/Livewire/Team/Index.php` e `resources/js/team-presence.js`: refresh da Equipe sem debounce e lista sem limite; o `where` varre o DOM a cada segundo; o supervisor sempre aparece "na Fila" na própria linha.
 - T9, `app/Services/Inbox/NoteMentions.php:39` e `app/Support/NoteBody.php`: homônimos escolhidos e depois trocados notificam os dois; dois homônimos em `@` diferentes (o segundo perde o id); o teste de consultas depende de não haver mensagens; nome com `*`, `_` ou `~` perde o destaque (WhatsAppText); `notify` depois do create (mesmo padrão do `TicketAssigned`).
-- T10 (pré-existente), `app/Services/Inbox/TranscriptQuery.php`: pega as 200 notas mais antigas desde a mensagem mais antiga; notas mais novas somem quando passa de 200.
 - Revisão final M-4, `resources/js/voice-recorder.js` ~188-201: a gravação de voz é descartada no JS quando outro assume antes.
 - Revisão final M-5, `app/Livewire/Inbox/Inbox.php:38`: `send`/`sendVoice` sem filtro de visibilidade e `$ticketId` sem `#[Locked]` (pré-existente); com `ticketId` adulterado, o atendente vê o primeiro nome de quem respondeu numa EM_ATENDIMENTO sem setor; nada é enviado.
 
@@ -119,6 +118,52 @@ Branch `fix/arestas-inbox`.
   mandar `message.ack` com o id da filha HD enviada pelo celular, o ack não acha linha, tenta 6 vezes e grava um `Log::warning`
   ("Ack descartado"). Até 3 avisos por foto ou vídeo HD. Não confirmado se o ack vem com o id da filha. Saída: guardar o id da filha
   num cache curto e tratar o ack como feito.
+
+## Segunda leva do "navegador leve" (04/12/2026)
+
+Branch `perf/conversa-leve`, spec `docs/superpowers/specs/2026-12-04-navegador-leve-design.md`. Ficaram fora das 4 partes; o
+dono decide quais entram depois da medição no staging.
+
+- `resources/js/alerts.js:228-231` e `resources/js/alert-dismiss.js:88-94`: dois MutationObservers no documento inteiro e um
+  `setInterval` de 5 s em toda página. Saída: rodar `sync`/`apply` no fim de cada requisição Livewire.
+- `resources/js/alerts.js:294-299`: voltar à aba sempre recarrega 5 a 6 componentes (uma requisição). Saída: só depois de ~60 s
+  fora ou se o websocket caiu.
+- `<livewire:inbox.new-conversation>` (Fila, Histórico, Contatos) e `<livewire:search.palette>` montados em toda carga mesmo
+  fechados. Saída: `lazy`.
+- `resources/js/voice-config.js:7` (`webm-to-ogg`) e `resources/js/flow-editor.js:4-7` no bundle de toda página. Saída: `import()`.
+- `resources/views/layouts/app/sidebar.blade.php:58-114`: cabeçalho de celular duplicado com um segundo `QueueDensity`. Celular
+  está fora desde 23/11; só com o dono.
+- Conversa aberta ouve o canal da empresa e descarta os outros tickets (`app/Livewire/Inbox/Transcript.php:44-55`). Saída: canal
+  por ticket.
+- Trocar de conversa enquanto chega `ticket.updated` do próprio ticket que se deixa (medido aos 300 ms, CPU 6x): ~13 "Undefined
+  variable" no console por troca. O cartão do contato e as etiquetas ainda são os certos quando a requisição sai, e o Livewire
+  morfa a resposta num componente já removido. Só ruído, a tela fica certa. O evento de outro ticket já não causa isso (Task 7b).
+  Saída: não aplicar resposta a componente desligado (gancho do Livewire no cliente), ou cair junto com a Fila separada (parte 3).
+
+## Parte 1 do "navegador leve", menores adiados (04/12/2026)
+
+Branch `perf/conversa-leve`, da revisão final.
+
+- Task 5 M3: o foco fica em botão escondido depois de reagir, escolher um item ou salvar. Já era assim antes.
+- Task 5 M4: corrida com cliques rápidos entre bolhas. Refazer a conferência depois do D1 (troca sem `actionsOpen=false`).
+- Task 5: `saveEdit` (`resources/js/conversation-context-menu.js`) descarta o texto em silêncio quando a bolha deixou de ser
+  editável (prazo de 15 min).
+- Task 6: a lista de respostas rápidas carrega uma vez por compositor; resposta nova da Configuração só aparece ao trocar de ticket.
+- Task 7b: etiqueta renomeada ou apagada em Configurações, ou ticket encerrado, não redesenha o cartão até a reconexão ou a
+  próxima interação.
+- M-D `app/Livewire/Inbox/Transcript.php:94`: `shown` é uma quantidade; mensagem nova empurra para fora a mais antiga carregada.
+  Já era assim com o limite de 200. Saída: guardar o id da mais antiga.
+- D4: uma vez (720p), na primeira abertura do menu de uma bolha de saída, o menu saiu 8,8 px da tela (l=1079, r=1288,8). Não se
+  repetiu. Hipótese: largura medida antes da hora em `placeMenu` (`resources/js/menu-placement.js`).
+- Task 4 M1 (`loadOlder` sem teto; o `max_calls` 50 limita) e M2 (nota anterior à primeira mensagem): podem esperar.
+
+## Testes instáveis (04/12/2026)
+
+- `PurgeOldDatabasesCommandTest` e `AdminDatabaseTest::test_stored_lista_so_os_antes_do_banco_ativo_com_data_e_tamanho`: falharam
+  juntos na suíte local `--parallel` do branch `perf/conversa-leve` (04/12; antes, 1 falha do primeiro no CI do PR #188, 02/12).
+  Depois da suíte não sobra nenhum `*_antes_*` no Postgres de teste: os bancos são criados e apagados por outro processo
+  paralelo enquanto um teste lista os bancos guardados. Saída: investigar com `superpowers:systematic-debugging` (isolar os
+  bancos guardados por processo ou rodar esses testes em série).
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 

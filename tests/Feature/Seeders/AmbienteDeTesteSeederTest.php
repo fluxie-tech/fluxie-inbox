@@ -3,6 +3,7 @@
 namespace Tests\Feature\Seeders;
 
 use App\Enums\ChannelStatus;
+use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\NoteOrigin;
@@ -19,12 +20,14 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Reports\AttendanceReport;
 use App\Services\Setup\DefaultSectors;
 use Database\Seeders\AmbienteDeTesteSeeder;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
 use Database\Seeders\Cenarios\EtiquetasDosDoisEscopos;
 use Database\Seeders\Cenarios\FilaCheia;
+use Database\Seeders\Cenarios\FilaDe150ComConversaLonga;
 use Database\Seeders\Cenarios\UsuariosDeTeste;
 use Database\Seeders\TagSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -124,6 +127,7 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertTrue(Tag::query()->where('scope', TagScope::CONVERSA)->whereNotIn('id', $ticketEtiquetado->tags()->pluck('tags.id'))->exists());
 
         $this->assertTrue(TicketNote::query()->whereHas('ticket', fn ($q) => $q->where('status', '!=', TicketStatus::ENCERRADO))->exists());
+        $this->assertTrue(Contact::query()->where('name', FilaDe150ComConversaLonga::NOME_DA_CONVERSA_LONGA)->exists());
 
         $alertas = $admin->notifications()->get();
         $this->assertSame(3, $alertas->count());
@@ -472,5 +476,79 @@ class AmbienteDeTesteSeederTest extends TestCase
 
         $this->assertGreaterThanOrEqual(4, DB::table('ticket_tag')->distinct()->count('tag_id'));
         $this->assertSame(0, Ticket::query()->whereNotNull('auto_close_paused_at')->where('status', '!=', TicketStatus::EM_ATENDIMENTO)->count());
+    }
+
+    public function test_fila_de_150_com_conversa_longa_para_medir(): void
+    {
+        $this->seed([TagSeeder::class, UsuariosDeTeste::class, FilaDe150ComConversaLonga::class]);
+        $admin = UsuariosDeTeste::admin();
+        $atendente = User::query()->where('email', AmbienteDeTesteSeeder::ATENDENTE_EMAIL)->firstOrFail();
+
+        $this->assertSame(FilaDe150ComConversaLonga::AGUARDANDO, Ticket::query()->where('status', TicketStatus::AGUARDANDO)->count());
+        $this->assertSame(FilaDe150ComConversaLonga::EM_ATENDIMENTO, Ticket::query()->where('status', TicketStatus::EM_ATENDIMENTO)->count());
+        $this->assertSame(150, Ticket::query()->open()->visibleTo($admin)->count());
+        $this->assertSame(2, Ticket::query()->where('status', TicketStatus::EM_ATENDIMENTO)->distinct()->count('assigned_user_id'));
+        $this->assertSame(0, Ticket::query()->where('assigned_user_id', $atendente->id)->whereNotIn('sector_id', $atendente->sectors()->pluck('sectors.id'))->count());
+        $this->assertSame(0, Ticket::query()->whereDoesntHave('messages')->count());
+
+        foreach (Ticket::query()->with('messages')->get() as $t) {
+            $this->assertEquals($t->messages->where('direction', MessageDirection::IN)->max('sent_at'), $t->last_inbound_at);
+        }
+
+        $this->assertSame(0, Ticket::query()->whereNotNull('first_human_reply_at')->count());
+        $this->assertSame(0, Ticket::query()->whereNotNull('sla_due_at')->whereNull('sla_warn_at')->count());
+        $this->assertSame(0, Message::query()->whereIn('body', ['Oi', 'Ok'])->orWhere('origin', MessageOrigin::BOT)->count());
+        $this->assertSame(0, Contact::query()->whereRaw('char_length(name) >= 60')->count());
+
+        $ticket = Contact::query()->where('name', FilaDe150ComConversaLonga::NOME_DA_CONVERSA_LONGA)->firstOrFail()->tickets()->firstOrFail();
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
+        $this->assertSame($admin->id, $ticket->assigned_user_id);
+        $this->assertSame(FilaDe150ComConversaLonga::MENSAGENS, $ticket->messages()->count());
+
+        $fuso = config()->string('app.display_timezone');
+        $dias = $ticket->messages()->get()->map(fn (Message $m) => $m->sent_at->setTimezone($fuso)->toDateString())->unique();
+        $this->assertCount(2, $dias);
+
+        $painel = $ticket->messages()->where('direction', MessageDirection::OUT)->where('origin', MessageOrigin::PAINEL);
+        $this->assertSame(2, (clone $painel)->distinct()->count('author_user_id'));
+        $this->assertGreaterThanOrEqual(1, $ticket->messages()->where('origin', MessageOrigin::FORA_DO_PAINEL)->count());
+
+        $fotos = $ticket->messages()->where('media_mime', 'image/png');
+        $audios = $ticket->messages()->where('media_mime', 'audio/wav');
+        $this->assertSame(8, $fotos->count());
+        $this->assertSame(8, $audios->count());
+        $this->assertSame(4, $audios->get()->filter(fn (Message $m) => is_array($m->media_waveform) && count($m->media_waveform) === 64)->count());
+        $this->assertSame(4, $audios->whereNull('media_waveform')->count());
+        foreach ($ticket->messages()->whereNotNull('media_path')->get() as $m) {
+            $this->assertTrue(Message::mediaDisk()->exists($m->media_path), $m->media_path);
+        }
+
+        $menor = $ticket->messages()->min('sent_at');
+        $maior = $ticket->messages()->max('sent_at');
+        $notas = TicketNote::query()->where('ticket_id', $ticket->id)->get();
+        $this->assertCount(FilaDe150ComConversaLonga::NOTAS, $notas);
+        foreach ($notas as $nota) {
+            $this->assertTrue($nota->created_at->gt($menor) && $nota->created_at->lt($maior));
+        }
+        $this->assertSame(1, $notas->filter(fn (TicketNote $n) => ! empty($n->mentions))->count());
+
+        $citada = $ticket->messages()->whereNotNull('quoted_snapshot')->firstOrFail();
+        $alvo = $ticket->messages()->where('wa_message_id', $citada->quoted_wa_message_id)->firstOrFail();
+        $this->assertGreaterThanOrEqual(500, mb_strlen($alvo->body));
+
+        $this->assertSame(1, $ticket->messages()->whereNotNull('revoked_at')->count());
+        $this->assertSame(1, $ticket->messages()->whereHas('edits')->count());
+        $this->assertTrue($ticket->messages()->whereHas('reactions')->exists());
+
+        $falha = [];
+        foreach ($ticket->messages()->where('delivery_status', DeliveryStatus::FAILED)->get() as $m) {
+            $falha[] = app(ResendTicketMessage::class)->kind($m, $admin);
+        }
+        $this->assertEqualsCanonicalizing(['confirm', 'safe'], $falha);
+
+        $ultima = (clone $painel)->where('author_user_id', $admin->id)->orderByDesc('sent_at')->orderByDesc('id')->firstOrFail();
+        $this->assertTrue($admin->can('edit', $ultima));
+        $this->assertTrue($admin->can('revoke', $ultima));
+        $this->assertTrue($admin->can('react', $ultima));
     }
 }

@@ -10,18 +10,13 @@ use Illuminate\Database\Eloquent\Collection;
 final class QuickReplyLookup
 {
     /**
-     * Todas as respostas que o usuário pode usar, para o botão (o `/` filtra pelo atalho, ver `matching`).
+     * Todas as respostas que o usuário pode usar, em ordem de atalho (o compositor filtra no navegador).
      *
      * @return Collection<int, QuickReply>
      */
     public function all(User $user): Collection
     {
-        return QuickReply::forUser($user)->orderBy('shortcut')->limit(50)->get();
-    }
-
-    public function body(User $user, int $id): string
-    {
-        return QuickReply::forUser($user)->findOrFail($id)->body;
+        return QuickReply::forUser($user)->orderBy('shortcut')->get();
     }
 
     /** O rascunho `/pre` com um atalho cadastrado: o texto dele, ou nulo se o rascunho não é um atalho ou ele não existe. */
@@ -32,13 +27,5 @@ final class QuickReplyLookup
         }
 
         return QuickReply::forUser($user)->where('shortcut', strtolower($m[1]))->first()?->body;
-    }
-
-    /**
-     * @return Collection<int, QuickReply>
-     */
-    public function matching(User $user, string $draft): Collection
-    {
-        return QuickReply::forUser($user)->matching($draft)->get();
     }
 }

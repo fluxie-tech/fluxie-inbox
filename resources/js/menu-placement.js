@@ -1,4 +1,4 @@
-// Posição do menu da mensagem (resources/js/message-menu.js): abaixo do botão, ou acima se não couber, sempre dentro da área da
+// Posição do menu da mensagem (resources/js/conversation-context-menu.js): abaixo do botão, ou acima se não couber, sempre dentro da área da
 // conversa e da tela. `above` diz ao menu de que lado crescer na animação (transform-origin). Puro, para testar sem navegador.
 
 const MARGIN = 8;
@@ -18,4 +18,17 @@ export function placeMenu({ button, menuWidth, menuHeight, area, viewportWidth, 
     const left = Math.min(Math.max(button.right - menuWidth, margin), viewportWidth - menuWidth - margin);
 
     return { top, left, above: wanted !== below };
+}
+
+/**
+ * Barra de reações ao lado da carinha: centrada na altura dela, alinhada à direita da carinha na mensagem nossa e à esquerda na do
+ * cliente, sempre dentro da tela. `origin` é o lado de onde a animação cresce.
+ * @param {{ button: {top: number, bottom: number, left: number, right: number}, barWidth: number, barHeight: number, out: boolean, viewportWidth: number }} input
+ * @returns {{ top: number, left: number, origin: string }}
+ */
+export function placeBar({ button, barWidth, barHeight, out, viewportWidth }, margin = MARGIN) {
+    const top = button.top + (button.bottom - button.top - barHeight) / 2;
+    const left = Math.min(Math.max(out ? button.right - barWidth : button.left, margin), viewportWidth - barWidth - margin);
+
+    return { top, left, origin: out ? 'right' : 'left' };
 }

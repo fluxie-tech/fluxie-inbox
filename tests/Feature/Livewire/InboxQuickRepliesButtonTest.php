@@ -67,34 +67,56 @@ class InboxQuickRepliesButtonTest extends TestCase
         QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá, tudo bem?']);
         QuickReply::query()->create(['shortcut' => 'boleto', 'body' => 'Segue o boleto', 'sector_id' => $outroSetor->id]);
 
-        $this->inbox()->assertDontSee('Olá, tudo bem?')
-            ->call('toggleQuickReplies')
-            ->assertSet('showQuickReplies', true)
-            ->assertSee('Olá, tudo bem?')
-            ->assertSee('/ola')
-            ->assertDontSee('Segue o boleto');
+        $this->inbox()->call('quickReplyList')->assertReturned(function (array $list): bool {
+            $this->assertCount(1, $list);
+            $this->assertSame(['id', 'shortcut', 'body'], array_keys($list[0]));
+            $this->assertSame('ola', $list[0]['shortcut']);
+            $this->assertSame('Olá, tudo bem?', $list[0]['body']);
+
+            return true;
+        });
+    }
+
+    public function test_a_lista_vem_em_ordem_de_atalho_e_sem_teto(): void
+    {
+        foreach (range(60, 1) as $n) {
+            QuickReply::query()->create(['shortcut' => sprintf('r%02d', $n), 'body' => 'Corpo '.$n]);
+        }
+
+        $this->inbox()->call('quickReplyList')->assertReturned(fn (array $list): bool => count($list) === 60
+            && $list[0]['shortcut'] === 'r01' && $list[59]['shortcut'] === 'r60');
     }
 
     public function test_cada_resposta_entrega_o_texto_ao_alpine_sem_chamar_o_servidor(): void
     {
-        QuickReply::query()->create(['shortcut' => 'ola', 'body' => "Olá!\nTudo bem?"]);
+        $c = $this->inbox()->call('quickReplyList');
 
-        $html = $this->inbox()->call('toggleQuickReplies')->html();
+        $this->assertArrayNotHasKey('html', $c->effects, 'a lista não redesenha o Inbox');
 
-        $this->assertStringContainsString('data-body="'.e("Olá!\nTudo bem?").'"', $html);
-        $this->assertStringNotContainsString('wire:click="useQuickReply', substr($html, (int) strpos($html, 'data-testid="quick-replies-popover"')), 'a inserção é no cliente, no cursor');
+        $html = $c->html();
+        $popover = substr($html, (int) strpos($html, 'data-testid="quick-replies-popover"'));
+
+        $this->assertStringContainsString('x-show="quickMenuOpen"', $popover);
+        $this->assertStringContainsString('x-for="reply in quickList"', $popover);
+        $this->assertStringContainsString('insertQuickReply(reply.body)', $popover);
+        $this->assertStringContainsString('x-show="quickEmpty"', $popover);
+        $this->assertSame(2, substr_count($html, 'x-on:click="toggleQuickMenu()"'));
+
+        foreach (['wire:click="toggleQuickReplies"', 'data-body=', 'useQuickReply', '$wire.set('] as $gone) {
+            $this->assertStringNotContainsString($gone, $html, $gone);
+        }
     }
 
     public function test_lista_vazia_orienta_a_cadastrar(): void
     {
-        $this->inbox()->call('toggleQuickReplies')->assertSee('Nenhuma resposta rápida')->assertSee('Cadastre em Configuração');
+        $this->inbox()->assertSeeHtml('Nenhuma resposta rápida. Cadastre em Configuração.');
     }
 
     public function test_abrir_e_escolher_nao_envia_mensagem(): void
     {
         QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá']);
 
-        $this->inbox()->call('toggleQuickReplies')->call('toggleQuickReplies');
+        $this->inbox()->call('quickReplyList');
 
         $this->assertSame(0, Message::query()->where('direction', 'out')->count());
         Queue::assertNotPushed(SendTicketMessageJob::class);
@@ -110,19 +132,6 @@ class InboxQuickRepliesButtonTest extends TestCase
         $this->assertStringNotContainsString('emoji-closed', $html);
     }
 
-    public function test_trocar_de_ticket_fecha_a_lista_de_respostas_rapidas(): void
-    {
-        $outro = Ticket::factory()->create([
-            'channel_id' => $this->ticket->channel_id,
-            'contact_id' => Contact::factory()->create()->id,
-            'status' => TicketStatus::EM_ATENDIMENTO,
-            'assigned_user_id' => $this->me->id,
-        ]);
-
-        $this->inbox()->call('toggleQuickReplies')->assertSet('showQuickReplies', true)
-            ->call('select', $outro->id)->assertSet('showQuickReplies', false);
-    }
-
     public function test_os_gatilhos_da_lista_declaram_um_popup_generico_e_nao_um_listbox(): void
     {
         $html = $this->inbox()->html();
@@ -134,10 +143,40 @@ class InboxQuickRepliesButtonTest extends TestCase
         }
     }
 
-    public function test_o_atalho_barra_continua_listando_sugestoes(): void
+    public function test_o_atalho_barra_lista_sugestoes_no_navegador(): void
     {
-        QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá, tudo bem?']);
+        $html = $this->inbox()->html();
+        $list = substr($html, (int) strpos($html, 'id="quick-reply-list"'));
 
-        $this->inbox()->set('draft', '/o')->assertSee('/ola')->assertSee('Olá, tudo bem?');
+        $this->assertStringContainsString('x-show="quickOpen"', $list);
+        $this->assertStringContainsString('role="listbox"', $list);
+        $this->assertStringContainsString('x-on:mousedown.prevent', $list);
+        $this->assertStringContainsString('pickQuickReply(item)', $list);
+        $this->assertStringContainsString('x-bind:aria-controls="listControls"', $html);
+
+        foreach (["\$wire.\$set('draft'", 'input.debounce'] as $gone) {
+            $this->assertStringNotContainsString($gone, $html, $gone);
+        }
+    }
+
+    public function test_listas_do_compositor_flutuam_sem_empurrar_o_rodape(): void
+    {
+        $html = $this->inbox()->html();
+
+        foreach (['quick-reply-list', 'mention-list'] as $id) {
+            $this->assertSame(1, preg_match('/<ul[^>]*id="'.$id.'"[^>]*>/', $html, $m), $id);
+            $this->assertStringContainsString('absolute bottom-full', $m[0], $id);
+            $this->assertStringContainsString('max-h-72', $m[0], $id);
+            $this->assertStringContainsString('overflow-y-auto', $m[0], $id);
+        }
+
+        // As listas se ancoram no contêiner do campo: sem `relative` nele, `absolute` flutuaria em relação a outro ancestral.
+        $this->assertSame(1, preg_match('/<div[^>]*x-data="typingPresence[^>]*>/', $html, $c));
+        $this->assertMatchesRegularExpression('/class="[^"]*\brelative\b/', $c[0]);
+
+        $popover = substr($html, (int) strpos($html, 'data-testid="quick-replies-popover"'), 400);
+
+        $this->assertStringContainsString('max-h-80', $popover);
+        $this->assertStringContainsString('overflow-y-auto', $popover);
     }
 }

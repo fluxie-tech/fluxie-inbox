@@ -70,6 +70,14 @@ class InboxMotionTest extends TestCase
         return ($t->effects['transition']['skip'] ?? false) === true;
     }
 
+    public function test_ver_anteriores_nao_anima(): void
+    {
+        $this->mensagens(60);
+        $t = $this->transcript();
+
+        $this->assertTrue($this->pulou($t->call('loadOlder')));
+    }
+
     public function test_a_mensagem_que_chega_anima_a_fila(): void
     {
         $t = $this->inbox()->dispatch('echo-private:inbox,.message.created');

@@ -216,12 +216,20 @@ class ContactCard extends Component
         return Contact::query()->findOrFail($this->contactId);
     }
 
-    /** Um ticket do contato mudou: a lista de atendimentos anteriores se atualiza, menos com o formulário aberto. */
+    /**
+     * Um ticket do contato mudou: a lista de atendimentos anteriores se atualiza, menos com o formulário aberto. Ticket de outro
+     * contato não redesenha; a reconexão (sem payload) relê sempre.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
+     */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
-    public function refresh(): void
+    public function refresh(array $payload = []): void
     {
-        if ($this->editing || ! $this->compact) {
+        $id = $payload['ticket_id'] ?? null;
+        $ticketId = $id === null ? null : filter_var($id, FILTER_VALIDATE_INT);
+
+        if ($this->editing || ! $this->compact || ($id !== null && ($ticketId === false || ! $this->contact()->tickets()->whereKey($ticketId)->exists()))) {
             $this->skipRender();
         }
     }

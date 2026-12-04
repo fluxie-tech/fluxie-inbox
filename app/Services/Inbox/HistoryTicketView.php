@@ -13,7 +13,7 @@ use Illuminate\Support\Collection as SupportCollection;
 /** O ticket aberto no histórico: o ticket (só se estiver no histórico do usuário), as últimas mensagens, os eventos e quem encerrou. */
 final class HistoryTicketView
 {
-    /** A transcrição mostra as últimas mensagens, como o Inbox. */
+    /** O Inbox abre com 50 e tem "Ver anteriores"; aqui ficam as últimas 200, com aviso. */
     public const MESSAGE_LIMIT = 200;
 
     /**

@@ -89,6 +89,44 @@ test('com data-wave o player usa a onda do servidor e a duração, e não busca 
     assert.equal(criados.length, 0);
 });
 
+test('com onda guardada no navegador o player não busca nem decodifica: só põe a URL ao preparar', async () => {
+    const criados = [];
+    globalThis.IntersectionObserver = class {
+        constructor() { criados.push(this); }
+        observe() {}
+        disconnect() {}
+    };
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+
+    const storage = globalThis.window.localStorage;
+    const getItem = storage.getItem;
+    const fetchOriginal = globalThis.fetch;
+    let buscas = 0;
+    storage.getItem = (chave) => (chave === 'fluxie-wave2:7' ? JSON.stringify({ wave: [10, 50, 90], duration: 12.5 }) : null);
+    globalThis.fetch = async () => { buscas++; throw new Error('não deveria buscar'); };
+
+    try {
+        const audio = { addEventListener() {}, src: '' };
+        const player = factories.audioPlayer();
+        player.$refs = { audio, wave: {} };
+        player.$el = { dataset: { src: '/m/7', messageId: '7' } };
+        player.init();
+
+        assert.deepEqual(player.wave, [10, 50, 90]);
+        assert.equal(player.duration, 12.5);
+        assert.equal(criados.length, 0);
+
+        await player.prepare();
+
+        assert.equal(buscas, 0);
+        assert.equal(audio.src, '/m/7');
+        assert.equal(player.blobUrl, '');
+    } finally {
+        storage.getItem = getItem;
+        globalThis.fetch = fetchOriginal;
+    }
+});
+
 test('dotStyle põe a bolinha na fração tocada', () => {
     const player = factories.audioPlayer();
     player.duration = 40;

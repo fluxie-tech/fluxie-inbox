@@ -14,7 +14,6 @@ use App\Services\Inbox\QuickReplyLookup;
 use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\SendOnce;
 use App\Services\Inbox\SendTicketMedia;
-use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 use Livewire\Attributes\Renderless;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -30,9 +29,6 @@ trait ComposesMessages
     use WithFileUploads;
 
     public string $draft = '';
-
-    /** A lista do botão "Respostas rápidas" está aberta. */
-    public bool $showQuickReplies = false;
 
     /** O arquivo que acabou de subir; `commitUpload` o move para a bandeja ou o descarta. */
     public ?TemporaryUploadedFile $upload = null;
@@ -59,37 +55,18 @@ trait ComposesMessages
         return $this->lookup()->closedAmong($this->user(), $ids);
     }
 
-    public function toggleQuickReplies(): void
-    {
-        $this->authorizeCompose($this->selected());
-
-        $this->showQuickReplies = ! $this->showQuickReplies;
-    }
-
     /**
-     * Todas as respostas que o usuário pode usar, para o botão (o `/` filtra pelo atalho, ver `quickReplies`).
+     * Todas as respostas que o usuário pode usar, uma vez por compositor: o botão e o `/` filtram no navegador (resources/js/quick-reply-search.js).
      *
-     * @return Collection<int, QuickReply>
+     * @return list<array{id: int, shortcut: string, body: string}>
      */
-    public function allQuickReplies(): Collection
-    {
-        return app(QuickReplyLookup::class)->all($this->user());
-    }
-
-    /** O rascunho `/pre` chama as respostas rápidas do usuário; o texto entra no campo, editável. */
-    public function useQuickReply(int $id): void
+    #[Renderless]
+    public function quickReplyList(): array
     {
         $this->authorizeCompose($this->selected());
 
-        $this->draft = app(QuickReplyLookup::class)->body($this->user(), $id);
-    }
-
-    /**
-     * @return Collection<int, QuickReply>
-     */
-    public function quickReplies(): Collection
-    {
-        return app(QuickReplyLookup::class)->matching($this->user(), $this->draft);
+        return array_values(app(QuickReplyLookup::class)->all($this->user())
+            ->map(fn (QuickReply $reply): array => ['id' => $reply->id, 'shortcut' => $reply->shortcut, 'body' => $reply->body])->all());
     }
 
     /** Entra na bandeja o arquivo que acabou de subir (um por requisição); o servidor decide se ele fica. */

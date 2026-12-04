@@ -10,11 +10,14 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Inbox\MessageView;
 use App\Services\Inbox\TimelineRow;
 use App\Services\Inbox\TranscriptTimeline;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 class TranscriptTimelineTest extends TestCase
@@ -54,11 +57,11 @@ class TranscriptTimelineTest extends TestCase
      * @param  list<TicketNote>  $notes
      * @return list<TimelineRow>
      */
-    private function build(array $messages, array $notes = [], ?int $viewerId = null): array
+    private function build(array $messages, array $notes = [], ?User $viewer = null, bool $readonly = false): array
     {
         $messages = (new Collection($messages))->each(fn (Message $m) => $m->load(['contact', 'author']));
 
-        return (new TranscriptTimeline)->build($messages, new Collection($notes), self::TZ, $this->now, $viewerId);
+        return (new TranscriptTimeline)->build($messages, new Collection($notes), self::TZ, $this->now, $viewer, $readonly);
     }
 
     /**
@@ -131,7 +134,7 @@ class TranscriptTimelineTest extends TestCase
             $this->msg('2026-11-30 10:00', $out + ['author_user_id' => $me->id]),
             $this->msg('2026-11-30 11:00', $out + ['author_user_id' => $colleague->id]),
             $this->msg('2026-11-30 12:00', $out + ['author_user_id' => null]),
-        ], [], $me->id));
+        ], [], $me));
 
         $this->assertSame(['Você', 'Maria Souza', 'Equipe'], array_map(fn (TimelineRow $r) => $r->author, $items));
     }
@@ -190,5 +193,38 @@ class TranscriptTimelineTest extends TestCase
         ]));
 
         $this->assertSame([false, false, false], array_map(fn (TimelineRow $r) => $r->continues, $items));
+    }
+
+    public function test_linha_de_mensagem_traz_a_apresentacao_e_dia_e_nota_nao(): void
+    {
+        $rows = $this->build([$this->msg('2026-11-30 10:00')], [$this->note('2026-11-30 10:01')]);
+
+        foreach ($rows as $row) {
+            $row->kind === 'message' ? $this->assertInstanceOf(MessageView::class, $row->view) : $this->assertNull($row->view);
+        }
+    }
+
+    public function test_somente_leitura_nao_consulta_permissao(): void
+    {
+        $me = User::factory()->create();
+        $messages = [$this->msg('2026-11-30 10:00', ['wa_message_id' => 'W1']), $this->msg('2026-11-30 10:01', ['wa_message_id' => 'W2'])];
+        $calls = [];
+        Gate::after(function ($user, $ability) use (&$calls) {
+            $calls[] = $ability;
+        });
+
+        $loaded = (new Collection($messages))->each(fn (Message $m) => $m->load(['contact', 'author']));
+        DB::enableQueryLog();
+        $rows = (new TranscriptTimeline)->build($loaded, new Collection, self::TZ, $this->now, $me, true);
+        $queries = DB::getQueryLog();
+
+        $this->assertSame([], $calls);
+        $this->assertSame([], $queries);
+        foreach ($this->items($rows) as $row) {
+            foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke', 'canNote'] as $field) {
+                $this->assertFalse($row->view->$field, $field);
+            }
+            $this->assertSame('none', $row->view->resend);
+        }
     }
 }

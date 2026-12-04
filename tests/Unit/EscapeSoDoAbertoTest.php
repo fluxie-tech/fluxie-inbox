@@ -15,6 +15,7 @@ class EscapeSoDoAbertoTest extends TestCase
             'sino' => ['resources/views/livewire/alerts/bell.blade.php', '@keydown.escape.window.capture="escape"'],
             'popover' => ['resources/views/components/popover.blade.php', 'x-on:keydown.escape.window.capture="escape"'],
             'respostas rápidas' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape.window.capture="closeQuickReplies($event)"'],
+            'lista do barra' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape.window.capture="closeQuickList($event)"'],
             'emoji' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape.window.capture="close(true, $event)"'],
             'prévia da foto' => ['resources/views/livewire/inbox/media.blade.php', 'x-data="photoPreview" x-on:keydown.escape.window.capture="escape"'],
             'prévia do PDF' => ['resources/views/livewire/inbox/media.blade.php', 'x-data="pdfPreview" x-on:keydown.escape.window.capture="escape"'],
