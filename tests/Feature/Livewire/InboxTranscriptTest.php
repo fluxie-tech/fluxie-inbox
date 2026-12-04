@@ -114,6 +114,9 @@ class InboxTranscriptTest extends TestCase
 
         $this->assertStringNotContainsString('data-testid="bubble-tail"', $bubble);
         $this->assertStringContainsString('border-dashed', $bubble);
+        $this->assertStringContainsString('border-ink-3', $bubble);
+        $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $bubble, 'mesmo fundo da bolha da equipe');
+        $this->assertStringNotContainsString('[--bubble-bg:var(--color-surface)]', $bubble);
         $this->assertStringContainsString('rounded-lg', $bubble);
         $this->assertStringNotContainsString('rounded-se-none', $bubble);
         $this->assertStringContainsString('p-[2px]', $bubble, 'a borda de 1 px completa os 3 px');

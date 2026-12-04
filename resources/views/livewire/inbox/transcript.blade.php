@@ -107,9 +107,9 @@
     <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5' : ($loop->first ? '' : 'mt-2') }}">
         <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] text-sm text-ink {{ $sticker ? 'flex flex-col gap-3' : 'rounded-lg shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] '.($outside ? 'p-[2px]' : 'p-[3px]') }} {{ $tail ? ($out ? 'rounded-se-none' : 'rounded-ss-none') : '' }} {{ $hasMenu && ! $sticker ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
             // Cada tipo tem a sua cara: cliente (cheia, branca), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
-            // (tracejada). O âmbar fica só para nota interna e aviso. A figurinha solta não tem fundo: só define a cor da pílula da hora.
+            // (tracejada, no fundo da equipe). O âmbar fica só para nota interna e aviso. A figurinha solta não tem fundo: só define a cor da pílula da hora.
             $sticker => ($out ? 'items-end [--bubble-bg:var(--color-bubble-out)]' : 'items-start [--bubble-bg:var(--color-surface)]'),
-            $outside => 'border border-dashed border-ink-3 bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
+            $outside => 'border border-dashed border-ink-3 bg-(--bubble-bg) [--bubble-bg:var(--color-bubble-out)]',
             $message->origin === \App\Enums\MessageOrigin::BOT => 'bg-(--bubble-bg) [--bubble-bg:color-mix(in_oklab,var(--color-bot)_15%,var(--color-canvas))]',
             $out => 'bg-(--bubble-bg) [--bubble-bg:var(--color-bubble-out)]',
             default => 'bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',

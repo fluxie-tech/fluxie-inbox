@@ -464,7 +464,7 @@ sem borda e com uma sombra fina (`0 1px .5px rgb(0 0 0 / .13)`):
   próprio usuário) dentro dela, no topo.
 - **Automação:** bolha com 15 % de índigo sobre `canvas` e o rótulo "Automação · resposta automática" em JetBrains Mono 12 px,
   caixa-alta, índigo (`typography.code`).
-- **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`, sempre de quatro cantos arredondados e sem cauda. O aviso
+- **Enviada pelo celular:** bolha `bubble-out` (o fundo da equipe) com borda tracejada em `ink-3` (3:1 sobre `bubble-out`, coberto pelo `ThemeTokensTest`), sempre de quatro cantos arredondados e sem cauda. O aviso
   "Enviada pelo celular" (ícone de celular de 14 px e 12 px `ink-2`) abre a bolha, sem caixa-alta nem mono.
 - **Mensagem apagada:** ícone `no-symbol` de 16 px e o texto em 14 px `ink-2` itálico ("Mensagem apagada pelo cliente", "...pelo atendente"
   ou "...no celular"), sem caixa-alta nem mono.
