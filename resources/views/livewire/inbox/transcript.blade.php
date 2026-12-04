@@ -75,10 +75,20 @@
             && ((str_starts_with((string) $message->media_mime, 'image/') && $message->media_mime !== 'image/webp') || str_starts_with((string) $message->media_mime, 'video/'));
         // Áudio com arquivo: a hora vai para a linha da duração, dentro da caixa do player (ver `media.blade.php`).
         $audio = $message->hasMedia() && ($message->media_ref !== null || $message->media_path !== null) && str_starts_with((string) $message->media_mime, 'audio/');
+        // Documento com arquivo: a hora vai dentro do cartão (ver `media.blade.php`).
+        $document = $message->hasMedia() && ($message->media_ref !== null || $message->media_path !== null)
+            && ! preg_match('#^(image|video|audio)/#', (string) $message->media_mime) && ! in_array($message->type, ['view_once', 'location', 'contact'], true);
+        // Figurinha simples (cliente ou equipe no meio do grupo) fica sem bolha, com a hora numa pílula embaixo; com citação, apagada, nota,
+        // legenda, nome do atendente, bot ou celular ela volta para a bolha.
+        $sticker = $message->media_mime === 'image/webp' && ($message->media_ref !== null || $message->media_path !== null)
+            && ! $message->quoted_snapshot && ! $message->revoked_at && $message->body === '' && $row->author === null
+            && ! in_array($message->origin, [\App\Enums\MessageOrigin::FORA_DO_PAINEL, \App\Enums\MessageOrigin::BOT], true);
         $timeMode = match (true) {
+            $sticker => 'pill',
             $message->body !== '' && ! in_array($message->type, ['location', 'contact', 'view_once'], true) => 'inline',
             $visual && $message->body === '' => 'overlay',
             $audio => 'audio',
+            $document => 'card',
             default => 'below',
         };
         // Folga igual dos dois lados (px-3). Com mouse o botão cobre o canto por cima do conteúdo, com degradê, como no WhatsApp Web; só no toque (sem hover) pe-9 reserva o espaço dele.
@@ -87,21 +97,22 @@
         $menuOverMedia = $message->origin !== \App\Enums\MessageOrigin::BOT && ! $outside
             && ($message->quoted_snapshot || $message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true));
         // Cauda e canto reto só na primeira bolha do grupo; a tracejada (celular) fica sempre `rounded-lg`, sem cauda.
-        $tail = ! $row->continues && ! $outside;
+        $tail = ! $row->continues && ! $outside && ! $sticker;
         $resend = $out && ! $readonly && $message->delivery_status === \App\Enums\DeliveryStatus::FAILED
             ? app(\App\Services\Inbox\ResendTicketMessage::class)->kind($message, auth()->user())
             : 'none';
     @endphp
 
     <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5' : ($loop->first ? '' : 'mt-2') }}">
-        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-lg {{ $outside ? 'p-[2px]' : 'p-[3px]' }} shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] {{ $tail ? ($out ? 'rounded-se-none' : 'rounded-ss-none') : '' }} text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
+        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] text-sm text-ink {{ $sticker ? 'flex flex-col gap-3' : 'rounded-lg shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] '.($outside ? 'p-[2px]' : 'p-[3px]') }} {{ $tail ? ($out ? 'rounded-se-none' : 'rounded-ss-none') : '' }} {{ $hasMenu && ! $sticker ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
             // Cada tipo tem a sua cara: cliente (cheia, branca), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
-            // (tracejada). O âmbar fica só para nota interna e aviso.
+            // (tracejada). O âmbar fica só para nota interna e aviso. A figurinha solta não tem fundo: só define a cor da pílula da hora.
+            $sticker => ($out ? 'items-end [--bubble-bg:var(--color-bubble-out)]' : 'items-start [--bubble-bg:var(--color-surface)]'),
             $outside => 'border border-dashed border-ink-3 bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
             $message->origin === \App\Enums\MessageOrigin::BOT => 'bg-(--bubble-bg) [--bubble-bg:color-mix(in_oklab,var(--color-bot)_15%,var(--color-canvas))]',
             $out => 'bg-(--bubble-bg) [--bubble-bg:var(--color-bubble-out)]',
             default => 'bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
-        } }}" @if ($row->continues) data-continues="1" @endif @if ($hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @endif>
+        } }}" @if ($sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @endif>
             @if ($tail)
                 @include('livewire.inbox.bubble-tail', ['out' => $out])
             @endif
@@ -259,6 +270,8 @@
                 <div class="px-1.5 py-[3px]">
                     @include('livewire.inbox.message-time', ['mode' => 'below'])
                 </div>
+            @elseif ($timeMode === 'pill')
+                @include('livewire.inbox.message-time', ['mode' => 'pill'])
             @endif
         </div>
 

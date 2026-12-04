@@ -34,7 +34,7 @@
         @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp
         {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. --}}
         <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
-            <button type="button" data-photo-box x-on:click="open = true" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-lg" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="size-full object-cover"></button>
+            <button type="button" data-photo-box x-on:click="open = true" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="size-full object-cover"></button>
             <template x-teleport="body">
                 <div data-photo-preview x-show="open" x-cloak x-on:click="open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
                     <button type="button" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
@@ -56,14 +56,14 @@
     </div>
 @elseif (str_starts_with($mime, 'video/'))
     <div class="relative w-fit max-w-full">
-        <video controls preload="metadata" src="{{ $url }}" class="{{ $message->media_height > $message->media_width ? 'aspect-[9/16] w-44' : 'aspect-video w-72' }} max-w-full rounded-lg bg-black object-contain"></video>
+        <video controls preload="metadata" src="{{ $url }}" class="{{ $message->media_height > $message->media_width ? 'aspect-[9/16] w-44' : 'aspect-video w-72' }} max-w-full rounded-md bg-black object-contain"></video>
         {{-- No vídeo a hora sobe acima da barra de controles nativa. --}}
         @if (($timeMode ?? null) === 'overlay')
             <div class="pointer-events-none absolute inset-x-0 top-0 h-7">@include('livewire.inbox.message-time', ['mode' => 'overlay'])</div>
         @endif
     </div>
 @else
-    {{-- Documento como o cartão do WhatsApp: ícone do tipo, nome, "TIPO · tamanho" e, sob um filete, um botão (Abrir no PDF, Baixar no resto) --}}
+    {{-- Documento como o cartão do WhatsApp: selo do tipo, nome, "TIPO · tamanho" e a hora dentro do cartão; abaixo, já fora dele, os botões (PDF: Abrir e Baixar; o resto: Baixar) --}}
     @php
         $extension = \App\Support\MediaPresentation::extension($message->media_name, $mime);
         $badge = \App\Support\MediaPresentation::badge($extension);
@@ -71,9 +71,10 @@
         $tones = ['blue' => 'bg-blue-600', 'green' => 'bg-green-600', 'orange' => 'bg-orange-500', 'red' => 'bg-red-600', 'gray' => 'bg-zinc-400'];
     @endphp
     @php $isPdf = $mime === 'application/pdf'; @endphp
-    <div @if ($isPdf) x-data="pdfPreview" x-on:keydown.escape.window.capture="escape" @endif data-document-card class="w-72 max-w-full overflow-hidden rounded-lg border border-line bg-canvas/60">
+    <div @if ($isPdf) x-data="pdfPreview" x-on:keydown.escape.window.capture="escape" @endif class="w-72 max-w-full">
+        <div data-document-card class="overflow-hidden rounded-md bg-black/6 dark:bg-black/22">
         <div class="flex items-center gap-3 px-3 py-2">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white {{ $tones[$badge['tone']] }}">
+            <span class="flex size-[34px] shrink-0 items-center justify-center rounded-md text-xs font-bold text-white {{ $tones[$badge['tone']] }}">
                 @if ($badge['label'] !== '')
                     {{ $badge['label'] }}
                 @else
@@ -81,16 +82,20 @@
                 @endif
             </span>
             <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm font-medium text-ink">{{ $message->media_name ?? 'Arquivo' }}</span>
+                <span class="block line-clamp-2 text-sm font-medium text-ink">{{ $message->media_name ?? 'Arquivo' }}</span>
                 @if ($meta !== '')
                     <span data-document-meta class="block text-xs text-ink-2">{{ $meta }}</span>
                 @endif
             </span>
         </div>
-        {{-- Um botão só: o PDF abre numa prévia por cima do app (sem nova aba); o resto só baixa (e o sistema abre com o app padrão). --}}
-        <div class="border-t border-line text-center text-sm font-medium text-accent-content">
+        @if (($timeMode ?? null) === 'card')
+            @include('livewire.inbox.message-time', ['mode' => 'card'])
+        @endif
+        </div>
+        {{-- O PDF abre numa prévia por cima do app (sem nova aba) e também baixa; o resto só baixa (e o sistema abre com o app padrão). --}}
+        <div @class(['mt-1 text-center text-sm font-medium text-accent-content', 'grid grid-cols-2 gap-1' => $isPdf])>
             @if ($isPdf)
-                <button type="button" data-pdf-open x-ref="opener" x-on:click="show" class="block w-full py-1.5 hover:bg-canvas">Abrir</button>
+                <button type="button" data-pdf-open x-ref="opener" x-on:click="show" class="block w-full rounded-md bg-black/6 py-1.5 hover:bg-black/10 dark:bg-black/22 dark:hover:bg-black/30">Abrir</button>
                 <template x-teleport="body">
                     <div data-pdf-preview role="dialog" aria-modal="true" aria-label="{{ $message->media_name ?? 'PDF' }}" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex flex-col gap-2 bg-black/85 p-4">
                         <div class="flex items-center gap-3 text-white">
@@ -103,9 +108,8 @@
                         </template>
                     </div>
                 </template>
-            @else
-                <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" class="block py-1.5 hover:bg-canvas">Baixar</a>
             @endif
+            <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" class="block rounded-md bg-black/6 py-1.5 hover:bg-black/10 dark:bg-black/22 dark:hover:bg-black/30">Baixar</a>
         </div>
     </div>
 @endif

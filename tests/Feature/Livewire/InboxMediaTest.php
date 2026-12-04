@@ -3,11 +3,13 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Message;
+use App\Models\MessageReaction;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,11 +102,11 @@ class InboxMediaTest extends TestCase
         $this->assertSame(['overlay'], $this->timeModes(['media_ref' => 'a.mp4', 'media_mime' => 'video/mp4']));
     }
 
-    public function test_audio_tem_a_hora_na_linha_da_duracao_e_documento_abaixo(): void
+    public function test_audio_tem_a_hora_na_linha_da_duracao_e_documento_dentro_do_cartao(): void
     {
         $this->assertSame(['audio'], $this->timeModes(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg']));
-        // A segunda chamada soma uma bolha à mesma conversa: áudio e documento.
-        $this->assertSame(['audio', 'below'], $this->timeModes(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf']));
+        // A segunda chamada soma uma bolha à mesma conversa: áudio e documento (hora dentro do cartão).
+        $this->assertSame(['audio', 'card'], $this->timeModes(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf']));
     }
 
     public function test_a_hora_do_audio_existe_uma_vez_e_dentro_da_bolha_do_audio(): void
@@ -401,5 +403,103 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
     public function test_legenda_continua_visivel_junto_da_midia(): void
     {
         $this->screen(['body' => 'segue a foto', 'media_ref' => 'a.jpg', 'media_mime' => 'image/jpeg'])->assertSee('segue a foto');
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function standaloneSticker(array $attributes = []): string
+    {
+        return $this->screen(array_merge(['media_ref' => 's.webp', 'media_mime' => 'image/webp'], $attributes))->html();
+    }
+
+    public function test_foto_e_video_ficam_na_moldura_com_cantos_de_6_px_e_a_caixa_reservada_igual(): void
+    {
+        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg', 'media_width' => 600, 'media_height' => 800])
+            ->assertSeeHtml('w-72')
+            ->assertSeeHtml('aspect-ratio: 600 / 800')
+            ->assertSeeHtml('cursor-zoom-in overflow-hidden rounded-md');
+        $this->screen(['media_ref' => 'v.mp4', 'media_mime' => 'video/mp4', 'media_width' => 720, 'media_height' => 1280])
+            ->assertSeeHtml('aspect-[9/16] w-44')
+            ->assertSeeHtml('max-w-full rounded-md bg-black');
+    }
+
+    public function test_figurinha_do_cliente_fica_sem_bolha_com_a_hora_em_pilula_12_px_abaixo(): void
+    {
+        $html = $this->standaloneSticker();
+
+        $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
+        $this->assertMatchesRegularExpression('/<div x-data="messageEdit" class="[^"]*gap-3[^"]*items-start[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/data-testid="message-time"[^>]*data-time-mode="pill"[^>]*class="[^"]*px-2 py-0\.5[^"]*bg-\(--bubble-bg\)/', $html);
+    }
+
+    public function test_figurinha_da_equipe_sem_nome_fica_a_direita_com_tiques(): void
+    {
+        Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'body' => 'antes', 'sent_at' => now()->subMinute()]);
+
+        $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
+
+        $this->assertMatchesRegularExpression('/<div x-data="messageEdit" class="[^"]*items-end[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/data-time-mode="pill".*?aria-label="[A-Za-zê ]+"/s', $html);
+    }
+
+    public function test_figurinha_citando_apagada_ou_do_celular_fica_na_bolha(): void
+    {
+        foreach ([
+            ['quoted_snapshot' => ['author' => 'Maria', 'type' => 'text', 'excerpt' => 'oi']],
+            ['revoked_at' => now()],
+            ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL],
+        ] as $attributes) {
+            $html = $this->standaloneSticker($attributes);
+
+            $this->assertStringNotContainsString('sticker-standalone', $html, json_encode($attributes));
+            $this->assertStringContainsString('rounded-lg', $html);
+        }
+    }
+
+    public function test_figurinha_da_equipe_no_inicio_do_grupo_fica_na_bolha_com_o_nome(): void
+    {
+        $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
+
+        $this->assertStringNotContainsString('sticker-standalone', $html);
+        $this->assertStringContainsString('data-testid="author-line"', $html);
+    }
+
+    public function test_figurinha_sem_bolha_com_reacao_ancora_a_pilula_embaixo(): void
+    {
+        $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 's.webp', 'media_mime' => 'image/webp']);
+        MessageReaction::create(['message_id' => $message->id, 'by' => 'client', 'emoji' => '❤️', 'reacted_at' => now()]);
+
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(1, (new \DOMXPath($dom))->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="reactions"]')->length);
+    }
+
+    public function test_cartao_de_arquivo_sem_borda_com_hora_dentro(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $this->assertSame(1, preg_match('/<div[^>]*data-document-card[^>]*class="([^"]*)"/', $html, $m));
+        $this->assertStringNotContainsString('border-line', $m[1]);
+        $this->assertStringContainsString('bg-black/6', $m[1]);
+        $this->assertStringContainsString('size-[34px]', $html);
+        $this->assertStringContainsString('line-clamp-2', $html);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(1, (new \DOMXPath($dom))->query('//*[@data-document-card]//*[@data-testid="message-time"][@data-time-mode="card"]')->length);
+    }
+
+    public function test_pdf_tem_abrir_e_baixar_lado_a_lado_e_outro_tipo_so_baixar(): void
+    {
+        // Primeiro o .docx: cada `screen()` soma uma bolha à mesma conversa, e o "Abrir" do PDF apareceria na página dele.
+        $docx = $this->screen(['media_ref' => 'c.docx', 'media_mime' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'media_name' => 'c.docx'])->html();
+
+        $this->assertStringContainsString('>Baixar</a>', $docx);
+        $this->assertStringNotContainsString('data-pdf-open', $docx);
+
+        $pdf = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $this->assertMatchesRegularExpression('/grid grid-cols-2[^>]*>(?:<!--.*?-->|\s)*<button[^>]*data-pdf-open[^>]*>Abrir<\/button>.*?<\/template>(?:<!--.*?-->|\s)*<a [^>]*download[^>]*>Baixar<\/a>(?:<!--.*?-->|\s)*<\/div>/s', $pdf);
     }
 }
