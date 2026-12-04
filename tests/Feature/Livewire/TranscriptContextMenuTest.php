@@ -57,6 +57,15 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertMatchesRegularExpression('/<div[^>]*data-message-menu="'.$message->id.'"[^>]*tabindex="-1"|<div[^>]*tabindex="-1"[^>]*data-message-menu="'.$message->id.'"/', $html);
     }
 
+    public function test_chevron_ignora_o_morph_para_nao_perder_o_aria_expanded_com_mensagem_nova(): void
+    {
+        [$me, $ticket] = $this->conversa();
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertMatchesRegularExpression('/<button[^>]*data-menu-button[^>]*wire:ignore\.self|<button[^>]*wire:ignore\.self[^>]*data-menu-button/', $html);
+    }
+
     public function test_historico_tem_o_copiar_e_nenhuma_bolha_com_menu(): void
     {
         [$me, $ticket] = $this->conversa();
