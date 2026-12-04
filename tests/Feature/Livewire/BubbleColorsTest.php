@@ -49,7 +49,7 @@ class BubbleColorsTest extends TestCase
     /** As classes do `div` da bolha que contém o texto. */
     private function bubble(string $html, string $body): string
     {
-        $this->assertSame(1, preg_match('/<div x-data="messageEdit" class="([^"]*)"[^>]*>(?:(?!<div x-data="messageEdit").)*?'.preg_quote($body, '/').'/s', $html, $m), "bolha de '{$body}' ausente");
+        $this->assertSame(1, preg_match('/<div data-bubble class="([^"]*)"[^>]*>(?:(?!<div data-bubble).)*?'.preg_quote($body, '/').'/s', $html, $m), "bolha de '{$body}' ausente");
 
         return $m[1];
     }

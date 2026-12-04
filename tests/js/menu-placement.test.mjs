@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { placeMenu } from '../../resources/js/menu-placement.js';
+import { placeBar, placeMenu } from '../../resources/js/menu-placement.js';
 
 const VIEW = { viewportWidth: 1000, viewportHeight: 800 };
 const MENU = { menuWidth: 150, menuHeight: 100 };
@@ -40,4 +40,17 @@ test('placeMenu: menu mais alto que a área nunca sobe acima do teto', () => {
     const r = placeMenu({ button: { top: 100, bottom: 120, right: 500 }, menuWidth: 150, menuHeight: 900, area: { top: 50, bottom: 700 }, ...VIEW });
 
     assert.equal(r.top, 58);
+});
+
+const BAR = { barWidth: 200, barHeight: 32, viewportWidth: 1000 };
+const FACE = { top: 100, bottom: 124, left: 400, right: 424 };
+
+test('placeBar: na saída alinha à direita da carinha e cresce da direita; na entrada alinha à esquerda', () => {
+    assert.deepEqual(placeBar({ button: FACE, ...BAR, out: true }), { top: 96, left: 224, origin: 'right' });
+    assert.deepEqual(placeBar({ button: FACE, ...BAR, out: false }), { top: 96, left: 400, origin: 'left' });
+});
+
+test('placeBar: nunca sai da tela', () => {
+    assert.equal(placeBar({ button: { ...FACE, left: 950, right: 974 }, ...BAR, out: false }).left, 792);
+    assert.equal(placeBar({ button: { ...FACE, left: 26, right: 50 }, ...BAR, out: true }).left, 8);
 });

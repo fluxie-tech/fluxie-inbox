@@ -155,15 +155,15 @@ class InboxTranscriptTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
         $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
-        $this->assertMatchesRegularExpression('/id="message-\d+".*?<div x-data="messageEdit".*?data-testid="author-line"[^>]*text-xs font-semibold text-ink[^>]*>Você<\/p>.*?da equipe/s', $html);
+        $this->assertMatchesRegularExpression('/id="message-\d+".*?<div data-bubble.*?data-testid="author-line"[^>]*text-xs font-semibold text-ink[^>]*>Você<\/p>.*?da equipe/s', $html);
         $this->assertStringContainsString('data-testid="author-line"', $this->bubbleOf($html, 'da equipe'));
         $this->assertStringNotContainsString('data-testid="author-line"', $this->bubbleOf($html, 'da equipe 2'));
     }
 
-    /** O trecho da bolha que contém o texto: de um `messageEdit` até o próximo. */
+    /** O trecho da bolha que contém o texto: de um `data-bubble` até o próximo. */
     private function bubbleOf(string $html, string $text): string
     {
-        foreach (array_slice(explode('<div x-data="messageEdit"', $html), 1) as $chunk) {
+        foreach (array_slice(explode('<div data-bubble', $html), 1) as $chunk) {
             if (preg_match('/>\s*'.preg_quote($text, '/').'\s*(?:<|$)/', $chunk) === 1) {
                 return $chunk;
             }
@@ -467,7 +467,7 @@ class InboxTranscriptTest extends TestCase
             $this->assertStringContainsString($classe, $c[1]);
         }
         $this->assertDoesNotMatchRegularExpression('/(^|\s)mt-2(\s|$)/', $c[1]);
-        $this->assertStringContainsString('<div class="flow-root px-1.5 py-[3px]"><p x-show="! editing"', preg_replace('/>\s+</', '><', $html), 'sem flow-root a hora que quebra de linha sai por baixo da bolha');
+        $this->assertStringContainsString('<div class="flow-root px-1.5 py-[3px]"><p ', preg_replace('/>\s+</', '><', $html), 'sem flow-root a hora que quebra de linha sai por baixo da bolha');
     }
 
     public function test_citacao_na_bolha_tem_barra_e_nome_na_cor_da_citacao_e_ate_duas_linhas(): void
@@ -700,12 +700,14 @@ class InboxTranscriptTest extends TestCase
         [$me, $ticket] = $this->mine();
         $this->say($ticket, 'Texto para copiar')->update(['wa_message_id' => 'W1']);
 
-        $this->assertStringContainsString('copy(', $this->menuHtml($me, $ticket));
+        $html = $this->menuHtml($me, $ticket);
+        $this->assertStringContainsString('copy()', $html);
+        $this->assertStringContainsString('data-body="Texto para copiar"', $html);
 
         $ticket->messages()->delete();
         Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);
 
-        $this->assertStringNotContainsString('copy(', $this->menuHtml($me, $ticket));
+        $this->assertStringNotContainsString('data-body', $this->menuHtml($me, $ticket));
     }
 
     public function test_menu_tem_adicionar_texto_as_notas_so_com_texto_e_com_permissao(): void
@@ -715,7 +717,8 @@ class InboxTranscriptTest extends TestCase
 
         $html = $this->menuHtml($me, $ticket);
         $this->assertStringContainsString('Adicionar texto às notas', $html);
-        $this->assertStringContainsString('noteFrom(', $html);
+        $this->assertStringContainsString('noteFrom()', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*data-message-menu[^>]* data-note[ >]/', $html);
 
         // Quem não pode responder o ticket não tem o campo de nota, então o item não aparece.
         $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
@@ -723,7 +726,9 @@ class InboxTranscriptTest extends TestCase
 
         $ticket->messages()->delete();
         Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);
-        $this->assertStringNotContainsString('Adicionar texto às notas', $this->menuHtml($me, $ticket));
+        $html = $this->menuHtml($me, $ticket);
+        $this->assertDoesNotMatchRegularExpression('/<div[^>]*data-message-menu[^>]* data-note[ >]/', $html);
+        $this->assertStringNotContainsString('data-body', $html);
     }
 
     public function test_dados_da_mensagem_lista_enviada_entregue_e_lida(): void
@@ -736,9 +741,11 @@ class InboxTranscriptTest extends TestCase
 
         $html = $this->menuHtml($me, $ticket);
 
+        // Os horários vão no `data-*` da bolha, no fuso de exibição, e o menu único os mostra.
         $this->assertStringContainsString('Dados da mensagem', $html);
-        foreach (['Enviada', 'Entregue', 'Lida'] as $label) {
-            $this->assertStringContainsString($label.'</dt>', $html);
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu[^>]*>/', $html, $tag));
+        foreach ([' data-out', 'data-sent="05/11 07:00"', 'data-delivered="05/11 07:01"', 'data-read="05/11 07:02"'] as $attr) {
+            $this->assertStringContainsString($attr, $tag[0]);
         }
     }
 
@@ -749,9 +756,11 @@ class InboxTranscriptTest extends TestCase
 
         $html = $this->menuHtml($me, $ticket);
 
-        $this->assertStringContainsString('Recebida</dt>', $html);
-        $this->assertStringNotContainsString('Entregue</dt>', $html);
-        $this->assertStringNotContainsString('Lida</dt>', $html);
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu[^>]*>/', $html, $tag));
+        $this->assertStringContainsString('data-sent="', $tag[0]);
+        foreach ([' data-out', ' data-delivered', ' data-read'] as $attr) {
+            $this->assertStringNotContainsString($attr, $tag[0]);
+        }
     }
 
     public function test_dados_da_mensagem_omite_horario_nulo(): void
@@ -761,9 +770,11 @@ class InboxTranscriptTest extends TestCase
 
         $html = $this->menuHtml($me, $ticket);
 
-        $this->assertStringContainsString('Enviada</dt>', $html);
-        $this->assertStringNotContainsString('Entregue</dt>', $html);
-        $this->assertStringNotContainsString('Lida</dt>', $html);
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu[^>]*>/', $html, $tag));
+        $this->assertStringContainsString(' data-out', $tag[0]);
+        $this->assertStringContainsString('data-sent="', $tag[0]);
+        $this->assertStringNotContainsString(' data-delivered', $tag[0]);
+        $this->assertStringNotContainsString(' data-read', $tag[0]);
     }
 
     public function test_carinha_de_reacao_aparece_com_permissao_e_traz_os_emojis_da_barra(): void

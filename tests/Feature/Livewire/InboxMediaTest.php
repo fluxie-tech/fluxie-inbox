@@ -428,7 +428,7 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
         $html = $this->standaloneSticker();
 
         $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
-        $this->assertMatchesRegularExpression('/<div x-data="messageEdit" class="[^"]*gap-3[^"]*items-start[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/<div data-bubble class="[^"]*gap-3[^"]*items-start[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
         $this->assertMatchesRegularExpression('/data-testid="message-time"[^>]*data-time-mode="pill"[^>]*class="[^"]*px-2 py-0\.5[^"]*bg-\(--bubble-bg\)/', $html);
     }
 
@@ -438,7 +438,7 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
 
         $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
 
-        $this->assertMatchesRegularExpression('/<div x-data="messageEdit" class="[^"]*items-end[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/<div data-bubble class="[^"]*items-end[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
         $this->assertMatchesRegularExpression('/data-time-mode="pill".*?aria-label="[A-Za-zê ]+"/s', $html);
     }
 

@@ -1,4 +1,4 @@
-// Contas do botão direito na conversa (resources/js/conversation-context-menu.js e message-menu.js), sem tocar no DOM para testar em node.
+// Contas do botão direito na conversa (resources/js/conversation-context-menu.js), sem tocar no DOM para testar em node.
 
 /** Retângulo de tamanho zero no ponto do clique, para `placeMenu`: com a direita à largura do menu, ele abre à direita do ponto. */
 export function pointRect(x, y, menuWidth) {
@@ -17,4 +17,23 @@ export async function copyText(text, { clipboard, legacy }) {
     } catch {
         legacy();
     }
+}
+
+/** O que a bolha diz ao menu único (`data-*` da tag com `data-message-menu`). Atributo sem valor chega como '': flag é "existe", nunca truthiness. */
+export function messageTarget(dataset) {
+    const has = (name) => dataset[name] !== undefined;
+
+    return {
+        id: has('messageMenu') ? Number(dataset.messageMenu) : null,
+        react: has('react'),
+        hasText: has('body'),
+        body: dataset.body ?? '',
+        note: has('note'),
+        edit: has('edit'),
+        revoke: has('revoke'),
+        out: has('out'),
+        sent: dataset.sent ?? '',
+        delivered: dataset.delivered ?? '',
+        read: dataset.read ?? '',
+    };
 }

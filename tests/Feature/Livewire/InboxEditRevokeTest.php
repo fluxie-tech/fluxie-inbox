@@ -68,6 +68,14 @@ class InboxEditRevokeTest extends TestCase
         ]);
     }
 
+    /** A tag da bolha (onde ficam os `data-*` do menu): `data-edit` e `data-revoke` dizem o que o menu único oferece. */
+    private function bubbleTag(string $html, int $id): string
+    {
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$id.'"[^>]*>/', $html, $m), "bolha {$id} sem menu");
+
+        return $m[0];
+    }
+
     private function inbox(): Testable
     {
         return Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
@@ -77,10 +85,15 @@ class InboxEditRevokeTest extends TestCase
     {
         $html = $this->inbox()->html();
 
-        $this->assertStringContainsString('$parent.revoke('.$this->mine->id.')', $html);
-        $this->assertStringContainsString('saveEdit('.$this->mine->id.')', $html);
-        $this->assertStringNotContainsString('$parent.revoke('.$this->client->id.')', $html);
-        $this->assertStringNotContainsString('saveEdit('.$this->client->id.')', $html);
+        $mine = $this->bubbleTag($html, $this->mine->id);
+        $client = $this->bubbleTag($html, $this->client->id);
+
+        $this->assertStringContainsString(' data-revoke', $mine);
+        $this->assertStringContainsString(' data-edit', $mine);
+        $this->assertStringContainsString('x-show="editingId === '.$this->mine->id.'"', $html);
+        $this->assertStringNotContainsString(' data-revoke', $client);
+        $this->assertStringNotContainsString(' data-edit', $client);
+        $this->assertStringNotContainsString('editingId === '.$this->client->id.'"', $html);
     }
 
     public function test_item_editar_some_depois_de_15_min_mas_apagar_continua(): void
@@ -89,8 +102,11 @@ class InboxEditRevokeTest extends TestCase
 
         $html = $this->inbox()->html();
 
-        $this->assertStringNotContainsString('saveEdit('.$this->mine->id.')', $html);
-        $this->assertStringContainsString('$parent.revoke('.$this->mine->id.')', $html);
+        $tag = $this->bubbleTag($html, $this->mine->id);
+
+        $this->assertStringNotContainsString(' data-edit', $tag);
+        $this->assertStringNotContainsString('editingId === '.$this->mine->id.'"', $html);
+        $this->assertStringContainsString(' data-revoke', $tag);
     }
 
     public function test_editar_pela_tela_chama_o_waha_e_o_texto_so_muda_pelo_eco(): void
@@ -130,8 +146,9 @@ class InboxEditRevokeTest extends TestCase
 
         $html = $this->inbox()->html();
 
-        $this->assertStringNotContainsString('$parent.revoke('.$old->id.')', $html);
-        $this->assertStringContainsString('$parent.revoke('.$this->own(['wa_message_id' => 'NEW1', 'sent_at' => now()->subHour()])->id.')', $this->inbox()->html());
+        $this->assertStringNotContainsString(' data-revoke', $this->bubbleTag($html, $old->id));
+        $new = $this->own(['wa_message_id' => 'NEW1', 'sent_at' => now()->subHour()]);
+        $this->assertStringContainsString(' data-revoke', $this->bubbleTag($this->inbox()->html(), $new->id));
     }
 
     public function test_apagar_fora_do_prazo_avisa_sem_chamar_o_whatsapp(): void
@@ -168,7 +185,7 @@ class InboxEditRevokeTest extends TestCase
         $this->travelTo(now()->startOfSecond());
         $msg = $this->own(['wa_message_id' => 'EDGE1', 'sent_at' => now()->subHours(Message::REVOKE_WINDOW_HOURS)]);
 
-        $this->assertStringContainsString('$parent.revoke('.$msg->id.')', $this->inbox()->html());
+        $this->assertStringContainsString(' data-revoke', $this->bubbleTag($this->inbox()->html(), $msg->id));
     }
 
     public function test_editar_vale_com_15_minutos_exatos(): void
@@ -176,7 +193,10 @@ class InboxEditRevokeTest extends TestCase
         $this->travelTo(now()->startOfSecond());
         $msg = $this->own(['wa_message_id' => 'EDGE2', 'sent_at' => now()->subMinutes(Message::EDIT_WINDOW_MINUTES)]);
 
-        $this->assertStringContainsString('saveEdit('.$msg->id.')', $this->inbox()->html());
+        $html = $this->inbox()->html();
+
+        $this->assertStringContainsString(' data-edit', $this->bubbleTag($html, $msg->id));
+        $this->assertStringContainsString('x-show="editingId === '.$msg->id.'"', $html);
     }
 
     public function test_rotulo_de_apagada_diz_quem_apagou(): void

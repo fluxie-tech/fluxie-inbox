@@ -68,8 +68,11 @@ class InboxReactTest extends TestCase
         $component = $this->inbox();
 
         foreach (['👍', '❤️', '😂', '😮', '😢', '🙏'] as $emoji) {
-            $component->assertSeeHtml("\$parent.react({$this->original->id}, '{$emoji}')");
+            $component->assertSeeHtml("react('{$emoji}')");
         }
+
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$this->original->id.'"[^>]*>/', $component->html(), $tag));
+        $this->assertStringContainsString(' data-react', $tag[0]);
 
         $component->call('react', $this->original->id, '👍');
 
@@ -85,6 +88,9 @@ class InboxReactTest extends TestCase
         $this->assertStringContainsString('x-ref="menu"', $html);
         $this->assertStringContainsString('class="fixed z-50', $html);
         $this->assertStringContainsString('x-bind:style="style"', $html);
+        $this->assertStringContainsString('x-ref="actions"', $html);
+        $this->assertStringContainsString('x-bind:style="actionsStyle"', $html);
+        $this->assertStringContainsString('x-bind:style="barStyle"', $html);
         $this->assertStringNotContainsString('absolute end-0 top-full', $html);
     }
 
