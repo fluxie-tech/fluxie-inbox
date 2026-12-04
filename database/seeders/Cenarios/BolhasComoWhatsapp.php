@@ -18,7 +18,7 @@ use Illuminate\Database\Seeder;
 /**
  * Conversa em dois dias para conferir as bolhas como no WhatsApp: hora que cai para a linha de baixo, nome só na primeira
  * do grupo da equipe, bolha tracejada (enviada do celular), apagada, áudio com onda, figurinha solta com reação,
- * documento de nome longo e resposta citando foto.
+ * documento de nome longo, resposta citando foto e reação em bolha de texto dos dois lados.
  */
 class BolhasComoWhatsapp extends Seeder
 {
@@ -41,12 +41,14 @@ class BolhasComoWhatsapp extends Seeder
         $celular = ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL];
 
         // Ontem
-        $this->mensagem($ticket, $this->ontem(16, 40), "Boa tarde! Preciso saber sobre o pedido de ontem.\nO prazo combinado de entrega era de cinco dias úteis, certo?", $cliente);
+        $pergunta = $this->mensagem($ticket, $this->ontem(16, 40), "Boa tarde! Preciso saber sobre o pedido de ontem.\nO prazo combinado de entrega era de cinco dias úteis, certo?", $cliente);
         $foto = $this->midia($ticket, 'foto-do-pedido.png', 'image/png', MidiasDaConversa::imagem(600, 800, 'png'), $this->ontem(16, 41), $cliente + ['media_width' => 600, 'media_height' => 800]);
         $this->mensagem($ticket, $this->ontem(16, 45), 'Boa tarde! Vou conferir agora.', $painel);
-        $this->mensagem($ticket, $this->ontem(16, 46), 'Já localizei o seu pedido.', $painel);
+        $localizei = $this->mensagem($ticket, $this->ontem(16, 46), 'Já localizei o seu pedido.', $painel);
         $this->mensagem($ticket, $this->ontem(16, 47), 'Ele saiu para entrega hoje cedo.', $painel);
         $this->mensagem($ticket, $this->ontem(16, 50), 'Mandei uma mensagem pelo celular também.', $celular);
+        $this->reacao($pergunta, 'me', '👍', $this->ontem(16, 42));
+        $this->reacao($localizei, 'contact', '🙏', $this->ontem(16, 48));
 
         // Hoje
         $this->mensagem($ticket, $this->hoje(3000), 'Essa mensagem foi apagada pelo cliente.', $cliente)->forceFill(['revoked_at' => now()])->save();

@@ -234,6 +234,11 @@ class AmbienteDeTesteSeederTest extends TestCase
             $this->assertTrue(Message::mediaDisk()->exists((string) $f->media_path));
         }
 
+        // Reação também em bolha de texto, do cliente e da equipe, para ver a pastilha na bolha normal.
+        foreach ([MessageDirection::IN, MessageDirection::OUT] as $direcao) {
+            $this->assertTrue($m->contains(fn (Message $x) => $x->type === 'text' && $x->direction === $direcao && $x->reactions()->exists()), "reação em texto {$direcao->value}");
+        }
+
         $pdf = $m->firstWhere('media_mime', 'application/pdf');
         $this->assertSame(MessageDirection::IN, $pdf->direction);
         $this->assertGreaterThan(80, mb_strlen($pdf->media_name));
