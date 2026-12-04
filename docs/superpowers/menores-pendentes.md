@@ -99,7 +99,6 @@ Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar
 - T7, `resources/views/livewire/inbox/inbox.blade.php:197` e `queue-card.blade.php:36`: `data-presence-viewers` repetido no cabeçalho e no card; os testes só olham o markup.
 - T8, `app/Livewire/Team/Index.php` e `resources/js/team-presence.js`: refresh da Equipe sem debounce e lista sem limite; o `where` varre o DOM a cada segundo; o supervisor sempre aparece "na Fila" na própria linha.
 - T9, `app/Services/Inbox/NoteMentions.php:39` e `app/Support/NoteBody.php`: homônimos escolhidos e depois trocados notificam os dois; dois homônimos em `@` diferentes (o segundo perde o id); o teste de consultas depende de não haver mensagens; nome com `*`, `_` ou `~` perde o destaque (WhatsAppText); `notify` depois do create (mesmo padrão do `TicketAssigned`).
-- T10 (pré-existente), `app/Services/Inbox/TranscriptQuery.php`: pega as 200 notas mais antigas desde a mensagem mais antiga; notas mais novas somem quando passa de 200.
 - Revisão final M-4, `resources/js/voice-recorder.js` ~188-201: a gravação de voz é descartada no JS quando outro assume antes.
 - Revisão final M-5, `app/Livewire/Inbox/Inbox.php:38`: `send`/`sendVoice` sem filtro de visibilidade e `$ticketId` sem `#[Locked]` (pré-existente); com `ticketId` adulterado, o atendente vê o primeiro nome de quem respondeu numa EM_ATENDIMENTO sem setor; nada é enviado.
 

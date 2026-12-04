@@ -18,11 +18,13 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ReactToMessage;
 use App\Services\Inbox\SendFailure;
+use App\Services\Inbox\TranscriptQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Attributes\On;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use ReflectionAttribute;
 use ReflectionMethod;
@@ -270,18 +272,70 @@ class InboxTranscriptTest extends TestCase
         $this->assertSame('Você', $author[1] ?? null);
     }
 
-    public function test_mostra_as_200_ultimas_mensagens_em_ordem(): void
+    public function test_mostra_as_50_ultimas_mensagens_em_ordem(): void
     {
         $ticket = $this->ticket();
 
-        foreach (range(1, 205) as $n) {
+        foreach (range(1, 55) as $n) {
             $this->say($ticket, "msg-{$n};");
         }
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
             ->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSeeInOrder(['msg-6;', 'msg-100;', 'msg-205;'])
-            ->assertDontSee('msg-5;');
+            ->assertSeeInOrder(['msg-6;', 'msg-30;', 'msg-55;'])
+            ->assertDontSee('msg-5;')
+            ->assertSeeHtml('data-testid="load-older"');
+    }
+
+    public function test_ver_anteriores_traz_mais_50_e_some_no_fim(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 120) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $t->assertDontSee('msg-70;')->assertSee('msg-71;');
+
+        $t->call('loadOlder')->assertSee('msg-21;')->assertDontSee('msg-20;')->assertSeeHtml('data-testid="load-older"');
+        $t->call('loadOlder')->assertSee('msg-1;')->assertDontSeeHtml('data-testid="load-older"');
+    }
+
+    public function test_sem_mais_mensagens_nao_mostra_ver_anteriores(): void
+    {
+        $ticket = $this->ticket();
+        $this->say($ticket, 'unica;');
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+            ->test(Transcript::class, ['ticketId' => $ticket->id])
+            ->assertSee('unica;')
+            ->assertDontSeeHtml('data-testid="load-older"');
+    }
+
+    public function test_evento_mantem_as_mensagens_ja_carregadas(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 60) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $t->call('loadOlder');
+        $this->say($ticket, 'nova;');
+
+        $t->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
+            ->assertSee('msg-1;')->assertSee('nova;')->assertSet('shown', 100);
+    }
+
+    public function test_shown_e_travado(): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+            ->test(Transcript::class, ['ticketId' => $this->ticket()->id])
+            ->set('shown', 5000);
     }
 
     public function test_usuario_sem_acesso_ao_ticket_nao_ve_mensagens(): void
@@ -460,7 +514,7 @@ class InboxTranscriptTest extends TestCase
         DB::enableQueryLog();
         $screen->set('draft', '/');
 
-        $transcriptQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'limit 200'));
+        $transcriptQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'limit '.(TranscriptQuery::PAGE + 1)));
         $this->assertSame([], $transcriptQueries);
     }
 

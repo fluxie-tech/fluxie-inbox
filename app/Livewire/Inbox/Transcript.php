@@ -40,6 +40,10 @@ class Transcript extends Component
     #[Locked]
     public ?int $newestNoteId = null;
 
+    /** Quantas mensagens a conversa mostra: cresce com "Ver anteriores" e os eventos não o zeram. */
+    #[Locked]
+    public int $shown = TranscriptQuery::PAGE;
+
     /** @param  array<string, mixed>  $payload */
     #[On('echo-private:inbox,.message.created')]
     #[On('echo-private:inbox,.message.status')]
@@ -85,6 +89,11 @@ class Transcript extends Component
         if ($ticket !== null) {
             app(MarkTicketSeenByAgent::class)($ticket, $user);
         }
+    }
+
+    public function loadOlder(): void
+    {
+        $this->shown += TranscriptQuery::PAGE;
     }
 
     #[On('transcript-refresh')]
@@ -145,7 +154,7 @@ class Transcript extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        $data = $query->for($user, $this->ticketId);
+        $data = $query->for($user, $this->ticketId, $this->shown);
         // A lista vem por `sent_at`: o maior id (0 na conversa vazia) é o que nunca regride.
         $newest = $data['messages']->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
 
