@@ -46,6 +46,19 @@ class InboxMediaTest extends TestCase
         return Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
     }
 
+    /** O HTML do transcript, sem o compositor: as listas flutuantes dele usam `max-h-72`. */
+    private function transcriptHtml(Testable $screen): string
+    {
+        $html = $screen->html();
+        $start = strpos($html, 'data-bubble');
+        $end = strpos($html, 'id="quick-reply-list"');
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $this->assertLessThan($end, $start);
+
+        return substr($html, $start, $end - $start);
+    }
+
     /** @return list<string> Os modos de posição da hora, um por bolha. */
     private function timeModes(array $attributes): array
     {
@@ -303,11 +316,11 @@ class InboxMediaTest extends TestCase
 
     public function test_foto_tem_largura_fixa_e_altura_maxima_com_corte(): void
     {
-        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])
+        $screen = $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])
             ->assertSeeHtml('data-photo-box')
             ->assertSeeHtml('w-72 h-80 max-w-full')
-            ->assertSeeHtml('size-full object-cover')
-            ->assertDontSeeHtml('max-h-72');
+            ->assertSeeHtml('size-full object-cover');
+        $this->assertStringNotContainsString('max-h-72', $this->transcriptHtml($screen));
     }
 
     public function test_foto_com_medida_reserva_a_proporcao(): void
@@ -369,7 +382,8 @@ class InboxMediaTest extends TestCase
 
     public function test_figurinha_aparece_menor_que_uma_foto(): void
     {
-        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertSeeHtml('size-40')->assertDontSeeHtml('max-h-72');
+        $screen = $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertSeeHtml('size-40');
+        $this->assertStringNotContainsString('max-h-72', $this->transcriptHtml($screen));
     }
 
     public function test_localizacao_e_um_cartao_de_mapa_que_abre_o_google_maps(): void
