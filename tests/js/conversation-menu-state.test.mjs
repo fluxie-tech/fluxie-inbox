@@ -83,3 +83,38 @@ test('fechar o menu mantém o alvo para o confirmar do Apagar', () => {
 
     assert.deepEqual(calls, [['revoke', 7]]);
 });
+
+/** Duas bolhas no DOM: `bubbles` mapeia id para dataset (ausente: a bolha sumiu). */
+const twoBubbles = (bubbles) => {
+    const { component, calls } = menu({});
+
+    component.$root = { querySelector: (selector) => {
+        const dataset = bubbles[selector.match(/"(\d+)"/)[1]];
+
+        return dataset ? { dataset } : null;
+    } };
+
+    return { component, calls };
+};
+
+test('salvar confere a bolha em edição, não a última tocada nos menus', () => {
+    const { component, calls } = twoBubbles({ 1: { messageMenu: '1', edit: '' }, 2: { messageMenu: '2' } });
+
+    component.editingId = 1;
+    component.editText = 'novo';
+    component.target = { ...component.target, id: 2 };
+    component.saveEdit();
+
+    assert.deepEqual(calls, [['editMessage', 1, 'novo']]);
+    assert.equal(component.editingId, null);
+});
+
+test('salvar com a bolha que deixou de ser editável não chama o servidor e limpa a edição', () => {
+    const { component, calls } = twoBubbles({ 1: { messageMenu: '1' } });
+
+    component.editingId = 1;
+    component.saveEdit();
+
+    assert.deepEqual(calls, []);
+    assert.equal(component.editingId, null);
+});

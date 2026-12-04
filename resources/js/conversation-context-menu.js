@@ -300,11 +300,15 @@ document.addEventListener('alpine:init', () => {
             this.editingId = null;
         },
 
+        // Confere a bolha em edição (não o `target`, que é a última tocada nos menus e pode ser outra).
         saveEdit() {
-            if (this.fresh() && this.target.edit) {
+            const bubble = this.editingId === null ? null : this.bubbleOf(this.editingId);
+
+            if (bubble && messageTarget(bubble.dataset).edit) {
                 this.$wire.$parent.editMessage(this.editingId, this.editText);
-                this.editingId = null;
             }
+
+            this.editingId = null;
         },
 
         showAt(x, y, text) {

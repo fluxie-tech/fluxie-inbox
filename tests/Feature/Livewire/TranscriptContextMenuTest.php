@@ -196,6 +196,18 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/saveEdit\(\d/', $html);
     }
 
+    public function test_chevron_aberto_fica_visivel_mesmo_sem_o_ponteiro_na_bolha(): void
+    {
+        [$me, $ticket] = $this->conversa();
+
+        $html = $this->html($me, $ticket);
+
+        $this->assertSame(1, preg_match('/<button[^>]*data-menu-button[^>]*>/', $html, $m));
+        foreach (['aria-expanded:opacity-100', 'aria-expanded:translate-x-0', 'aria-expanded:pointer-events-auto'] as $classe) {
+            $this->assertStringContainsString($classe, $m[0]);
+        }
+    }
+
     /**
      * Medido em 04/12/2026: 5.240 bytes por mensagem do cliente (eram 13.088 com um menu por bolha). O teto tem
      * ~25% de folga sobre o medido.
