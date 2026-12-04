@@ -91,8 +91,13 @@ document.addEventListener('alpine:init', () => {
                 bubbleHasMenu: bubble !== null,
             });
 
-            // Qualquer botão direito na conversa fecha o que estiver aberto; o escolhido abre em seguida.
-            this.closeAll();
+            // Qualquer botão direito na conversa fecha o que estiver aberto; o escolhido abre em seguida. Com o menu de ações já
+            // aberto e a bolha como destino, ele não passa por `actionsOpen=false` (ver `openActions`).
+            if (decision === 'bubble') {
+                this.closeOthers();
+            } else {
+                this.closeAll();
+            }
 
             if (decision === 'selection') {
                 event.preventDefault();
@@ -125,8 +130,13 @@ document.addEventListener('alpine:init', () => {
         },
 
         closeAll() {
-            this.open = false;
+            this.closeOthers();
             this.closeActions();
+        },
+
+        // Tudo menos o menu de ações: o "Copiar" da seleção e a barra de reações.
+        closeOthers() {
+            this.open = false;
             this.barOpen = false;
         },
 
@@ -148,7 +158,14 @@ document.addEventListener('alpine:init', () => {
         },
 
         async openActions(bubble, point) {
-            this.closeAll();
+            this.closeOthers();
+
+            // Com o menu já aberto (noutra bolha) ele não passa por `actionsOpen=false`: no build CSP o `x-show` esconde com atraso e o
+            // esconder cairia depois do mostrar, deixando o menu invisível e preso. Só volta o chevron antigo e reposiciona escondido.
+            if (this.actionsOpen) {
+                this.anchor?.setAttribute('aria-expanded', 'false');
+            }
+
             this.target = messageTarget(bubble.dataset);
             this.anchor = bubble.querySelector('[data-menu-button]');
             this.returnTo = document.activeElement;

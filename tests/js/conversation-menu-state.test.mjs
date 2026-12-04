@@ -118,3 +118,51 @@ test('salvar com a bolha que deixou de ser editável não chama o servidor e lim
     assert.deepEqual(calls, []);
     assert.equal(component.editingId, null);
 });
+
+/** Duas bolhas com chevron falso; `writes` guarda cada valor gravado em `actionsOpen` (o `false` no meio do caminho esconde o menu no build CSP). */
+const swapRig = () => {
+    const chevron = () => { const el = { aria: 'false', setAttribute(name, value) { if (name === 'aria-expanded') el.aria = value; } }; return el; };
+    const bubble = (id) => { const button = chevron(); return { button, dataset: { messageMenu: String(id), react: '' }, querySelector: () => button }; };
+    const bubbles = { 1: bubble(1), 2: bubble(2) };
+    const { component } = menu({});
+    const writes = [];
+    let actionsOpen = false;
+
+    Object.defineProperty(component, 'actionsOpen', { get: () => actionsOpen, set: (value) => { writes.push(value); actionsOpen = value; } });
+    component.$root = { querySelector: (selector) => bubbles[selector.match(/"(\d+)"/)[1]], closest: () => null };
+    component.$refs = { actions: { getClientRects: () => [1], offsetWidth: 100, offsetHeight: 100, querySelectorAll: () => [] } };
+    globalThis.window.getSelection = () => ({ rangeCount: 0, isCollapsed: true, toString: () => '' });
+    globalThis.window.innerWidth = 1000;
+    globalThis.window.innerHeight = 800;
+    globalThis.document.activeElement = null;
+    bubbles[1].button.getBoundingClientRect = bubbles[2].button.getBoundingClientRect = () => ({ top: 10, bottom: 30, left: 0, right: 500 });
+    writes.length = 0;
+
+    return { component, bubbles, writes };
+};
+
+test('trocar de bolha com o menu aberto nunca grava actionsOpen=false no caminho', async () => {
+    const { component, bubbles, writes } = swapRig();
+
+    await component.openActions(bubbles[1], null);
+    writes.length = 0;
+    await component.openActions(bubbles[2], null);
+
+    assert.equal(writes.includes(false), false);
+    assert.equal(component.actionsOpen, true);
+    assert.equal(component.target.id, 2);
+    assert.equal(bubbles[1].button.aria, 'false');
+    assert.equal(bubbles[2].button.aria, 'true');
+});
+
+test('botão direito noutra bolha com o menu aberto também troca sem passar por false', async () => {
+    const { component, bubbles, writes } = swapRig();
+
+    await component.openActions(bubbles[1], null);
+    writes.length = 0;
+    component.onContextMenu({ button: 2, target: { closest: (sel) => (sel === '[data-message-menu]' ? bubbles[2] : null) }, clientX: 5, clientY: 5, shiftKey: false, ctrlKey: false, preventDefault() {} });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(writes.includes(false), false);
+    assert.equal(component.target.id, 2);
+});
