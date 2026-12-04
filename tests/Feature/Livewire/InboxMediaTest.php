@@ -483,7 +483,8 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
         $xpath = new \DOMXPath($dom);
 
         $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]')->length);
-        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]/*[@data-testid="author-line"]/following-sibling::*//img')->length, 'o nome vem antes da imagem');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]/*[contains(@class, "gap-1")][*[@data-testid="author-line"]]//img')->length, 'nome e imagem juntos, a 4 px');
+        $this->assertStringContainsString('gap-3', $xpath->query('//*[@data-testid="sticker-standalone"]')->item(0)->getAttribute('class'), '12 px só entre a imagem e a pílula');
         $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="message-time"][@data-time-mode="pill"]')->length);
         $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
     }
@@ -511,6 +512,27 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
             $message->reactions()->delete();
             $message->delete();
         }
+    }
+
+    public function test_figurinha_da_equipe_com_nome_e_reacao_prende_a_reacao_na_imagem_sem_folga_extra_na_linha(): void
+    {
+        $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 's.webp', 'media_mime' => 'image/webp', 'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
+        MessageReaction::create(['message_id' => $message->id, 'by' => 'client', 'emoji' => '❤️', 'reacted_at' => now()]);
+
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="author-line"]')->length);
+        $nodes = $xpath->query('//*[@data-testid="sticker-standalone"]//img/parent::*/parent::*[contains(@class, "relative")]/*[@data-testid="reactions"]');
+        $this->assertSame(1, $nodes->length);
+        $classes = explode(' ', $nodes->item(0)->getAttribute('class'));
+        $this->assertContains('-bottom-3', $classes);
+        $this->assertContains('end-2', $classes);
+
+        $row = $xpath->query('//*[@id="message-'.$message->id.'"]')->item(0);
+        $this->assertNotContains('mb-3', explode(' ', $row->getAttribute('class')), 'a reação não pende abaixo do bloco');
     }
 
     public function test_nome_do_documento_respeita_as_2_linhas(): void

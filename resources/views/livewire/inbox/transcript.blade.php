@@ -104,7 +104,7 @@
             : 'none';
     @endphp
 
-    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5' : ($loop->first ? '' : 'mt-2') }}">
+    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() && ! $sticker ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5' : ($loop->first ? '' : 'mt-2') }}">
         <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] text-sm text-ink {{ $sticker ? 'flex flex-col gap-3' : 'rounded-lg shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] '.($outside ? 'p-[2px]' : 'p-[3px]') }} {{ $tail ? ($out ? 'rounded-se-none' : 'rounded-ss-none') : '' }} {{ $hasMenu && ! $sticker ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
             // Cada tipo tem a sua cara: cliente (cheia, branca), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
             // (tracejada, no fundo da equipe). O âmbar fica só para nota interna e aviso. A figurinha solta não tem fundo: só define a cor da pílula da hora.
@@ -116,6 +116,11 @@
         } }}" @if ($sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @endif>
             @if ($tail)
                 @include('livewire.inbox.bubble-tail', ['out' => $out])
+            @endif
+
+            {{-- Figurinha solta: nome e imagem a 4 px (`gap-1`); os 12 px do `gap-3` ficam só entre a imagem e a pílula da hora. --}}
+            @if ($sticker)
+                <div class="flex flex-col gap-1 {{ $out ? 'items-end' : 'items-start' }}">
             @endif
 
             @if ($row->author)
@@ -148,6 +153,10 @@
 
             @if ($message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true))
                 @include('livewire.inbox.media', ['message' => $message])
+            @endif
+
+            @if ($sticker)
+                </div>
             @endif
 
             @if ($message->body !== '' && ! in_array($message->type, ['location', 'contact'], true))
