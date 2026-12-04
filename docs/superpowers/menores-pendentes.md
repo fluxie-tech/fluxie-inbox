@@ -140,6 +140,23 @@ dono decide quais entram depois da medição no staging.
   morfa a resposta num componente já removido. Só ruído, a tela fica certa. O evento de outro ticket já não causa isso (Task 7b).
   Saída: não aplicar resposta a componente desligado (gancho do Livewire no cliente), ou cair junto com a Fila separada (parte 3).
 
+## Parte 1 do "navegador leve", menores adiados (04/12/2026)
+
+Branch `perf/conversa-leve`, da revisão final.
+
+- Task 5 M3: o foco fica em botão escondido depois de reagir, escolher um item ou salvar. Já era assim antes.
+- Task 5 M4: corrida com cliques rápidos entre bolhas. Refazer a conferência depois do D1 (troca sem `actionsOpen=false`).
+- Task 5: `saveEdit` (`resources/js/conversation-context-menu.js`) descarta o texto em silêncio quando a bolha deixou de ser
+  editável (prazo de 15 min).
+- Task 6: a lista de respostas rápidas carrega uma vez por compositor; resposta nova da Configuração só aparece ao trocar de ticket.
+- Task 7b: etiqueta renomeada ou apagada em Configurações, ou ticket encerrado, não redesenha o cartão até a reconexão ou a
+  próxima interação.
+- M-D `app/Livewire/Inbox/Transcript.php:94`: `shown` é uma quantidade; mensagem nova empurra para fora a mais antiga carregada.
+  Já era assim com o limite de 200. Saída: guardar o id da mais antiga.
+- D4: uma vez (720p), na primeira abertura do menu de uma bolha de saída, o menu saiu 8,8 px da tela (l=1079, r=1288,8). Não se
+  repetiu. Hipótese: largura medida antes da hora em `placeMenu` (`resources/js/menu-placement.js`).
+- Task 4 M1 (`loadOlder` sem teto; o `max_calls` 50 limita) e M2 (nota anterior à primeira mensagem): podem esperar.
+
 ## Testes instáveis (04/12/2026)
 
 - `PurgeOldDatabasesCommandTest` e `AdminDatabaseTest::test_stored_lista_so_os_antes_do_banco_ativo_com_data_e_tamanho`: falharam
