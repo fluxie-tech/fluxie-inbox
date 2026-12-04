@@ -326,10 +326,34 @@ Expected: PASS.
 
 - [ ] **Step 5: commit** `perf: áudio com onda guardada não baixa ao aparecer; foto ampliada só carrega ao abrir`
 
+### Task 7b: painel de detalhes só redesenha pelo ticket da tela (dono, 04/12)
+
+Achado da medição: `ContactCard::refresh` e `TicketTags::refresh` renderizam em todo `ticket.updated` de qualquer ticket. Ao trocar
+de conversa, a resposta do refresh do cartão antigo chega depois que o morph do inbox já o removeu, e o Livewire morfa a árvore
+desligada: 10 "Undefined variable" (open, activeId, query, empty) dos dois `tagPicker` no console. Reproduzido 10/10 com o evento
+~300 ms depois do clique; com a Fila cheia, cada atualização de qualquer ticket redesenha o painel inteiro.
+
+**Files:**
+- Modify: `app/Livewire/Inbox/TicketTags.php` (`refresh`, `:39-42`), `app/Livewire/Contacts/ContactCard.php` (`refresh`, `:219-227`), `DESIGN.md` se descrever o refresh do painel
+- Test: `tests/Feature/Livewire/TicketTagsTest.php`, o teste do `ContactCard` que já cobre o refresh (achar pelo `codegraph_explore` de `ContactCard refresh`)
+
+**Interfaces:**
+- Molde: `App\Livewire\Inbox\Transcript` já filtra o `ticket.updated` pelo `ticket_id` (`InboxTranscriptTest:374-375`); seguir o mesmo formato de payload (`array $payload = []`, como `ContactCard::contactUpdated`).
+- `TicketTags`: `ticket.updated` com `ticket_id` diferente de `$this->ticketId` faz `skipRender()`; `realtime-reconnected` (sem payload) continua relendo sempre.
+- `ContactCard`: `ticket.updated` só renderiza se o ticket do payload for deste contato (uma consulta `whereKey(...)->where('contact_id', $this->contactId)->exists()`); mantém o `skipRender` de hoje com `editing` ou fora do compacto; `realtime-reconnected` continua relendo (menos com o formulário aberto, como hoje).
+
+- [ ] **Step 1: escrever os testes que falham**
+- `TicketTagsTest::test_atualizacao_de_outro_ticket_nao_redesenha` (dispatch com `ticket_id` de outro ticket: `effects` sem `html`) e `test_atualizacao_do_proprio_ticket_redesenha` (com o próprio: etiqueta aplicada por fora aparece).
+- No teste do `ContactCard`: `ticket.updated` de ticket de outro contato não redesenha (`effects` sem `html`); de ticket do próprio contato redesenha (atendimento novo aparece na lista).
+- [ ] **Step 2: rodar e ver falhar** (`DB_PORT=5433 php artisan test --filter=...`). Expected: FAIL nos de "não redesenha".
+- [ ] **Step 3: implementar.**
+- [ ] **Step 4: rodar e ver passar**: os novos, `TicketTagsTest`, os testes do `ContactCard`, `RealtimeRefreshTest`, `TicketDetailsBlocksTest`; phpmd nos 2 arquivos, phpstan, pint.
+- [ ] **Step 5: commit** `fix: cartão do contato e etiquetas da conversa só redesenham pelo próprio ticket`
+
 ### Task 8: medir de novo, conferir na tela e fechar a parte 1 (controladora)
 
 - [ ] **Step 1:** repetir M1 a M4 (Apêndice A) no local e no staging (depois do deploy da rc pelo botão, com o dono) e registrar ao lado da base. Meta: abrir a conversa de 200 mensagens em CPU 6x sem tarefa acima de 500 ms.
-- [ ] **Step 2:** `conferente-visual` (sonnet, medium) em 720p, 1080p e 2K, local: menu pelo chevron, botão direito e tecla Menu; trocar de bolha com o menu aberto; Apagar com confirmação; editar e chegar mensagem durante a edição; barra de reação em bolha de entrada e de saída; "Ver anteriores" sem a bolha da tela se mover (bottom de uma bolha que não é a primeira carregada, diferença de até 1 px); lista do `/`, lista do `@` e quadro do botão de respostas rápidas flutuando sem mudar a altura do rodapé (com 60+ respostas o quadro rola por dentro e não sai da tela); foto (Esc, fora, X), áudio do painel aberto duas vezes (sem `/midia` antes do play na segunda); Histórico; console e CSP limpos.
+- [ ] **Step 2:** `conferente-visual` (sonnet, medium) em 720p, 1080p e 2K, local: menu pelo chevron, botão direito e tecla Menu; trocar de bolha com o menu aberto; Apagar com confirmação; editar e chegar mensagem durante a edição; barra de reação em bolha de entrada e de saída; "Ver anteriores" sem a bolha da tela se mover (bottom de uma bolha que não é a primeira carregada, diferença de até 1 px); lista do `/`, lista do `@` e quadro do botão de respostas rápidas flutuando sem mudar a altura do rodapé (com 60+ respostas o quadro rola por dentro e não sai da tela); foto (Esc, fora, X), áudio do painel aberto duas vezes (sem `/midia` antes do play na segunda); Histórico; console e CSP limpos, inclusive trocando de conversa com `ticket.updated` chegando ~300 ms depois do clique (Task 7b). Medição e conferência com a pilha local completa (Reverb, worker da fila e Redis, autorização do dono em 04/12), para a fila não ser síncrona como no `php -S` simples.
 - [ ] **Step 3:** portão 6 (`revisor-final`, opus, medium) e portão 7 (pint, phpstan, phpmd, `node --test tests/js`, `npm run build`, suíte com Redis).
 
 ---
