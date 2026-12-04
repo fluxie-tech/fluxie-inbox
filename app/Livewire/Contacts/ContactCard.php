@@ -228,7 +228,7 @@ class ContactCard extends Component
     {
         $id = $payload['ticket_id'] ?? null;
 
-        if ($this->editing || ! $this->compact || ($id !== null && ! $this->contact()->tickets()->whereKey($id)->exists())) {
+        if ($this->editing || ! $this->compact || ($id !== null && (! is_numeric($id) || ! $this->contact()->tickets()->whereKey($id)->exists()))) {
             $this->skipRender();
         }
     }

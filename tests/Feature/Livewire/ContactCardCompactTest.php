@@ -410,6 +410,17 @@ class ContactCardCompactTest extends TestCase
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => (string) $new->id])->assertSee((string) $new->protocol);
     }
 
+    public function test_ticket_id_nao_numerico_nao_da_erro_e_nao_redesenha(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        $result = $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 'abc']);
+
+        $result->assertHasNoErrors();
+        $this->assertArrayNotHasKey('html', $result->effects);
+    }
+
     private function dom(string $html): \DOMXPath
     {
         $dom = new \DOMDocument;
