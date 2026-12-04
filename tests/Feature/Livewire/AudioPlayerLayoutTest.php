@@ -46,6 +46,14 @@ class AudioPlayerLayoutTest extends TestCase
         $this->assertStringContainsString('row-start-1', $this->classesOf($html, 'role="slider"'));
     }
 
+    public function test_velocidade_ja_nasce_invisivel_no_html_do_servidor(): void
+    {
+        $html = $this->html();
+
+        $this->assertStringContainsString('invisible', $this->classesOf($html, 'aria-label="Velocidade de reprodução"'));
+        $this->assertStringContainsString('x-bind:class="{ invisible: ! playing }"', $html);
+    }
+
     public function test_play_sem_circulo_com_icone_de_22px(): void
     {
         $html = $this->html();

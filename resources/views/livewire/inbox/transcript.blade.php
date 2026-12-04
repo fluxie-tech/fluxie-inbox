@@ -183,7 +183,7 @@
 
             @if ($message->reactions->isNotEmpty())
                 {{-- Pastilha presa à borda de baixo da bolha, por fora, como no WhatsApp; a linha ganha uma folga (`mb-3`) para ela não encostar na próxima. --}}
-                <div data-testid="reactions" class="absolute -bottom-3 start-2 flex gap-0.5 text-xs">
+                <div data-testid="reactions" @class(['absolute flex gap-0.5 text-xs', '-bottom-3 start-2' => ! $sticker, 'top-[148px]' => $sticker, 'start-2' => $sticker && ! $out, 'end-2' => $sticker && $out])>
                     @foreach ($message->reactions as $reaction)
                         <span class="rounded-full border-2 border-talk bg-surface px-1.5 py-0.5" title="{{ $reaction->by === 'me' ? 'Reação do número da empresa' : 'Reação do cliente' }}">{{ $reaction->emoji }}</span>
                     @endforeach

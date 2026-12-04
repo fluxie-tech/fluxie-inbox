@@ -18,7 +18,7 @@ final class TranscriptTimeline
     private const WEEKDAYS = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
 
     /**
-     * As mensagens chegam com `contact` e `author` já carregados (sem isso cada bolha faz uma consulta).
+     * As mensagens chegam com `author` já carregado (sem isso cada bolha com nome faz uma consulta).
      *
      * @param  Collection<int, Message>  $messages
      * @param  Collection<int, TicketNote>  $notes

@@ -181,7 +181,7 @@ class InboxMediaTest extends TestCase
     {
         $this->screen(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg'])
             ->assertDontSee('rounded-full bg-muted')
-            ->assertSee("playing ? '' : 'invisible'", false)
+            ->assertSee('{ invisible: ! playing }', false)
             ->assertSee('w-[2px]', false);
     }
 
@@ -482,16 +482,50 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
         $this->assertStringContainsString('data-testid="author-line"', $html);
     }
 
-    public function test_figurinha_sem_bolha_com_reacao_ancora_a_pilula_embaixo(): void
+    public function test_figurinha_sem_bolha_com_reacao_presa_na_imagem_do_lado_da_hora(): void
     {
-        $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 's.webp', 'media_mime' => 'image/webp']);
-        MessageReaction::create(['message_id' => $message->id, 'by' => 'client', 'emoji' => '❤️', 'reacted_at' => now()]);
+        Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'body' => 'antes', 'sent_at' => now()->subMinute()]);
 
-        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+        foreach ([[[], 'start-2', 'end-2'], [['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id], 'end-2', 'start-2']] as [$attributes, $side, $other]) {
+            $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 's.webp', 'media_mime' => 'image/webp', ...$attributes]);
+            MessageReaction::create(['message_id' => $message->id, 'by' => 'client', 'emoji' => '❤️', 'reacted_at' => now()]);
+
+            $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+            $dom = new \DOMDocument;
+            @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+            $nodes = (new \DOMXPath($dom))->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="reactions"]');
+
+            $this->assertSame(1, $nodes->length);
+            $classes = explode(' ', $nodes->item(0)->getAttribute('class'));
+            $this->assertContains('top-[148px]', $classes);
+            $this->assertContains($side, $classes);
+            $this->assertNotContains($other, $classes);
+            $this->assertNotContains('-bottom-3', $classes);
+
+            $message->reactions()->delete();
+            $message->delete();
+        }
+    }
+
+    public function test_nome_do_documento_respeita_as_2_linhas(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $this->assertSame(1, preg_match('/<span class="([^"]*)">a\.pdf<\/span>/', $html, $m));
+        $this->assertStringContainsString('line-clamp-2', $m[1]);
+        $this->assertNotContains('block', explode(' ', $m[1]));
+    }
+
+    public function test_botoes_do_pdf_tambem_mantem_o_menu_nativo_do_navegador(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
 
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $this->assertSame(1, (new \DOMXPath($dom))->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="reactions"]')->length);
+        $xpath = new \DOMXPath($dom);
+
+        $this->assertSame(1, $xpath->query('//button[@data-pdf-open]/ancestor::*[@data-document-card]')->length);
+        $this->assertSame(1, $xpath->query('//a[@download][text()="Baixar"]/ancestor::*[@data-document-card]')->length);
     }
 
     public function test_cartao_de_arquivo_sem_borda_com_hora_dentro(): void

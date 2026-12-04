@@ -82,7 +82,7 @@
                 @endif
             </span>
             <span class="min-w-0 flex-1">
-                <span class="block line-clamp-2 text-sm font-medium text-ink">{{ $message->media_name ?? 'Arquivo' }}</span>
+                <span class="line-clamp-2 text-sm font-medium text-ink">{{ $message->media_name ?? 'Arquivo' }}</span>
                 @if ($meta !== '')
                     <span data-document-meta class="block text-xs text-ink-2">{{ $meta }}</span>
                 @endif
@@ -93,7 +93,7 @@
         @endif
         </div>
         {{-- O PDF abre numa prévia por cima do app (sem nova aba) e também baixa; o resto só baixa (e o sistema abre com o app padrão). --}}
-        <div @class(['mt-1 text-center text-sm font-medium text-accent-content', 'grid grid-cols-2 gap-1' => $isPdf])>
+        <div data-document-card @class(['mt-1 text-center text-sm font-medium text-accent-content', 'grid grid-cols-2 gap-1' => $isPdf])>
             @if ($isPdf)
                 <button type="button" data-pdf-open x-ref="opener" x-on:click="show" class="block w-full rounded-md bg-black/6 py-1.5 hover:bg-black/10 dark:bg-black/22 dark:hover:bg-black/30">Abrir</button>
                 <template x-teleport="body">

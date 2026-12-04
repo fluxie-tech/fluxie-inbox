@@ -45,8 +45,8 @@
         type="button"
         x-on:click="cycleSpeed()"
         aria-label="Velocidade de reprodução"
-        x-bind:class="playing ? '' : 'invisible'"
-        class="col-start-3 row-start-1 inline-flex min-h-6 shrink-0 items-center self-center rounded-full px-2 py-0.5 text-xs font-semibold text-ink-2 tabular-nums ring-1 ring-ink/20 transition-colors hover:bg-ink/5 hover:text-ink"
+        x-bind:class="{ invisible: ! playing }"
+        class="invisible col-start-3 row-start-1 inline-flex min-h-6 shrink-0 items-center self-center rounded-full px-2 py-0.5 text-xs font-semibold text-ink-2 tabular-nums ring-1 ring-ink/20 transition-colors hover:bg-ink/5 hover:text-ink"
         x-text="speed + '×'"
     >1×</button>
 
