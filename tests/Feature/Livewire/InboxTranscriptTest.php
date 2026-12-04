@@ -396,7 +396,43 @@ class InboxTranscriptTest extends TestCase
 
         $this->assertSame(1, preg_match('/<span class="([^"]*)">Trecho longo da citação<\/span>/', $html, $trecho));
         $this->assertStringContainsString('min-w-0', $trecho[1], 'sem min-w-0 o item flex não encolhe e o trecho passa sob o botão do menu');
-        $this->assertStringContainsString('truncate', $trecho[1]);
+        $this->assertStringContainsString('line-clamp-2', $trecho[1]);
+    }
+
+    public function test_hora_do_texto_fica_na_linha_de_base(): void
+    {
+        $this->say($this->ticket(), 'oi');
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => Ticket::query()->firstOrFail()->id])->html();
+
+        $this->assertSame(1, preg_match('/data-time-mode="inline" class="([^"]*)"/', $html, $c));
+        foreach (['float-end', 'ms-2.5', 'mt-[3px]', 'leading-4'] as $classe) {
+            $this->assertStringContainsString($classe, $c[1]);
+        }
+        $this->assertStringNotContainsString('mt-2 ', $c[1].' ');
+    }
+
+    public function test_citacao_na_bolha_tem_barra_e_nome_na_cor_da_citacao_e_ate_duas_linhas(): void
+    {
+        $html = $this->quotedReply($this->ticket(), ['author' => 'Maria', 'type' => 'text', 'excerpt' => 'Trecho']);
+
+        $this->assertSame(1, preg_match('/<button[^>]*data-quote-target[^>]*class="([^"]*)"/', $html, $botao));
+        foreach (['border-s-[3px]', 'border-quote', 'bg-black/6'] as $classe) {
+            $this->assertStringContainsString($classe, $botao[1]);
+        }
+        $this->assertMatchesRegularExpression('/<span class="[^"]*text-quote[^"]*">Maria<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/<span class="[^"]*line-clamp-2[^"]*">Trecho<\/span>/', $html);
+    }
+
+    public function test_barra_respondendo_a_do_campo_continua_igual(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $ticket = $this->ticket();
+        $original = Message::factory()->for($ticket)->create(['wa_message_id' => 'ORIG1', 'body' => 'Trecho do campo']);
+
+        $html = Livewire::actingAs($user)->test(Inbox::class)->call('select', $ticket->id)->call('reply', $original->id)->html();
+
+        $this->assertMatchesRegularExpression('/<span class="[^"]*truncate[^"]*">Trecho do campo<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/<span class="[^"]*text-accent-content[^"]*">Respondendo a /', $html);
     }
 
     public function test_transcript_refresh_atualiza(): void

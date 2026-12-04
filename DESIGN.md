@@ -494,7 +494,8 @@ sem borda e com uma sombra fina (`0 1px .5px rgb(0 0 0 / .13)`):
 
 Bolhas ocupam até 75 % da largura e no máximo 68ch, cerca de 75 caracteres de texto (`max-w-[min(75%,68ch)]`, medida de
 leitura), 14 px de texto. O respiro vem do texto, não da bolha: a bolha tem 3 px de moldura e cada trecho de texto (rótulo, corpo,
-edição, falha, aviso, hora embaixo) leva `px-1.5 py-[3px]`; citação e mídia ficam fora desse respiro. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
+edição, falha, aviso, hora embaixo) leva `px-1.5 py-[3px]`; citação e mídia ficam fora desse respiro. A hora do texto flutua no fim da última linha (`float-end ms-2.5 mt-[3px] leading-4`) e cai para a linha de baixo quando não cabe.
+- **Citação:** botão colado na moldura (`rounded-md border-s-[3px] border-quote`, caixa `bg-black/6`, `dark:bg-black/22`), nome em `quote` (`#4338ca` no claro, `#a5b4fc` no escuro) e trecho em até duas linhas (`line-clamp-2`). A barra "Respondendo a…" do campo não muda. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
 
 ### Card da fila (signature)
 Linha densa com avatar no meio da altura do card (`self-center`, nos dois modos e em Encerrados; ícone do canal no canto de

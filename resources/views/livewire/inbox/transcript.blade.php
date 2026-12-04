@@ -123,8 +123,8 @@
             @endif
 
             @if ($message->quoted_snapshot)
-                <button type="button" data-quote-target="{{ $localIds[$message->quoted_wa_message_id] ?? '' }}" class="mb-1 block w-full rounded-md border-l-4 border-accent bg-canvas/60 px-2 py-1 text-start text-xs">
-                    @include('livewire.inbox.quote-preview', ['quote' => $message->quoted_snapshot])
+                <button type="button" data-quote-target="{{ $localIds[$message->quoted_wa_message_id] ?? '' }}" class="block w-full rounded-md border-s-[3px] border-quote bg-black/6 dark:bg-black/22 ps-2 pe-1.5 py-1 text-start text-xs">
+                    @include('livewire.inbox.quote-preview', ['quote' => $message->quoted_snapshot, 'variant' => 'bubble'])
                 </button>
             @endif
 

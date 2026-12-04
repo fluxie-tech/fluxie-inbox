@@ -26,6 +26,7 @@
     --color-accent-foreground: #ffffff; /* texto sobre a marca */
     --color-accent-soft: #e4e4e7; /* zinc-200 */
     --color-bubble-out: #e4e4e7; /* zinc-200: bolha da equipe */
+    --color-quote: #4338ca; /* indigo-700: nome na citação da bolha, 4,5:1 sobre a caixa da citação */
     --color-talk: #f4f4f5; /* zinc-100: fundo da conversa, para a bolha branca do cliente aparecer sem borda */
     --color-warn: #92400e; /* amber-800: legível sobre warn/10 e warn/20 */
     --color-warn-foreground: #ffffff;
@@ -89,6 +90,7 @@ select:focus[data-flux-control] {
         --color-accent-foreground: #27272a; /* zinc-800 */
         --color-accent-soft: #3f3f46; /* zinc-700 */
         --color-bubble-out: #52525b; /* zinc-600: bolha da equipe, acima do canvas e da barra */
+        --color-quote: #a5b4fc; /* indigo-300 */
         --color-talk: #18181b; /* zinc-900: o mesmo canvas */
         --color-warn: #fbbf24; /* amber-400 */
         --color-warn-foreground: #18181b;

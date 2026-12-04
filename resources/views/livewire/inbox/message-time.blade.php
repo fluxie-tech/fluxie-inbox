@@ -5,7 +5,7 @@
     // `whitespace-nowrap`: no modo `inline` o trecho está dentro de um `<p class="whitespace-pre-wrap">` e herdaria o `pre-wrap`, que
     // preserva as quebras de linha e os recuos deste arquivo (a hora subia, os tiques ficavam no meio e abria um vão entre os dois).
     'items-center gap-1 tabular-nums text-xs whitespace-nowrap',
-    'float-right ms-3 mt-2 inline-flex text-ink-2' => $mode === 'inline',
+    'float-end ms-2.5 mt-[3px] leading-4 inline-flex text-ink-2' => $mode === 'inline',
     'mt-1 flex justify-end text-ink-2' => $mode === 'below',
     'absolute end-0 bottom-0 inline-flex leading-4 text-ink-2' => $mode === 'audio',
     'pointer-events-none absolute end-1.5 bottom-1.5 inline-flex rounded bg-black/55 px-1.5 py-0.5 text-white' => $mode === 'overlay',

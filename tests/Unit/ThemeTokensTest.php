@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 class ThemeTokensTest extends TestCase
 {
-    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'danger-foreground', 'warn-foreground'];
+    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground'];
 
     public function test_todo_token_tem_algum_uso(): void
     {
@@ -236,6 +236,21 @@ class ThemeTokensTest extends TestCase
         }
 
         $this->assertSame($themes['dark']['canvas'], $themes['dark']['talk']);
+    }
+
+    /** O nome da citação (`quote`) e o texto secundário passam sobre a caixa da citação (preto a 6 % no claro, 22 % no escuro). */
+    public function test_nome_da_citacao_tem_contraste_sobre_a_caixa_da_citacao(): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            $alpha = $theme === 'light' ? 0.06 : 0.22;
+
+            foreach (['surface', 'bubble-out'] as $ground) {
+                $box = $this->mix('#000000', $t[$ground], $alpha);
+
+                $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['quote'], $box), "{$theme}: quote sobre a caixa em {$ground}");
+                $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $box), "{$theme}: ink-2 sobre a caixa em {$ground}");
+            }
+        }
     }
 
     /** Aviso de apagada e separador de dia ficam direto sobre o fundo da conversa: `ink-2`, nunca `ink-3`. */
