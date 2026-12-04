@@ -136,6 +136,14 @@ dono decide quais entram depois da medição no staging.
 - Conversa aberta ouve o canal da empresa e descarta os outros tickets (`app/Livewire/Inbox/Transcript.php:44-55`). Saída: canal
   por ticket.
 
+## Testes instáveis (04/12/2026)
+
+- `PurgeOldDatabasesCommandTest` e `AdminDatabaseTest::test_stored_lista_so_os_antes_do_banco_ativo_com_data_e_tamanho`: falharam
+  juntos na suíte local `--parallel` do branch `perf/conversa-leve` (04/12; antes, 1 falha do primeiro no CI do PR #188, 02/12).
+  Depois da suíte não sobra nenhum `*_antes_*` no Postgres de teste: os bancos são criados e apagados por outro processo
+  paralelo enquanto um teste lista os bancos guardados. Saída: investigar com `superpowers:systematic-debugging` (isolar os
+  bancos guardados por processo ou rodar esses testes em série).
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
