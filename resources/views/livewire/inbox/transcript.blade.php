@@ -78,10 +78,10 @@
         // Documento com arquivo: a hora vai dentro do cartão (ver `media.blade.php`).
         $document = $message->hasMedia() && ($message->media_ref !== null || $message->media_path !== null)
             && ! preg_match('#^(image|video|audio)/#', (string) $message->media_mime) && ! in_array($message->type, ['view_once', 'location', 'contact'], true);
-        // Figurinha simples (cliente ou equipe no meio do grupo) fica sem bolha, com a hora numa pílula embaixo; com citação, apagada, nota,
-        // legenda, falha ou fila (o aviso e o Reenviar moram na bolha), nome do atendente, bot ou celular ela volta para a bolha.
+        // Figurinha simples (cliente ou equipe, com o nome do atendente em cima quando abre o grupo) fica sem bolha, com a hora numa pílula embaixo; com citação, apagada, nota,
+        // legenda, falha ou fila (o aviso e o Reenviar moram na bolha), bot ou celular ela volta para a bolha.
         $sticker = $message->media_mime === 'image/webp' && ($message->media_ref !== null || $message->media_path !== null)
-            && ! $message->quoted_snapshot && ! $message->revoked_at && $message->body === '' && $row->author === null
+            && ! $message->quoted_snapshot && ! $message->revoked_at && $message->body === ''
             && ! in_array($message->delivery_status, [\App\Enums\DeliveryStatus::FAILED, \App\Enums\DeliveryStatus::QUEUED], true)
             && ! in_array($message->origin, [\App\Enums\MessageOrigin::FORA_DO_PAINEL, \App\Enums\MessageOrigin::BOT], true);
         $timeMode = match (true) {
@@ -181,13 +181,8 @@
                 </div>
             @endif
 
-            @if ($message->reactions->isNotEmpty())
-                {{-- Pastilha presa à borda de baixo da bolha, por fora, como no WhatsApp; a linha ganha uma folga (`mb-3`) para ela não encostar na próxima. --}}
-                <div data-testid="reactions" @class(['absolute flex gap-0.5 text-xs', '-bottom-3 start-2' => ! $sticker, 'top-[148px]' => $sticker, 'start-2' => $sticker && ! $out, 'end-2' => $sticker && $out])>
-                    @foreach ($message->reactions as $reaction)
-                        <span class="rounded-full border-2 border-talk bg-surface px-1.5 py-0.5" title="{{ $reaction->by === 'me' ? 'Reação do número da empresa' : 'Reação do cliente' }}">{{ $reaction->emoji }}</span>
-                    @endforeach
-                </div>
+            @if ($message->reactions->isNotEmpty() && ! $sticker)
+                @include('livewire.inbox.reactions')
             @endif
 
             @if ($message->failure_reason)

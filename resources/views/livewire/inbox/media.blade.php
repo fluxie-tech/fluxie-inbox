@@ -28,7 +28,12 @@
 @elseif (str_starts_with($mime, 'image/'))
     @if ($mime === 'image/webp')
         {{-- Figurinha (webp): caixa fixa de 160 px, com ou sem medida, para a conversa não pular ao carregar. --}}
-        <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="size-40 rounded-lg object-contain"></a>
+        <div class="relative">
+            <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="size-40 rounded-lg object-contain"></a>
+            @if ($message->reactions->isNotEmpty() && $sticker)
+                @include('livewire.inbox.reactions')
+            @endif
+        </div>
     @else
         {{-- Foto como no WhatsApp: largura fixa e altura máxima; a mais alta que o limite é cortada. A caixa nasce no tamanho final (proporção medida, ou 288 × 320 sem medida). --}}
         @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp

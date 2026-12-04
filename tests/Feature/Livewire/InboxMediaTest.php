@@ -474,12 +474,18 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
         $this->assertMatchesRegularExpression('/data-time-mode="card"[^>]*class="[^"]*px-3/', $html);
     }
 
-    public function test_figurinha_da_equipe_no_inicio_do_grupo_fica_na_bolha_com_o_nome(): void
+    public function test_figurinha_da_equipe_no_inicio_do_grupo_fica_sem_bolha_com_o_nome_em_cima_e_a_pilula(): void
     {
         $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
 
-        $this->assertStringNotContainsString('sticker-standalone', $html);
-        $this->assertStringContainsString('data-testid="author-line"', $html);
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]/*[@data-testid="author-line"]/following-sibling::*//img')->length, 'o nome vem antes da imagem');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="message-time"][@data-time-mode="pill"]')->length);
+        $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
     }
 
     public function test_figurinha_sem_bolha_com_reacao_presa_na_imagem_do_lado_da_hora(): void
@@ -497,10 +503,10 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
 
             $this->assertSame(1, $nodes->length);
             $classes = explode(' ', $nodes->item(0)->getAttribute('class'));
-            $this->assertContains('top-[148px]', $classes);
+            $this->assertContains('-bottom-3', $classes);
+            $this->assertSame(1, (new \DOMXPath($dom))->query('//*[@data-testid="sticker-standalone"]//img/ancestor::*[contains(@class, "relative")][1]//*[@data-testid="reactions"]')->length, 'a reação mora no invólucro da imagem');
             $this->assertContains($side, $classes);
             $this->assertNotContains($other, $classes);
-            $this->assertNotContains('-bottom-3', $classes);
 
             $message->reactions()->delete();
             $message->delete();
