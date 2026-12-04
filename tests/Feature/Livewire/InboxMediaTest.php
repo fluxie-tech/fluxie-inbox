@@ -316,11 +316,11 @@ class InboxMediaTest extends TestCase
 
     public function test_foto_tem_largura_fixa_e_altura_maxima_com_corte(): void
     {
-        $screen = $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])
-            ->assertSeeHtml('data-photo-box')
-            ->assertSeeHtml('w-72 h-80 max-w-full')
-            ->assertSeeHtml('size-full object-cover');
-        $this->assertStringNotContainsString('max-h-72', $this->transcriptHtml($screen));
+        $html = $this->transcriptHtml($this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg']));
+        $this->assertStringContainsString('data-photo-box', $html);
+        $this->assertStringContainsString('w-72 h-80 max-w-full', $html);
+        $this->assertStringContainsString('size-full object-cover', $html);
+        $this->assertStringNotContainsString('max-h-72', $html);
     }
 
     public function test_foto_com_medida_reserva_a_proporcao(): void
@@ -382,8 +382,9 @@ class InboxMediaTest extends TestCase
 
     public function test_figurinha_aparece_menor_que_uma_foto(): void
     {
-        $screen = $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertSeeHtml('size-40');
-        $this->assertStringNotContainsString('max-h-72', $this->transcriptHtml($screen));
+        $html = $this->transcriptHtml($this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp']));
+        $this->assertStringContainsString('size-40', $html);
+        $this->assertStringNotContainsString('max-h-72', $html);
     }
 
     public function test_localizacao_e_um_cartao_de_mapa_que_abre_o_google_maps(): void

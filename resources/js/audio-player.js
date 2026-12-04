@@ -1,7 +1,7 @@
 // Player de áudio do inbox (ver resources/views/livewire/inbox/audio-player.blade.php).
 //
-// Sem onda conhecida (do servidor ou guardada), o arquivo é buscado uma vez só: a mesma resposta serve para desenhar a onda (decodeAudioData) e, como blob, para
-// tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras de espera.
+// Sem onda conhecida (do servidor ou guardada), o arquivo é buscado uma vez só: a mesma resposta serve para desenhar a onda
+// (decodeAudioData) e, como blob, para tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras de espera.
 
 import { barCount, bars, fill, idleBars, waveform } from './audio-wave.js';
 import { formatTime, heard, recall, recallWave, remember, rememberWave, resumeLabel } from './audio-memory.js';
