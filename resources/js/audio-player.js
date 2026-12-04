@@ -1,6 +1,6 @@
 // Player de áudio do inbox (ver resources/views/livewire/inbox/audio-player.blade.php).
 //
-// O arquivo é buscado uma vez só: a mesma resposta serve para desenhar a onda (decodeAudioData) e, como blob, para
+// Sem onda conhecida (do servidor ou guardada), o arquivo é buscado uma vez só: a mesma resposta serve para desenhar a onda (decodeAudioData) e, como blob, para
 // tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras de espera.
 
 import { barCount, bars, fill, idleBars, waveform } from './audio-wave.js';
@@ -47,7 +47,7 @@ document.addEventListener('alpine:init', () => {
         resumeAt: 0,
         pendingResume: false,
         blobUrl: '',
-        serverWave: false,
+        knownWave: false,
 
         // Declaradas aqui para ficarem no escopo deste player; sem isso o Alpine as grava no x-data mais externo e os players dividem.
         visibility: null,
@@ -66,16 +66,17 @@ document.addEventListener('alpine:init', () => {
                 this.resumeAt = saved.at;
             }
 
-            // Onda do servidor (vinda do WhatsApp) vale mais que a guardada no navegador e dispensa baixar o arquivo ao aparecer.
+            // Onda do servidor (vinda do WhatsApp) vale mais que a guardada no navegador; qualquer uma dispensa baixar o arquivo ao aparecer.
             const sent = this.sentWave();
             if (sent) {
-                this.serverWave = true;
+                this.knownWave = true;
                 this.wave = sent;
                 this.duration = Number(this.$el.dataset.seconds) || 0;
             } else {
-                // Onda guardada de uma visita anterior: desenha certa desde o primeiro quadro.
+                // Onda guardada de uma visita anterior: desenha certa desde o primeiro quadro e o arquivo só é pedido no play.
                 const wave = recallWave(storage(), this.id);
                 if (wave) {
+                    this.knownWave = true;
                     this.wave = wave.wave;
                     this.duration = wave.duration;
                 }
@@ -128,8 +129,8 @@ document.addEventListener('alpine:init', () => {
             };
             window.addEventListener('audio-player:play', this.onOtherPlay);
 
-            // Sem onda do servidor, só busca o arquivo (para decodificar a onda) quando o player aparece na tela.
-            if (!this.serverWave) {
+            // Sem onda conhecida (do servidor ou guardada), só busca o arquivo (para decodificar a onda) quando o player aparece na tela.
+            if (!this.knownWave) {
                 this.visibility = new IntersectionObserver((entries, observer) => {
                     if (entries.some((entry) => entry.isIntersecting)) {
                         observer.disconnect();
@@ -188,7 +189,7 @@ document.addEventListener('alpine:init', () => {
             this.prepared = true;
             const audio = this.$refs.audio;
 
-            if (this.serverWave) {
+            if (this.knownWave) {
                 audio.src = this.src;
 
                 return;
@@ -284,7 +285,7 @@ document.addEventListener('alpine:init', () => {
 
         seekTo(fraction) {
             if (this.duration > 0) {
-                // Também `current`: sem `src` (onda do servidor, antes de tocar) não há `timeupdate` que mova a bolinha.
+                // Também `current`: sem `src` (onda conhecida, antes de tocar) não há `timeupdate` que mova a bolinha.
                 this.current = Math.min(1, Math.max(0, fraction)) * this.duration;
                 this.$refs.audio.currentTime = this.current;
                 this.afterSeek();

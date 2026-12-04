@@ -226,6 +226,20 @@ class InboxMediaTest extends TestCase
         $this->assertStringContainsString('x-on:click="show"', $html);
     }
 
+    public function test_foto_ampliada_so_nasce_com_a_previa_aberta(): void
+    {
+        $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 'a.jpg', 'media_mime' => 'image/jpeg']);
+        $url = preg_quote(route('midia', $message), '/');
+
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+
+        // A grande só existe dentro do `template x-if` do véu, senão toda foto baixaria ao abrir a conversa.
+        $this->assertMatchesRegularExpression('/<div data-photo-preview[^>]*x-show="open".*?<template x-if="open">\s*<img[^>]*src="'.$url.'"[^>]*object-contain/s', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*data-photo-box[^>]*x-on:click="open = true"[^>]*><img src="'.$url.'"[^>]*loading="lazy"/', $html);
+        $this->assertStringContainsString('x-data="photoPreview" x-on:keydown.escape.window.capture="escape"', $html);
+        $this->assertStringContainsString('x-teleport="body"', $html);
+    }
+
     public function test_pdf_expirado_nao_tem_botao_de_abrir(): void
     {
         $this->screen(['media_ref' => null, 'media_path' => null, 'media_purged_at' => now(), 'media_mime' => 'application/pdf', 'media_name' => 'orcamento.pdf'])
