@@ -30,7 +30,7 @@
         {{-- Figurinha (webp): caixa fixa de 160 px, com ou sem medida, para a conversa não pular ao carregar. --}}
         <div class="relative">
             <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="size-40 rounded-lg object-contain"></a>
-            @if ($message->reactions->isNotEmpty() && $sticker)
+            @if ($message->reactions->isNotEmpty() && $v->sticker)
                 @include('livewire.inbox.reactions')
             @endif
         </div>
@@ -46,7 +46,7 @@
                     <img src="{{ $url }}" alt="Imagem recebida" class="max-h-full max-w-full object-contain">
                 </div>
             </template>
-            @if (($timeMode ?? null) === 'overlay')
+            @if ($v->timeMode === 'overlay')
                 @include('livewire.inbox.message-time', ['mode' => 'overlay'])
             @endif
         </div>
@@ -55,7 +55,7 @@
     {{-- A hora e os tiques ficam na linha da duração, dentro desta caixa e fora do `wire:ignore` do player. --}}
     <div data-testid="audio-bubble" class="relative w-72 max-w-full px-1.5 py-[3px]">
         @include('livewire.inbox.audio-player', ['url' => $url, 'messageId' => $message->id, 'inbound' => $message->direction === \App\Enums\MessageDirection::IN, 'wave' => $message->media_waveform, 'seconds' => $message->media_seconds])
-        @if (($timeMode ?? null) === 'audio')
+        @if ($v->timeMode === 'audio')
             @include('livewire.inbox.message-time', ['mode' => 'audio'])
         @endif
     </div>
@@ -63,7 +63,7 @@
     <div class="relative w-fit max-w-full">
         <video controls preload="metadata" src="{{ $url }}" class="{{ $message->media_height > $message->media_width ? 'aspect-[9/16] w-44' : 'aspect-video w-72' }} max-w-full rounded-md bg-black object-contain"></video>
         {{-- No vídeo a hora sobe acima da barra de controles nativa. --}}
-        @if (($timeMode ?? null) === 'overlay')
+        @if ($v->timeMode === 'overlay')
             <div class="pointer-events-none absolute inset-x-0 top-0 h-7">@include('livewire.inbox.message-time', ['mode' => 'overlay'])</div>
         @endif
     </div>
@@ -93,7 +93,7 @@
                 @endif
             </span>
         </div>
-        @if (($timeMode ?? null) === 'card')
+        @if ($v->timeMode === 'card')
             @include('livewire.inbox.message-time', ['mode' => 'card'])
         @endif
         </div>

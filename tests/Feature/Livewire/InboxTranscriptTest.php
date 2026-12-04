@@ -20,6 +20,7 @@ use App\Services\Inbox\ReactToMessage;
 use App\Services\Inbox\SendFailure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Attributes\On;
 use Livewire\Livewire;
@@ -609,6 +610,30 @@ class InboxTranscriptTest extends TestCase
         $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
 
         $this->assertStringNotContainsString('data-testid="message-menu-button"', $html);
+    }
+
+    public function test_permissoes_da_conversa_nao_crescem_com_o_numero_de_mensagens(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $calls = [];
+        Gate::after(function ($user, $ability) use (&$calls) {
+            $calls[] = $ability;
+        });
+        $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1']);
+
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+        $one = $calls;
+
+        $calls = [];
+        $this->say($ticket, 'do cliente 2');
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'minha', 'wa_message_id' => 'W2']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'type' => 'media', 'media_mime' => 'image/jpeg', 'media_ref' => 'r', 'body' => '', 'wa_message_id' => 'W3']);
+        $this->say($ticket, 'apagada')->update(['wa_message_id' => 'W4', 'revoked_at' => now()]);
+        $this->say($ticket, 'outra');
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(['reply'], $calls);
+        $this->assertSame(count($one), count($calls));
     }
 
     private function menuHtml(User $me, Ticket $ticket): string

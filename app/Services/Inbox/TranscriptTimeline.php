@@ -6,6 +6,7 @@ use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Models\Message;
 use App\Models\TicketNote;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -24,8 +25,9 @@ final class TranscriptTimeline
      * @param  Collection<int, TicketNote>  $notes
      * @return list<TimelineRow>
      */
-    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?int $viewerId): array
+    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false): array
     {
+        $replies = $this->replies($messages, $viewer, $readonly);
         $items = [];
 
         foreach ([...$messages, ...$notes] as $item) {
@@ -63,7 +65,7 @@ final class TranscriptTimeline
                 && $this->groupKey($previous) === $this->groupKey($item)
                 && $item->sent_at->getTimestamp() - $previous->sent_at->getTimestamp() <= self::GROUP_SECONDS;
 
-            $rows[] = new TimelineRow('message', $item, continues: $continues, author: $continues ? null : $this->author($item, $viewerId));
+            $rows[] = new TimelineRow('message', $item, continues: $continues, author: $continues ? null : $this->author($item, $viewer), view: new MessageView($item, $continues, $viewer, $replies, $readonly, $now));
             $previous = $item;
         }
 
@@ -90,14 +92,26 @@ final class TranscriptTimeline
         return $message->direction->value.'|'.$message->origin->value.'|'.$message->author_user_id;
     }
 
-    private function author(Message $message, ?int $viewerId): ?string
+    /**
+     * "Pode responder ao ticket", uma vez por render (todas as mensagens são do mesmo ticket). Somente leitura não chama o Gate nem consulta.
+     *
+     * @param  Collection<int, Message>  $messages
+     */
+    private function replies(Collection $messages, ?User $viewer, bool $readonly): bool
+    {
+        $ticket = $readonly || $viewer === null ? null : $messages->first()?->ticket;
+
+        return $ticket !== null && $viewer->can('reply', $ticket);
+    }
+
+    private function author(Message $message, ?User $viewer): ?string
     {
         // O cliente não leva nome: o cabeçalho da conversa já diz quem é. Automação e celular também não.
         if ($message->direction === MessageDirection::IN || $message->origin !== MessageOrigin::PAINEL) {
             return null;
         }
 
-        return $message->author_user_id !== null && $message->author_user_id === $viewerId
+        return $message->author_user_id !== null && $message->author_user_id === $viewer?->id
             ? 'Você'
             : ($message->author->name ?? 'Equipe');
     }

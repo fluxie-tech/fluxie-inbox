@@ -17,7 +17,7 @@
         <span>editada</span>
     @endif
     {{ $message->sent_at->timezone($tz)->format('H:i') }}
-    @if ($out)
-        <span class="font-bold {{ $tick[2] }}" aria-label="{{ $tick[0] }}">{{ $tick[1] }}</span>
+    @if ($v->out)
+        <span class="font-bold {{ $v->tick[2] }}" aria-label="{{ $v->tick[0] }}">{{ $v->tick[1] }}</span>
     @endif
 </span>
