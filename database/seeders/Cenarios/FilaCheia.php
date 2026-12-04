@@ -31,7 +31,7 @@ class FilaCheia extends Seeder
 
     public const PENDENTE = 2;
 
-    private const PERGUNTAS = [
+    public const PERGUNTAS = [
         'Bom dia, preciso de um orçamento.',
         'Qual o prazo de entrega para Campinas?',
         'Preciso da 2ª via do boleto vencido ontem, pode me mandar?',
@@ -46,7 +46,7 @@ class FilaCheia extends Seeder
         'Obrigado, aguardo.',
     ];
 
-    private const RESPOSTAS = [
+    public const RESPOSTAS = [
         'Claro, já verifico para você.',
         'Bom dia! Vou conferir o prazo e já retorno.',
         'Enviei a 2ª via por aqui, é só abrir o arquivo. Qualquer dúvida me avise.',
