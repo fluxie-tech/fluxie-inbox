@@ -12,7 +12,6 @@ use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
-use App\Models\QuickReply;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Alerts\ChannelAlerts;
@@ -74,7 +73,6 @@ class InactiveChannelTest extends TestCase
     {
         Queue::fake();
         [$me, $ticket] = $this->mineOnInactiveChannel();
-        $reply = QuickReply::query()->create(['shortcut' => 'ok', 'body' => 'Combinado']);
         $failed = Message::factory()->for($ticket)->create([
             'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id,
             'delivery_status' => DeliveryStatus::FAILED, 'failure_code' => SendFailure::EXPIRED, 'wa_message_id' => null,
@@ -85,7 +83,7 @@ class InactiveChannelTest extends TestCase
         $screen = fn () => Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
 
         $screen()->set('draft', 'oi')->call('send')->assertForbidden();
-        $screen()->call('useQuickReply', $reply->id)->assertForbidden();
+        $screen()->call('quickReplyList')->assertForbidden();
         $screen()->call('resend', $failed->id, true)->assertForbidden();
         $screen()->call('commitUpload', $ticket->id)->assertForbidden();
 

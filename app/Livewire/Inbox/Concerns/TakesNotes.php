@@ -7,6 +7,7 @@ use App\Events\TicketUpdated;
 use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\NoteMentions;
+use Livewire\Attributes\Renderless;
 
 /**
  * Nota interna: usa o mesmo campo (`draft`) da resposta, mas grava em `ticket_notes` e não toca no fluxo de envio.
@@ -50,6 +51,7 @@ trait TakesNotes
      *
      * @return list<array{id: int, name: string}>
      */
+    #[Renderless]
     public function mentionable(): array
     {
         $ticket = $this->selected();

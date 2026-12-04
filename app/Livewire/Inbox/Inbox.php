@@ -96,7 +96,7 @@ class Inbox extends Component
             // fila é navegação comum: não deixa "Voltar ao ticket anterior" na tela.
             $this->previousTicketId = $ticket->isClosed() ? ($this->ticketId ?? $this->previousTicketId) : null;
             // O campo é um só: o texto de um ticket não pode aparecer (nem ser enviado) em outro. O rascunho fica no navegador.
-            $this->reset('draft', 'showQuickReplies');
+            $this->reset('draft');
         }
 
         $this->ticketId = $ticketId;
@@ -263,7 +263,7 @@ class Inbox extends Component
         // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
         Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success');
         $this->notice = null;
-        $this->reset('ticketId', 'draft', 'replyToId', 'showQuickReplies');
+        $this->reset('ticketId', 'draft', 'replyToId');
         $this->discardAttachments();
     }
 

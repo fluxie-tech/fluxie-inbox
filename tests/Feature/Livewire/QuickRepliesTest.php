@@ -111,36 +111,8 @@ class QuickRepliesTest extends TestCase
         QuickReply::query()->create(['shortcut' => 'prem', 'body' => 'Segredo do outro setor', 'sector_id' => $other->id]);
         QuickReply::query()->create(['shortcut' => 'horario', 'body' => 'Nao comeca com pr']);
 
-        $this->sendBox($user)->set('draft', '/pr')
-            ->assertSee('Tabela do meu setor')->assertSee('Prazo de todos')
-            ->assertDontSee('Segredo do outro setor')->assertDontSee('Nao comeca com pr');
-    }
-
-    public function test_rascunho_com_espaco_ou_sem_barra_nao_lista_nada(): void
-    {
-        QuickReply::query()->create(['shortcut' => 'preco', 'body' => 'Tabela']);
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
-
-        $box = $this->sendBox($user);
-
-        $box->set('draft', '/preco agora')->assertDontSee('Tabela');
-        $box->set('draft', 'preco')->assertDontSee('Tabela');
-    }
-
-    public function test_a_lista_traz_no_maximo_6(): void
-    {
-        foreach (range(1, 8) as $n) {
-            QuickReply::query()->create(['shortcut' => 'a'.$n, 'body' => 'Corpo numero '.$n]);
-        }
-
-        $this->assertCount(6, QuickReply::forUser(User::factory()->create(['role' => UserRole::SUPERVISOR]))->matching('/a')->get());
-    }
-
-    public function test_usar_a_resposta_poe_o_texto_no_rascunho_editavel(): void
-    {
-        $reply = QuickReply::query()->create(['shortcut' => 'preco', 'body' => 'Tabela de precos']);
-
-        $this->sendBox(User::factory()->create(['role' => UserRole::ATENDENTE]))->set('draft', '/pre')->call('useQuickReply', $reply->id)->assertSet('draft', 'Tabela de precos');
+        $this->sendBox($user)->call('quickReplyList')
+            ->assertReturned(fn (array $list): bool => array_column($list, 'shortcut') === ['horario', 'prazo', 'preco']);
     }
 
     public function test_enter_com_o_atalho_completo_troca_pelo_texto_sem_enviar(): void
@@ -162,17 +134,6 @@ class QuickRepliesTest extends TestCase
         $this->sendBox(User::factory()->create(['role' => UserRole::ATENDENTE]))->set('draft', '/prem')->call('send');
 
         $this->assertNotSame('Segredo', Message::query()->sole()->body, 'atalho que o usuário não enxerga não é expandido');
-    }
-
-    public function test_nao_usa_resposta_de_outro_setor(): void
-    {
-        $other = Sector::factory()->create();
-        $reply = QuickReply::query()->create(['shortcut' => 'prem', 'body' => 'Segredo', 'sector_id' => $other->id]);
-
-        $this->sendBox(User::factory()->create(['role' => UserRole::ATENDENTE]))
-            ->set('draft', '/prem')
-            ->call('useQuickReply', $reply->id)
-            ->assertNotFound();
     }
 
     private function xpath(string $html): \DOMXPath

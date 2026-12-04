@@ -8,6 +8,7 @@ import { insertAt } from './composer-insert.js';
 import { askConfirm } from './confirm-dialog.js';
 import { consumeEscape } from './escape-consumer.js';
 import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from './mention-search.js';
+import { filterQuickReplies, quickReplyQuery } from './quick-reply-search.js';
 import { isReloadingForVersion } from './reload-marker.js';
 import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
@@ -66,6 +67,34 @@ document.addEventListener('alpine:init', () => {
         mentionActiveId: null,
         mentionStatus: '',
         found: null,
+
+        // Respostas rápidas: a lista vem do servidor uma vez por compositor (na 1ª abertura do botão ou no 1º `/`); o resto filtra aqui.
+        // `quickStatus` é próprio: o `onMention` zera o `mentionStatus` a cada tecla sem `@`.
+        quickReplies: null,
+        quickLoading: null,
+        quickMenuOpen: false,
+        quickItems: [],
+        quickOpen: false,
+        quickActive: 0,
+        quickActiveId: null,
+        quickStatus: '',
+
+        get quickList() {
+            return this.quickReplies === null ? [] : this.quickReplies;
+        },
+
+        // Só depois de carregada: enquanto carrega, o popover não diz "Nenhuma resposta".
+        get quickEmpty() {
+            return this.quickReplies !== null && this.quickReplies.length === 0;
+        },
+
+        get listControls() {
+            return this.quickOpen ? 'quick-reply-list' : (this.mode === 'note' ? 'mention-list' : null);
+        },
+
+        get listActiveId() {
+            return this.quickOpen ? this.quickActiveId : this.mentionActiveId;
+        },
 
         // O footer não é trocado no assumir (o bloco do campo é); `field()` parte dele.
         footer: null,
@@ -181,6 +210,7 @@ document.addEventListener('alpine:init', () => {
             this.sync();
             this.reanchor('typing');
             this.onMention(event);
+            this.onQuickReply(event);
         },
 
         // Digitou no modo nota: se o cursor está num `@consulta`, abre a lista (digitação de verdade; o texto que o código põe não conta).
@@ -207,6 +237,87 @@ document.addEventListener('alpine:init', () => {
         // A lista de quem pode ser mencionado: uma ida ao servidor por conversa.
         loadPeople() {
             return this.people !== null ? Promise.resolve(this.people) : $wire.mentionable().then((list) => (this.people = list));
+        },
+
+        loadQuickReplies() {
+            if (this.quickReplies !== null) {
+                return Promise.resolve(this.quickReplies);
+            }
+
+            // A busca em curso é reaproveitada (`/p` e `/pr` seguidos); falhou, a próxima tentativa busca de novo.
+            this.quickLoading ??= $wire.quickReplyList().then((list) => (this.quickReplies = list)).finally(() => (this.quickLoading = null));
+
+            return this.quickLoading;
+        },
+
+        toggleQuickMenu() {
+            this.quickMenuOpen = !this.quickMenuOpen;
+
+            if (this.quickMenuOpen) {
+                this.loadQuickReplies().catch(() => (this.quickMenuOpen = false));
+            }
+        },
+
+        closeQuickMenu() {
+            this.quickMenuOpen = false;
+        },
+
+        // Digitou `/prefixo` (campo inteiro, nos dois modos): abre a lista filtrada aqui. Enviando (Enter antes de a lista chegar), o
+        // servidor expande o atalho e a lista não reabre por cima.
+        onQuickReply(event) {
+            if (!event.isTrusted || event.target.tagName !== 'TEXTAREA') {
+                return;
+            }
+
+            if (quickReplyQuery(event.target.value) === null) {
+                this.closeQuickList();
+
+                return;
+            }
+
+            this.loadQuickReplies().then(() => !this.sending && this.refreshQuickList()).catch(() => this.closeQuickList());
+        },
+
+        refreshQuickList() {
+            const items = filterQuickReplies(this.quickReplies, this.field()?.value ?? '').map((r) => ({ ...r, domId: `quick-reply-${r.id}`, label: `/${r.shortcut}` }));
+
+            this.quickItems = items;
+            this.quickOpen = items.length > 0;
+            this.quickActive = 0;
+            this.quickActiveId = this.quickOpen ? items[0].domId : null;
+            this.quickStatus = this.quickOpen ? `${items.length} respostas. Use as setas e Enter para escolher.` : '';
+        },
+
+        closeQuickList(event = null) {
+            const was = this.quickOpen;
+
+            this.quickOpen = false;
+            this.quickItems = [];
+            this.quickActiveId = null;
+            this.quickStatus = '';
+
+            if (event !== null && was) {
+                event.preventDefault();
+            }
+        },
+
+        // Nunca fecha o popover do botão: o `focusout` do form o fecharia antes do clique no item.
+        closeLists() {
+            this.closeMention();
+            this.closeQuickList();
+        },
+
+        // O campo inteiro era `/prefixo`: troca tudo pelo texto, editável; o rascunho grava (`set()` sozinho não grava).
+        pickQuickReply(reply) {
+            this.set(reply.body);
+            this.save(this.mode, reply.body);
+            this.reanchor('typing');
+            this.closeQuickList();
+
+            const field = this.field();
+
+            field?.setSelectionRange(reply.body.length, reply.body.length);
+            field?.focus();
         },
 
         // Com a lista aberta, o cursor andou sem digitar (clique, Home, End, setas laterais): recalcula o trecho ou fecha.
@@ -254,6 +365,14 @@ document.addEventListener('alpine:init', () => {
         // Setas só enquanto a lista está aberta (combobox); fechada, a tecla segue seu caminho.
         mentionKey(event) {
             const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+
+            if (this.quickOpen && step !== undefined) {
+                event.preventDefault();
+                this.quickActive = (this.quickActive + step + this.quickItems.length) % this.quickItems.length;
+                this.quickActiveId = this.quickItems[this.quickActive].domId;
+
+                return;
+            }
 
             if (!this.mentionOpen || step === undefined) {
                 return;
@@ -305,6 +424,14 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
+            // Com a lista do `/` aberta, Enter põe o texto no campo e não envia; o próximo Enter envia.
+            if (this.quickOpen) {
+                event.preventDefault();
+                this.pickQuickReply(this.quickItems[this.quickActive]);
+
+                return;
+            }
+
             if (event.shiftKey) {
                 return;
             }
@@ -318,15 +445,15 @@ document.addEventListener('alpine:init', () => {
 
         // Esc fecha a lista de respostas rápidas e devolve o foco ao campo.
         closeQuickReplies(event) {
-            if (consumeEscape($wire.showQuickReplies === true, event)) {
-                $wire.set('showQuickReplies', false);
+            if (consumeEscape(this.quickMenuOpen, event)) {
+                this.quickMenuOpen = false;
                 this.$dispatch('composer-focus');
             }
         },
 
         insertQuickReply(body) {
             this.insert(body);
-            $wire.set('showQuickReplies', false);
+            this.quickMenuOpen = false;
         },
 
         remember(event) {
@@ -344,7 +471,7 @@ document.addEventListener('alpine:init', () => {
 
             this.save(this.mode, this.field()?.value ?? '');
             this.mode = next;
-            this.closeMention();
+            this.closeLists();
             this.set(this.load(next));
             this.reanchor('typing'); // trocar de modo mantém a âncora; só a troca de conversa (init) reancora
             this.$dispatch('composer-mode', next);
@@ -377,7 +504,7 @@ document.addEventListener('alpine:init', () => {
             const call = sent === 'note' ? this.noteIds(text).then((ids) => $wire.saveNote(ids)) : this.sendReply(text, confirmed);
             const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
 
-            this.closeMention();
+            this.closeLists();
             this.sending = true;
 
             call.finally(() => (this.sending = false)).then(() => {

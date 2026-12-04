@@ -474,6 +474,10 @@ sem borda e com uma sombra fina (`0 1px .5px rgb(0 0 0 / .13)`):
   As seguintes ficam com os quatro cantos arredondados.
 - **Reação:** pílula `surface` sem borda, com contorno de 2 px da cor do fundo da conversa (`talk`), presa à borda de baixo da bolha.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
+- **Listas do compositor** (`/` das respostas rápidas, `@` da menção e o quadro do botão de respostas rápidas): balões flutuantes por cima da
+  conversa (`absolute bottom-full`, `shadow-lg`), altura máxima com rolagem por dentro; nunca empurram a barra de resposta nem mudam a
+  altura do rodapé. A lista de respostas vem do servidor uma vez por conversa e o `/` e o botão filtram no navegador (até 6 no `/`; o
+  quadro do botão mostra todas); Enter com o `/` aberto põe o texto no campo e não envia.
 - **@menção na nota:** no modo nota, digitar `@` abre uma lista (`listbox`, até 6 pessoas, filtrada pelo texto depois do `@`) acima do
   campo; clicar insere `@Nome ` e guarda o id. Com a lista aberta, setas movem a escolha, Enter escolhe (não envia a nota) e Esc
   fecha; fechada, as teclas são as de sempre. O campo ganha `aria-autocomplete`, `aria-controls` e `aria-activedescendant` (sem papel `combobox`, que o textarea

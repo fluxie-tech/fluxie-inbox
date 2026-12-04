@@ -147,7 +147,7 @@ class InboxMotionMarkupTest extends TestCase
         $this->assertStringContainsString('x-show="shown"', $bandeja);
         $this->assertStringContainsString('x-collapse.duration.200ms', $bandeja);
 
-        // "Respondendo a" não anima: o Alt+P alterna o bloco várias vezes por dia e ele continua instantâneo.
+        // "Respondendo a" não anima: as abas alternam o bloco várias vezes por dia e ele continua instantâneo.
         $resposta = $this->tagCom($html, 'border-l-4 border-accent');
         $this->assertStringNotContainsString('x-collapse', $resposta);
         $this->assertStringNotContainsString('starting:', $resposta);

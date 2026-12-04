@@ -112,7 +112,7 @@ class InboxComposerLayoutTest extends TestCase
         $this->assertStringContainsString('@max-sm:hidden', $this->buttonTag($html, 'Respostas rápidas'));
         $mais = $this->buttonTag($html, 'Mais ações do compositor');
         $this->assertStringContainsString('@sm:hidden', $mais);
-        $this->assertStringContainsString('toggleQuickReplies', $mais);
+        $this->assertStringContainsString('toggleQuickMenu()', $mais);
     }
 
     public function test_modo_nota_esconde_anexo_e_mic_e_mantem_emoji_e_respostas(): void

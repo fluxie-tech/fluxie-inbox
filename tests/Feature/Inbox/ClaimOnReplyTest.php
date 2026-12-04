@@ -211,7 +211,7 @@ class ClaimOnReplyTest extends TestCase
 
     public function test_campo_ajudantes_aceitam_quem_pode_assumir(): void
     {
-        $this->inbox()->call('toggleQuickReplies')->assertSet('showQuickReplies', true)->assertOk();
+        $this->inbox()->call('quickReplyList')->assertOk();
     }
 
     public function test_citar_mensagem_vale_para_quem_pode_assumir_e_o_envio_cita(): void
