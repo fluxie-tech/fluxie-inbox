@@ -120,6 +120,23 @@ Branch `fix/arestas-inbox`.
   ("Ack descartado"). Até 3 avisos por foto ou vídeo HD. Não confirmado se o ack vem com o id da filha. Saída: guardar o id da filha
   num cache curto e tratar o ack como feito.
 
+## Segunda leva do "navegador leve" (04/12/2026)
+
+Branch `perf/conversa-leve`, spec `docs/superpowers/specs/2026-12-04-navegador-leve-design.md`. Ficaram fora das 4 partes; o
+dono decide quais entram depois da medição no staging.
+
+- `resources/js/alerts.js:228-231` e `resources/js/alert-dismiss.js:88-94`: dois MutationObservers no documento inteiro e um
+  `setInterval` de 5 s em toda página. Saída: rodar `sync`/`apply` no fim de cada requisição Livewire.
+- `resources/js/alerts.js:294-299`: voltar à aba sempre recarrega 5 a 6 componentes (uma requisição). Saída: só depois de ~60 s
+  fora ou se o websocket caiu.
+- `<livewire:inbox.new-conversation>` (Fila, Histórico, Contatos) e `<livewire:search.palette>` montados em toda carga mesmo
+  fechados. Saída: `lazy`.
+- `resources/js/voice-config.js:7` (`webm-to-ogg`) e `resources/js/flow-editor.js:4-7` no bundle de toda página. Saída: `import()`.
+- `resources/views/layouts/app/sidebar.blade.php:58-114`: cabeçalho de celular duplicado com um segundo `QueueDensity`. Celular
+  está fora desde 23/11; só com o dono.
+- Conversa aberta ouve o canal da empresa e descarta os outros tickets (`app/Livewire/Inbox/Transcript.php:44-55`). Saída: canal
+  por ticket.
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
