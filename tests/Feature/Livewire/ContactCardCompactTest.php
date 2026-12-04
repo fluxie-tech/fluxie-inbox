@@ -383,6 +383,15 @@ class ContactCardCompactTest extends TestCase
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $new->id])->assertSee((string) $new->protocol);
     }
 
+    public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $screen->dispatch('realtime-reconnected')->assertSee((string) $new->protocol);
+    }
+
     private function dom(string $html): \DOMXPath
     {
         $dom = new \DOMDocument;

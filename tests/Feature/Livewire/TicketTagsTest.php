@@ -65,6 +65,14 @@ class TicketTagsTest extends TestCase
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id])->assertSee('Por fora');
     }
 
+    public function test_reconexao_sem_payload_relê_as_etiquetas(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Depois da queda']));
+
+        $screen->dispatch('realtime-reconnected')->assertSee('Depois da queda');
+    }
+
     public function test_aplica_a_etiqueta_da_conversa_com_evento_e_aviso_a_fila(): void
     {
         Event::fake([TicketUpdated::class]);
