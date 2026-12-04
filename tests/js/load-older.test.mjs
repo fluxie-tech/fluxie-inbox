@@ -51,3 +51,18 @@ test('falha da chamada também religa a ancoragem', async () => {
 
     assert.equal(list.style.overflowAnchor, '');
 });
+
+test('segundo clique antes da resposta não repete a carga nem deixa a ancoragem desligada', async () => {
+    let calls = 0;
+    const finishers = [];
+    const { component, list } = rig(() => { calls += 1; return new Promise((resolve) => { finishers.push(resolve); }); });
+
+    const runs = [component.run(), component.run()];
+    await tick();
+    finishers.forEach((finish) => finish());
+    await Promise.all(runs);
+    await tick();
+
+    assert.equal(calls, 1);
+    assert.equal(list.style.overflowAnchor, '');
+});

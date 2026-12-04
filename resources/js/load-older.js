@@ -4,7 +4,15 @@
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('loadOlder', () => ({
+        loading: false,
+
         async run() {
+            // Segundo clique antes da resposta: guardaria o 'none' do primeiro como valor a restaurar.
+            if (this.loading) {
+                return;
+            }
+
+            this.loading = true;
             const list = this.$root.closest('.vt-talk-list');
             const previous = list?.style.overflowAnchor ?? '';
 
@@ -17,6 +25,8 @@ document.addEventListener('alpine:init', () => {
             } finally {
                 // Um quadro depois do morph da resposta; antes disso o Chrome reancoraria e pularia a vista.
                 requestAnimationFrame(() => {
+                    this.loading = false;
+
                     if (list) {
                         list.style.overflowAnchor = previous;
                     }
