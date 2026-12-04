@@ -227,8 +227,9 @@ class ContactCard extends Component
     public function refresh(array $payload = []): void
     {
         $id = $payload['ticket_id'] ?? null;
+        $ticketId = $id === null ? null : filter_var($id, FILTER_VALIDATE_INT);
 
-        if ($this->editing || ! $this->compact || ($id !== null && (! is_numeric($id) || ! $this->contact()->tickets()->whereKey($id)->exists()))) {
+        if ($this->editing || ! $this->compact || ($id !== null && ($ticketId === false || ! $this->contact()->tickets()->whereKey($ticketId)->exists()))) {
             $this->skipRender();
         }
     }

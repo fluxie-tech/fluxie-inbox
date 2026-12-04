@@ -53,7 +53,7 @@ class MessagePolicy
             return Response::deny();
         }
 
-        return $message->sent_at->gte($now->subMinutes(Message::EDIT_WINDOW_MINUTES))
+        return $message->sent_at->gte($now->toImmutable()->subMinutes(Message::EDIT_WINDOW_MINUTES))
             ? Response::allow()
             : Response::deny('O WhatsApp só permite editar até '.Message::EDIT_WINDOW_MINUTES.' minutos depois do envio.', self::DEADLINE);
     }
@@ -65,7 +65,7 @@ class MessagePolicy
             return Response::deny();
         }
 
-        return $message->sent_at->gte($now->subHours(Message::REVOKE_WINDOW_HOURS))
+        return $message->sent_at->gte($now->toImmutable()->subHours(Message::REVOKE_WINDOW_HOURS))
             ? Response::allow()
             : Response::deny('O WhatsApp só permite apagar para todos até '.self::windowLabel(Message::REVOKE_WINDOW_HOURS).' depois do envio.', self::DEADLINE);
     }
