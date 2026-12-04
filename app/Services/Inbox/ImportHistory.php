@@ -118,7 +118,9 @@ class ImportHistory
                 continue;
             }
 
-            $this->countIgnored($data);
+            if (! ProtoMedia::isHdChild($data)) {
+                $this->countIgnored($data);
+            }
         }
 
         foreach ($chats as &$items) {

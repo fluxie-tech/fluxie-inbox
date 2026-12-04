@@ -251,8 +251,9 @@
                     @endif
 
                     @if ($canClose)
-                        {{-- Afastado das outras ações: encerrar não é vizinho de transferir. --}}
-                        <flux:button size="sm" class="ms-3" wire:click="openPanel('close')">Encerrar</flux:button>
+                        {{-- Afastado das outras ações: encerrar não é vizinho de transferir. Cheio (cor da marca) para ser a ação que se acha
+                             de relance; a marca é escura no claro e clara no escuro, então o destaque vale nos dois temas. --}}
+                        <flux:button size="sm" variant="primary" class="ms-3" wire:click="openPanel('close')">Encerrar</flux:button>
                     @endif
                 </div>
             </header>
@@ -343,12 +344,12 @@
                 <div class="border-b border-warn-line bg-warn-soft px-4 py-2 text-sm text-warn" role="alert">{{ $notice }}</div>
             @endif
 
-            <div class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 py-4">
+            <div class="vt-talk-list flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-talk px-4 py-4">
                 {{-- Coluna de leitura: a rolagem e a largura ficam na área da conversa, que acompanha a tela. --}}
                 <div data-testid="reading-column" class="flex flex-col-reverse w-full has-[[data-empty-state]]:min-h-full">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
                     <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2" role="status" aria-live="polite">
-                        <div class="animate-pulse rounded-xl bg-surface px-3 py-2 text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
+                        <div class="animate-pulse rounded-lg bg-surface px-2.5 py-1.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
                     </div>
                     <livewire:inbox.transcript :ticket-id="$ticket->id" :key="'transcript-'.$ticket->id" />
                 </div>
@@ -365,8 +366,8 @@
                     x-on:keydown.alt.p.window.prevent="toggle()"
                     x-on:note-from-message.window="addToNote($event.detail)"
                     x-on:emoji-insert="insert($event.detail)"
-                    x-on:composer-focus="focusField()"
-                    x-on:attachments-changed="reanchor('typing')"
+                    x-on:composer-focus.window="focusField()"
+                    x-on:attachments-changed="attachmentsChanged()"
                     x-bind:class="mode === 'note' ? 'border-warn-line bg-warn-soft' : 'border-line bg-surface'"
                 @endif
                 class="border-t p-3 {{ $canCompose ? '' : 'border-line bg-surface' }}"

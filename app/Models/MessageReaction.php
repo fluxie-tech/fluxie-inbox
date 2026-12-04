@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Reação (emoji) a uma mensagem. Não é mensagem: não muda última atividade, espera de resposta nem SLA do ticket.
+ * Reação (emoji) a uma mensagem. Não é mensagem: não muda última atividade. Só a do atendente a uma mensagem do cliente conta como
+ * resposta e zera a espera e o SLA (`ApplyMessageChange::reaction`); a do cliente não abre espera.
  *
  * @property int $id
  * @property int $message_id

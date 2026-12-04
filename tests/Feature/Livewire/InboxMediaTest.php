@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Message;
+use App\Models\MessageReaction;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,11 +103,11 @@ class InboxMediaTest extends TestCase
         $this->assertSame(['overlay'], $this->timeModes(['media_ref' => 'a.mp4', 'media_mime' => 'video/mp4']));
     }
 
-    public function test_audio_tem_a_hora_na_linha_da_duracao_e_documento_abaixo(): void
+    public function test_audio_tem_a_hora_na_linha_da_duracao_e_documento_dentro_do_cartao(): void
     {
         $this->assertSame(['audio'], $this->timeModes(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg']));
-        // A segunda chamada soma uma bolha à mesma conversa: áudio e documento.
-        $this->assertSame(['audio', 'below'], $this->timeModes(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf']));
+        // A segunda chamada soma uma bolha à mesma conversa: áudio e documento (hora dentro do cartão).
+        $this->assertSame(['audio', 'card'], $this->timeModes(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf']));
     }
 
     public function test_a_hora_do_audio_existe_uma_vez_e_dentro_da_bolha_do_audio(): void
@@ -160,6 +163,28 @@ class InboxMediaTest extends TestCase
             ->assertDontSeeHtml('<audio controls');
     }
 
+    public function test_player_recebe_a_onda_e_a_duracao_do_servidor(): void
+    {
+        $this->screen(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg', 'media_waveform' => range(0, 63), 'media_seconds' => 36])
+            ->assertSeeHtml('data-wave="[0,1,2,')
+            ->assertSeeHtml('data-seconds="36"');
+    }
+
+    public function test_player_sem_onda_nao_tem_data_wave(): void
+    {
+        $this->screen(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg'])
+            ->assertDontSeeHtml('data-wave')
+            ->assertDontSeeHtml('data-seconds');
+    }
+
+    public function test_play_sem_circulo_e_velocidade_reservada_escondida(): void
+    {
+        $this->screen(['media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg'])
+            ->assertDontSee('rounded-full bg-muted')
+            ->assertSee('{ invisible: ! playing }', false)
+            ->assertSee('w-[2px]', false);
+    }
+
     public function test_video_aparece_com_controles(): void
     {
         $this->screen(['media_ref' => 'a.mp4', 'media_mime' => 'video/mp4'])->assertSeeHtml('<video controls');
@@ -181,15 +206,31 @@ class InboxMediaTest extends TestCase
             ->assertSeeHtml('bg-blue-600');
     }
 
-    public function test_cartao_de_pdf_tem_so_abrir_em_nova_aba(): void
+    public function test_pdf_abre_em_previa_por_cima_do_app_com_baixar(): void
     {
         $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'orcamento.pdf']);
         $url = route('midia', $message);
 
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
-            ->assertSeeHtml('href="'.$url.'" target="_blank" rel="noopener"')
-            ->assertSee('Abrir')
-            ->assertDontSee('Salvar como');
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+
+        $this->assertStringContainsString('x-data="pdfPreview"', $html);
+        $this->assertStringContainsString('data-pdf-open', $html);
+        $this->assertStringContainsString('data-pdf-preview', $html);
+        $this->assertStringContainsString('x-teleport="body"', $html);
+        $this->assertStringContainsString('href="'.$url.'" download="orcamento.pdf"', $html);
+        $this->assertStringNotContainsString('target="_blank"', $html);
+        // O quadro só existe com a prévia aberta: dentro de um `template x-if`, senão todo PDF baixaria ao carregar a conversa.
+        $this->assertMatchesRegularExpression('/<template x-if="open">\s*<iframe[^>]*src="'.preg_quote($url, '/').'"/', $html);
+        $this->assertSame(1, substr_count($html, '<iframe'));
+        $this->assertMatchesRegularExpression('/<div data-pdf-preview[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="orcamento.pdf"/s', $html);
+        $this->assertStringContainsString('x-on:click="show"', $html);
+    }
+
+    public function test_pdf_expirado_nao_tem_botao_de_abrir(): void
+    {
+        $this->screen(['media_ref' => null, 'media_path' => null, 'media_purged_at' => now(), 'media_mime' => 'application/pdf', 'media_name' => 'orcamento.pdf'])
+            ->assertDontSeeHtml('data-pdf-open')
+            ->assertDontSeeHtml('<iframe');
     }
 
     public function test_cartao_de_documento_que_o_navegador_nao_abre_tem_so_baixar_com_o_nome(): void
@@ -250,9 +291,42 @@ class InboxMediaTest extends TestCase
     {
         $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])
             ->assertSeeHtml('data-photo-box')
-            ->assertSeeHtml('w-72 max-w-full')
-            ->assertSeeHtml('max-h-80 w-full object-cover')
+            ->assertSeeHtml('w-72 h-80 max-w-full')
+            ->assertSeeHtml('size-full object-cover')
             ->assertDontSeeHtml('max-h-72');
+    }
+
+    public function test_foto_com_medida_reserva_a_proporcao(): void
+    {
+        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg', 'media_width' => 600, 'media_height' => 800])
+            ->assertSeeHtml('aspect-ratio: 600 / 800')->assertSeeHtml('max-h-80')->assertDontSeeHtml(' h-80 ');
+    }
+
+    public function test_foto_panoramica_tem_altura_minima(): void
+    {
+        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg', 'media_width' => 2000, 'media_height' => 10])->assertSeeHtml('min-h-20');
+    }
+
+    public function test_foto_sem_medida_reserva_a_caixa_fixa(): void
+    {
+        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg'])->assertSeeHtml('w-72 h-80')->assertDontSeeHtml('aspect-ratio');
+    }
+
+    public function test_video_em_pe_reserva_caixa_9_por_16(): void
+    {
+        $this->screen(['media_ref' => 'v.mp4', 'media_mime' => 'video/mp4', 'media_width' => 720, 'media_height' => 1280])
+            ->assertSeeHtml('aspect-[9/16]')->assertDontSeeHtml('aspect-video');
+    }
+
+    public function test_video_deitado_ou_sem_medida_reserva_caixa_16_por_9(): void
+    {
+        $this->screen(['media_ref' => 'v.mp4', 'media_mime' => 'video/mp4', 'media_width' => 1280, 'media_height' => 720])
+            ->assertSeeHtml('aspect-video')->assertDontSeeHtml('aspect-[9/16]');
+    }
+
+    public function test_video_sem_medida_reserva_caixa_16_por_9(): void
+    {
+        $this->screen(['media_ref' => 'v.mp4', 'media_mime' => 'video/mp4'])->assertSeeHtml('aspect-video')->assertSeeHtml('object-contain');
     }
 
     /** O `w-fit` encolhe o contêiner até o conteúdo; sem `max-w-full` a foto (w-72) passa da bolha no celular. */
@@ -276,12 +350,12 @@ class InboxMediaTest extends TestCase
 
     public function test_figurinha_nao_ganha_a_caixa_da_foto(): void
     {
-        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertDontSeeHtml('data-photo-box')->assertSeeHtml('max-h-40');
+        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertDontSeeHtml('data-photo-box')->assertSeeHtml('size-40')->assertSeeHtml('object-contain');
     }
 
     public function test_figurinha_aparece_menor_que_uma_foto(): void
     {
-        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertSeeHtml('max-h-40')->assertDontSeeHtml('max-h-72');
+        $this->screen(['media_ref' => 's.webp', 'media_mime' => 'image/webp'])->assertSeeHtml('size-40')->assertDontSeeHtml('max-h-72');
     }
 
     public function test_localizacao_e_um_cartao_de_mapa_que_abre_o_google_maps(): void
@@ -330,5 +404,202 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
     public function test_legenda_continua_visivel_junto_da_midia(): void
     {
         $this->screen(['body' => 'segue a foto', 'media_ref' => 'a.jpg', 'media_mime' => 'image/jpeg'])->assertSee('segue a foto');
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function standaloneSticker(array $attributes = []): string
+    {
+        return $this->screen(array_merge(['media_ref' => 's.webp', 'media_mime' => 'image/webp'], $attributes))->html();
+    }
+
+    public function test_foto_e_video_ficam_na_moldura_com_cantos_de_6_px_e_a_caixa_reservada_igual(): void
+    {
+        $this->screen(['media_ref' => 'f.jpg', 'media_mime' => 'image/jpeg', 'media_width' => 600, 'media_height' => 800])
+            ->assertSeeHtml('w-72')
+            ->assertSeeHtml('aspect-ratio: 600 / 800')
+            ->assertSeeHtml('cursor-zoom-in overflow-hidden rounded-md');
+        $this->screen(['media_ref' => 'v.mp4', 'media_mime' => 'video/mp4', 'media_width' => 720, 'media_height' => 1280])
+            ->assertSeeHtml('aspect-[9/16] w-44')
+            ->assertSeeHtml('max-w-full rounded-md bg-black');
+    }
+
+    public function test_figurinha_do_cliente_fica_sem_bolha_com_a_hora_em_pilula_12_px_abaixo(): void
+    {
+        $html = $this->standaloneSticker();
+
+        $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
+        $this->assertMatchesRegularExpression('/<div x-data="messageEdit" class="[^"]*gap-3[^"]*items-start[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/data-testid="message-time"[^>]*data-time-mode="pill"[^>]*class="[^"]*px-2 py-0\.5[^"]*bg-\(--bubble-bg\)/', $html);
+    }
+
+    public function test_figurinha_da_equipe_sem_nome_fica_a_direita_com_tiques(): void
+    {
+        Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'body' => 'antes', 'sent_at' => now()->subMinute()]);
+
+        $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
+
+        $this->assertMatchesRegularExpression('/<div x-data="messageEdit" class="[^"]*items-end[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/data-time-mode="pill".*?aria-label="[A-Za-zê ]+"/s', $html);
+    }
+
+    public function test_figurinha_citando_apagada_ou_do_celular_fica_na_bolha(): void
+    {
+        foreach ([
+            ['quoted_snapshot' => ['author' => 'Maria', 'type' => 'text', 'excerpt' => 'oi']],
+            ['revoked_at' => now()],
+            ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL],
+        ] as $attributes) {
+            $html = $this->standaloneSticker($attributes);
+
+            $this->assertStringNotContainsString('sticker-standalone', $html, json_encode($attributes));
+            $this->assertStringContainsString('rounded-lg', $html);
+        }
+    }
+
+    public function test_figurinha_da_equipe_que_falhou_ou_esta_na_fila_fica_na_bolha(): void
+    {
+        Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'body' => 'antes', 'sent_at' => now()->subMinute()]);
+
+        foreach ([DeliveryStatus::FAILED, DeliveryStatus::QUEUED] as $status) {
+            $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'delivery_status' => $status]);
+
+            $this->assertStringNotContainsString('sticker-standalone', $html, $status->value);
+        }
+    }
+
+    public function test_hora_do_cartao_alinha_com_o_px_3_do_conteudo(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $this->assertMatchesRegularExpression('/data-time-mode="card"[^>]*class="[^"]*px-3/', $html);
+    }
+
+    public function test_figurinha_da_equipe_no_inicio_do_grupo_fica_sem_bolha_com_o_nome_em_cima_e_a_pilula(): void
+    {
+        $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]/*[contains(@class, "gap-1")][*[@data-testid="author-line"]]//img')->length, 'nome e imagem juntos, a 4 px');
+        $this->assertStringContainsString('gap-3', $xpath->query('//*[@data-testid="sticker-standalone"]')->item(0)->getAttribute('class'), '12 px só entre a imagem e a pílula');
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="message-time"][@data-time-mode="pill"]')->length);
+        $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
+    }
+
+    public function test_figurinha_sem_bolha_com_reacao_presa_na_imagem_do_lado_da_hora(): void
+    {
+        Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'body' => 'antes', 'sent_at' => now()->subMinute()]);
+
+        foreach ([[[], 'start-2', 'end-2'], [['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id], 'end-2', 'start-2']] as [$attributes, $side, $other]) {
+            $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 's.webp', 'media_mime' => 'image/webp', ...$attributes]);
+            MessageReaction::create(['message_id' => $message->id, 'by' => 'client', 'emoji' => '❤️', 'reacted_at' => now()]);
+
+            $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+            $dom = new \DOMDocument;
+            @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+            $nodes = (new \DOMXPath($dom))->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="reactions"]');
+
+            $this->assertSame(1, $nodes->length);
+            $classes = explode(' ', $nodes->item(0)->getAttribute('class'));
+            $this->assertContains('-bottom-3', $classes);
+            $this->assertSame(1, (new \DOMXPath($dom))->query('//*[@data-testid="sticker-standalone"]//img/ancestor::*[contains(@class, "relative")][1]//*[@data-testid="reactions"]')->length, 'a reação mora no invólucro da imagem');
+            $this->assertContains($side, $classes);
+            $this->assertNotContains($other, $classes);
+
+            $message->reactions()->delete();
+            $message->delete();
+        }
+    }
+
+    public function test_figurinha_da_equipe_com_nome_e_reacao_prende_a_reacao_na_imagem_sem_folga_extra_na_linha(): void
+    {
+        $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 's.webp', 'media_mime' => 'image/webp', 'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
+        MessageReaction::create(['message_id' => $message->id, 'by' => 'client', 'emoji' => '❤️', 'reacted_at' => now()]);
+
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="author-line"]')->length);
+        $nodes = $xpath->query('//*[@data-testid="sticker-standalone"]//img/parent::*/parent::*[contains(@class, "relative")]/*[@data-testid="reactions"]');
+        $this->assertSame(1, $nodes->length);
+        $classes = explode(' ', $nodes->item(0)->getAttribute('class'));
+        $this->assertContains('-bottom-3', $classes);
+        $this->assertContains('end-2', $classes);
+
+        $row = $xpath->query('//*[@id="message-'.$message->id.'"]')->item(0);
+        $this->assertNotContains('mb-3', explode(' ', $row->getAttribute('class')), 'a reação não pende abaixo do bloco');
+    }
+
+    public function test_nome_do_documento_respeita_as_2_linhas(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $this->assertSame(1, preg_match('/<span class="([^"]*)">a\.pdf<\/span>/', $html, $m));
+        $this->assertStringContainsString('line-clamp-2', $m[1]);
+        $this->assertNotContains('block', explode(' ', $m[1]));
+    }
+
+    public function test_botoes_do_pdf_tambem_mantem_o_menu_nativo_do_navegador(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $this->assertSame(1, $xpath->query('//button[@data-pdf-open]/ancestor::*[@data-document-card]')->length);
+        $this->assertSame(1, $xpath->query('//a[@download][text()="Baixar"]/ancestor::*[@data-document-card]')->length);
+    }
+
+    public function test_botoes_do_documento_sao_de_texto_sem_fundo_em_repouso(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $row = $xpath->query('//*[@data-document-card][.//button[@data-pdf-open]]')->item(0);
+        $this->assertSame(['text-sm', 'font-medium', 'text-accent-content', 'grid-cols-2'], array_values(array_intersect(['text-sm', 'font-medium', 'text-accent-content', 'grid-cols-2'], explode(' ', $row->getAttribute('class')))));
+
+        foreach ([$xpath->query('//button[@data-pdf-open]')->item(0), $xpath->query('//*[@data-document-card]/a[@download][text()="Baixar"]')->item(0)] as $button) {
+            $classes = explode(' ', $button->getAttribute('class'));
+            $this->assertNotContains('bg-black/6', $classes, 'sem fundo em repouso');
+            $this->assertNotContains('dark:bg-black/22', $classes, 'sem fundo em repouso');
+            $this->assertContains('hover:bg-black/6', $classes);
+        }
+    }
+
+    public function test_cartao_de_arquivo_sem_borda_com_hora_dentro(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $this->assertSame(1, preg_match('/<div[^>]*data-document-card[^>]*class="([^"]*)"/', $html, $m));
+        $this->assertStringNotContainsString('border-line', $m[1]);
+        $this->assertStringContainsString('bg-black/6', $m[1]);
+        $this->assertStringContainsString('size-[34px]', $html);
+        $this->assertStringContainsString('line-clamp-2', $html);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(1, (new \DOMXPath($dom))->query('//*[@data-document-card]//*[@data-testid="message-time"][@data-time-mode="card"]')->length);
+    }
+
+    public function test_pdf_tem_abrir_e_baixar_lado_a_lado_e_outro_tipo_so_baixar(): void
+    {
+        // Primeiro o .docx: cada `screen()` soma uma bolha à mesma conversa, e o "Abrir" do PDF apareceria na página dele.
+        $docx = $this->screen(['media_ref' => 'c.docx', 'media_mime' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'media_name' => 'c.docx'])->html();
+
+        $this->assertStringContainsString('>Baixar</a>', $docx);
+        $this->assertStringNotContainsString('data-pdf-open', $docx);
+
+        $pdf = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $this->assertMatchesRegularExpression('/grid grid-cols-2[^>]*>(?:<!--.*?-->|\s)*<button[^>]*data-pdf-open[^>]*>Abrir<\/button>.*?<\/template>(?:<!--.*?-->|\s)*<a [^>]*download[^>]*>Baixar<\/a>(?:<!--.*?-->|\s)*<\/div>/s', $pdf);
     }
 }

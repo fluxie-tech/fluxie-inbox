@@ -9,9 +9,13 @@ import { askConfirm } from './confirm-dialog.js';
 import { consumeEscape } from './escape-consumer.js';
 import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from './mention-search.js';
 import { isReloadingForVersion } from './reload-marker.js';
-import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
+import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+// O último ticket aberto por um `init`: o footer é recriado em tempo real (colega assume ou devolve) e aí o foco não salta.
+let lastOpenedTicket = null;
+let lastDestroy = { ticketId: null, at: 0 };
 
 document.addEventListener('alpine:init', () => {
     // Uma vez por carga do Inbox (fica na raiz, existe mesmo sem ticket aberto): apaga os rascunhos com mais de 7 dias e os
@@ -48,6 +52,9 @@ document.addEventListener('alpine:init', () => {
         // o servidor pergunta antes de enviar. Sem texto, sem âncora.
         anchor: null,
 
+        // O código do envio em curso (`{ key, text }`): a repetição do mesmo texto leva o mesmo código e o servidor não envia em dobro.
+        sendKey: null,
+
         // Lista do @ (só no modo nota): a lista de quem pode ser mencionado vem do servidor uma vez por conversa; `chosen` são
         // os escolhidos na lista, e só os cujo `@Nome` ainda está no texto seguem no envio (o servidor confere de novo).
         people: null,
@@ -69,7 +76,25 @@ document.addEventListener('alpine:init', () => {
                 this.set(this.load('reply'), false);
                 this.sync();
                 this.reanchor('restore');
+
+                // Conversa aberta pela lista (o card clicado segue focado): o campo recebe o foco, menos de quem digita em outro campo (busca, nota, ficha).
+                // Só na primeira vez do ticket: o footer recriado em tempo real não rouba o foco.
+                const active = document.activeElement;
+                // Destroy do mesmo ticket há instantes = footer recriado (o Livewire troca o nó), não abertura nova.
+                const recreated = lastDestroy.ticketId === ticketId && Date.now() - lastDestroy.at < 1000;
+                const firstOpen = lastOpenedTicket !== ticketId && !recreated;
+
+                lastOpenedTicket = ticketId;
+
+                if (firstOpen && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
+                    this.focusField();
+                }
             });
+        },
+
+        destroy() {
+            lastDestroy = { ticketId, at: Date.now() };
+            lastOpenedTicket = null; // fechar o ticket e voltar a ele foca de novo
         },
 
         key(mode) {
@@ -90,6 +115,12 @@ document.addEventListener('alpine:init', () => {
             const active = this.filled || ($wire.attachments ?? []).length > 0;
 
             this.anchor = active ? anchorFor({ anchor: this.anchor, visibleMax: visibleMax(), event }) : null;
+        },
+
+        // Anexo entrou ou saiu: o envio é outro, com código novo.
+        attachmentsChanged() {
+            this.sendKey = null;
+            this.reanchor('typing');
         },
 
         load(mode) {
@@ -343,7 +374,7 @@ document.addEventListener('alpine:init', () => {
 
             this.save(sent, '');
 
-            const call = sent === 'note' ? this.noteIds(text).then((ids) => $wire.saveNote(ids)) : $wire.send(this.anchor, confirmed);
+            const call = sent === 'note' ? this.noteIds(text).then((ids) => $wire.saveNote(ids)) : this.sendReply(text, confirmed);
             const restore = (failed) => this.save(sent, draftAfterSend(text, $wire.draft ?? '', failed, isReloadingForVersion()));
 
             this.closeMention();
@@ -361,8 +392,19 @@ document.addEventListener('alpine:init', () => {
 
                 if (sent === 'reply') {
                     this.afterSend();
+
+                    if (($wire.draft ?? '') === '') {
+                        this.sendKey = null;
+                    }
                 }
             }).catch(() => restore(true));
+        },
+
+        sendReply(text, confirmed) {
+            // O código depende do texto e da citação: trocar a citação depois de uma falha é outro envio.
+            this.sendKey = nextSendKey(this.sendKey, `${$wire.replyToId ?? ''}:${text}`, () => globalThis.crypto?.randomUUID?.() ?? `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`);
+
+            return $wire.send(this.anchor, confirmed, this.sendKey.key);
         },
 
         // O servidor não enviou e perguntou (alguém respondeu enquanto escrevia): "Enviar" volta por `submit`, com o mesmo cuidado

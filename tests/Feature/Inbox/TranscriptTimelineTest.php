@@ -102,7 +102,7 @@ class TranscriptTimelineTest extends TestCase
         $items = $this->items($this->build([$this->msg('2026-11-30 15:00'), $this->msg('2026-11-30 15:02'), $this->msg('2026-11-30 15:04')]));
 
         $this->assertSame([false, true, true], array_map(fn (TimelineRow $r) => $r->continues, $items));
-        $this->assertSame([$this->ticket->contact->label(), null, null], array_map(fn (TimelineRow $r) => $r->author, $items));
+        $this->assertSame([null, null, null], array_map(fn (TimelineRow $r) => $r->author, $items));
     }
 
     public function test_mais_de_cinco_minutos_abre_grupo_novo(): void
@@ -118,7 +118,7 @@ class TranscriptTimelineTest extends TestCase
 
         $this->assertSame(['message', 'note', 'message'], array_map(fn (TimelineRow $r) => $r->kind, $items));
         $this->assertFalse($items[2]->continues);
-        $this->assertNotNull($items[2]->author);
+        $this->assertNull($items[2]->author);
     }
 
     public function test_autor_da_equipe_e_voce_o_colega_ou_equipe(): void
@@ -136,7 +136,7 @@ class TranscriptTimelineTest extends TestCase
         $this->assertSame(['Você', 'Maria Souza', 'Equipe'], array_map(fn (TimelineRow $r) => $r->author, $items));
     }
 
-    public function test_cliente_sem_nome_usa_o_telefone(): void
+    public function test_mensagem_do_cliente_nao_leva_nome(): void
     {
         $contact = Contact::factory()->create(['name' => null]);
         $ticket = Ticket::factory()->for($contact)->for($this->ticket->channel)->create();
@@ -144,7 +144,8 @@ class TranscriptTimelineTest extends TestCase
 
         $items = $this->items($this->build([$message]));
 
-        $this->assertSame($contact->label(), $items[0]->author);
+        $this->assertNull($items[0]->author);
+        $this->assertFalse($items[0]->continues);
     }
 
     public function test_automacao_e_celular_nao_tem_linha_de_autor(): void
@@ -163,7 +164,7 @@ class TranscriptTimelineTest extends TestCase
 
         $this->assertSame(['day', 'message', 'day', 'message'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
         $this->assertFalse($rows[3]->continues);
-        $this->assertNotNull($rows[3]->author);
+        $this->assertNull($rows[3]->author);
     }
 
     public function test_limite_de_300_segundos_continua_e_301_nao(): void

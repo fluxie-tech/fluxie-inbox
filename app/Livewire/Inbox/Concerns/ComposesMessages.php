@@ -12,12 +12,14 @@ use App\Services\Inbox\ConcurrentReply;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\QuickReplyLookup;
 use App\Services\Inbox\ReplyClaim;
+use App\Services\Inbox\SendOnce;
 use App\Services\Inbox\SendTicketMedia;
 use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 use Livewire\Attributes\Renderless;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use Throwable;
 
 /**
  * A barra de envio do inbox: texto, bandeja de arquivos e gravador de voz. O componente que usa precisa oferecer
@@ -144,7 +146,7 @@ trait ComposesMessages
      * `$anchorId` é o maior id de mensagem que a tela mostrava quando o atendente começou a escrever: se um colega ou o celular
      * respondeu depois dele, nada sai e `confirmSendQuestion` traz a pergunta (o diálogo chama de novo com `$confirmed`).
      */
-    public function send(?int $anchorId = null, bool $confirmed = false): void
+    public function send(?int $anchorId = null, bool $confirmed = false, ?string $sendKey = null): void
     {
         // Sem o filtro de visibilidade: quem perde a corrida do assumir ainda precisa receber o aviso, não um 404.
         $ticket = Ticket::findOrFail($this->ticketId);
@@ -182,9 +184,40 @@ trait ComposesMessages
             return;
         }
 
-        $result = app(SendComposedMessage::class)($ticket, $this->user(), $this->draft, $this->attachments, $this->quotedMessage($ticket->id));
+        // A resposta do envio pode chegar cortada depois de ele ter saído: o mesmo código de novo é repetição, não vale enviar outra vez.
+        if (! app(SendOnce::class)->first($this->user(), $sendKey)) {
+            $this->discardAttachments();
+            $this->reset('draft');
+            $this->cancelReply();
+            $this->notice = 'Essa mensagem já tinha saído.';
+            $this->dispatch('transcript-refresh');
 
+            return;
+        }
+
+        $this->finishSend($this->compose($ticket, $sendKey), $sendKey);
+    }
+
+    /**
+     * @return array{error: ?string, failures: list<string>}
+     */
+    private function compose(Ticket $ticket, ?string $sendKey): array
+    {
+        try {
+            return app(SendComposedMessage::class)($ticket, $this->user(), $this->draft, $this->attachments, $this->quotedMessage($ticket->id));
+        } catch (Throwable $e) {
+            // Nada saiu: sem liberar, o reenvio cairia em "já tinha saído" e a pessoa perderia o texto.
+            app(SendOnce::class)->release($this->user(), $sendKey);
+
+            throw $e;
+        }
+    }
+
+    /** @param  array{error: ?string, failures: list<string>}  $result */
+    private function finishSend(array $result, ?string $sendKey): void
+    {
         if ($result['error'] !== null) {
+            app(SendOnce::class)->release($this->user(), $sendKey);
             $this->addError('draft', $result['error']);
 
             return;

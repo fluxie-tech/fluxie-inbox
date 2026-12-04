@@ -316,6 +316,8 @@ não é alvo.
   cadeado um `bell-slash` micro (`text-ink-3`, `title`/`aria-label` "Alarme do SLA silenciado", Compacto e Confortável). No menu ⋯ do
   cabeçalho, o item "Silenciar alarme do SLA" (`bell-slash`, `check` à direita quando silenciado) aparece para quem pode encerrar
   quando o SLA estourou ou já está silenciado, mesmo com o encerramento automático desligado (o menu existe se houver ao menos um item).
+  O botão "Encerrar" é o último do cabeçalho, afastado das outras ações, e é o único cheio (`variant="primary"`, cor da marca:
+  escuro no tema claro e claro no escuro): é a ação que se procura de relance.
   Presença da equipe (conversa aberta, não encerrada): antes das ações do cabeçalho, as iniciais dos colegas que estão vendo a
   conversa, em círculos de 24 px sobrepostos (`bg-accent-soft`, 12 px semibold, `title` com o nome completo), até 3 e "+N" ao lado;
   sem ninguém, nada aparece; um texto só para leitor de tela lista os nomes. Acima do campo de resposta, uma linha de 12 px
@@ -328,6 +330,9 @@ não é alvo.
   o título "Maria respondeu enquanto você escrevia. Enviar mesmo assim?" (ou "Chegou uma resposta pelo celular…"), botões Cancelar e
   Enviar, sem `confirm()` do navegador e sem atalho de teclado. "Cancelar" fecha e o texto (ou a gravação) continua onde estava;
   "Enviar" manda do mesmo jeito. Respostas do próprio usuário, do bot e do encerramento automático não perguntam.
+  Foco no campo: ao abrir uma conversa pela lista o campo de resposta já recebe o foco, desde que não haja foco num campo de texto fora do compositor (busca da Fila, ficha, nota); o card da Fila focado pelo clique não impede; só na primeira vez que aquele ticket é aberto (o campo recriado em tempo real, quando um colega assume ou devolve, não rouba o foco); sem campo (leitura, "Assuma o ticket para responder") nada é focado. "Responder" numa bolha também devolve o foco ao campo, com a barra "Respondendo a…" já desenhada.
+  Envio repetido: cada envio do campo de resposta leva um código; se a resposta do servidor se perde depois de a mensagem sair e o
+  atendente manda de novo o mesmo texto e anexos, nada sai em dobro: o campo é limpo e a faixa de aviso mostra "Essa mensagem já tinha saído.".
   Assumir ao responder: em conversa sem responsável que o usuário pode assumir, o campo de resposta aparece (e o Assumir some do
   rodapé) quando a presença é conhecida e nenhum colega está nela; com colega, ou enquanto a presença é desconhecida, o rodapé mostra
   "Assuma o ticket para responder." com o botão Assumir (o do cabeçalho segue) e, havendo colega, "Maria também está aqui" (primeiro
@@ -450,12 +455,23 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
 - **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
 
 ### Conversa (signature)
-A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de marca:
-- **Cliente:** bolha `surface` com borda `line`; no escuro fica vazada (fundo `canvas`, só a borda desenha a bolha).
-- **Equipe:** bolha `bubble-out`, sem borda.
+A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de marca. Toda bolha é cheia, de cantos de 8 px (`rounded-lg`),
+sem borda e com uma sombra fina (`0 1px .5px rgb(0 0 0 / .13)`):
+- **Fundo da conversa:** token `talk`, nas duas áreas que rolam a conversa (Inbox e Histórico): `muted` (`#f4f4f5`) no claro, para a bolha
+  branca do cliente aparecer sem borda; no escuro, igual ao `canvas`. O texto secundário (`ink-2`) passa sobre ele nos dois temas.
+- **Cliente:** bolha `surface` (no escuro `#27272a`), sem borda e sem nome: o cabeçalho já diz quem é.
+- **Equipe:** bolha `bubble-out`, sem borda. Na primeira bolha do grupo leva o nome do atendente (12 px semibold `ink`; "Você" para o
+  próprio usuário) dentro dela, no topo.
 - **Automação:** bolha com 15 % de índigo sobre `canvas` e o rótulo "Automação · resposta automática" em JetBrains Mono 12 px,
   caixa-alta, índigo (`typography.code`).
-- **Enviada pelo celular:** bolha `surface` com borda tracejada em `ink-3`.
+- **Enviada pelo celular:** bolha `bubble-out` (o fundo da equipe) com borda tracejada em `ink-3` (3:1 sobre `bubble-out`, coberto pelo `ThemeTokensTest`), sempre de quatro cantos arredondados e sem cauda. O aviso
+  "Enviada pelo celular" (ícone de celular de 14 px e 12 px `ink-2`) abre a bolha, sem caixa-alta nem mono.
+- **Mensagem apagada:** ícone `no-symbol` de 16 px e o texto em 14 px `ink-2` itálico ("Mensagem apagada pelo cliente", "...pelo atendente"
+  ou "...no celular"), sem caixa-alta nem mono.
+- **Cauda:** só a primeira bolha de cada grupo, fora a tracejada, tem o canto de cima do lado do autor reto (`rounded-ss-none` no cliente,
+  `rounded-se-none` na equipe) e uma cauda curva de 8 × 13 px em SVG da cor da bolha (`--bubble-bg`), por fora dela e espelhada na equipe.
+  As seguintes ficam com os quatro cantos arredondados.
+- **Reação:** pílula `surface` sem borda, com contorno de 2 px da cor do fundo da conversa (`talk`), presa à borda de baixo da bolha.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
 - **@menção na nota:** no modo nota, digitar `@` abre uma lista (`listbox`, até 6 pessoas, filtrada pelo texto depois do `@`) acima do
   campo; clicar insere `@Nome ` e guarda o id. Com a lista aberta, setas movem a escolha, Enter escolhe (não envia a nota) e Esc
@@ -463,20 +479,25 @@ A transcrição distingue quem falou pela forma e pelo tom, nunca por cor de mar
   não admite) e um `role="status"` anuncia a quantidade. A lista fecha ao perder o foco e recalcula se o cursor anda sem digitar. Na nota gravada, o `@Nome` de quem foi avisado ganha `accent-soft` com texto `accent` e peso médio. O servidor
   confere cada id (ativo, não o autor, pode ver o ticket); quem é avisado recebe no sino "Mencionou você numa nota", que abre a
   conversa, com o mesmo som de "Ticket atribuído".
-- **Separador de dia:** pílula centrada (`surface`, borda `line`, `rounded-full`, 12 px `ink-2`) com "Hoje", "Ontem", dia da
+- **Separador de dia:** o texto (12 px `ink-2`) entre dois filetes de 1 px que enchem a linha (`ink-3` a 40 % nos dois temas: cerca de 1,7:1 sobre `talk` no claro e 2,2:1 no escuro; o `line` puro sumia: 1,15:1 no claro e 1,7:1 no escuro), com "Hoje", "Ontem", dia da
   semana e data, ou a data completa em outro ano.
 - **Agrupamento:** mensagens seguidas do mesmo autor, direção e origem em até 5 minutos formam um grupo. Só a primeira leva a
-  linha de autor (12 px `ink-3`, nome em `ink-2` semibold, do lado da bolha; "Você" para o próprio usuário); as seguintes
-  ficam a 2 px da anterior, com o canto do lado do autor menor. Hora e tiques seguem em cada bolha. Automação e mensagem do
-  celular não levam linha de autor.
-- **Áudio:** play leve de 36 px (`muted`, anel `line`, ícone `ink` de 20 px) e onda de barras fixas de 3 px com 2 px de vão, em
-  número que cabe na largura (recalculado ao redimensionar, sem novo download). Cada barra é a média de volume do trecho; o
-  progresso é contínuo (tocada `ink`, não tocada `ink-3` a 55 %, a em andamento com gradiente na fração). Só no áudio do cliente:
+  cauda e, se for da equipe, o nome (dentro da bolha); as seguintes ficam a 2 px da anterior, com os quatro cantos arredondados.
+  Hora e tiques seguem em cada bolha. Automação e mensagem do celular não levam nome.
+- **Áudio:** estilo WhatsApp. Play sem círculo (ícone `ink` de 22 px) e onda de barras fixas de 2 px com 1,4 px de vão, em número que cabe na largura (recalculado ao redimensionar, sem novo download). Cada barra é a média da onda de 64 valores (0 a 100), desenhada direto, sem renormalizar. A onda vale o que vier do servidor (`media_waveform`, com `media_seconds`: aparece desde o primeiro quadro e o arquivo só baixa ao tocar); sem ela (áudio gravado no painel ou antigo) o navegador decodifica pelo método do WhatsApp (64 blocos, média do valor absoluto, normalizada pelo maior) e guarda no `localStorage` por mensagem (até 300, chaves `fluxie-wave2:`; as da versão antiga somem ao gravar a primeira nova), e até lá as barras esperam baixas e iguais e crescem para a real em 150 ms (sem transição com movimento reduzido). O progresso é contínuo (tocada `ink`, não tocada `ink-3` a 55 %, a em andamento com gradiente na fração) e uma bolinha `read` de 11 px marca a posição. A velocidade "1×" só aparece tocando; o espaço fica reservado (`invisible`) para a onda não mudar de largura. Só no áudio do cliente:
   microfone de 14 px na linha da duração, `ink-3` antes de ouvir e `read` depois do fim; ao pausar no meio, a linha mostra
   "continua em m:ss" e o próximo play retoma dali (memória no `localStorage` do navegador, sem servidor). Um áudio por vez.
+- **PDF:** o botão "Abrir" (ao lado de "Baixar", abaixo do cartão) abre uma prévia por cima do app, na mesma janela (sem nova aba), como a foto: véu `bg-black/85`, título com o nome do arquivo, "Baixar" (`download`) e X no topo e o leitor do navegador num `iframe` que ocupa o resto da tela (só existe com a prévia aberta, para o PDF não baixar ao carregar a conversa). Ao abrir, o foco vai para o X (assim o Esc funciona logo); Esc, clique fora e X fecham, e o foco volta ao "Abrir". É um diálogo (`role="dialog"`, `aria-modal`, nome do arquivo como rótulo). Com o foco dentro do PDF o Esc não chega ao app (limite do navegador): ali fecha-se pelo X ou clicando fora. Mídia expirada não mostra o botão.
+- **Vídeo e foto em HD:** o WhatsApp manda a cópia HD como segunda mensagem (filha, `associationType` 5 no vídeo e 10 na foto); ela é ignorada na entrada e fica só a bolha da versão normal.
+- **Onda do áudio:** áudio recebido (ou mandado pelo celular) guarda `media_waveform` (64 valores de 0 a 100) e `media_seconds` (segundos inteiros), lidos do proto `audioMessage.waveform` (base64) e `seconds`, também na importação do histórico. A onda vira nula quando falta, não tem 64 valores de 0 a 100 ou é toda igual (o eco de um áudio gravado no painel pode chegar zerado); a duração vira nula quando falta, é menor que 1 ou passa de 86400 (fração usa a parte inteira). Número fora da faixa do inteiro (1e30) nunca é convertido: vira nulo, e o ack e o horário caem no padrão, para a mensagem ser gravada do mesmo jeito.
+- **Medida da mídia:** foto, vídeo e figurinha guardam `media_width` e `media_height` (px, 1 a 20000; os dois nulos se faltar ou for inválido). Vem do proto do WhatsApp (`imageMessage`, `videoMessage`, `stickerMessage`), também na importação do histórico; a foto enviada pelo painel é medida no arquivo (com a orientação EXIF de 5 a 8 aplicada: foto em pé não nasce deitada), e o vídeo enviado pelo painel fica sem medida. Serve para a bolha reservar a caixa antes de a mídia carregar. A caixa nasce no tamanho final: foto com medida `w-72` com `aspect-ratio: L / A` inline (inteiros) `max-h-80` e `min-h-20` (a panorâmica não vira faixa de 1 px; o `object-cover` corta as laterais), imagem `size-full object-cover`; foto sem medida `w-72 h-80`; figurinha `size-40` com `object-contain`; vídeo em pé `aspect-[9/16] w-44`, deitado ou sem medida `aspect-video w-72`, com `object-contain` sobre fundo preto. Foto e vídeo ficam rente à moldura de 3 px da bolha, com cantos de 6 px (`rounded-md`); a caixa reservada não muda.
+- **Figurinha:** a simples (webp com arquivo, sem citação, sem legenda, não apagada, nem do bot nem do celular) fica sem bolha; se abre um grupo da equipe, o nome do atendente (12 px semibold `ink`) vai acima da imagem, do lado da equipe, num bloco `gap-1` (4 px) com ela. Imagem `size-40` e, 12 px abaixo (`gap-3`, só entre a imagem e a pílula), a hora numa pílula `rounded-lg px-2 py-0.5` de 12 px `ink-2` com o fundo da bolha do autor (`--bubble-bg`) e a sombra fina; cliente à esquerda, equipe à direita com os tiques. A reação mora num invólucro `relative` da imagem e fica presa à base dela (`-bottom-3`, sem depender de medida fixa), do lado em que fica a hora (a linha não ganha a folga `mb-3` das bolhas com reação, já que a pastilha cai dentro dos 12 px) (`start-2` no cliente, `end-2` na equipe), e o menu vira o círculo flutuante. Qualquer outro caso (citação, apagada, celular, legenda, com falha ou na fila) mantém a bolha.
+- **Arquivo:** cartão `rounded-md` em `black/6` (`black/22` no escuro), sem borda, com selo de 34 px, nome em até 2 linhas (`line-clamp-2`), "TIPO · tamanho" e a hora embaixo à direita, dentro dele. Fora do cartão vai uma linha de botões de texto (também `data-document-card`, para o clique direito manter o menu nativo do navegador): 14 px médio em `accent-content`, sem fundo em repouso e com `black/6` (`black/22` no escuro) só ao passar o mouse; PDF com "Abrir" e "Baixar" lado a lado (`grid-cols-2`); os outros tipos só "Baixar".
 
 Bolhas ocupam até 75 % da largura e no máximo 68ch, cerca de 75 caracteres de texto (`max-w-[min(75%,68ch)]`, medida de
-leitura), 8 × 12 px de respiro, 14 px de texto. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
+leitura), 14 px de texto. O respiro vem do texto, não da bolha: a bolha tem 3 px de moldura e cada trecho de texto (rótulo, corpo,
+edição, falha, aviso, hora embaixo) leva `px-1.5 py-[3px]`; citação e mídia ficam fora desse respiro. A hora do texto flutua no fim da última linha (`float-end ms-2.5 mt-[3px] leading-4`) e cai para a linha de baixo quando não cabe. Quando a IA existir, ganha um terceiro autor próprio (`docs/automacao-e-ia.md`).
+- **Citação:** botão colado na moldura (`rounded-md border-s-[3px] border-quote`, caixa `bg-black/6`, `dark:bg-black/22`), nome em `quote` (`#4338ca` no claro, `#a5b4fc` no escuro) e trecho em até duas linhas (`line-clamp-2`). A barra "Respondendo a…" do campo não muda.
 
 ### Card da fila (signature)
 Linha densa com avatar no meio da altura do card (`self-center`, nos dois modos e em Encerrados; ícone do canal no canto de
@@ -496,6 +517,8 @@ um cadeado discreto (`lock-closed` micro, `text-ink-3`) antes da hora, nos dois 
 `tabular-nums`. As três abas não encolhem abaixo do rótulo.
 O "Mais" com visão escolhida (Pendentes ou Encerrados) perde o chevron em qualquer largura: a variante preenchida já marca o
 escolhido e o botão segue abrindo o menu.
+
+A reação do atendente (painel ou celular) a uma mensagem do cliente conta como resposta e zera a espera e o SLA; a do cliente, não.
 
 Densidade Compacto (escolha do usuário, vale para todos os cards da coluna, inclusive Encerrados): a foto e o selo do canal ficam
 do tamanho do Confortável (pedido do dono: a foto não encolhe); muda só o respiro (`py-2`) e some a linha da

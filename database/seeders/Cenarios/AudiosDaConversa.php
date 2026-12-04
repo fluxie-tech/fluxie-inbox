@@ -62,7 +62,7 @@ class AudiosDaConversa extends Seeder
     }
 
     /** WAV PCM 16 bits, mono, 8 kHz: 5 trechos de senoide com envelope e um estalo de 3 amostras em 4 s. Determinístico. */
-    private static function wav(): string
+    public static function wav(): string
     {
         $total = self::TAXA * self::SEGUNDOS;
         // [início s, duração s, frequência Hz, amplitude]

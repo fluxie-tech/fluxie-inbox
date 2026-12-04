@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 class ThemeTokensTest extends TestCase
 {
-    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'danger-foreground', 'warn-foreground'];
+    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground'];
 
     public function test_todo_token_tem_algum_uso(): void
     {
@@ -224,6 +224,61 @@ class ThemeTokensTest extends TestCase
         }
 
         $this->assertSame([], $offenders);
+    }
+
+    /** O fundo da conversa (`talk`): claro `muted`, escuro igual ao `canvas`; o texto secundário passa sobre ele. */
+    public function test_texto_secundario_passa_sobre_o_fundo_da_conversa(): void
+    {
+        $themes = $this->themes();
+
+        foreach ($themes as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $t['talk']), "{$theme}: ink-2 sobre talk");
+        }
+
+        $this->assertSame($themes['dark']['canvas'], $themes['dark']['talk']);
+    }
+
+    /** O filete do separador de dia (`ink-3` a 40 % nos dois temas) fica acima do `line` antigo e do piso de cada tema. */
+    public function test_filete_do_separador_de_dia_e_mais_forte_que_o_line_antigo_nos_dois_temas(): void
+    {
+        foreach (['light' => 1.5, 'dark' => 1.9] as $theme => $piso) {
+            $t = $this->themes()[$theme];
+            $ratio = $this->ratio($this->mix($t['ink-3'], $t['talk'], 0.4), $t['talk']);
+
+            $this->assertGreaterThanOrEqual($piso, $ratio, "{$theme}: filete sobre talk");
+            $this->assertGreaterThan($this->ratio($t['line'], $t['talk']), $ratio, "{$theme}: mais forte que o line antigo");
+        }
+    }
+
+    /** O nome da citação (`quote`) e o texto secundário passam sobre a caixa da citação (preto a 6 % no claro, 22 % no escuro). */
+    public function test_nome_da_citacao_tem_contraste_sobre_a_caixa_da_citacao(): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            $alpha = $theme === 'light' ? 0.06 : 0.22;
+
+            foreach (['surface', 'bubble-out'] as $ground) {
+                $box = $this->mix('#000000', $t[$ground], $alpha);
+
+                $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['quote'], $box), "{$theme}: quote sobre a caixa em {$ground}");
+                $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $box), "{$theme}: ink-2 sobre a caixa em {$ground}");
+            }
+        }
+    }
+
+    /** Aviso de apagada e separador de dia ficam direto sobre o fundo da conversa: `ink-2`, nunca `ink-3`. */
+    public function test_aviso_de_apagada_e_separador_de_dia_nao_usam_ink_3(): void
+    {
+        $lines = file(dirname(__DIR__, 2).'/resources/views/livewire/inbox/transcript.blade.php') ?: [];
+        $checked = 0;
+
+        foreach ($lines as $line) {
+            if (str_contains($line, 'data-testid="revoked-notice"') || str_contains($line, 'data-testid="day-separator"')) {
+                $checked++;
+                $this->assertStringNotContainsString('text-ink-3', $line);
+            }
+        }
+
+        $this->assertSame(2, $checked);
     }
 
     /** O âmbar de aviso a 10% sobre claro vira um salmão rosado: o fundo de aviso e de nota é o token `warn-soft`. */

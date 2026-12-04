@@ -13,6 +13,11 @@ final readonly class IncomingMedia
         public ?string $mime,
         public ?int $size,
         public ?string $name = null,
+        public ?int $width = null,
+        public ?int $height = null,
+        /** @var list<int>|null */
+        public ?array $waveform = null,
+        public ?int $seconds = null,
     ) {}
 
     /**

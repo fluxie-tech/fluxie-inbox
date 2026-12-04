@@ -69,3 +69,212 @@ test('nota recusada não move o foco', async () => {
 
     assert.equal(focused(), 0);
 });
+
+const replyComposer = (results, wire = {}) => {
+    const calls = [];
+    const field = { value: 'oi', focus() {} };
+    const $wire = { draft: '', attachments: [], ...wire, send: (...args) => { calls.push(args); return results.shift(); } };
+    const composer = factories.composerMode($wire, 1, 2);
+
+    composer.$el = { querySelector: () => field };
+    composer.$root = composer.$el;
+    composer.$dispatch = () => {};
+    composer.$nextTick = () => {};
+    composer.init();
+    composer.$nextTick = (fn) => fn();
+    globalThis.document.querySelector = () => null;
+
+    return { composer, calls, field };
+};
+
+test('resposta que falhou e é reenviada com o mesmo texto leva o mesmo código', async () => {
+    const { composer, calls, field } = replyComposer([Promise.reject(new Error('rede')), Promise.resolve()]);
+
+    composer.submit();
+    await settle();
+    field.dispatchEvent = () => composer.onInput({ isTrusted: false, target: field });
+    composer.set('oi'); // o texto devolvido ao campo depois da falha dispara input com o mesmo texto
+    composer.submit();
+    await settle();
+
+    assert.equal(calls.length, 2);
+    assert.match(calls[0][2], /^[A-Za-z0-9-]{1,64}$/);
+    assert.equal(calls[1][2], calls[0][2]);
+});
+
+test('resposta enviada faz o próximo envio levar código novo', async () => {
+    const { composer, calls } = replyComposer([Promise.resolve(), Promise.resolve()]);
+
+    composer.submit();
+    await settle();
+    composer.submit();
+    await settle();
+
+    assert.notEqual(calls[1][2], calls[0][2]);
+});
+
+test('anexo mudado zera o código do envio', async () => {
+    const { composer, calls } = replyComposer([Promise.reject(new Error('rede')), Promise.resolve()]);
+
+    composer.submit();
+    await settle();
+    composer.attachmentsChanged();
+    composer.submit();
+    await settle();
+
+    assert.notEqual(calls[1][2], calls[0][2]);
+});
+
+test('confirmar a pergunta reenvia com o mesmo código', async () => {
+    const { composer, calls } = replyComposer([Promise.reject(new Error('rede')), Promise.resolve()]);
+
+    composer.submit();
+    await settle();
+    composer.submit(true);
+    await settle();
+
+    assert.equal(calls[1][1], true);
+    assert.ok(calls[0][2]);
+    assert.equal(calls[1][2], calls[0][2]);
+});
+
+test('pergunta pendente mantém o código e o envio confirmado leva o mesmo', async () => {
+    const { composer, calls } = replyComposer([Promise.resolve(), Promise.resolve()], { draft: 'oi', confirmSendQuestion: 'Enviar mesmo?', dismissSendQuestion() {} });
+
+    globalThis.document.getElementById = () => null;
+    composer.submit();
+    await settle();
+    composer.submit(true);
+    await settle();
+
+    assert.equal(calls[1][1], true);
+    assert.ok(calls[0][2]);
+    assert.equal(calls[1][2], calls[0][2]);
+});
+
+test('sem crypto.randomUUID (http fora de contexto seguro) o código sai mesmo assim', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    const { composer, calls } = replyComposer([Promise.resolve()]);
+
+    Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+
+    try {
+        composer.submit();
+        await settle();
+    } finally {
+        Object.defineProperty(globalThis, 'crypto', original);
+    }
+
+    assert.match(calls[0][2], /^[A-Za-z0-9-]{1,64}$/);
+});
+
+test('sendReply troca o código quando muda a citação e o mantém com a mesma', () => {
+    const keys = [];
+    const wire = { replyToId: 5, send: (_anchor, _confirmed, key) => keys.push(key) };
+    const composer = factories.composerMode(wire, 1, 2);
+
+    composer.sendReply('oi', false);
+    composer.sendReply('oi', false);
+    wire.replyToId = 9;
+    composer.sendReply('oi', false);
+    composer.sendReply('oi', false);
+
+    assert.equal(keys[0], keys[1]);
+    assert.notEqual(keys[1], keys[2]);
+    assert.equal(keys[2], keys[3]);
+});
+
+let nextTicket = 100;
+
+// Cada abertura é de um ticket novo: o foco automático do init vale só na primeira vez de cada ticket.
+const openedComposer = ({ field, active, ticket = nextTicket++ }) => {
+    const composer = factories.composerMode({ attachments: [] }, ticket, 2);
+
+    globalThis.document.activeElement = active;
+    composer.$el = { querySelector: () => field };
+    composer.$nextTick = (fn) => fn();
+    composer.init();
+
+    return composer;
+};
+
+test('abrir a conversa com o foco no body foca o campo', () => {
+    let focus = 0;
+
+    openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'BODY' } });
+
+    assert.equal(focus, 1);
+});
+
+test('abrir a conversa não rouba o foco de outro campo', () => {
+    let focus = 0;
+
+    openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'INPUT' } });
+
+    assert.equal(focus, 0);
+});
+
+test('abrir a conversa sem campo não lança nem foca', () => {
+    assert.doesNotThrow(() => openedComposer({ field: null, active: { tagName: 'BODY' } }));
+});
+
+test('abrir a conversa com o card da Fila (botão) focado foca o campo', () => {
+    let focus = 0;
+
+    openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'BUTTON' } });
+
+    assert.equal(focus, 1);
+});
+
+for (const [nome, active] of [['textarea', { tagName: 'TEXTAREA' }], ['select', { tagName: 'SELECT' }], ['contenteditable', { tagName: 'DIV', isContentEditable: true }]]) {
+    test(`abrir a conversa não rouba o foco de ${nome}`, () => {
+        let focus = 0;
+
+        openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active });
+
+        assert.equal(focus, 0);
+    });
+}
+
+test('recriar o footer do mesmo ticket (colega assume ou devolve) não foca o campo de novo', () => {
+    let focus = 0;
+    const open = (ticket) => openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'BODY' }, ticket });
+
+    open(1001);
+    open(1002);
+    open(1001);
+    assert.equal(focus, 3, 'A, B e A de novo focam: trocou de ticket');
+
+    open(1001);
+    assert.equal(focus, 3, 'footer de A recriado sem trocar de ticket não foca');
+});
+
+test('fechar o ticket e abri-lo de novo foca; recriar o footer (destroy seguido de init na hora) não', () => {
+    let focus = 0;
+    const open = () => openedComposer({ field: { value: '', focus: () => focus++, dispatchEvent() {} }, active: { tagName: 'BODY' }, ticket: 2001 });
+    const realNow = Date.now;
+    let now = 1_000_000;
+
+    Date.now = () => now;
+
+    try {
+        const first = open();
+        assert.equal(focus, 1);
+
+        first.destroy();
+        now += 100; // recriação: o init do mesmo ticket vem logo depois do destroy
+        open();
+        assert.equal(focus, 1);
+
+        now += 5000;
+        const second = open(); // sem destroy: segue sem focar
+        assert.equal(focus, 1);
+
+        second.destroy();
+        now += 5000; // fechou e voltou mais tarde
+        open();
+        assert.equal(focus, 2);
+    } finally {
+        Date.now = realNow;
+    }
+});

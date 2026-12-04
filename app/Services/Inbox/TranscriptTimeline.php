@@ -18,7 +18,7 @@ final class TranscriptTimeline
     private const WEEKDAYS = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
 
     /**
-     * As mensagens chegam com `contact` e `author` já carregados (sem isso cada bolha faz uma consulta).
+     * As mensagens chegam com `author` já carregado (sem isso cada bolha com nome faz uma consulta).
      *
      * @param  Collection<int, Message>  $messages
      * @param  Collection<int, TicketNote>  $notes
@@ -92,12 +92,8 @@ final class TranscriptTimeline
 
     private function author(Message $message, ?int $viewerId): ?string
     {
-        if ($message->direction === MessageDirection::IN) {
-            // `label()` nunca volta vazio; o 'Cliente' cobre só mensagem sem contato.
-            return $message->contact?->label() ?? 'Cliente';
-        }
-
-        if ($message->origin !== MessageOrigin::PAINEL) {
+        // O cliente não leva nome: o cabeçalho da conversa já diz quem é. Automação e celular também não.
+        if ($message->direction === MessageDirection::IN || $message->origin !== MessageOrigin::PAINEL) {
             return null;
         }
 

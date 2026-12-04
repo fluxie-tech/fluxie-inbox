@@ -1,10 +1,10 @@
 // Player de áudio do inbox (ver resources/views/livewire/inbox/audio-player.blade.php).
 //
 // O arquivo é buscado uma vez só: a mesma resposta serve para desenhar a onda (decodeAudioData) e, como blob, para
-// tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras fixas.
+// tocar. Arquivo grande demais ou falha ao decodificar cai para a URL direta, com barras de espera.
 
-import { barCount, bars, envelope, fallbackBars, fill } from './audio-wave.js';
-import { formatTime, heard, recall, remember, resumeLabel } from './audio-memory.js';
+import { barCount, bars, fill, idleBars, waveform } from './audio-wave.js';
+import { formatTime, heard, recall, recallWave, remember, rememberWave, resumeLabel } from './audio-memory.js';
 
 const SPEEDS = [1, 1.5, 2];
 const MAX_DECODE_BYTES = 3_000_000;
@@ -15,7 +15,7 @@ async function decode(buffer) {
 
     try {
         const audio = await context.decodeAudioData(buffer.slice(0));
-        return { envelope: envelope(audio.getChannelData(0)), duration: audio.duration };
+        return { wave: waveform(audio.getChannelData(0)), duration: audio.duration };
     } finally {
         context.close();
     }
@@ -38,7 +38,7 @@ document.addEventListener('alpine:init', () => {
         duration: 0,
         speed: 1,
         bars: [],
-        envelope: null,
+        wave: null,
         prepared: false,
         inbound: false,
         id: '',
@@ -47,6 +47,12 @@ document.addEventListener('alpine:init', () => {
         resumeAt: 0,
         pendingResume: false,
         blobUrl: '',
+        serverWave: false,
+
+        // Declaradas aqui para ficarem no escopo deste player; sem isso o Alpine as grava no x-data mais externo e os players dividem.
+        visibility: null,
+        resizer: null,
+        onOtherPlay: null,
 
         init() {
             const audio = this.$refs.audio;
@@ -60,7 +66,22 @@ document.addEventListener('alpine:init', () => {
                 this.resumeAt = saved.at;
             }
 
-            // Reagrupa o envelope no número de barras que cabe na largura, sem novo download.
+            // Onda do servidor (vinda do WhatsApp) vale mais que a guardada no navegador e dispensa baixar o arquivo ao aparecer.
+            const sent = this.sentWave();
+            if (sent) {
+                this.serverWave = true;
+                this.wave = sent;
+                this.duration = Number(this.$el.dataset.seconds) || 0;
+            } else {
+                // Onda guardada de uma visita anterior: desenha certa desde o primeiro quadro.
+                const wave = recallWave(storage(), this.id);
+                if (wave) {
+                    this.wave = wave.wave;
+                    this.duration = wave.duration;
+                }
+            }
+
+            // Reagrupa a onda no número de barras que cabe na largura, sem novo download.
             this.resizer = new ResizeObserver((entries) => {
                 this.width = entries[0].contentRect.width;
                 this.layout();
@@ -107,14 +128,27 @@ document.addEventListener('alpine:init', () => {
             };
             window.addEventListener('audio-player:play', this.onOtherPlay);
 
-            // Só busca o arquivo quando o player aparece na tela.
-            this.visibility = new IntersectionObserver((entries) => {
-                if (entries.some((entry) => entry.isIntersecting)) {
-                    this.visibility.disconnect();
-                    this.prepare();
-                }
-            });
-            this.visibility.observe(this.$el);
+            // Sem onda do servidor, só busca o arquivo (para decodificar a onda) quando o player aparece na tela.
+            if (!this.serverWave) {
+                this.visibility = new IntersectionObserver((entries, observer) => {
+                    if (entries.some((entry) => entry.isIntersecting)) {
+                        observer.disconnect();
+                        this.prepare();
+                    }
+                });
+                this.visibility.observe(this.$el);
+            }
+        },
+
+        // `data-wave`: lista de 64 números; qualquer outra coisa vale como sem onda.
+        sentWave() {
+            try {
+                const wave = JSON.parse(this.$el.dataset.wave);
+
+                return Array.isArray(wave) && wave.length === 64 && wave.every(Number.isFinite) ? wave : null;
+            } catch {
+                return null;
+            }
         },
 
         // O Alpine chama ao tirar o player da tela (troca de conversa): solta observers, listener global e o blob.
@@ -154,6 +188,12 @@ document.addEventListener('alpine:init', () => {
             this.prepared = true;
             const audio = this.$refs.audio;
 
+            if (this.serverWave) {
+                audio.src = this.src;
+
+                return;
+            }
+
             try {
                 const response = await fetch(this.src, { credentials: 'same-origin' });
                 const size = Number(response.headers.get('content-length') ?? 0);
@@ -169,7 +209,8 @@ document.addEventListener('alpine:init', () => {
                 audio.src = this.blobUrl;
 
                 const decoded = await decode(buffer);
-                this.envelope = decoded.envelope;
+                this.wave = decoded.wave;
+                rememberWave(storage(), this.id, { wave: this.wave, duration: decoded.duration });
                 this.layout();
                 this.duration = this.duration || decoded.duration;
             } catch {
@@ -185,9 +226,14 @@ document.addEventListener('alpine:init', () => {
             return Math.round(this.progress * 100);
         },
 
+        // A bolinha da posição, sobre a onda.
+        get dotStyle() {
+            return `left:${this.progressPercent}%`;
+        },
+
         layout() {
             const count = barCount(this.width);
-            this.bars = this.envelope ? bars(this.envelope, count) : fallbackBars(count);
+            this.bars = this.wave ? bars(this.wave, count) : idleBars(count);
         },
 
         // Altura da barra (0..1 do pico) e cor pelo progresso contínuo: tocada, não tocada ou gradiente na fração.
@@ -238,7 +284,9 @@ document.addEventListener('alpine:init', () => {
 
         seekTo(fraction) {
             if (this.duration > 0) {
-                this.$refs.audio.currentTime = Math.min(1, Math.max(0, fraction)) * this.duration;
+                // Também `current`: sem `src` (onda do servidor, antes de tocar) não há `timeupdate` que mova a bolinha.
+                this.current = Math.min(1, Math.max(0, fraction)) * this.duration;
+                this.$refs.audio.currentTime = this.current;
                 this.afterSeek();
             }
         },
@@ -279,7 +327,9 @@ document.addEventListener('alpine:init', () => {
 
                 // Como no seekTo: sem duração conhecida a tecla não mexe na posição nem na retomada.
                 if (Number.isFinite(this.duration) && this.duration > 0) {
-                    this.$refs.audio.currentTime = Math.max(0, this.$refs.audio.currentTime + step);
+                    // Parte de `current` (sem `src` o `currentTime` do <audio> fica em 0) e fica entre 0 e a duração.
+                    this.current = Math.min(this.duration, Math.max(0, this.current + step));
+                    this.$refs.audio.currentTime = this.current;
                     this.afterSeek();
                 }
             }

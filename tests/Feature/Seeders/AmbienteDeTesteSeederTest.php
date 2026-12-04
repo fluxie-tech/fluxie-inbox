@@ -141,7 +141,8 @@ class AmbienteDeTesteSeederTest extends TestCase
     {
         $this->seed(AmbienteDeTesteSeeder::class);
 
-        $audios = Message::query()->where('type', 'media')->where('media_mime', 'audio/wav')->get();
+        $audios = Message::query()->where('type', 'media')->where('media_mime', 'audio/wav')
+            ->whereHas('ticket.contact', fn ($q) => $q->where('name', 'Cliente com Áudios'))->get();
         $this->assertCount(2, $audios);
         $this->assertSame($audios->first()->ticket_id, $audios->last()->ticket_id);
         $this->assertNotSame(TicketStatus::ENCERRADO, $audios->first()->ticket->status);
@@ -157,6 +158,96 @@ class AmbienteDeTesteSeederTest extends TestCase
             $this->assertSame($audio->media_size, strlen($bytes));
             $this->assertGreaterThan(40_000, strlen($bytes));
         }
+    }
+
+    public function test_tem_conversa_longa_com_fotos_figurinha_pdf_e_audio_no_disco_de_midia(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $contato = Contact::query()->where('name', 'Cliente com Mídias')->firstOrFail();
+        $ticket = $contato->tickets()->where('status', TicketStatus::EM_ATENDIMENTO)->firstOrFail();
+        $this->assertSame(AmbienteDeTesteSeeder::ADMIN_EMAIL, $ticket->assignee->email);
+
+        $mensagens = $ticket->messages()->get();
+        $this->assertGreaterThanOrEqual(40, $mensagens->count());
+
+        $midias = $mensagens->where('type', 'media');
+        foreach (['image/png' => 3, 'image/webp' => 1, 'application/pdf' => 1, 'audio/wav' => 1] as $mime => $quantas) {
+            $this->assertCount($quantas, $midias->where('media_mime', $mime), $mime);
+        }
+        foreach ($midias as $m) {
+            $this->assertTrue(Message::mediaDisk()->exists((string) $m->media_path), (string) $m->media_name);
+        }
+
+        $tamanhos = fn (string $nome) => getimagesizefromstring(Message::mediaDisk()->get((string) $midias->firstWhere('media_name', $nome)->media_path));
+        $this->assertSame([600, 800], array_slice($tamanhos('foto-em-pe.png'), 0, 2));
+        $this->assertSame([800, 450], array_slice($tamanhos('foto-deitada.png'), 0, 2));
+        $this->assertNotFalse($tamanhos('foto-sem-medida.png'));
+        $medida = fn (string $nome) => [$midias->firstWhere('media_name', $nome)->media_width, $midias->firstWhere('media_name', $nome)->media_height];
+        $this->assertSame([600, 800], $medida('foto-em-pe.png'));
+        $this->assertSame([800, 450], $medida('foto-deitada.png'));
+        $this->assertSame([null, null], $medida('foto-sem-medida.png'));
+        $this->assertSame([512, 512], $medida('figurinha.webp'));
+        $this->assertSame([512, 512], array_slice($tamanhos('figurinha.webp'), 0, 2));
+        $pdf = Message::mediaDisk()->get((string) $midias->firstWhere('media_mime', 'application/pdf')->media_path);
+        $this->assertStringStartsWith('%PDF-', $pdf);
+        $this->assertSame(1, preg_match('/startxref\n(\d+)\n%%EOF\n$/', $pdf, $m));
+        $this->assertSame('xref', substr($pdf, (int) $m[1], 4));
+    }
+
+    public function test_tem_a_conversa_das_bolhas_como_no_whatsapp(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $ticket = Contact::query()->where('name', 'Cliente das Bolhas')->firstOrFail()->tickets()->firstOrFail();
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
+        $this->assertSame(AmbienteDeTesteSeeder::ADMIN_EMAIL, $ticket->assignee->email);
+        $m = $ticket->messages()->orderBy('sent_at')->orderBy('id')->get();
+        $fuso = config('app.display_timezone');
+
+        $this->assertCount(2, $m->map(fn (Message $x) => $x->sent_at->setTimezone($fuso)->toDateString())->unique());
+        $this->assertTrue($m->contains(fn (Message $x) => $x->type === 'text' && $x->direction === MessageDirection::IN && str_contains($x->body, "\n")));
+
+        $painel = $m->map(fn (Message $x) => $x->direction === MessageDirection::OUT && $x->origin === MessageOrigin::PAINEL && $x->type === 'text' && $x->author_user_id !== null);
+        $this->assertTrue($painel->chunkWhile(fn ($v, $k, $c) => $v === $c->last())->contains(fn ($c) => $c->first() && $c->count() >= 2));
+        $this->assertTrue($m->contains(fn (Message $x) => $x->type === 'text' && $x->direction === MessageDirection::OUT && $x->origin === MessageOrigin::FORA_DO_PAINEL));
+        $this->assertTrue($m->contains(fn (Message $x) => $x->revoked_at !== null));
+
+        $audios = $m->filter(fn (Message $x) => str_starts_with((string) $x->media_mime, 'audio/'))->filter(fn (Message $x) => $x->media_waveform !== null);
+        foreach ([[MessageDirection::IN, MessageOrigin::CONTATO], [MessageDirection::OUT, MessageOrigin::FORA_DO_PAINEL]] as [$direcao, $origem]) {
+            $audio = $audios->first(fn (Message $x) => $x->direction === $direcao && $x->origin === $origem);
+            $this->assertNotNull($audio, $origem->value);
+            $this->assertCount(64, $audio->media_waveform);
+            $this->assertGreaterThan(1, count(array_unique($audio->media_waveform)));
+            $this->assertSame([], array_filter($audio->media_waveform, fn ($v) => $v < 0 || $v > 100));
+            $this->assertGreaterThan(0, $audio->media_seconds);
+            $this->assertTrue(Message::mediaDisk()->exists((string) $audio->media_path));
+        }
+
+        $figurinhas = $m->where('media_mime', 'image/webp');
+        $this->assertCount(2, $figurinhas);
+        $this->assertCount(2, $figurinhas->pluck('direction')->unique());
+        foreach ($figurinhas as $f) {
+            $this->assertSame('', $f->body);
+            $this->assertNull($f->quoted_wa_message_id);
+            $this->assertSame(1, $f->reactions()->count());
+            $this->assertTrue(Message::mediaDisk()->exists((string) $f->media_path));
+        }
+
+        // Reação também em bolha de texto, do cliente e da equipe, para ver a pastilha na bolha normal.
+        foreach ([MessageDirection::IN, MessageDirection::OUT] as $direcao) {
+            $this->assertTrue($m->contains(fn (Message $x) => $x->type === 'text' && $x->direction === $direcao && $x->reactions()->exists()), "reação em texto {$direcao->value}");
+        }
+
+        $pdf = $m->firstWhere('media_mime', 'application/pdf');
+        $this->assertSame(MessageDirection::IN, $pdf->direction);
+        $this->assertGreaterThan(80, mb_strlen($pdf->media_name));
+        $this->assertTrue(Message::mediaDisk()->exists((string) $pdf->media_path));
+
+        $foto = $m->firstWhere('media_mime', 'image/png');
+        $resposta = $m->firstWhere('quoted_wa_message_id', $foto->wa_message_id);
+        $this->assertNotNull($resposta);
+        $this->assertNotNull($resposta->quoted_snapshot);
     }
 
     public function test_alertas_do_sino_gravam_so_no_banco_sem_broadcast(): void

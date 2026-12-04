@@ -10,7 +10,7 @@
 @endphp
 
 @if ($message->type === 'view_once')
-    <div class="flex items-start gap-2 text-ink-2">
+    <div class="flex items-start gap-2 px-1.5 py-[3px] text-ink-2">
         <flux:icon.eye-slash class="mt-0.5 size-4 shrink-0" />
         <p>
             <span class="font-medium">{{ $kind }} de visualização única.</span>
@@ -18,22 +18,28 @@
         </p>
     </div>
 @elseif ($message->type === 'location')
-    @include('livewire.inbox.location', ['message' => $message])
+    <div class="px-1.5 py-[3px]">@include('livewire.inbox.location', ['message' => $message])</div>
 @elseif ($message->type === 'contact')
-    @include('livewire.inbox.contact', ['message' => $message])
+    <div class="px-1.5 py-[3px]">@include('livewire.inbox.contact', ['message' => $message])</div>
 @elseif ($url === null && $message->media_purged_at !== null)
-    <p class="text-ink-2 italic">Arquivo expirado (os anexos são guardados por 90 dias).</p>
+    <p class="px-1.5 py-[3px] text-ink-2 italic">Arquivo expirado (os anexos são guardados por 90 dias).</p>
 @elseif ($url === null)
-    <p class="text-ink-2 italic">{{ $message->created_at?->gt(now()->subMinutes(2)) ? 'Carregando mídia…' : 'Mídia indisponível' }}</p>
+    <p class="px-1.5 py-[3px] text-ink-2 italic">{{ $message->created_at?->gt(now()->subMinutes(2)) ? 'Carregando mídia…' : 'Mídia indisponível' }}</p>
 @elseif (str_starts_with($mime, 'image/'))
     @if ($mime === 'image/webp')
-        {{-- Figurinha (webp) é pequena. --}}
-        <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="max-h-40 rounded-lg"></a>
+        {{-- Figurinha (webp): caixa fixa de 160 px, com ou sem medida, para a conversa não pular ao carregar. --}}
+        <div class="relative">
+            <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="size-40 rounded-lg object-contain"></a>
+            @if ($message->reactions->isNotEmpty() && $sticker)
+                @include('livewire.inbox.reactions')
+            @endif
+        </div>
     @else
-        {{-- Foto como no WhatsApp: largura fixa e altura máxima; a mais alta que o limite é cortada. --}}
+        {{-- Foto como no WhatsApp: largura fixa e altura máxima; a mais alta que o limite é cortada. A caixa nasce no tamanho final (proporção medida, ou 288 × 320 sem medida). --}}
+        @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp
         {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. --}}
         <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
-            <button type="button" data-photo-box x-on:click="open = true" class="block w-72 max-w-full cursor-zoom-in overflow-hidden rounded-lg"><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="max-h-80 w-full object-cover"></button>
+            <button type="button" data-photo-box x-on:click="open = true" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="size-full object-cover"></button>
             <template x-teleport="body">
                 <div data-photo-preview x-show="open" x-cloak x-on:click="open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
                     <button type="button" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
@@ -47,31 +53,33 @@
     @endif
 @elseif (str_starts_with($mime, 'audio/'))
     {{-- A hora e os tiques ficam na linha da duração, dentro desta caixa e fora do `wire:ignore` do player. --}}
-    <div data-testid="audio-bubble" class="relative w-72 max-w-full">
-        @include('livewire.inbox.audio-player', ['url' => $url, 'messageId' => $message->id, 'inbound' => $message->direction === \App\Enums\MessageDirection::IN])
+    <div data-testid="audio-bubble" class="relative w-72 max-w-full px-1.5 py-[3px]">
+        @include('livewire.inbox.audio-player', ['url' => $url, 'messageId' => $message->id, 'inbound' => $message->direction === \App\Enums\MessageDirection::IN, 'wave' => $message->media_waveform, 'seconds' => $message->media_seconds])
         @if (($timeMode ?? null) === 'audio')
             @include('livewire.inbox.message-time', ['mode' => 'audio'])
         @endif
     </div>
 @elseif (str_starts_with($mime, 'video/'))
     <div class="relative w-fit max-w-full">
-        <video controls preload="metadata" src="{{ $url }}" class="max-h-72 max-w-full rounded-lg"></video>
+        <video controls preload="metadata" src="{{ $url }}" class="{{ $message->media_height > $message->media_width ? 'aspect-[9/16] w-44' : 'aspect-video w-72' }} max-w-full rounded-md bg-black object-contain"></video>
         {{-- No vídeo a hora sobe acima da barra de controles nativa. --}}
         @if (($timeMode ?? null) === 'overlay')
             <div class="pointer-events-none absolute inset-x-0 top-0 h-7">@include('livewire.inbox.message-time', ['mode' => 'overlay'])</div>
         @endif
     </div>
 @else
-    {{-- Documento como o cartão do WhatsApp: ícone do tipo, nome, "TIPO · tamanho" e, sob um filete, um botão (Abrir no PDF, Baixar no resto) --}}
+    {{-- Documento como o cartão do WhatsApp: selo do tipo, nome, "TIPO · tamanho" e a hora dentro do cartão; abaixo, já fora dele, os botões (PDF: Abrir e Baixar; o resto: Baixar) --}}
     @php
         $extension = \App\Support\MediaPresentation::extension($message->media_name, $mime);
         $badge = \App\Support\MediaPresentation::badge($extension);
         $meta = implode(' · ', array_filter([$extension, \App\Support\MediaPresentation::size($message->media_size)]));
         $tones = ['blue' => 'bg-blue-600', 'green' => 'bg-green-600', 'orange' => 'bg-orange-500', 'red' => 'bg-red-600', 'gray' => 'bg-zinc-400'];
     @endphp
-    <div data-document-card class="w-72 max-w-full overflow-hidden rounded-lg border border-line bg-canvas/60">
+    @php $isPdf = $mime === 'application/pdf'; @endphp
+    <div @if ($isPdf) x-data="pdfPreview" x-on:keydown.escape.window.capture="escape" @endif class="w-72 max-w-full">
+        <div data-document-card class="overflow-hidden rounded-md bg-black/6 dark:bg-black/22">
         <div class="flex items-center gap-3 px-3 py-2">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white {{ $tones[$badge['tone']] }}">
+            <span class="flex size-[34px] shrink-0 items-center justify-center rounded-md text-xs font-bold text-white {{ $tones[$badge['tone']] }}">
                 @if ($badge['label'] !== '')
                     {{ $badge['label'] }}
                 @else
@@ -79,19 +87,34 @@
                 @endif
             </span>
             <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm font-medium text-ink">{{ $message->media_name ?? 'Arquivo' }}</span>
+                <span class="line-clamp-2 text-sm font-medium text-ink">{{ $message->media_name ?? 'Arquivo' }}</span>
                 @if ($meta !== '')
                     <span data-document-meta class="block text-xs text-ink-2">{{ $meta }}</span>
                 @endif
             </span>
         </div>
-        {{-- Um botão só: o navegador não aciona o app do computador; PDF ele mostra na aba, o resto só baixa (e o sistema abre com o app padrão). --}}
-        <div class="border-t border-line text-center text-sm font-medium text-accent-content">
-            @if ($mime === 'application/pdf')
-                <a href="{{ $url }}" target="_blank" rel="noopener" class="block py-1.5 hover:bg-canvas">Abrir</a>
-            @else
-                <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" class="block py-1.5 hover:bg-canvas">Baixar</a>
+        @if (($timeMode ?? null) === 'card')
+            @include('livewire.inbox.message-time', ['mode' => 'card'])
+        @endif
+        </div>
+        {{-- O PDF abre numa prévia por cima do app (sem nova aba) e também baixa; o resto só baixa (e o sistema abre com o app padrão). --}}
+        <div data-document-card @class(['mt-1 text-center text-sm font-medium text-accent-content', 'grid grid-cols-2 gap-1' => $isPdf])>
+            @if ($isPdf)
+                <button type="button" data-pdf-open x-ref="opener" x-on:click="show" class="block w-full rounded-md py-1.5 hover:bg-black/6 dark:hover:bg-black/22">Abrir</button>
+                <template x-teleport="body">
+                    <div data-pdf-preview role="dialog" aria-modal="true" aria-label="{{ $message->media_name ?? 'PDF' }}" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex flex-col gap-2 bg-black/85 p-4">
+                        <div class="flex items-center gap-3 text-white">
+                            <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ $message->media_name ?? 'Arquivo' }}</span>
+                            <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" x-on:click.stop class="rounded-full bg-black/50 px-3 py-1 text-sm">Baixar</a>
+                            <button type="button" x-ref="closer" aria-label="Fechar" class="rounded-full bg-black/50 px-3 py-1 text-xl">&times;</button>
+                        </div>
+                        <template x-if="open">
+                            <iframe src="{{ $url }}" title="{{ $message->media_name ?? 'PDF' }}" x-on:click.stop class="min-h-0 w-full flex-1 rounded-lg bg-white"></iframe>
+                        </template>
+                    </div>
+                </template>
             @endif
+            <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" class="block rounded-md py-1.5 hover:bg-black/6 dark:hover:bg-black/22">Baixar</a>
         </div>
     </div>
 @endif

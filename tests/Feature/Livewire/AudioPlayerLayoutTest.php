@@ -46,25 +46,35 @@ class AudioPlayerLayoutTest extends TestCase
         $this->assertStringContainsString('row-start-1', $this->classesOf($html, 'role="slider"'));
     }
 
-    public function test_play_e_leve_e_36px(): void
+    public function test_velocidade_ja_nasce_invisivel_no_html_do_servidor(): void
+    {
+        $html = $this->html();
+
+        $this->assertStringContainsString('invisible', $this->classesOf($html, 'aria-label="Velocidade de reprodução"'));
+        $this->assertStringContainsString('x-bind:class="{ invisible: ! playing }"', $html);
+    }
+
+    public function test_play_sem_circulo_com_icone_de_22px(): void
     {
         $html = $this->html();
         $classes = $this->classesOf($html, 'aria-label="Reproduzir áudio"');
 
-        foreach (['size-9', 'rounded-full', 'bg-muted', 'ring-1', 'ring-line'] as $class) {
-            $this->assertStringContainsString($class, $classes);
+        $this->assertStringContainsString('size-9', $classes);
+
+        foreach (['rounded-full', 'bg-muted', 'ring-1', 'bg-accent'] as $class) {
+            $this->assertStringNotContainsString($class, $classes, 'play sem círculo');
         }
 
-        $this->assertStringNotContainsString('bg-accent', $classes);
+        $this->assertStringContainsString('size-[22px]', $html);
         $this->assertMatchesRegularExpression('/aria-label="Reproduzir áudio".*?<svg[^>]*fill="currentColor"/s', $html, 'ícone de play cheio, não de contorno');
     }
 
-    public function test_barras_fixas_sem_flex_1_e_com_gap_de_2px(): void
+    public function test_barras_fixas_de_2px_sem_flex_1_e_com_vao_de_1_4px(): void
     {
         $html = $this->html();
 
-        $this->assertStringContainsString('gap-[2px]', $this->classesOf($html, 'role="slider"'));
-        $this->assertStringContainsString('w-[3px]', $this->classesOf($html, 'x-bind:style="barStyle(index)"'));
+        $this->assertStringContainsString('gap-[1.4px]', $this->classesOf($html, 'role="slider"'));
+        $this->assertStringContainsString('w-[2px]', $this->classesOf($html, 'x-bind:style="barStyle(index)"'));
         $this->assertStringNotContainsString('flex-1', $this->classesOf($html, 'x-bind:style="barStyle(index)"'));
     }
 

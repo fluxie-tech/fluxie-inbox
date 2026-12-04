@@ -43,12 +43,17 @@ class SendTicketMedia
             throw new RuntimeException('Não foi possível guardar o arquivo no servidor.');
         }
 
+        // Foto do painel: lê a medida do arquivo; vídeo fica sem (não há leitor aqui).
+        [$width, $height] = str_starts_with($info['mime'], 'image/') ? ProtoMedia::imageFile($file->getPathname()) : [null, null];
+
         try {
             $message = $this->messages->record($ticket, $author, 'media', $caption, MessageOrigin::PAINEL, [
                 'media_mime' => $info['mime'],
                 'media_name' => $voice ? 'audio.'.$info['ext'] : $info['name'],
                 'media_size' => $file->getSize(),
                 'media_path' => $path,
+                'media_width' => $width,
+                'media_height' => $height,
                 ...OutgoingMessages::quoteColumns($quoted),
             ]);
         } catch (Throwable $e) {
