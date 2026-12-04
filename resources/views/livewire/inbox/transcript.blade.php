@@ -139,7 +139,7 @@
             @endif
 
             @if ($message->body !== '' && ! in_array($message->type, ['location', 'contact'], true))
-                <div class="px-1.5 py-[3px]">
+                <div class="flow-root px-1.5 py-[3px]">
                     <p x-show="! editing" class="break-words whitespace-pre-wrap">{{ \App\Support\WhatsAppText::html($message->body) }}@if ($timeMode === 'inline')@include('livewire.inbox.message-time', ['mode' => 'inline'])@endif</p>
                     @if (! $readonly)
                         @can('edit', $message)

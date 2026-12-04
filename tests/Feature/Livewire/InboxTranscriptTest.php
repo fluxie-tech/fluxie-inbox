@@ -408,7 +408,8 @@ class InboxTranscriptTest extends TestCase
         foreach (['float-end', 'ms-2.5', 'mt-[3px]', 'leading-4'] as $classe) {
             $this->assertStringContainsString($classe, $c[1]);
         }
-        $this->assertStringNotContainsString('mt-2 ', $c[1].' ');
+        $this->assertDoesNotMatchRegularExpression('/(^|\s)mt-2(\s|$)/', $c[1]);
+        $this->assertStringContainsString('<div class="flow-root px-1.5 py-[3px]"><p x-show="! editing"', preg_replace('/>\s+</', '><', $html), 'sem flow-root a hora que quebra de linha sai por baixo da bolha');
     }
 
     public function test_citacao_na_bolha_tem_barra_e_nome_na_cor_da_citacao_e_ate_duas_linhas(): void
