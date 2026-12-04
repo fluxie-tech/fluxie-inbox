@@ -370,6 +370,19 @@ class ContactCardCompactTest extends TestCase
             ->assertSet('editing', true)->assertSet('form.name', 'Digitado');
     }
 
+    public function test_ticket_updated_so_redesenha_pelo_ticket_do_proprio_contato(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+        $foreign = Ticket::factory()->create(['channel_id' => $current->channel_id, 'contact_id' => Contact::factory()->create()->id]);
+
+        $other = $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $foreign->id]);
+        $this->assertArrayNotHasKey('html', $other->effects, 'ticket de outro contato não redesenha a ficha');
+
+        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $new->id])->assertSee((string) $new->protocol);
+    }
+
     private function dom(string $html): \DOMXPath
     {
         $dom = new \DOMDocument;
