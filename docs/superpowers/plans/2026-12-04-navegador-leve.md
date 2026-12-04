@@ -264,7 +264,7 @@ Expected: PASS.
 - `TakesNotes::mentionable` ganha `#[Renderless]` (o primeiro `@` deixa de redesenhar o Inbox), com o `use Livewire\Attributes\Renderless;` que o arquivo ainda não tem.
 - JS puro `quick-reply-search.js`: `quickReplyQuery(draft): string|null` (regex `^\/([a-z0-9_-]*)$` sem acento, minúsculas) e `filterQuickReplies(replies, draft): Array` (prefixo literal, ordem recebida, no máximo 6).
 - `composerMode`: estado `quickReplies: null, quickMenuOpen, quickItems, quickOpen, quickActive, quickActiveId, quickStatus` (região própria; não dividir com `mentionStatus`); getters `quickList` (`[]` antes da carga), `quickEmpty` (`quickReplies !== null && quickReplies.length === 0`: nada de "Nenhuma resposta" enquanto carrega), `listControls`, `listActiveId`; métodos `loadQuickReplies()` (busca uma vez por compositor), `toggleQuickMenu()`, `closeQuickMenu()`, `onQuickReply(event)` (só `isTrusted` em TEXTAREA; não reabre se `sending`), `refreshQuickList()`, `closeQuickList(event = null)`, `closeLists()` (= `closeMention()` + `closeQuickList()`; **nunca** fecha o popover do botão, senão o `focusout` do form o fecha antes do clique no item), `pickQuickReply(reply)` (troca o campo pelo texto, `save(mode)`, `reanchor`, cursor no fim). A lista do `/` vale nos dois modos, como hoje. Popover: Esc no wrapper → `closeQuickReplies($event)` (mantém o nome, trava do `EscapeSoDoAbertoTest`; vira `consumeEscape(this.quickMenuOpen, event)` + `composer-focus`); `click.outside` → `closeQuickMenu()`; `insertQuickReply(body)` sem `$wire.set`; `onInput` chama `onQuickReply`; `mentionKey` e `enter` tratam a lista do `/` aberta (setas dão a volta; Enter põe no campo, não envia); `toggle`/`submit` chamam `closeLists()`.
-- Blade (só subconjunto CSP): popover com `x-show="quickMenuOpen"`, `x-for="reply in quickList"`, `insertQuickReply(reply.body)`, vazio com `x-show="quickEmpty"`, gatilhos com `x-on:click="toggleQuickMenu()"` e `x-bind:aria-expanded="quickMenuOpen.toString()"` (sem `x-show` nos botões); `max-h-80 overflow-y-auto` no popover (a lista agora não tem teto); `ul#quick-reply-list` `role="listbox"` com `x-show="quickOpen"`, itens com `x-on:mousedown.prevent` e `pickQuickReply(item)`, Esc `x-on:keydown.escape.window.capture="closeQuickList($event)"`; `<p class="sr-only" role="status" aria-live="polite" x-text="quickStatus">`; textarea sem o `input.debounce` com `$wire.$set`, `aria-autocomplete="list"`, `x-bind:aria-controls="listControls"`, `x-bind:aria-activedescendant="listActiveId"`.
+- Blade (só subconjunto CSP): popover com `x-show="quickMenuOpen"`, `x-for="reply in quickList"`, `insertQuickReply(reply.body)`, vazio com `x-show="quickEmpty"`, gatilhos com `x-on:click="toggleQuickMenu()"` e `x-bind:aria-expanded="quickMenuOpen.toString()"` (sem `x-show` nos botões); popover com `max-h-80 overflow-y-auto` no lugar do `overflow-hidden` (a lista agora não tem teto; decisão do dono, 04/12); listas flutuantes (decisão do dono, 04/12: hoje a lista do `/` e a do `@` entram no fluxo com `mb-2` e empurram a barra de resposta para cima): o contêiner do campo (`x-data="typingPresence(...)"`) ganha `relative`, e as duas listas ficam `absolute bottom-full inset-x-0 z-20 mb-2 max-h-72 overflow-y-auto shadow-lg`, por cima da conversa, sem mudar a altura do rodapé; `ul#quick-reply-list` `role="listbox"` com `x-show="quickOpen"`, itens com `x-on:mousedown.prevent` e `pickQuickReply(item)`, Esc `x-on:keydown.escape.window.capture="closeQuickList($event)"`; `<p class="sr-only" role="status" aria-live="polite" x-text="quickStatus">`; textarea sem o `input.debounce` com `$wire.$set`, `aria-autocomplete="list"`, `x-bind:aria-controls="listControls"`, `x-bind:aria-activedescendant="listActiveId"`.
 
 - [ ] **Step 1: escrever os testes que falham**
 
@@ -276,6 +276,7 @@ PHP:
 - `InboxComposerModeTest::test_o_form_do_compositor_nao_navega_sem_o_alpine` (tag do form com `method="dialog"` e `x-on:submit.prevent="uploading === 0 && submit()"`, sem `action=`); `test_rodape_tem_o_seletor_de_modo_com_rascunho_e_atalho` vira `..._sem_atalho` (`assertDontSeeHtml('keydown.alt.p')`, `assertDontSee('Alt+P')`).
 - `InboxQuickRepliesButtonTest`: reescrever conforme a interface (`quickReplyList` devolve `id/shortcut/body`, sem outro setor, ordem por atalho, 60 cadastradas → 60; `assertArrayNotHasKey('html', $c->effects)`; markup do popover e da lista do `/`, sem `wire:click="toggleQuickReplies"`, `data-body=`, `useQuickReply`, `$wire.set(`, `$wire.$set('draft'`, `input.debounce`); `test_lista_vazia_orienta_a_cadastrar` sem o call; `test_abrir_e_escolher_nao_envia_mensagem` com `quickReplyList`; apagar `test_trocar_de_ticket_fecha_a_lista_de_respostas_rapidas`.
 - `QuickRepliesTest`: `test_a_lista_do_composer_mostra_so_as_do_setor_do_usuario_e_as_de_todos` com `quickReplyList` (`['horario','prazo','preco']`); apagar `test_rascunho_com_espaco_ou_sem_barra_nao_lista_nada`, `test_a_lista_traz_no_maximo_6`, `test_usar_a_resposta_poe_o_texto_no_rascunho_editavel`, `test_nao_usa_resposta_de_outro_setor` (cobertos no JS e no teste de setor); `test_enter_com_o_atalho_completo_troca_pelo_texto_sem_enviar` e `test_enter_nao_expande_atalho_de_outro_setor` ficam.
+- `InboxQuickRepliesButtonTest::test_listas_do_compositor_flutuam_sem_empurrar_o_rodape`: as tags de `ul#quick-reply-list` e `ul#mention-list` contêm `absolute bottom-full` e não `mb-2 divide-y` em fluxo; o popover contém `max-h-80 overflow-y-auto`.
 - `InactiveChannelTest:88` → `call('quickReplyList')->assertForbidden()` (apagar `$reply` e o import de `QuickReply`); `ClaimOnReplyTest:214` → `call('quickReplyList')->assertOk()`; `InboxComposerLayoutTest:115` → `'toggleQuickMenu()'`.
 - `EscapeSoDoAbertoTest`: provider ganha `'lista do barra' => [inbox.blade.php, 'x-on:keydown.escape.window.capture="closeQuickList($event)"']`.
 - `TakesNotes::mentionable`: `assertArrayNotHasKey('html', $inbox->call('mentionable')->effects)` no teste de menção existente mais próximo (`NoteMentionTest`).
@@ -295,41 +296,40 @@ Expected: PASS.
 
 - [ ] **Step 5: commit** `perf: respostas rápidas filtram no navegador; compositor não recarrega sem JS; sai o Alt+P`
 
-### Task 7: áudio com onda guardada, foto ampliada só aberta, vídeo sem pré-carga
+### Task 7: áudio com onda guardada e foto ampliada só aberta
 
 **Files:**
-- Modify: `resources/js/audio-player.js` (`:3-4`, `:50`, `:69-82`, `:131-132`, `:191`, `:287`), `resources/views/livewire/inbox/media.blade.php` (`:40`, `:46`, `:64`), `DESIGN.md` (`:487`, `:490`, `:493`)
+- Modify: `resources/js/audio-player.js` (`:3-4`, `:50`, `:69-82`, `:131-132`, `:191`, `:287`), `resources/views/livewire/inbox/media.blade.php` (`:40`, `:46`), `DESIGN.md` (`:487`, `:490`)
 - Test: `tests/js/audio-player.test.mjs`, `tests/Feature/Livewire/InboxMediaTest.php`
 
 **Interfaces:**
 - `serverWave` vira `knownWave` (interno). No `init`, a onda de `recallWave(storage(), this.id)` também liga `knownWave = true`: sem `IntersectionObserver`, e `prepare()` só põe `audio.src`.
 - `media.blade.php:46`: a `<img>` grande dentro de `<template x-if="open">` (molde do PDF, `:111`). `:41` não muda (literal travado). Continuam 4 `<button`.
-- `:64`: `<video controls preload="none" ...>`.
+- `:64` (vídeo) não muda: o dono quer manter o primeiro quadro (`preload="metadata"`).
 
 - [ ] **Step 1: escrever os testes que falham**
 
 - `audio-player.test.mjs`: `com onda guardada no navegador o player não busca nem decodifica: só põe a URL ao preparar` (getItem devolve a onda de `fluxie-wave2:7`; fetch falso conta buscas; depois do `init`: `wave` e `duration` da memória, 0 observers; depois do `prepare`: 0 buscas, `audio.src === '/m/7'`, `blobUrl === ''`; restaurar `getItem` e `fetch` no `finally`).
 - `InboxMediaTest::test_foto_ampliada_so_nasce_com_a_previa_aberta` (regex `<div data-photo-preview[^>]*x-show="open".*?<template x-if="open">\s*<img[^>]*src="URL"[^>]*object-contain`; miniatura segue `loading="lazy"`; literal do `photoPreview` presente).
-- `InboxMediaTest::test_video_nao_baixa_nada_antes_do_play` (`<video controls preload="none"` e nenhum `preload="metadata"`).
 
 - [ ] **Step 2: rodar e ver falhar**
 
-Run: `node --test tests/js/audio-player.test.mjs` e `DB_PORT=5433 php artisan test --filter='test_foto_ampliada_so_nasce|test_video_nao_baixa_nada'`
+Run: `node --test tests/js/audio-player.test.mjs` e `DB_PORT=5433 php artisan test --filter=test_foto_ampliada_so_nasce`
 Expected: FAIL.
 
-- [ ] **Step 3: implementar** e atualizar o `DESIGN.md` (onda guardada dispensa o download; foto ampliada só existe aberta, como o PDF; vídeo com `preload="none"` mostra a caixa preta reservada até o play).
+- [ ] **Step 3: implementar** e atualizar o `DESIGN.md` (onda guardada dispensa o download; foto ampliada só existe aberta, como o PDF).
 
 - [ ] **Step 4: rodar e ver passar**
 
 Run: `node --test tests/js`, `DB_PORT=5433 php artisan test tests/Feature/Livewire/InboxMediaTest.php tests/Unit/EscapeSoDoAbertoTest.php tests/Unit/ViewConventionsTest.php tests/Unit/AlpineCspSubsetTest.php tests/Feature/Livewire/AudioPlayerLayoutTest.php`
 Expected: PASS.
 
-- [ ] **Step 5: commit** `perf: áudio com onda guardada não baixa ao aparecer; foto ampliada e vídeo só carregam ao abrir`
+- [ ] **Step 5: commit** `perf: áudio com onda guardada não baixa ao aparecer; foto ampliada só carrega ao abrir`
 
 ### Task 8: medir de novo, conferir na tela e fechar a parte 1 (controladora)
 
 - [ ] **Step 1:** repetir M1 a M4 (Apêndice A) no local e no staging (depois do deploy da rc pelo botão, com o dono) e registrar ao lado da base. Meta: abrir a conversa de 200 mensagens em CPU 6x sem tarefa acima de 500 ms.
-- [ ] **Step 2:** `conferente-visual` (sonnet, medium) em 720p, 1080p e 2K, local: menu pelo chevron, botão direito e tecla Menu; trocar de bolha com o menu aberto; Apagar com confirmação; editar e chegar mensagem durante a edição; barra de reação em bolha de entrada e de saída; "Ver anteriores" sem a bolha da tela se mover (bottom de uma bolha que não é a primeira carregada, diferença de até 1 px); lista do `/` e botão de respostas rápidas; foto (Esc, fora, X), vídeo antes do play, áudio do painel aberto duas vezes (sem `/midia` antes do play na segunda); Histórico; console e CSP limpos.
+- [ ] **Step 2:** `conferente-visual` (sonnet, medium) em 720p, 1080p e 2K, local: menu pelo chevron, botão direito e tecla Menu; trocar de bolha com o menu aberto; Apagar com confirmação; editar e chegar mensagem durante a edição; barra de reação em bolha de entrada e de saída; "Ver anteriores" sem a bolha da tela se mover (bottom de uma bolha que não é a primeira carregada, diferença de até 1 px); lista do `/`, lista do `@` e quadro do botão de respostas rápidas flutuando sem mudar a altura do rodapé (com 60+ respostas o quadro rola por dentro e não sai da tela); foto (Esc, fora, X), áudio do painel aberto duas vezes (sem `/midia` antes do play na segunda); Histórico; console e CSP limpos.
 - [ ] **Step 3:** portão 6 (`revisor-final`, opus, medium) e portão 7 (pint, phpstan, phpmd, `node --test tests/js`, `npm run build`, suíte com Redis).
 
 ---

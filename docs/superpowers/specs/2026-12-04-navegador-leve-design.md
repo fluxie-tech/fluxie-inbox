@@ -106,7 +106,7 @@ acontece quando o atendente pede.
 4. **Áudio.** Com a onda já guardada no navegador (`audio-player.js:76-82`), não baixar nem decodificar o arquivo de novo: tratar
    como onda do servidor (só `audio.src`).
 5. **Fotos e vídeo.** A prévia ampliada de cada foto (`media.blade.php:41-48`, teleportada para o `body` com `<img>` sem lazy) só
-   existe quando aberta, como o PDF já faz (`:111`). Vídeo com `preload="none"`.
+   existe quando aberta, como o PDF já faz (`:111`). Vídeo fica com `preload="metadata"` (decisão do dono, 04/12: manter o primeiro quadro).
 6. **Alt+P.** Apagar o ouvinte (`inbox.blade.php:366`) e o texto "(Alt+P alterna)" (`:545`).
 7. **Respostas rápidas no navegador.** As respostas do usuário (até 50, `QuickReplyLookup::all`) vêm uma vez com o compositor; o
    botão abre a lista sem ir ao servidor (sai `toggleQuickReplies` e o `$wire.set` do `click.outside`). Digitar `/` filtra a mesma
