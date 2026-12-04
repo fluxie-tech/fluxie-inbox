@@ -534,6 +534,25 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
         $this->assertSame(1, $xpath->query('//a[@download][text()="Baixar"]/ancestor::*[@data-document-card]')->length);
     }
 
+    public function test_botoes_do_documento_sao_de_texto_sem_fundo_em_repouso(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+
+        $row = $xpath->query('//*[@data-document-card][.//button[@data-pdf-open]]')->item(0);
+        $this->assertSame(['text-sm', 'font-medium', 'text-accent-content', 'grid-cols-2'], array_values(array_intersect(['text-sm', 'font-medium', 'text-accent-content', 'grid-cols-2'], explode(' ', $row->getAttribute('class')))));
+
+        foreach ([$xpath->query('//button[@data-pdf-open]')->item(0), $xpath->query('//*[@data-document-card]/a[@download][text()="Baixar"]')->item(0)] as $button) {
+            $classes = explode(' ', $button->getAttribute('class'));
+            $this->assertNotContains('bg-black/6', $classes, 'sem fundo em repouso');
+            $this->assertNotContains('dark:bg-black/22', $classes, 'sem fundo em repouso');
+            $this->assertContains('hover:bg-black/6', $classes);
+        }
+    }
+
     public function test_cartao_de_arquivo_sem_borda_com_hora_dentro(): void
     {
         $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();

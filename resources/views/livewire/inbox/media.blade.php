@@ -100,7 +100,7 @@
         {{-- O PDF abre numa prévia por cima do app (sem nova aba) e também baixa; o resto só baixa (e o sistema abre com o app padrão). --}}
         <div data-document-card @class(['mt-1 text-center text-sm font-medium text-accent-content', 'grid grid-cols-2 gap-1' => $isPdf])>
             @if ($isPdf)
-                <button type="button" data-pdf-open x-ref="opener" x-on:click="show" class="block w-full rounded-md bg-black/6 py-1.5 hover:bg-black/10 dark:bg-black/22 dark:hover:bg-black/30">Abrir</button>
+                <button type="button" data-pdf-open x-ref="opener" x-on:click="show" class="block w-full rounded-md py-1.5 hover:bg-black/6 dark:hover:bg-black/22">Abrir</button>
                 <template x-teleport="body">
                     <div data-pdf-preview role="dialog" aria-modal="true" aria-label="{{ $message->media_name ?? 'PDF' }}" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex flex-col gap-2 bg-black/85 p-4">
                         <div class="flex items-center gap-3 text-white">
@@ -114,7 +114,7 @@
                     </div>
                 </template>
             @endif
-            <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" class="block rounded-md bg-black/6 py-1.5 hover:bg-black/10 dark:bg-black/22 dark:hover:bg-black/30">Baixar</a>
+            <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" class="block rounded-md py-1.5 hover:bg-black/6 dark:hover:bg-black/22">Baixar</a>
         </div>
     </div>
 @endif
