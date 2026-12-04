@@ -93,8 +93,8 @@
             : 'none';
     @endphp
 
-    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5' : 'mt-1' }}">
-        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-lg p-[3px] shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] {{ $tail ? ($out ? 'rounded-se-none' : 'rounded-ss-none') : '' }} text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
+    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5' : ($loop->first ? '' : 'mt-2') }}">
+        <div x-data="messageEdit" class="group relative max-w-[min(75%,68ch)] rounded-lg {{ $outside ? 'p-[2px]' : 'p-[3px]' }} shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] {{ $tail ? ($out ? 'rounded-se-none' : 'rounded-ss-none') : '' }} text-sm text-ink {{ $hasMenu ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
             // Cada tipo tem a sua cara: cliente (cheia, branca), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
             // (tracejada). O âmbar fica só para nota interna e aviso.
             $outside => 'border border-dashed border-ink-3 bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',

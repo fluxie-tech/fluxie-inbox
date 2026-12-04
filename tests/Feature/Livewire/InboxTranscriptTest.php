@@ -116,6 +116,22 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringContainsString('border-dashed', $bubble);
         $this->assertStringContainsString('rounded-lg', $bubble);
         $this->assertStringNotContainsString('rounded-se-none', $bubble);
+        $this->assertStringContainsString('p-[2px]', $bubble, 'a borda de 1 px completa os 3 px');
+        $this->assertStringNotContainsString('p-[3px]', $bubble);
+    }
+
+    public function test_bolha_do_digitando_segue_as_bolhas_novas(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'oi');
+
+        $html = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->html();
+
+        $this->assertSame(1, preg_match('/<div class="([^"]*)" x-text="\$store\.clientPresence/', $html, $m));
+        $this->assertStringContainsString('rounded-lg', $m[1]);
+        $this->assertStringContainsString('shadow-[0_1px_0.5px_rgb(0_0_0/0.13)]', $m[1]);
+        $this->assertStringContainsString('px-2.5 py-1.5', $m[1]);
+        $this->assertStringNotContainsString('rounded-xl', $m[1]);
     }
 
     public function test_nome_do_atendente_fica_dentro_da_bolha_e_o_cliente_nao_tem_nome(): void
@@ -229,14 +245,14 @@ class InboxTranscriptTest extends TestCase
         $separators = $classes('//*[@data-testid="day-separator"]');
         $this->assertNotContains('mt-2', $separators[0]);
         $this->assertContains('mt-2', $separators[1]);
-        // Primeira bolha do grupo (nome, quando há, vai dentro dela): 4 px.
-        $this->assertContains('mt-1', $classes($row('primeira'))[0]);
-        $this->assertContains('mt-1', $classes($row('da equipe'))[0]);
+        // Primeira bolha do grupo (nome, quando há, vai dentro dela): 8 px.
+        $this->assertContains('mt-2', $classes($row('primeira'))[0]);
+        $this->assertContains('mt-2', $classes($row('da equipe'))[0]);
         // Bolha que continua o grupo: 2 px.
         $this->assertContains('mt-0.5', $classes($row('segunda'))[0]);
-        // Automação e celular abrem o grupo como as demais: 4 px.
-        $this->assertContains('mt-1', $classes($row('da automacao'))[0]);
-        $this->assertContains('mt-1', $classes($row('do celular'))[0]);
+        // Automação e celular abrem o grupo como as demais: 8 px.
+        $this->assertContains('mt-2', $classes($row('da automacao'))[0]);
+        $this->assertContains('mt-2', $classes($row('do celular'))[0]);
     }
 
     public function test_mensagem_do_proprio_usuario_mostra_voce(): void
