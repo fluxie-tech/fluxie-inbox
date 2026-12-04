@@ -287,6 +287,20 @@ class InboxTranscriptTest extends TestCase
             ->assertSeeHtml('data-testid="load-older"');
     }
 
+    public function test_ver_anteriores_passa_pelo_componente_que_segura_a_ancoragem_de_rolagem(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 60) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertMatchesRegularExpression('/x-data="loadOlder".*?<button[^>]*x-on:click="run\(\)"[^>]*data-testid="load-older"/s', $html);
+        $this->assertStringNotContainsString('wire:click="loadOlder"', $html);
+    }
+
     public function test_ver_anteriores_traz_mais_50_e_some_no_fim(): void
     {
         $ticket = $this->ticket();

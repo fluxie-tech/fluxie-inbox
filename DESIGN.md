@@ -206,7 +206,7 @@ rolável é um grupo contido (`view-transition-group: contain`, `overflow: clip`
 A resposta do próprio atendente também anima: bolha nova é bolha nova, de quem for.
 Nota interna nova de colega (não a própria, não as que já estavam na tela) chega com o fundo âmbar saindo da cor da borda em 1,2 s
 (`data-new-note`), sem som; reduced-motion a reduz a 0,01 ms.
-A conversa do Inbox abre com as 50 mensagens mais recentes; "Ver anteriores" no topo traz mais 50 (sem animação) e some quando não há mais; as notas acompanham o intervalo carregado e não têm teto.
+A conversa do Inbox abre com as 50 mensagens mais recentes; "Ver anteriores" no topo traz mais 50 (sem animação, e a vista não pula: a ancoragem de rolagem do contêiner fica desligada só durante a carga) e some quando não há mais; as notas acompanham o intervalo carregado e não têm teto.
 
 Anti-referências confirmadas: o SaaS colorido de CRM (gradientes, ilustrações, cards coloridos, cor de marca forte) e a cara de
 terminal (monoespaçada como estilo, caixa-alta espalhada).

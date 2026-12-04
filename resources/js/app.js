@@ -30,6 +30,7 @@ import './alert-dismiss';
 import './queue-search';
 import './inbox-panel';
 import './conversation-context-menu';
+import './load-older';
 import './settings-ui';
 import './auth-ui';
 import './relative-time';
