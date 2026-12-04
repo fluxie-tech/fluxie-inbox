@@ -73,6 +73,22 @@ class TicketTagsTest extends TestCase
         $screen->dispatch('realtime-reconnected')->assertSee('Depois da queda');
     }
 
+    public function test_payload_sem_ticket_id_relê_sem_erro(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chave errada']));
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['outra' => 1])->assertSee('Chave errada');
+    }
+
+    public function test_ticket_id_em_string_do_proprio_ticket_redesenha(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Id em texto']));
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => (string) $this->ticket->id])->assertSee('Id em texto');
+    }
+
     public function test_aplica_a_etiqueta_da_conversa_com_evento_e_aviso_a_fila(): void
     {
         Event::fake([TicketUpdated::class]);

@@ -220,15 +220,15 @@ class ContactCard extends Component
      * Um ticket do contato mudou: a lista de atendimentos anteriores se atualiza, menos com o formulário aberto. Ticket de outro
      * contato não redesenha; a reconexão (sem payload) relê sempre.
      *
-     * @param  array{ticket_id?: int}  $payload
+     * @param  array{ticket_id?: int|string}  $payload
      */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
     public function refresh(array $payload = []): void
     {
-        $foreign = $payload !== [] && ! $this->contact()->tickets()->whereKey($payload['ticket_id'])->exists();
+        $id = $payload['ticket_id'] ?? null;
 
-        if ($foreign || $this->editing || ! $this->compact) {
+        if ($this->editing || ! $this->compact || ($id !== null && ! $this->contact()->tickets()->whereKey($id)->exists())) {
             $this->skipRender();
         }
     }

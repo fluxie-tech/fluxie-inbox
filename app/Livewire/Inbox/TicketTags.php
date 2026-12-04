@@ -40,13 +40,15 @@ class TicketTags extends Component
      * Outra pessoa mudou o ticket: as etiquetas se atualizam sem esperar uma interação. Evento de outro ticket não redesenha;
      * a reconexão (sem payload) relê sempre.
      *
-     * @param  array{ticket_id?: int}  $payload
+     * @param  array{ticket_id?: int|string}  $payload
      */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
     public function refresh(array $payload = []): void
     {
-        if ($payload !== [] && $payload['ticket_id'] !== $this->ticketId) {
+        $id = $payload['ticket_id'] ?? null;
+
+        if ($id !== null && (int) $id !== $this->ticketId) {
             $this->skipRender();
         }
     }

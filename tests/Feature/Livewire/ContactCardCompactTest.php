@@ -392,6 +392,24 @@ class ContactCardCompactTest extends TestCase
         $screen->dispatch('realtime-reconnected')->assertSee((string) $new->protocol);
     }
 
+    public function test_ticket_updated_sem_ticket_id_relê_sem_erro(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['outra' => 1])->assertSee((string) $new->protocol);
+    }
+
+    public function test_ticket_id_em_string_do_proprio_contato_redesenha(): void
+    {
+        $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card(['compact' => true, 'currentTicketId' => $current->id]);
+
+        $new = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => (string) $new->id])->assertSee((string) $new->protocol);
+    }
+
     private function dom(string $html): \DOMXPath
     {
         $dom = new \DOMDocument;
