@@ -5,6 +5,7 @@ namespace App\Services\Inbox;
 use App\Models\Message;
 use App\Models\WahaEvent;
 use App\Services\Waha\WahaChat;
+use App\Support\BoundedInt;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -69,7 +70,7 @@ final readonly class IncomingMessage
             alternateJid: self::string(data_get($data, '_data.Info.'.($fromMe ? 'RecipientAlt' : 'SenderAlt'))),
             pushName: $fromMe ? null : self::string(data_get($data, '_data.Info.PushName') ?? $data['notifyName'] ?? null),
             media: $content['media'],
-            ack: is_numeric($data['ack'] ?? null) ? (int) $data['ack'] : null,
+            ack: BoundedInt::from($data['ack'] ?? null, -1, 127),
             quote: Quote::fromPayload($data, $event->channel),
         );
     }
@@ -164,7 +165,7 @@ final readonly class IncomingMessage
         $mime = self::string(data_get($data, 'media.mimetype'));
         $size = data_get($data, 'media.size');
         [$width, $height] = ProtoMedia::dimensions(data_get($data, '_data.Message'));
-        [$waveform, $seconds] = ProtoMedia::audio(data_get($data, '_data.Message'));
+        [$waveform, $seconds] = ProtoAudio::read(data_get($data, '_data.Message'));
 
         return new IncomingMedia(
             ref: IncomingMedia::safeRef($filename),
@@ -225,8 +226,10 @@ final readonly class IncomingMessage
     private static function sentAt(mixed $timestamp, CarbonImmutable $fallback): CarbonImmutable
     {
         // Timestamp ausente, zero ou negativo não é data de verdade: usa o horário de recebimento.
-        return is_numeric($timestamp) && (int) $timestamp > 0
-            ? CarbonImmutable::createFromTimestampUTC((int) $timestamp)
+        $seconds = BoundedInt::from($timestamp, 1, 253402300799);
+
+        return $seconds !== null
+            ? CarbonImmutable::createFromTimestampUTC($seconds)
             : $fallback;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Inbox;
 
+use App\Support\BoundedInt;
 use RuntimeException;
 use Throwable;
 
@@ -24,7 +25,7 @@ final class ProtoMedia
     }
 
     /** O filho de um nó do proto, em camelCase ou PascalCase (o GOWS manda das duas formas). */
-    private static function key(mixed $node, string $key): mixed
+    public static function key(mixed $node, string $key): mixed
     {
         return is_array($node) ? ($node[$key] ?? $node[ucfirst($key)] ?? null) : null;
     }
@@ -45,24 +46,6 @@ final class ProtoMedia
         }
 
         return [null, null];
-    }
-
-    /**
-     * Onda (64 valores de 0 a 100) e duração (s) do áudio, do `audioMessage`; cada uma é nula se faltar ou for inválida (duração: parte inteira de 1 a 86400). Onda
-     * toda igual (zerada ou constante) também é nula: o GOWS não calcula a onda do que foi gravado no painel.
-     *
-     * @return array{?list<int>, ?int}
-     */
-    public static function audio(mixed $message): array
-    {
-        $node = self::key($message, 'audioMessage');
-        $seconds = self::key($node, 'seconds');
-        $raw = self::key($node, 'waveform');
-        $bytes = is_string($raw) ? base64_decode($raw, true) : false;
-        $wave = $bytes === false || strlen($bytes) !== 64 ? [] : array_map('ord', str_split($bytes));
-        $valid = count($wave) === 64 && max($wave) <= 100 && count(array_unique($wave)) > 1;
-
-        return [$valid ? $wave : null, is_numeric($seconds) && (int) $seconds >= 1 && (int) $seconds <= 86400 ? (int) $seconds : null];
     }
 
     /**
@@ -175,7 +158,7 @@ final class ProtoMedia
 
     private static function pixels(mixed $value): ?int
     {
-        return is_numeric($value) && (int) $value >= 1 && (int) $value <= 20000 ? (int) $value : null;
+        return BoundedInt::from($value, 1, 20000);
     }
 
     /**
@@ -189,10 +172,10 @@ final class ProtoMedia
         }
 
         foreach (['fileLength', 'FileLength'] as $key) {
-            $length = $node[$key] ?? null;
+            $length = BoundedInt::from($node[$key] ?? null, 1, 1.0E+15);
 
-            if (is_numeric($length) && (int) $length > 0) {
-                return (int) $length;
+            if ($length !== null) {
+                return $length;
             }
         }
 

@@ -107,6 +107,8 @@ class AudioWaveformTest extends TestCase
         yield 'fração abaixo de 1' => [['seconds' => 0.5]];
         yield 'acima do teto de 24 h' => [['seconds' => 4_000_000_000]];
         yield 'um segundo acima do teto' => [['seconds' => 86401]];
+        yield 'float gigante' => [['seconds' => 1e30]];
+        yield 'texto que vira infinito' => [['seconds' => '1e400']];
     }
 
     /** @param  array<string, mixed>  $extra */
