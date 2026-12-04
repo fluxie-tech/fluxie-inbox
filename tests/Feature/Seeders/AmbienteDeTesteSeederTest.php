@@ -195,6 +195,56 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertSame('xref', substr($pdf, (int) $m[1], 4));
     }
 
+    public function test_tem_a_conversa_das_bolhas_como_no_whatsapp(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        $ticket = Contact::query()->where('name', 'Cliente das Bolhas')->firstOrFail()->tickets()->firstOrFail();
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
+        $this->assertSame(AmbienteDeTesteSeeder::ADMIN_EMAIL, $ticket->assignee->email);
+        $m = $ticket->messages()->orderBy('sent_at')->orderBy('id')->get();
+        $fuso = config('app.display_timezone');
+
+        $this->assertCount(2, $m->map(fn (Message $x) => $x->sent_at->setTimezone($fuso)->toDateString())->unique());
+        $this->assertTrue($m->contains(fn (Message $x) => $x->type === 'text' && $x->direction === MessageDirection::IN && str_contains($x->body, "\n")));
+
+        $painel = $m->map(fn (Message $x) => $x->direction === MessageDirection::OUT && $x->origin === MessageOrigin::PAINEL && $x->type === 'text' && $x->author_user_id !== null);
+        $this->assertTrue($painel->chunkWhile(fn ($v, $k, $c) => $v === $c->last())->contains(fn ($c) => $c->first() && $c->count() >= 2));
+        $this->assertTrue($m->contains(fn (Message $x) => $x->type === 'text' && $x->direction === MessageDirection::OUT && $x->origin === MessageOrigin::FORA_DO_PAINEL));
+        $this->assertTrue($m->contains(fn (Message $x) => $x->revoked_at !== null));
+
+        $audios = $m->filter(fn (Message $x) => str_starts_with((string) $x->media_mime, 'audio/'))->filter(fn (Message $x) => $x->media_waveform !== null);
+        foreach ([[MessageDirection::IN, MessageOrigin::CONTATO], [MessageDirection::OUT, MessageOrigin::FORA_DO_PAINEL]] as [$direcao, $origem]) {
+            $audio = $audios->first(fn (Message $x) => $x->direction === $direcao && $x->origin === $origem);
+            $this->assertNotNull($audio, $origem->value);
+            $this->assertCount(64, $audio->media_waveform);
+            $this->assertGreaterThan(1, count(array_unique($audio->media_waveform)));
+            $this->assertSame([], array_filter($audio->media_waveform, fn ($v) => $v < 0 || $v > 100));
+            $this->assertGreaterThan(0, $audio->media_seconds);
+            $this->assertTrue(Message::mediaDisk()->exists((string) $audio->media_path));
+        }
+
+        $figurinhas = $m->where('media_mime', 'image/webp');
+        $this->assertCount(2, $figurinhas);
+        $this->assertCount(2, $figurinhas->pluck('direction')->unique());
+        foreach ($figurinhas as $f) {
+            $this->assertSame('', $f->body);
+            $this->assertNull($f->quoted_wa_message_id);
+            $this->assertSame(1, $f->reactions()->count());
+            $this->assertTrue(Message::mediaDisk()->exists((string) $f->media_path));
+        }
+
+        $pdf = $m->firstWhere('media_mime', 'application/pdf');
+        $this->assertSame(MessageDirection::IN, $pdf->direction);
+        $this->assertGreaterThan(80, mb_strlen($pdf->media_name));
+        $this->assertTrue(Message::mediaDisk()->exists((string) $pdf->media_path));
+
+        $foto = $m->firstWhere('media_mime', 'image/png');
+        $resposta = $m->firstWhere('quoted_wa_message_id', $foto->wa_message_id);
+        $this->assertNotNull($resposta);
+        $this->assertNotNull($resposta->quoted_snapshot);
+    }
+
     public function test_alertas_do_sino_gravam_so_no_banco_sem_broadcast(): void
     {
         Event::fake([BroadcastNotificationCreated::class]);

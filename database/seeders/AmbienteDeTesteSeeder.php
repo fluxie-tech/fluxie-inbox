@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Services\Setup\SetupState;
 use Database\Seeders\Cenarios\AlertasDoSino;
 use Database\Seeders\Cenarios\AudiosDaConversa;
+use Database\Seeders\Cenarios\BolhasComoWhatsapp;
 use Database\Seeders\Cenarios\BolhasDeTamanhosVariados;
 use Database\Seeders\Cenarios\CanalConectado;
 use Database\Seeders\Cenarios\ConversaDaAutomacao;
@@ -45,6 +46,7 @@ class AmbienteDeTesteSeeder extends Seeder
             TicketsEmTodosOsEstados::class,
             NomesLongos::class,
             BolhasDeTamanhosVariados::class,
+            BolhasComoWhatsapp::class,
             EtiquetasDosDoisEscopos::class,
             NotaInterna::class,
             ConversaDaAutomacao::class,

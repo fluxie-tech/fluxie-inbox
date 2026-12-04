@@ -84,7 +84,7 @@ class MidiasDaConversa extends Seeder
      * @param  int<1, max>  $largura
      * @param  int<1, max>  $altura
      */
-    private static function imagem(int $largura, int $altura, string $formato): string
+    public static function imagem(int $largura, int $altura, string $formato): string
     {
         $img = imagecreatetruecolor($largura, $altura);
         imagefill($img, 0, 0, (int) imagecolorallocate($img, 70, 130, 180));
@@ -98,7 +98,7 @@ class MidiasDaConversa extends Seeder
     }
 
     /** PDF mínimo de 1 página com texto fixo, com xref e startxref calculados. */
-    private static function pdf(): string
+    public static function pdf(): string
     {
         $fluxo = 'BT /F1 18 Tf 72 720 Td (Orcamento de teste) Tj ET';
         $objetos = [
