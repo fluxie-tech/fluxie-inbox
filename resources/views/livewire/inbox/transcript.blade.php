@@ -70,7 +70,7 @@
             default => ['Enviando', '…', ''],
         };
         // `kind` só devolve algo diferente de `none` para mensagem que falhou: poupa o cálculo nas demais (até 200 por render).
-        // Hora e tiques sempre no canto inferior direito: no fim do texto (inline), sobre foto/vídeo sem legenda (overlay) ou na base (below).
+        // Hora e tiques sempre no canto inferior direito: no fim do texto (inline), sobre foto/vídeo sem legenda (overlay), na linha do áudio (audio), dentro do cartão de arquivo (card), em pílula sob a figurinha solta (pill) ou na base (below).
         $visual = $message->hasMedia() && ($message->media_ref !== null || $message->media_path !== null)
             && ((str_starts_with((string) $message->media_mime, 'image/') && $message->media_mime !== 'image/webp') || str_starts_with((string) $message->media_mime, 'video/'));
         // Áudio com arquivo: a hora vai para a linha da duração, dentro da caixa do player (ver `media.blade.php`).
@@ -79,9 +79,10 @@
         $document = $message->hasMedia() && ($message->media_ref !== null || $message->media_path !== null)
             && ! preg_match('#^(image|video|audio)/#', (string) $message->media_mime) && ! in_array($message->type, ['view_once', 'location', 'contact'], true);
         // Figurinha simples (cliente ou equipe no meio do grupo) fica sem bolha, com a hora numa pílula embaixo; com citação, apagada, nota,
-        // legenda, nome do atendente, bot ou celular ela volta para a bolha.
+        // legenda, falha ou fila (o aviso e o Reenviar moram na bolha), nome do atendente, bot ou celular ela volta para a bolha.
         $sticker = $message->media_mime === 'image/webp' && ($message->media_ref !== null || $message->media_path !== null)
             && ! $message->quoted_snapshot && ! $message->revoked_at && $message->body === '' && $row->author === null
+            && ! in_array($message->delivery_status, [\App\Enums\DeliveryStatus::FAILED, \App\Enums\DeliveryStatus::QUEUED], true)
             && ! in_array($message->origin, [\App\Enums\MessageOrigin::FORA_DO_PAINEL, \App\Enums\MessageOrigin::BOT], true);
         $timeMode = match (true) {
             $sticker => 'pill',

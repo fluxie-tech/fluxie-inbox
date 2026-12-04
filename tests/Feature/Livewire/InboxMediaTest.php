@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
@@ -453,6 +454,24 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
             $this->assertStringNotContainsString('sticker-standalone', $html, json_encode($attributes));
             $this->assertStringContainsString('rounded-lg', $html);
         }
+    }
+
+    public function test_figurinha_da_equipe_que_falhou_ou_esta_na_fila_fica_na_bolha(): void
+    {
+        Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'body' => 'antes', 'sent_at' => now()->subMinute()]);
+
+        foreach ([DeliveryStatus::FAILED, DeliveryStatus::QUEUED] as $status) {
+            $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'delivery_status' => $status]);
+
+            $this->assertStringNotContainsString('sticker-standalone', $html, $status->value);
+        }
+    }
+
+    public function test_hora_do_cartao_alinha_com_o_px_3_do_conteudo(): void
+    {
+        $html = $this->screen(['media_ref' => 'a.pdf', 'media_mime' => 'application/pdf', 'media_name' => 'a.pdf'])->html();
+
+        $this->assertMatchesRegularExpression('/data-time-mode="card"[^>]*class="[^"]*px-3/', $html);
     }
 
     public function test_figurinha_da_equipe_no_inicio_do_grupo_fica_na_bolha_com_o_nome(): void
