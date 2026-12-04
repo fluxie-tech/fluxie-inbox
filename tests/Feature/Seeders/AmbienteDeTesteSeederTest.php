@@ -540,10 +540,11 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertSame(1, $ticket->messages()->whereHas('edits')->count());
         $this->assertTrue($ticket->messages()->whereHas('reactions')->exists());
 
+        $falha = [];
         foreach ($ticket->messages()->where('delivery_status', DeliveryStatus::FAILED)->get() as $m) {
             $falha[] = app(ResendTicketMessage::class)->kind($m, $admin);
         }
-        $this->assertEqualsCanonicalizing(['confirm', 'safe'], $falha ?? []);
+        $this->assertEqualsCanonicalizing(['confirm', 'safe'], $falha);
 
         $ultima = (clone $painel)->where('author_user_id', $admin->id)->orderByDesc('sent_at')->orderByDesc('id')->firstOrFail();
         $this->assertTrue($admin->can('edit', $ultima));

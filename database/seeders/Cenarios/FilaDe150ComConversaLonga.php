@@ -160,6 +160,7 @@ class FilaDe150ComConversaLonga extends Seeder
         for ($i = 0; $i < self::MENSAGENS; $i++) {
             $quando = $i < 190 ? $this->ontem(8, 0)->addMinutes(3 * $i) : $this->hoje(600 - 50 * ($i - 190));
             $entra = $this->entra($i);
+            $texto = FilaCheia::RESPOSTAS[$i % count(FilaCheia::RESPOSTAS)];
 
             if ($entra) {
                 $campos = ['direction' => MessageDirection::IN, 'origin' => MessageOrigin::CONTATO];
@@ -173,7 +174,6 @@ class FilaDe150ComConversaLonga extends Seeder
                 $campos = $this->painel($autor);
                 $ultimaSaida = $quando->utc();
             }
-            $texto ??= FilaCheia::RESPOSTAS[$i % count(FilaCheia::RESPOSTAS)];
 
             if ($i % 25 === 5) {
                 $campos += ['type' => 'media', 'media_mime' => 'image/png', 'media_name' => 'medicao-foto.png', 'media_size' => strlen($foto), 'media_path' => 'seed/medicao-foto.png', 'media_width' => 800, 'media_height' => 450];
@@ -206,7 +206,6 @@ class FilaDe150ComConversaLonga extends Seeder
             }
 
             $mensagem = $this->linha($ticket, $quando, $texto, $campos);
-            unset($texto);
 
             if ($i === 40) {
                 $alvo = $mensagem;
