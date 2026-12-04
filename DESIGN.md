@@ -479,7 +479,7 @@ sem borda e com uma sombra fina (`0 1px .5px rgb(0 0 0 / .13)`):
   não admite) e um `role="status"` anuncia a quantidade. A lista fecha ao perder o foco e recalcula se o cursor anda sem digitar. Na nota gravada, o `@Nome` de quem foi avisado ganha `accent-soft` com texto `accent` e peso médio. O servidor
   confere cada id (ativo, não o autor, pode ver o ticket); quem é avisado recebe no sino "Mencionou você numa nota", que abre a
   conversa, com o mesmo som de "Ticket atribuído".
-- **Separador de dia:** o texto (12 px `ink-2`) entre dois filetes de 1 px (`line`) que enchem a linha, com "Hoje", "Ontem", dia da
+- **Separador de dia:** o texto (12 px `ink-2`) entre dois filetes de 1 px que enchem a linha (`ink-3` a 40 % no claro e a 30 % no escuro, cerca de 1,7:1 sobre `talk`; o `line` puro sumia, 1,15:1 no claro), com "Hoje", "Ontem", dia da
   semana e data, ou a data completa em outro ano.
 - **Agrupamento:** mensagens seguidas do mesmo autor, direção e origem em até 5 minutos formam um grupo. Só a primeira leva a
   cauda e, se for da equipe, o nome (dentro da bolha); as seguintes ficam a 2 px da anterior, com os quatro cantos arredondados.

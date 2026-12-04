@@ -174,7 +174,7 @@ class InboxTranscriptTest extends TestCase
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
         $this->assertSame(1, preg_match('/data-testid="day-separator".*?<\/div>/s', $html, $m));
-        $this->assertSame(2, substr_count($m[0], 'h-px flex-1 bg-line'));
+        $this->assertSame(2, substr_count($m[0], 'h-px flex-1 bg-ink-3/40 dark:bg-ink-3/30'));
         $this->assertStringNotContainsString('rounded-full', $m[0]);
     }
 

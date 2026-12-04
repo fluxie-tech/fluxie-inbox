@@ -45,9 +45,9 @@
 @foreach ($timeline as $row)
     @if ($row->kind === 'day')
         <div data-testid="day-separator" role="separator" class="flex items-center gap-2.5 py-1 text-xs text-ink-2 {{ $loop->first ? '' : 'mt-2' }}">
-            <span class="h-px flex-1 bg-line"></span>
+            <span class="h-px flex-1 bg-ink-3/40 dark:bg-ink-3/30"></span>
             <span>{{ $row->dayLabel }}</span>
-            <span class="h-px flex-1 bg-line"></span>
+            <span class="h-px flex-1 bg-ink-3/40 dark:bg-ink-3/30"></span>
         </div>
         @continue
     @endif
