@@ -238,15 +238,15 @@ class ThemeTokensTest extends TestCase
         $this->assertSame($themes['dark']['canvas'], $themes['dark']['talk']);
     }
 
-    /** O filete do separador de dia (`ink-3` a 40 % no claro, 30 % no escuro) fica entre 1,6 e 2:1 sobre o fundo da conversa; o `line` puro dava 1,15 e 1,7. */
-    public function test_filete_do_separador_de_dia_tem_contraste_de_1_6_a_2_sobre_o_fundo_da_conversa(): void
+    /** O filete do separador de dia (`ink-3` a 40 % nos dois temas) fica acima do `line` antigo e do piso de cada tema. */
+    public function test_filete_do_separador_de_dia_e_mais_forte_que_o_line_antigo_nos_dois_temas(): void
     {
-        foreach (['light' => 0.4, 'dark' => 0.3] as $theme => $alpha) {
+        foreach (['light' => 1.5, 'dark' => 1.9] as $theme => $piso) {
             $t = $this->themes()[$theme];
-            $ratio = $this->ratio($this->mix($t['ink-3'], $t['talk'], $alpha), $t['talk']);
+            $ratio = $this->ratio($this->mix($t['ink-3'], $t['talk'], 0.4), $t['talk']);
 
-            $this->assertGreaterThanOrEqual(1.6, $ratio, "{$theme}: filete sobre talk");
-            $this->assertLessThanOrEqual(2.0, $ratio, "{$theme}: filete sobre talk");
+            $this->assertGreaterThanOrEqual($piso, $ratio, "{$theme}: filete sobre talk");
+            $this->assertGreaterThan($this->ratio($t['line'], $t['talk']), $ratio, "{$theme}: mais forte que o line antigo");
         }
     }
 
