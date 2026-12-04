@@ -263,7 +263,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         // Digitou `/prefixo` (campo inteiro, nos dois modos): abre a lista filtrada aqui. Enviando (Enter antes de a lista chegar), o
-        // servidor expande o atalho e a lista não reabre por cima.
+        // servidor expande o atalho e a lista não reabre por cima; sem o foco no campo (saiu enquanto carregava), também não abre.
         onQuickReply(event) {
             if (!event.isTrusted || event.target.tagName !== 'TEXTAREA') {
                 return;
@@ -275,7 +275,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.loadQuickReplies().then(() => !this.sending && this.refreshQuickList()).catch(() => this.closeQuickList());
+            this.loadQuickReplies().then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
         },
 
         refreshQuickList() {
@@ -285,7 +285,7 @@ document.addEventListener('alpine:init', () => {
             this.quickOpen = items.length > 0;
             this.quickActive = 0;
             this.quickActiveId = this.quickOpen ? items[0].domId : null;
-            this.quickStatus = this.quickOpen ? `${items.length} respostas. Use as setas e Enter para escolher.` : '';
+            this.quickStatus = this.quickOpen ? `${items.length} ${items.length === 1 ? 'resposta' : 'respostas'}. Use as setas e Enter para escolher.` : '';
         },
 
         closeQuickList(event = null) {

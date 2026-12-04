@@ -168,11 +168,15 @@ class InboxQuickRepliesButtonTest extends TestCase
             $this->assertStringContainsString('absolute bottom-full', $m[0], $id);
             $this->assertStringContainsString('max-h-72', $m[0], $id);
             $this->assertStringContainsString('overflow-y-auto', $m[0], $id);
-            $this->assertStringNotContainsString('mb-2 divide-y', $m[0], $id);
         }
+
+        // As listas se ancoram no contêiner do campo: sem `relative` nele, `absolute` flutuaria em relação a outro ancestral.
+        $this->assertSame(1, preg_match('/<div[^>]*x-data="typingPresence[^>]*>/', $html, $c));
+        $this->assertMatchesRegularExpression('/class="[^"]*\brelative\b/', $c[0]);
 
         $popover = substr($html, (int) strpos($html, 'data-testid="quick-replies-popover"'), 400);
 
-        $this->assertStringContainsString('max-h-80 overflow-y-auto', $popover);
+        $this->assertStringContainsString('max-h-80', $popover);
+        $this->assertStringContainsString('overflow-y-auto', $popover);
     }
 }

@@ -55,6 +55,7 @@ const open = ({ list = () => Promise.resolve(replies), value = '', wire = {} } =
     composer.$nextTick = () => {};
     composer.init();
     composer.$nextTick = (fn) => fn();
+    globalThis.document.activeElement = field; // quem digita está com o foco no campo
 
     return { composer, field, calls };
 };
@@ -194,6 +195,27 @@ test('lista que chega com o envio em curso não reabre', async () => {
 
     type(composer, field, '/ok');
     composer.enter({ preventDefault() {}, shiftKey: false }, 0);
+    resolve(replies);
+    await settle();
+
+    assert.equal(composer.quickOpen, false);
+});
+
+test('uma só resposta que casa é anunciada no singular', async () => {
+    const { composer, field } = open();
+
+    type(composer, field, '/pra');
+    await settle();
+
+    assert.match(composer.quickStatus, /^1 resposta\. /);
+});
+
+test('campo que perdeu o foco enquanto a lista carregava não abre a lista', async () => {
+    let resolve;
+    const { composer, field } = open({ list: () => new Promise((r) => { resolve = r; }) });
+
+    type(composer, field, '/pr');
+    globalThis.document.activeElement = { tagName: 'BODY' };
     resolve(replies);
     await settle();
 
