@@ -100,6 +100,24 @@ class TicketTagsTest extends TestCase
         $this->assertArrayHasKey('html', $screen->effects);
     }
 
+    public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_tela(): void
+    {
+        $tag = Tag::factory()->create();
+        $screen = $this->block();
+        $done = false;
+        Tag::retrieved(function (Tag $found) use (&$done): void {
+            if (! $done) {
+                $done = true;
+                Tag::query()->whereKey($found->id)->delete();
+            }
+        });
+
+        $screen->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(0, $this->ticket->tags()->count());
+        $this->assertSame(0, TicketEvent::query()->count());
+    }
+
     public function test_etiqueta_apagada_por_fora_some_com_o_evento(): void
     {
         $tag = Tag::factory()->create(['name' => 'Some']);

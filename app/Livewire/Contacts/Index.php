@@ -3,6 +3,8 @@
 namespace App\Livewire\Contacts;
 
 use App\Actions\Contacts\CreateContact;
+use App\Enums\TagScope;
+use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Models\Contact;
 use App\Models\Tag;
 use Illuminate\Contracts\View\View;
@@ -18,6 +20,7 @@ use Livewire\WithPagination;
 #[Title('Contatos')]
 class Index extends Component
 {
+    use ForgetsMissingTag;
     use WithPagination;
 
     private const PER_PAGE = 25;
@@ -63,9 +66,16 @@ class Index extends Component
         $this->resetPage();
     }
 
+    protected function filterTagScope(): ?TagScope
+    {
+        return TagScope::CONTATO;
+    }
+
     /** Chegou com `?contato=ID`: abre a gaveta; id que não existe é ignorado (e a URL limpa). */
     public function mount(): void
     {
+        $this->forgetMissingTag();
+
         if ($this->selectedId === null) {
             return;
         }
@@ -119,7 +129,6 @@ class Index extends Component
 
     /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
     #[On('realtime-reconnected')]
-    #[On('echo-private:inbox,.tags.changed')]
     public function refresh(): void {}
 
     /**

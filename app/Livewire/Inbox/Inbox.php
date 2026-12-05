@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
+use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
@@ -32,6 +33,7 @@ class Inbox extends Component
 {
     use ActsOnMessages;
     use ComposesMessages;
+    use ForgetsMissingTag;
     use RefreshesOnContactUpdate;
     use TakesNotes;
 
@@ -74,6 +76,8 @@ class Inbox extends Component
     /** Link de outra tela (`/inbox?ticket=ID`): abre o ticket, mas só se o usuário puder vê-lo. */
     public function mount(): void
     {
+        $this->forgetMissingTag();
+
         $id = request()->integer('ticket');
 
         if ($id > 0 && $this->lookup()->canSee($this->user(), $id)) {
@@ -298,7 +302,6 @@ class Inbox extends Component
     #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]
-    #[On('echo-private:inbox,.tags.changed')]
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.
     #[On('tags-changed')]
     // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.

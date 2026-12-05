@@ -66,6 +66,26 @@ class ContactLiveTest extends TestCase
         $this->assertArrayHasKey('html', $inbox->effects);
     }
 
+    public function test_filtro_de_etiqueta_apagada_some_com_o_evento(): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $this->contact->tags()->attach($tag);
+        $inbox = $this->inbox()->set('tagId', $tag->id);
+        $tag->delete();
+
+        $inbox->dispatch('echo-private:inbox,.tags.changed')->assertSet('tagId', null)->assertSee('Antigo');
+    }
+
+    public function test_url_com_etiqueta_apagada_abre_sem_filtro(): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $id = $tag->id;
+        $tag->delete();
+        Ticket::factory()->create(['channel_id' => Channel::factory()->connected()->create()->id, 'contact_id' => $this->contact->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        Livewire::withQueryParams(['tagId' => $id])->actingAs($this->user)->test(Inbox::class)->assertSet('tagId', null)->assertSee('Antigo');
+    }
+
     public function test_fila_troca_o_nome_pelo_websocket(): void
     {
         $inbox = $this->inbox();

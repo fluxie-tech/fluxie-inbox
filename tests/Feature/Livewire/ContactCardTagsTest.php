@@ -118,11 +118,30 @@ class ContactCardTagsTest extends TestCase
         }
     }
 
-    public function test_etiqueta_renomeada_nao_redesenha_a_ficha_em_edicao(): void
+    public function test_etiqueta_renomeada_nao_redesenha_a_ficha_em_edicao_compacta_nem_completa(): void
     {
-        $card = $this->card()->call('toggleEdit');
+        foreach ([true, false] as $compact) {
+            $card = $this->card(['compact' => $compact])->call('toggleEdit');
 
-        $this->assertArrayNotHasKey('html', $card->dispatch('echo-private:inbox,.tags.changed')->effects);
+            $this->assertArrayNotHasKey('html', $card->dispatch('echo-private:inbox,.tags.changed')->effects);
+        }
+    }
+
+    public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_ficha(): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $card = $this->card();
+        $done = false;
+        Tag::retrieved(function (Tag $found) use (&$done): void {
+            if (! $done) {
+                $done = true;
+                Tag::query()->whereKey($found->id)->delete();
+            }
+        });
+
+        $card->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(0, $this->contact->tags()->count());
     }
 
     public function test_sem_etiqueta_do_contato_no_catalogo_o_seletor_nao_aparece(): void

@@ -42,6 +42,32 @@ class ContactsLiveTest extends TestCase
         $this->assertArrayHasKey('html', $result->effects);
     }
 
+    public function test_filtro_de_etiqueta_apagada_ou_que_deixou_de_ser_do_contato_some_com_o_evento(): void
+    {
+        Contact::factory()->create(['name' => 'Zeca Novo']);
+        $apagada = Tag::factory()->contato()->create();
+        $trocada = Tag::factory()->contato()->create();
+
+        $page = $this->page()->set('tagId', $apagada->id);
+        $apagada->delete();
+        $page->dispatch('echo-private:inbox,.tags.changed')->assertSet('tagId', null)->assertSee('Zeca Novo');
+
+        $page->set('tagId', $trocada->id);
+        $trocada->update(['scope' => 'conversa']);
+        $page->dispatch('echo-private:inbox,.tags.changed')->assertSet('tagId', null);
+    }
+
+    public function test_url_com_etiqueta_apagada_abre_sem_filtro(): void
+    {
+        Contact::factory()->create(['name' => 'Zeca Novo']);
+        $tag = Tag::factory()->contato()->create();
+        $id = $tag->id;
+        $tag->delete();
+
+        Livewire::withQueryParams(['etiqueta' => $id])->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)
+            ->assertSet('tagId', null)->assertSee('Zeca Novo');
+    }
+
     public function test_busca_etiqueta_e_pagina_seguem_iguais_depois_do_evento(): void
     {
         $tag = Tag::factory()->create(['scope' => 'contato']);

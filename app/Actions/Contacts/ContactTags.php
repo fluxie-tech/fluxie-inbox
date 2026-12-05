@@ -6,6 +6,7 @@ use App\Events\TicketUpdated;
 use App\Models\Contact;
 use App\Models\Tag;
 use App\Models\Ticket;
+use Illuminate\Support\Facades\DB;
 
 /** Etiquetas do contato: só `attach`/`detach`, o contato não é tocado, então o Google não é reenviado. */
 class ContactTags
@@ -32,7 +33,21 @@ class ContactTags
             return self::LIMIT;
         }
 
-        $contact->tags()->attach($tag->id);
+        // Releitura travada: a etiqueta apagada no meio sai sem erro de chave estrangeira.
+        $attached = DB::transaction(function () use ($contact, $tag): bool {
+            if (Tag::query()->sharedLock()->find($tag->id) === null) {
+                return false;
+            }
+
+            $contact->tags()->attach($tag->id);
+
+            return true;
+        });
+
+        if (! $attached) {
+            return self::IGNORED;
+        }
+
         $this->announce($contact);
 
         return self::ADDED;
