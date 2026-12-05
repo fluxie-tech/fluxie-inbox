@@ -248,3 +248,35 @@ e os `contactUpdated` da Task 3).
 - [ ] **Step 3:** o gancho, no `call`: antes do método guarda e tira o `skipRender` do `store` (`\Livewire\store($this->component)`, chaves `skipRender` e `unset`, `vendor/livewire/livewire/src/Mechanisms/DataStore.php`); depois do método, se o método não pediu `skipRender`, marca a requisição como "redesenha" (chave própria no `store`); ao fim de cada chamada, se a requisição já foi marcada, `skipRender` fica desligado, senão volta o pedido anterior ou o novo. Comentário de uma linha com o porquê.
 - [ ] **Step 4 (GREEN):** os novos, `tests/Feature/Alertas`, `tests/Feature/Navigation`, `tests/Feature/Livewire`, `tests/Feature/History`, `tests/Feature/Inbox`.
 - [ ] **Step 5:** commit `fix: evento ignorado não apaga o redesenho de outro na mesma requisição`.
+
+### Task 11 (menores decididos pelo dono em 05/12; depois da Task 3): visto do bot sem consulta, Histórico sem silêncio do PHPMD, guarda do gancho
+
+Decisões do dono (AskUserQuestion, 05/12): marca no cache para o visto do bot; consulta filtrada do Histórico no `HistorySearch`;
+teste-guarda para `#[Json]`/island. A lista de ouvintes uma vez por requisição é correção direta.
+
+**Files:**
+- Modify: `app/Services/Inbox/Presence.php` (`markSeen`), e o ponto que grava a mensagem de entrada (`app/Services/Inbox/InboundRow.php` ou `StoreInbound.php`)
+- Modify: `app/Services/Inbox/HistorySearch.php`, `app/Livewire/History/Index.php`
+- Modify: `app/Livewire/Hooks/RenderIfAnyCallRenders.php`
+- Test: `tests/Feature/Inbox/PresenceSendTest.php`, `tests/Feature/History/HistorySearchTest.php`, `tests/Feature/History/*` do `refresh`/`contactUpdated`, `tests/Feature/Livewire/RenderIfAnyCallRendersTest.php`
+
+- [ ] **Step 1 (visto do bot, RED):**
+  - Toda mensagem de entrada do cliente com `wa_message_id`, em qualquer caminho (webhook, recuperação, importação), grava no cache `presence-last-in:{ticket_id}` o id da mensagem. A validade é a mesma do `presence-seen-upto` (1 dia).
+  - O `markSeen` só consulta o banco quando essa marca falta ou é maior que o `presence-seen-upto`. Marca ausente (cache limpo ou expirado) consulta como hoje.
+  - Testes (contar consultas com `DB::listen` ou `DB::enableQueryLog`):
+    - `test_bot_sem_mensagem_nova_do_cliente_nao_consulta_mensagens`: depois de um visto, a segunda mensagem do bot não faz `select` em `messages` e não chama `sendSeen`;
+    - `test_mensagem_nova_do_cliente_entre_duas_do_bot_recebe_visto`: o caso do menu continua com visto;
+    - `test_sem_marca_no_cache_consulta_como_antes`.
+- [ ] **Step 2 (Histórico sem `@SuppressWarnings`, RED onde couber):**
+  - A montagem da consulta filtrada sai do `History\Index` para o `HistorySearch`, que passa a responder também se um ticket está no resultado e se um contato tem ticket no resultado.
+  - O `Index` deixa de importar `Illuminate\Database\Eloquent\Builder`, e o `@SuppressWarnings("PHPMD.CouplingBetweenObjects")` sai. O `vendor/bin/phpmd analyze app/Livewire/History/Index.php --format text --ruleset phpmd.xml` passa sem ele.
+  - Formato livre, mas os chamadores atuais de `HistorySearch::query(...)` e o `HistorySearchTest` continuam valendo. Testes no `HistorySearchTest` para os dois métodos novos. Os testes do `refresh`/`contactUpdated` do Histórico seguem verdes.
+- [ ] **Step 3 (ouvintes uma vez por requisição):**
+  - No gancho, `SupportEvents::getListenerEventNames($component)` é guardado no `store` do componente na primeira chamada `__dispatch` e reaproveitado nas seguintes.
+  - Teste: um componente de teste com `getListeners()` que conta as chamadas recebe três `__dispatch` num commit (`update(calls: [...])`). O gancho chama a lista uma vez só: o contador do teste desconta as chamadas que o próprio Livewire faz, ou se mede a diferença com e sem o gancho.
+- [ ] **Step 4 (guarda do gancho):**
+  - `test_app_nao_usa_json_nem_island_sem_ajustar_o_gancho` varre `app/` atrás de `Livewire\Attributes\Json` e `resources/views` atrás de `@island`. A mensagem de falha aponta `app/Livewire/Hooks/RenderIfAnyCallRenders.php` e o porquê: os `on('call')` desses recursos rodam antes do gancho.
+- [ ] **Step 5 (GREEN):**
+  - Os testes novos, `tests/Feature/Inbox`, `tests/Feature/History`, `tests/Feature/Livewire`.
+  - Pint, PHPStan, e PHPMD nos arquivos de `app/` tocados.
+- [ ] **Step 6:** um commit por step (`perf: visto do bot só consulta quando o cliente mandou mensagem nova`, `refactor: consulta filtrada do Histórico no HistorySearch`, `perf: gancho de redesenho lê os ouvintes uma vez por requisição`, `test: guarda do gancho para Json e island`).
