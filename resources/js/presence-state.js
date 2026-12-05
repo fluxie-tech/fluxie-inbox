@@ -107,7 +107,7 @@ export function advance(entry, now) {
     return changed;
 }
 
-/** Quem está vendo qual conversa, lido do canal `team` (tela Equipe): usuário -> avisos por conversa e aba. Ids em texto casam com número. */
+/** Abas por usuário guardadas na Equipe: um membro hostil não infla o mapa. */
 export const TEAM_TABS_MAX = 10;
 
 /** Valida um whisper `viewing`/`left` do canal `team`: a identidade vem do `meta` (servidor), o resto do `data` (de qualquer membro). */
@@ -140,6 +140,7 @@ export function createCoalescer(fn, ms, schedule = setTimeout, cancel = clearTim
     };
 }
 
+/** Quem está vendo qual conversa, lido do canal `team` (tela Equipe): usuário -> avisos por conversa e aba. Ids em texto casam com número. */
 export function createTeamViewing(ttl = VIEWING_TTL_MS) {
     const seen = new Map(); // userId -> Map("ticket:aba" -> {ticket, at})
     const key = (ticketId, tab) => `${Number(ticketId)}:${tab}`;
