@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+
+// Presença da conversa: ao sair da tela, `ticketViewers.destroy` avisa que saiu e solta o canal.
+const factories = {};
+const stores = {};
+const listeners = {};
+
+const originals = {
+    document: globalThis.document,
+    window: globalThis.window,
+    sessionStorage: globalThis.sessionStorage,
+};
+
+globalThis.document = {
+    addEventListener: (event, handler) => { listeners[event] = handler; },
+    querySelector: (selector) => (selector === 'meta[name="alert-user"]' ? { content: '7' } : null),
+};
+globalThis.window = {
+    addEventListener: (event, handler) => { listeners[event] = handler; },
+    Alpine: {
+        store: (name, obj) => {
+            if (obj === undefined) return stores[name];
+            stores[name] = obj;
+            return obj;
+        },
+        data: (name, factory) => { factories[name] = factory; },
+    },
+};
+globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+
+await import('../../resources/js/ticket-presence.js');
+listeners['alpine:init']();
+
+after(() => {
+    for (const [nome, original] of Object.entries(originals)) {
+        if (original === undefined) delete globalThis[nome];
+        else globalThis[nome] = original;
+    }
+});
+
+test('ticketViewers.destroy avisa que saiu e solta o canal', () => {
+    const store = stores.ticketPresence;
+    const calls = { notViewing: [], unwatch: [] };
+
+    store.notViewing = (ticketId) => calls.notViewing.push(ticketId);
+    store.unwatch = (ticketId) => calls.unwatch.push(ticketId);
+
+    const viewers = factories.ticketViewers(5);
+
+    assert.doesNotThrow(() => viewers.destroy());
+    assert.deepEqual(calls.notViewing, [5]);
+    assert.deepEqual(calls.unwatch, [5]);
+});
