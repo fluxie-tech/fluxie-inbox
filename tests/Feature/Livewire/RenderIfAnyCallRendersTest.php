@@ -8,12 +8,14 @@ use App\Enums\UserRole;
 use App\Livewire\Alerts\Banner;
 use App\Livewire\Hooks\RenderIfAnyCallRenders;
 use App\Livewire\Inbox\TicketTags;
+use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -114,5 +116,55 @@ class RenderIfAnyCallRendersTest extends TestCase
         }
 
         $this->assertSame('<div>placeholder</div>', $component->shouldSkipRender());
+    }
+
+    public function test_chamada_renderless_com_evento_ignorado_continua_sem_redesenhar(): void
+    {
+        $screen = Livewire::actingAs($this->user)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+
+        $screen->update(calls: [['method' => 'seen', 'params' => [], 'path' => ''], $this->event($this->other)]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_chamada_renderless_com_chamada_que_renderiza_redesenha(): void
+    {
+        $screen = Livewire::actingAs($this->user)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+
+        $screen->update(calls: [['method' => 'seen', 'params' => [], 'path' => ''], $this->event($this->ticket)]);
+        $this->assertArrayHasKey('html', $screen->effects);
+
+        $screen->update(calls: [$this->event($this->ticket), ['method' => 'seen', 'params' => [], 'path' => '']]);
+        $this->assertArrayHasKey('html', $screen->effects);
+    }
+
+    public function test_skip_do_hydrate_vence_a_chamada_que_renderiza_pelo_pipeline_real(): void
+    {
+        $screen = Livewire::test(SkipsRenderOnHydrate::class);
+
+        $screen->update(calls: [['method' => 'bump', 'params' => [], 'path' => '']]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+}
+
+/** Componente de teste: o Livewire grava `skipRender` no hydrate, antes de qualquer chamada. */
+class SkipsRenderOnHydrate extends Component
+{
+    public int $n = 0;
+
+    public function hydrate(): void
+    {
+        $this->skipRender();
+    }
+
+    public function bump(): void
+    {
+        $this->n++;
+    }
+
+    public function render(): string
+    {
+        return '<div>{{ $n }}</div>';
     }
 }
