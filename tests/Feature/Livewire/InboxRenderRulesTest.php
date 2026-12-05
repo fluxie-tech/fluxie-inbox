@@ -11,6 +11,7 @@ use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -124,6 +125,38 @@ class InboxRenderRulesTest extends TestCase
         $screen->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => 'abc']);
 
         $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_contato_sem_ticket_aberto_nao_redesenha_nem_consulta_tickets(): void
+    {
+        $contactId = $this->ticket()->contact_id;
+        $screen = $this->screen();
+
+        DB::enableQueryLog();
+        $screen->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contactId]);
+        $queries = array_column(DB::getQueryLog(), 'query');
+        DB::disableQueryLog();
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+        $this->assertSame([], array_values(array_filter($queries, fn (string $sql): bool => str_contains($sql, '"tickets"'))));
+    }
+
+    public function test_status_do_canal_redesenha(): void
+    {
+        $screen = $this->screen($this->ticket());
+
+        $screen->dispatch('echo-private:inbox,.channel.status');
+
+        $this->assertArrayHasKey('html', $screen->effects);
+    }
+
+    public function test_tags_changed_redesenha(): void
+    {
+        $screen = $this->screen($this->ticket());
+
+        $screen->dispatch('tags-changed');
+
+        $this->assertArrayHasKey('html', $screen->effects);
     }
 
     public function test_ouvintes_da_conversa(): void

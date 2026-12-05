@@ -302,7 +302,10 @@ class Inbox extends Component
     {
         $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
 
-        if ($contactId !== Ticket::query()->whereKey($this->ticketId)->value('contact_id')) {
+        if ($contactId !== match ($this->ticketId) {
+            null => null,
+            default => Ticket::query()->whereKey($this->ticketId)->value('contact_id'),
+        }) {
             $this->skipRender();
         }
     }

@@ -26,11 +26,7 @@ class PurgeOldDatabasesCommandTest extends TestCase
         config(['app.display_timezone' => 'America/Sao_Paulo']);
         $this->admin = new AdminDatabase;
         $this->lockAdminDatabases();
-
-        // Sobra `<ativo>_antes_*` de outro teste do mesmo processo entraria na contagem do comando e quebraria o `2` abaixo.
-        foreach ($this->admin->stored() as $left) {
-            $this->admin->drop($left->name);
-        }
+        $this->dropAdminDatabaseLeftovers();
     }
 
     protected function tearDown(): void

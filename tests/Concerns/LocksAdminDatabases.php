@@ -16,6 +16,17 @@ trait LocksAdminDatabases
         $this->admin->connection()->select('select pg_advisory_lock(hashtext(?))', [self::ADMIN_DATABASES_LOCK]);
     }
 
+    /**
+     * Sobra `<ativo>_antes_*` de uma execução interrompida entraria nas contagens; chamar depois do lock. Os `_restaurando_*` ficam: o
+     * `SideDatabaseTest` cria os dele sem a trava, e apagá-los derrubaria o banco de outro processo da suíte paralela.
+     */
+    protected function dropAdminDatabaseLeftovers(): void
+    {
+        foreach ($this->admin->stored() as $left) {
+            $this->admin->drop($left->name);
+        }
+    }
+
     protected function unlockAdminDatabases(): void
     {
         $this->admin->connection()->select('select pg_advisory_unlock(hashtext(?))', [self::ADMIN_DATABASES_LOCK]);

@@ -33,6 +33,7 @@ class AdminDatabaseTest extends TestCase
         config(['app.display_timezone' => 'America/Sao_Paulo']);
         $this->admin = new AdminDatabase;
         $this->lockAdminDatabases();
+        $this->dropAdminDatabaseLeftovers();
     }
 
     protected function tearDown(): void
