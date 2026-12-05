@@ -116,6 +116,14 @@ class HandleWahaEvent implements ShouldQueue
         // Relê o `active`: o dono pode ter reativado o canal depois que o job o carregou.
         $channel->refresh();
 
+        $at = data_get($event->payload, 'timestamp');
+        $at = is_int($at) ? $at : null;
+
+        // O WAHA repete o webhook com atraso aleatório: um status gerado antes do último aplicado já é passado.
+        if ($at !== null && $channel->status_event_ms !== null && $at < $channel->status_event_ms) {
+            return;
+        }
+
         if (! $channel->active && $status !== ChannelStatus::STOPPED) {
             (new WahaClient($channel))->deleteSession();
 
@@ -124,6 +132,11 @@ class HandleWahaEvent implements ShouldQueue
 
         $channel->status = $status;
         $channel->last_event_at = $event->received_at;
+
+        if ($at !== null) {
+            $channel->status_event_ms = $at;
+        }
+
         $channel->save();
 
         $me = data_get($event->payload, 'me.id');

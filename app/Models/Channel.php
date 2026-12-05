@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ChannelKind $kind
  * @property ChannelStatus $status
  * @property CarbonImmutable|null $last_event_at
+ * @property int|null $status_event_ms
  * @property int $backfill_days
  * @property CarbonImmutable|null $backfill_last_run_at
  * @property bool $active
