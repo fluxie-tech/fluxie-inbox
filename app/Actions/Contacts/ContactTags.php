@@ -40,7 +40,7 @@ class ContactTags
             }
 
             // Quem aplicou a mesma etiqueta antes da trava já a deixou ligada: reler aqui evita o `attach` repetido.
-            if ($contact->tags()->whereKey($tag->id)->exists()) {
+            if ($contact->tags()->wherePivot('tag_id', $tag->id)->exists()) {
                 return self::IGNORED;
             }
 
