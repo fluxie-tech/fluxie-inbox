@@ -309,6 +309,9 @@ não é alvo.
   (estica em 1080p/2K, encolhe em 720p); o cabeçalho e as faixas também ocupam a largura toda e a barra de rolagem fica na borda da área.
   Painel de detalhes, em ordem de uso: Etiquetas, Observações, Atendimentos anteriores, Contato e Ticket. O Ticket é uma linha
   (protocolo em mono e "aberto dd/mm HH:mm"); canal, setor e responsável ficam só no cabeçalho.
+- **Fila e conversa, dois componentes:** a Fila é o `App\Livewire\Inbox\Queue` (`livewire/inbox/queue.blade.php`), filha do `Inbox` com `wire:key="queue"`. Ela guarda o estado da lista: `tab` e `tagId` na URL, `search` fora da URL, ordenação e densidade. Sem ticket aberto, o `Inbox` mostra só a conversa e o resumo do dia. O destaque do card aberto é do navegador, não do servidor: a store Alpine `openTicket` e o `aria-current` no card; o clique marca na hora (otimista) e, se a abertura falha (403 ou 404), o hook `commit.fail` devolve o destaque ao ticket que segue aberto.
+  A Fila redesenha em `ticket.updated` de qualquer ticket visível, `message.created`, `.tags.changed`, `.channel.status`, mudança de densidade, `contact.updated` do contato de um card e troca de aba, etiqueta ou busca. O `Inbox` redesenha em `ticket.updated` só do ticket aberto (de qualquer um quando nenhum está aberto, por causa do resumo), `contact.updated` só do contato do ticket aberto, `.channel.status`, `contact-saved`, `realtime-reconnected` e `tags-changed`; ele não ouve `message.created`. Uma ação na conversa (clicar num card, enviar, Transferir) não leva o HTML da Fila na resposta: com 205 tickets, clicar num card passou de 1.095 KB para 115 KB e abrir Transferir de 1.082 KB para 94 KB. O selo de não lidas some pelo eco (o `ticket.updated` que a ação dispara), não pela resposta da ação. Assumir um ticket fora da seção atual faz a Fila rolar até o card depois de ele mudar de seção (`queue-reveal`, depois `queue-revealed`).
+  A tela da conversa é um esqueleto (`inbox.blade.php`) mais `partials/{header,transfer,close,composer,summary}`, cada uma com o contrato de variáveis no comentário da primeira linha. Armadilha: não escrever `@php` dentro de comentário Blade, porque o Blade extrai o `@php` antes de tirar o comentário.
 - **Cabeçalho da conversa:** o Inbox e o Histórico usam o mesmo componente (`x-conversation-header-line`): nome em 16 px semibold,
   selos de setor e responsável e a linha protocolo (mono) · telefone · canal. O canal só aparece com 2 ou mais canais ativos e sai
   da vista em coluna estreita. O rótulo de SLA é só do Inbox.
@@ -508,7 +511,7 @@ edição, falha, aviso, hora embaixo) leva `px-1.5 py-[3px]`; citação e mídia
 ### Card da fila (signature)
 Linha densa com avatar no meio da altura do card (`self-center`, nos dois modos e em Encerrados; ícone do canal no canto de
 baixo; sem ponto de SLA no avatar), nome 14 px/600, chips de setor e etiquetas em 12 px, prévia da
-última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o número em Inter com `tabular-nums`. O tempo
+última mensagem em `ink-2` e selo de não lidas redondo em Grafite de Marca com o número em Inter com `tabular-nums`. Card fora da tela não é desenhado: `content-visibility: auto` com `contain-intrinsic-size` de 84 px no Confortável e 64 px no Compacto (medidos). O tempo
 de espera é o único sinal de SLA no card: `danger` semibold no estourado, `warn` perto de estourar, `ink-3` no resto (`title` e
 `sr-only` com o estado). Sem selo de status
 visível (o rótulo da seção já diz o estado; o card o leva em `sr-only`). Com atendente, uma linha só com o primeiro nome em
