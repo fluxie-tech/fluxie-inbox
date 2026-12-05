@@ -1,3 +1,4 @@
+{{-- `$tz` é usado pelo `partials/header` e pelo `x-ticket-details`. --}}
 @php
     $tz = config('app.display_timezone');
 @endphp
