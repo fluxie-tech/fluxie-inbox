@@ -280,3 +280,25 @@ teste-guarda para `#[Json]`/island. A lista de ouvintes uma vez por requisição
   - Os testes novos, `tests/Feature/Inbox`, `tests/Feature/History`, `tests/Feature/Livewire`.
   - Pint, PHPStan, e PHPMD nos arquivos de `app/` tocados.
 - [ ] **Step 6:** um commit por step (`perf: visto do bot só consulta quando o cliente mandou mensagem nova`, `refactor: consulta filtrada do Histórico no HistorySearch`, `perf: gancho de redesenho lê os ouvintes uma vez por requisição`, `test: guarda do gancho para Json e island`).
+
+### Task 12 (decisão do dono, 05/12): o bot e a fusão de contatos respeitam o limite de 20 etiquetas do contato
+
+Pergunta ao dono: hoje só a tela respeita `ContactTags::MAX_TAGS` (20). Resposta: "Os dois respeitam": o bot e a fusão param em 20,
+e na fusão as que sobram são descartadas (as mais antigas ficam).
+
+**Files:**
+- Modify: `app/Services/Bot/Effects/LiveTags.php` (`tag`, escopo contato)
+- Modify: `app/Services/Inbox/MergeLidContact.php` (`__invoke`, a linha do `syncWithoutDetaching`)
+- Modify: `app/Actions/Contacts/ContactTags.php`, se a regra do limite for reaproveitada dali
+- Test: `tests/Feature/Bot/LiveEffectsTest.php`, o teste da fusão (`MergeLidContact`, em `tests/Feature/Inbox`)
+
+- [ ] **Step 1 (RED):**
+  - `test_bot_nao_aplica_a_vigesima_primeira_etiqueta_do_contato`: contato com 20 etiquetas; o bloco Etiquetar com uma etiqueta de contato nova não a aplica, e o fluxo segue sem exceção.
+  - `test_fusao_para_em_vinte_etiquetas`: contato do telefone com 15 etiquetas e o do lid com 10 diferentes. O resultado tem 20: as 15 do telefone e as 5 de menor id do lid. Os pivôs não têm data, por isso "mais antigas" é a de menor id.
+  - O caso do ticket (escopo conversa) do bot não muda.
+- [ ] **Step 2:** ver falhar.
+- [ ] **Step 3:**
+  - O bot aplica a etiqueta de contato pelo `ContactTags::add`, que tem trava, releitura, limite e aviso às telas. O resultado `LIMIT` vira um aviso no log (`Log::info`, com o ticket e a etiqueta). Etiqueta de conversa continua no `syncWithoutDetaching` do ticket.
+  - Na fusão, entram as do lid que faltam, por id crescente, até completar 20. O comentário diz que o excedente é descartado por decisão do dono.
+- [ ] **Step 4 (GREEN):** os novos; `--parallel` em `tests/Feature/Bot` e `tests/Feature/Inbox`.
+- [ ] **Step 5:** commit `fix: bot e fusão de contatos respeitam o limite de 20 etiquetas`.
