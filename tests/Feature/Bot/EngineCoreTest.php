@@ -87,6 +87,20 @@ class EngineCoreTest extends TestCase
         return TicketEvent::query()->where('ticket_id', $this->ticket->id)->where('type', $type)->latest('id')->first();
     }
 
+    /** O job leu o ticket pendente; a fusão de contatos o encerrou como mesclado antes do `start`: o bot não nasce. */
+    public function test_bot_nao_comeca_em_ticket_encerrado_pela_fusao(): void
+    {
+        Ticket::query()->whereKey($this->ticket->id)->update(['status' => TicketStatus::ENCERRADO->value, 'closed_reason' => ClosedReason::MESCLADO->value]);
+
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
+
+        $this->assertNull($session);
+        $this->assertSame(0, BotSession::query()->count());
+        $this->assertNull($this->event('bot_started'));
+        $this->assertSame([], $this->botTexts());
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
     public function test_fluxo_simples_saudacao_menu_de_setores_e_encaminhamento(): void
     {
         $session = app(BotEngine::class)->start($this->ticket, $this->simple());

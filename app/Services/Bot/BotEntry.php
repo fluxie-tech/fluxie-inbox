@@ -83,7 +83,7 @@ class BotEntry
             return;
         }
 
-        $this->engine->start($ticket, $version)->update(['last_message_id' => $message->id]);
+        $this->engine->startIfPending($ticket, $version)?->update(['last_message_id' => $message->id]);
     }
 
     /**
