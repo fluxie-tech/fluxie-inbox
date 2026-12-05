@@ -7,6 +7,7 @@ use App\Services\Alerts\AlertRecipients;
 use App\Support\ConnectionState;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -20,13 +21,17 @@ class Banner extends Component
 
     public string $recovered = '';
 
+    /** O último número de estourados desenhado: o `ticket.updated` só redesenha se ele mudou. */
+    #[Locked]
+    public int $breached = 0;
+
     /** @return array<string, string> */
     public function getListeners(): array
     {
         return [
             'echo-private:inbox,.channel.status' => 'onChannelStatus',
             'echo-private:users.'.Auth::id().',.Illuminate\Notifications\Events\BroadcastNotificationCreated' => '$refresh',
-            'echo-private:inbox,.ticket.updated' => '$refresh',
+            'echo-private:inbox,.ticket.updated' => 'onTicketUpdated',
             'alerts-refresh' => '$refresh',
         ];
     }
@@ -40,6 +45,26 @@ class Banner extends Component
         if (($payload['status'] ?? '') === 'WORKING' && $channel !== null) {
             $this->recovered = $channel->name;
         }
+    }
+
+    public function onTicketUpdated(): void
+    {
+        $count = $this->breachedCount();
+
+        if ($count === $this->breached) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->breached = $count;
+    }
+
+    private function breachedCount(): int
+    {
+        $user = Auth::user();
+
+        return $user === null ? 0 : app(AlertRecipients::class)->breachedFor($user)->count();
     }
 
     public function dismissRecovered(): void
@@ -58,7 +83,7 @@ class Banner extends Component
 
     public function render(): View
     {
-        $user = Auth::user();
+        $this->breached = $this->breachedCount();
         $down = ConnectionState::down();
 
         return view('livewire.alerts.banner', [
@@ -67,8 +92,8 @@ class Banner extends Component
             'downSignature' => $down->map(fn (Channel $channel): string => $channel->id.'@'.($channel->down_since->timestamp ?? 0))->sort()->values()->join(','),
             // Voltou, mas outro canal segue caído: a faixa crítica já diz isso, não mostra a confirmação por cima.
             'recovered' => $down->isEmpty() ? $this->recovered : '',
-            'breached' => $user === null ? 0 : app(AlertRecipients::class)->breachedFor($user)->count(),
-            'canSeeChannels' => $user?->isAdmin() ?? false,
+            'breached' => $this->breached,
+            'canSeeChannels' => Auth::user()?->isAdmin() ?? false,
         ]);
     }
 }

@@ -55,6 +55,58 @@ class QueueItemTest extends TestCase
         ], array_keys($listeners));
     }
 
+    private function estourar(): Ticket
+    {
+        return Ticket::factory()->for(Channel::factory()->connected()->create())->create([
+            'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
+        ]);
+    }
+
+    public function test_ticket_updated_que_nao_muda_as_contagens_nao_redesenha(): void
+    {
+        $this->estourar();
+        $this->actingAs(User::factory()->create());
+
+        $screen = Livewire::test(QueueItem::class)->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_ticket_updated_que_muda_as_contagens_redesenha(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $screen = Livewire::test(QueueItem::class)->assertDontSeeHtml('data-test="sla-badge"');
+
+        $this->estourar();
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSeeHtml('data-test="sla-badge"');
+    }
+
+    public function test_realtime_reconnected_e_alerts_refresh_redesenham_mesmo_sem_mudar(): void
+    {
+        $this->estourar();
+        $this->actingAs(User::factory()->create());
+
+        foreach (['realtime-reconnected', 'alerts-refresh'] as $evento) {
+            $screen = Livewire::test(QueueItem::class)->dispatch($evento);
+            $this->assertArrayHasKey('html', $screen->effects, $evento);
+        }
+    }
+
+    public function test_ticket_updated_que_nao_muda_preserva_o_item_ativo(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $screen = Livewire::test(QueueItem::class, ['current' => true]);
+
+        $this->estourar();
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSeeHtml(' data-current="');
+    }
+
     public function test_na_rota_da_fila_o_item_segue_ativo_depois_do_refresh(): void
     {
         $this->actingAs(User::factory()->create());

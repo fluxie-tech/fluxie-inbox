@@ -154,6 +154,89 @@ class BannerTest extends TestCase
         Livewire::test(Banner::class)->assertSee('SLA estourado');
     }
 
+    private function estourar(User $dono): Ticket
+    {
+        return Ticket::factory()->create([
+            'channel_id' => (Channel::query()->first() ?? Channel::factory()->create(['status' => ChannelStatus::WORKING]))->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $dono->id,
+            'waiting_since' => now()->subHour(),
+            'sla_due_at' => now()->subMinutes(5),
+        ]);
+    }
+
+    public function test_ticket_updated_que_nao_muda_o_numero_nao_redesenha(): void
+    {
+        $dono = User::factory()->create();
+        $this->estourar($dono);
+        $this->actingAs($dono);
+
+        $screen = Livewire::test(Banner::class)->assertSee('SLA estourado: 1')
+            ->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_ticket_updated_que_muda_o_numero_redesenha(): void
+    {
+        $dono = User::factory()->create();
+        $this->estourar($dono);
+        $this->actingAs($dono);
+        $screen = Livewire::test(Banner::class)->assertSee('SLA estourado: 1');
+
+        $this->estourar($dono);
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSee('SLA estourado: 2');
+    }
+
+    public function test_alerts_refresh_e_channel_status_redesenham_com_o_numero_igual(): void
+    {
+        $dono = User::factory()->create();
+        $this->estourar($dono);
+        $canal = Channel::query()->firstOrFail();
+        $this->actingAs($dono);
+        $screen = Livewire::test(Banner::class);
+
+        $screen->dispatch('alerts-refresh');
+        $this->assertArrayHasKey('html', $screen->effects);
+
+        $screen = Livewire::test(Banner::class)
+            ->dispatch('echo-private:inbox,.channel.status', ['channel_id' => $canal->id, 'status' => 'WORKING']);
+        $this->assertArrayHasKey('html', $screen->effects);
+    }
+
+    public function test_canal_que_cai_aparece_pelo_channel_status_com_o_numero_igual(): void
+    {
+        $dono = User::factory()->create();
+        $this->estourar($dono);
+        $this->actingAs($dono);
+        $screen = Livewire::test(Banner::class)->assertDontSeeHtml('data-alert="connection-down"');
+
+        $canal = Channel::factory()->create([
+            'waha_session' => 'caido', 'active' => true, 'status' => ChannelStatus::STARTING,
+            'down_since' => now()->subMinutes(10), 'down_alerted_at' => now()->subMinutes(5),
+        ]);
+        $screen->dispatch('echo-private:inbox,.channel.status', ['channel_id' => $canal->id, 'status' => 'STARTING']);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSeeHtml('data-alert="connection-down"');
+    }
+
+    public function test_refresh_completo_regrava_o_numero_guardado(): void
+    {
+        $dono = User::factory()->create();
+        $this->actingAs($dono);
+        $screen = Livewire::test(Banner::class);
+
+        $this->estourar($dono);
+        $screen->call('$refresh')->assertSee('SLA estourado: 1');
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
     private function xpath(string $html): \DOMXPath
     {
         $dom = new \DOMDocument;
