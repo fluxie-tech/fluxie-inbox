@@ -3,11 +3,13 @@
 namespace Tests\Feature\Contacts;
 
 use App\Actions\Contacts\ContactTags;
+use App\Models\BotSession;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
+use App\Services\Inbox\MergeLidContact;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
@@ -64,5 +66,32 @@ class ContactTagsLockTest extends TestCase
             $this->expectException(QueryException::class);
             $other->transaction(fn () => $other->table('contacts')->where('id', $contact->id)->lock('for no key update')->first());
         });
+    }
+
+    /** Ordem do bot: sessão, contato, ticket. Com a sessão e o contato do lid presos, a fusão tem que esperar na sessão (não no contato). */
+    public function test_a_fusao_espera_a_sessao_do_bot_antes_do_contato(): void
+    {
+        $phone = Contact::factory()->create();
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => '123@lid']);
+        $ticket = Ticket::factory()->for(Channel::factory())->create(['contact_id' => $lid->id]);
+        $session = BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        config(['database.connections.pgsql_b' => config('database.connections.pgsql')]);
+        $bot = DB::connection('pgsql_b');
+        $bot->beginTransaction();
+        $bot->table('bot_sessions')->where('id', $session->id)->lock('for update')->first();
+        $bot->table('contacts')->where('id', $lid->id)->lock('for no key update')->first();
+
+        try {
+            DB::transaction(function () use ($phone, $lid): void {
+                DB::statement("set local lock_timeout = '300ms'");
+                (new MergeLidContact)($phone, $lid);
+            });
+            $this->fail('A fusão devia esperar o bot.');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('bot_sessions', $e->getMessage());
+        } finally {
+            $bot->rollBack();
+        }
     }
 }

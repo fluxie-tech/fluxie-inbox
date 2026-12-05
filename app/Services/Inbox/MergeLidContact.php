@@ -28,6 +28,7 @@ class MergeLidContact
 
     public function __invoke(Contact $phone, Contact $lid): void
     {
+        $this->lockBotSessions($phone, $lid);
         $this->lockContacts($phone, $lid);
         $this->mergeOpenTickets($phone, $lid);
 
@@ -41,6 +42,14 @@ class MergeLidContact
 
         // Antes de o telefone ser salvo: o `google_resource_name` é único.
         $lid->delete();
+    }
+
+    /** A ordem do bot (`LiveEffects::exclusive`): sessão, contato, ticket. O `mergeTickets` abandona a sessão do ticket perdedor, então ela é travada antes de qualquer contato. */
+    private function lockBotSessions(Contact $phone, Contact $lid): void
+    {
+        $tickets = Ticket::query()->whereIn('contact_id', [$phone->id, $lid->id])->where('status', '<>', TicketStatus::ENCERRADO->value)->select('id');
+
+        BotSession::query()->whereIn('ticket_id', $tickets)->active()->orderBy('id')->lockForUpdate()->get();
     }
 
     /**
