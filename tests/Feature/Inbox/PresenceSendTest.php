@@ -122,6 +122,21 @@ class PresenceSendTest extends TestCase
         $this->assertCount(2, $typing, 'digitando vale para cada mensagem do lote');
     }
 
+    public function test_resposta_do_cliente_ao_menu_ganha_visto_na_mesma_rodada_do_bot(): void
+    {
+        Queue::fake();
+        Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1']);
+        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
+
+        $this->botSays('Escolha uma opção');
+        Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN2']);
+        $this->botSays('Certo');
+
+        $seen = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen'));
+        $this->assertCount(2, $seen);
+        $this->assertSame(['false_'.self::PEER.'_IN2'], $seen->last()[0]['messageIds']);
+    }
+
     public function test_falha_no_visto_do_bot_nao_impede_o_envio(): void
     {
         Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1']);

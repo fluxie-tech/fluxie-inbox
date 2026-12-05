@@ -24,9 +24,6 @@ class Presence
     /** Teto do "digitando" do bot: a fila `outbound` tem um processo só, e um bot lento atrasaria a resposta humana. */
     private const BOT_TYPING_CAP_MS = 3000;
 
-    /** O visto do bot é por rodada (mensagens seguidas do mesmo ticket); este é o tamanho da rodada. */
-    private const BOT_ROUND_SECONDS = 30;
-
     /** Quanto tempo vale "o bloco Esperar já mostrou o digitando" para a próxima mensagem do bot. */
     private const BOT_TYPED_SECONDS = 15;
 
@@ -50,9 +47,7 @@ class Presence
 
         $this->ensureOnline($client, $channel);
 
-        if (! $bot || Cache::add('presence-seen:'.$ticket->id, 1, self::BOT_ROUND_SECONDS)) {
-            $this->attempt('visto', fn () => $this->markSeen($client, $ticket, $chatId, $bot ? self::BOT_SEEN_TIMEOUT_SECONDS : null));
-        }
+        $this->attempt('visto', fn () => $this->markSeen($client, $ticket, $chatId, $bot ? self::BOT_SEEN_TIMEOUT_SECONDS : null));
 
         if ($typing) {
             $this->showTyping($client, $channel, $ticket, $chatId, $text, $bot);
