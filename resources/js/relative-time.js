@@ -61,8 +61,8 @@ export function createClock(ms = 30000, timers = { setInterval: (fn, every) => s
 const clock = createClock();
 
 /** Ao voltar à aba o navegador pode ter pausado o intervalo: recalcula já. */
-export function onVisibility(state, relogio) {
-    if (state === 'visible') relogio.tick();
+export function onVisibility(state, ticker) {
+    if (state === 'visible') ticker.tick();
 }
 
 // Sem `document` (testes em node) só a função `label` e o `createClock` interessam.
