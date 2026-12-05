@@ -55,6 +55,15 @@ class InboxQueueComponentTest extends TestCase
         $this->queue(['openTicketId' => $aberto->id])->assertSee('Alice Aberta')->assertSee('Beto Outro');
     }
 
+    /** Aberta por `?ticket=ID`, a Fila já nasce escondida abaixo de `lg` (sem esperar o Alpine); sem conversa aberta, não. */
+    public function test_fila_com_conversa_aberta_nasce_marcada_para_esconder_no_celular(): void
+    {
+        $aberto = $this->ticket('Alice Aberta');
+
+        $this->queue(['openTicketId' => $aberto->id])->assertSeeHtml('data-hide-below-lg');
+        $this->queue()->assertDontSeeHtml('data-hide-below-lg');
+    }
+
     public function test_card_chama_o_pai_e_destaca_no_navegador(): void
     {
         $this->ticket('Alice Aberta');

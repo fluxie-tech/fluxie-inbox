@@ -485,7 +485,7 @@ class InboxRoutingTest extends TestCase
         // Outro setor: nem enxerga o ticket.
         Livewire::actingAs($this->attendant($this->vendas))->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->assertForbidden();
+            ->assertSet('ticketId', null);
 
         // Mesmo setor, mas com a opção desligada: vê, não toma.
         Livewire::actingAs($blocked)->test(Inbox::class)

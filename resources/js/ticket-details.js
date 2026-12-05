@@ -37,6 +37,8 @@ document.addEventListener('alpine:init', () => {
     // Raiz da Fila: semeia o "digitando…" dos cards, esconde a lista abaixo de `lg` com conversa aberta e conta ao servidor qual é (sem requisição).
     window.Alpine.data('queuePresence', () => ({
         init() {
+            // O servidor esconde a Fila abaixo de `lg` até aqui (`data-hide-below-lg`); daí em diante manda o `x-bind:class`.
+            this.$el.removeAttribute('data-hide-below-lg');
             window.Alpine.store('clientPresence').seed(JSON.parse(this.$el.dataset.clientPresence), Number(this.$el.dataset.presenceTtl));
         },
 

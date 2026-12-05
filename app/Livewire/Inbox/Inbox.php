@@ -75,7 +75,13 @@ class Inbox extends Component
     public function select(int $ticketId): void
     {
         $ticket = Ticket::findOrFail($ticketId);
-        $this->authorize('view', $ticket);
+
+        if ($this->user()->cannot('view', $ticket)) {
+            // O navegador já destacou o card clicado: devolve o destaque ao ticket que segue aberto.
+            $this->dispatch('open-ticket-sync', id: $this->ticketId);
+
+            return;
+        }
 
         app(OpenTicketForAgent::class)($ticket, $this->user());
 
@@ -284,9 +290,8 @@ class Inbox extends Component
     #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]
-    // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.
+    // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): relê na hora, sem esperar o websocket.
     #[On('tags-changed')]
-    // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
     #[On('queue-density-changed')]
     public function refresh(): void {}
 

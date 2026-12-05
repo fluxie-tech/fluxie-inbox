@@ -14,3 +14,6 @@ document.addEventListener('alpine:init', () => {
         },
     });
 });
+
+// O servidor recusou o clique (ticket que o usuário não vê): devolve o destaque ao ticket que segue aberto.
+if (typeof window !== 'undefined') window.addEventListener('open-ticket-sync', (event) => window.Alpine.store('openTicket').set(event.detail.id));

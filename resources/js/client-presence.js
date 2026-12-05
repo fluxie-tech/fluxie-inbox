@@ -1,4 +1,4 @@
-// "Digitando…" e "gravando áudio…" do cliente (ver resources/views/livewire/inbox/inbox.blade.php).
+// "Digitando…" e "gravando áudio…" do cliente (ver resources/views/livewire/inbox/inbox.blade.php e queue.blade.php).
 //
 // O servidor transmite `client.presence` (`{ticket_id, state}`) pelo canal `inbox`. O estado vive só aqui, num store do Alpine,
 // e expira sozinho: cada aviso de digitando/gravando vale `ttl` segundos (rede de segurança se o `paused` nunca chegar), `parou`

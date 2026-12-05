@@ -8,6 +8,7 @@
     x-data="queuePresence"
     x-bind:class="hiddenWhenOpen"
     x-effect="syncOpenTicket()"
+    @if ($openTicketId !== null) data-hide-below-lg @endif
     data-client-presence="{{ json_encode($clientPresence, JSON_THROW_ON_ERROR) }}"
     data-presence-ttl="{{ config('presence.state_ttl_seconds') }}"
 >

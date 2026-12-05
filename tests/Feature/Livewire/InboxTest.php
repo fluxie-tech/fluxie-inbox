@@ -83,13 +83,14 @@ class InboxTest extends TestCase
             ->assertDontSee('Cliente Alheio');
     }
 
-    public function test_abrir_ticket_de_outro_atendente_responde_403(): void
+    public function test_abrir_ticket_de_outro_atendente_e_recusado_e_devolve_o_destaque(): void
     {
         $alheio = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->user());
 
         Livewire::actingAs($this->user())->test(Inbox::class)
             ->call('select', $alheio->id)
-            ->assertForbidden();
+            ->assertDispatched('open-ticket-sync', id: null)
+            ->assertSet('ticketId', null);
     }
 
     public function test_assumir_move_o_ticket_para_meus(): void
@@ -144,6 +145,22 @@ class InboxTest extends TestCase
             ->call('select', $ticket->id)
             ->call('claim')
             ->assertDispatched('queue-reveal', id: $ticket->id);
+    }
+
+    /** Clique num card que o servidor não abre: o navegador já destacou o card, então o servidor devolve o ticket que continua aberto. */
+    public function test_select_num_ticket_invisivel_devolve_o_ticket_que_segue_aberto(): void
+    {
+        $aberto = $this->ticket();
+        $invisivel = $this->ticket();
+        $inativo = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => false]);
+
+        Livewire::actingAs($inativo)->test(Inbox::class)
+            ->call('select', $invisivel->id)
+            ->assertDispatched('open-ticket-sync', id: null)
+            ->assertSet('ticketId', null);
+
+        Livewire::actingAs($this->user(UserRole::ADMIN))->test(Inbox::class)->call('select', $aberto->id)
+            ->assertNotDispatched('open-ticket-sync');
     }
 
     public function test_enviar_despacha_job_e_limpa_rascunho(): void

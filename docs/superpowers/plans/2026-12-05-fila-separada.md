@@ -77,7 +77,7 @@ Visto no staging (v0.7.0-rc.2, 05/12): ao encerrar o ticket, `ReferenceError: an
   - `App\Livewire\Inbox\Queue`: `#[Url] public string $tab = 'todos'`, `#[Url] public ?int $tagId = null`,
     `public string $search = ''` (sem `#[Url]`, como hoje), `public ?int $openTicketId = null` (sem `#[Locked]`: o navegador o
     acerta com `$set(..., false)`; nada vaza porque `showsContact` filtra por `readableBy`), `setQueueSort(string $sort): void`,
-    `messageArrived(): void`, `refresh(): void`, `reveal(int $ticketId): void` (`#[On('queue-reveal')]`: redesenha e despacha o
+    `messageArrived(): void`, `refresh(): void`, `reveal(int $id): void` (`#[On('queue-reveal')]`: redesenha e despacha o
     evento de navegador `queue-revealed` com `ticketId`). Usa `ForgetsMissingTag` e `RefreshesOnContactUpdate`; fica com
     `$animate`/`wire:transition` e `vt-queue-list`.
   - `RefreshesOnContactUpdate` lê o ticket aberto por um método `openTicketIdForContact(): ?int` que cada componente define
@@ -129,7 +129,7 @@ Testes substituídos (única exceção à regra de não afrouxar):
   - `test_pendente_aberto_por_link_abre_o_grupo_da_automacao`: `Queue` com `openTicketId` de um Pendente → o `<details>` de
     `queue-bot-section` vem com `open`.
   - `test_etiqueta_apagada_volta_o_filtro_a_todas`: `tagId` de etiqueta apagada → `tags.changed` → `assertSet('tagId', null)`.
-  - `test_reveal_redesenha_e_avisa_o_navegador`: `->dispatch('queue-reveal', ticketId: $id)` → `effects['html']` presente e
+  - `test_reveal_redesenha_e_avisa_o_navegador`: `->dispatch('queue-reveal', id: $id)` → `effects['html']` presente e
     `assertDispatched('queue-revealed', ticketId: $id)`.
   - `test_raiz_da_fila_semeia_presenca_com_ttl`: a raiz tem `x-data="queuePresence"`, `data-client-presence` e
     `data-presence-ttl`.

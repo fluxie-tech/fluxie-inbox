@@ -275,6 +275,11 @@ flow-node { display: block; }
     display: none;
 }
 
+/* Fila com conversa aberta (`/inbox?ticket=ID`): some abaixo de `lg` já no HTML do servidor, sem esperar o Alpine (que a esconde dali em diante). */
+@media (width < 64rem) {
+    [data-hide-below-lg] { display: none; }
+}
+
 /* A barra de rolagem da janela aparece e some entre páginas; sem reservá-la, o bloco centralizado (submenu das Configurações) se deslocava pela metade da largura dela. */
 html:has([data-page-layout]) {
     scrollbar-gutter: stable;
