@@ -15,5 +15,9 @@ document.addEventListener('alpine:init', () => {
     });
 });
 
-// O servidor recusou o clique (ticket que o usuário não vê): devolve o destaque ao ticket que segue aberto.
-if (typeof window !== 'undefined') window.addEventListener('open-ticket-sync', (event) => window.Alpine.store('openTicket').set(event.detail.id));
+// A abertura pelo servidor falhou (403 num ticket que o usuário não vê, rede): o card clicado já foi destacado, então o destaque volta
+// ao ticket que segue aberto no Inbox.
+const hookCommit = () => window.Livewire.hook('commit', ({ component, fail }) => {
+    if (component.name === 'inbox.inbox') fail(() => window.Alpine.store('openTicket').set(component.$wire.ticketId ?? null));
+});
+window.Livewire ? hookCommit() : document.addEventListener('livewire:init', hookCommit, { once: true });

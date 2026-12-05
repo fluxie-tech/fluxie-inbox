@@ -75,13 +75,7 @@ class Inbox extends Component
     public function select(int $ticketId): void
     {
         $ticket = Ticket::findOrFail($ticketId);
-
-        if ($this->user()->cannot('view', $ticket)) {
-            // O navegador já destacou o card clicado: devolve o destaque ao ticket que segue aberto.
-            $this->dispatch('open-ticket-sync', id: $this->ticketId);
-
-            return;
-        }
+        $this->authorize('view', $ticket);
 
         app(OpenTicketForAgent::class)($ticket, $this->user());
 

@@ -8,7 +8,6 @@ const originals = { document: globalThis.document, window: globalThis.window };
 
 globalThis.document = { addEventListener: (event, handler) => { listeners[event] = handler; } };
 globalThis.window = {
-    addEventListener() {},
     Alpine: {
         store: (name, obj) => {
             if (obj === undefined) return stores[name];

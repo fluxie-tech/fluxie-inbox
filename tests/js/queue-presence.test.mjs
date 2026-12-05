@@ -5,7 +5,7 @@ import { after, test } from 'node:test';
 const factories = {};
 const stores = {};
 const initHandlers = [];
-const windowListeners = {};
+const commitHooks = [];
 const seeded = [];
 
 const originals = { document: globalThis.document, window: globalThis.window };
@@ -13,7 +13,7 @@ const originals = { document: globalThis.document, window: globalThis.window };
 globalThis.document = { addEventListener: (event, handler) => { if (event === 'alpine:init') initHandlers.push(handler); } };
 globalThis.window = {
     localStorage: { getItem: () => null },
-    addEventListener: (event, handler) => { windowListeners[event] = handler; },
+    Livewire: { hook: (name, callback) => { if (name === 'commit') commitHooks.push(callback); } },
     Alpine: {
         store: (name, obj) => {
             if (obj === undefined) return stores[name];
@@ -90,12 +90,20 @@ test('o init da Fila semeia a presença e solta o atributo do servidor que a esc
     assert.deepEqual(seeded.at(-1), [{ 5: 'digitando' }, 9]);
 });
 
-test('open-ticket-sync devolve ao store o ticket que o servidor manteve aberto', () => {
-    stores.openTicket.set(99);
+test('abertura que falha devolve ao store o ticket do servidor, só no componente inbox.inbox', () => {
+    const commit = (name, ticketId) => {
+        const failCallbacks = [];
+        commitHooks[0]({ component: { name, $wire: { ticketId } }, fail: (callback) => failCallbacks.push(callback) });
+        return () => failCallbacks.forEach((callback) => callback());
+    };
 
-    windowListeners['open-ticket-sync']({ detail: { id: 3 } });
+    stores.openTicket.set(99);
+    commit('inbox.queue', 3)();
+    assert.equal(stores.openTicket.id, 99);
+
+    commit('inbox.inbox', 3)();
     assert.equal(stores.openTicket.id, 3);
 
-    windowListeners['open-ticket-sync']({ detail: { id: null } });
+    commit('inbox.inbox', undefined)();
     assert.equal(stores.openTicket.id, null);
 });
