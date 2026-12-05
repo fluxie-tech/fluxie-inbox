@@ -167,6 +167,27 @@ class BellTest extends TestCase
         Livewire::test(Bell::class)->assertViewHas('listedUnread', 1)->assertSee('1 novo');
     }
 
+    public function test_alerta_de_sla_ja_lido_com_irmao_nao_lido_avisa_e_com_tudo_lido_nao(): void
+    {
+        $eu = User::factory()->create();
+        $ticket = Ticket::factory()->create();
+        $eu->notify(new SlaWarning($ticket));
+        $eu->notify(new SlaBreached($ticket));
+        [$first, $second] = $eu->unreadNotifications()->get()->all();
+        $first->markAsRead();
+        $this->actingAs($eu);
+        Event::fake([AlertsRead::class]);
+
+        // A lista velha ainda mostrava o já lido; o irmão do mesmo ticket muda ao ler, então as outras abas releem.
+        Livewire::test(Bell::class)->call('markRead', $first->id);
+        Livewire::test(Bell::class)->call('open', $first->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+        $this->assertNotNull($second->fresh()->read_at);
+
+        Livewire::test(Bell::class)->call('open', $first->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+    }
+
     public function test_marcar_todas_zera_o_contador(): void
     {
         $eu = User::factory()->create();
