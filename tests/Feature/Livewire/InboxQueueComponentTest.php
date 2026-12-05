@@ -74,6 +74,19 @@ class InboxQueueComponentTest extends TestCase
             ->assertSeeHtml('x-bind:aria-current="$store.openTicket.is(');
     }
 
+    /** Card fora da tela não custa desenho: a classe do card e a regra do CSS (altura guardada pelo `auto`, medida no navegador). */
+    public function test_card_fora_da_tela_nao_e_desenhado(): void
+    {
+        $this->ticket('Alice Aberta');
+
+        $this->queue()->assertSeeHtml('queue-card');
+
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+        $this->assertStringContainsString('content-visibility: auto', $css);
+        $this->assertStringContainsString('contain-intrinsic-size: auto 84px', $css);
+        $this->assertStringContainsString('contain-intrinsic-size: auto 64px', $css);
+    }
+
     public function test_aba_e_etiqueta_ficam_na_url(): void
     {
         $tag = Tag::factory()->create();

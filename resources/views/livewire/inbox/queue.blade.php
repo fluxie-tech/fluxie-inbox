@@ -1,7 +1,3 @@
-@php
-    $tz = config('app.display_timezone');
-@endphp
-
 {{-- Raiz da Fila: o navegador esconde a lista (abaixo de `lg`) quando há conversa aberta e avisa o servidor de qual é (resources/js/ticket-details.js). --}}
 <section
     class="flex min-h-0 flex-col border-e border-line"

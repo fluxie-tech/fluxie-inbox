@@ -280,6 +280,10 @@ flow-node { display: block; }
     [data-hide-below-lg] { display: none; }
 }
 
+/* Cards da Fila fora da tela não são desenhados; o `auto` guarda a altura real depois do primeiro desenho (reserva = moda medida em 1080p com 205 cards). Sem `overflow` no card, o selo de canal (-end-1 -bottom-1) segue visível. */
+.queue-card { content-visibility: auto; contain-intrinsic-size: auto 84px; }
+.queue-card--compact { contain-intrinsic-size: auto 64px; }
+
 /* A barra de rolagem da janela aparece e some entre páginas; sem reservá-la, o bloco centralizado (submenu das Configurações) se deslocava pela metade da largura dela. */
 html:has([data-page-layout]) {
     scrollbar-gutter: stable;

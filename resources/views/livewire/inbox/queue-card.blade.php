@@ -14,7 +14,7 @@
         wire:key="ticket-{{ $item->id }}"
         wire:transition="card-{{ $item->id }}"
     @endif
-    class="group flex w-full {{ $closedCard ? '' : 'scroll-mt-9 ' }}items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted aria-[current=true]:bg-muted"
+    class="queue-card {{ $compact ? 'queue-card--compact ' : '' }}group flex w-full {{ $closedCard ? '' : 'scroll-mt-9 ' }}items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted aria-[current=true]:bg-muted"
 >
     @if ($closedCard)
         <span class="shrink-0 self-center">
