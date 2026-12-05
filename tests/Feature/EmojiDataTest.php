@@ -35,7 +35,7 @@ class EmojiDataTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
 
-        foreach (['resources/js/emoji-picker.js', 'resources/views/livewire/inbox/inbox.blade.php'] as $file) {
+        foreach (['resources/js/emoji-picker.js', 'resources/views/livewire/inbox/inbox.blade.php', 'resources/views/livewire/inbox/partials/composer.blade.php'] as $file) {
             $source = (string) file_get_contents($root.'/'.$file);
 
             $this->assertDoesNotMatchRegularExpression('#https?://(?!www\.w3\.org)#', $source, "{$file} referencia host externo");

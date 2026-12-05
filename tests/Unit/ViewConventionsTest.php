@@ -23,6 +23,19 @@ class ViewConventionsTest extends TestCase
         return $out;
     }
 
+    /** A tela da conversa é só o esqueleto: cabeçalho, painéis, compositor e resumo vivem em `partials/` (cada um com seu @include). */
+    public function test_tela_da_conversa_e_o_esqueleto_das_partes(): void
+    {
+        $inbox = $this->views()['livewire/inbox/inbox.blade.php'];
+
+        $this->assertLessThan(200, substr_count($inbox, "\n") + 1, 'inbox.blade.php tem menos de 200 linhas');
+
+        foreach (['header', 'transfer', 'close', 'composer', 'summary'] as $parte) {
+            $this->assertStringContainsString("@include('livewire.inbox.partials.{$parte}')", $inbox);
+            $this->assertArrayHasKey("livewire/inbox/partials/{$parte}.blade.php", $this->views());
+        }
+    }
+
     /** O layout `inbox` empilha a faixa de alertas e a tela: a tela ocupa o que sobra (`flex-1`), nunca `h-dvh` inteiro, senão estoura a viewport. */
     public function test_historico_ocupa_o_espaco_que_sobra_como_o_inbox(): void
     {
@@ -176,9 +189,9 @@ class ViewConventionsTest extends TestCase
             'livewire/contacts/index.blade.php' => 1, // linha da lista de contatos
             'livewire/history/index.blade.php' => 1, // linha da lista do Histórico
             'livewire/inbox/audio-player.blade.php' => 2, // controles do player
-            'livewire/inbox/inbox.blade.php' => 4, // abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
             'livewire/inbox/media.blade.php' => 4, // abrir a foto e o PDF e fechar as prévias (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
+            'livewire/inbox/partials/composer.blade.php' => 4, // abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
             'livewire/inbox/transcript.blade.php' => 11, // citação clicável, menu da mensagem (chevron que se funde à bolha) e seus itens, emojis da reação, item do menu Copiar da seleção
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
@@ -214,9 +227,11 @@ class ViewConventionsTest extends TestCase
      */
     private function botoesSemSize(string $path, string $html): array
     {
-        $isentos = $path === 'livewire/inbox/inbox.blade.php'
-            ? '/data-testid="summary-nearest"|aria-label="(Emoji|Anexar arquivo|Respostas rápidas|Mais ações do compositor|Gravar áudio|Enviar)"/u'
-            : null;
+        $isentos = match ($path) {
+            'livewire/inbox/partials/composer.blade.php' => '/aria-label="(Emoji|Anexar arquivo|Respostas rápidas|Mais ações do compositor|Gravar áudio|Enviar)"/u',
+            'livewire/inbox/partials/summary.blade.php' => '/data-testid="summary-nearest"/',
+            default => null,
+        };
         $fora = [];
 
         preg_match_all('/<flux:button(?![.\w-])((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/s', $html, $tags);
@@ -234,10 +249,16 @@ class ViewConventionsTest extends TestCase
 
     public function test_botao_de_40px_novo_na_inbox_seria_pego(): void
     {
-        $path = 'livewire/inbox/inbox.blade.php';
+        $composer = 'livewire/inbox/partials/composer.blade.php';
+        $summary = 'livewire/inbox/partials/summary.blade.php';
 
-        $this->assertSame([], $this->botoesSemSize($path, '<flux:button aria-label="Enviar" icon="paper-airplane" /><flux:button data-testid="summary-nearest" variant="filled">x</flux:button>'));
-        $this->assertCount(1, $this->botoesSemSize($path, '<flux:button variant="subtle" icon="star" aria-label="Favoritar" />'));
+        $this->assertSame([], $this->botoesSemSize($composer, '<flux:button aria-label="Enviar" icon="paper-airplane" />'));
+        $this->assertSame([], $this->botoesSemSize($summary, '<flux:button data-testid="summary-nearest" variant="filled">x</flux:button>'));
+        $this->assertCount(1, $this->botoesSemSize($summary, '<flux:button aria-label="Enviar" icon="paper-airplane" />'));
+
+        foreach (['livewire/inbox/inbox.blade.php', 'livewire/inbox/partials/header.blade.php', $composer, $summary] as $path) {
+            $this->assertCount(1, $this->botoesSemSize($path, '<flux:button variant="subtle" icon="star" aria-label="Favoritar" />'), $path);
+        }
     }
 
     public function test_botoes_crus_restantes_sao_os_aprovados(): void
@@ -270,7 +291,7 @@ class ViewConventionsTest extends TestCase
             'livewire/audit/index.blade.php' => 'protocolo do chamado',
             'livewire/audit/system-log.blade.php' => 'IP',
             'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
-            'livewire/inbox/inbox.blade.php' => 'protocolo',
+            'livewire/inbox/partials/summary.blade.php' => 'protocolo',
             'livewire/inbox/queue-card.blade.php' => 'protocolo do cartão de Encerrados',
             'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
             'livewire/inbox/transcript.blade.php' => 'rótulos de autor/estado em caixa-alta na bolha e "Antes:"',
