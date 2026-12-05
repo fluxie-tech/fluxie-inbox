@@ -2,10 +2,13 @@
 
 namespace App\Services\Inbox;
 
+use App\Models\CloseReason;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
@@ -53,5 +56,27 @@ final class HistorySearch
             ->when($closeReasonId !== null, fn (Builder $b) => $b->where('close_reason_id', $closeReasonId));
 
         return $query->orderByDesc('closed_at')->orderByDesc('tickets.id');
+    }
+
+    /**
+     * Os setores e os motivos de encerramento que a tela oferece como filtro. Setor apagado que já teve ticket continua
+     * filtrável; o que nunca teve não polui a lista.
+     *
+     * @return array{sectors: Collection<int, Sector>, outcomes: Collection<int, CloseReason>}
+     */
+    public static function filterChoices(): array
+    {
+        return [
+            'sectors' => Sector::withTrashed()
+                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', Ticket::query()->select('sector_id')->whereNotNull('sector_id')))
+                ->orderBy('name')->get(['id', 'name', 'deleted_at']),
+            'outcomes' => CloseReason::query()->ordered()->get(),
+        ];
+    }
+
+    /** Os mesmos filtros de {@see self::query()}, no resultado que sabe paginar e responder se um ticket ou contato está nele. */
+    public function results(User $user, string $q = '', ?string $from = null, ?string $to = null, ?int $sectorId = null, ?int $userId = null, ?int $closeReasonId = null, ?int $contactId = null): HistoryResults
+    {
+        return new HistoryResults($this->query($user, $q, $from, $to, $sectorId, $userId, $closeReasonId, $contactId));
     }
 }

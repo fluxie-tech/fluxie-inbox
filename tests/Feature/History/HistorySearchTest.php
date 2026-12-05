@@ -68,6 +68,21 @@ class HistorySearchTest extends TestCase
         )->pluck('tickets.id')->all();
     }
 
+    public function test_responde_se_um_ticket_e_um_contato_estao_no_resultado_filtrado(): void
+    {
+        $maria = $this->closed(contactName: 'Maria Souza');
+        $joao = $this->closed(contactName: 'Joao Lima');
+        $aberto = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO]);
+        $search = new HistorySearch;
+        $filtered = $search->results($this->supervisor, 'maria');
+
+        $this->assertTrue($filtered->hasTicket($maria->id));
+        $this->assertFalse($filtered->hasTicket($joao->id));
+        $this->assertFalse($search->results($this->supervisor)->hasTicket($aberto->id));
+        $this->assertTrue($filtered->hasContact($maria->contact_id));
+        $this->assertFalse($filtered->hasContact($joao->contact_id));
+    }
+
     public function test_acha_por_nome_do_contato_e_por_protocolo(): void
     {
         $joaquim = $this->closed(contactName: 'Joaquim Pereira');

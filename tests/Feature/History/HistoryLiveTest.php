@@ -145,6 +145,15 @@ class HistoryLiveTest extends TestCase
         $this->assertArrayHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $filtrado->id])->effects);
     }
 
+    public function test_contact_updated_com_ticket_da_url_que_o_usuario_nao_le_nao_redesenha(): void
+    {
+        $foreign = $this->closed(Contact::factory()->create());
+        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $page = Livewire::actingAs($agent)->withQueryParams(['ticketId' => $foreign->id])->test(Index::class);
+
+        $this->assertArrayNotHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $foreign->contact_id])->effects);
+    }
+
     public function test_contato_renomeado_para_fora_da_busca_some_da_lista(): void
     {
         $contact = Contact::factory()->create(['name' => 'Maria Velha']);

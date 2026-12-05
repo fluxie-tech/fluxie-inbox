@@ -4,15 +4,13 @@ namespace App\Livewire\History;
 
 use App\Enums\TicketStatus;
 use App\Models\Channel;
-use App\Models\CloseReason;
 use App\Models\Contact;
-use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\HistoryResults;
 use App\Services\Inbox\HistorySearch;
 use App\Services\Inbox\HistoryTicketView;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -23,8 +21,6 @@ use Livewire\WithPagination;
 
 /**
  * Busca e leitura dos tickets encerrados que o usuário pode ver. Só leitura: nada aqui altera ticket.
- *
- * @SuppressWarnings("PHPMD.CouplingBetweenObjects") o acoplamento vem da tela (filtros, tipos do Eloquent e serviços da leitura)
  */
 #[Title('Histórico')]
 #[Layout('layouts::inbox')]
@@ -148,7 +144,7 @@ class Index extends Component
 
         // Ticket encerrado nunca sai do resultado filtrado (não há reabertura: `OpenTicketByAgent` cria ticket novo), então ignorar o de fora não deixa linha velha.
 
-        if ($ticketId === false || ($ticketId !== $this->ticketId && ! $this->results()->whereKey($ticketId)->exists())) {
+        if ($ticketId === false || ($ticketId !== $this->ticketId && ! $this->results()->hasTicket($ticketId))) {
             $this->skipRender();
         }
     }
@@ -173,19 +169,23 @@ class Index extends Component
     {
         return in_array($contactId, $this->shownContactIds, true)
             || $contactId === $this->contactId
-            // O `select` já autorizou o ticket aberto: a checagem só decide se redesenha, sem escopo de leitura.
-            || ($this->ticketId !== null && Ticket::query()->whereKey($this->ticketId)->where('contact_id', $contactId)->exists())
-            || $this->results()->where('contact_id', $contactId)->exists();
+            // `$ticketId` vem da URL sem passar pelo `select`: só vale o ticket que o usuário lê no Histórico.
+            || ($this->ticketId !== null && Ticket::query()->inHistoryOf($this->reader())->whereKey($this->ticketId)->where('contact_id', $contactId)->exists())
+            || $this->results()->hasContact($contactId);
     }
 
-    /** @return Builder<Ticket> */
-    private function results(): Builder
+    private function reader(): User
     {
         $user = auth()->user();
         assert($user instanceof User);
 
+        return $user;
+    }
+
+    private function results(): HistoryResults
+    {
         return (new HistorySearch)
-            ->query($user, $this->q, $this->from ?: null, $this->to ?: null, $this->sectorId, $this->userId, $this->closeReasonId(), $this->contactId);
+            ->results($this->reader(), $this->q, $this->from ?: null, $this->to ?: null, $this->sectorId, $this->userId, $this->closeReasonId(), $this->contactId);
     }
 
     public function render(HistoryTicketView $ticketView): View
@@ -196,9 +196,7 @@ class Index extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        $tickets = $this->results()
-            ->with(['contact.tags', 'sector', 'assignee', 'closeReason'])
-            ->simplePaginate(self::PER_PAGE);
+        $tickets = $this->results()->page(self::PER_PAGE);
         $this->shownContactIds = array_values(array_unique($tickets->getCollection()->map(fn (Ticket $ticket): int => (int) $ticket->contact_id)->all()));
 
         return view('livewire.history.index', [
@@ -206,12 +204,8 @@ class Index extends Component
             'showChannel' => Channel::showsNumberInHeader(),
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),
-            // Setor apagado que já teve ticket continua filtrável; o que nunca teve não polui a lista.
-            'sectors' => Sector::withTrashed()
-                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', Ticket::query()->select('sector_id')->whereNotNull('sector_id')))
-                ->orderBy('name')->get(['id', 'name', 'deleted_at']),
+            ...HistorySearch::filterChoices(),
             'agents' => $user->canSeeAllSectors() ? User::query()->orderBy('name')->get(['id', 'name']) : null,
-            'outcomes' => CloseReason::query()->ordered()->get(),
             'filteredContact' => $this->contactId === null ? null : Contact::query()->find($this->contactId)?->label(),
         ]);
     }
