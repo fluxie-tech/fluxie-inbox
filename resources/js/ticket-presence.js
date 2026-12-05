@@ -256,7 +256,7 @@ document.addEventListener('alpine:init', () => {
         destroy() {
             const store = Alpine.store('ticketPresence');
 
-            if (announce) store.notViewing(ticketId);
+            store.notViewing(ticketId);
             store.unwatch(ticketId);
         },
     }));

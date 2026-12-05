@@ -5,6 +5,7 @@ namespace Tests\Feature\Livewire;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -56,11 +57,11 @@ class InboxPendingTest extends TestCase
         $this->ticket(TicketStatus::AGUARDANDO, 'Cliente na Fila');
         $me = $this->attendant($this->financeiro);
 
-        Livewire::actingAs($me)->test(Inbox::class, ['tab' => 'pendentes'])
+        Livewire::actingAs($me)->test(Queue::class, ['tab' => 'pendentes'])
             ->assertSee('Cliente no Bot')
             ->assertDontSee('Cliente na Fila');
 
-        Livewire::actingAs($me)->test(Inbox::class, ['tab' => 'aguardando'])
+        Livewire::actingAs($me)->test(Queue::class, ['tab' => 'aguardando'])
             ->assertDontSee('Cliente no Bot')
             ->assertSee('Cliente na Fila');
     }

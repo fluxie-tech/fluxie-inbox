@@ -1,4 +1,4 @@
-// Gravador de mensagem de voz do inbox (ver resources/views/livewire/inbox/inbox.blade.php).
+// Gravador de mensagem de voz do inbox (ver resources/views/livewire/inbox/partials/composer.blade.php).
 //
 // Fluxo: gravar -> ouvir -> regravar, descartar ou enviar. Enquanto grava, avisa o servidor a cada poucos segundos para o
 // cliente ver "gravando áudio…"; ao parar ou descartar, avisa que parou. O arquivo sobe como `voice` e o servidor o envia

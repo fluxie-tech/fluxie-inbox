@@ -1,4 +1,4 @@
-// Seletor de emoji do compositor (ver o botão "Emoji" em resources/views/livewire/inbox/inbox.blade.php).
+// Seletor de emoji do compositor (ver o botão "Emoji" em resources/views/livewire/inbox/partials/composer.blade.php).
 //
 // O web component `emoji-picker-element` só é baixado na primeira abertura. Os dados (português) saem do próprio app, de
 // public/vendor/emoji/pt.json: nada é pedido a CDN nem a terceiros. O emoji escolhido sobe como o evento `emoji-insert`, que o

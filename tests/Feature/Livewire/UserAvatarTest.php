@@ -4,7 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Livewire\Settings\Users;
 use App\Models\Channel;
 use App\Models\Ticket;
@@ -133,7 +133,7 @@ class UserAvatarTest extends TestCase
             'assigned_user_id' => $owner->id,
         ]);
 
-        Livewire::actingAs($owner)->test(Inbox::class)
+        Livewire::actingAs($owner)->test(Queue::class)
             ->assertSee('data-testid="card-assignee-name"', false)
             ->assertDontSee('/avatares/users/'.$owner->id, false);
     }

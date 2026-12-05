@@ -4,7 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -35,7 +35,7 @@ class QueueSearchTest extends TestCase
 
     private function page(?User $as = null): Testable
     {
-        return Livewire::actingAs($as ?? User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class);
+        return Livewire::actingAs($as ?? User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class);
     }
 
     private function pair(): void

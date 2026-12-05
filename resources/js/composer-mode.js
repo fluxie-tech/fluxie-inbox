@@ -1,4 +1,4 @@
-// Modo do campo de resposta (Responder / Nota privada) e rascunhos (ver resources/views/livewire/inbox/inbox.blade.php).
+// Modo do campo de resposta (Responder / Nota privada) e rascunhos (ver resources/views/livewire/inbox/partials/composer.blade.php).
 //
 // O rascunho de cada modo fica só neste navegador, por usuário e ticket (`localStorage`); trocar de modo guarda o texto do que
 // sai e traz o do que entra. O campo é o mesmo (`wire:model="draft"`): o modo só decide se o envio chama `send` ou `saveNote`.
@@ -46,7 +46,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('composerMode', ($wire, ticketId, userId) => ({
         mode: 'reply',
 
-        // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em inbox.blade.php).
+        // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em partials/composer.blade.php).
         filled: false,
 
         // O maior id de mensagem na tela quando começou a escrever (ver `anchorFor`): se um colega ou o celular responder depois,

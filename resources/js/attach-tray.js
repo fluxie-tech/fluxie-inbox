@@ -1,4 +1,4 @@
-// Bandeja de anexos do inbox (ver resources/views/livewire/inbox/inbox.blade.php).
+// Bandeja de anexos do inbox (ver resources/views/livewire/inbox/partials/composer.blade.php).
 //
 // Cada arquivo sobe numa requisição própria e só entra na bandeja depois que o servidor o aceita: um arquivo recusado ou
 // grande demais não derruba os outros, e o corpo de cada requisição nunca passa dos 16 MB. A mesma entrada serve ao clipe,

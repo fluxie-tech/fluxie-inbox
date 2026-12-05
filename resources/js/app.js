@@ -13,6 +13,7 @@ import './typing-presence';
 import './composer-mode';
 import './emoji-picker';
 import './client-presence';
+import './open-ticket';
 import './ticket-presence';
 import './team-presence';
 import './quote-jump';

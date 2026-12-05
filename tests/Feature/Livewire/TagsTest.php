@@ -7,7 +7,7 @@ use App\Enums\TagScope;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\TagsChanged;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Livewire\Settings\Tags;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -159,7 +159,7 @@ class TagsTest extends TestCase
         $tagged->tags()->attach($tag);
         Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'contact_id' => Contact::factory()->create(['name' => 'Sem Etiqueta'])->id]);
 
-        $page = Livewire::actingAs($this->supervisor())->test(Inbox::class)
+        $page = Livewire::actingAs($this->supervisor())->test(Queue::class)
             ->assertSee('Com Etiqueta')->assertSee('Sem Etiqueta')->assertSee('Orçamento');
 
         $page->set('tagId', $tag->id)->assertSee('Com Etiqueta')->assertDontSee('Sem Etiqueta');

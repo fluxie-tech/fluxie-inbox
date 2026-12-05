@@ -4,7 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -27,7 +27,7 @@ class InboxSectionOrderTest extends TestCase
         Ticket::factory()->for($channel)->create(['contact_id' => Contact::factory()->create(['name' => 'Secao Atendendo'])->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $admin->id, 'waiting_since' => null]);
         Ticket::factory()->for($channel)->create(['contact_id' => Contact::factory()->create(['name' => 'Secao Automacao'])->id, 'status' => TicketStatus::PENDENTE]);
 
-        $html = Livewire::actingAs($admin)->test(Inbox::class)->set('tab', 'todos')->html();
+        $html = Livewire::actingAs($admin)->test(Queue::class)->set('tab', 'todos')->html();
 
         // Posição no HTML renderizado (o assertSeeInOrder compara com o JSON do Livewire, que escapa · e ã).
         $posicoes = array_map(fn (string $titulo): int|false => strpos($html, $titulo), ['Aguardando ·', 'Em atendimento ·', 'Na automação ·']);

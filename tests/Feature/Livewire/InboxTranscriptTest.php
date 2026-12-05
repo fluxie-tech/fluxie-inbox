@@ -536,7 +536,7 @@ class InboxTranscriptTest extends TestCase
     {
         $events = array_map(
             fn (ReflectionAttribute $a): string => $a->getArguments()[0],
-            (new ReflectionMethod(Inbox::class, 'refresh'))->getAttributes(On::class),
+            [...(new ReflectionMethod(Inbox::class, 'refresh'))->getAttributes(On::class), ...(new ReflectionMethod(Inbox::class, 'ticketUpdated'))->getAttributes(On::class)],
         );
 
         $this->assertNotContains('echo-private:inbox,.message.status', $events);

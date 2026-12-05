@@ -7,6 +7,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue as QueueComponent;
 use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Contact;
@@ -76,7 +77,7 @@ class InboxTest extends TestCase
         $this->ticket(TicketStatus::EM_ATENDIMENTO, $me, 'Meu Cliente');
         $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->user(), 'Cliente Alheio');
 
-        Livewire::actingAs($me)->test(Inbox::class)
+        Livewire::actingAs($me)->test(QueueComponent::class)
             ->assertSee('Na Fila')
             ->assertSee('Meu Cliente')
             ->assertDontSee('Cliente Alheio');
@@ -98,9 +99,9 @@ class InboxTest extends TestCase
 
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->call('claim')
-            ->set('tab', 'meus')
-            ->assertSee('Maria Souza');
+            ->call('claim');
+
+        Livewire::actingAs($me)->test(QueueComponent::class)->set('tab', 'meus')->assertSee('Maria Souza');
 
         $this->assertSame($me->id, $ticket->fresh()->assigned_user_id);
     }

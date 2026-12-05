@@ -5,10 +5,8 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
-use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
-use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
 use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Models\Ticket;
 use App\Models\User;
@@ -21,7 +19,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
-use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
@@ -33,29 +30,14 @@ class Inbox extends Component
 {
     use ActsOnMessages;
     use ComposesMessages;
-    use ForgetsMissingTag;
-    use RefreshesOnContactUpdate;
     use TakesNotes;
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
 
     public ?int $ticketId = null;
 
-    /** Vale só nesta requisição (propriedade privada não persiste): `messageArrived` a liga. */
-    private bool $animate = false;
-
     /** O ticket que estava aberto antes do atual, para o botão "Voltar". */
     public ?int $previousTicketId = null;
-
-    #[Url]
-    public string $tab = 'todos';
-
-    /** Busca da Fila por nome, telefone ou protocolo (a lupa do cabeçalho); vazia não filtra. */
-    public string $search = '';
-
-    /** Filtro da lista por etiqueta. */
-    #[Url]
-    public ?int $tagId = null;
 
     public ?string $notice = null;
 
@@ -76,8 +58,6 @@ class Inbox extends Component
     /** Link de outra tela (`/inbox?ticket=ID`): abre o ticket, mas só se o usuário puder vê-lo. */
     public function mount(): void
     {
-        $this->forgetMissingTag();
-
         $id = request()->integer('ticket');
 
         if ($id > 0 && $this->lookup()->canSee($this->user(), $id)) {
@@ -296,24 +276,47 @@ class Inbox extends Component
     }
 
     /**
-     * Qualquer evento do inbox só pede nova leitura do banco; o texto nunca viaja pelo websocket.
+     * O cabeçalho e o compositor só mudam com evento do ticket aberto; sem ticket aberto, o resumo do dia usa as contagens e
+     * relê. O resto da fila é da `Queue`. O texto nunca viaja pelo websocket.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
      */
     #[On('echo-private:inbox,.ticket.updated')]
+    public function ticketUpdated(array $payload = []): void
+    {
+        $id = filter_var($payload['ticket_id'] ?? null, FILTER_VALIDATE_INT);
+
+        // Sem ticket aberto (`??`) qualquer id válido relê, para o resumo.
+        if ($id === false || $id !== ($this->ticketId ?? $id)) {
+            $this->skipRender();
+        }
+    }
+
+    /**
+     * O nome do contato aparece no cabeçalho só do ticket aberto; sem ticket aberto o resumo espera a próxima leitura.
+     *
+     * @param  array{contact_id?: int|string}  $payload
+     */
+    #[On('echo-private:inbox,.contact.updated')]
+    public function contactUpdated(array $payload = []): void
+    {
+        $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($contactId !== match ($this->ticketId) {
+            null => null,
+            default => Ticket::query()->readableBy($this->user())->whereKey($this->ticketId)->value('contact_id'),
+        }) {
+            $this->skipRender();
+        }
+    }
+
+    /** Eventos raros que mudam o cabeçalho e o compositor: só pedem nova leitura do banco. */
     #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]
-    // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.
+    // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): relê na hora, sem esperar o websocket.
     #[On('tags-changed')]
-    // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
-    #[On('queue-density-changed')]
     public function refresh(): void {}
-
-    /** Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`. */
-    #[On('echo-private:inbox,.message.created')]
-    public function messageArrived(): void
-    {
-        $this->animate = true;
-    }
 
     private function user(): User
     {
@@ -341,31 +344,16 @@ class Inbox extends Component
         return $this->lookup()->selected($this->user(), $this->ticketId);
     }
 
-    private function skipTransitionUnlessMessageArrived(): void
-    {
-        if (! $this->animate) {
-            $this->skipTransition();
-        }
-    }
-
-    /** Ordem da Fila gravada na conta; valor que não é uma das ordens é ignorado. */
-    public function setQueueSort(string $sort): void
-    {
-        $this->user()->chooseQueueSort($sort);
-    }
-
     public function render(): View
     {
-        $this->skipTransitionUnlessMessageArrived();
+        $this->skipTransition();
 
         $user = $this->user();
         $ticket = $this->lookup()->detailed($user, $this->ticketId);
         $panel = $this->ticketPanel();
 
         return view('livewire.inbox.inbox', [
-            ...app(TicketQueueQuery::class)->snapshot($user, $this->tab, $this->tagId, $this->search, $ticket, $user->queue_sort),
-            'compact' => $user->prefersCompactQueue(),
-            'queueSort' => $user->queue_sort,
+            ...app(TicketQueueQuery::class)->conversation($user, $ticket),
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),

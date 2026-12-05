@@ -5,6 +5,7 @@ namespace Tests\Feature\Livewire;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -280,13 +281,17 @@ class InboxHeaderTest extends TestCase
         $this->assertNotNull($ticket->fresh()->auto_close_paused_at);
         $xpath = $this->domOf($component->html());
         $this->assertSame(1, $xpath->query('//header//*[@data-testid="header-title"]/*[@data-testid="keep-open-lock"]')->length, 'cadeado no cabeçalho, ao lado do selo');
-        $this->assertSame(1, $xpath->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"]')->length, 'cadeado no card, antes da hora');
-        $this->assertSame(1, $xpath->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"][contains(@class,"self-center")]')->length, 'o cadeado do card se centraliza na linha em vez de ficar na linha de base (4 px acima da hora)');
+        $queue = fn (): \DOMXPath => $this->domOf(Livewire::actingAs($agent)->test(Queue::class, ['openTicketId' => $ticket->id])->html());
+        $card = $queue();
+        $this->assertSame(1, $card->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"]')->length, 'cadeado no card, antes da hora');
+        $this->assertSame(1, $card->query('//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="keep-open-lock"][contains(@class,"self-center")]')->length, 'o cadeado do card se centraliza na linha em vez de ficar na linha de base (4 px acima da hora)');
         $this->assertSame(0, $xpath->query('//*[@data-testid="keep-open-lock"]/text()[normalize-space()]')->length, 'sem texto visível');
+        $this->assertSame(0, $card->query('//*[@data-testid="keep-open-lock"]/text()[normalize-space()]')->length, 'sem texto visível');
 
         $component->call('toggleAutoClosePause', false);
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
         $this->assertSame(0, $this->domOf($component->html())->query($lock)->length);
+        $this->assertSame(0, $queue()->query($lock)->length);
     }
 
     public function test_quem_nao_e_o_responsavel_nao_marca_o_ticket(): void

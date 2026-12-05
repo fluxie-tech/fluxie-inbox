@@ -5,6 +5,7 @@ namespace Tests\Feature\Sla;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -56,6 +57,11 @@ class InboxSlaTest extends TestCase
         return Livewire::actingAs($this->agent)->test(Inbox::class);
     }
 
+    private function queue(): Testable
+    {
+        return Livewire::actingAs($this->agent)->test(Queue::class);
+    }
+
     public function test_estado_do_sla_pelo_relogio(): void
     {
         $ticket = $this->waiting('Maria');
@@ -94,7 +100,7 @@ class InboxSlaTest extends TestCase
         $this->travelTo($this->sp('2026-10-30 10:00'));
         $this->waiting('Tranquilo', ['sla_warn_at' => $this->sp('2026-10-30 10:30'), 'sla_due_at' => $this->sp('2026-10-30 10:40')]);
 
-        $screen = $this->inbox()->assertSeeHtml('data-testid="card-time"')->assertDontSee('Perto de estourar');
+        $screen = $this->queue()->assertSeeHtml('data-testid="card-time"')->assertDontSee('Perto de estourar');
 
         // Na lista o card mostra o tempo de espera, não o prazo (o resumo da coluna vazia, ao lado, é outra superfície e traz o prazo).
         $this->assertSame(1, preg_match('/<section.*?<\/section>/s', $screen->html(), $list));
@@ -106,7 +112,7 @@ class InboxSlaTest extends TestCase
         $this->travelTo($this->sp('2026-10-30 11:00'));
         $this->waiting('Respondido', ['waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null]);
 
-        $this->inbox()->assertDontSee('Perto de estourar')->assertDontSee('SLA estourado');
+        $this->queue()->assertDontSee('Perto de estourar')->assertDontSee('SLA estourado');
     }
 
     public function test_horario_limite_na_conversa_com_o_dia(): void
@@ -133,7 +139,7 @@ class InboxSlaTest extends TestCase
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $this->waiting('Do Colega', ['assigned_user_id' => $other->id, 'sector_id' => Sector::factory()->create()->id]);
 
-        $this->inbox()->assertDontSee('SLA estourado')->assertDontSee('Do Colega');
+        $this->queue()->assertDontSee('SLA estourado')->assertDontSee('Do Colega');
     }
 
     public function test_o_estado_muda_com_o_tempo_sem_a_rotina(): void
@@ -141,12 +147,12 @@ class InboxSlaTest extends TestCase
         $this->waiting('Relogio');
 
         $this->travelTo($this->sp('2026-10-30 10:05'));
-        $this->inbox()->assertDontSee('Perto de estourar')->assertDontSee('SLA estourado');
+        $this->queue()->assertDontSee('Perto de estourar')->assertDontSee('SLA estourado');
 
         $this->travelTo($this->sp('2026-10-30 10:08'));
-        $this->inbox()->assertSee('Perto de estourar');
+        $this->queue()->assertSee('Perto de estourar');
 
         $this->travelTo($this->sp('2026-10-30 10:11'));
-        $this->inbox()->assertSee('SLA estourado')->assertDontSee('Perto de estourar');
+        $this->queue()->assertSee('SLA estourado')->assertDontSee('Perto de estourar');
     }
 }

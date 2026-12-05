@@ -1,4 +1,4 @@
-// "Digitando…" do atendente no campo de resposta (ver resources/views/livewire/inbox/inbox.blade.php).
+// "Digitando…" do atendente no campo de resposta (ver resources/views/livewire/inbox/partials/composer.blade.php).
 //
 // Padrão dos chats: o início é limitado (um aviso a cada THROTTLE_MS, nunca por tecla) e o fim é adiado (IDLE_MS sem digitar
 // manda a pausa; campo vazio ou sair do campo também). O servidor só protege com um teto de chamadas por minuto.

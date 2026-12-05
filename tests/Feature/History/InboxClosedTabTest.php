@@ -3,17 +3,21 @@
 namespace Tests\Feature\History;
 
 use App\Enums\ClosedReason;
+use App\Enums\TagScope;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Sector;
+use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -54,13 +58,18 @@ class InboxClosedTabTest extends TestCase
         return Livewire::actingAs($user ?? $this->agent)->test(Inbox::class);
     }
 
+    private function queue(): Testable
+    {
+        return Livewire::actingAs($this->agent)->test(Queue::class);
+    }
+
     public function test_aba_lista_so_os_ultimos_7_dias_e_so_os_visiveis(): void
     {
         $this->closed('Recente Seis', ['closed_at' => now()->subDays(6)]);
         $this->closed('Antigo Oito', ['closed_at' => now()->subDays(8)]);
         $this->closed('Outro Setor', ['sector_id' => Sector::factory()->create()->id]);
 
-        $this->inbox()->set('tab', 'encerrados')
+        $this->queue()->set('tab', 'encerrados')
             ->assertSee('Recente Seis')
             ->assertDontSee('Antigo Oito')
             ->assertDontSee('Outro Setor');
@@ -71,7 +80,7 @@ class InboxClosedTabTest extends TestCase
         $this->closed('Atendido Hoje');
         $this->closed('Historico Importado', ['closed_reason' => ClosedReason::IMPORTADO]);
 
-        $this->inbox()->set('tab', 'encerrados')
+        $this->queue()->set('tab', 'encerrados')
             ->assertSee('Atendido Hoje')
             ->assertDontSee('Historico Importado');
     }
@@ -82,7 +91,7 @@ class InboxClosedTabTest extends TestCase
             $this->closed('Contato '.$i, ['closed_at' => now()->subMinutes($i)]);
         }
 
-        $closed = $this->inbox()->set('tab', 'encerrados')->assertSee('Contato 1')->assertDontSee('Contato 51')->viewData('closed');
+        $closed = $this->queue()->set('tab', 'encerrados')->assertSee('Contato 1')->assertDontSee('Contato 51')->viewData('closed');
 
         $this->assertCount(50, $closed);
     }
@@ -91,7 +100,7 @@ class InboxClosedTabTest extends TestCase
     {
         $this->closed('Encerrado Fantasma');
 
-        $this->inbox()->set('tab', 'todos')->assertDontSee('Encerrado Fantasma');
+        $this->queue()->set('tab', 'todos')->assertDontSee('Encerrado Fantasma');
     }
 
     public function test_selecionar_encerrado_abre_a_conversa_sem_compositor_e_mostra_motivo_e_resumo(): void
@@ -99,7 +108,8 @@ class InboxClosedTabTest extends TestCase
         $ticket = $this->closed('Joaquim', ['close_reason_id' => CloseReason::query()->where('name', 'Resolvido')->value('id'), 'close_summary' => 'Cotacao aprovada pelo socio']);
         Message::factory()->for($ticket)->create(['body' => 'Pode fechar o pedido']);
 
-        $this->inbox()->set('tab', 'encerrados')->call('select', $ticket->id)
+        $this->queue()->set('tab', 'encerrados')->assertSee('Joaquim');
+        $this->inbox()->call('select', $ticket->id)
             ->assertSee('Pode fechar o pedido')
             ->assertSee('Resolvido')
             ->assertSee('Cotacao aprovada pelo socio')
@@ -128,6 +138,33 @@ class InboxClosedTabTest extends TestCase
 
     public function test_aba_tem_link_para_a_busca_completa(): void
     {
-        $this->inbox()->set('tab', 'encerrados')->assertSee('Busca completa')->assertSeeHtml('href="'.url('/historico').'"');
+        $this->queue()->set('tab', 'encerrados')->assertSee('Busca completa')->assertSeeHtml('href="'.url('/historico').'"');
+    }
+
+    public function test_card_de_encerrado_usa_o_queue_card_sem_consultas_a_mais(): void
+    {
+        foreach (range(1, 10) as $i) {
+            $ticket = $this->closed('Encerrado '.$i, ['closed_reason' => ClosedReason::MANUAL]);
+            $ticket->contact->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONTATO]));
+        }
+
+        $screen = $this->queue();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $screen->set('tab', 'encerrados');
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $html = $screen->html();
+        $this->assertSame(10, substr_count($html, 'data-card="closed"'));
+        foreach (['closed-card-name', 'closed-card-time', 'card-protocol'] as $testid) {
+            $this->assertSame(10, substr_count($html, 'data-testid="'.$testid.'"'), $testid);
+        }
+        $this->assertSame(10, substr_count($html, 'data-testid="card-status"'));
+        $this->assertStringNotContainsString('card-chip-', $html);
+        $this->assertStringNotContainsString('card-channel-icon', $html);
+        $this->assertStringNotContainsString('card-sla', $html);
+        $screen->assertDontSeeHtml('sr-only">Encerrado');
+        $this->assertLessThanOrEqual(9, $queries);
     }
 }

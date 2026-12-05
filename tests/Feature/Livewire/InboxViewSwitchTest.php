@@ -4,7 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
@@ -33,7 +33,7 @@ class InboxViewSwitchTest extends TestCase
 
     private function inbox(string $tab = 'todos'): Testable
     {
-        return Livewire::actingAs($this->me)->test(Inbox::class)->set('tab', $tab);
+        return Livewire::actingAs($this->me)->test(Queue::class)->set('tab', $tab);
     }
 
     private function text(Testable $component, string $testId): ?string

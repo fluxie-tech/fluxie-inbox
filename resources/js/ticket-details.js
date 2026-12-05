@@ -19,6 +19,11 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        // O ticket aberto é do servidor (`x-effect` da raiz do Inbox): o store `openTicket` destaca o card da Fila sem redesenhá-la.
+        syncOpenTicket() {
+            window.Alpine.store('openTicket').set(this.$wire.ticketId ?? null);
+        },
+
         toggle() {
             this.details = !this.details;
             try {
@@ -26,6 +31,23 @@ document.addEventListener('alpine:init', () => {
             } catch {
                 // storage bloqueado: vale só nesta página
             }
+        },
+    }));
+
+    // Raiz da Fila: semeia o "digitando…" dos cards, esconde a lista abaixo de `lg` com conversa aberta e conta ao servidor qual é (sem requisição).
+    window.Alpine.data('queuePresence', () => ({
+        init() {
+            // O servidor esconde a Fila abaixo de `lg` até aqui (`data-hide-below-lg`); daí em diante manda o `x-bind:class`.
+            this.$el.removeAttribute('data-hide-below-lg');
+            window.Alpine.store('clientPresence').seed(JSON.parse(this.$el.dataset.clientPresence), Number(this.$el.dataset.presenceTtl));
+        },
+
+        get hiddenWhenOpen() {
+            return window.Alpine.store('openTicket').id === null ? '' : 'hidden lg:flex';
+        },
+
+        syncOpenTicket() {
+            this.$wire.$set('openTicketId', window.Alpine.store('openTicket').id, false);
         },
     }));
 

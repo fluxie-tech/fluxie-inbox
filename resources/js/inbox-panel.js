@@ -1,4 +1,4 @@
-// Painéis do cabeçalho da conversa (Transferir, Encerrar) em resources/views/livewire/inbox/inbox.blade.php:
+// Painéis do cabeçalho da conversa (Transferir, Encerrar) em resources/views/livewire/inbox/partials/header.blade.php, transfer.blade.php e close.blade.php:
 // Esc e Cancelar fecham o painel e devolvem o foco ao botão que o abriu (sem isso o foco cai no <body> e o leitor de tela perde o lugar).
 // Fica aqui, e não num `x-data` inline, porque o build CSP do Alpine não aceita método dentro do atributo.
 
@@ -41,7 +41,8 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
     }));
 });
 
-// Depois de Assumir, o card troca de seção: a lista rola até ele (só o necessário) para o atendente não perdê-lo de vista.
-if (typeof window !== 'undefined') window.addEventListener('queue-reveal', (event) => {
-    requestAnimationFrame(() => document.querySelector(`[wire\\:key="ticket-${event.detail.id}"]`)?.scrollIntoView({ block: 'nearest' }));
+// Depois de Assumir, o card troca de seção: a Fila se redesenha (`queue-reveal`) e avisa (`queue-revealed`); aí a lista rola até ele
+// (só o necessário) para o atendente não perdê-lo de vista.
+if (typeof window !== 'undefined') window.addEventListener('queue-revealed', (event) => {
+    requestAnimationFrame(() => document.querySelector(`[wire\\:key="ticket-${event.detail.ticketId}"]`)?.scrollIntoView({ block: 'nearest' }));
 });

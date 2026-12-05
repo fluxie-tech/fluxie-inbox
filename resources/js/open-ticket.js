@@ -1,0 +1,24 @@
+// A conversa aberta, no navegador: destaca o card da Fila (`aria-current`) sem redesenhar a lista (resources/views/livewire/inbox/queue-card.blade.php).
+// O card a muda no clique (antes da resposta do servidor) e a raiz do Inbox a acerta pelo servidor (resources/js/ticket-details.js).
+
+document.addEventListener('alpine:init', () => {
+    window.Alpine.store('openTicket', {
+        id: null,
+
+        is(id) {
+            return this.id === id;
+        },
+
+        set(id) {
+            this.id = id;
+        },
+    });
+});
+
+// A abertura pelo servidor falhou (403 num ticket que o usuário não vê, rede): o card clicado já foi destacado, então o destaque volta
+// ao ticket que segue aberto no Inbox. O `fail` também dispara se a requisição for cancelada (cliques rápidos em dois cards): o destaque
+// pode voltar por um instante e o `x-effect` da Fila o corrige.
+const hookCommit = () => window.Livewire.hook('commit', ({ component, fail }) => {
+    if (component.name === 'inbox.inbox') fail(() => window.Alpine.store('openTicket').set(component.$wire.ticketId ?? null));
+});
+window.Livewire ? hookCommit() : document.addEventListener('livewire:init', hookCommit, { once: true });
