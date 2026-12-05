@@ -428,6 +428,8 @@ class ContactCardCompactTest extends TestCase
         $this->assertArrayNotHasKey('html', $screen->effects);
         $screen->dispatch('realtime-reconnected')->assertOk();
         $this->assertArrayNotHasKey('html', $screen->effects);
+        // Etiqueta renomeada em Configurações chega à ficha do contato apagado: a ficha some, sem 404.
+        $screen->dispatch('echo-private:inbox,.tags.changed')->assertOk()->assertDontSee($this->contact->label());
     }
 
     public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void

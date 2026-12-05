@@ -238,10 +238,16 @@ class ContactCard extends Component
         $id = $payload['ticket_id'] ?? null;
         $ticketId = $id === null ? null : filter_var($id, FILTER_VALIDATE_INT);
 
-        // Contato apagado (a fusão do lid): não há o que reler, e o `render` daria 404.
+        if ($this->editing) {
+            $this->skipRender();
+
+            return;
+        }
+
+        // Contato apagado (a fusão do lid): não há o que reler.
         $contact = Contact::query()->find($this->contactId);
 
-        if ($contact === null || $this->editing || ($id !== null && ($ticketId === false || ! $contact->tickets()->whereKey($ticketId)->exists()))) {
+        if ($contact === null || ($id !== null && ($ticketId === false || ! $contact->tickets()->whereKey($ticketId)->exists()))) {
             $this->skipRender();
         }
     }
@@ -275,9 +281,15 @@ class ContactCard extends Component
         }
     }
 
-    public function render(ContactCardData $data): View
+    public function render(ContactCardData $data): View|string
     {
-        $contact = $this->contact();
+        $contact = Contact::query()->find($this->contactId);
+
+        // Contato apagado com a ficha aberta (o lid mesclado ao telefone): a ficha fica vazia em vez de dar 404.
+        if ($contact === null) {
+            return '<div></div>';
+        }
+
         $user = auth()->user();
         assert($user instanceof User);
 
