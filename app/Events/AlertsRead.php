@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
@@ -12,8 +13,13 @@ use Illuminate\Support\Facades\Auth;
 class AlertsRead implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;
+    use InteractsWithSockets;
 
-    public function __construct(public readonly int $userId) {}
+    public function __construct(public readonly int $userId)
+    {
+        // A aba que marcou já se atualizou; o `X-Socket-ID` do request do Livewire a exclui do broadcast.
+        $this->dontBroadcastToCurrentUser();
+    }
 
     /** Avisa as outras abas do usuário logado, e só se alguma notificação mudou de fato. */
     public static function ifChanged(int $changed): void

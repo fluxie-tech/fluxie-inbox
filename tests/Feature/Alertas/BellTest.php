@@ -221,6 +221,14 @@ class BellTest extends TestCase
         Event::assertDispatchedTimes(AlertsRead::class, 2);
     }
 
+    public function test_aviso_de_leitura_nao_volta_para_a_aba_que_marcou(): void
+    {
+        // O Livewire manda o `X-Socket-ID` do Echo em cada request: o evento o guarda e o broadcast pula essa aba.
+        request()->headers->set('X-Socket-ID', '123.456');
+
+        $this->assertSame('123.456', (new AlertsRead(1))->socket);
+    }
+
     public function test_sino_ouve_o_aviso_de_leitura_das_outras_abas(): void
     {
         $eu = User::factory()->create();
