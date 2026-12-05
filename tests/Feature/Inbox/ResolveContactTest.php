@@ -11,6 +11,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Services\Inbox\MergeLidContact;
 use App\Services\Inbox\ResolveContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -87,7 +88,19 @@ class ResolveContactTest extends TestCase
         $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
 
         // 19 do telefone: sobra 1 vaga; a compartilhada não a ocupa, entra a de menor id do lid.
-        $this->assertEqualsCanonicalizing([$shared->id, ...$phoneOnly->pluck('id')->all(), $lidOnly[0]->id], $phone->tags()->pluck('tags.id')->all());
+        $this->assertEqualsCanonicalizing([$shared->id, ...$phoneOnly->pluck('id')->all(), $lidOnly->firstOrFail()->id], $phone->tags()->pluck('tags.id')->all());
+    }
+
+    /** Os objetos chegam lidos antes das travas: o perfil mesclado parte do que o banco tem depois delas. */
+    public function test_fusao_usa_o_perfil_lido_depois_das_travas(): void
+    {
+        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'nickname' => null]);
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID, 'nickname' => 'Do lid']);
+        Contact::query()->whereKey($phone->id)->update(['nickname' => 'Do telefone']);
+
+        (new MergeLidContact)($phone, $lid);
+
+        $this->assertSame('Do telefone', $phone->nickname);
     }
 
     public function test_lid_com_sender_alt_vira_telefone_sem_o_sufixo_do_dispositivo(): void

@@ -4,6 +4,7 @@ namespace App\Services\AutoClose;
 
 use App\Actions\Inbox\CloseTicket;
 use App\Enums\ClosedReason;
+use App\Models\BotSession;
 use App\Models\Ticket;
 use App\Settings\AutoCloseSnapshot;
 use Carbon\CarbonImmutable;
@@ -27,6 +28,8 @@ class AutoCloseDecision
     public function __invoke(int $id, AutoCloseClock $clock, AutoCloseSnapshot $config, CarbonImmutable $now, bool $canWarn, bool $canFarewell): ?array
     {
         return DB::transaction(function () use ($id, $clock, $config, $now, $canWarn, $canFarewell): ?array {
+            // Ordem do bot: sessão antes do ticket (o `CloseTicket` mexe nela depois).
+            BotSession::query()->where('ticket_id', $id)->lockForUpdate()->first();
             $ticket = Ticket::query()->lockForUpdate()->find($id);
 
             if ($ticket === null) {

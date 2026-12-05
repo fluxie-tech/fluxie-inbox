@@ -30,6 +30,9 @@ class MergeLidContact
     {
         $this->lockBotSessions($phone, $lid);
         $this->lockContacts($phone, $lid);
+        // Lidos antes das travas: o perfil mesclado parte do que o banco tem agora.
+        $phone->refresh();
+        $lid->refresh();
         $this->mergeOpenTickets($phone, $lid);
 
         Ticket::query()->where('contact_id', $lid->id)->update(['contact_id' => $phone->id]);

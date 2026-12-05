@@ -20,6 +20,9 @@ class CloseTicket
     public function __invoke(Ticket $ticket, ?User $user, ClosedReason $reason = ClosedReason::MANUAL, ?CloseReason $closeReason = null, ?string $summary = null): bool
     {
         $closed = DB::transaction(function () use ($ticket, $user, $reason, $closeReason, $summary): bool {
+            // Ordem do bot: sessão antes do ticket (como `HandOverTicket`), para os dois não se esperarem em ciclo.
+            BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
+
             $closed = Ticket::query()
                 ->whereKey($ticket->id)
                 ->where('status', '<>', TicketStatus::ENCERRADO->value)
