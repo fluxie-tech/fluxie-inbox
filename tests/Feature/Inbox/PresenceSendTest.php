@@ -14,13 +14,17 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\InboundRow;
+use App\Services\Inbox\IncomingMessage;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\SendTicketMessage;
 use App\Services\Waha\WahaRequestException;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -135,6 +139,69 @@ class PresenceSendTest extends TestCase
         $seen = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen'));
         $this->assertCount(2, $seen);
         $this->assertSame(['false_'.self::PEER.'_IN2'], $seen->last()[0]['messageIds']);
+    }
+
+    /** A mensagem do cliente pelo caminho real de ingestão (é ele que grava a marca `presence-last-in`). */
+    private function clientSays(string $waId): Message
+    {
+        return app(InboundRow::class)->create($this->ticket, $this->ticket->contact()->firstOrFail(), new IncomingMessage(
+            waId: $waId, fromMe: false, peer: self::PEER, type: 'text', body: 'oi', sentAt: CarbonImmutable::now(), alternateJid: null, pushName: null,
+        ));
+    }
+
+    /** @return list<string> */
+    private function messageSelects(callable $action): array
+    {
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"messages"')) {
+                $queries[] = $query->sql;
+            }
+        });
+        $action();
+
+        return $queries;
+    }
+
+    public function test_bot_sem_mensagem_nova_do_cliente_nao_consulta_mensagens(): void
+    {
+        Queue::fake();
+        $this->clientSays('IN1');
+        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
+        $this->botSays('Olá!');
+
+        $selects = $this->messageSelects(fn () => $this->botSays('Escolha uma opção'));
+
+        $this->assertSame([], array_values(array_filter($selects, fn (string $sql) => str_contains($sql, 'direction'))), 'sem mensagem nova do cliente, o visto não consulta');
+        $this->assertCount(1, Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen')));
+    }
+
+    public function test_mensagem_nova_do_cliente_entre_duas_do_bot_recebe_visto(): void
+    {
+        Queue::fake();
+        $this->clientSays('IN1');
+        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
+
+        $this->botSays('Escolha uma opção');
+        $this->clientSays('IN2');
+        $this->botSays('Certo');
+
+        $seen = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen'));
+        $this->assertCount(2, $seen);
+        $this->assertSame(['false_'.self::PEER.'_IN2'], $seen->last()[0]['messageIds']);
+    }
+
+    public function test_sem_marca_no_cache_consulta_como_antes(): void
+    {
+        Queue::fake();
+        $this->clientSays('IN1');
+        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
+        $this->botSays('Olá!');
+        Cache::forget('presence-last-in:'.$this->ticket->id);
+
+        $selects = $this->messageSelects(fn () => $this->botSays('Escolha uma opção'));
+
+        $this->assertNotEmpty(array_filter($selects, fn (string $sql) => str_contains($sql, 'direction')), 'marca ausente consulta o banco');
     }
 
     public function test_falha_no_visto_do_bot_nao_impede_o_envio(): void

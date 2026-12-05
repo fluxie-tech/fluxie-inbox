@@ -14,7 +14,7 @@ class InboundRow
 {
     public function create(Ticket $ticket, Contact $contact, IncomingMessage $incoming): Message
     {
-        return Message::create([
+        $message = Message::create([
             'ticket_id' => $ticket->id,
             'channel_id' => $ticket->channel_id,
             'contact_id' => $contact->id,
@@ -35,5 +35,11 @@ class InboundRow
             'delivery_status' => $incoming->fromMe ? (DeliveryStatus::fromAck($incoming->ack) ?? DeliveryStatus::SENT) : null,
             ...$incoming->quoteColumns(),
         ]);
+
+        if (! $incoming->fromMe) {
+            Presence::noteInbound($ticket->id, $message->id);
+        }
+
+        return $message;
     }
 }
