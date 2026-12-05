@@ -96,7 +96,7 @@ class EngineExtraNodesTest extends TestCase
             ['f', 'mensagem', ['texto' => 'Obrigado, {{email}}']],
         ]);
 
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
         $this->assertSame('input', $session->fresh()?->waiting);
 
         $this->answer($session, 'isso nao e email');
@@ -112,7 +112,7 @@ class EngineExtraNodesTest extends TestCase
     public function test_pergunta_invalida_tres_vezes_vai_a_fila_padrao_e_sair_funciona_nela(): void
     {
         $version = $this->line([['p', 'pergunta', ['texto' => 'Número do pedido?', 'variavel' => 'pedido', 'validacao' => 'numero']]]);
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->answer($session, 'abc');
         $this->answer($session, 'xyz');
@@ -122,7 +122,7 @@ class EngineExtraNodesTest extends TestCase
 
         $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'status' => TicketStatus::PENDENTE]);
         $this->ticket = $other;
-        $second = app(BotEngine::class)->start($other, $version);
+        $second = app(BotEngine::class)->startIfPending($other, $version);
         $this->answer($second, '#sair');
         $this->assertSame(TicketStatus::AGUARDANDO, $other->fresh()?->status);
     }
@@ -130,7 +130,7 @@ class EngineExtraNodesTest extends TestCase
     public function test_pergunta_de_numero_aceita_so_digitos(): void
     {
         $version = $this->line([['p', 'pergunta', ['texto' => 'Pedido?', 'variavel' => 'pedido', 'validacao' => 'numero']], ['f', 'mensagem', ['texto' => 'Pedido {{pedido}}']]]);
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->answer($session, '12345');
 
@@ -157,13 +157,13 @@ class EngineExtraNodesTest extends TestCase
         ]]);
 
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-30 10:00', 'America/Sao_Paulo'));
-        app(BotEngine::class)->start($this->ticket, $version);
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
         $this->assertSame(['Aberto'], $this->botTexts());
 
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-30 22:00', 'America/Sao_Paulo'));
         $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'status' => TicketStatus::PENDENTE]);
         $this->ticket = $other;
-        app(BotEngine::class)->start($other, $version);
+        app(BotEngine::class)->startIfPending($other, $version);
         $this->assertSame(['Fechado'], $this->botTexts());
     }
 
@@ -185,12 +185,12 @@ class EngineExtraNodesTest extends TestCase
             ],
         ]]);
 
-        $session = app(BotEngine::class)->start($this->ticket, $graph('igual', 'franca'));
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $graph('igual', 'franca'));
         $this->answer($session, 'FRANCA');
         $this->assertSame('SIM', $this->botTexts()[1]);
 
         $this->ticket = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'status' => TicketStatus::PENDENTE]);
-        $second = app(BotEngine::class)->start($this->ticket, $graph('contem', 'rib'));
+        $second = app(BotEngine::class)->startIfPending($this->ticket, $graph('contem', 'rib'));
         $this->answer($second, 'Franca');
         $this->assertSame('NAO', $this->botTexts()[1]);
     }
@@ -200,7 +200,7 @@ class EngineExtraNodesTest extends TestCase
         Http::fake(['*' => Http::response('erro', 500)]);
         $version = $this->line([['e', 'esperar', ['segundos' => 999]], ['f', 'mensagem', ['texto' => 'Pronto']]]);
 
-        app(BotEngine::class)->start($this->ticket, $version);
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         Sleep::assertSleptTimes(1);
         Sleep::assertSlept(fn ($duration): bool => $duration->totalSeconds === 30.0);
@@ -221,7 +221,7 @@ class EngineExtraNodesTest extends TestCase
             ['f', 'mensagem', ['texto' => 'Fim']],
         ]);
 
-        app(BotEngine::class)->start($this->ticket, $version);
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $media = Message::query()->where('ticket_id', $this->ticket->id)->where('type', 'media')->get();
         $this->assertCount(1, $media);
@@ -247,7 +247,7 @@ class EngineExtraNodesTest extends TestCase
             ['f', 'mensagem', ['texto' => 'Fim']],
         ]);
 
-        app(BotEngine::class)->start($this->ticket, $version);
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->assertSame(0, Message::query()->where('ticket_id', $this->ticket->id)->where('type', 'media')->count());
         $this->assertSame(['Fim'], $this->botTexts());
@@ -259,7 +259,7 @@ class EngineExtraNodesTest extends TestCase
             ['p', 'pergunta', ['texto' => 'Empresa?', 'variavel' => 'empresa', 'validacao' => 'texto']],
             ['s', 'salvar_contato', ['campo' => 'company', 'variavel' => 'empresa']],
         ]);
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->answer($session, 'Fluxie Ltda');
 
@@ -274,7 +274,7 @@ class EngineExtraNodesTest extends TestCase
             ['p', 'pergunta', ['texto' => 'Algo?', 'variavel' => 'x', 'validacao' => 'texto']],
             ['s', 'salvar_contato', ['campo' => 'wa_id', 'variavel' => 'x']],
         ]);
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->answer($session, 'hack');
 
@@ -297,7 +297,7 @@ class EngineExtraNodesTest extends TestCase
             ],
         ]]);
 
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
         $this->assertSame("Como podemos ajudar?\n\n1 - Orçamento\n2 - Segunda via\n\nPara falar com um atendente digite #sair", $this->botTexts()[0]);
 
         $this->answer($session, '2');
@@ -316,7 +316,7 @@ class EngineExtraNodesTest extends TestCase
             ],
             'edges' => [['from' => 'i', 'port' => 'out', 'to' => 'm'], ['from' => 'm', 'port' => 'opt:1', 'to' => 't']],
         ]]);
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->answer($session, '2');
 
@@ -332,7 +332,7 @@ class EngineExtraNodesTest extends TestCase
             ['b', 'etiquetar', ['tag_id' => $tag->id]],
         ]);
 
-        app(BotEngine::class)->start($this->ticket, $version);
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->assertSame(['Orçamento'], $this->ticket->tags()->pluck('name')->all());
     }

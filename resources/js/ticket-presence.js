@@ -230,13 +230,13 @@ document.addEventListener('alpine:init', () => {
         },
     });
 
-    // Iniciais de quem vê, no cabeçalho da conversa (até 3 e "+N"). Com `announce = false` só observa o canal, sem se anunciar como "vendo" (tela Equipe).
-    Alpine.data('ticketViewers', (ticketId, announce = true) => ({
+    // Iniciais de quem vê, no cabeçalho da conversa (até 3 e "+N").
+    Alpine.data('ticketViewers', (ticketId) => ({
         init() {
             const store = Alpine.store('ticketPresence');
 
             store.watch(ticketId);
-            if (announce) store.viewing(ticketId);
+            store.viewing(ticketId);
         },
         get badge() {
             return initialsBadge(Alpine.store('ticketPresence').viewers(ticketId));

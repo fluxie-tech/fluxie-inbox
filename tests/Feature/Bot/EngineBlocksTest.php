@@ -61,7 +61,7 @@ class EngineBlocksTest extends TestCase
             'edges' => array_map(fn (array $e): array => ['from' => $e[0], 'port' => $e[1], 'to' => $e[2]], $edges),
         ]]);
 
-        return app(BotEngine::class)->start($this->ticket, $version);
+        return app(BotEngine::class)->startIfPending($this->ticket, $version);
     }
 
     private function say(BotSession $session, string $text): void
@@ -139,7 +139,7 @@ class EngineBlocksTest extends TestCase
             ],
             'edges' => [['from' => 'i', 'port' => 'out', 'to' => 'p'], ['from' => 'p', 'port' => 'out', 'to' => 'n'], ['from' => 'n', 'port' => 'out', 'to' => 'e']],
         ]]);
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->say($session, '11222333000181');
 

@@ -9,7 +9,6 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WorkflowVersion;
 use App\Services\Bot\Nodes\NodeFactory;
-use LogicException;
 
 /**
  * Conduz a conversa do cliente pelo grafo publicado. Uma sessão por ticket; o ticket fica `pendente` até o bot
@@ -23,11 +22,6 @@ class BotEngine
     public const MAX_STEPS = 50;
 
     public function __construct(private readonly LiveSessions $sessions) {}
-
-    public function start(Ticket $ticket, WorkflowVersion $version): BotSession
-    {
-        return $this->startIfPending($ticket, $version) ?? throw new LogicException('O ticket não está na triagem do bot.');
-    }
 
     /** Nulo se o ticket saiu da triagem antes de a sessão nascer (o job leu o ticket pendente, mas a fusão o encerrou). */
     public function startIfPending(Ticket $ticket, WorkflowVersion $version): ?BotSession
