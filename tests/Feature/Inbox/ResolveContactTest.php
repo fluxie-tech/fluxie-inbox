@@ -46,6 +46,21 @@ class ResolveContactTest extends TestCase
         $this->assertSame(0, DB::table('contact_tag')->where('contact_id', $lid->id)->count());
     }
 
+    public function test_fusao_para_em_vinte_etiquetas(): void
+    {
+        $phoneTags = Tag::factory()->contato()->count(15)->create();
+        $lidTags = Tag::factory()->contato()->count(10)->create()->sortBy('id')->values();
+        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
+        $phone->tags()->attach($phoneTags->pluck('id')->all());
+        $lid->tags()->attach($lidTags->pluck('id')->all());
+
+        $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
+
+        $expected = [...$phoneTags->pluck('id')->all(), ...$lidTags->take(5)->pluck('id')->all()];
+        $this->assertEqualsCanonicalizing($expected, $phone->tags()->pluck('tags.id')->all());
+    }
+
     public function test_lid_com_sender_alt_vira_telefone_sem_o_sufixo_do_dispositivo(): void
     {
         $contact = $this->resolve(self::LID, '5516997524950:53@s.whatsapp.net');

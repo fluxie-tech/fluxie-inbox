@@ -2,6 +2,7 @@
 
 namespace App\Services\Inbox;
 
+use App\Actions\Contacts\ContactTags;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Events\TicketUpdated;
@@ -35,10 +36,21 @@ class MergeLidContact
         $this->mergeProfile($phone, $lid);
 
         // Antes de apagar o lid (o pivô cai junto): as etiquetas do contato dos dois registros ficam no telefone.
-        $phone->tags()->syncWithoutDetaching($lid->tags()->pluck('tags.id')->all());
+        $this->mergeTags($phone, $lid);
 
         // Antes de o telefone ser salvo: o `google_resource_name` é único.
         $lid->delete();
+    }
+
+    /** Até `ContactTags::MAX_TAGS`: o excedente do lid (as de maior id) é descartado, por decisão do dono. Com o telefone travado, como a tela. */
+    private function mergeTags(Contact $phone, Contact $lid): void
+    {
+        Contact::query()->whereKey($phone->id)->lockForUpdate()->first();
+
+        $room = max(0, ContactTags::MAX_TAGS - $phone->tags()->count());
+        $missing = $lid->tags()->whereNotIn('tags.id', $phone->tags()->select('tags.id'))->orderBy('tags.id')->limit($room)->pluck('tags.id')->all();
+
+        $phone->tags()->attach($missing);
     }
 
     private function mergeOpenTickets(Contact $phone, Contact $lid): void

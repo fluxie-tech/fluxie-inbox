@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Bot;
 
+use App\Actions\Contacts\ContactTags;
 use App\Enums\ClosedReason;
 use App\Enums\MessageOrigin;
 use App\Enums\NoteOrigin;
@@ -133,6 +134,17 @@ class LiveEffectsTest extends TestCase
         $this->assertSame([$contactTag->id], $this->contact->tags()->pluck('tags.id')->all());
         $this->assertSame([$ticketTag->id], $this->ticket->tags()->pluck('tags.id')->all());
         $this->assertEquals($before?->updated_at, $this->contact->fresh()?->updated_at);
+    }
+
+    public function test_bot_nao_aplica_a_vigesima_primeira_etiqueta_do_contato(): void
+    {
+        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS)->create()->pluck('id')->all());
+        $extra = Tag::factory()->contato()->create();
+
+        $this->fx->tag($extra);
+
+        $this->assertSame(ContactTags::MAX_TAGS, $this->contact->tags()->count());
+        $this->assertFalse($this->fx->hasTag($extra));
     }
 
     /** Efeito opcional: sem o contato (não acontece, o FK impede) o fluxo do bot não pode quebrar. */
