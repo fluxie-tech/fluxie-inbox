@@ -6,6 +6,7 @@ use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Alerts\Banner;
+use App\Livewire\Hooks\RenderIfAnyCallRenders;
 use App\Livewire\Inbox\TicketTags;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -97,5 +98,21 @@ class RenderIfAnyCallRendersTest extends TestCase
 
         $this->assertArrayHasKey('html', $screen->effects);
         $screen->assertSee('Loja Centro');
+    }
+
+    public function test_skip_gravado_antes_das_chamadas_vale_ate_o_fim(): void
+    {
+        $component = new Banner;
+        $hook = new RenderIfAnyCallRenders;
+        $hook->setComponent($component);
+        \Livewire\store($component)->set('skipRender', '<div>placeholder</div>');
+
+        // Duas chamadas que não pedem skip: o do Livewire (placeholder do lazy, filho descartado) continua valendo.
+        foreach ([1, 2] as $ignored) {
+            $finish = $hook->call();
+            $finish(null);
+        }
+
+        $this->assertSame('<div>placeholder</div>', $component->shouldSkipRender());
     }
 }
