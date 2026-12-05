@@ -200,6 +200,27 @@ class BellTest extends TestCase
         Event::assertDispatchedTimes(AlertsRead::class, 2);
     }
 
+    public function test_ler_um_alerta_so_avisa_as_outras_abas(): void
+    {
+        $eu = User::factory()->create();
+        $channel = Channel::factory()->create();
+        $eu->notify(new ChannelDown($channel));
+        $eu->notify(new ChannelDown($channel));
+        [$a, $b] = $eu->unreadNotifications()->get()->all();
+        $this->actingAs($eu);
+        Event::fake([AlertsRead::class]);
+
+        Livewire::test(Bell::class)->call('markRead', $a->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+
+        // Já lido: nada mudou, ninguém precisa reler.
+        Livewire::test(Bell::class)->call('markRead', $a->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+
+        Livewire::test(Bell::class)->call('open', $b->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 2);
+    }
+
     public function test_sino_ouve_o_aviso_de_leitura_das_outras_abas(): void
     {
         $eu = User::factory()->create();

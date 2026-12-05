@@ -72,6 +72,8 @@ class Bell extends Component
                 ->filter(fn (DatabaseNotification $other): bool => $this->slaTicketId($other) === $ticketId)
                 ->each(fn (DatabaseNotification $other) => $other->markAsRead());
         }
+
+        AlertsRead::ifChanged(1);
     }
 
     /** O ticket de um alerta de SLA (aviso ou estouro); 0 nos demais alertas. */
