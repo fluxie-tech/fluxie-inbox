@@ -5,7 +5,6 @@ namespace App\Services\Inbox;
 use App\Enums\MessageOrigin;
 use App\Models\Channel;
 use App\Models\Contact;
-use App\Models\Message;
 use App\Models\Ticket;
 use App\Services\Waha\WahaClient;
 use Illuminate\Support\Facades\Cache;
@@ -220,21 +219,7 @@ class Presence
         $stored = Cache::get($this->seenKey($ticket->id));
         $seenUpTo = is_numeric($stored) ? (int) $stored : 0; // o Redis devolve o inteiro como texto
 
-        // A ingestão grava o id da última mensagem do cliente: sem nada acima do visto, o banco nem é consultado. Marca ausente consulta.
-        $lastIn = Cache::get("presence-last-in:{$ticket->id}"); // a chave é a de {@see LastInboundMark}
-
-        if (is_numeric($lastIn) && (int) $lastIn <= $seenUpTo) {
-            return;
-        }
-
-        $received = Message::query()
-            ->where('ticket_id', $ticket->id)
-            ->where('direction', 'in')
-            ->whereNotNull('wa_message_id')
-            ->where('id', '>', $seenUpTo)
-            ->latest('sent_at')
-            ->limit(self::LAST_SEEN_IDS)
-            ->get();
+        $received = LastInboundMark::newerThan($ticket->id, $seenUpTo, self::LAST_SEEN_IDS);
 
         $ids = [];
         $newest = $seenUpTo;

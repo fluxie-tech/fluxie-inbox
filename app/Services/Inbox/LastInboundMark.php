@@ -2,6 +2,8 @@
 
 namespace App\Services\Inbox;
 
+use App\Models\Message;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -35,6 +37,29 @@ final class LastInboundMark
         } catch (Throwable $e) {
             Log::warning('Presença (marca do cliente) falhou e foi ignorada', ['erro' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * As últimas mensagens do cliente (com id do WhatsApp) acima de `$seenUpTo`. Marca que não passa do visto: nem consulta o banco.
+     *
+     * @return Collection<int, Message>
+     */
+    public static function newerThan(int $ticketId, int $seenUpTo, int $limit): Collection
+    {
+        $mark = Cache::get(self::key($ticketId));
+
+        if (is_numeric($mark) && (int) $mark <= $seenUpTo) {
+            return new Collection;
+        }
+
+        return Message::query()
+            ->where('ticket_id', $ticketId)
+            ->where('direction', 'in')
+            ->whereNotNull('wa_message_id')
+            ->where('id', '>', $seenUpTo)
+            ->latest('sent_at')
+            ->limit($limit)
+            ->get();
     }
 
     private static function key(int $ticketId): string
