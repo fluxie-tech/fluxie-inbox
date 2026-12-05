@@ -101,6 +101,21 @@ class HandleWahaEvent implements ShouldQueue
         $this->release(self::ACK_RETRY_SECONDS);
     }
 
+    /** `timestamp` do WAHA como chave de ordem, ou null se ausente ou fora da janela. */
+    private function statusTimestamp(WahaEvent $event): ?int
+    {
+        $at = data_get($event->payload, 'timestamp');
+
+        if (! is_int($at)) {
+            return null;
+        }
+
+        // Relógio adiantado ou unidade errada no `timestamp` deixaria o canal surdo a status verdadeiros: fora da janela, é como ausente.
+        $receivedMs = $event->received_at->getTimestampMs();
+
+        return $at >= $receivedMs - self::STATUS_TS_MAX_AGE_MS && $at <= $receivedMs + self::STATUS_TS_MAX_AHEAD_MS ? $at : null;
+    }
+
     private function applyStatus(WahaEvent $event): void
     {
         $raw = data_get($event->payload, 'payload.status');
@@ -121,17 +136,10 @@ class HandleWahaEvent implements ShouldQueue
         // Relê o `active`: o dono pode ter reativado o canal depois que o job o carregou.
         $channel->refresh();
 
-        $at = data_get($event->payload, 'timestamp');
-        $at = is_int($at) ? $at : null;
-
-        // Relógio adiantado ou unidade errada no `timestamp` deixaria o canal surdo a status verdadeiros: fora da janela, é como ausente.
-        if ($at !== null) {
-            $receivedMs = $event->received_at->getTimestampMs();
-            $at = $at >= $receivedMs - self::STATUS_TS_MAX_AGE_MS && $at <= $receivedMs + self::STATUS_TS_MAX_AHEAD_MS ? $at : null;
-        }
+        $at = $this->statusTimestamp($event);
 
         // O WAHA repete o webhook com atraso aleatório: um status gerado antes do último aplicado já é passado.
-        if ($at !== null && $channel->status_event_ms !== null && $at < $channel->status_event_ms) {
+        if ($at !== null && $at < ($channel->status_event_ms ?? 0)) {
             return;
         }
 
@@ -144,9 +152,7 @@ class HandleWahaEvent implements ShouldQueue
         $channel->status = $status;
         $channel->last_event_at = $event->received_at;
 
-        if ($at !== null) {
-            $channel->status_event_ms = $at;
-        }
+        $channel->status_event_ms = $at ?? $channel->status_event_ms;
 
         $channel->save();
 
