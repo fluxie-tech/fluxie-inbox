@@ -98,6 +98,18 @@ class QueueItemTest extends TestCase
         $this->assertCount(1, $contagens);
     }
 
+    public function test_dois_eventos_na_mesma_requisicao_mantem_o_redesenho(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $screen = Livewire::test(QueueItem::class);
+        $this->estourar();
+
+        $screen->update(calls: [['method' => 'onTicketUpdated', 'params' => [], 'path' => ''], ['method' => 'onTicketUpdated', 'params' => [], 'path' => '']]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSeeHtml('data-test="sla-badge"');
+    }
+
     public function test_realtime_reconnected_e_alerts_refresh_redesenham_mesmo_sem_mudar(): void
     {
         $this->estourar();

@@ -25,7 +25,7 @@ class Banner extends Component
     #[Locked]
     public int $breached = 0;
 
-    /** Marcado por `onTicketUpdated` para o `render()` da mesma requisição não contar de novo (não persiste). */
+    /** Marca "o número mudou nesta requisição": `onTicketUpdated` a liga para o `render()` da mesma requisição não contar de novo (não persiste). */
     private bool $counted = false;
 
     /** @return array<string, string> */
@@ -54,7 +54,8 @@ class Banner extends Component
     {
         $count = $this->breachedCount();
 
-        if ($count === $this->breached) {
+        // `counted`: um evento anterior desta requisição já mudou o número; o `skipRender` valeria para a requisição toda e o perderia.
+        if (! $this->counted && $count === $this->breached) {
             $this->skipRender();
 
             return;

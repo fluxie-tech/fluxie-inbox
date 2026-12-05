@@ -239,6 +239,19 @@ class BannerTest extends TestCase
         $this->assertCount(1, $contagens);
     }
 
+    public function test_dois_eventos_na_mesma_requisicao_mantem_o_redesenho(): void
+    {
+        $dono = User::factory()->create();
+        $this->actingAs($dono);
+        $screen = Livewire::test(Banner::class);
+        $this->estourar($dono);
+
+        $screen->update(calls: [['method' => 'onTicketUpdated', 'params' => [], 'path' => ''], ['method' => 'onTicketUpdated', 'params' => [], 'path' => '']]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSee('SLA estourado: 1');
+    }
+
     public function test_refresh_completo_regrava_o_numero_guardado(): void
     {
         $dono = User::factory()->create();

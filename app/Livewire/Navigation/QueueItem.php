@@ -24,7 +24,7 @@ class QueueItem extends Component
     #[Locked]
     public array $counts = ['waiting' => 0, 'breached' => 0];
 
-    /** Marcado por `onTicketUpdated` para o `render()` da mesma requisição não contar de novo (não persiste). */
+    /** Marca "os números mudaram nesta requisição": `onTicketUpdated` a liga para o `render()` da mesma requisição não contar de novo (não persiste). */
     private bool $counted = false;
 
     /** @return array<string, string> */
@@ -42,7 +42,8 @@ class QueueItem extends Component
     {
         $counts = $this->currentCounts();
 
-        if ($counts === $this->counts) {
+        // `counted`: um evento anterior desta requisição já mudou os números; o `skipRender` valeria para a requisição toda e os perderia.
+        if (! $this->counted && $counts === $this->counts) {
             $this->skipRender();
 
             return;
