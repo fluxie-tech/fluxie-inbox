@@ -1,10 +1,10 @@
-{{-- Raiz da Fila: o navegador esconde a lista (abaixo de `lg`) quando há conversa aberta e avisa o servidor de qual é (resources/js/ticket-details.js). --}}
+{{-- Raiz da Fila: o atributo `data-hide-below-lg` só vai no render da página (o morph o copiaria de volta depois do "Voltar"); o navegador esconde a lista (abaixo de `lg`) quando há conversa aberta e avisa o servidor de qual é (resources/js/ticket-details.js). --}}
 <section
     class="flex min-h-0 flex-col border-e border-line"
     x-data="queuePresence"
     x-bind:class="hiddenWhenOpen"
     x-effect="syncOpenTicket()"
-    @if ($openTicketId !== null) data-hide-below-lg @endif
+    @if ($openTicketId !== null && ! \Livewire\Livewire::isLivewireRequest()) data-hide-below-lg @endif
     data-client-presence="{{ json_encode($clientPresence, JSON_THROW_ON_ERROR) }}"
     data-presence-ttl="{{ config('presence.state_ttl_seconds') }}"
 >

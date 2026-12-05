@@ -304,7 +304,7 @@ class Inbox extends Component
 
         if ($contactId !== match ($this->ticketId) {
             null => null,
-            default => Ticket::query()->whereKey($this->ticketId)->value('contact_id'),
+            default => Ticket::query()->readableBy($this->user())->whereKey($this->ticketId)->value('contact_id'),
         }) {
             $this->skipRender();
         }

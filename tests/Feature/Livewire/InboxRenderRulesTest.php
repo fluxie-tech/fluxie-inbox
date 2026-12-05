@@ -118,6 +118,17 @@ class InboxRenderRulesTest extends TestCase
         $this->assertArrayNotHasKey('html', $screen->effects);
     }
 
+    /** `ticketId` é público (o cliente o escreve): o contato de um ticket que o usuário não lê não decide o redesenho. */
+    public function test_contato_de_ticket_ilegivel_nao_redesenha(): void
+    {
+        $alheio = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->admin->id, 'sector_id' => null]);
+        $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Inbox::class)->set('ticketId', $alheio->id);
+
+        $screen->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $alheio->contact_id]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
     public function test_contato_com_id_invalido_nao_redesenha(): void
     {
         $screen = $this->screen($this->ticket());

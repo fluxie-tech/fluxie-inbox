@@ -16,7 +16,8 @@ document.addEventListener('alpine:init', () => {
 });
 
 // A abertura pelo servidor falhou (403 num ticket que o usuário não vê, rede): o card clicado já foi destacado, então o destaque volta
-// ao ticket que segue aberto no Inbox.
+// ao ticket que segue aberto no Inbox. O `fail` também dispara se a requisição for cancelada (cliques rápidos em dois cards): o destaque
+// pode voltar por um instante e o `x-effect` da Fila o corrige.
 const hookCommit = () => window.Livewire.hook('commit', ({ component, fail }) => {
     if (component.name === 'inbox.inbox') fail(() => window.Alpine.store('openTicket').set(component.$wire.ticketId ?? null));
 });

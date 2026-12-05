@@ -65,6 +65,16 @@ class InboxQueueComponentTest extends TestCase
         $this->queue()->assertDontSeeHtml('data-hide-below-lg');
     }
 
+    /** Redesenhada pelo Livewire (eco, ação), a Fila não repõe o atributo: o morph o copiaria de volta depois do "Voltar". */
+    public function test_redesenho_pelo_livewire_nao_remarca_para_esconder(): void
+    {
+        $aberto = $this->ticket('Alice Aberta');
+
+        $this->queue(['openTicketId' => $aberto->id])
+            ->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $aberto->id])
+            ->assertDontSeeHtml('data-hide-below-lg');
+    }
+
     public function test_card_chama_o_pai_e_destaca_no_navegador(): void
     {
         $this->ticket('Alice Aberta');
