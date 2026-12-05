@@ -159,3 +159,24 @@ export function isDismissed(entry, now, signature, kind) {
 
     return signature === entry.signature;
 }
+
+/** Em quantos ms vence a próxima dispensa à vista (menor `until` futuro; `kind` aplica o teto de 2x a regra), ou null se nenhuma vence. */
+export function nextDismissExpiry(entries, now) {
+    const waits = entries
+        .filter((entry) => entry && typeof entry.until === 'number' && Number.isFinite(entry.until) && entry.until > now)
+        .filter((entry) => !DISMISSALS[entry.kind] || DISMISSALS[entry.kind].ms === null || entry.until - now <= DISMISSALS[entry.kind].ms * 2)
+        .map((entry) => entry.until - now);
+
+    return waits.length ? Math.min(...waits) : null;
+}
+
+// Voltar à aba só relê tudo depois deste tempo fora (ou com o socket fora do ar): antes disso o Reverb não perdeu nada.
+export const RETURN_REFRESH_MS = 60_000;
+
+export function shouldRefreshOnReturn(hiddenAt, now, socketState) {
+    if (hiddenAt === null || hiddenAt === undefined || now < hiddenAt || now - hiddenAt >= RETURN_REFRESH_MS) {
+        return true;
+    }
+
+    return socketState !== undefined && socketState !== 'connected';
+}

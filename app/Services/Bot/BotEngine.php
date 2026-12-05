@@ -23,9 +23,14 @@ class BotEngine
 
     public function __construct(private readonly LiveSessions $sessions) {}
 
-    public function start(Ticket $ticket, WorkflowVersion $version): BotSession
+    /** Nulo se o ticket saiu da triagem antes de a sessão nascer (o job leu o ticket pendente, mas a fusão o encerrou). */
+    public function startIfPending(Ticket $ticket, WorkflowVersion $version): ?BotSession
     {
         $run = $this->sessions->start($this, $ticket, $version);
+
+        if ($run === null) {
+            return null;
+        }
 
         $this->begin($run);
 

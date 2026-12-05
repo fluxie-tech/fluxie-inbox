@@ -217,19 +217,37 @@ class ContactCard extends Component
     }
 
     /**
-     * Um ticket do contato mudou: a lista de atendimentos anteriores se atualiza, menos com o formulário aberto. Ticket de outro
-     * contato não redesenha; a reconexão (sem payload) relê sempre.
+     * As duas fichas listam os atendimentos do contato com o status, então as duas ouvem `ticket.updated`.
+     *
+     * @return array<string, string>
+     */
+    public function getListeners(): array
+    {
+        return ['echo-private:inbox,.ticket.updated' => 'refresh'];
+    }
+
+    /**
+     * Um ticket do contato mudou (`ticket.updated`) ou o websocket reconectou (`realtime-reconnected`, sem payload, que sempre relê):
+     * a lista de atendimentos se atualiza, menos com o formulário aberto. Ticket de outro contato não redesenha.
      *
      * @param  array{ticket_id?: int|string}  $payload
      */
-    #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
     public function refresh(array $payload = []): void
     {
         $id = $payload['ticket_id'] ?? null;
         $ticketId = $id === null ? null : filter_var($id, FILTER_VALIDATE_INT);
 
-        if ($this->editing || ! $this->compact || ($id !== null && ($ticketId === false || ! $this->contact()->tickets()->whereKey($ticketId)->exists()))) {
+        if ($this->editing) {
+            $this->skipRender();
+
+            return;
+        }
+
+        // Contato apagado (a fusão do lid): não há o que reler.
+        $contact = Contact::query()->find($this->contactId);
+
+        if ($contact === null || ($id !== null && ($ticketId === false || ! $contact->tickets()->whereKey($ticketId)->exists()))) {
             $this->skipRender();
         }
     }
@@ -242,18 +260,36 @@ class ContactCard extends Component
     #[On('echo-private:inbox,.contact.updated')]
     public function contactUpdated(array $payload = []): void
     {
-        if (($payload['contact_id'] ?? null) !== $this->contactId || $this->editing) {
+        // Contato apagado (o lid mesclado ao telefone): nada a reler.
+        $contact = ($payload['contact_id'] ?? null) === $this->contactId && ! $this->editing ? Contact::query()->find($this->contactId) : null;
+
+        if ($contact === null) {
             $this->skipRender();
 
             return;
         }
 
-        $this->form->fillFrom($this->contact());
+        $this->form->fillFrom($contact);
     }
 
-    public function render(ContactCardData $data): View
+    /** Uma etiqueta foi renomeada ou apagada em Configurações: as etiquetas da ficha se releem. Com o formulário aberto a ficha não redesenha: as etiquetas ficam como estavam até salvar ou cancelar. */
+    #[On('echo-private:inbox,.tags.changed')]
+    public function tagsChanged(): void
     {
-        $contact = $this->contact();
+        if ($this->editing) {
+            $this->skipRender();
+        }
+    }
+
+    public function render(ContactCardData $data): View|string
+    {
+        $contact = Contact::query()->find($this->contactId);
+
+        // Contato apagado com a ficha aberta (o lid mesclado ao telefone): a ficha fica vazia em vez de dar 404.
+        if ($contact === null) {
+            return '<div></div>';
+        }
+
         $user = auth()->user();
         assert($user instanceof User);
 

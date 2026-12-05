@@ -87,9 +87,23 @@ class EngineCoreTest extends TestCase
         return TicketEvent::query()->where('ticket_id', $this->ticket->id)->where('type', $type)->latest('id')->first();
     }
 
+    /** O job leu o ticket pendente; a fusão de contatos o encerrou como mesclado antes do `start`: o bot não nasce. */
+    public function test_bot_nao_comeca_em_ticket_encerrado_pela_fusao(): void
+    {
+        Ticket::query()->whereKey($this->ticket->id)->update(['status' => TicketStatus::ENCERRADO->value, 'closed_reason' => ClosedReason::MESCLADO->value]);
+
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
+
+        $this->assertNull($session);
+        $this->assertSame(0, BotSession::query()->count());
+        $this->assertNull($this->event('bot_started'));
+        $this->assertSame([], $this->botTexts());
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
     public function test_fluxo_simples_saudacao_menu_de_setores_e_encaminhamento(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->assertSame(['Olá Maria!', "Escolha\n\n1 - Vendas\n2 - Suporte\n\nPara falar com um atendente digite #sair"], $this->botTexts());
         $this->assertSame('menu', $session->fresh()?->waiting);
@@ -112,7 +126,7 @@ class EngineCoreTest extends TestCase
 
     public function test_opcao_invalida_repete_duas_vezes_e_na_terceira_vai_a_fila_padrao(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->say($session, '9');
         $this->say($session, 'oi');
@@ -132,7 +146,7 @@ class EngineCoreTest extends TestCase
 
     public function test_audio_no_menu_conta_como_opcao_invalida(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->say($session, '', 'media');
 
@@ -143,7 +157,7 @@ class EngineCoreTest extends TestCase
 
     public function test_sair_em_qualquer_caixa_vai_a_fila_padrao(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->say($session, '  #SAIR ');
 
@@ -169,7 +183,7 @@ class EngineCoreTest extends TestCase
     public function test_aviso_de_encaminhamento_do_workflow_vence_o_padrao(): void
     {
         CompanySettings::save(['name' => 'Fluxie Distribuidora']);
-        $session = app(BotEngine::class)->start($this->ticket, $this->withMessages(['encaminhamento_setor' => 'Oi {{nome}}, {{empresa}} vai te atender em {{setor}} (protocolo {{protocolo}}) {{xyz}}']));
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->withMessages(['encaminhamento_setor' => 'Oi {{nome}}, {{empresa}} vai te atender em {{setor}} (protocolo {{protocolo}}) {{xyz}}']));
 
         $this->say($session, '#sair');
 
@@ -181,7 +195,7 @@ class EngineCoreTest extends TestCase
     {
         Sector::query()->update(['status' => 'desativado']);
 
-        app(BotEngine::class)->start($this->ticket, $this->withMessages(['encaminhamento_geral' => 'Já já chamo alguém, {{nome}}. Protocolo {{protocolo}}.']));
+        app(BotEngine::class)->startIfPending($this->ticket, $this->withMessages(['encaminhamento_geral' => 'Já já chamo alguém, {{nome}}. Protocolo {{protocolo}}.']));
 
         $texts = $this->botTexts();
         $this->assertSame('Já já chamo alguém, Maria. Protocolo '.$this->ticket->protocol.'.', end($texts));
@@ -189,7 +203,7 @@ class EngineCoreTest extends TestCase
 
     public function test_opcao_invalida_do_workflow_vence_o_padrao(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->withMessages(['opcao_invalida' => 'Do workflow, {{nome}}.']));
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->withMessages(['opcao_invalida' => 'Do workflow, {{nome}}.']));
 
         $this->say($session, '9');
 
@@ -198,7 +212,7 @@ class EngineCoreTest extends TestCase
 
     public function test_aviso_de_opcao_invalida_do_bloco_vence_o_do_workflow(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->withMessages(['opcao_invalida' => 'Do workflow'], ['texto' => 'Escolha', 'invalido' => 'Do bloco']));
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->withMessages(['opcao_invalida' => 'Do workflow'], ['texto' => 'Escolha', 'invalido' => 'Do bloco']));
 
         $this->say($session, '9');
 
@@ -212,7 +226,7 @@ class EngineCoreTest extends TestCase
             [['i', 'out', 'p'], ['p', 'out', 't']],
         )->graph;
         $graph['settings'] = ['mensagens' => ['resposta_invalida' => 'Só números, por favor.']];
-        $session = app(BotEngine::class)->start($this->ticket, WorkflowVersion::factory()->create(['graph' => $graph]));
+        $session = app(BotEngine::class)->startIfPending($this->ticket, WorkflowVersion::factory()->create(['graph' => $graph]));
 
         $this->say($session, 'abc');
 
@@ -221,12 +235,12 @@ class EngineCoreTest extends TestCase
 
     public function test_rodape_do_workflow_e_rodape_vazio_some(): void
     {
-        app(BotEngine::class)->start($this->ticket, $this->withMessages(['rodape_sair' => 'Digite #sair para falar com gente']));
+        app(BotEngine::class)->startIfPending($this->ticket, $this->withMessages(['rodape_sair' => 'Digite #sair para falar com gente']));
         $this->assertSame("Escolha\n\n1 - Vendas\n2 - Suporte\n\nDigite #sair para falar com gente", $this->botTexts()[0]);
 
         Message::query()->where('ticket_id', $this->ticket->id)->delete();
         BotSession::query()->where('ticket_id', $this->ticket->id)->delete();
-        $session = app(BotEngine::class)->start($this->ticket, $this->withMessages(['rodape_sair' => '']));
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->withMessages(['rodape_sair' => '']));
         $this->assertSame("Escolha\n\n1 - Vendas\n2 - Suporte", $this->botTexts()[0]);
 
         $this->say($session, '#sair');
@@ -241,14 +255,14 @@ class EngineCoreTest extends TestCase
             [['i', 'out', 'g'], ['g', 'out', 't']],
         );
 
-        app(BotEngine::class)->start($this->ticket, $version);
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->assertSame(['Bem-vindo a Fluxie Distribuidora'], $this->botTexts());
     }
 
     public function test_numero_com_assinatura_do_cliente_escolhe_o_setor(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->say($session, "*#Jessé:*\n2");
 
@@ -260,7 +274,7 @@ class EngineCoreTest extends TestCase
 
     public function test_valores_diferentes_na_mesma_mensagem_contam_como_opcao_invalida(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->say($session, "1\n2");
 
@@ -271,7 +285,7 @@ class EngineCoreTest extends TestCase
 
     public function test_assinatura_sem_numero_conta_como_opcao_invalida(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->say($session, "*#Jessé:*\nopa");
 
@@ -282,7 +296,7 @@ class EngineCoreTest extends TestCase
 
     public function test_sair_numa_linha_com_assinatura_vai_a_fila_padrao(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->say($session, "*#Jessé:*\n#sair");
 
@@ -294,7 +308,7 @@ class EngineCoreTest extends TestCase
 
     public function test_sair_vence_o_numero_na_mesma_mensagem(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $this->say($session, "2\n#sair");
 
@@ -306,7 +320,7 @@ class EngineCoreTest extends TestCase
     {
         Sector::query()->update(['status' => 'desativado']);
 
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
         $fresh = $this->ticket->fresh();
         $this->assertSame(TicketStatus::AGUARDANDO, $fresh?->status);
@@ -317,7 +331,7 @@ class EngineCoreTest extends TestCase
 
     public function test_setor_desativado_depois_de_publicar_cai_na_fila_padrao(): void
     {
-        $session = app(BotEngine::class)->start($this->ticket, $this->simple());
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
         $this->suporte->update(['status' => 'desativado']);
 
         $this->say($session, '2');
@@ -332,7 +346,7 @@ class EngineCoreTest extends TestCase
             [['i', 'out', 'a'], ['a', 'out', 'a']],
         );
 
-        app(BotEngine::class)->start($this->ticket, $version);
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->assertLessThanOrEqual(50, count($this->botTexts()) - 1);
         $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
@@ -346,7 +360,7 @@ class EngineCoreTest extends TestCase
             [['i', 'out', 'a'], ['a', 'out', 'e']],
         );
 
-        $session = app(BotEngine::class)->start($this->ticket, $version);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $fresh = $this->ticket->fresh();
         $this->assertSame(TicketStatus::ENCERRADO, $fresh?->status);

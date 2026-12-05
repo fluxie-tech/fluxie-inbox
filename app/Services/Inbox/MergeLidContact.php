@@ -2,8 +2,10 @@
 
 namespace App\Services\Inbox;
 
+use App\Actions\Contacts\ContactTags;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
+use App\Events\ContactUpdated;
 use App\Events\TicketUpdated;
 use App\Models\BotSession;
 use App\Models\Contact;
@@ -27,6 +29,11 @@ class MergeLidContact
 
     public function __invoke(Contact $phone, Contact $lid): void
     {
+        $this->lockBotSessions($phone, $lid);
+        $this->lockContacts($phone, $lid);
+        // Lidos antes das travas: o perfil mesclado parte do que o banco tem agora.
+        $phone->refresh();
+        $lid->refresh();
         $this->mergeOpenTickets($phone, $lid);
 
         Ticket::query()->where('contact_id', $lid->id)->update(['contact_id' => $phone->id]);
@@ -35,10 +42,39 @@ class MergeLidContact
         $this->mergeProfile($phone, $lid);
 
         // Antes de apagar o lid (o pivô cai junto): as etiquetas do contato dos dois registros ficam no telefone.
-        $phone->tags()->syncWithoutDetaching($lid->tags()->pluck('tags.id')->all());
+        $this->mergeTags($phone, $lid);
 
         // Antes de o telefone ser salvo: o `google_resource_name` é único.
         $lid->delete();
+
+        // As listas que ainda mostram o lid (Contatos, Histórico) se releem; o aviso sai depois do commit da fusão.
+        ContactUpdated::dispatch($lid->id);
+    }
+
+    /** A ordem do bot (`LiveEffects::exclusive`): sessão, contato, ticket. O `mergeTickets` abandona a sessão do ticket perdedor, então ela é travada antes de qualquer contato. */
+    private function lockBotSessions(Contact $phone, Contact $lid): void
+    {
+        $tickets = Ticket::query()->whereIn('contact_id', [$phone->id, $lid->id])->where('status', '<>', TicketStatus::ENCERRADO->value)->select('id');
+
+        BotSession::query()->whereIn('ticket_id', $tickets)->active()->orderBy('id')->lockForUpdate()->get();
+    }
+
+    /**
+     * Os contatos primeiro, depois os tickets: a mesma ordem do bot (`ContactTags::add` trava o contato e só então o ticket é
+     * atualizado), então os dois não se esperam em ciclo. Em ordem de id; mesmo modo da tela, que não barra mensagem nem ticket.
+     */
+    private function lockContacts(Contact $phone, Contact $lid): void
+    {
+        Contact::query()->whereKey([$phone->id, $lid->id])->orderBy('id')->lock('for no key update')->get();
+    }
+
+    /** Roda dentro da transação do `ResolveContact`, com os contatos já travados. Até `ContactTags::MAX_TAGS`: o excedente do lid (as de maior id) é descartado, por decisão do dono. */
+    private function mergeTags(Contact $phone, Contact $lid): void
+    {
+        $room = max(0, ContactTags::MAX_TAGS - $phone->tags()->count());
+        $missing = $lid->tags()->whereNotIn('tags.id', $phone->tags()->select('tags.id'))->orderBy('tags.id')->limit($room)->pluck('tags.id')->all();
+
+        $phone->tags()->attach($missing);
     }
 
     private function mergeOpenTickets(Contact $phone, Contact $lid): void
@@ -70,6 +106,7 @@ class MergeLidContact
         [$survivor, $loser] = $ordered;
 
         Message::query()->where('ticket_id', $loser->id)->update(['ticket_id' => $survivor->id]);
+        LastInboundMark::forget($survivor->id);
 
         $survivor->forceFill([
             'last_inbound_at' => $this->later($survivor->last_inbound_at, $loser->last_inbound_at),

@@ -62,26 +62,43 @@ class TeamPageTest extends TestCase
         }
     }
 
-    public function test_contagem_atualiza_com_ticket_updated(): void
+    public function test_contagem_atualiza_ao_redesenhar_pelo_refresh(): void
     {
         $maria = User::factory()->create(['name' => 'Maria Souza']);
         $page = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->assertSee('0 em atendimento');
 
         $this->ticket(TicketStatus::EM_ATENDIMENTO, $maria);
-        $page->dispatch('echo-private:inbox,.ticket.updated')->assertSee('1 em atendimento');
+        // O navegador pede o redesenho pelo `$refresh` (com freio), não por um ouvinte do servidor.
+        $page->call('$refresh')->assertSee('1 em atendimento');
     }
 
-    public function test_assina_so_conversas_aguardando_e_em_atendimento(): void
+    public function test_equipe_nao_ouve_ticket_updated_no_servidor(): void
+    {
+        $page = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class);
+
+        $this->assertNotContains('echo-private:inbox,.ticket.updated', $page->effects['listeners'] ?? []);
+        $this->assertContains('realtime-reconnected', $page->effects['listeners'] ?? []);
+    }
+
+    public function test_equipe_nao_assina_canal_por_conversa(): void
     {
         $aguardando = $this->ticket(TicketStatus::AGUARDANDO);
         $atendendo = $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create());
         $pendente = $this->ticket(TicketStatus::PENDENTE);
         $encerrado = $this->ticket(TicketStatus::ENCERRADO);
 
-        Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)
-            ->assertSeeHtml('data-team-watch="'.$aguardando->id.'"')
-            ->assertSeeHtml('data-team-watch="'.$atendendo->id.'"')
-            ->assertDontSeeHtml('data-team-watch="'.$pendente->id.'"')
-            ->assertDontSeeHtml('data-team-watch="'.$encerrado->id.'"');
+        $page = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)
+            ->assertDontSeeHtml('ticketViewers(');
+
+        $html = $page->html();
+        $this->assertMatchesRegularExpression('/data-team-tickets="([^"]*)"/', $html);
+        preg_match('/data-team-tickets="([^"]*)"/', $html, $m);
+        $tickets = json_decode(html_entity_decode($m[1]), true);
+
+        $this->assertEqualsCanonicalizing([(string) $aguardando->id, (string) $atendendo->id], array_keys($tickets));
+        $this->assertSame($aguardando->protocol, $tickets[$aguardando->id]['protocol']);
+        $this->assertSame($aguardando->contact->label(), $tickets[$aguardando->id]['contact']);
+        $this->assertArrayNotHasKey($pendente->id, $tickets);
+        $this->assertArrayNotHasKey($encerrado->id, $tickets);
     }
 }

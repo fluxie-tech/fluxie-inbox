@@ -107,10 +107,32 @@ final class TicketQueueQuery
             return new EloquentCollection;
         }
 
-        return Ticket::query()->inHistoryOf($user)->where('closed_at', '>=', now()->subDays(self::CLOSED_TAB_DAYS))
-            ->where(fn (Builder $q) => $q->whereNull('closed_reason')->orWhere('closed_reason', '<>', ClosedReason::IMPORTADO->value))
+        return $this->closedTab($user)
             ->tap(fn (Builder $q) => TicketTextSearch::apply($q, $search))
             ->with(['contact', 'closeReason'])->orderByDesc('closed_at')->orderByDesc('id')->limit(self::CLOSED_TAB_LIMIT)->get();
+    }
+
+    /**
+     * O conjunto da aba "Encerrados", antes da busca e do limite.
+     *
+     * @return Builder<Ticket>
+     */
+    private function closedTab(User $user): Builder
+    {
+        return Ticket::query()->inHistoryOf($user)->where('closed_at', '>=', now()->subDays(self::CLOSED_TAB_DAYS))
+            ->where(fn (Builder $q) => $q->whereNull('closed_reason')->orWhere('closed_reason', '<>', ClosedReason::IMPORTADO->value));
+    }
+
+    /** A Fila desenha este contato? Num ticket aberto visível, na aba "Encerrados" ou no ticket aberto na tela (qualquer um que o usuário leia). */
+    public function showsContact(User $user, int $contactId, ?int $openTicketId): bool
+    {
+        // Uma consulta só: o contato tem ticket em algum dos três conjuntos (subconsultas por id: o `visibleTo` do admin não põe condição).
+        return Ticket::query()->where('contact_id', $contactId)
+            ->where(fn (Builder $any) => $any
+                ->whereIn('tickets.id', Ticket::query()->visibleTo($user)->select('tickets.id'))
+                ->orWhereIn('tickets.id', $this->closedTab($user)->select('tickets.id'))
+                ->when($openTicketId !== null, fn (Builder $q) => $q->orWhereIn('tickets.id', Ticket::query()->readableBy($user)->whereKey($openTicketId)->select('tickets.id'))))
+            ->exists();
     }
 
     /**

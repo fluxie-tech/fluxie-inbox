@@ -4,6 +4,7 @@ namespace App\Livewire\Settings;
 
 use App\Enums\TagColor;
 use App\Enums\TagScope;
+use App\Events\TagsChanged;
 use App\Models\Tag;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
@@ -77,7 +78,13 @@ class Tags extends Component
             return;
         }
 
-        $tag->fill(['name' => $this->name, 'scope' => $this->scope, 'color' => $this->color])->save();
+        $tag->fill(['name' => $this->name, 'scope' => $this->scope, 'color' => $this->color]);
+        $renamed = $tag->exists && $tag->isDirty(['name', 'scope', 'color']);
+        $tag->save();
+
+        if ($renamed) {
+            TagsChanged::dispatch();
+        }
 
         $this->resetForm();
     }
@@ -86,7 +93,9 @@ class Tags extends Component
     {
         $this->authorize('supervisor');
 
-        Tag::query()->whereKey($id)->delete();
+        if (Tag::query()->whereKey($id)->delete() > 0) {
+            TagsChanged::dispatch();
+        }
     }
 
     public function cancel(): void

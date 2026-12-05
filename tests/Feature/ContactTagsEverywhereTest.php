@@ -69,4 +69,14 @@ class ContactTagsEverywhereTest extends TestCase
             ->set('search', 'Maria')
             ->assertSeeHtml('data-testid="match-chip"');
     }
+
+    public function test_nova_conversa_aberta_rele_a_etiqueta_renomeada_com_o_evento(): void
+    {
+        $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);
+        Contact::factory()->create(['name' => 'Maria Souza'])->tags()->attach($tag);
+        $modal = Livewire::actingAs($this->admin)->test(NewConversation::class)->set('search', 'Maria')->assertSee('Antiga');
+        $tag->update(['name' => 'Renomeada']);
+
+        $modal->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+    }
 }

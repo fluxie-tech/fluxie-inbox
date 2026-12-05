@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Actions\Contacts\ContactTags;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\TicketUpdated;
@@ -101,6 +102,83 @@ class ContactCardTagsTest extends TestCase
 
         $this->card(['compact' => true])->assertSee('Inadimplente');
         $this->card(['compact' => false])->assertSee('Inadimplente');
+    }
+
+    public function test_etiqueta_do_contato_renomeada_aparece_com_o_evento(): void
+    {
+        $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);
+        $this->contact->tags()->attach($tag);
+
+        foreach ([true, false] as $compact) {
+            $card = $this->card(['compact' => $compact])->assertSee('Antiga');
+            $tag->update(['name' => 'Renomeada']);
+
+            $screen = $card->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+            $this->assertArrayHasKey('html', $screen->effects);
+            $tag->update(['name' => 'Antiga']);
+        }
+    }
+
+    public function test_etiqueta_renomeada_nao_redesenha_a_ficha_em_edicao_compacta_nem_completa(): void
+    {
+        foreach ([true, false] as $compact) {
+            $card = $this->card(['compact' => $compact])->call('toggleEdit');
+
+            $this->assertArrayNotHasKey('html', $card->dispatch('echo-private:inbox,.tags.changed')->effects);
+        }
+    }
+
+    public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_ficha(): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $card = $this->card();
+        $done = false;
+        Tag::retrieved(function (Tag $found) use (&$done): void {
+            if (! $done) {
+                $done = true;
+                Tag::query()->whereKey($found->id)->delete();
+            }
+        });
+
+        $card->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(0, $this->contact->tags()->count());
+    }
+
+    public function test_etiqueta_que_mudou_de_escopo_no_meio_de_aplicar_nao_e_aplicada(): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $card = $this->card();
+        $done = false;
+        Tag::retrieved(function (Tag $found) use (&$done): void {
+            if (! $done) {
+                $done = true;
+                Tag::query()->whereKey($found->id)->update(['scope' => 'conversa']);
+            }
+        });
+
+        $card->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(0, $this->contact->tags()->count());
+    }
+
+    public function test_limite_vale_dentro_da_transacao_mesmo_com_outra_aplicacao_no_meio(): void
+    {
+        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS - 1)->create());
+        $tag = Tag::factory()->contato()->create();
+        $other = Tag::factory()->contato()->create();
+        $card = $this->card();
+        $reads = 0;
+        // A segunda leitura da etiqueta é a releitura travada: outra aplicação entrou antes da contagem.
+        Tag::retrieved(function (Tag $found) use (&$reads, $tag, $other): void {
+            if ($found->id === $tag->id && ++$reads === 2) {
+                $this->contact->tags()->attach($other->id);
+            }
+        });
+
+        $card->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(ContactTags::MAX_TAGS, $this->contact->tags()->count());
     }
 
     public function test_sem_etiqueta_do_contato_no_catalogo_o_seletor_nao_aparece(): void

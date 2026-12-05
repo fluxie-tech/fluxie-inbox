@@ -383,6 +383,55 @@ class ContactCardCompactTest extends TestCase
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $new->id])->assertSee((string) $new->protocol);
     }
 
+    public function test_as_duas_fichas_ouvem_ticket_updated_e_a_completa_so_redesenha_pelo_ticket_do_contato(): void
+    {
+        $full = $this->card();
+        $compact = $this->card(['compact' => true]);
+
+        foreach ([$full, $compact] as $screen) {
+            $this->assertContains('echo-private:inbox,.ticket.updated', $screen->effects['listeners']);
+            $this->assertContains('echo-private:inbox,.contact.updated', $screen->effects['listeners']);
+            $this->assertContains('realtime-reconnected', $screen->effects['listeners']);
+        }
+    }
+
+    public function test_ficha_completa_redesenha_com_ticket_do_contato_e_nao_com_o_de_outro(): void
+    {
+        $contact = Contact::factory()->create();
+        $full = $this->card(['contactId' => $contact->id]);
+        $own = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => $contact->id]);
+        $foreign = Ticket::factory()->create(['channel_id' => $own->channel_id, 'contact_id' => Contact::factory()->create()->id]);
+
+        $other = $full->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $foreign->id]);
+        $this->assertArrayNotHasKey('html', $other->effects, 'ticket de outro contato não redesenha a ficha completa');
+
+        $mine = $full->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $own->id]);
+        $this->assertArrayHasKey('html', $mine->effects);
+    }
+
+    public function test_contact_updated_do_contato_apagado_pela_fusao_nao_quebra_a_ficha_aberta(): void
+    {
+        $screen = $this->card();
+        $this->contact->delete();
+
+        $screen->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])->assertOk();
+    }
+
+    public function test_ticket_updated_e_reconexao_com_o_contato_apagado_nao_quebram_a_ficha_aberta(): void
+    {
+        $ticket = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card();
+        $this->contact->tickets()->update(['contact_id' => Contact::factory()->create()->id]);
+        $this->contact->delete();
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])->assertOk();
+        $this->assertArrayNotHasKey('html', $screen->effects);
+        $screen->dispatch('realtime-reconnected')->assertOk();
+        $this->assertArrayNotHasKey('html', $screen->effects);
+        // Etiqueta renomeada em Configurações chega à ficha do contato apagado: a ficha some, sem 404.
+        $screen->dispatch('echo-private:inbox,.tags.changed')->assertOk()->assertDontSee($this->contact->label());
+    }
+
     public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void
     {
         $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);

@@ -78,9 +78,6 @@ corrigido em `feat/fora-do-horario-e-ordem-da-fila` (erro permanente por item vi
 
 Branch `feat/tempo-real-e-presenca`.
 
-- `app/Livewire/Inbox/Inbox.php:297`, `app/Livewire/History/Index.php:118`, `app/Livewire/Contacts/Index.php:109`: Fila, Histórico e
-  Contatos re-renderizam em todo `contact.updated`, mesmo de contato fora da tela (a spec, parte 2, pedia "só se o contato está
-  na tela"). Rajada real: `PullFromGoogleJob` (até 200 por rodada). Saída se pesar: debounce no cliente.
 - `resources/js/composer-mode.js:44`: o rascunho de nota some da vista depois do reload (o `init` só carrega o de `reply`). Já
   existia; agora a aba recarrega sozinha. Saída: lembrar o modo no `sessionStorage`.
 - Sete arquivos de teste (commit 4e17ddb4): `Queue::assertNotPushed(Job)` no lugar de `assertNothingPushed()` é mais frouxo, outro
@@ -93,11 +90,9 @@ Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar
 
 - T2, `tests/Feature/Inbox/AgentTypingTest.php`: o teste de limite usa a chave do rate limit escrita à mão (`presence:{id}`); se a chave mudar, o teste passa sem provar nada.
 - T3, `resources/js/presence-state.js` (`needsRequest`, `typingLabel:78`): `needsRequest` ignora membros; faltam testes de borda em 30 e 45 s; `typingLabel` com nome vazio; entradas vencidas ficam sem poda.
-- T4, `resources/js/ticket-presence.js`: `selfId` NaN sem a meta `alert-user`; `tick` incrementa `version` sem mudança (custo com N cards; medir no staging); o store não tem teste automatizado; `resources/js/echo.js:22-36` perde o status HTTP do erro do authorizer e captura o `socketId` antes do atraso; sem tratamento de pagehide/bfcache.
+- T4, `resources/js/ticket-presence.js`: `selfId` NaN sem a meta `alert-user`; o store não tem teste automatizado; `resources/js/echo.js:22-36` perde o status HTTP do erro do authorizer e captura o `socketId` antes do atraso; sem tratamento de pagehide/bfcache.
 - T5, `app/Livewire/Inbox/Concerns/ComposesMessages.php` e `app/Services/Inbox/ConcurrentReply.php:33`: voz cancelada e reenviada sobe outra cópia; `author_user_id <>` ignora autor apagado (nulo).
 - T6, `app/Livewire/Inbox/Concerns/ComposesMessages.php`: claim sem envio só em falha de disco ou arquivos todos recusados; falta teste node do texto "também está aqui" (`ticket-presence.js`, `colleagueLabel`).
-- T7, `resources/views/livewire/inbox/inbox.blade.php:197` e `queue-card.blade.php:36`: `data-presence-viewers` repetido no cabeçalho e no card; os testes só olham o markup.
-- T8, `app/Livewire/Team/Index.php` e `resources/js/team-presence.js`: refresh da Equipe sem debounce e lista sem limite; o `where` varre o DOM a cada segundo; o supervisor sempre aparece "na Fila" na própria linha.
 - T9, `app/Services/Inbox/NoteMentions.php:39` e `app/Support/NoteBody.php`: homônimos escolhidos e depois trocados notificam os dois; dois homônimos em `@` diferentes (o segundo perde o id); o teste de consultas depende de não haver mensagens; nome com `*`, `_` ou `~` perde o destaque (WhatsAppText); `notify` depois do create (mesmo padrão do `TicketAssigned`).
 - Revisão final M-4, `resources/js/voice-recorder.js` ~188-201: a gravação de voz é descartada no JS quando outro assume antes.
 - Revisão final M-5, `app/Livewire/Inbox/Inbox.php:38`: `send`/`sendVoice` sem filtro de visibilidade e `$ticketId` sem `#[Locked]` (pré-existente); com `ticketId` adulterado, o atendente vê o primeiro nome de quem respondeu numa EM_ATENDIMENTO sem setor; nada é enviado.
@@ -124,10 +119,6 @@ Branch `fix/arestas-inbox`.
 Branch `perf/conversa-leve`, spec `docs/superpowers/specs/2026-12-04-navegador-leve-design.md`. Ficaram fora das 4 partes; o
 dono decide quais entram depois da medição no staging.
 
-- `resources/js/alerts.js:228-231` e `resources/js/alert-dismiss.js:88-94`: dois MutationObservers no documento inteiro e um
-  `setInterval` de 5 s em toda página. Saída: rodar `sync`/`apply` no fim de cada requisição Livewire.
-- `resources/js/alerts.js:294-299`: voltar à aba sempre recarrega 5 a 6 componentes (uma requisição). Saída: só depois de ~60 s
-  fora ou se o websocket caiu.
 - `<livewire:inbox.new-conversation>` (Fila, Histórico, Contatos) e `<livewire:search.palette>` montados em toda carga mesmo
   fechados. Saída: `lazy`.
 - `resources/js/voice-config.js:7` (`webm-to-ogg`) e `resources/js/flow-editor.js:4-7` no bundle de toda página. Saída: `import()`.
@@ -149,21 +140,21 @@ Branch `perf/conversa-leve`, da revisão final.
 - Task 5: `saveEdit` (`resources/js/conversation-context-menu.js`) descarta o texto em silêncio quando a bolha deixou de ser
   editável (prazo de 15 min).
 - Task 6: a lista de respostas rápidas carrega uma vez por compositor; resposta nova da Configuração só aparece ao trocar de ticket.
-- Task 7b: etiqueta renomeada ou apagada em Configurações, ou ticket encerrado, não redesenha o cartão até a reconexão ou a
-  próxima interação.
 - M-D `app/Livewire/Inbox/Transcript.php:94`: `shown` é uma quantidade; mensagem nova empurra para fora a mais antiga carregada.
   Já era assim com o limite de 200. Saída: guardar o id da mais antiga.
 - D4: uma vez (720p), na primeira abertura do menu de uma bolha de saída, o menu saiu 8,8 px da tela (l=1079, r=1288,8). Não se
   repetiu. Hipótese: largura medida antes da hora em `placeMenu` (`resources/js/menu-placement.js`).
 - Task 4 M1 (`loadOlder` sem teto; o `max_calls` 50 limita) e M2 (nota anterior à primeira mensagem): podem esperar.
 
-## Testes instáveis (04/12/2026)
+## Menores adiados do "status do canal fora de ordem" (05/12/2026)
 
-- `PurgeOldDatabasesCommandTest` e `AdminDatabaseTest::test_stored_lista_so_os_antes_do_banco_ativo_com_data_e_tamanho`: falharam
-  juntos na suíte local `--parallel` do branch `perf/conversa-leve` (04/12; antes, 1 falha do primeiro no CI do PR #188, 02/12).
-  Depois da suíte não sobra nenhum `*_antes_*` no Postgres de teste: os bancos são criados e apagados por outro processo
-  paralelo enquanto um teste lista os bancos guardados. Saída: investigar com `superpowers:systematic-debugging` (isolar os
-  bancos guardados por processo ou rodar esses testes em série).
+Branch `fix/status-canal-fora-de-ordem`, revisão final.
+
+- `app/Services/Waha/ChannelLink.php:17-23` (pré-existente): `start()` grava STARTING com o relógio do app depois de o WAHA já ter
+  iniciado a sessão; um WORKING processado nesse meio tempo é sobrescrito. Só roda pela tela de Canais, que consulta o status
+  sozinha e corrige. Mesmo tipo de limite do `refresh` anotado no plano.
+- Webhook `session.status` que esgota as repetições e nunca chega (app fora do ar por mais de ~13 min): o canal fica no último
+  status até abrir Canais. Saída: reconsultar a sessão pelo scheduler ou no boot. Oferecer ao dono.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 

@@ -62,6 +62,10 @@ class NewConversation extends Component
         $this->dispatch('modal-show', name: 'new-conversation');
     }
 
+    /** Uma etiqueta foi renomeada ou apagada em Configurações: os contatos da busca se releem. */
+    #[On('echo-private:inbox,.tags.changed')]
+    public function tagsChanged(): void {}
+
     public function pick(int $id): void
     {
         $contact = Contact::query()->findOrFail($id);

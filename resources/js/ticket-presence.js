@@ -4,10 +4,8 @@
 // presence-state.js; aqui só ficam o Echo, o relógio de 1 s (só com canal assinado) e a reatividade do Alpine (`version`).
 
 import {
-    createPresence, initialsBadge, markOffline, typingLabel, VIEWING_HEARTBEAT_MS,
+    advance, createPresence, initialsBadge, markOffline, REQUEST_MIN_MS, typingLabel, VIEWING_HEARTBEAT_MS,
 } from './presence-state.js';
-
-const REQUEST_MIN_MS = 15000;
 
 // Id aleatório desta aba: duas abas do mesmo usuário não se apagam ao fechar uma.
 const TAB = (() => {
@@ -39,9 +37,12 @@ document.addEventListener('alpine:init', () => {
             if (!window.Echo) return;
             this.bindOffline();
 
-            const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0 });
+            const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0, sig: '' });
 
-            if (entry.refs++ === 0) this.subscribe(ticketId);
+            if (entry.refs++ === 0) {
+                advance(entry, Date.now()); // só na criação: um segundo `watch` não pode gravar a assinatura sem redesenhar
+                this.subscribe(ticketId);
+            }
             this.clock ??= setInterval(() => this.tick(), 1000);
         },
 
@@ -55,7 +56,10 @@ document.addEventListener('alpine:init', () => {
             connection.bind('state_change', ({ current }) => {
                 if (current === 'connected') return;
 
-                Object.values(this.entries).forEach((entry) => markOffline(entry, selfId));
+                Object.values(this.entries).forEach((entry) => {
+                    markOffline(entry, selfId);
+                    advance(entry, Date.now());
+                });
                 this.version++;
             });
         },
@@ -77,7 +81,11 @@ document.addEventListener('alpine:init', () => {
 
         subscribe(ticketId) {
             const entry = this.entries[ticketId];
-            const bump = () => this.version++;
+            // O evento já redesenha: grava a assinatura para o relógio não redesenhar de novo pela mesma mudança.
+            const bump = () => {
+                advance(entry, Date.now());
+                this.version++;
+            };
 
             window.Echo.join(`ticket.${ticketId}`)
                 // Também dispara de novo quando o pusher-js reassina após uma queda: recomeça o estado deste canal.
@@ -133,6 +141,23 @@ document.addEventListener('alpine:init', () => {
 
             entry.beat = Date.now();
             this.whisper(ticketId, 'viewing', { tab: TAB });
+            this.whisperTeam('viewing', { ticket: Number(ticketId), tab: TAB });
+        },
+
+        // A tela Equipe lê quem vê o quê pelo canal `team`, sem assinar um canal por conversa.
+        whisperTeam(event, data) {
+            try {
+                window.Echo.join('team').whisper(event, data);
+            } catch {
+                // canal ainda não assinado ou conexão caída: o próximo batimento repete.
+            }
+        },
+
+        // Resposta ao `request` do canal `team`: reanuncia as conversas abertas nesta aba.
+        announceTeam() {
+            Object.entries(this.entries).forEach(([id, entry]) => {
+                if (entry.viewingOn) this.whisperTeam('viewing', { ticket: Number(id), tab: TAB });
+            });
         },
 
         request(ticketId) {
@@ -159,6 +184,7 @@ document.addEventListener('alpine:init', () => {
             if (!entry?.viewingOn) return;
 
             entry.viewingOn = false;
+            this.whisperTeam('left', { ticket: Number(ticketId), tab: TAB });
             if (!entry.subscribed) return;
             this.whisper(ticketId, 'left', { tab: TAB });
         },
@@ -166,12 +192,16 @@ document.addEventListener('alpine:init', () => {
         tick() {
             const now = Date.now();
 
+            let changed = false;
+
             Object.entries(this.entries).forEach(([id, entry]) => {
                 if (entry.viewingOn && now - entry.beat >= VIEWING_HEARTBEAT_MS) this.announce(id, true);
                 if (entry.presence.needsRequest(now)) this.request(id);
+
+                if (advance(entry, now)) changed = true;
             });
 
-            this.version++;
+            if (changed) this.version++;
         },
 
         // Leituras reativas: ler `version` ensina o Alpine a reavaliar quando algo muda (o estado puro não é reativo).
@@ -198,13 +228,13 @@ document.addEventListener('alpine:init', () => {
         },
     });
 
-    // Iniciais de quem vê, no cabeçalho da conversa e na linha da Fila (até 3 e "+N"). Só o cabeçalho se anuncia como "vendo".
-    Alpine.data('ticketViewers', (ticketId, announce = true) => ({
+    // Iniciais de quem vê, no cabeçalho da conversa (até 3 e "+N").
+    Alpine.data('ticketViewers', (ticketId) => ({
         init() {
             const store = Alpine.store('ticketPresence');
 
             store.watch(ticketId);
-            if (announce) store.viewing(ticketId);
+            store.viewing(ticketId);
         },
         get badge() {
             return initialsBadge(Alpine.store('ticketPresence').viewers(ticketId));

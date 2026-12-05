@@ -143,7 +143,7 @@ class WorkflowTemplatesTest extends TestCase
         $publisher = app(WorkflowPublisher::class);
         $workflow = $publisher->create('Padrão', $this->user, WorkflowTemplates::STANDARD);
 
-        app(BotEngine::class)->start($this->ticket, $publisher->publish($workflow, $this->user));
+        app(BotEngine::class)->startIfPending($this->ticket, $publisher->publish($workflow, $this->user));
 
         $texts = $this->botTexts();
         $this->assertSame('Olá, Maria! Bem-vindo a Loja Teste.', $texts[0]);
@@ -159,7 +159,7 @@ class WorkflowTemplatesTest extends TestCase
         $publisher = app(WorkflowPublisher::class);
         $workflow = $publisher->create('Padrão', $this->user, WorkflowTemplates::STANDARD);
 
-        app(BotEngine::class)->start($this->ticket, $publisher->publish($workflow, $this->user));
+        app(BotEngine::class)->startIfPending($this->ticket, $publisher->publish($workflow, $this->user));
 
         $this->assertStringContainsString('segunda, das 8h às 18h', $this->botTexts()[0]);
         $fresh = $this->ticket->fresh();

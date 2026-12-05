@@ -1,7 +1,7 @@
 // O ✕ da linha dos avisos do topo (`[data-dismiss-all]`, ver resources/views/livewire/alerts/banner.blade.php) dispensa os itens `[data-dismiss]`: esconde a faixa por um tempo e
 // ela volta sozinha. A regra de quando a dispensa vale é pura (alerts-rules.js). Só esconde (`data-dismissed` + CSS): o elemento fica no DOM
 // porque o som repetido do alerta (alerts.js) depende dele estar lá.
-import { DISMISSALS, dismissEntry, isDismissed } from './alerts-rules';
+import { DISMISSALS, dismissEntry, isDismissed, nextDismissExpiry } from './alerts-rules';
 
 const keyOf = (kind) => `fluxie-dismiss:${kind}`;
 // Sem storage (modo privado, bloqueado), a dispensa vale só nesta visita, em memória.
@@ -50,18 +50,32 @@ function announce(text) {
     setTimeout(() => (region.textContent = `Aviso de volta: ${text}`), 50);
 }
 
+let expiry = null;
+
 export function apply() {
+    const open = [];
+
     document.querySelectorAll('[data-dismiss]').forEach((banner) => {
         const kind = banner.dataset.dismiss;
         const was = banner.hasAttribute('data-dismissed');
-        const now = isDismissed(read(kind), Date.now(), banner.dataset.signature ?? '', kind);
+        const entry = read(kind);
+        const now = isDismissed(entry, Date.now(), banner.dataset.signature ?? '', kind);
 
         banner.toggleAttribute('data-dismissed', now);
+
+        if (now) {
+            open.push({ kind, until: entry.until });
+        }
 
         if (was && !now && !banner.hidden) {
             announce(banner.querySelector('strong')?.textContent ?? 'aviso');
         }
     });
+
+    // A dispensa vence sozinha: um único timer para a próxima, sem sondar.
+    clearTimeout(expiry);
+    const wait = nextDismissExpiry(open, Date.now());
+    expiry = wait === null ? null : setTimeout(apply, wait + 20);
 }
 
 if (typeof document !== 'undefined') {
@@ -82,15 +96,21 @@ if (typeof document !== 'undefined') {
         }
     });
 
-    // O Livewire re-renderiza a faixa (Reverb) e o servidor não sabe da dispensa: o morph tira `data-dismissed`. Reaplica a cada mudança no
-    // documento (inclusive nesse atributo e na assinatura), antes do próximo quadro; `toggleAttribute` com o valor que já está não gera mutação, então converge.
+    // O Livewire re-renderiza a faixa (Reverb) e o servidor não sabe da dispensa: o morph tira `data-dismissed`. Reaplica ao fim de cada
+    // requisição Livewire (sucesso ou falha), antes do próximo quadro; `toggleAttribute` com o valor que já está não gera mutação.
     let frame = null;
-    new MutationObserver(() => {
+    const schedule = () => {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(apply);
-    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-signature', 'data-dismissed'] });
-    document.addEventListener('livewire:navigated', apply);
-    // E a dispensa vence sozinha, sem nada mudar na página.
-    setInterval(apply, 5000);
+    };
+    const hook = () => window.Livewire.hook('commit', ({ succeed, fail }) => {
+        succeed(schedule);
+        fail(schedule);
+    });
+    window.Livewire ? hook() : document.addEventListener('livewire:init', hook, { once: true });
+    document.addEventListener('livewire:navigated', schedule);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && schedule());
+    window.addEventListener('storage', schedule);
+    document.addEventListener('alerts:rendered', schedule);
     apply();
 }

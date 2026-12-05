@@ -4,6 +4,8 @@ export const VIEWING_HEARTBEAT_MS = 15000;
 export const VIEWING_TTL_MS = 45000;
 export const TYPING_TTL_MS = 8000;
 export const RECONNECT_JITTER_MS = 10000;
+// Intervalo mínimo entre dois `request` (pedido de avisos) enviados ou respondidos.
+export const REQUEST_MIN_MS = 15000;
 
 export function createPresence(rawSelfId) {
     // Ids chegam como número (membros) ou string (metadata.user_id do whisper): tudo vira número.
@@ -59,7 +61,13 @@ export function createPresence(rawSelfId) {
 
             return null;
         },
-        // Aba oculta tem timer limitado a 1/min: perto de expirar, a Tarefa 4 manda `request` para quem vê responder na hora.
+        // Texto que só muda quando `viewers(now)` ou `typist(now)` mudam: o relógio só redesenha com isso.
+        signature(now) {
+            const t = this.typist(now);
+
+            return `${this.viewers(now).map((v) => `${v.id}:${v.name}`).join(',')}|${t ? `${t.name}:${t.recording}` : ''}`;
+        },
+        // Aba oculta tem timer limitado a 1/min: perto de expirar, pede-se (`request`) a quem está vendo que se anuncie de novo, e responde na hora.
         needsRequest(now) {
             return colleagues().some((id) => {
                 const age = now - freshest(id);
@@ -91,13 +99,106 @@ export function authDelay({ reconnecting, channelName = 'presence-', random = Ma
     return reconnecting && channelName.startsWith('presence-') ? reconnectDelay(random) : 0;
 }
 
+/** Grava a assinatura atual na entrada e diz se mudou desde a última: o relógio só redesenha quando é verdadeiro. */
+export function advance(entry, now) {
+    const sig = entry.presence.signature(now);
+    const changed = sig !== entry.sig;
+
+    entry.sig = sig;
+
+    return changed;
+}
+
+/** Abas por usuário guardadas na Equipe: um membro hostil não infla o mapa. */
+export const TEAM_TABS_MAX = 10;
+
+/** Valida um whisper `viewing`/`left` do canal `team`: a identidade vem do `meta` (servidor), o resto do `data` (de qualquer membro). */
+export function parseViewing(meta, data) {
+    const userId = Number(meta?.user_id);
+
+    if (!Number.isInteger(userId) || userId <= 0) return null;
+    if (!Number.isInteger(data?.ticket) || data.ticket <= 0) return null;
+    if (typeof data.tab !== 'string' || data.tab === '' || data.tab.length > 64) return null;
+
+    return { userId, ticket: data.ticket, tab: data.tab };
+}
+
+/** Executa `fn` uma vez por janela de `ms`, não importa quantas chamadas caiam nela; timers injetáveis para teste. */
+export function createCoalescer(fn, ms, schedule = setTimeout, cancel = clearTimeout) {
+    let timer = null;
+
+    return {
+        call() {
+            if (timer) return;
+            timer = schedule(() => {
+                timer = null;
+                fn();
+            }, ms);
+        },
+        cancel() {
+            cancel(timer);
+            timer = null;
+        },
+    };
+}
+
+/** Deixa passar um pedido a cada `ms`: quem responde a `request` não vira eco de uma aba que pede em laço. */
+export function createRequestGate(ms = REQUEST_MIN_MS) {
+    let last = -Infinity;
+
+    return {
+        allow(now) {
+            if (now - last < ms) return false;
+            last = now;
+
+            return true;
+        },
+    };
+}
+
+/** Quem está vendo qual conversa, lido do canal `team` (tela Equipe): usuário -> avisos por conversa e aba. Ids em texto casam com número. */
+export function createTeamViewing(ttl = VIEWING_TTL_MS) {
+    const seen = new Map(); // userId -> Map("ticket:aba" -> {ticket, at})
+    const key = (ticketId, tab) => `${Number(ticketId)}:${tab}`;
+
+    return {
+        viewing(userId, ticketId, tab, now) {
+            const id = Number(userId);
+            if (!seen.has(id)) seen.set(id, new Map());
+            const tabs = seen.get(id);
+            tabs.set(key(ticketId, tab), { ticket: Number(ticketId), at: now });
+
+            if (tabs.size > TEAM_TABS_MAX) {
+                // Um membro hostil não infla o mapa: sai a aba mais velha.
+                const oldest = [...tabs].reduce((a, b) => (b[1].at < a[1].at ? b : a));
+                tabs.delete(oldest[0]);
+            }
+        },
+        left(userId, ticketId, tab) {
+            seen.get(Number(userId))?.delete(key(ticketId, tab));
+        },
+        leave(userId) {
+            seen.delete(Number(userId));
+        },
+        clear() {
+            seen.clear();
+        },
+        size: (userId) => seen.get(Number(userId))?.size ?? 0,
+        // Ticket do aviso mais novo dentro do TTL entre os aceitos por `accept(ticketId)`, ou null.
+        where(userId, now, accept = () => true) {
+            let best = null;
+
+            for (const v of seen.get(Number(userId))?.values() ?? []) {
+                if (now - v.at < ttl && accept(v.ticket) && (!best || v.at >= best.at)) best = v;
+            }
+
+            return best ? best.ticket : null;
+        },
+    };
+}
+
 /** Queda do websocket: a entrada deixa de estar assinada e a presença volta a "desconhecida" (conta como "tem colega"). */
 export function markOffline(entry, selfId) {
     entry.subscribed = false;
     entry.presence = createPresence(selfId);
-}
-
-/** Primeira conversa da lista em que o usuário aparece como quem está vendo (`[{id, protocol, contact, viewerIds}]`), ou null. */
-export function conversationOf(userId, conversations) {
-    return conversations.find((c) => c.viewerIds.some((id) => Number(id) === Number(userId))) ?? null;
 }

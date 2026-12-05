@@ -40,7 +40,10 @@ document.addEventListener('alpine:init', () => {
         },
     });
 
-    window.Echo?.private('inbox')
-        .listen('.client.presence', (e) => Alpine.store('clientPresence').set(e.ticket_id, e.state))
-        .listen('.message.created', (e) => e.direction === 'in' && Alpine.store('clientPresence').set(e.ticket_id, 'parou'));
+    // Página de convidado não tem o meta (nem canal autorizado): sem ele a assinatura só daria 403 em /broadcasting/auth.
+    if (document.querySelector('meta[name="alert-user"]')?.content) {
+        window.Echo?.private('inbox')
+            .listen('.client.presence', (e) => Alpine.store('clientPresence').set(e.ticket_id, e.state))
+            .listen('.message.created', (e) => e.direction === 'in' && Alpine.store('clientPresence').set(e.ticket_id, 'parou'));
+    }
 });

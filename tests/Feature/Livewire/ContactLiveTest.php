@@ -8,6 +8,8 @@ use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Sector;
+use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,12 +55,123 @@ class ContactLiveTest extends TestCase
         $inbox->dispatch('contact-saved', contactId: $this->contact->id)->assertSee('Novo')->assertDontSee('Antigo');
     }
 
+    public function test_fila_rele_a_etiqueta_renomeada_pelo_websocket(): void
+    {
+        $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);
+        $this->contact->tags()->attach($tag);
+        $inbox = $this->inbox()->assertSee('Antiga');
+        $tag->update(['name' => 'Renomeada']);
+
+        $inbox->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+        $this->assertArrayHasKey('html', $inbox->effects);
+    }
+
+    public function test_filtro_de_etiqueta_apagada_some_com_o_evento(): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $this->contact->tags()->attach($tag);
+        $inbox = $this->inbox()->set('tagId', $tag->id);
+        $tag->delete();
+
+        $inbox->dispatch('echo-private:inbox,.tags.changed')->assertSet('tagId', null)->assertSee('Antigo');
+    }
+
+    public function test_url_com_etiqueta_apagada_abre_sem_filtro(): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $id = $tag->id;
+        $tag->delete();
+        Ticket::factory()->create(['channel_id' => Channel::factory()->connected()->create()->id, 'contact_id' => $this->contact->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        Livewire::withQueryParams(['tagId' => $id])->actingAs($this->user)->test(Inbox::class)->assertSet('tagId', null)->assertSee('Antigo');
+    }
+
     public function test_fila_troca_o_nome_pelo_websocket(): void
     {
         $inbox = $this->inbox();
         $this->contact->update(['name' => 'Novo']);
 
         $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertDontSee('Antigo');
+    }
+
+    public function test_fila_redesenha_contato_renomeado_para_fora_da_busca_e_tira_o_cartao_velho(): void
+    {
+        Ticket::factory()->create([
+            'channel_id' => Channel::factory()->connected()->create()->id,
+            'contact_id' => $this->contact->id,
+            'status' => TicketStatus::AGUARDANDO,
+        ]);
+        // A busca "ntig" não repete o nome inteiro no campo: o `assertDontSee` olha só o cartão.
+        $inbox = Livewire::actingAs($this->user)->test(Inbox::class)->set('search', 'ntig')->assertSee('Antigo');
+        $this->contact->update(['name' => 'Novo']);
+
+        $result = $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id]);
+
+        $this->assertArrayHasKey('html', $result->effects);
+        $result->assertDontSee('Antigo');
+    }
+
+    public function test_fila_ignora_contact_updated_de_contato_sem_ticket_visivel(): void
+    {
+        $inbox = $this->inbox();
+        $outro = Contact::factory()->create();
+
+        $this->assertArrayNotHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $outro->id])->effects);
+        $this->assertArrayNotHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => 'abc'])->effects);
+    }
+
+    public function test_fila_redesenha_com_contact_updated_de_contato_com_ticket_visivel_inclusive_id_como_texto(): void
+    {
+        $inbox = $this->inbox();
+
+        $this->assertArrayHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->effects);
+        $this->assertArrayHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => (string) $this->contact->id])->effects);
+    }
+
+    /** Atendente de um setor com um ticket encerrado dele: `visibleTo` não o cobre, só o histórico. */
+    private function atendenteComEncerrado(int $closedDaysAgo): array
+    {
+        $sector = Sector::factory()->create();
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user->sectors()->attach($sector);
+        $ticket = Ticket::factory()->create([
+            'channel_id' => Channel::factory()->connected()->create()->id,
+            'contact_id' => $this->contact->id,
+            'sector_id' => $sector->id,
+            'status' => TicketStatus::ENCERRADO,
+            'closed_at' => now()->subDays($closedDaysAgo),
+        ]);
+
+        return [$user, $ticket];
+    }
+
+    public function test_fila_redesenha_com_contact_updated_de_encerrado_da_aba(): void
+    {
+        [$user] = $this->atendenteComEncerrado(1);
+        $inbox = Livewire::actingAs($user)->test(Inbox::class);
+
+        $this->assertArrayHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->effects);
+    }
+
+    public function test_fila_redesenha_com_contact_updated_do_ticket_encerrado_aberto_na_tela(): void
+    {
+        [$user, $ticket] = $this->atendenteComEncerrado(30);
+        $inbox = Livewire::actingAs($user)->test(Inbox::class)->call('select', $ticket->id);
+
+        $this->assertArrayHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->effects);
+    }
+
+    public function test_fila_ignora_contact_updated_de_ticket_de_setor_que_o_usuario_nao_ve(): void
+    {
+        $inbox = Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Inbox::class);
+        Ticket::factory()->create([
+            'channel_id' => Channel::factory()->connected()->create()->id,
+            'contact_id' => $this->contact->id,
+            'sector_id' => Sector::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+        ]);
+
+        $this->assertArrayNotHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->effects);
     }
 
     public function test_ficha_fechada_rele_o_contato(): void

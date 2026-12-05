@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    createPresence, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
-    VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS,
+    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
+    VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS, REQUEST_MIN_MS,
 } from '../../resources/js/presence-state.js';
 
 const ana = { id: 2, name: 'Ana Lima', initials: 'AL' };
@@ -147,16 +147,135 @@ test('markOffline: queda do websocket desassina a entrada e esquece a presença 
     assert.deepEqual(entry.presence.viewers(0), []);
 });
 
-test('conversationOf devolve a primeira conversa em que o usuário aparece, ou null', async () => {
-    const { conversationOf } = await import('../../resources/js/presence-state.js');
-    const list = [
-        { id: 1, protocol: 'A', contact: 'X', viewerIds: [5] },
-        { id: 2, protocol: 'B', contact: 'Y', viewerIds: [7, 9] },
-        { id: 3, protocol: 'C', contact: 'Z', viewerIds: [9] },
-    ];
+test('signature igual enquanto nada muda e diferente quando o "vendo" vence', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    assert.equal(p.signature(1000), p.signature(2000));
+    assert.notEqual(p.signature(VIEWING_TTL_MS - 1000), p.signature(VIEWING_TTL_MS));
+});
 
-    assert.equal(conversationOf(9, list).id, 2);
-    assert.equal(conversationOf('5', list).id, 1);
-    assert.equal(conversationOf(4, list), null);
-    assert.equal(conversationOf(4, []), null);
+test('signature muda quando o "digitando" vence e de digitando para gravando', () => {
+    const p = setup();
+    p.typing(2, true, false, 0);
+    const digitando = p.signature(1000);
+    p.typing(2, true, true, 500);
+    assert.notEqual(p.signature(1000), digitando);
+    assert.notEqual(p.signature(TYPING_TTL_MS + 500), p.signature(TYPING_TTL_MS - 1000));
+});
+
+test('signature muda quando o nome de quem vê muda no mesmo id', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    const antes = p.signature(1000);
+    p.join({ id: 2, name: 'Ana Souza', initials: 'AS' });
+    assert.notEqual(p.signature(1000), antes);
+});
+
+test('advance: sem mudança não muda, evento seguido de advance não muda de novo, vencimento do "vendo" muda', () => {
+    const presence = setup();
+    const entry = { presence, sig: presence.signature(0) };
+    assert.equal(advance(entry, 1000), false);
+
+    presence.viewing(2, 'a', 1000);
+    assert.equal(advance(entry, 1000), true); // o evento (bump) grava a assinatura
+    assert.equal(advance(entry, 2000), false); // o relógio não repete
+
+    assert.equal(advance(entry, 1000 + VIEWING_TTL_MS), true);
+});
+
+test('advance: entry recém-criada com sig vazio muda no primeiro e não no segundo', () => {
+    const entry = { presence: setup(), sig: '' };
+    assert.equal(advance(entry, 0), true);
+    assert.equal(advance(entry, 0), false);
+});
+
+test('advance: o vencimento do "digitando" muda', () => {
+    const presence = setup();
+    const entry = { presence, sig: presence.signature(0) };
+    presence.typing(2, true, false, 0);
+    assert.equal(advance(entry, 0), true);
+    assert.equal(advance(entry, TYPING_TTL_MS - 1), false);
+    assert.equal(advance(entry, TYPING_TTL_MS), true);
+});
+
+test('createTeamViewing: where devolve o ticket do aviso mais novo e some no TTL', () => {
+    const t = createTeamViewing();
+    t.viewing(2, 10, 'a', 0);
+    t.viewing(2, 11, 'b', 5000);
+    assert.equal(t.where(2, 6000), 11);
+    assert.equal(t.where(2, 5000 + VIEWING_TTL_MS - 1), 11);
+    assert.equal(t.where(2, 5000 + VIEWING_TTL_MS), null);
+    assert.equal(t.where(9, 0), null);
+});
+
+test('createTeamViewing: left da única aba apaga, duas abas mantém, leave apaga tudo, id em texto casa com número', () => {
+    const t = createTeamViewing();
+    t.viewing('2', '10', 'a', 0);
+    assert.equal(t.where(2, 1), 10);
+    t.left(2, 10, 'a');
+    assert.equal(t.where(2, 1), null);
+
+    t.viewing(2, 10, 'a', 0);
+    t.viewing(2, 10, 'b', 0);
+    t.left(2, 10, 'a');
+    assert.equal(t.where(2, 1), 10);
+    t.leave('2');
+    assert.equal(t.where(2, 1), null);
+
+    t.viewing(3, 10, 'a', 0);
+    t.clear();
+    assert.equal(t.where(3, 1), null);
+});
+
+test('parseViewing: exige user_id, ticket inteiro positivo e aba em texto de até 64', () => {
+    assert.deepEqual(parseViewing({ user_id: '2' }, { ticket: 5, tab: 'a' }), { userId: 2, ticket: 5, tab: 'a' });
+    assert.equal(parseViewing(undefined, { ticket: 5, tab: 'a' }), null);
+    assert.equal(parseViewing({}, { ticket: 5, tab: 'a' }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: '5', tab: 'a' }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: 0, tab: 'a' }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: 1.5, tab: 'a' }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: 5, tab: 7 }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: 5, tab: 'x'.repeat(65) }), null);
+    assert.equal(parseViewing({ user_id: 2 }, null), null);
+});
+
+test('createTeamViewing: no máximo 10 abas por usuário, a mais velha sai', () => {
+    const t = createTeamViewing();
+    for (let i = 0; i < 11; i++) t.viewing(2, 100 + i, `t${i}`, i);
+    assert.equal(t.where(2, 11), 110);
+    t.left(2, 100, 't0');
+    assert.equal(t.size(2), 10);
+});
+
+test('createTeamViewing: where só considera as conversas aceitas pelo filtro', () => {
+    const t = createTeamViewing();
+    t.viewing(2, 10, 'a', 0);
+    t.viewing(2, 99, 'b', 5000);
+    assert.equal(t.where(2, 6000), 99);
+    assert.equal(t.where(2, 6000, (id) => id === 10), 10);
+    assert.equal(t.where(2, 6000, () => false), null);
+});
+
+test('createCoalescer: vários avisos dentro da janela viram uma chamada só', () => {
+    const calls = [];
+    let pending = null;
+    const c = createCoalescer(() => calls.push(1), 1500, (fn, ms) => { pending = { fn, ms }; return pending; }, () => { pending = null; });
+    c.call(); c.call(); c.call();
+    assert.equal(pending.ms, 1500);
+    assert.equal(calls.length, 0);
+    pending.fn();
+    assert.equal(calls.length, 1);
+    c.call();
+    assert.ok(pending);
+    c.cancel();
+    assert.equal(pending, null);
+});
+
+test('o freio responde ao pedido no máximo uma vez por REQUEST_MIN_MS', () => {
+    const gate = createRequestGate();
+
+    assert.equal(gate.allow(1000), true);
+    assert.equal(gate.allow(1000 + REQUEST_MIN_MS - 1), false);
+    assert.equal(gate.allow(1000 + REQUEST_MIN_MS), true);
+    assert.equal(gate.allow(1000 + REQUEST_MIN_MS + 1), false);
 });

@@ -12,12 +12,15 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use PDO;
 use PDOException;
+use Tests\Concerns\LocksAdminDatabases;
 use Tests\TestCase;
 use Throwable;
 
 /** Postgres de verdade: os bancos criados aqui são descartáveis e têm sufixo aleatório (a suíte roda em paralelo). */
 class AdminDatabaseTest extends TestCase
 {
+    use LocksAdminDatabases;
+
     /** @var list<string> */
     private array $created = [];
 
@@ -29,6 +32,7 @@ class AdminDatabaseTest extends TestCase
 
         config(['app.display_timezone' => 'America/Sao_Paulo']);
         $this->admin = new AdminDatabase;
+        $this->lockAdminDatabases();
     }
 
     protected function tearDown(): void
@@ -42,6 +46,7 @@ class AdminDatabaseTest extends TestCase
             }
         }
 
+        $this->unlockAdminDatabases();
         parent::tearDown();
     }
 

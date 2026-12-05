@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\WahaEvent;
 use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -37,6 +38,117 @@ class HandleWahaEventTest extends TestCase
 
         $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
         $this->assertNotNull($channel->fresh()->last_event_at);
+    }
+
+    private function statusAt(Channel $channel, string $status, ?int $ms, string $id, int $receivedMs = 1_796_412_561_000): void
+    {
+        $payload = ['payload' => ['status' => $status]];
+
+        if ($ms !== null) {
+            $payload['timestamp'] = $ms;
+        }
+
+        $event = WahaEvent::create([
+            'waha_event_id' => $id,
+            'channel_id' => $channel->id,
+            'event' => 'session.status',
+            'session' => $channel->waha_session,
+            'payload' => $payload,
+            'received_at' => Carbon::createFromTimestampMs($receivedMs),
+        ]);
+
+        (new HandleWahaEvent($event->id))->handle();
+    }
+
+    public function test_status_atrasado_nao_sobrescreve_o_mais_novo(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STARTING]);
+
+        $this->statusAt($channel, 'WORKING', 1_796_412_560_709, 'evt_a');
+        $this->statusAt($channel, 'STARTING', 1_796_412_559_617, 'evt_b');
+
+        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
+        $this->assertSame(1_796_412_560_709, $channel->fresh()->status_event_ms);
+    }
+
+    public function test_status_atrasado_em_menos_de_um_segundo_nao_sobrescreve(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STARTING]);
+
+        $this->statusAt($channel, 'WORKING', 1_796_412_560_900, 'evt_a');
+        $this->statusAt($channel, 'STARTING', 1_796_412_560_100, 'evt_b');
+
+        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
+    }
+
+    public function test_status_em_ordem_aplica_o_ultimo(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STOPPED]);
+
+        $this->statusAt($channel, 'STARTING', 1_796_412_559_617, 'evt_a');
+        $this->statusAt($channel, 'WORKING', 1_796_412_560_709, 'evt_b');
+
+        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
+    }
+
+    public function test_status_sem_timestamp_aplica_mesmo_com_marca_guardada(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
+        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
+
+        $this->statusAt($channel, 'STARTING', null, 'evt_a');
+
+        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
+    }
+
+    public function test_canal_inativo_com_working_atrasado_nao_chama_o_waha(): void
+    {
+        Http::fake();
+        config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STOPPED, 'active' => false]);
+        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
+
+        $this->statusAt($channel, 'WORKING', 1_796_412_559_617, 'evt_a');
+
+        Http::assertNothingSent();
+        $this->assertSame(ChannelStatus::STOPPED, $channel->fresh()->status);
+        $this->assertNull($channel->fresh()->last_event_at);
+    }
+
+    public function test_timestamp_em_segundos_aplica_e_nao_vira_marca(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
+        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
+
+        $this->statusAt($channel, 'STARTING', 1_796_412_570, 'evt_a');
+
+        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
+        $this->assertSame(1_796_412_560_709, $channel->fresh()->status_event_ms);
+    }
+
+    public function test_timestamp_no_futuro_aplica_sem_gravar_e_nao_deixa_o_canal_surdo(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STOPPED]);
+        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
+
+        $this->statusAt($channel, 'STARTING', 1_796_412_561_000 + 3_600_000, 'evt_a');
+
+        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
+        $this->assertSame(1_796_412_560_709, $channel->fresh()->status_event_ms);
+
+        $this->statusAt($channel, 'WORKING', 1_796_412_560_800, 'evt_b');
+
+        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
+    }
+
+    public function test_status_com_timestamp_igual_ao_guardado_aplica(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
+        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
+
+        $this->statusAt($channel, 'STARTING', 1_796_412_560_709, 'evt_a');
+
+        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
     }
 
     /** @return array{Channel, WahaEvent} */

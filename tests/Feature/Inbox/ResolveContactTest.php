@@ -11,6 +11,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Services\Inbox\MergeLidContact;
 use App\Services\Inbox\ResolveContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,62 @@ class ResolveContactTest extends TestCase
         $this->assertTrue($merged->is($phone));
         $this->assertEqualsCanonicalizing([$shared->id, $onlyLid->id, $onlyPhone->id], $phone->tags()->pluck('tags.id')->all());
         $this->assertSame(0, DB::table('contact_tag')->where('contact_id', $lid->id)->count());
+    }
+
+    public function test_fusao_para_em_vinte_etiquetas(): void
+    {
+        $phoneTags = Tag::factory()->contato()->count(15)->create();
+        $lidTags = Tag::factory()->contato()->count(10)->create()->sortBy('id')->values();
+        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
+        $phone->tags()->attach($phoneTags->pluck('id')->all());
+        $lid->tags()->attach($lidTags->pluck('id')->all());
+
+        $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
+
+        $expected = [...$phoneTags->pluck('id')->all(), ...$lidTags->take(5)->pluck('id')->all()];
+        $this->assertEqualsCanonicalizing($expected, $phone->tags()->pluck('tags.id')->all());
+    }
+
+    public function test_fusao_com_o_telefone_em_vinte_etiquetas_nao_traz_nenhuma_do_lid(): void
+    {
+        $phoneTags = Tag::factory()->contato()->count(20)->create();
+        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
+        $phone->tags()->attach($phoneTags->pluck('id')->all());
+        $lid->tags()->attach(Tag::factory()->contato()->count(3)->create()->pluck('id')->all());
+
+        $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
+
+        $this->assertEqualsCanonicalizing($phoneTags->pluck('id')->all(), $phone->tags()->pluck('tags.id')->all());
+    }
+
+    public function test_etiqueta_compartilhada_na_fusao_nao_gasta_vaga(): void
+    {
+        $shared = Tag::factory()->contato()->create();
+        $phoneOnly = Tag::factory()->contato()->count(18)->create();
+        $lidOnly = Tag::factory()->contato()->count(3)->create()->sortBy('id')->values();
+        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
+        $phone->tags()->attach([$shared->id, ...$phoneOnly->pluck('id')->all()]);
+        $lid->tags()->attach([$shared->id, ...$lidOnly->pluck('id')->all()]);
+
+        $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
+
+        // 19 do telefone: sobra 1 vaga; a compartilhada não a ocupa, entra a de menor id do lid.
+        $this->assertEqualsCanonicalizing([$shared->id, ...$phoneOnly->pluck('id')->all(), $lidOnly->firstOrFail()->id], $phone->tags()->pluck('tags.id')->all());
+    }
+
+    /** Os objetos chegam lidos antes das travas: o perfil mesclado parte do que o banco tem depois delas. */
+    public function test_fusao_usa_o_perfil_lido_depois_das_travas(): void
+    {
+        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us', 'nickname' => null]);
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID, 'nickname' => 'Do lid']);
+        Contact::query()->whereKey($phone->id)->update(['nickname' => 'Do telefone']);
+
+        (new MergeLidContact)($phone, $lid);
+
+        $this->assertSame('Do telefone', $phone->nickname);
     }
 
     public function test_lid_com_sender_alt_vira_telefone_sem_o_sufixo_do_dispositivo(): void

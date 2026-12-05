@@ -27,18 +27,60 @@ export function label(iso, style, now = Date.now()) {
     return '';
 }
 
-// Sem `document` (testes em node) só a função `label` interessa.
-if (typeof document !== 'undefined') document.addEventListener('alpine:init', () => {
-    window.Alpine.data('relativeTime', (iso, style = 'long') => ({
-        label: label(iso, style),
-        timer: null,
+/** Um intervalo só para todos os horários da tela: ele para quando o último inscrito sai. */
+export function createClock(ms = 30000, timers = { setInterval: (fn, every) => setInterval(fn, every), clearInterval: (id) => clearInterval(id) }) {
+    const subscribers = new Set();
+    let timer = null;
 
-        init() {
-            this.timer = setInterval(() => (this.label = label(iso, style)), 30000);
-        },
+    // Um inscrito que lança não pode calar os outros da tela.
+    const tick = () => subscribers.forEach((entry) => {
+        try {
+            entry.fn();
+        } catch (error) {
+            console.error(error);
+        }
+    });
 
-        destroy() {
-            clearInterval(this.timer);
+    return {
+        add(fn) {
+            const entry = { fn };
+            subscribers.add(entry);
+            timer ??= timers.setInterval(tick, ms);
+
+            return () => {
+                if (! subscribers.delete(entry) || subscribers.size > 0) return;
+                timers.clearInterval(timer);
+                timer = null;
+            };
         },
-    }));
-});
+        tick,
+        size: () => subscribers.size,
+    };
+}
+
+const clock = createClock();
+
+/** Ao voltar à aba o navegador pode ter pausado o intervalo: recalcula já. */
+export function onVisibility(state, ticker) {
+    if (state === 'visible') ticker.tick();
+}
+
+// Sem `document` (testes em node) só a função `label` e o `createClock` interessam.
+if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => onVisibility(document.visibilityState, clock));
+
+    document.addEventListener('alpine:init', () => {
+        window.Alpine.data('relativeTime', (iso, style = 'long') => ({
+            label: label(iso, style),
+            off: null,
+
+            init() {
+                this.off = clock.add(() => (this.label = label(iso, style)));
+            },
+
+            destroy() {
+                this.off?.();
+            },
+        }));
+    });
+}

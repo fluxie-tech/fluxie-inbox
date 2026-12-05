@@ -3,10 +3,14 @@
 namespace App\Livewire\Contacts;
 
 use App\Actions\Contacts\CreateContact;
+use App\Enums\TagScope;
+use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Models\Contact;
 use App\Models\Tag;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -16,6 +20,7 @@ use Livewire\WithPagination;
 #[Title('Contatos')]
 class Index extends Component
 {
+    use ForgetsMissingTag;
     use WithPagination;
 
     private const PER_PAGE = 25;
@@ -42,6 +47,15 @@ class Index extends Component
 
     public string $notice = '';
 
+    /**
+     * Os contatos que a última renderização desenhou (a página da lista). Um contato renomeado para fora do filtro já não está na
+     * consulta, mas a linha velha ainda está na tela: este conjunto diz que ela precisa sair.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $shownIds = [];
+
     public function updatingSearch(): void
     {
         $this->resetPage();
@@ -52,9 +66,16 @@ class Index extends Component
         $this->resetPage();
     }
 
+    protected function filterTagScope(): ?TagScope
+    {
+        return TagScope::CONTATO;
+    }
+
     /** Chegou com `?contato=ID`: abre a gaveta; id que não existe é ignorado (e a URL limpa). */
     public function mount(): void
     {
+        $this->forgetMissingTag();
+
         if ($this->selectedId === null) {
             return;
         }
@@ -107,21 +128,42 @@ class Index extends Component
     }
 
     /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
-    #[On('echo-private:inbox,.contact.updated')]
     #[On('realtime-reconnected')]
     public function refresh(): void {}
 
+    /**
+     * Nome do contato mudou: só relê se ele é o da gaveta ou está na lista filtrada.
+     *
+     * @param  array{contact_id?: int|string}  $payload
+     */
+    #[On('echo-private:inbox,.contact.updated')]
+    public function contactUpdated(array $payload = []): void
+    {
+        $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($contactId === false || (! in_array($contactId, $this->shownIds, true) && $contactId !== $this->selectedId && ! $this->contacts()->whereKey($contactId)->exists())) {
+            $this->skipRender();
+        }
+    }
+
+    /** @return Builder<Contact> */
+    private function contacts(): Builder
+    {
+        return Contact::query()
+            ->search($this->search)
+            ->when($this->tagId !== null, fn ($query) => $query->whereHas('tags', fn ($tags) => $tags->whereKey($this->tagId)))
+            ->orderByRaw('lower(name) nulls last')
+            ->orderBy('id');
+    }
+
     public function render(): View
     {
+        $contacts = $this->contacts()->with('tags')->paginate(self::PER_PAGE);
+        $this->shownIds = array_values($contacts->getCollection()->map(fn (Contact $contact): int => $contact->id)->all());
+
         return view('livewire.contacts.index', [
             'tags' => Tag::sortedByName(Tag::query()->ofContact()->get()),
-            'contacts' => Contact::query()
-                ->with('tags')
-                ->search($this->search)
-                ->when($this->tagId !== null, fn ($query) => $query->whereHas('tags', fn ($tags) => $tags->whereKey($this->tagId)))
-                ->orderByRaw('lower(name) nulls last')
-                ->orderBy('id')
-                ->paginate(self::PER_PAGE),
+            'contacts' => $contacts,
         ]);
     }
 }

@@ -4,11 +4,10 @@ namespace App\Livewire\History;
 
 use App\Enums\TicketStatus;
 use App\Models\Channel;
-use App\Models\CloseReason;
 use App\Models\Contact;
-use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\HistoryResults;
 use App\Services\Inbox\HistorySearch;
 use App\Services\Inbox\HistoryTicketView;
 use Illuminate\Contracts\View\View;
@@ -20,7 +19,9 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** Busca e leitura dos tickets encerrados que o usuário pode ver. Só leitura: nada aqui altera ticket. */
+/**
+ * Busca e leitura dos tickets encerrados que o usuário pode ver. Só leitura: nada aqui altera ticket.
+ */
 #[Title('Histórico')]
 #[Layout('layouts::inbox')]
 class Index extends Component
@@ -58,6 +59,15 @@ class Index extends Component
     /** O `De` padrão, fixado na abertura da tela (virar o dia com ela aberta não faz o padrão parecer um filtro). Vazio quando há contato. */
     #[Locked]
     public string $defaultFrom = '';
+
+    /**
+     * Os contatos que a última renderização desenhou (a página da lista). Um contato renomeado para fora do filtro já não está no
+     * resultado, mas a linha velha ainda está na tela: este conjunto diz que ela precisa sair.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $shownContactIds = [];
 
     public function mount(): void
     {
@@ -114,11 +124,70 @@ class Index extends Component
         $this->ticketId = $ticket->id;
     }
 
-    /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
+    /**
+     * O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. Ticket que não é o
+     * aberto nem está no resultado filtrado não redesenha; sem `ticket_id` (contato, reconexão) relê sempre.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
+     */
     #[On('echo-private:inbox,.ticket.updated')]
-    #[On('echo-private:inbox,.contact.updated')]
     #[On('realtime-reconnected')]
-    public function refresh(): void {}
+    #[On('echo-private:inbox,.tags.changed')]
+    public function refresh(array $payload = []): void
+    {
+        $id = $payload['ticket_id'] ?? null;
+
+        if ($id === null) {
+            return;
+        }
+
+        $ticketId = filter_var($id, FILTER_VALIDATE_INT);
+
+        // Ticket encerrado nunca sai do resultado filtrado (não há reabertura: `OpenTicketByAgent` cria ticket novo), então ignorar o de fora não deixa linha velha.
+
+        if ($ticketId === false || ($ticketId !== $this->ticketId && ! $this->results()->hasTicket($ticketId))) {
+            $this->skipRender();
+        }
+    }
+
+    /**
+     * Nome do contato mudou: só relê se ele tem ticket no resultado filtrado.
+     *
+     * @param  array{contact_id?: int|string}  $payload
+     */
+    #[On('echo-private:inbox,.contact.updated')]
+    public function contactUpdated(array $payload = []): void
+    {
+        $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($contactId === false || ! $this->showsContact($contactId)) {
+            $this->skipRender();
+        }
+    }
+
+    /** Está na tela agora (a página desenhada), é o ticket aberto, o contato do filtro, ou passou a entrar no resultado. */
+    private function showsContact(int $contactId): bool
+    {
+        return in_array($contactId, $this->shownContactIds, true)
+            || $contactId === $this->contactId
+            // `$ticketId` vem da URL sem passar pelo `select`: só vale o ticket que o usuário lê no Histórico.
+            || ($this->ticketId !== null && Ticket::query()->inHistoryOf($this->reader())->whereKey($this->ticketId)->where('contact_id', $contactId)->exists())
+            || $this->results()->hasContact($contactId);
+    }
+
+    private function reader(): User
+    {
+        $user = auth()->user();
+        assert($user instanceof User);
+
+        return $user;
+    }
+
+    private function results(): HistoryResults
+    {
+        return (new HistorySearch)
+            ->results($this->reader(), $this->q, $this->from ?: null, $this->to ?: null, $this->sectorId, $this->userId, $this->closeReasonId(), $this->contactId);
+    }
 
     public function render(HistoryTicketView $ticketView): View
     {
@@ -128,22 +197,16 @@ class Index extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        $tickets = (new HistorySearch)
-            ->query($user, $this->q, $this->from ?: null, $this->to ?: null, $this->sectorId, $this->userId, $this->closeReasonId(), $this->contactId)
-            ->with(['contact.tags', 'sector', 'assignee', 'closeReason'])
-            ->simplePaginate(self::PER_PAGE);
+        $tickets = $this->results()->page(self::PER_PAGE);
+        $this->shownContactIds = array_values(array_unique($tickets->getCollection()->map(fn (Ticket $ticket): int => (int) $ticket->contact_id)->all()));
 
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),
             'showChannel' => Channel::showsNumberInHeader(),
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),
-            // Setor apagado que já teve ticket continua filtrável; o que nunca teve não polui a lista.
-            'sectors' => Sector::withTrashed()
-                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', Ticket::query()->select('sector_id')->whereNotNull('sector_id')))
-                ->orderBy('name')->get(['id', 'name', 'deleted_at']),
+            ...(new HistorySearch)->filterChoices(),
             'agents' => $user->canSeeAllSectors() ? User::query()->orderBy('name')->get(['id', 'name']) : null,
-            'outcomes' => CloseReason::query()->ordered()->get(),
             'filteredContact' => $this->contactId === null ? null : Contact::query()->find($this->contactId)?->label(),
         ]);
     }

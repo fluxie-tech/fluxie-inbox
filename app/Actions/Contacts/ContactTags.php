@@ -6,6 +6,7 @@ use App\Events\TicketUpdated;
 use App\Models\Contact;
 use App\Models\Tag;
 use App\Models\Ticket;
+use Illuminate\Support\Facades\DB;
 
 /** Etiquetas do contato: só `attach`/`detach`, o contato não é tocado, então o Google não é reenviado. */
 class ContactTags
@@ -28,14 +29,35 @@ class ContactTags
             return self::IGNORED;
         }
 
-        if ($contact->tags()->count() >= self::MAX_TAGS) {
-            return self::LIMIT;
+        $result = DB::transaction(function () use ($contact, $tag): string {
+            // A linha do contato travada serializa quem aplica ao mesmo contato: o limite é contado e usado sem outra aplicação no meio.
+            // `for no key update` (e não `for update`): não bloqueia insert de mensagem nem update de ticket do contato (a chave estrangeira pede só `for key share`).
+            Contact::query()->whereKey($contact->id)->lock('for no key update')->first();
+
+            // Releitura travada, no mesmo escopo: a etiqueta apagada ou de outro escopo no meio não é aplicada (nem dá erro de chave estrangeira).
+            if (Tag::query()->ofContact()->sharedLock()->find($tag->id) === null) {
+                return self::IGNORED;
+            }
+
+            // Quem aplicou a mesma etiqueta antes da trava já a deixou ligada: reler aqui evita o `attach` repetido.
+            if ($contact->tags()->wherePivot('tag_id', $tag->id)->exists()) {
+                return self::IGNORED;
+            }
+
+            if ($contact->tags()->count() >= self::MAX_TAGS) {
+                return self::LIMIT;
+            }
+
+            $contact->tags()->attach($tag->id);
+
+            return self::ADDED;
+        });
+
+        if ($result === self::ADDED) {
+            $this->announce($contact);
         }
 
-        $contact->tags()->attach($tag->id);
-        $this->announce($contact);
-
-        return self::ADDED;
+        return $result;
     }
 
     /** @return array{removed: bool, name: ?string} */

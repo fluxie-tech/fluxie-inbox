@@ -44,6 +44,7 @@ class TicketTags extends Component
      */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
+    #[On('echo-private:inbox,.tags.changed')]
     public function refresh(array $payload = []): void
     {
         $id = $payload['ticket_id'] ?? null;
@@ -109,28 +110,36 @@ class TicketTags extends Component
             return null;
         }
 
-        $ticket = DB::transaction(function () use ($tag, $type, $apply): ?Ticket {
-            $ticket = $this->ticket(lock: true);
-            abort_if($ticket->status === TicketStatus::ENCERRADO, 403);
+        $locked = null;
+        $ticket = DB::transaction(function () use ($tag, $tags, &$locked, $type, $apply): ?Ticket {
+            // Releitura travada, com o mesmo escopo da busca: quem apaga a etiqueta espera este commit, e a que já foi apagada sai sem erro de chave estrangeira.
+            $locked = (clone $tags)->sharedLock()->find($tag->id);
 
-            if (! $apply($ticket, $tag)) {
+            if ($locked === null) {
                 return null;
             }
 
-            TicketEvent::create(['ticket_id' => $ticket->id, 'type' => $type, 'actor_user_id' => auth()->id(), 'payload' => ['tag_id' => $tag->id, 'tag' => $tag->name]]);
+            $ticket = $this->ticket(lock: true);
+            abort_if($ticket->status === TicketStatus::ENCERRADO, 403);
+
+            if (! $apply($ticket, $locked)) {
+                return null;
+            }
+
+            TicketEvent::create(['ticket_id' => $ticket->id, 'type' => $type, 'actor_user_id' => auth()->id(), 'payload' => ['tag_id' => $locked->id, 'tag' => $locked->name]]);
 
             return $ticket;
         });
 
-        if ($ticket !== null) {
-            TicketUpdated::dispatch($ticket);
-            // O aviso pelo Reverb chega a todos; este, ao navegador de quem editou, atualiza o card da fila sem depender dele.
-            $this->dispatch('tags-changed');
-
-            return $tag;
+        if ($ticket === null) {
+            return null;
         }
 
-        return null;
+        TicketUpdated::dispatch($ticket);
+        // O aviso pelo Reverb chega a todos; este, ao navegador de quem editou, atualiza o card da fila sem depender dele.
+        $this->dispatch('tags-changed');
+
+        return $locked;
     }
 
     /** O filho não confia no pai: confere de novo se o usuário vê o ticket. */

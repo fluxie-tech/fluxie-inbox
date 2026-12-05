@@ -89,6 +89,72 @@ class TicketTagsTest extends TestCase
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => (string) $this->ticket->id])->assertSee('Id em texto');
     }
 
+    public function test_etiqueta_renomeada_por_fora_aparece_com_o_evento(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Antiga']);
+        $this->ticket->tags()->attach($tag);
+        $screen = $this->block()->assertSee('Antiga');
+        $tag->update(['name' => 'Renomeada']);
+
+        $screen->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+        $this->assertArrayHasKey('html', $screen->effects);
+    }
+
+    public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_tela(): void
+    {
+        $tag = Tag::factory()->create();
+        $screen = $this->block();
+        $done = false;
+        Tag::retrieved(function (Tag $found) use (&$done): void {
+            if (! $done) {
+                $done = true;
+                Tag::query()->whereKey($found->id)->delete();
+            }
+        });
+
+        $screen->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(0, $this->ticket->tags()->count());
+        $this->assertSame(0, TicketEvent::query()->count());
+    }
+
+    public function test_etiqueta_que_mudou_de_escopo_no_meio_de_aplicar_nao_e_aplicada(): void
+    {
+        $tag = Tag::factory()->create();
+        $screen = $this->block();
+        $done = false;
+        Tag::retrieved(function (Tag $found) use (&$done): void {
+            if (! $done) {
+                $done = true;
+                Tag::query()->whereKey($found->id)->update(['scope' => 'contato']);
+            }
+        });
+
+        $screen->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(0, $this->ticket->tags()->count());
+    }
+
+    public function test_etiqueta_apagada_por_fora_some_com_o_evento(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Some']);
+        $this->ticket->tags()->attach($tag);
+        $screen = $this->block()->assertSee('Some');
+        $tag->delete();
+
+        $screen->dispatch('echo-private:inbox,.tags.changed')->assertDontSee('Some');
+    }
+
+    public function test_ticket_encerrado_por_fora_tira_a_edicao(): void
+    {
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Aplicada']));
+        Tag::factory()->create(['name' => 'Livre']);
+        $screen = $this->block()->assertSee('Livre');
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id])->assertDontSee('Livre');
+    }
+
     public function test_aplica_a_etiqueta_da_conversa_com_evento_e_aviso_a_fila(): void
     {
         Event::fake([TicketUpdated::class]);

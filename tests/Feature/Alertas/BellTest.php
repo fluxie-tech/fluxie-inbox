@@ -4,6 +4,7 @@ namespace Tests\Feature\Alertas;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\AlertsRead;
 use App\Livewire\Alerts\Bell;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -17,6 +18,7 @@ use App\Notifications\SlaBreached;
 use App\Notifications\SlaWarning;
 use App\Notifications\UpdateFinished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -165,6 +167,27 @@ class BellTest extends TestCase
         Livewire::test(Bell::class)->assertViewHas('listedUnread', 1)->assertSee('1 novo');
     }
 
+    public function test_alerta_de_sla_ja_lido_com_irmao_nao_lido_avisa_e_com_tudo_lido_nao(): void
+    {
+        $eu = User::factory()->create();
+        $ticket = Ticket::factory()->create();
+        $eu->notify(new SlaWarning($ticket));
+        $eu->notify(new SlaBreached($ticket));
+        [$first, $second] = $eu->unreadNotifications()->get()->all();
+        $first->markAsRead();
+        $this->actingAs($eu);
+        Event::fake([AlertsRead::class]);
+
+        // A lista velha ainda mostrava o já lido; o irmão do mesmo ticket muda ao ler, então as outras abas releem.
+        Livewire::test(Bell::class)->call('markRead', $first->id);
+        Livewire::test(Bell::class)->call('open', $first->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+        $this->assertNotNull($second->fresh()->read_at);
+
+        Livewire::test(Bell::class)->call('open', $first->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+    }
+
     public function test_marcar_todas_zera_o_contador(): void
     {
         $eu = User::factory()->create();
@@ -175,6 +198,71 @@ class BellTest extends TestCase
         $this->actingAs($eu);
 
         Livewire::test(Bell::class)->call('markAllRead')->assertViewHas('unread', 0);
+    }
+
+    public function test_marcar_como_lido_avisa_as_outras_abas_do_usuario(): void
+    {
+        $eu = User::factory()->create();
+        $channel = Channel::factory()->create();
+        $eu->notify(new ChannelDown($channel));
+        $this->actingAs($eu);
+        Event::fake([AlertsRead::class]);
+
+        Livewire::test(Bell::class)->call('markAllRead');
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+        Event::assertDispatched(AlertsRead::class, fn (AlertsRead $e) => $e->userId === $eu->id);
+
+        // Sem nenhum não lido, nada mudou e nenhuma outra aba precisa reler.
+        Livewire::test(Bell::class)->call('markAllRead')->call('seenWhileOpen');
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+
+        $eu->notify(new ChannelDown($channel));
+        Livewire::test(Bell::class)->call('seenWhileOpen');
+        Event::assertDispatchedTimes(AlertsRead::class, 2);
+    }
+
+    public function test_ler_um_alerta_so_avisa_as_outras_abas(): void
+    {
+        $eu = User::factory()->create();
+        $channel = Channel::factory()->create();
+        $eu->notify(new ChannelDown($channel));
+        $eu->notify(new ChannelDown($channel));
+        [$a, $b] = $eu->unreadNotifications()->get()->all();
+        $this->actingAs($eu);
+        Event::fake([AlertsRead::class]);
+
+        Livewire::test(Bell::class)->call('markRead', $a->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+
+        // Já lido: nada mudou, ninguém precisa reler.
+        Livewire::test(Bell::class)->call('markRead', $a->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+
+        Livewire::test(Bell::class)->call('open', $b->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 2);
+
+        // Abrir de novo um alerta já lido também não muda nada.
+        Livewire::test(Bell::class)->call('open', $b->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 2);
+    }
+
+    public function test_aviso_de_leitura_nao_volta_para_a_aba_que_marcou(): void
+    {
+        // O Livewire manda o `X-Socket-ID` do Echo em cada request: o evento o guarda e o broadcast pula essa aba.
+        request()->headers->set('X-Socket-ID', '123.456');
+
+        $this->assertSame('123.456', (new AlertsRead(1))->socket);
+    }
+
+    public function test_sino_ouve_o_aviso_de_leitura_das_outras_abas(): void
+    {
+        $eu = User::factory()->create();
+        $this->actingAs($eu);
+
+        $screen = Livewire::test(Bell::class);
+
+        $this->assertContains('echo-private:users.'.$eu->id.',.alerts.read', $screen->effects['listeners']);
+        $this->assertArrayHasKey('html', $screen->dispatch('echo-private:users.'.$eu->id.',.alerts.read')->effects);
     }
 
     public function test_notificacao_com_mais_de_7_dias_nao_aparece(): void

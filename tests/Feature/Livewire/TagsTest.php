@@ -6,6 +6,7 @@ use App\Enums\TagColor;
 use App\Enums\TagScope;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\TagsChanged;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Settings\Tags;
 use App\Models\Channel;
@@ -14,6 +15,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -65,6 +67,45 @@ class TagsTest extends TestCase
         $this->assertSame(0, Tag::query()->count());
         $this->assertSame(0, $ticket->tags()->count());
         $this->assertSame(0, $contact->tags()->count());
+    }
+
+    public function test_renomear_etiqueta_avisa_as_telas(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'VIP']);
+        Event::fake([TagsChanged::class]);
+        $page = Livewire::actingAs($this->supervisor())->test(Tags::class);
+
+        $page->call('edit', $tag->id)->call('save');
+        Event::assertNotDispatched(TagsChanged::class);
+
+        $page->call('edit', $tag->id)->set('name', 'Cliente VIP')->call('save');
+        Event::assertDispatchedTimes(TagsChanged::class, 1);
+    }
+
+    public function test_mudar_so_o_escopo_de_etiqueta_sem_uso_avisa_as_telas(): void
+    {
+        $tag = Tag::factory()->create(['scope' => TagScope::CONVERSA]);
+        Event::fake([TagsChanged::class]);
+
+        Livewire::actingAs($this->supervisor())->test(Tags::class)->call('edit', $tag->id)->set('scope', 'contato')->call('save');
+
+        $this->assertSame(TagScope::CONTATO, $tag->fresh()?->scope);
+        Event::assertDispatchedTimes(TagsChanged::class, 1);
+    }
+
+    public function test_criar_etiqueta_nao_avisa_e_apagar_avisa(): void
+    {
+        Event::fake([TagsChanged::class]);
+        $page = Livewire::actingAs($this->supervisor())->test(Tags::class);
+
+        $page->call('newTag', 'conversa')->set('name', 'Nova')->call('save');
+        Event::assertNotDispatched(TagsChanged::class);
+
+        $page->call('delete', Tag::query()->firstOrFail()->id);
+        Event::assertDispatchedTimes(TagsChanged::class, 1);
+
+        $page->call('delete', 999999);
+        Event::assertDispatchedTimes(TagsChanged::class, 1);
     }
 
     public function test_etiqueta_nova_guarda_escopo_e_tom_da_paleta(): void
