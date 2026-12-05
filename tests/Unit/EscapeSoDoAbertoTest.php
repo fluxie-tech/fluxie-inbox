@@ -19,7 +19,7 @@ class EscapeSoDoAbertoTest extends TestCase
             'emoji' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape.window.capture="close(true, $event)"'],
             'prévia da foto' => ['resources/views/livewire/inbox/media.blade.php', 'x-data="photoPreview" x-on:keydown.escape.window.capture="escape"'],
             'prévia do PDF' => ['resources/views/livewire/inbox/media.blade.php', 'x-data="pdfPreview" x-on:keydown.escape.window.capture="escape"'],
-            'busca da fila' => ['resources/views/livewire/inbox/inbox.blade.php', 'x-on:keydown.escape="escape"'],
+            'busca da fila' => ['resources/views/livewire/inbox/queue.blade.php', 'x-on:keydown.escape="escape"'],
         ];
     }
 

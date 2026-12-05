@@ -1,4 +1,4 @@
-// Lupa da Fila (resources/views/livewire/inbox/inbox.blade.php): abre o campo de busca por nome, telefone ou protocolo; fechar limpa a busca.
+// Lupa da Fila (resources/views/livewire/inbox/queue.blade.php): abre o campo de busca por nome, telefone ou protocolo; fechar limpa a busca.
 // Fica aqui, e não num `x-data` inline, porque o build CSP do Alpine não aceita método dentro do atributo.
 import { consumeEscape } from './escape-consumer.js';
 

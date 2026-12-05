@@ -5,6 +5,7 @@ namespace Tests\Feature\Livewire;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -66,7 +67,7 @@ class InboxClientPresenceTest extends TestCase
         $ticket = $this->ticket();
         $label = 'x-text="$store.clientPresence.label('.$ticket->id.')"';
 
-        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $ticket->id)->html();
+        $html = Livewire::actingAs($this->me)->test(Queue::class)->html().Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $ticket->id)->html();
 
         // A conversa é o container `flex-col-reverse`: tudo o que vem antes dele (lista e cabeçalho) só pode ter o aviso da linha da lista.
         $conversation = strpos($html, 'flex-col-reverse');

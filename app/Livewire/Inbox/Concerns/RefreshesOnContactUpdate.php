@@ -5,7 +5,7 @@ namespace App\Livewire\Inbox\Concerns;
 use App\Services\Inbox\TicketQueueQuery;
 use Livewire\Attributes\On;
 
-/** Só o ouvinte do `contact.updated`; a regra de "a fila mostra o contato" é do `TicketQueueQuery`. O componente precisa de `user()` e `$ticketId`. */
+/** Só o ouvinte do `contact.updated`; a regra de "a fila mostra o contato" é do `TicketQueueQuery`. O componente precisa de `user()` e `openTicketIdForContact()` (o ticket que ele mostra aberto). */
 trait RefreshesOnContactUpdate
 {
     /**
@@ -18,7 +18,7 @@ trait RefreshesOnContactUpdate
     {
         $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
 
-        if ($contactId === false || ! app(TicketQueueQuery::class)->showsContact($this->user(), $contactId, $this->ticketId)) {
+        if ($contactId === false || ! app(TicketQueueQuery::class)->showsContact($this->user(), $contactId, $this->openTicketIdForContact())) {
             $this->skipRender();
         }
     }

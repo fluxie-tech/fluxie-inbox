@@ -5,7 +5,7 @@ namespace Tests\Feature\Inbox;
 use App\Enums\QueueSort;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -29,7 +29,7 @@ class QueueOrderTest extends TestCase
         $this->aguardando($channel, 'Ordem Inbound Medio', ['waiting_since' => null, 'last_inbound_at' => now()->subMinutes(40), 'opened_at' => now()->subMinutes(5)]);
         $this->aguardando($channel, 'Ordem Opened Antigo', ['waiting_since' => null, 'last_inbound_at' => null, 'opened_at' => now()->subMinutes(60)]);
 
-        Livewire::actingAs($admin)->test(Inbox::class)
+        Livewire::actingAs($admin)->test(Queue::class)
             ->assertSeeInOrder(['Ordem Waiting Recente', 'Ordem Inbound Medio', 'Ordem Opened Antigo']);
     }
 
@@ -41,7 +41,7 @@ class QueueOrderTest extends TestCase
         $this->emAtendimento($channel, 'Carla Respondida', ['waiting_since' => null, 'last_inbound_at' => now()->subDays(4)]);
         $this->emAtendimento($channel, 'Ana Esperando', ['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
 
-        Livewire::actingAs($admin)->test(Inbox::class)
+        Livewire::actingAs($admin)->test(Queue::class)
             ->assertSeeInOrder(['Ana Esperando', 'Carla Respondida']);
     }
 
@@ -55,7 +55,7 @@ class QueueOrderTest extends TestCase
         $this->emAtendimento($channel, 'Ana Duas Horas', ['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
         $this->emAtendimento($channel, 'Bruno Um Minuto', ['waiting_since' => now()->subMinute(), 'last_inbound_at' => now()->subMinute()]);
 
-        Livewire::actingAs($admin)->test(Inbox::class)
+        Livewire::actingAs($admin)->test(Queue::class)
             ->assertSeeInOrder(['Bruno Um Minuto', 'Ana Duas Horas', 'Davi Ontem', 'Carla Quatro Dias']);
     }
 
@@ -67,7 +67,7 @@ class QueueOrderTest extends TestCase
         $this->emAtendimento($channel, 'Ana Esperando', ['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
         $this->emAtendimento($channel, 'Bruno Recente', ['waiting_since' => null, 'last_inbound_at' => now()->subMinute()]);
 
-        Livewire::actingAs($admin)->test(Inbox::class)
+        Livewire::actingAs($admin)->test(Queue::class)
             ->assertSeeInOrder(['Ana Esperando', 'Bruno Recente'])
             ->call('setQueueSort', 'recente')
             ->assertSeeInOrder(['Bruno Recente', 'Ana Esperando']);
@@ -79,7 +79,7 @@ class QueueOrderTest extends TestCase
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN, 'queue_sort' => QueueSort::RECENTE]);
 
-        Livewire::actingAs($admin)->test(Inbox::class)->call('setQueueSort', 'qualquer')->assertOk();
+        Livewire::actingAs($admin)->test(Queue::class)->call('setQueueSort', 'qualquer')->assertOk();
 
         $this->assertSame(QueueSort::RECENTE, $admin->fresh()->queue_sort);
     }
@@ -97,7 +97,7 @@ class QueueOrderTest extends TestCase
         $this->encerrado($channel, 'Fechado Antigo', now()->subDays(3));
         $this->encerrado($channel, 'Fechado Novo', now()->subHour());
 
-        Livewire::actingAs($admin)->test(Inbox::class)->set('tab', 'encerrados')
+        Livewire::actingAs($admin)->test(Queue::class)->set('tab', 'encerrados')
             ->assertSeeInOrder(['Fechado Novo', 'Fechado Antigo']);
     }
 
@@ -105,7 +105,7 @@ class QueueOrderTest extends TestCase
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
 
-        Livewire::actingAs($admin)->test(Inbox::class)
+        Livewire::actingAs($admin)->test(Queue::class)
             ->assertSeeHtml('data-testid="queue-sort"')
             ->assertSeeHtml('aria-label="Ordem da fila: Mais urgente"')
             ->assertSeeHtml('Trocar para Mais recente')

@@ -4,7 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -36,7 +36,7 @@ class QueueBotSectionTest extends TestCase
 
     private function inbox(): Testable
     {
-        return Livewire::actingAs($this->me)->test(Inbox::class);
+        return Livewire::actingAs($this->me)->test(Queue::class);
     }
 
     private function sectionTag(Testable $component): string
@@ -59,6 +59,6 @@ class QueueBotSectionTest extends TestCase
 
     public function test_secao_da_automacao_abre_quando_o_ticket_selecionado_esta_nela(): void
     {
-        $this->assertMatchesRegularExpression('/\sopen[\s>]/', $this->sectionTag($this->inbox()->set('ticketId', $this->pending->id)));
+        $this->assertMatchesRegularExpression('/\sopen[\s>]/', $this->sectionTag(Livewire::actingAs($this->me)->test(Queue::class, ['openTicketId' => $this->pending->id])));
     }
 }

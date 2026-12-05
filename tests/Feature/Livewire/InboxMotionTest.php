@@ -6,6 +6,7 @@ use App\Enums\DeliveryStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue as QueueComponent;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -48,6 +49,12 @@ class InboxMotionTest extends TestCase
         return Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
     }
 
+    /** A Fila com a conversa aberta (o `Inbox` passa o ticket por `openTicketId`). */
+    private function queue(): Testable
+    {
+        return Livewire::actingAs($this->me)->test(QueueComponent::class, ['openTicketId' => $this->ticket->id]);
+    }
+
     private function transcript(): Testable
     {
         return Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
@@ -80,7 +87,7 @@ class InboxMotionTest extends TestCase
 
     public function test_a_mensagem_que_chega_anima_a_fila(): void
     {
-        $t = $this->inbox()->dispatch('echo-private:inbox,.message.created');
+        $t = $this->queue()->dispatch('echo-private:inbox,.message.created');
 
         $this->assertFalse($this->pulou($t));
     }
@@ -91,14 +98,18 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t));
 
         $this->assertTrue($this->pulou($t->call('select', $this->ticket->id)));
-        $this->assertTrue($this->pulou($t->set('tab', 'meus')));
-        $this->assertTrue($this->pulou($t->set('search', 'maria')));
         $this->assertTrue($this->pulou($t->dispatch('echo-private:inbox,.ticket.updated')));
+
+        $fila = $this->queue();
+        $this->assertTrue($this->pulou($fila));
+        $this->assertTrue($this->pulou($fila->set('tab', 'meus')));
+        $this->assertTrue($this->pulou($fila->set('search', 'maria')));
+        $this->assertTrue($this->pulou($fila->dispatch('echo-private:inbox,.ticket.updated')));
     }
 
     public function test_o_card_aberto_leva_o_nome_da_transicao(): void
     {
-        $this->inbox()->assertSeeHtml('wire:transition="card-'.$this->ticket->id.'"');
+        $this->queue()->assertSeeHtml('wire:transition="card-'.$this->ticket->id.'"');
     }
 
     public function test_so_as_vinte_ultimas_mensagens_levam_nome(): void
@@ -180,14 +191,14 @@ class InboxMotionTest extends TestCase
     {
         $this->mensagens(1);
 
-        $this->assertFalse($this->pulou($this->inbox()->dispatch('echo-private:inbox,.message.created')));
+        $this->assertFalse($this->pulou($this->queue()->dispatch('echo-private:inbox,.message.created')));
     }
 
     public function test_os_nomes_das_transicoes_sao_unicos_na_pagina(): void
     {
         $this->mensagens(5);
 
-        preg_match_all('/wire:transition="([^"]+)"/', $this->inbox()->html(), $nomes);
+        preg_match_all('/wire:transition="([^"]+)"/', $this->queue()->html().$this->inbox()->html(), $nomes);
 
         $this->assertNotEmpty($nomes[1]);
         $this->assertSame($nomes[1], array_values(array_unique($nomes[1])));
@@ -195,10 +206,8 @@ class InboxMotionTest extends TestCase
 
     public function test_os_conteineres_rolaveis_levam_a_classe_do_nome(): void
     {
-        $html = $this->inbox()->html();
-
-        $this->assertMatchesRegularExpression('/class="[^"]*\bvt-queue-list\b[^"]*overflow-y-auto/', $html);
-        $this->assertMatchesRegularExpression('/class="[^"]*\bvt-talk-list\b[^"]*overflow-y-auto/', $html);
+        $this->assertMatchesRegularExpression('/class="[^"]*\bvt-queue-list\b[^"]*overflow-y-auto/', $this->queue()->html());
+        $this->assertMatchesRegularExpression('/class="[^"]*\bvt-talk-list\b[^"]*overflow-y-auto/', $this->inbox()->html());
     }
 
     public function test_o_css_contem_o_grupo_contido_e_a_raiz_sem_nome(): void

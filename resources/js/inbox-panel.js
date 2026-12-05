@@ -41,7 +41,8 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
     }));
 });
 
-// Depois de Assumir, o card troca de seção: a lista rola até ele (só o necessário) para o atendente não perdê-lo de vista.
-if (typeof window !== 'undefined') window.addEventListener('queue-reveal', (event) => {
-    requestAnimationFrame(() => document.querySelector(`[wire\\:key="ticket-${event.detail.id}"]`)?.scrollIntoView({ block: 'nearest' }));
+// Depois de Assumir, o card troca de seção: a Fila se redesenha (`queue-reveal`) e avisa (`queue-revealed`); aí a lista rola até ele
+// (só o necessário) para o atendente não perdê-lo de vista.
+if (typeof window !== 'undefined') window.addEventListener('queue-revealed', (event) => {
+    requestAnimationFrame(() => document.querySelector(`[wire\\:key="ticket-${event.detail.ticketId}"]`)?.scrollIntoView({ block: 'nearest' }));
 });

@@ -176,10 +176,11 @@ class ViewConventionsTest extends TestCase
             'livewire/contacts/index.blade.php' => 1, // linha da lista de contatos
             'livewire/history/index.blade.php' => 1, // linha da lista do Histórico
             'livewire/inbox/audio-player.blade.php' => 2, // controles do player
-            'livewire/inbox/inbox.blade.php' => 5, // cartão de Encerrados, abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
+            'livewire/inbox/inbox.blade.php' => 4, // abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
             'livewire/inbox/media.blade.php' => 4, // abrir a foto e o PDF e fechar as prévias (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
+            'livewire/inbox/queue.blade.php' => 1, // cartão de Encerrados
             'livewire/inbox/transcript.blade.php' => 11, // citação clicável, menu da mensagem (chevron que se funde à bolha) e seus itens, emojis da reação, item do menu Copiar da seleção
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
             'pages/settings/⚡two-factor-setup-modal.blade.php' => 1, // copiar dentro do campo
@@ -272,6 +273,7 @@ class ViewConventionsTest extends TestCase
             'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
             'livewire/inbox/inbox.blade.php' => 'protocolo',
             'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
+            'livewire/inbox/queue.blade.php' => 'protocolo do cartão de Encerrados',
             'livewire/inbox/transcript.blade.php' => 'rótulos de autor/estado em caixa-alta na bolha e "Antes:"',
             'livewire/settings/backups.blade.php' => 'nome de arquivo e de banco, versões, compressão',
             'livewire/settings/channel-card.blade.php' => 'engine, sessão e código de pareamento',
@@ -297,8 +299,8 @@ class ViewConventionsTest extends TestCase
             'message-time' => $this->classeDoClass($views['livewire/inbox/message-time.blade.php'], 'data-testid="message-time"'),
             'card-time' => $this->classeDe($views['livewire/inbox/queue-card.blade.php'], 'data-testid="card-time"'),
             'card-unread' => $this->classeDe($views['components/unread-badge.blade.php'], 'data-testid="card-unread"'),
-            'aba aguardando' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-aguardando"'),
-            'aba meus' => $this->classeDe($views['livewire/inbox/inbox.blade.php'], 'data-testid="tab-count-meus"'),
+            'aba aguardando' => $this->classeDe($views['livewire/inbox/queue.blade.php'], 'data-testid="tab-count-aguardando"'),
+            'aba meus' => $this->classeDe($views['livewire/inbox/queue.blade.php'], 'data-testid="tab-count-meus"'),
             'x-stat' => $this->classeDe($views['components/stat.blade.php'], 'data-stat-value'),
         ];
 

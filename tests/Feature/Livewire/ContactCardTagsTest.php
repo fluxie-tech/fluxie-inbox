@@ -7,7 +7,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\TicketUpdated;
 use App\Livewire\Contacts\ContactCard;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue as QueueComponent;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Tag;
@@ -227,7 +227,7 @@ class ContactCardTagsTest extends TestCase
         $this->ticketOf($this->contact, TicketStatus::AGUARDANDO);
         $tag = Tag::factory()->contato()->create(['name' => 'Revenda']);
 
-        $inbox = Livewire::actingAs($user)->test(Inbox::class);
+        $inbox = Livewire::actingAs($user)->test(QueueComponent::class);
         // O nome também aparece no filtro de etiquetas da fila: o que conta é o chip a mais no card.
         $before = substr_count($inbox->html(), 'Revenda');
         $this->contact->tags()->attach($tag);

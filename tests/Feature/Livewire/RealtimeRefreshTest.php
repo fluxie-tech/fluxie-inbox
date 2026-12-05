@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Livewire\Alerts\Bell;
 use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Livewire\Inbox\Transcript;
 use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
@@ -86,7 +87,7 @@ class RealtimeRefreshTest extends TestCase
 
     public function test_fila_se_atualiza_quando_o_websocket_volta(): void
     {
-        $screen = Livewire::actingAs($this->admin)->test(Inbox::class)->assertDontSee('Cliente Realtime');
+        $screen = Livewire::actingAs($this->admin)->test(Queue::class)->assertDontSee('Cliente Realtime');
 
         $this->ticket();
 

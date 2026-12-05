@@ -1,10 +1,12 @@
-{{-- Card da fila: usado nas seções e no grupo recolhido "Na automação". Recebe `$item` e as variáveis da Fila (`$compact`, `$ticketId`, `$showSector`, `$showChannel`, `$tab`). --}}
+{{-- Card da fila: usado nas seções e no grupo recolhido "Na automação". Recebe `$item` e as variáveis da Fila (`$compact`, `$showSector`, `$showChannel`, `$tab`). O destaque do card aberto é do navegador (`aria-current`, store `openTicket`), não do servidor. --}}
 <button
     type="button"
-    wire:click="select({{ $item->id }})"
+    wire:click="$parent.select({{ $item->id }})"
+    x-on:click="$store.openTicket.set({{ $item->id }})"
+    x-bind:aria-current="$store.openTicket.is({{ $item->id }})"
     wire:key="ticket-{{ $item->id }}"
     wire:transition="card-{{ $item->id }}"
-    class="flex w-full scroll-mt-9 items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}"
+    class="group flex w-full scroll-mt-9 items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted aria-[current=true]:bg-muted"
 >
     @php
         $sla = $item->slaState();
@@ -18,7 +20,7 @@
         $showSectorChip = $showSector && $item->sector;
         $showAssignee = $item->assignee && $tab !== 'meus';
         // O tempo de espera é o único sinal de SLA no card (sem ponto no avatar): vermelho só para estourado, âmbar para perto (DESIGN.md).
-        $timeTone = match ($sla) { 'estourou' => 'font-semibold text-danger', 'perto' => 'font-medium text-warn', default => $ticketId === $item->id ? 'text-ink-2' : 'text-ink-3' };
+        $timeTone = match ($sla) { 'estourou' => 'font-semibold text-danger', 'perto' => 'font-medium text-warn', default => 'text-ink-3 group-aria-[current=true]:text-ink-2' };
     @endphp
     <span class="relative shrink-0 self-center">
         <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />

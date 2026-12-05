@@ -1,0 +1,116 @@
+<?php
+
+namespace Tests\Feature\Livewire;
+
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
+use App\Models\Channel;
+use App\Models\Contact;
+use App\Models\Tag;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class InboxQueueComponentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $me;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+    }
+
+    private function ticket(string $name, TicketStatus $status = TicketStatus::AGUARDANDO): Ticket
+    {
+        return Ticket::factory()->create([
+            'channel_id' => Channel::query()->firstOrCreate(['waha_session' => 'main'], ['name' => 'WhatsApp'])->id,
+            'contact_id' => Contact::factory()->create(['name' => $name])->id,
+            'status' => $status,
+        ]);
+    }
+
+    private function queue(array $params = []): Testable
+    {
+        return Livewire::actingAs($this->me)->test(Queue::class, $params);
+    }
+
+    public function test_clicar_num_card_nao_redesenha_a_fila(): void
+    {
+        $aberto = $this->ticket('Alice Aberta');
+        $this->ticket('Beto Outro');
+
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $aberto->id)->html();
+
+        $this->assertStringNotContainsString('data-testid="queue-search-field"', $html);
+        $this->assertStringNotContainsString('Beto Outro', $html);
+        $this->queue(['openTicketId' => $aberto->id])->assertSee('Alice Aberta')->assertSee('Beto Outro');
+    }
+
+    public function test_card_chama_o_pai_e_destaca_no_navegador(): void
+    {
+        $this->ticket('Alice Aberta');
+
+        $this->queue()
+            ->assertSeeHtml('wire:click="$parent.select(')
+            ->assertSeeHtml('x-on:click="$store.openTicket.set(')
+            ->assertSeeHtml('x-bind:aria-current="$store.openTicket.is(');
+    }
+
+    public function test_aba_e_etiqueta_ficam_na_url(): void
+    {
+        $tag = Tag::factory()->create();
+
+        Livewire::actingAs($this->me)->withQueryParams(['tab' => 'meus', 'tagId' => $tag->id])->test(Queue::class)
+            ->assertSet('tab', 'meus')
+            ->assertSet('tagId', $tag->id);
+    }
+
+    public function test_pendente_aberto_por_link_abre_o_grupo_da_automacao(): void
+    {
+        $pendente = $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
+
+        $html = $this->queue(['openTicketId' => $pendente->id])->html();
+
+        $this->assertSame(1, preg_match('/<details[^>]*data-testid="queue-bot-section"[^>]*>/', $html, $m));
+        $this->assertMatchesRegularExpression('/\sopen[\s>]/', $m[0]);
+    }
+
+    public function test_etiqueta_apagada_volta_o_filtro_a_todas(): void
+    {
+        $tag = Tag::factory()->create();
+
+        $queue = $this->queue()->set('tagId', $tag->id)->assertSet('tagId', $tag->id);
+        $tag->delete();
+
+        $queue->dispatch('echo-private:inbox,.tags.changed')->assertSet('tagId', null);
+    }
+
+    public function test_reveal_redesenha_e_avisa_o_navegador(): void
+    {
+        $ticket = $this->ticket('Alice Aberta');
+
+        $screen = $this->queue()->dispatch('queue-reveal', id: $ticket->id);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertDispatched('queue-revealed', ticketId: $ticket->id);
+    }
+
+    public function test_raiz_da_fila_semeia_presenca_com_ttl(): void
+    {
+        $this->ticket('Alice Aberta');
+
+        $this->queue()
+            ->assertSeeHtml('x-data="queuePresence"')
+            ->assertSeeHtml('data-client-presence=')
+            ->assertSeeHtml('data-presence-ttl=');
+    }
+}

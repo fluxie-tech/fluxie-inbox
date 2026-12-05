@@ -5,6 +5,7 @@ namespace Tests\Feature\Livewire;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -49,15 +50,15 @@ class InboxChannelBadgeTest extends TestCase
         $this->ticketOn($first);
         $ticket = $this->ticketOn($second);
 
-        $screen = Livewire::actingAs($this->admin())->test(Inbox::class);
+        $queue = Livewire::actingAs($this->admin())->test(Queue::class);
 
-        $list = preg_replace('/\s+/', ' ', strip_tags($screen->html()));
+        $list = preg_replace('/\s+/', ' ', strip_tags($queue->html()));
         $this->assertStringContainsString('Comercial · (16) 99999-0001', $list);
         $this->assertStringContainsString('Suporte · (16) 98888-7777', $list);
 
-        $header = $screen->call('select', $ticket->id)->html();
+        $header = Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)->html();
         $this->assertStringContainsString($ticket->protocol.' ·', $header);
         // Só o texto visível (atributos como `data-line` e `title` repetem a linha): o item da lista e o cabeçalho (o painel não repete o canal).
-        $this->assertSame(2, preg_match_all('/Suporte · \(16\) 98888-7777/', preg_replace('/\s+/', ' ', strip_tags($header))), 'item da lista e cabeçalho');
+        $this->assertSame(2, preg_match_all('/Suporte · \(16\) 98888-7777/', preg_replace('/\s+/', ' ', strip_tags($queue->html().$header))), 'item da lista e cabeçalho');
     }
 }

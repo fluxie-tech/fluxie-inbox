@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -38,7 +39,8 @@ class ContactPhotoViewTest extends TestCase
         $ticket = $this->ticketFor($contact, $me);
         $route = '/avatares/contacts/'.$contact->id;
 
-        $html = Livewire::actingAs($me)->test(Inbox::class)->assertSee($route, false)->call('select', $ticket->id)->html();
+        $list = Livewire::actingAs($me)->test(Queue::class)->assertSee($route, false)->html();
+        $html = $list.Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->html();
 
         $this->assertGreaterThanOrEqual(2, substr_count($html, $route));
         $this->assertStringNotContainsString('pps.whatsapp.net', $html);

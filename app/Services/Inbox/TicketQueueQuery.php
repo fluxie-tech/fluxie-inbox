@@ -36,14 +36,14 @@ final class TicketQueueQuery
     private const CLOSED_TAB_LIMIT = 50;
 
     /**
-     * A lista aberta é lida uma vez e reaproveitada pela presença e pelo setor.
+     * O que o componente da Fila desenha: a lista aberta (lida uma vez e reaproveitada pela presença e pelo setor), as abas, os
+     * encerrados recentes e as etiquetas. O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
      *
-     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, pending: EloquentCollection<int, Ticket>, waiting: EloquentCollection<int, Ticket>, active: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{pendentes: int, aguardando: int, meus: int}, summary: array{waiting: int, mine: int, nearest: ?Ticket}|null, showSector: bool, showChannel: bool}
+     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, pending: EloquentCollection<int, Ticket>, waiting: EloquentCollection<int, Ticket>, active: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{pendentes: int, aguardando: int, meus: int}, showSector: bool, showChannel: bool}
      */
-    public function snapshot(User $user, string $tab, ?int $tagId, string $search, ?Ticket $ticket, QueueSort $sort): array
+    public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort): array
     {
         $list = $this->open($user, $tab, $tagId, $search, $sort);
-        $counts = $this->counts($user);
 
         return [
             'contactTags' => Tag::sortedByName(Tag::query()->ofContact()->get()),
@@ -53,12 +53,25 @@ final class TicketQueueQuery
             'active' => $list->where('status', TicketStatus::EM_ATENDIMENTO),
             'closed' => $this->recentlyClosed($user, $tab, $search),
             // "Digitando…" do cliente guardado no Redis: quem abre a tela no meio da digitação já o vê (os avisos seguintes vêm pelo Reverb).
-            'clientPresence' => $this->clientPresence($list, $ticket),
-            'tabCounts' => $counts,
-            // Sem ticket aberto a coluna do meio mostra o resumo do dia (ver `summary`).
-            'summary' => QueueOverview::summary($ticket, $user, $counts),
+            'clientPresence' => app(ClientPresence::class)->states(array_values(array_map(intval(...), $list->modelKeys()))),
+            'tabCounts' => $this->counts($user),
             'showSector' => QueueOverview::showSector($list),
             // O selo do número só ajuda quando há mais de um número ativo.
+            'showChannel' => Channel::showsNumberInHeader(),
+        ];
+    }
+
+    /**
+     * O que a conversa aberta usa da Fila: o resumo do dia (só sem ticket aberto, aí as contagens são lidas), o "digitando…" do cliente
+     * guardado no Redis para o ticket aberto (a Fila semeia os da lista) e o selo do número, que só ajuda com mais de um número ativo.
+     *
+     * @return array{summary: array{waiting: int, mine: int, nearest: ?Ticket}|null, clientPresence: array<int, string>, showChannel: bool}
+     */
+    public function conversation(User $user, ?Ticket $ticket): array
+    {
+        return [
+            'summary' => $ticket === null ? QueueOverview::summary(null, $user, $this->counts($user)) : null,
+            'clientPresence' => $ticket === null ? [] : app(ClientPresence::class)->states([$ticket->id]),
             'showChannel' => Channel::showsNumberInHeader(),
         ];
     }
@@ -87,7 +100,7 @@ final class TicketQueueQuery
     }
 
     /** @return array{pendentes: int, aguardando: int, meus: int} */
-    private function counts(User $user): array
+    public function counts(User $user): array
     {
         return [
             'pendentes' => Ticket::query()->open()->visibleTo($user)->where('status', TicketStatus::PENDENTE->value)->count(),
@@ -133,16 +146,5 @@ final class TicketQueueQuery
                 ->orWhereIn('tickets.id', $this->closedTab($user)->select('tickets.id'))
                 ->when($openTicketId !== null, fn (Builder $q) => $q->orWhereIn('tickets.id', Ticket::query()->readableBy($user)->whereKey($openTicketId)->select('tickets.id'))))
             ->exists();
-    }
-
-    /**
-     * @param  EloquentCollection<int, Ticket>  $list
-     * @return array<int, string>
-     */
-    private function clientPresence(EloquentCollection $list, ?Ticket $ticket): array
-    {
-        $ids = [...$list->modelKeys(), ...($ticket === null ? [] : [$ticket->id])];
-
-        return app(ClientPresence::class)->states(array_values(array_unique(array_map(intval(...), $ids))));
     }
 }

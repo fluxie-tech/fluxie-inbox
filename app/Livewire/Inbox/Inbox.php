@@ -5,7 +5,6 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
-use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
@@ -21,7 +20,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
-use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
@@ -33,7 +31,6 @@ class Inbox extends Component
 {
     use ActsOnMessages;
     use ComposesMessages;
-    use ForgetsMissingTag;
     use RefreshesOnContactUpdate;
     use TakesNotes;
 
@@ -41,21 +38,8 @@ class Inbox extends Component
 
     public ?int $ticketId = null;
 
-    /** Vale só nesta requisição (propriedade privada não persiste): `messageArrived` a liga. */
-    private bool $animate = false;
-
     /** O ticket que estava aberto antes do atual, para o botão "Voltar". */
     public ?int $previousTicketId = null;
-
-    #[Url]
-    public string $tab = 'todos';
-
-    /** Busca da Fila por nome, telefone ou protocolo (a lupa do cabeçalho); vazia não filtra. */
-    public string $search = '';
-
-    /** Filtro da lista por etiqueta. */
-    #[Url]
-    public ?int $tagId = null;
 
     public ?string $notice = null;
 
@@ -76,8 +60,6 @@ class Inbox extends Component
     /** Link de outra tela (`/inbox?ticket=ID`): abre o ticket, mas só se o usuário puder vê-lo. */
     public function mount(): void
     {
-        $this->forgetMissingTag();
-
         $id = request()->integer('ticket');
 
         if ($id > 0 && $this->lookup()->canSee($this->user(), $id)) {
@@ -308,13 +290,6 @@ class Inbox extends Component
     #[On('queue-density-changed')]
     public function refresh(): void {}
 
-    /** Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`. */
-    #[On('echo-private:inbox,.message.created')]
-    public function messageArrived(): void
-    {
-        $this->animate = true;
-    }
-
     private function user(): User
     {
         $user = auth()->user();
@@ -341,31 +316,21 @@ class Inbox extends Component
         return $this->lookup()->selected($this->user(), $this->ticketId);
     }
 
-    private function skipTransitionUnlessMessageArrived(): void
+    protected function openTicketIdForContact(): ?int
     {
-        if (! $this->animate) {
-            $this->skipTransition();
-        }
-    }
-
-    /** Ordem da Fila gravada na conta; valor que não é uma das ordens é ignorado. */
-    public function setQueueSort(string $sort): void
-    {
-        $this->user()->chooseQueueSort($sort);
+        return $this->ticketId;
     }
 
     public function render(): View
     {
-        $this->skipTransitionUnlessMessageArrived();
+        $this->skipTransition();
 
         $user = $this->user();
         $ticket = $this->lookup()->detailed($user, $this->ticketId);
         $panel = $this->ticketPanel();
 
         return view('livewire.inbox.inbox', [
-            ...app(TicketQueueQuery::class)->snapshot($user, $this->tab, $this->tagId, $this->search, $ticket, $user->queue_sort),
-            'compact' => $user->prefersCompactQueue(),
-            'queueSort' => $user->queue_sort,
+            ...app(TicketQueueQuery::class)->conversation($user, $ticket),
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),

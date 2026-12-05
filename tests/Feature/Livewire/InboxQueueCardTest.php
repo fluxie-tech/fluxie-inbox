@@ -6,7 +6,7 @@ use App\Enums\MessageDirection;
 use App\Enums\QueueDensity;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -55,7 +55,7 @@ class InboxQueueCardTest extends TestCase
 
     private function html(): string
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->html();
+        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class)->html();
     }
 
     /** O trecho de um elemento do card com esse data-testid, até o fechamento da tag. */
@@ -281,7 +281,7 @@ class InboxQueueCardTest extends TestCase
         $me = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Marina Souza']);
         $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
 
-        $page = Livewire::actingAs($me)->test(Inbox::class);
+        $page = Livewire::actingAs($me)->test(Queue::class);
 
         $this->assertStringContainsString('data-testid="card-assignee-name"', $page->html());
         $this->assertStringNotContainsString('data-testid="card-assignee-name"', $page->set('tab', 'meus')->html());
@@ -379,7 +379,7 @@ class InboxQueueCardTest extends TestCase
             $admin = User::factory()->create(['role' => UserRole::ADMIN]);
             DB::flushQueryLog();
             DB::enableQueryLog();
-            Livewire::actingAs($admin)->test(Inbox::class)->html();
+            Livewire::actingAs($admin)->test(Queue::class)->html();
             $queries = count(DB::getQueryLog());
             DB::disableQueryLog();
 
@@ -424,10 +424,17 @@ class InboxQueueCardTest extends TestCase
         $selected = $this->ticket();
         $this->ticket();
 
-        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->set('ticketId', $selected->id)->html();
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class, ['openTicketId' => $selected->id])->html();
 
-        $this->assertSame(1, preg_match_all('/data-testid="card-time"[^>]*text-ink-2/', $html));
-        $this->assertSame(1, preg_match_all('/data-testid="card-time"[^>]*text-ink-3/', $html));
+        // O destaque do card aberto é do navegador (`aria-current` no botão): a hora de todo card traz as duas cores, o servidor não escolhe.
+        $times = $this->xpath($html)->query('//*[@data-testid="card-time"]');
+        $this->assertSame(2, $times->length);
+        foreach ($times as $time) {
+            $tokens = preg_split('/\s+/', trim($time->getAttribute('class')));
+            $this->assertContains('text-ink-3', $tokens);
+            $this->assertContains('group-aria-[current=true]:text-ink-2', $tokens);
+            $this->assertNotContains('text-ink-2', $tokens);
+        }
     }
 
     public function test_so_o_tempo_nao_cria_a_linha_de_meta(): void
@@ -461,7 +468,7 @@ class InboxQueueCardTest extends TestCase
         $user = User::factory()->create(['role' => UserRole::ADMIN]);
 
         foreach (['encerrados'] as $tab) {
-            $protocol = $this->node(Livewire::actingAs($user)->test(Inbox::class, ['tab' => $tab])->html(), '//*[@data-testid="card-protocol"]');
+            $protocol = $this->node(Livewire::actingAs($user)->test(Queue::class, ['tab' => $tab])->html(), '//*[@data-testid="card-protocol"]');
             $tokens = fn (\DOMElement $el): array => preg_split('/\s+/', trim($el->getAttribute('class')));
 
             $this->assertNotContains('truncate', $tokens($protocol), $tab);
@@ -487,11 +494,17 @@ class InboxQueueCardTest extends TestCase
         $ticket = $this->ticket();
         $other = $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Outro'])->id]);
 
-        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->call('select', $ticket->id)->html();
-        $classes = fn (Ticket $t): array => preg_split('/\s+/', trim($this->node($html, '//button[@*[name()="wire:key"]="ticket-'.$t->id.'"]')->getAttribute('class')));
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class, ['openTicketId' => $ticket->id])->html();
+        $card = fn (Ticket $t): \DOMElement => $this->node($html, '//button[@*[name()="wire:key"]="ticket-'.$t->id.'"]');
+        $classes = fn (Ticket $t): array => preg_split('/\s+/', trim($card($t)->getAttribute('class')));
 
-        $this->assertContains('bg-muted', $classes($ticket));
-        $this->assertNotContains('bg-muted', $classes($other));
+        // O destaque do card aberto é do navegador (store `openTicket`, `aria-current`): o servidor não põe `bg-muted` fixo em nenhum card.
+        foreach ([$ticket, $other] as $t) {
+            $this->assertContains('group', $classes($t));
+            $this->assertContains('aria-[current=true]:bg-muted', $classes($t));
+            $this->assertNotContains('bg-muted', $classes($t));
+            $this->assertSame('$store.openTicket.is('.$t->id.')', $card($t)->getAttribute('x-bind:aria-current'));
+        }
     }
 
     public function test_titulo_do_grupo_em_caixa_alta(): void
@@ -506,7 +519,7 @@ class InboxQueueCardTest extends TestCase
     {
         $ticket = $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
 
-        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class, ['tab' => 'encerrados'])->html();
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class, ['tab' => 'encerrados'])->html();
 
         $this->assertSame('Encerrado', trim($this->node($html, '//*[@data-testid="card-status"]')->textContent));
         $this->assertSame($ticket->protocol, trim($this->part($html, 'card-protocol')));
@@ -517,7 +530,7 @@ class InboxQueueCardTest extends TestCase
     {
         $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
 
-        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class, ['tab' => 'encerrados'])->html();
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class, ['tab' => 'encerrados'])->html();
         $time = $this->node($html, '//*[@data-testid="closed-card-time"]');
         $name = $this->node($html, '//*[@data-testid="closed-card-name"]');
 
@@ -559,7 +572,7 @@ class InboxQueueCardTest extends TestCase
         $ticket = $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Rosana Prado'])->id]);
         Message::factory()->for($ticket)->count(120)->create(['direction' => MessageDirection::IN, 'sent_at' => now()->subMinute()]);
 
-        $html = Livewire::actingAs($this->compactUser())->test(Inbox::class)->html();
+        $html = Livewire::actingAs($this->compactUser())->test(Queue::class)->html();
         $xpath = $this->xpath($html);
         $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
 
@@ -576,7 +589,7 @@ class InboxQueueCardTest extends TestCase
     public function test_compacto_mantem_foto_selo_do_canal_e_ponto_de_sla_do_confortavel(): void
     {
         $ticket = $this->ticket(['waiting_since' => now()->subHour(), 'sla_warn_at' => now()->subMinutes(30), 'sla_due_at' => now()->subMinute()]);
-        $html = Livewire::actingAs($this->compactUser())->test(Inbox::class)->html();
+        $html = Livewire::actingAs($this->compactUser())->test(Queue::class)->html();
         $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
 
         $this->assertContains('[:where(&)]:text-base', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
@@ -600,7 +613,7 @@ class InboxQueueCardTest extends TestCase
     {
         $ticket = $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
 
-        $html = Livewire::actingAs($this->compactUser())->test(Inbox::class, ['tab' => 'encerrados'])->html();
+        $html = Livewire::actingAs($this->compactUser())->test(Queue::class, ['tab' => 'encerrados'])->html();
         $card = '//button[@*[name()="wire:key"]="closed-'.$ticket->id.'"]';
 
         $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')), 'a foto não encolhe no Compacto');
@@ -623,7 +636,7 @@ class InboxQueueCardTest extends TestCase
     {
         $user = User::factory()->create(['role' => UserRole::ADMIN]);
         $this->ticket();
-        $component = Livewire::actingAs($user)->test(Inbox::class)->assertSeeHtml('data-testid="card-preview"');
+        $component = Livewire::actingAs($user)->test(Queue::class)->assertSeeHtml('data-testid="card-preview"');
 
         // Outra instância grava e a sessão passa a ver o usuário recarregado, como a próxima requisição real.
         $fresh = User::findOrFail($user->id);
@@ -638,7 +651,7 @@ class InboxQueueCardTest extends TestCase
         $ticket = $this->ticket();
         $time = '//*[@data-testid="card-time"][@*[name()="wire:key"]="card-time-'.$ticket->id.'"]';
 
-        $compact = $this->xpath(Livewire::actingAs($this->compactUser())->test(Inbox::class)->html());
+        $compact = $this->xpath(Livewire::actingAs($this->compactUser())->test(Queue::class)->html());
         $this->assertSame(1, $compact->query($time)->length, 'hora com wire key no compacto');
         $this->assertSame(1, $compact->query('//*[@data-testid="card-typing"][@*[name()="wire:key"]="card-typing-'.$ticket->id.'"]')->length);
 
@@ -652,7 +665,7 @@ class InboxQueueCardTest extends TestCase
         $this->ticket(['contact_id' => Contact::factory()->create()->id]);
         $lock = '//*[@data-testid="keep-open-lock"][@title="Não fecha sozinho"][@aria-label="Não fecha sozinho"]';
 
-        foreach ([$this->html(), Livewire::actingAs($this->compactUser())->test(Inbox::class)->html()] as $html) {
+        foreach ([$this->html(), Livewire::actingAs($this->compactUser())->test(Queue::class)->html()] as $html) {
             $xpath = $this->xpath($html);
             $this->assertSame(1, $xpath->query($lock)->length, 'um cadeado só, no ticket marcado');
             $this->assertSame(1, $xpath->query($lock.'/following-sibling::*[@data-testid="card-time"][@*[name()="wire:key"]="card-time-'.$marked->id.'"]')->length, 'logo antes da hora');
@@ -667,7 +680,7 @@ class InboxQueueCardTest extends TestCase
 
         foreach ([$this->compactUser(), User::factory()->create(['role' => UserRole::ADMIN])] as $user) {
             foreach ([[], ['tab' => 'encerrados']] as $props) {
-                $xpath = $this->xpath(Livewire::actingAs($user)->test(Inbox::class, $props)->html());
+                $xpath = $this->xpath(Livewire::actingAs($user)->test(Queue::class, $props)->html());
                 $first = $xpath->query('//div[contains(@class,"vt-queue-list")]/button/*[1]');
 
                 $this->assertSame(1, $first->length);
