@@ -217,12 +217,21 @@ class ContactCard extends Component
     }
 
     /**
+     * Só o compacto (painel da Fila) lista atendimentos que mudam ao vivo; a ficha completa não ouve `ticket.updated`.
+     *
+     * @return array<string, string>
+     */
+    public function getListeners(): array
+    {
+        return $this->compact ? ['echo-private:inbox,.ticket.updated' => 'refresh'] : [];
+    }
+
+    /**
      * Um ticket do contato mudou: a lista de atendimentos anteriores se atualiza, menos com o formulário aberto. Ticket de outro
      * contato não redesenha; a reconexão (sem payload) relê sempre.
      *
      * @param  array{ticket_id?: int|string}  $payload
      */
-    #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
     public function refresh(array $payload = []): void
     {

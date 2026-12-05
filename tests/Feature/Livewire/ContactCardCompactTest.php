@@ -383,6 +383,20 @@ class ContactCardCompactTest extends TestCase
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $new->id])->assertSee((string) $new->protocol);
     }
 
+    public function test_ficha_completa_nao_ouve_ticket_updated_mas_o_compacto_ouve(): void
+    {
+        $full = $this->card();
+        $compact = $this->card(['compact' => true]);
+
+        $this->assertNotContains('echo-private:inbox,.ticket.updated', $full->effects['listeners'] ?? []);
+        $this->assertContains('echo-private:inbox,.ticket.updated', $compact->effects['listeners']);
+
+        foreach ([$full, $compact] as $screen) {
+            $this->assertContains('echo-private:inbox,.contact.updated', $screen->effects['listeners']);
+            $this->assertContains('realtime-reconnected', $screen->effects['listeners']);
+        }
+    }
+
     public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void
     {
         $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);

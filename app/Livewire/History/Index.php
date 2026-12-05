@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Inbox\HistorySearch;
 use App\Services\Inbox\HistoryTicketView;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -20,7 +21,11 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** Busca e leitura dos tickets encerrados que o usuário pode ver. Só leitura: nada aqui altera ticket. */
+/**
+ * Busca e leitura dos tickets encerrados que o usuário pode ver. Só leitura: nada aqui altera ticket.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects") o acoplamento vem da tela (filtros, tipos do Eloquent e serviços da leitura)
+ */
 #[Title('Histórico')]
 #[Layout('layouts::inbox')]
 class Index extends Component
@@ -114,11 +119,39 @@ class Index extends Component
         $this->ticketId = $ticket->id;
     }
 
-    /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
+    /**
+     * O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. Ticket que não é o
+     * aberto nem está no resultado filtrado não redesenha; sem `ticket_id` (contato, reconexão) relê sempre.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
+     */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('echo-private:inbox,.contact.updated')]
     #[On('realtime-reconnected')]
-    public function refresh(): void {}
+    public function refresh(array $payload = []): void
+    {
+        $id = $payload['ticket_id'] ?? null;
+
+        if ($id === null) {
+            return;
+        }
+
+        $ticketId = filter_var($id, FILTER_VALIDATE_INT);
+
+        if ($ticketId === false || ($ticketId !== $this->ticketId && ! $this->results()->whereKey($ticketId)->exists())) {
+            $this->skipRender();
+        }
+    }
+
+    /** @return Builder<Ticket> */
+    private function results(): Builder
+    {
+        $user = auth()->user();
+        assert($user instanceof User);
+
+        return (new HistorySearch)
+            ->query($user, $this->q, $this->from ?: null, $this->to ?: null, $this->sectorId, $this->userId, $this->closeReasonId(), $this->contactId);
+    }
 
     public function render(HistoryTicketView $ticketView): View
     {
@@ -128,8 +161,7 @@ class Index extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        $tickets = (new HistorySearch)
-            ->query($user, $this->q, $this->from ?: null, $this->to ?: null, $this->sectorId, $this->userId, $this->closeReasonId(), $this->contactId)
+        $tickets = $this->results()
             ->with(['contact.tags', 'sector', 'assignee', 'closeReason'])
             ->simplePaginate(self::PER_PAGE);
 

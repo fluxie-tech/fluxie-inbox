@@ -10,6 +10,7 @@ use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -55,6 +56,50 @@ class HistoryLiveTest extends TestCase
         $page->assertDontSee('Joana Lima')
             ->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
             ->assertSee('Joana Lima');
+    }
+
+    private function page(): Testable
+    {
+        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+    }
+
+    public function test_ticket_aberto_nao_redesenha_o_historico(): void
+    {
+        $page = $this->page();
+        $open = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        $result = $page->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $open->id]);
+
+        $this->assertArrayNotHasKey('html', $result->effects);
+    }
+
+    public function test_ticket_encerrado_fora_do_filtro_nao_redesenha(): void
+    {
+        $page = $this->page()->set('q', 'Maria');
+        $other = $this->closed(Contact::factory()->create(['name' => 'Joao Souza']));
+
+        $this->assertArrayNotHasKey('html', $page->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $other->id])->effects);
+
+        $mine = $this->closed(Contact::factory()->create(['name' => 'Maria Costa']));
+        $page->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $mine->id])->assertSee('Maria Costa');
+    }
+
+    public function test_ticket_aberto_na_conversa_mostrada_redesenha(): void
+    {
+        $ticket = $this->closed(Contact::factory()->create());
+        $page = $this->page()->call('select', $ticket->id);
+
+        $result = $page->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id]);
+
+        $this->assertArrayHasKey('html', $result->effects);
+    }
+
+    public function test_ticket_id_invalido_nao_redesenha(): void
+    {
+        $result = $this->page()->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 'abc']);
+
+        $result->assertHasNoErrors();
+        $this->assertArrayNotHasKey('html', $result->effects);
     }
 
     public function test_contato_renomeado_aparece_com_o_nome_novo(): void
