@@ -38,6 +38,25 @@ o filtro e a ordem; o `Inbox` fica com a conversa, o cabeçalho dela, os painéi
 
 ---
 
+### Task 0: presença presa depois de sair da conversa (regressão da rc.2)
+
+Visto no staging (v0.7.0-rc.2, 05/12): ao encerrar o ticket, `ReferenceError: announce is not defined` em
+`resources/js/ticket-presence.js:259` (`ticketViewers.destroy`). O commit "tira código morto" do #194 tirou o parâmetro
+`announce` e deixou o `if (announce)`. O `destroy` estoura antes de `notViewing` e `unwatch`: a entrada fica com
+`viewingOn: true` e o heartbeat segue anunciando "vendo" a conversa que saiu da tela (Equipe e cabeçalho dos colegas errados).
+
+**Files:** Create `tests/js/ticket-presence.test.mjs`; Modify `resources/js/ticket-presence.js:256-261`.
+
+- [ ] **Step 1: teste que falha** `test('ticketViewers.destroy avisa que saiu e solta o canal')`: com `document`/`window.Alpine`
+  falsos (padrão de `tests/js/composer-quick-replies.test.mjs`: capturar o handler de `alpine:init`, `Alpine.store(nome, obj)`
+  guarda e `Alpine.store(nome)` devolve, `Alpine.data(nome, fábrica)` guarda; `sessionStorage` falso), trocar `notViewing` e
+  `unwatch` do store por espiões, chamar `factories.ticketViewers(5).destroy()` e afirmar que não lança e que os dois espiões
+  receberam `5`.
+- [ ] **Step 2:** `node --test tests/js/ticket-presence.test.mjs` → FAIL com `ReferenceError: announce is not defined`.
+- [ ] **Step 3:** `destroy()` chama `store.notViewing(ticketId)` sempre (era o padrão `announce = true` de todos os chamadores).
+- [ ] **Step 4:** `node --test tests/js` → PASS; `npm run build`.
+- [ ] **Step 5:** commit `fix: presença não fica presa na conversa que saiu da tela`.
+
 ### Task 1: Fila como componente próprio
 
 **Files:**
