@@ -119,10 +119,6 @@ Branch `fix/arestas-inbox`.
 Branch `perf/conversa-leve`, spec `docs/superpowers/specs/2026-12-04-navegador-leve-design.md`. Ficaram fora das 4 partes; o
 dono decide quais entram depois da medição no staging.
 
-- `resources/js/alerts.js:228-231` e `resources/js/alert-dismiss.js:88-94`: dois MutationObservers no documento inteiro e um
-  `setInterval` de 5 s em toda página. Saída: rodar `sync`/`apply` no fim de cada requisição Livewire.
-- `resources/js/alerts.js:294-299`: voltar à aba sempre recarrega 5 a 6 componentes (uma requisição). Saída: só depois de ~60 s
-  fora ou se o websocket caiu.
 - `<livewire:inbox.new-conversation>` (Fila, Histórico, Contatos) e `<livewire:search.palette>` montados em toda carga mesmo
   fechados. Saída: `lazy`.
 - `resources/js/voice-config.js:7` (`webm-to-ogg`) e `resources/js/flow-editor.js:4-7` no bundle de toda página. Saída: `import()`.

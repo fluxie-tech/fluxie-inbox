@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GRAVE_REPEAT_MS, CRITICAL_REPEAT_MS, MAX_REPEATS, audioStripHidden, isMuted, openAudio, repeatMs, soundFor, wantsBalloon } from '../../resources/js/alerts-rules.js';
+import { RETURN_REFRESH_MS, nextDismissExpiry, shouldRefreshOnReturn, GRAVE_REPEAT_MS, CRITICAL_REPEAT_MS, MAX_REPEATS, audioStripHidden, isMuted, openAudio, repeatMs, soundFor, wantsBalloon } from '../../resources/js/alerts-rules.js';
 
 const base = () => ({
     sound: { message: true, queue: true, assigned: true, sla: true },
@@ -236,4 +236,40 @@ test('nextOffline: só unavailable/disconnected/failed derrubam e só connected 
     assert.equal(nextOffline('connecting', false), false);
     assert.equal(nextOffline('initialized', false), false);
     assert.equal(nextOffline('disconnected', false), true);
+});
+
+test('nextDismissExpiry devolve o menor prazo futuro e ignora vencidos e permanentes', () => {
+    const now = 1_000_000;
+
+    assert.equal(nextDismissExpiry([{ until: now + 5000 }, { until: now + 1000 }, { until: now - 1 }, { until: null }], now), 1000);
+    assert.equal(nextDismissExpiry([{ until: now - 1 }, { until: null }], now), null);
+    assert.equal(nextDismissExpiry([], now), null);
+});
+
+test('nextDismissExpiry respeita o teto de 2x a regra', () => {
+    const now = 1_000_000;
+
+    assert.equal(nextDismissExpiry([{ kind: 'offline', until: now + 120_001 }], now), null);
+    assert.equal(nextDismissExpiry([{ kind: 'offline', until: now + 120_000 }], now), 120_000);
+});
+
+test('voltar à aba em menos de 60 s com o socket conectado não relê', () => {
+    assert.equal(RETURN_REFRESH_MS, 60_000);
+    assert.equal(shouldRefreshOnReturn(1000, 60_999, 'connected'), false);
+    assert.equal(shouldRefreshOnReturn(1000, 60_999, undefined), false);
+});
+
+test('depois de 60 s fora relê', () => {
+    assert.equal(shouldRefreshOnReturn(1000, 61_000, 'connected'), true);
+});
+
+test('socket fora do ar relê', () => {
+    for (const state of ['unavailable', 'disconnected', 'failed', 'connecting', 'initialized']) {
+        assert.equal(shouldRefreshOnReturn(1000, 2000, state), true, state);
+    }
+});
+
+test('sem saber quando saiu ou com relógio para trás relê', () => {
+    assert.equal(shouldRefreshOnReturn(null, 5000, 'connected'), true);
+    assert.equal(shouldRefreshOnReturn(9000, 5000, 'connected'), true);
 });

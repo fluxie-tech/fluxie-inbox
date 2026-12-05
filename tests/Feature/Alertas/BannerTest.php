@@ -80,6 +80,20 @@ class BannerTest extends TestCase
         Livewire::test(Banner::class)->assertDontSee('SLA estourado');
     }
 
+    public function test_faixa_mantem_os_atributos_que_o_js_le(): void
+    {
+        $dono = User::factory()->create();
+        Ticket::factory()->create([
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $dono->id,
+            'waiting_since' => now()->subHour(),
+            'sla_due_at' => now()->subMinutes(5),
+        ]);
+
+        $this->actingAs($dono);
+        Livewire::test(Banner::class)->assertSeeHtml('data-alert="sla-breached"')->assertSeeHtml('data-dismiss="sla"')->assertSeeHtml('data-signature="1"');
+    }
+
     public function test_faixa_conta_so_os_estourados_que_tocam(): void
     {
         $dono = User::factory()->create();

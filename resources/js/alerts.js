@@ -3,7 +3,7 @@
 //   - estado: a faixa visível na página (`[data-alert=…]`) liga e desliga o som repetido, então quem abre a tela no meio
 //     de uma queda também ouve, e a repetição para sozinha quando a faixa some;
 //   - evento: mensagem, fila, atribuição e SLA chegam pelo canal privado do usuário e tocam uma vez.
-import { MAX_REPEATS, RECONNECT_GRACE_MS, audioStripHidden, connectionPhase, nextOffline, openAudio, repeatMs, soundFor, wantsBalloon } from './alerts-rules';
+import { MAX_REPEATS, RECONNECT_GRACE_MS, audioStripHidden, connectionPhase, nextOffline, openAudio, repeatMs, shouldRefreshOnReturn, soundFor, wantsBalloon } from './alerts-rules';
 
 const DEFAULTS = { sound: {}, volume: 70, repeat: true, desktop_notifications: false, mute_critical_until: null };
 
@@ -190,6 +190,8 @@ function start(id) {
         if (status && status.textContent !== message) {
             status.textContent = message;
         }
+
+        document.dispatchEvent(new CustomEvent('alerts:rendered'));
     }
 
     function sync() {
@@ -223,12 +225,17 @@ function start(id) {
         setInterval(claim, 1000);
     }
 
-    // O `wire:navigate` troca o <body> inteiro: observar o <html>, que sobrevive à troca, evita o observer ficar em um nó morto.
+    // Reavalia ao fim de cada requisição Livewire (o servidor pode ter trocado as faixas); sem observar o documento.
     let frame = null;
-    new MutationObserver(() => {
+    const schedule = () => {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(sync);
-    }).observe(document.documentElement, { childList: true, subtree: true });
+    };
+    const hookCommit = () => window.Livewire.hook('commit', ({ succeed, fail }) => {
+        succeed(schedule);
+        fail(schedule);
+    });
+    window.Livewire ? hookCommit() : document.addEventListener('livewire:init', hookCommit, { once: true });
     document.addEventListener('livewire:navigated', sync);
 
     // Qualquer clique ou tecla libera o áudio (a política do navegador pede um gesto).
@@ -289,10 +296,13 @@ function start(id) {
         }
     });
 
-    // Aba que volta ao primeiro plano: o navegador atrasa timers e polling em segundo plano e outra aba pode ter marcado alertas
-    // como lidos; relê o que importa (sino, faixas, fila, conversa, ficha).
+    // Aba que volta ao primeiro plano: o Reverb não perde nada em poucos segundos, então só relê (sino, faixas, fila, conversa, ficha)
+    // depois de 60 s fora ou com o socket fora do ar.
+    let hiddenAt = null;
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && window.Livewire) {
+        if (document.visibilityState === 'hidden') {
+            hiddenAt = Date.now();
+        } else if (window.Livewire && shouldRefreshOnReturn(hiddenAt, Date.now(), window.Echo?.connector?.pusher?.connection?.state)) {
             Livewire.dispatch('alerts-refresh');
             Livewire.dispatch('realtime-reconnected');
         }
