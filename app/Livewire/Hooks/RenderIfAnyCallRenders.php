@@ -3,7 +3,6 @@
 namespace App\Livewire\Hooks;
 
 use Closure;
-use Illuminate\Support\Arr;
 use Livewire\Component;
 use Livewire\ComponentHook;
 use Livewire\Features\SupportEvents\SupportEvents;
@@ -25,6 +24,8 @@ class RenderIfAnyCallRenders extends ComponentHook
     private const SEEN = 'renderIfAnyCall.seen';
 
     private const ORIGIN = 'renderIfAnyCall.origin';
+
+    private const LISTENERS = 'renderIfAnyCall.listeners';
 
     /**
      * A assinatura é a do `ComponentHook::callCall`.
@@ -91,10 +92,39 @@ class RenderIfAnyCallRenders extends ComponentHook
 
         $event = $params[0] ?? null;
 
-        if ($method === '__dispatch' && is_string($event) && in_array($event, Arr::wrap(SupportEvents::getListenerEventNames($component)), true)) {
-            $method = SupportEvents::getListenerMethodName($component, $event);
+        if ($method === '__dispatch' && is_string($event)) {
+            $method = $this->listeners($component)[$event] ?? $method;
         }
 
         return ($metadata['renderless'] ?? false) || $component->isRenderlessMethod($method);
+    }
+
+    /**
+     * Evento => método do ouvinte, lido uma vez por requisição (cada leitura chama `getListeners()` e resolve os `#[On]`).
+     *
+     * @return array<array-key, string>
+     */
+    private function listeners(Component $component): array
+    {
+        $store = app(DataStore::class);
+
+        if (! $store->has($component, self::LISTENERS)) {
+            $map = [];
+            $all = SupportEvents::getComponentListeners($component);
+
+            foreach (is_array($all) ? $all : [] as $event => $method) {
+                if (is_string($method)) {
+                    $map[is_int($event) ? $method : $event] = $method;
+                }
+            }
+
+            $store->set($component, self::LISTENERS, $map);
+
+            return $map;
+        }
+
+        $cached = $store->get($component, self::LISTENERS);
+
+        return is_array($cached) ? array_filter($cached, is_string(...)) : [];
     }
 }

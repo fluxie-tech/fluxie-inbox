@@ -146,6 +146,42 @@ class RenderIfAnyCallRendersTest extends TestCase
 
         $this->assertArrayNotHasKey('html', $screen->effects);
     }
+
+    public function test_lista_de_ouvintes_e_lida_uma_vez_por_requisicao_nao_por_evento(): void
+    {
+        $calls = function (int $events): int {
+            CountsListeners::$reads = 0;
+            $screen = Livewire::test(CountsListeners::class);
+            CountsListeners::$reads = 0;
+            $screen->update(calls: array_fill(0, $events, ['method' => '__dispatch', 'params' => ['ping', []], 'path' => '']));
+
+            return CountsListeners::$reads;
+        };
+
+        // Cada evento custa ao próprio Livewire duas leituras (nomes e método); o gancho não soma nada por evento.
+        $this->assertSame(2 * 2, $calls(3) - $calls(1));
+    }
+}
+
+/** Componente de teste: conta quantas vezes a lista de ouvintes é lida. */
+class CountsListeners extends Component
+{
+    public static int $reads = 0;
+
+    /** @return array<string, string> */
+    protected function getListeners(): array
+    {
+        self::$reads++;
+
+        return ['ping' => 'onPing'];
+    }
+
+    public function onPing(): void {}
+
+    public function render(): string
+    {
+        return '<div></div>';
+    }
 }
 
 /** Componente de teste: o Livewire grava `skipRender` no hydrate, antes de qualquer chamada. */
