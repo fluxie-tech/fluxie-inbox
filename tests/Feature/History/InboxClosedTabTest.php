@@ -3,6 +3,7 @@
 namespace Tests\Feature\History;
 
 use App\Enums\ClosedReason;
+use App\Enums\TagScope;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
@@ -12,9 +13,11 @@ use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Sector;
+use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -136,5 +139,32 @@ class InboxClosedTabTest extends TestCase
     public function test_aba_tem_link_para_a_busca_completa(): void
     {
         $this->queue()->set('tab', 'encerrados')->assertSee('Busca completa')->assertSeeHtml('href="'.url('/historico').'"');
+    }
+
+    public function test_card_de_encerrado_usa_o_queue_card_sem_consultas_a_mais(): void
+    {
+        foreach (range(1, 10) as $i) {
+            $ticket = $this->closed('Encerrado '.$i, ['closed_reason' => ClosedReason::MANUAL]);
+            $ticket->contact->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONTATO]));
+        }
+
+        $screen = $this->queue();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $screen->set('tab', 'encerrados');
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $html = $screen->html();
+        $this->assertSame(10, substr_count($html, 'data-card="closed"'));
+        foreach (['closed-card-name', 'closed-card-time', 'card-protocol'] as $testid) {
+            $this->assertSame(10, substr_count($html, 'data-testid="'.$testid.'"'), $testid);
+        }
+        $this->assertSame(10, substr_count($html, 'data-testid="card-status"'));
+        $this->assertStringNotContainsString('card-chip-', $html);
+        $this->assertStringNotContainsString('card-channel-icon', $html);
+        $this->assertStringNotContainsString('card-sla', $html);
+        $screen->assertDontSeeHtml('sr-only">Encerrado');
+        $this->assertLessThanOrEqual(9, $queries);
     }
 }

@@ -70,30 +70,7 @@
         @endphp
         @if ($tab === 'encerrados')
             @foreach ($closed as $item)
-                <button
-                    type="button"
-                    wire:click="$parent.select({{ $item->id }})"
-                    x-on:click="$store.openTicket.set({{ $item->id }})"
-                    x-bind:aria-current="$store.openTicket.is({{ $item->id }})"
-                    wire:key="closed-{{ $item->id }}"
-                    class="group flex w-full items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted aria-[current=true]:bg-muted"
-                >
-                    <span class="shrink-0 self-center">
-                        <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
-                    </span>
-
-                    <span class="min-w-0 flex-1">
-                        <span class="flex items-baseline justify-between gap-2">
-                            <span data-testid="closed-card-name" class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                            <span data-testid="closed-card-time" class="shrink-0 whitespace-nowrap tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m H:i') }}</span>
-                        </span>
-                        <span class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
-                            <x-status-badge :status="$item->status" data-testid="card-status" />
-                            <span data-testid="card-protocol" class="shrink-0 font-mono text-xs text-ink-3">{{ $item->protocol }}</span>
-                            <span class="truncate">{{ $item->closeReason?->name ?? $item->closed_reason?->label() }}</span>
-                        </span>
-                    </span>
-                </button>
+                @include('livewire.inbox.queue-card', ['closedCard' => true])
             @endforeach
 
             @if ($closed->isEmpty())

@@ -180,7 +180,6 @@ class ViewConventionsTest extends TestCase
             'livewire/inbox/media.blade.php' => 4, // abrir a foto e o PDF e fechar as prévias (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
-            'livewire/inbox/queue.blade.php' => 1, // cartão de Encerrados
             'livewire/inbox/transcript.blade.php' => 11, // citação clicável, menu da mensagem (chevron que se funde à bolha) e seus itens, emojis da reação, item do menu Copiar da seleção
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
             'pages/settings/⚡two-factor-setup-modal.blade.php' => 1, // copiar dentro do campo
@@ -272,8 +271,8 @@ class ViewConventionsTest extends TestCase
             'livewire/audit/system-log.blade.php' => 'IP',
             'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
             'livewire/inbox/inbox.blade.php' => 'protocolo',
+            'livewire/inbox/queue-card.blade.php' => 'protocolo do cartão de Encerrados',
             'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
-            'livewire/inbox/queue.blade.php' => 'protocolo do cartão de Encerrados',
             'livewire/inbox/transcript.blade.php' => 'rótulos de autor/estado em caixa-alta na bolha e "Antes:"',
             'livewire/settings/backups.blade.php' => 'nome de arquivo e de banco, versões, compressão',
             'livewire/settings/channel-card.blade.php' => 'engine, sessão e código de pareamento',
