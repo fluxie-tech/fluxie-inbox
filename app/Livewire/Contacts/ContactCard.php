@@ -238,7 +238,10 @@ class ContactCard extends Component
         $id = $payload['ticket_id'] ?? null;
         $ticketId = $id === null ? null : filter_var($id, FILTER_VALIDATE_INT);
 
-        if ($this->editing || ($id !== null && ($ticketId === false || ! $this->contact()->tickets()->whereKey($ticketId)->exists()))) {
+        // Contato apagado (a fusão do lid): não há o que reler, e o `render` daria 404.
+        $contact = Contact::query()->find($this->contactId);
+
+        if ($contact === null || $this->editing || ($id !== null && ($ticketId === false || ! $contact->tickets()->whereKey($ticketId)->exists()))) {
             $this->skipRender();
         }
     }

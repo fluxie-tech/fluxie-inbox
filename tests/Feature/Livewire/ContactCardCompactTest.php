@@ -417,6 +417,19 @@ class ContactCardCompactTest extends TestCase
         $screen->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])->assertOk();
     }
 
+    public function test_ticket_updated_e_reconexao_com_o_contato_apagado_nao_quebram_a_ficha_aberta(): void
+    {
+        $ticket = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->card();
+        $this->contact->tickets()->update(['contact_id' => Contact::factory()->create()->id]);
+        $this->contact->delete();
+
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])->assertOk();
+        $this->assertArrayNotHasKey('html', $screen->effects);
+        $screen->dispatch('realtime-reconnected')->assertOk();
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
     public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void
     {
         $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
