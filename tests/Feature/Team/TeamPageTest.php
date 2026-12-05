@@ -62,7 +62,7 @@ class TeamPageTest extends TestCase
         }
     }
 
-    public function test_contagem_atualiza_com_ticket_updated(): void
+    public function test_contagem_atualiza_ao_redesenhar_pelo_refresh(): void
     {
         $maria = User::factory()->create(['name' => 'Maria Souza']);
         $page = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->assertSee('0 em atendimento');
