@@ -4,6 +4,8 @@ export const VIEWING_HEARTBEAT_MS = 15000;
 export const VIEWING_TTL_MS = 45000;
 export const TYPING_TTL_MS = 8000;
 export const RECONNECT_JITTER_MS = 10000;
+// Intervalo mínimo entre dois `request` (pedido de avisos) enviados ou respondidos.
+export const REQUEST_MIN_MS = 15000;
 
 export function createPresence(rawSelfId) {
     // Ids chegam como número (membros) ou string (metadata.user_id do whisper): tudo vira número.
@@ -136,6 +138,20 @@ export function createCoalescer(fn, ms, schedule = setTimeout, cancel = clearTim
         cancel() {
             cancel(timer);
             timer = null;
+        },
+    };
+}
+
+/** Deixa passar um pedido a cada `ms`: quem responde a `request` não vira eco de uma aba que pede em laço. */
+export function createRequestGate(ms = REQUEST_MIN_MS) {
+    let last = -Infinity;
+
+    return {
+        allow(now) {
+            if (now - last < ms) return false;
+            last = now;
+
+            return true;
         },
     };
 }

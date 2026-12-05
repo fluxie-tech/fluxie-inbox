@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
-    VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS,
+    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
+    VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS, REQUEST_MIN_MS,
 } from '../../resources/js/presence-state.js';
 
 const ana = { id: 2, name: 'Ana Lima', initials: 'AL' };
@@ -269,4 +269,13 @@ test('createCoalescer: vários avisos dentro da janela viram uma chamada só', (
     assert.ok(pending);
     c.cancel();
     assert.equal(pending, null);
+});
+
+test('o freio responde ao pedido no máximo uma vez por REQUEST_MIN_MS', () => {
+    const gate = createRequestGate();
+
+    assert.equal(gate.allow(1000), true);
+    assert.equal(gate.allow(1000 + REQUEST_MIN_MS - 1), false);
+    assert.equal(gate.allow(1000 + REQUEST_MIN_MS), true);
+    assert.equal(gate.allow(1000 + REQUEST_MIN_MS + 1), false);
 });

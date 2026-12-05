@@ -1,4 +1,4 @@
-import { createCoalescer, createTeamViewing, parseViewing } from './presence-state.js';
+import { createCoalescer, createRequestGate, createTeamViewing, parseViewing } from './presence-state.js';
 
 // Quem da equipe está online (canal de presença `team`). Entra uma vez por página logada; o wire:navigate não recarrega este módulo.
 
@@ -26,6 +26,7 @@ document.addEventListener('alpine:init', () => {
     // Página de convidado não tem o meta (nem canal autorizado).
     if (selfId && window.Echo) {
         const store = Alpine.store('teamPresence');
+        const answer = createRequestGate();
         const norm = (m) => ({ ...m, id: Number(m.id) });
 
         window.Echo.join('team')
@@ -54,7 +55,9 @@ document.addEventListener('alpine:init', () => {
                 store.viewing.left(v.userId, v.ticket, v.tab);
                 store.version++;
             })
-            .listenForWhisper('request', () => Alpine.store('ticketPresence').announceTeam());
+            .listenForWhisper('request', () => {
+                if (answer.allow(Date.now())) Alpine.store('ticketPresence').announceTeam();
+            });
 
         // Queda do socket: os avisos ficam velhos; o `here` seguinte e o `request` da Equipe repovoam.
         window.Echo.connector?.pusher?.connection?.bind('state_change', ({ current }) => {

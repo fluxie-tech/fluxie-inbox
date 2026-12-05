@@ -4,10 +4,8 @@
 // presence-state.js; aqui só ficam o Echo, o relógio de 1 s (só com canal assinado) e a reatividade do Alpine (`version`).
 
 import {
-    advance, createPresence, initialsBadge, markOffline, typingLabel, VIEWING_HEARTBEAT_MS,
+    advance, createPresence, initialsBadge, markOffline, REQUEST_MIN_MS, typingLabel, VIEWING_HEARTBEAT_MS,
 } from './presence-state.js';
-
-const REQUEST_MIN_MS = 15000;
 
 // Id aleatório desta aba: duas abas do mesmo usuário não se apagam ao fechar uma.
 const TAB = (() => {
