@@ -16,6 +16,8 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -163,6 +165,16 @@ class RenderIfAnyCallRendersTest extends TestCase
         $this->assertSame([], $uses, 'app/Livewire/Hooks/RenderIfAnyCallRenders.php não conhece #[Json] nem @island: os ganchos de chamada desses recursos rodam antes do gancho e o voto de skip da requisição se perde. Ajuste o gancho antes de usar.');
     }
 
+    public function test_evento_nas_duas_fontes_usa_o_metodo_que_o_livewire_usa(): void
+    {
+        $screen = Livewire::test(ListensFromBothSources::class);
+
+        $screen->update(calls: [['method' => '__dispatch', 'params' => ['ping', []], 'path' => '']]);
+
+        $this->assertSame(1, ListensFromBothSources::$pings, 'o Livewire chama o ouvinte de getListeners()');
+        $this->assertArrayHasKey('html', $screen->effects, 'o método que o Livewire chama (ping) não é renderless');
+    }
+
     public function test_lista_de_ouvintes_e_lida_uma_vez_por_requisicao_nao_por_evento(): void
     {
         $calls = function (int $events): int {
@@ -176,6 +188,31 @@ class RenderIfAnyCallRendersTest extends TestCase
 
         // Cada evento custa ao próprio Livewire duas leituras (nomes e método); o gancho não soma nada por evento.
         $this->assertSame(2 * 2, $calls(3) - $calls(1));
+    }
+}
+
+/** Componente de teste: o mesmo evento em `getListeners()` (renderiza) e em `#[On]` (renderless). */
+class ListensFromBothSources extends Component
+{
+    public static int $pings = 0;
+
+    /** @return list<string> */
+    protected function getListeners(): array
+    {
+        return ['ping'];
+    }
+
+    public function ping(): void
+    {
+        self::$pings++;
+    }
+
+    #[On('ping'), Renderless]
+    public function onPing(): void {}
+
+    public function render(): string
+    {
+        return '<div></div>';
     }
 }
 

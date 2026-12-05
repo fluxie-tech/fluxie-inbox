@@ -101,6 +101,8 @@ class RenderIfAnyCallRenders extends ComponentHook
 
     /**
      * Evento => método do ouvinte, lido uma vez por requisição (cada leitura chama `getListeners()` e resolve os `#[On]`).
+     * Premissa: o nome com placeholder (`{prop}`) também é lido uma vez; se a prop mudar no meio do commit, o evento fica fora do
+     * mapa e cai em "redesenha", o lado seguro.
      *
      * @return array<array-key, string>
      */
@@ -113,8 +115,11 @@ class RenderIfAnyCallRenders extends ComponentHook
             $all = SupportEvents::getComponentListeners($component);
 
             foreach (is_array($all) ? $all : [] as $event => $method) {
-                if (is_string($method)) {
-                    $map[is_int($event) ? $method : $event] = $method;
+                $name = is_int($event) ? $method : $event;
+
+                // O primeiro que casa vale, como no `SupportEvents::getListenerMethodName`.
+                if (is_string($method) && is_string($name) && ! isset($map[$name])) {
+                    $map[$name] = $method;
                 }
             }
 
