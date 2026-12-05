@@ -1,4 +1,4 @@
-import { createTeamViewing } from './presence-state.js';
+import { createCoalescer, createTeamViewing, parseViewing } from './presence-state.js';
 
 // Quem da equipe está online (canal de presença `team`). Entra uma vez por página logada; o wire:navigate não recarrega este módulo.
 
@@ -32,6 +32,8 @@ document.addEventListener('alpine:init', () => {
             .here((list) => {
                 store.list = list.map(norm);
                 store.joined = true;
+                // Os whispers de antes da assinatura se perderam: reanuncia a conversa aberta agora, sem esperar o batimento de 15 s.
+                Alpine.store('ticketPresence').announceTeam();
             })
             .joining((m) => { store.list = [...store.list.filter((x) => x.id !== Number(m.id)), norm(m)]; })
             .leaving((m) => {
@@ -41,12 +43,15 @@ document.addEventListener('alpine:init', () => {
             })
             // A identidade vem só do 2º argumento (metadata.user_id, preenchido pelo servidor), nunca do data.
             .listenForWhisper('viewing', (data, meta) => {
-                if (!Number.isInteger(Number(data?.ticket))) return;
-                store.viewing.viewing(meta.user_id, data.ticket, data.tab, Date.now());
+                const v = parseViewing(meta, data);
+                if (!v) return;
+                store.viewing.viewing(v.userId, v.ticket, v.tab, Date.now());
                 store.version++;
             })
             .listenForWhisper('left', (data, meta) => {
-                store.viewing.left(meta.user_id, data?.ticket, data?.tab);
+                const v = parseViewing(meta, data);
+                if (!v) return;
+                store.viewing.left(v.userId, v.ticket, v.tab);
                 store.version++;
             })
             .listenForWhisper('request', () => Alpine.store('ticketPresence').announceTeam());
@@ -96,7 +101,7 @@ document.addEventListener('alpine:init', () => {
             // Ler `version` sempre ensina o Alpine a reavaliar, mesmo quando ainda não há aviso.
             void store.version;
 
-            const ticket = store.tickets[store.viewing.where(userId, Date.now())];
+            const ticket = store.tickets[store.viewing.where(userId, Date.now(), (id) => id in store.tickets)];
 
             return ticket && { href: `/inbox?ticket=${ticket.id}`, protocol: ticket.protocol, contact: ticket.contact };
         },
@@ -107,19 +112,13 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('teamBoard', () => ({
         stopHook: null,
         clock: null,
-        refreshTimer: null,
         sig: '',
 
         init() {
             const store = Alpine.store('teamPresence');
 
-            this.onUpdated = () => {
-                if (this.refreshTimer) return;
-                this.refreshTimer = setTimeout(() => {
-                    this.refreshTimer = null;
-                    this.$wire.$refresh();
-                }, 1500);
-            };
+            this.refresh = createCoalescer(() => this.$wire.$refresh(), 1500);
+            this.onUpdated = () => this.refresh.call();
 
             this.readTickets();
             this.stopHook = window.Livewire.hook('commit', ({ component, succeed }) => {
@@ -146,7 +145,7 @@ document.addEventListener('alpine:init', () => {
         tick() {
             const store = Alpine.store('teamPresence');
             const now = Date.now();
-            const sig = store.list.map((m) => `${m.id}:${store.viewing.where(m.id, now)}`).join(',');
+            const sig = store.list.map((m) => `${m.id}:${store.viewing.where(m.id, now, (id) => id in store.tickets)}`).join(',');
 
             if (sig === this.sig) return;
             this.sig = sig;
@@ -156,7 +155,7 @@ document.addEventListener('alpine:init', () => {
         destroy() {
             this.stopHook?.();
             clearInterval(this.clock);
-            clearTimeout(this.refreshTimer);
+            this.refresh.cancel();
             window.Echo?.private('inbox').stopListening('.ticket.updated', this.onUpdated);
         },
     }));

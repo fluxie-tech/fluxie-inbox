@@ -108,6 +108,38 @@ export function advance(entry, now) {
 }
 
 /** Quem está vendo qual conversa, lido do canal `team` (tela Equipe): usuário -> avisos por conversa e aba. Ids em texto casam com número. */
+export const TEAM_TABS_MAX = 10;
+
+/** Valida um whisper `viewing`/`left` do canal `team`: a identidade vem do `meta` (servidor), o resto do `data` (de qualquer membro). */
+export function parseViewing(meta, data) {
+    const userId = Number(meta?.user_id);
+
+    if (!Number.isInteger(userId) || userId <= 0) return null;
+    if (!Number.isInteger(data?.ticket) || data.ticket <= 0) return null;
+    if (typeof data.tab !== 'string' || data.tab === '' || data.tab.length > 64) return null;
+
+    return { userId, ticket: data.ticket, tab: data.tab };
+}
+
+/** Executa `fn` uma vez por janela de `ms`, não importa quantas chamadas caiam nela; timers injetáveis para teste. */
+export function createCoalescer(fn, ms, schedule = setTimeout, cancel = clearTimeout) {
+    let timer = null;
+
+    return {
+        call() {
+            if (timer) return;
+            timer = schedule(() => {
+                timer = null;
+                fn();
+            }, ms);
+        },
+        cancel() {
+            cancel(timer);
+            timer = null;
+        },
+    };
+}
+
 export function createTeamViewing(ttl = VIEWING_TTL_MS) {
     const seen = new Map(); // userId -> Map("ticket:aba" -> {ticket, at})
     const key = (ticketId, tab) => `${Number(ticketId)}:${tab}`;
@@ -116,7 +148,14 @@ export function createTeamViewing(ttl = VIEWING_TTL_MS) {
         viewing(userId, ticketId, tab, now) {
             const id = Number(userId);
             if (!seen.has(id)) seen.set(id, new Map());
-            seen.get(id).set(key(ticketId, tab), { ticket: Number(ticketId), at: now });
+            const tabs = seen.get(id);
+            tabs.set(key(ticketId, tab), { ticket: Number(ticketId), at: now });
+
+            if (tabs.size > TEAM_TABS_MAX) {
+                // Um membro hostil não infla o mapa: sai a aba mais velha.
+                const oldest = [...tabs].reduce((a, b) => (b[1].at < a[1].at ? b : a));
+                tabs.delete(oldest[0]);
+            }
         },
         left(userId, ticketId, tab) {
             seen.get(Number(userId))?.delete(key(ticketId, tab));
@@ -127,12 +166,13 @@ export function createTeamViewing(ttl = VIEWING_TTL_MS) {
         clear() {
             seen.clear();
         },
-        // Ticket do aviso mais novo dentro do TTL, ou null.
-        where(userId, now) {
+        size: (userId) => seen.get(Number(userId))?.size ?? 0,
+        // Ticket do aviso mais novo dentro do TTL entre os aceitos por `accept(ticketId)`, ou null.
+        where(userId, now, accept = () => true) {
             let best = null;
 
             for (const v of seen.get(Number(userId))?.values() ?? []) {
-                if (now - v.at < ttl && (!best || v.at >= best.at)) best = v;
+                if (now - v.at < ttl && accept(v.ticket) && (!best || v.at >= best.at)) best = v;
             }
 
             return best ? best.ticket : null;

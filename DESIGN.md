@@ -453,6 +453,7 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   nome, "em 2026-000010 (Contato)" com link `/inbox?ticket=ID` quando o usuário está vendo uma conversa Aguardando ou Em atendimento,
   "na Fila" quando online sem conversa, e à direita "N em atendimento" (do banco). Quem vê qual conversa vem de avisos no canal `team`
   (sem um canal por conversa); só Aguardando e Em atendimento entram na lista; a tela redesenha no máximo a cada 1,5 s por `ticket.updated`.
+  Privacidade (decisão do dono, 05/12): todo usuário ativo recebe pelo canal `team` "usuário X vê o ticket N", só com o id; protocolo e nome só aparecem para quem já pode ver a conversa na Equipe.
 - **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
 
 ### Conversa (signature)

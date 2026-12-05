@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    advance, createPresence, createTeamViewing, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
+    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -225,4 +225,48 @@ test('createTeamViewing: left da única aba apaga, duas abas mantém, leave apag
     t.viewing(3, 10, 'a', 0);
     t.clear();
     assert.equal(t.where(3, 1), null);
+});
+
+test('parseViewing: exige user_id, ticket inteiro positivo e aba em texto de até 64', () => {
+    assert.deepEqual(parseViewing({ user_id: '2' }, { ticket: 5, tab: 'a' }), { userId: 2, ticket: 5, tab: 'a' });
+    assert.equal(parseViewing(undefined, { ticket: 5, tab: 'a' }), null);
+    assert.equal(parseViewing({}, { ticket: 5, tab: 'a' }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: '5', tab: 'a' }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: 0, tab: 'a' }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: 1.5, tab: 'a' }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: 5, tab: 7 }), null);
+    assert.equal(parseViewing({ user_id: 2 }, { ticket: 5, tab: 'x'.repeat(65) }), null);
+    assert.equal(parseViewing({ user_id: 2 }, null), null);
+});
+
+test('createTeamViewing: no máximo 10 abas por usuário, a mais velha sai', () => {
+    const t = createTeamViewing();
+    for (let i = 0; i < 11; i++) t.viewing(2, 100 + i, `t${i}`, i);
+    assert.equal(t.where(2, 11), 110);
+    t.left(2, 100, 't0');
+    assert.equal(t.size(2), 10);
+});
+
+test('createTeamViewing: where só considera as conversas aceitas pelo filtro', () => {
+    const t = createTeamViewing();
+    t.viewing(2, 10, 'a', 0);
+    t.viewing(2, 99, 'b', 5000);
+    assert.equal(t.where(2, 6000), 99);
+    assert.equal(t.where(2, 6000, (id) => id === 10), 10);
+    assert.equal(t.where(2, 6000, () => false), null);
+});
+
+test('createCoalescer: vários avisos dentro da janela viram uma chamada só', () => {
+    const calls = [];
+    let pending = null;
+    const c = createCoalescer(() => calls.push(1), 1500, (fn, ms) => { pending = { fn, ms }; return pending; }, () => { pending = null; });
+    c.call(); c.call(); c.call();
+    assert.equal(pending.ms, 1500);
+    assert.equal(calls.length, 0);
+    pending.fn();
+    assert.equal(calls.length, 1);
+    c.call();
+    assert.ok(pending);
+    c.cancel();
+    assert.equal(pending, null);
 });
