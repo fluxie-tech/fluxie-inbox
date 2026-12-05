@@ -39,6 +39,11 @@ class ContactTags
                 return self::IGNORED;
             }
 
+            // Quem aplicou a mesma etiqueta antes da trava já a deixou ligada: reler aqui evita o `attach` repetido.
+            if ($contact->tags()->whereKey($tag->id)->exists()) {
+                return self::IGNORED;
+            }
+
             if ($contact->tags()->count() >= self::MAX_TAGS) {
                 return self::LIMIT;
             }

@@ -51,6 +51,22 @@ class ContactTagsLockTest extends TestCase
         $this->assertSame(1, Message::query()->where('ticket_id', $ticket->id)->count());
     }
 
+    public function test_etiqueta_aplicada_por_outro_entre_a_checagem_e_a_trava_vira_ignorada(): void
+    {
+        $contact = Contact::factory()->create();
+        $tag = Tag::factory()->contato()->create();
+
+        // Simula o outro aplicador: logo depois da trava do contato, a ligação aparece (a checagem prévia já passou).
+        DB::listen(function ($query) use ($contact, $tag): void {
+            if (str_contains($query->sql, 'for no key update')) {
+                DB::table('contact_tag')->insert(['contact_id' => $contact->id, 'tag_id' => $tag->id]);
+            }
+        });
+
+        $this->assertSame(ContactTags::IGNORED, app(ContactTags::class)->add($contact, $tag->id));
+        $this->assertSame(1, $contact->tags()->count());
+    }
+
     public function test_quem_etiqueta_ao_mesmo_contato_continua_serializado(): void
     {
         $contact = Contact::factory()->create();
