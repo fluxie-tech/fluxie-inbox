@@ -204,3 +204,21 @@
 - [ ] `conferente-visual` em 720p, 1080p e 2K: faixa de SLA e de canal caído aparecendo e dispensada voltando no prazo; "quem está vendo" e "digitando" no cabeçalho; Equipe mostrando "em [protocolo]" com duas sessões; horário relativo avançando; etiqueta renomeada em outra aba; console e CSP limpos.
 - [ ] Registrar as medidas no ledger; portão 6 (revisor-final) e portão 7.
 - [ ] Depois do merge e da rc no staging (pelo botão): correção do WAHA que vai neste PR. Atualizar e conferir que o canal volta a "Conectado" sem abrir Canais (log do WAHA mostra a ordem das entregas).
+
+### Task 10 (pedido do dono, 05/12; executar antes da Task 0): resposta do cliente ao menu do bot fica sem visto
+
+Causa (systematic-debugging): `Presence::before` (`app/Services/Inbox/Presence.php:53`) só chama `markSeen` do bot uma vez por
+rodada de `BOT_ROUND_SECONDS` (30 s, chave `presence-seen:{ticket}`, do #67). O cliente que responde o menu em menos de 30 s cai
+na mesma rodada e a resposta do bot sai sem visto. Desde o `e3b635b3` o `markSeen` só manda os ids novos (chave `seenKey`), então a
+trava da rodada é redundante: sem mensagem nova do cliente, nenhuma requisição sai.
+
+**Files:**
+- Modify: `app/Services/Inbox/Presence.php` (`before` `:45-60`; constante `BOT_ROUND_SECONDS` `:26-27` some)
+- Test: `tests/Feature/Inbox/PresenceSendTest.php`
+
+- [ ] **Step 1 (RED):** `PresenceSendTest::test_resposta_do_cliente_ao_menu_ganha_visto_na_mesma_rodada_do_bot`: com `IN1`, `botSays('Escolha uma opção')`; cria `Message` do cliente `IN2` no ticket; `botSays('Certo')` → dois `sendSeen`, o segundo com `messageIds` exatamente `['false_'.self::PEER.'_IN2']`. `test_bot_em_lote_manda_visto_so_na_primeira` continua verde (sem mensagem nova, sem requisição).
+- [ ] **Step 2:** ver falhar (só um `sendSeen`).
+- [ ] **Step 3:** `before` chama `markSeen` sempre (com `BOT_SEEN_TIMEOUT_SECONDS` para o bot, como hoje); sai a chave `presence-seen:` e a constante.
+- [ ] **Step 4 (GREEN):** `PresenceSendTest`, `MarkTicketSeenTest`, `SendMediaTest` e `tests/Feature/Bot` inteiros.
+- [ ] **Step 5:** commit `fix: resposta do cliente ao menu do bot recebe o visto`.
+- [ ] Staging, depois da rc: responder o menu da automação em menos de 30 s e ver os dois tiques azuis.
