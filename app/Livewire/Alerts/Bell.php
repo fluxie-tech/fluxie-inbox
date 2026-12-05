@@ -63,17 +63,19 @@ class Bell extends Component
     /** Marca como lido e, no SLA, também os outros do mesmo ticket (a lista mostra só o mais recente por ticket). */
     private function read(DatabaseNotification $notification): void
     {
+        $changed = $notification->read_at === null ? 1 : 0;
         $notification->markAsRead();
 
         $ticketId = $this->slaTicketId($notification);
 
         if ($ticketId > 0) {
-            Auth::user()?->unreadNotifications()->get()
+            $siblings = Auth::user()?->unreadNotifications()->get()
                 ->filter(fn (DatabaseNotification $other): bool => $this->slaTicketId($other) === $ticketId)
                 ->each(fn (DatabaseNotification $other) => $other->markAsRead());
+            $changed += $siblings?->count() ?? 0;
         }
 
-        AlertsRead::ifChanged(1);
+        AlertsRead::ifChanged($changed);
     }
 
     /** O ticket de um alerta de SLA (aviso ou estouro); 0 nos demais alertas. */

@@ -219,6 +219,10 @@ class BellTest extends TestCase
 
         Livewire::test(Bell::class)->call('open', $b->id);
         Event::assertDispatchedTimes(AlertsRead::class, 2);
+
+        // Abrir de novo um alerta já lido também não muda nada.
+        Livewire::test(Bell::class)->call('open', $b->id);
+        Event::assertDispatchedTimes(AlertsRead::class, 2);
     }
 
     public function test_aviso_de_leitura_nao_volta_para_a_aba_que_marcou(): void
