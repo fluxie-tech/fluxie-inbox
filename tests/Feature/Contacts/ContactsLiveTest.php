@@ -31,6 +31,17 @@ class ContactsLiveTest extends TestCase
             ->assertSee('Zeca Novo');
     }
 
+    public function test_etiqueta_renomeada_aparece_na_lista_com_o_evento(): void
+    {
+        $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);
+        Contact::factory()->create()->tags()->attach($tag);
+        $page = $this->page()->assertSee('Antiga');
+        $tag->update(['name' => 'Renomeada']);
+
+        $result = $page->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+        $this->assertArrayHasKey('html', $result->effects);
+    }
+
     public function test_busca_etiqueta_e_pagina_seguem_iguais_depois_do_evento(): void
     {
         $tag = Tag::factory()->create(['scope' => 'contato']);

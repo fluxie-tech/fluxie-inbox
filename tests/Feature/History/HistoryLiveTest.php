@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Livewire\History\Index;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -100,6 +101,19 @@ class HistoryLiveTest extends TestCase
 
         $result->assertHasNoErrors();
         $this->assertArrayNotHasKey('html', $result->effects);
+    }
+
+    public function test_etiqueta_renomeada_aparece_nos_chips_com_o_evento(): void
+    {
+        $contact = Contact::factory()->create();
+        $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);
+        $contact->tags()->attach($tag);
+        $this->closed($contact);
+        $page = $this->page()->assertSee('Antiga');
+        $tag->update(['name' => 'Renomeada']);
+
+        $result = $page->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+        $this->assertArrayHasKey('html', $result->effects);
     }
 
     public function test_contato_renomeado_aparece_com_o_nome_novo(): void

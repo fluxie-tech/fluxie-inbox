@@ -82,6 +82,17 @@ class TagsTest extends TestCase
         Event::assertDispatchedTimes(TagsChanged::class, 1);
     }
 
+    public function test_mudar_so_o_escopo_de_etiqueta_sem_uso_avisa_as_telas(): void
+    {
+        $tag = Tag::factory()->create(['scope' => TagScope::CONVERSA]);
+        Event::fake([TagsChanged::class]);
+
+        Livewire::actingAs($this->supervisor())->test(Tags::class)->call('edit', $tag->id)->set('scope', 'contato')->call('save');
+
+        $this->assertSame(TagScope::CONTATO, $tag->fresh()?->scope);
+        Event::assertDispatchedTimes(TagsChanged::class, 1);
+    }
+
     public function test_criar_etiqueta_nao_avisa_e_apagar_avisa(): void
     {
         Event::fake([TagsChanged::class]);
