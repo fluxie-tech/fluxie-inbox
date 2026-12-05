@@ -176,3 +176,11 @@ test('signature muda quando o "digitando" vence e de digitando para gravando', (
     assert.notEqual(p.signature(1000), digitando);
     assert.notEqual(p.signature(TYPING_TTL_MS + 500), p.signature(TYPING_TTL_MS - 1000));
 });
+
+test('signature muda quando o nome de quem vê muda no mesmo id', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    const antes = p.signature(1000);
+    p.join({ id: 2, name: 'Ana Souza', initials: 'AS' });
+    assert.notEqual(p.signature(1000), antes);
+});

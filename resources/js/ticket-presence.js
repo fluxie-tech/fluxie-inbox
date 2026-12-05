@@ -40,6 +40,7 @@ document.addEventListener('alpine:init', () => {
             this.bindOffline();
 
             const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0, sig: '' });
+            entry.sig ||= entry.presence.signature(Date.now());
 
             if (entry.refs++ === 0) this.subscribe(ticketId);
             this.clock ??= setInterval(() => this.tick(), 1000);
@@ -77,7 +78,11 @@ document.addEventListener('alpine:init', () => {
 
         subscribe(ticketId) {
             const entry = this.entries[ticketId];
-            const bump = () => this.version++;
+            // O evento já redesenha: grava a assinatura para o relógio não redesenhar de novo pela mesma mudança.
+            const bump = () => {
+                entry.sig = entry.presence.signature(Date.now());
+                this.version++;
+            };
 
             window.Echo.join(`ticket.${ticketId}`)
                 // Também dispara de novo quando o pusher-js reassina após uma queda: recomeça o estado deste canal.
@@ -205,7 +210,7 @@ document.addEventListener('alpine:init', () => {
         },
     });
 
-    // Iniciais de quem vê, no cabeçalho da conversa e na linha da Fila (até 3 e "+N"). Só o cabeçalho se anuncia como "vendo".
+    // Iniciais de quem vê, no cabeçalho da conversa (até 3 e "+N"). Com `announce = false` só observa o canal, sem se anunciar como "vendo" (tela Equipe).
     Alpine.data('ticketViewers', (ticketId, announce = true) => ({
         init() {
             const store = Alpine.store('ticketPresence');

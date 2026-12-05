@@ -63,9 +63,9 @@ export function createPresence(rawSelfId) {
         signature(now) {
             const t = this.typist(now);
 
-            return `${this.viewers(now).map((v) => v.id).join(',')}|${t ? `${t.name}:${t.recording}` : ''}`;
+            return `${this.viewers(now).map((v) => `${v.id}:${v.name}`).join(',')}|${t ? `${t.name}:${t.recording}` : ''}`;
         },
-        // Aba oculta tem timer limitado a 1/min: perto de expirar, a Tarefa 4 manda `request` para quem vê responder na hora.
+        // Aba oculta tem timer limitado a 1/min: perto de expirar, pede-se (`request`) a quem está vendo que se anuncie de novo, e responde na hora.
         needsRequest(now) {
             return colleagues().some((id) => {
                 const age = now - freshest(id);
