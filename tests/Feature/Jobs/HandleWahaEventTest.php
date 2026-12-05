@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\WahaEvent;
 use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -39,7 +40,7 @@ class HandleWahaEventTest extends TestCase
         $this->assertNotNull($channel->fresh()->last_event_at);
     }
 
-    private function statusAt(Channel $channel, string $status, ?int $ms, string $id): void
+    private function statusAt(Channel $channel, string $status, ?int $ms, string $id, int $receivedMs = 1_796_412_561_000): void
     {
         $payload = ['payload' => ['status' => $status]];
 
@@ -53,7 +54,7 @@ class HandleWahaEventTest extends TestCase
             'event' => 'session.status',
             'session' => $channel->waha_session,
             'payload' => $payload,
-            'received_at' => now(),
+            'received_at' => Carbon::createFromTimestampMs($receivedMs),
         ]);
 
         (new HandleWahaEvent($event->id))->handle();
@@ -112,6 +113,32 @@ class HandleWahaEventTest extends TestCase
         Http::assertNothingSent();
         $this->assertSame(ChannelStatus::STOPPED, $channel->fresh()->status);
         $this->assertNull($channel->fresh()->last_event_at);
+    }
+
+    public function test_timestamp_em_segundos_aplica_e_nao_vira_marca(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
+        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
+
+        $this->statusAt($channel, 'STARTING', 1_796_412_570, 'evt_a');
+
+        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
+        $this->assertSame(1_796_412_560_709, $channel->fresh()->status_event_ms);
+    }
+
+    public function test_timestamp_no_futuro_aplica_sem_gravar_e_nao_deixa_o_canal_surdo(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::STOPPED]);
+        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
+
+        $this->statusAt($channel, 'STARTING', 1_796_412_561_000 + 3_600_000, 'evt_a');
+
+        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
+        $this->assertSame(1_796_412_560_709, $channel->fresh()->status_event_ms);
+
+        $this->statusAt($channel, 'WORKING', 1_796_412_560_800, 'evt_b');
+
+        $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
     }
 
     public function test_status_com_timestamp_igual_ao_guardado_aplica(): void

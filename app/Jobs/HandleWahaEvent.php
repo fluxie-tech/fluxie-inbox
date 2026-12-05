@@ -32,6 +32,11 @@ class HandleWahaEvent implements ShouldQueue
 
     private const ACK_RETRY_SECONDS = 5;
 
+    /** Janela do `timestamp` do WAHA em torno de `received_at`: as repetições atrasam uns 13 min no máximo. */
+    private const STATUS_TS_MAX_AGE_MS = 86_400_000;
+
+    private const STATUS_TS_MAX_AHEAD_MS = 300_000;
+
     public function __construct(public int $wahaEventId)
     {
         $this->onQueue('inbound');
@@ -118,6 +123,12 @@ class HandleWahaEvent implements ShouldQueue
 
         $at = data_get($event->payload, 'timestamp');
         $at = is_int($at) ? $at : null;
+
+        // Relógio adiantado ou unidade errada no `timestamp` deixaria o canal surdo a status verdadeiros: fora da janela, é como ausente.
+        if ($at !== null) {
+            $receivedMs = $event->received_at->getTimestampMs();
+            $at = $at >= $receivedMs - self::STATUS_TS_MAX_AGE_MS && $at <= $receivedMs + self::STATUS_TS_MAX_AHEAD_MS ? $at : null;
+        }
 
         // O WAHA repete o webhook com atraso aleatório: um status gerado antes do último aplicado já é passado.
         if ($at !== null && $channel->status_event_ms !== null && $at < $channel->status_event_ms) {
