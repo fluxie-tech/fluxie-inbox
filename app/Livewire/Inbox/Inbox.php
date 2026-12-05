@@ -7,7 +7,6 @@ use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
-use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
 use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Models\Ticket;
 use App\Models\User;
@@ -31,7 +30,6 @@ class Inbox extends Component
 {
     use ActsOnMessages;
     use ComposesMessages;
-    use RefreshesOnContactUpdate;
     use TakesNotes;
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
@@ -278,15 +276,43 @@ class Inbox extends Component
     }
 
     /**
-     * Qualquer evento do inbox só pede nova leitura do banco; o texto nunca viaja pelo websocket.
+     * O cabeçalho e o compositor só mudam com evento do ticket aberto; sem ticket aberto, o resumo do dia usa as contagens e
+     * relê. O resto da fila é da `Queue`. O texto nunca viaja pelo websocket.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
      */
     #[On('echo-private:inbox,.ticket.updated')]
+    public function ticketUpdated(array $payload = []): void
+    {
+        $id = filter_var($payload['ticket_id'] ?? null, FILTER_VALIDATE_INT);
+
+        // Sem ticket aberto (`??`) qualquer id válido relê, para o resumo.
+        if ($id === false || $id !== ($this->ticketId ?? $id)) {
+            $this->skipRender();
+        }
+    }
+
+    /**
+     * O nome do contato aparece no cabeçalho só do ticket aberto; sem ticket aberto o resumo espera a próxima leitura.
+     *
+     * @param  array{contact_id?: int|string}  $payload
+     */
+    #[On('echo-private:inbox,.contact.updated')]
+    public function contactUpdated(array $payload = []): void
+    {
+        $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($contactId !== Ticket::query()->whereKey($this->ticketId)->value('contact_id')) {
+            $this->skipRender();
+        }
+    }
+
+    /** Eventos raros que mudam o cabeçalho e o compositor: só pedem nova leitura do banco. */
     #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): relê na hora, sem esperar o websocket.
     #[On('tags-changed')]
-    #[On('queue-density-changed')]
     public function refresh(): void {}
 
     private function user(): User
@@ -313,11 +339,6 @@ class Inbox extends Component
     private function selected(): Ticket
     {
         return $this->lookup()->selected($this->user(), $this->ticketId);
-    }
-
-    protected function openTicketIdForContact(): ?int
-    {
-        return $this->ticketId;
     }
 
     public function render(): View

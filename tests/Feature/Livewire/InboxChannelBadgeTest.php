@@ -41,6 +41,7 @@ class InboxChannelBadgeTest extends TestCase
 
         Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)
             ->assertDontSee('(16) 99999-0001')->assertDontSee('(16) 98888-7777');
+        Livewire::actingAs($this->admin())->test(Queue::class)->assertDontSee('(16) 99999-0001')->assertDontSee('(16) 98888-7777');
     }
 
     public function test_com_dois_canais_ativos_lista_e_cabecalho_mostram_nome_e_numero(): void

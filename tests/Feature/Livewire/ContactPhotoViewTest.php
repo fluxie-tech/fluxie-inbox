@@ -54,7 +54,7 @@ class ContactPhotoViewTest extends TestCase
         $contact = Contact::factory()->create(['avatar_url' => null, 'name' => 'Maria Souza']);
         $this->ticketFor($contact, $me);
 
-        Livewire::actingAs($me)->test(Inbox::class)
+        Livewire::actingAs($me)->test(Queue::class)
             ->assertDontSee('/avatares/contacts/'.$contact->id, false)
             ->assertSee('MS');
     }

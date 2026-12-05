@@ -6,6 +6,7 @@ use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -77,6 +78,7 @@ class InboxRoutingTest extends TestCase
             ->call('transfer')
             ->assertSet('panel', null)
             ->assertDontSee('Maria Souza');
+        Livewire::actingAs($me)->test(Queue::class)->assertDontSee('Maria Souza');
 
         $ticket->refresh();
         $this->assertSame($this->financeiro->id, $ticket->sector_id);

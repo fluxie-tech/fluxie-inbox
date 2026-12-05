@@ -77,7 +77,7 @@ class InboxTest extends TestCase
         $this->ticket(TicketStatus::EM_ATENDIMENTO, $me, 'Meu Cliente');
         $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->user(), 'Cliente Alheio');
 
-        Livewire::actingAs($me)->test(Inbox::class)
+        Livewire::actingAs($me)->test(QueueComponent::class)
             ->assertSee('Na Fila')
             ->assertSee('Meu Cliente')
             ->assertDontSee('Cliente Alheio');
