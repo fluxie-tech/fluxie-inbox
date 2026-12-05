@@ -59,6 +59,12 @@ export function createPresence(rawSelfId) {
 
             return null;
         },
+        // Texto que só muda quando `viewers(now)` ou `typist(now)` mudam: o relógio só redesenha com isso.
+        signature(now) {
+            const t = this.typist(now);
+
+            return `${this.viewers(now).map((v) => v.id).join(',')}|${t ? `${t.name}:${t.recording}` : ''}`;
+        },
         // Aba oculta tem timer limitado a 1/min: perto de expirar, a Tarefa 4 manda `request` para quem vê responder na hora.
         needsRequest(now) {
             return colleagues().some((id) => {

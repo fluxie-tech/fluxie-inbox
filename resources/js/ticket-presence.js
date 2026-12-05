@@ -39,7 +39,7 @@ document.addEventListener('alpine:init', () => {
             if (!window.Echo) return;
             this.bindOffline();
 
-            const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0 });
+            const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0, sig: '' });
 
             if (entry.refs++ === 0) this.subscribe(ticketId);
             this.clock ??= setInterval(() => this.tick(), 1000);
@@ -166,12 +166,19 @@ document.addEventListener('alpine:init', () => {
         tick() {
             const now = Date.now();
 
+            let changed = false;
+
             Object.entries(this.entries).forEach(([id, entry]) => {
                 if (entry.viewingOn && now - entry.beat >= VIEWING_HEARTBEAT_MS) this.announce(id, true);
                 if (entry.presence.needsRequest(now)) this.request(id);
+
+                const sig = entry.presence.signature(now);
+
+                if (sig !== entry.sig) changed = true;
+                entry.sig = sig;
             });
 
-            this.version++;
+            if (changed) this.version++;
         },
 
         // Leituras reativas: ler `version` ensina o Alpine a reavaliar quando algo muda (o estado puro não é reativo).

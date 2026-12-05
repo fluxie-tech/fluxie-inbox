@@ -160,3 +160,19 @@ test('conversationOf devolve a primeira conversa em que o usuário aparece, ou n
     assert.equal(conversationOf(4, list), null);
     assert.equal(conversationOf(4, []), null);
 });
+
+test('signature igual enquanto nada muda e diferente quando o "vendo" vence', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    assert.equal(p.signature(1000), p.signature(2000));
+    assert.notEqual(p.signature(VIEWING_TTL_MS - 1000), p.signature(VIEWING_TTL_MS));
+});
+
+test('signature muda quando o "digitando" vence e de digitando para gravando', () => {
+    const p = setup();
+    p.typing(2, true, false, 0);
+    const digitando = p.signature(1000);
+    p.typing(2, true, true, 500);
+    assert.notEqual(p.signature(1000), digitando);
+    assert.notEqual(p.signature(TYPING_TTL_MS + 500), p.signature(TYPING_TTL_MS - 1000));
+});
