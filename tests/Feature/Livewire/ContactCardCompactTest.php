@@ -409,6 +409,14 @@ class ContactCardCompactTest extends TestCase
         $this->assertArrayHasKey('html', $mine->effects);
     }
 
+    public function test_contact_updated_do_contato_apagado_pela_fusao_nao_quebra_a_ficha_aberta(): void
+    {
+        $screen = $this->card();
+        $this->contact->delete();
+
+        $screen->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])->assertOk();
+    }
+
     public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void
     {
         $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);

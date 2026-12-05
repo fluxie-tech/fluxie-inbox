@@ -5,6 +5,7 @@ namespace App\Services\Inbox;
 use App\Actions\Contacts\ContactTags;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
+use App\Events\ContactUpdated;
 use App\Events\TicketUpdated;
 use App\Models\BotSession;
 use App\Models\Contact;
@@ -45,6 +46,9 @@ class MergeLidContact
 
         // Antes de o telefone ser salvo: o `google_resource_name` é único.
         $lid->delete();
+
+        // As listas que ainda mostram o lid (Contatos, Histórico) se releem; o aviso sai depois do commit da fusão.
+        ContactUpdated::dispatch($lid->id);
     }
 
     /** A ordem do bot (`LiveEffects::exclusive`): sessão, contato, ticket. O `mergeTickets` abandona a sessão do ticket perdedor, então ela é travada antes de qualquer contato. */

@@ -251,13 +251,16 @@ class ContactCard extends Component
     #[On('echo-private:inbox,.contact.updated')]
     public function contactUpdated(array $payload = []): void
     {
-        if (($payload['contact_id'] ?? null) !== $this->contactId || $this->editing) {
+        // Contato apagado (o lid mesclado ao telefone): nada a reler.
+        $contact = ($payload['contact_id'] ?? null) === $this->contactId && ! $this->editing ? Contact::query()->find($this->contactId) : null;
+
+        if ($contact === null) {
             $this->skipRender();
 
             return;
         }
 
-        $this->form->fillFrom($this->contact());
+        $this->form->fillFrom($contact);
     }
 
     /** Uma etiqueta foi renomeada ou apagada em Configurações: as etiquetas da ficha se releem. Com o formulário aberto a ficha não redesenha: as etiquetas ficam como estavam até salvar ou cancelar. */
