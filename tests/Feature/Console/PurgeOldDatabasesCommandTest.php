@@ -6,11 +6,14 @@ use App\Services\Backup\Restore\AdminDatabase;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\LocksAdminDatabases;
 use Tests\TestCase;
 
 /** Postgres de verdade, com bancos descartáveis derivados do nome do banco de teste (a suíte paralela dá um a cada processo). */
 class PurgeOldDatabasesCommandTest extends TestCase
 {
+    use LocksAdminDatabases;
+
     private AdminDatabase $admin;
 
     /** @var list<string> */
@@ -22,6 +25,7 @@ class PurgeOldDatabasesCommandTest extends TestCase
 
         config(['app.display_timezone' => 'America/Sao_Paulo']);
         $this->admin = new AdminDatabase;
+        $this->lockAdminDatabases();
 
         // Sobra `<ativo>_antes_*` de outro teste do mesmo processo entraria na contagem do comando e quebraria o `2` abaixo.
         foreach ($this->admin->stored() as $left) {
@@ -35,6 +39,7 @@ class PurgeOldDatabasesCommandTest extends TestCase
             DB::connection('pgsql_admin')->statement('DROP DATABASE IF EXISTS "'.$name.'" WITH (FORCE)');
         }
 
+        $this->unlockAdminDatabases();
         parent::tearDown();
     }
 
