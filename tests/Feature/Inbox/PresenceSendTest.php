@@ -213,6 +213,22 @@ class PresenceSendTest extends TestCase
         $this->assertSame(6, (int) Cache::get('presence-last-in:'.$this->ticket->id));
     }
 
+    public function test_marca_do_cliente_so_grava_com_a_trava_do_ticket(): void
+    {
+        // Outro processo no meio do get/put: sem a trava, a gravação concorrente poderia rebaixar a marca.
+        $held = Cache::lock('presence-last-in-lock:'.$this->ticket->id, 10);
+        $this->assertTrue($held->get());
+
+        LastInboundMark::note($this->ticket->id, 6);
+
+        $this->assertNull(Cache::get('presence-last-in:'.$this->ticket->id));
+
+        $held->release();
+        LastInboundMark::note($this->ticket->id, 6);
+
+        $this->assertSame(6, (int) Cache::get('presence-last-in:'.$this->ticket->id));
+    }
+
     public function test_cache_fora_do_ar_nao_derruba_a_gravacao_da_mensagem_do_cliente(): void
     {
         Cache::shouldReceive('get')->andThrow(new \RuntimeException('redis fora'));

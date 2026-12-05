@@ -18,12 +18,15 @@ final class LastInboundMark
     public static function note(int $ticketId, int $messageId): void
     {
         try {
-            $current = Cache::get(self::key($ticketId));
+            // As filas `inbound` e `history` gravam a marca: a trava curta evita que o get/put de um rebaixe o do outro.
+            Cache::lock("presence-last-in-lock:{$ticketId}", 5)->block(2, function () use ($ticketId, $messageId): void {
+                $current = Cache::get(self::key($ticketId));
 
-            // Jobs do mesmo ticket podem terminar fora de ordem: a marca só sobe.
-            if (! is_numeric($current) || $messageId > (int) $current) {
-                Cache::put(self::key($ticketId), $messageId, now()->addDay());
-            }
+                // Jobs do mesmo ticket podem terminar fora de ordem: a marca só sobe.
+                if (! is_numeric($current) || $messageId > (int) $current) {
+                    Cache::put(self::key($ticketId), $messageId, now()->addDay());
+                }
+            });
         } catch (Throwable $e) {
             Log::warning('Presença (marca do cliente) falhou e foi ignorada', ['erro' => $e->getMessage()]);
         }
