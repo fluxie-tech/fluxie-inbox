@@ -11,9 +11,10 @@ trait LocksAdminDatabases
 {
     private const ADMIN_DATABASES_LOCK = 'tests:admin-databases';
 
+    /** Apelido próprio: o `AdminDatabase` do comando faz `DB::purge('pgsql_admin')`, o que fecharia a sessão e soltaria a trava. */
     protected function lockAdminDatabases(): void
     {
-        $this->admin->connection()->select('select pg_advisory_lock(hashtext(?))', [self::ADMIN_DATABASES_LOCK]);
+        $this->admin->connectionTo('postgres', 'pgsql_tests_lock')->select('select pg_advisory_lock(hashtext(?))', [self::ADMIN_DATABASES_LOCK]);
     }
 
     /**
@@ -29,6 +30,6 @@ trait LocksAdminDatabases
 
     protected function unlockAdminDatabases(): void
     {
-        $this->admin->connection()->select('select pg_advisory_unlock(hashtext(?))', [self::ADMIN_DATABASES_LOCK]);
+        $this->admin->connectionTo('postgres', 'pgsql_tests_lock')->select('select pg_advisory_unlock(hashtext(?))', [self::ADMIN_DATABASES_LOCK]);
     }
 }

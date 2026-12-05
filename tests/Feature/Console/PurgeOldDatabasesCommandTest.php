@@ -46,6 +46,23 @@ class PurgeOldDatabasesCommandTest extends TestCase
         return $this->created[] = $name;
     }
 
+    private function lockHolders(): int
+    {
+        // A trava é exclusiva: só quem a detém aparece como concedida; os outros processos da suíte esperam sem `granted`.
+        return (int) DB::connection()->scalar(
+            "select count(*) from pg_locks where locktype = 'advisory' and granted and objsubid = 1 and objid::bigint = (hashtext('tests:admin-databases')::bigint & 4294967295)"
+        );
+    }
+
+    public function test_a_trava_dos_testes_sobrevive_ao_comando(): void
+    {
+        $this->assertSame(1, $this->lockHolders());
+
+        $this->artisan('app:purge-old-databases')->assertSuccessful();
+
+        $this->assertSame(1, $this->lockHolders());
+    }
+
     public function test_apaga_so_os_antes_com_mais_de_7_dias(): void
     {
         $active = $this->admin->active();
