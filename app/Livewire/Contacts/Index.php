@@ -119,6 +119,7 @@ class Index extends Component
 
     /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
     #[On('realtime-reconnected')]
+    #[On('echo-private:inbox,.tags.changed')]
     public function refresh(): void {}
 
     /**

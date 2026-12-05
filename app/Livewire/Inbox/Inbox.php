@@ -298,6 +298,7 @@ class Inbox extends Component
     #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]
+    #[On('echo-private:inbox,.tags.changed')]
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.
     #[On('tags-changed')]
     // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.

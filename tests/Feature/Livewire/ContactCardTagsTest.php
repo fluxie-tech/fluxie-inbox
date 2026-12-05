@@ -103,6 +103,28 @@ class ContactCardTagsTest extends TestCase
         $this->card(['compact' => false])->assertSee('Inadimplente');
     }
 
+    public function test_etiqueta_do_contato_renomeada_aparece_com_o_evento(): void
+    {
+        $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);
+        $this->contact->tags()->attach($tag);
+
+        foreach ([true, false] as $compact) {
+            $card = $this->card(['compact' => $compact])->assertSee('Antiga');
+            $tag->update(['name' => 'Renomeada']);
+
+            $screen = $card->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+            $this->assertArrayHasKey('html', $screen->effects);
+            $tag->update(['name' => 'Antiga']);
+        }
+    }
+
+    public function test_etiqueta_renomeada_nao_redesenha_a_ficha_em_edicao(): void
+    {
+        $card = $this->card()->call('toggleEdit');
+
+        $this->assertArrayNotHasKey('html', $card->dispatch('echo-private:inbox,.tags.changed')->effects);
+    }
+
     public function test_sem_etiqueta_do_contato_no_catalogo_o_seletor_nao_aparece(): void
     {
         Tag::factory()->create(['name' => 'Só da conversa']);

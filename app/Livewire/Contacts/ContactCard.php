@@ -261,6 +261,15 @@ class ContactCard extends Component
         $this->form->fillFrom($this->contact());
     }
 
+    /** Uma etiqueta foi renomeada ou apagada em Configurações: as etiquetas da ficha se releem, menos com o formulário aberto. */
+    #[On('echo-private:inbox,.tags.changed')]
+    public function tagsChanged(): void
+    {
+        if ($this->editing) {
+            $this->skipRender();
+        }
+    }
+
     public function render(ContactCardData $data): View
     {
         $contact = $this->contact();

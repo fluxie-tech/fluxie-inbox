@@ -9,6 +9,7 @@ use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
+use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,6 +53,17 @@ class ContactLiveTest extends TestCase
         $this->contact->update(['name' => 'Novo']);
 
         $inbox->dispatch('contact-saved', contactId: $this->contact->id)->assertSee('Novo')->assertDontSee('Antigo');
+    }
+
+    public function test_fila_rele_a_etiqueta_renomeada_pelo_websocket(): void
+    {
+        $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);
+        $this->contact->tags()->attach($tag);
+        $inbox = $this->inbox()->assertSee('Antiga');
+        $tag->update(['name' => 'Renomeada']);
+
+        $inbox->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+        $this->assertArrayHasKey('html', $inbox->effects);
     }
 
     public function test_fila_troca_o_nome_pelo_websocket(): void

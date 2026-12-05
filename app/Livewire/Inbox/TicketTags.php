@@ -44,6 +44,7 @@ class TicketTags extends Component
      */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
+    #[On('echo-private:inbox,.tags.changed')]
     public function refresh(array $payload = []): void
     {
         $id = $payload['ticket_id'] ?? null;
