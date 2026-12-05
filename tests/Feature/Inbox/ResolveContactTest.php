@@ -61,6 +61,35 @@ class ResolveContactTest extends TestCase
         $this->assertEqualsCanonicalizing($expected, $phone->tags()->pluck('tags.id')->all());
     }
 
+    public function test_fusao_com_o_telefone_em_vinte_etiquetas_nao_traz_nenhuma_do_lid(): void
+    {
+        $phoneTags = Tag::factory()->contato()->count(20)->create();
+        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
+        $phone->tags()->attach($phoneTags->pluck('id')->all());
+        $lid->tags()->attach(Tag::factory()->contato()->count(3)->create()->pluck('id')->all());
+
+        $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
+
+        $this->assertEqualsCanonicalizing($phoneTags->pluck('id')->all(), $phone->tags()->pluck('tags.id')->all());
+    }
+
+    public function test_etiqueta_compartilhada_na_fusao_nao_gasta_vaga(): void
+    {
+        $shared = Tag::factory()->contato()->create();
+        $phoneOnly = Tag::factory()->contato()->count(18)->create();
+        $lidOnly = Tag::factory()->contato()->count(3)->create()->sortBy('id')->values();
+        $phone = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
+        $phone->tags()->attach([$shared->id, ...$phoneOnly->pluck('id')->all()]);
+        $lid->tags()->attach([$shared->id, ...$lidOnly->pluck('id')->all()]);
+
+        $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
+
+        // 19 do telefone: sobra 1 vaga; a compartilhada não a ocupa, entra a de menor id do lid.
+        $this->assertEqualsCanonicalizing([$shared->id, ...$phoneOnly->pluck('id')->all(), $lidOnly[0]->id], $phone->tags()->pluck('tags.id')->all());
+    }
+
     public function test_lid_com_sender_alt_vira_telefone_sem_o_sufixo_do_dispositivo(): void
     {
         $contact = $this->resolve(self::LID, '5516997524950:53@s.whatsapp.net');

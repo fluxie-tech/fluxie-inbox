@@ -18,7 +18,9 @@ use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Bot\Effects\LiveEffects;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
@@ -145,6 +147,31 @@ class LiveEffectsTest extends TestCase
 
         $this->assertSame(ContactTags::MAX_TAGS, $this->contact->tags()->count());
         $this->assertFalse($this->fx->hasTag($extra));
+    }
+
+    public function test_limite_de_etiquetas_do_contato_vai_para_o_log(): void
+    {
+        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS)->create()->pluck('id')->all());
+        $extra = Tag::factory()->contato()->create();
+        Log::spy();
+
+        $this->fx->tag($extra);
+
+        Log::shouldHaveReceived('info')->once()->withArgs(fn (string $message, array $context): bool => $context === ['ticket_id' => $this->ticket->id, 'tag_id' => $extra->id]);
+    }
+
+    /** Como o `exclusive()` do bot: depois do limite a transação segue e o próximo efeito grava. */
+    public function test_limite_dentro_de_transacao_nao_a_derruba(): void
+    {
+        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS)->create()->pluck('id')->all());
+        $ticketTag = Tag::factory()->create();
+
+        DB::transaction(function () use ($ticketTag): void {
+            $this->fx->tag(Tag::factory()->contato()->create());
+            $this->fx->tag($ticketTag);
+        });
+
+        $this->assertSame([$ticketTag->id], $this->ticket->tags()->pluck('tags.id')->all());
     }
 
     /** Efeito opcional: sem o contato (não acontece, o FK impede) o fluxo do bot não pode quebrar. */
