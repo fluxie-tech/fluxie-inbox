@@ -111,9 +111,9 @@ class TicketTags extends Component
         }
 
         $locked = null;
-        $ticket = DB::transaction(function () use ($tag, &$locked, $type, $apply): ?Ticket {
-            // Releitura travada: quem apaga a etiqueta espera este commit, e a que já foi apagada sai sem erro de chave estrangeira.
-            $locked = Tag::query()->sharedLock()->find($tag->id);
+        $ticket = DB::transaction(function () use ($tag, $tags, &$locked, $type, $apply): ?Ticket {
+            // Releitura travada, com o mesmo escopo da busca: quem apaga a etiqueta espera este commit, e a que já foi apagada sai sem erro de chave estrangeira.
+            $locked = (clone $tags)->sharedLock()->find($tag->id);
 
             if ($locked === null) {
                 return null;

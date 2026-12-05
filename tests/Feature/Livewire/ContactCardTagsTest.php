@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Actions\Contacts\ContactTags;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\TicketUpdated;
@@ -142,6 +143,42 @@ class ContactCardTagsTest extends TestCase
         $card->call('addTag', $tag->id)->assertOk();
 
         $this->assertSame(0, $this->contact->tags()->count());
+    }
+
+    public function test_etiqueta_que_mudou_de_escopo_no_meio_de_aplicar_nao_e_aplicada(): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $card = $this->card();
+        $done = false;
+        Tag::retrieved(function (Tag $found) use (&$done): void {
+            if (! $done) {
+                $done = true;
+                Tag::query()->whereKey($found->id)->update(['scope' => 'conversa']);
+            }
+        });
+
+        $card->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(0, $this->contact->tags()->count());
+    }
+
+    public function test_limite_vale_dentro_da_transacao_mesmo_com_outra_aplicacao_no_meio(): void
+    {
+        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS - 1)->create());
+        $tag = Tag::factory()->contato()->create();
+        $other = Tag::factory()->contato()->create();
+        $card = $this->card();
+        $reads = 0;
+        // A segunda leitura da etiqueta é a releitura travada: outra aplicação entrou antes da contagem.
+        Tag::retrieved(function (Tag $found) use (&$reads, $tag, $other): void {
+            if ($found->id === $tag->id && ++$reads === 2) {
+                $this->contact->tags()->attach($other->id);
+            }
+        });
+
+        $card->call('addTag', $tag->id)->assertOk();
+
+        $this->assertSame(ContactTags::MAX_TAGS, $this->contact->tags()->count());
     }
 
     public function test_sem_etiqueta_do_contato_no_catalogo_o_seletor_nao_aparece(): void

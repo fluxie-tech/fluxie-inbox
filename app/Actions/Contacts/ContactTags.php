@@ -29,28 +29,29 @@ class ContactTags
             return self::IGNORED;
         }
 
-        if ($contact->tags()->count() >= self::MAX_TAGS) {
-            return self::LIMIT;
-        }
+        $result = DB::transaction(function () use ($contact, $tag): string {
+            // A linha do contato travada serializa quem aplica ao mesmo contato: o limite é contado e usado sem outra aplicação no meio.
+            Contact::query()->whereKey($contact->id)->lockForUpdate()->first();
 
-        // Releitura travada: a etiqueta apagada no meio sai sem erro de chave estrangeira.
-        $attached = DB::transaction(function () use ($contact, $tag): bool {
-            if (Tag::query()->sharedLock()->find($tag->id) === null) {
-                return false;
+            // Releitura travada, no mesmo escopo: a etiqueta apagada ou de outro escopo no meio não é aplicada (nem dá erro de chave estrangeira).
+            if (Tag::query()->ofContact()->sharedLock()->find($tag->id) === null) {
+                return self::IGNORED;
+            }
+
+            if ($contact->tags()->count() >= self::MAX_TAGS) {
+                return self::LIMIT;
             }
 
             $contact->tags()->attach($tag->id);
 
-            return true;
+            return self::ADDED;
         });
 
-        if (! $attached) {
-            return self::IGNORED;
+        if ($result === self::ADDED) {
+            $this->announce($contact);
         }
 
-        $this->announce($contact);
-
-        return self::ADDED;
+        return $result;
     }
 
     /** @return array{removed: bool, name: ?string} */
