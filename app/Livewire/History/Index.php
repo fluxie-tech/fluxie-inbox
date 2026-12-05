@@ -64,6 +64,15 @@ class Index extends Component
     #[Locked]
     public string $defaultFrom = '';
 
+    /**
+     * Os contatos que a última renderização desenhou (a página da lista). Um contato renomeado para fora do filtro já não está no
+     * resultado, mas a linha velha ainda está na tela: este conjunto diz que ela precisa sair.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $shownContactIds = [];
+
     public function mount(): void
     {
         // Vindo do "Ver todos" de um contato, o que interessa são os antigos: sem a janela padrão.
@@ -154,9 +163,18 @@ class Index extends Component
     {
         $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
 
-        if ($contactId === false || ! $this->results()->where('contact_id', $contactId)->exists()) {
+        if ($contactId === false || ! $this->showsContact($contactId)) {
             $this->skipRender();
         }
+    }
+
+    /** Está na tela agora (a página desenhada), é o ticket aberto, o contato do filtro, ou passou a entrar no resultado. */
+    private function showsContact(int $contactId): bool
+    {
+        return in_array($contactId, $this->shownContactIds, true)
+            || $contactId === $this->contactId
+            || ($this->ticketId !== null && Ticket::query()->whereKey($this->ticketId)->where('contact_id', $contactId)->exists())
+            || $this->results()->where('contact_id', $contactId)->exists();
     }
 
     /** @return Builder<Ticket> */
@@ -180,6 +198,7 @@ class Index extends Component
         $tickets = $this->results()
             ->with(['contact.tags', 'sector', 'assignee', 'closeReason'])
             ->simplePaginate(self::PER_PAGE);
+        $this->shownContactIds = array_values(array_unique($tickets->getCollection()->map(fn (Ticket $ticket): int => (int) $ticket->contact_id)->all()));
 
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),

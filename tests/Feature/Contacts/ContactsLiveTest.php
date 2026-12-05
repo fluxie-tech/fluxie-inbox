@@ -72,6 +72,18 @@ class ContactsLiveTest extends TestCase
         $this->assertArrayHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $ana->id])->effects);
     }
 
+    public function test_contato_renomeado_para_fora_da_busca_some_da_lista(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Zeca Velho']);
+        $page = $this->page()->set('search', 'Zeca')->assertSee('Zeca Velho');
+
+        $contact->update(['name' => 'Ana Nova']);
+        $result = $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id]);
+
+        $this->assertArrayHasKey('html', $result->effects);
+        $result->assertDontSee('Ana Nova')->assertDontSee('Zeca Velho');
+    }
+
     public function test_reconexao_tambem_re_renderiza(): void
     {
         $page = $this->page();

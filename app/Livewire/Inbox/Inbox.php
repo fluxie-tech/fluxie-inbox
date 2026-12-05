@@ -7,7 +7,7 @@ use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
-use App\Livewire\Inbox\Concerns\RefreshesForVisibleContact;
+use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
 use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Models\Ticket;
 use App\Models\User;
@@ -32,7 +32,7 @@ class Inbox extends Component
 {
     use ActsOnMessages;
     use ComposesMessages;
-    use RefreshesForVisibleContact;
+    use RefreshesOnContactUpdate;
     use TakesNotes;
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';

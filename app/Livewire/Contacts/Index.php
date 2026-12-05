@@ -8,6 +8,7 @@ use App\Models\Tag;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -42,6 +43,15 @@ class Index extends Component
     public string $newName = '';
 
     public string $notice = '';
+
+    /**
+     * Os contatos que a última renderização desenhou (a página da lista). Um contato renomeado para fora do filtro já não está na
+     * consulta, mas a linha velha ainda está na tela: este conjunto diz que ela precisa sair.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $shownIds = [];
 
     public function updatingSearch(): void
     {
@@ -121,7 +131,7 @@ class Index extends Component
     {
         $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
 
-        if ($contactId === false || ($contactId !== $this->selectedId && ! $this->contacts()->whereKey($contactId)->exists())) {
+        if ($contactId === false || (! in_array($contactId, $this->shownIds, true) && $contactId !== $this->selectedId && ! $this->contacts()->whereKey($contactId)->exists())) {
             $this->skipRender();
         }
     }
@@ -138,9 +148,12 @@ class Index extends Component
 
     public function render(): View
     {
+        $contacts = $this->contacts()->with('tags')->paginate(self::PER_PAGE);
+        $this->shownIds = array_values($contacts->getCollection()->map(fn (Contact $contact): int => $contact->id)->all());
+
         return view('livewire.contacts.index', [
             'tags' => Tag::sortedByName(Tag::query()->ofContact()->get()),
-            'contacts' => $this->contacts()->with('tags')->paginate(self::PER_PAGE),
+            'contacts' => $contacts,
         ]);
     }
 }

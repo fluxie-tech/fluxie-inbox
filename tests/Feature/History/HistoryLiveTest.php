@@ -134,6 +134,30 @@ class HistoryLiveTest extends TestCase
         $this->assertArrayHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id])->effects);
     }
 
+    public function test_contact_updated_do_ticket_aberto_e_do_contato_filtrado_redesenha(): void
+    {
+        $ticket = $this->closed(Contact::factory()->create());
+        $aberto = $this->page()->call('select', $ticket->id)->set('q', 'zzz-sem-resultado');
+        $this->assertArrayHasKey('html', $aberto->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $ticket->contact_id])->effects);
+
+        $filtrado = Contact::factory()->create();
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class, ['contactId' => $filtrado->id]);
+        $this->assertArrayHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $filtrado->id])->effects);
+    }
+
+    public function test_contato_renomeado_para_fora_da_busca_some_da_lista(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Maria Velha']);
+        $this->closed($contact);
+        $page = $this->page()->set('q', 'Maria')->assertSee('Maria Velha');
+
+        $contact->update(['name' => 'Joana Nova']);
+        $result = $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id]);
+
+        $this->assertArrayHasKey('html', $result->effects);
+        $result->assertDontSee('Maria Velha');
+    }
+
     public function test_pagina_2_segue_a_mesma_depois_do_evento(): void
     {
         $tickets = collect(range(1, 26))->map(fn (int $i): Ticket => $this->closed(Contact::factory()->create(['name' => sprintf('Cliente %02d', $i)]), $i));

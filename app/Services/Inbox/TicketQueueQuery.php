@@ -107,10 +107,28 @@ final class TicketQueueQuery
             return new EloquentCollection;
         }
 
-        return Ticket::query()->inHistoryOf($user)->where('closed_at', '>=', now()->subDays(self::CLOSED_TAB_DAYS))
-            ->where(fn (Builder $q) => $q->whereNull('closed_reason')->orWhere('closed_reason', '<>', ClosedReason::IMPORTADO->value))
+        return $this->closedTab($user)
             ->tap(fn (Builder $q) => TicketTextSearch::apply($q, $search))
             ->with(['contact', 'closeReason'])->orderByDesc('closed_at')->orderByDesc('id')->limit(self::CLOSED_TAB_LIMIT)->get();
+    }
+
+    /**
+     * O conjunto da aba "Encerrados", antes da busca e do limite.
+     *
+     * @return Builder<Ticket>
+     */
+    private function closedTab(User $user): Builder
+    {
+        return Ticket::query()->inHistoryOf($user)->where('closed_at', '>=', now()->subDays(self::CLOSED_TAB_DAYS))
+            ->where(fn (Builder $q) => $q->whereNull('closed_reason')->orWhere('closed_reason', '<>', ClosedReason::IMPORTADO->value));
+    }
+
+    /** A Fila desenha este contato? Num ticket aberto visível, na aba "Encerrados" ou no ticket aberto na tela (qualquer um que o usuário leia). */
+    public function showsContact(User $user, int $contactId, ?int $openTicketId): bool
+    {
+        return Ticket::query()->visibleTo($user)->where('contact_id', $contactId)->exists()
+            || $this->closedTab($user)->where('contact_id', $contactId)->exists()
+            || ($openTicketId !== null && Ticket::query()->readableBy($user)->whereKey($openTicketId)->where('contact_id', $contactId)->exists());
     }
 
     /**

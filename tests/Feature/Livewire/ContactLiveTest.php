@@ -71,6 +71,47 @@ class ContactLiveTest extends TestCase
         $this->assertArrayNotHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => 'abc'])->effects);
     }
 
+    public function test_fila_redesenha_com_contact_updated_de_contato_com_ticket_visivel_inclusive_id_como_texto(): void
+    {
+        $inbox = $this->inbox();
+
+        $this->assertArrayHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->effects);
+        $this->assertArrayHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => (string) $this->contact->id])->effects);
+    }
+
+    /** Atendente de um setor com um ticket encerrado dele: `visibleTo` não o cobre, só o histórico. */
+    private function atendenteComEncerrado(int $closedDaysAgo): array
+    {
+        $sector = Sector::factory()->create();
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user->sectors()->attach($sector);
+        $ticket = Ticket::factory()->create([
+            'channel_id' => Channel::factory()->connected()->create()->id,
+            'contact_id' => $this->contact->id,
+            'sector_id' => $sector->id,
+            'status' => TicketStatus::ENCERRADO,
+            'closed_at' => now()->subDays($closedDaysAgo),
+        ]);
+
+        return [$user, $ticket];
+    }
+
+    public function test_fila_redesenha_com_contact_updated_de_encerrado_da_aba(): void
+    {
+        [$user] = $this->atendenteComEncerrado(1);
+        $inbox = Livewire::actingAs($user)->test(Inbox::class);
+
+        $this->assertArrayHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->effects);
+    }
+
+    public function test_fila_redesenha_com_contact_updated_do_ticket_encerrado_aberto_na_tela(): void
+    {
+        [$user, $ticket] = $this->atendenteComEncerrado(30);
+        $inbox = Livewire::actingAs($user)->test(Inbox::class)->call('select', $ticket->id);
+
+        $this->assertArrayHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->effects);
+    }
+
     public function test_fila_ignora_contact_updated_de_ticket_de_setor_que_o_usuario_nao_ve(): void
     {
         $inbox = Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Inbox::class);
