@@ -221,7 +221,7 @@ class Presence
         $seenUpTo = is_numeric($stored) ? (int) $stored : 0; // o Redis devolve o inteiro como texto
 
         // A ingestão grava o id da última mensagem do cliente: sem nada acima do visto, o banco nem é consultado. Marca ausente consulta.
-        $lastIn = Cache::get(self::lastInKey($ticket->id));
+        $lastIn = Cache::get("presence-last-in:{$ticket->id}"); // a chave é a de {@see LastInboundMark}
 
         if (is_numeric($lastIn) && (int) $lastIn <= $seenUpTo) {
             return;
@@ -265,17 +265,6 @@ class Presence
     private function onlineKey(int $channelId): string
     {
         return "presence-online:{$channelId}";
-    }
-
-    /** A ingestão chama ao gravar mensagem do cliente com id do WhatsApp: é a marca que o `markSeen` compara com o visto. */
-    public static function noteInbound(int $ticketId, int $messageId): void
-    {
-        Cache::put(self::lastInKey($ticketId), $messageId, now()->addDay());
-    }
-
-    private static function lastInKey(int $ticketId): string
-    {
-        return "presence-last-in:{$ticketId}";
     }
 
     private function seenKey(int $ticketId): string

@@ -49,6 +49,7 @@ class ImportedTicket
 
         foreach ($near as $other) {
             Message::query()->where('ticket_id', $other->id)->update(['ticket_id' => $ticket->id]);
+            LastInboundMark::forget($ticket->id);
             $ticket->closed_at = $ticket->closed_at?->max($other->closed_at);
             $other->delete();
         }

@@ -36,8 +36,8 @@ class InboundRow
             ...$incoming->quoteColumns(),
         ]);
 
-        if (! $incoming->fromMe) {
-            Presence::noteInbound($ticket->id, $message->id);
+        if (! $incoming->fromMe && $incoming->waId !== '') {
+            LastInboundMark::note($ticket->id, $message->id);
         }
 
         return $message;

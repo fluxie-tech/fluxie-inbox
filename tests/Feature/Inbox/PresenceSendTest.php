@@ -16,6 +16,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\InboundRow;
 use App\Services\Inbox\IncomingMessage;
+use App\Services\Inbox\LastInboundMark;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\SendTicketMessage;
@@ -202,6 +203,42 @@ class PresenceSendTest extends TestCase
         $selects = $this->messageSelects(fn () => $this->botSays('Escolha uma opção'));
 
         $this->assertNotEmpty(array_filter($selects, fn (string $sql) => str_contains($sql, 'direction')), 'marca ausente consulta o banco');
+    }
+
+    public function test_marca_do_cliente_nao_volta_para_um_id_menor(): void
+    {
+        LastInboundMark::note($this->ticket->id, 6);
+        LastInboundMark::note($this->ticket->id, 5);
+
+        $this->assertSame(6, (int) Cache::get('presence-last-in:'.$this->ticket->id));
+    }
+
+    public function test_cache_fora_do_ar_nao_derruba_a_gravacao_da_mensagem_do_cliente(): void
+    {
+        Cache::shouldReceive('get')->andThrow(new \RuntimeException('redis fora'));
+        Cache::shouldReceive('put')->andThrow(new \RuntimeException('redis fora'));
+
+        $message = $this->clientSays('IN1');
+
+        $this->assertTrue($message->exists);
+    }
+
+    public function test_mensagem_do_cliente_sem_id_do_whatsapp_nao_grava_marca(): void
+    {
+        $contact = $this->ticket->contact()->firstOrFail();
+        app(InboundRow::class)->create($this->ticket, $contact, new IncomingMessage(
+            waId: '', fromMe: false, peer: self::PEER, type: 'text', body: 'oi', sentAt: CarbonImmutable::now(), alternateJid: null, pushName: null,
+        ));
+
+        $this->assertNull(Cache::get('presence-last-in:'.$this->ticket->id));
+    }
+
+    public function test_esquecer_a_marca_faz_o_proximo_visto_consultar(): void
+    {
+        LastInboundMark::note($this->ticket->id, 6);
+        LastInboundMark::forget($this->ticket->id);
+
+        $this->assertNull(Cache::get('presence-last-in:'.$this->ticket->id));
     }
 
     public function test_falha_no_visto_do_bot_nao_impede_o_envio(): void

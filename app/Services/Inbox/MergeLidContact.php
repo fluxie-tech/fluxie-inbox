@@ -70,6 +70,7 @@ class MergeLidContact
         [$survivor, $loser] = $ordered;
 
         Message::query()->where('ticket_id', $loser->id)->update(['ticket_id' => $survivor->id]);
+        LastInboundMark::forget($survivor->id);
 
         $survivor->forceFill([
             'last_inbound_at' => $this->later($survivor->last_inbound_at, $loser->last_inbound_at),

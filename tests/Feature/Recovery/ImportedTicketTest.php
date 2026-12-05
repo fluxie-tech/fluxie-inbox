@@ -12,6 +12,7 @@ use App\Services\Inbox\IngestMode;
 use App\Services\Inbox\RecoverMessages;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -89,6 +90,18 @@ class ImportedTicketTest extends TestCase
         $this->assertSame($t->getTimestamp(), $ticket->opened_at->getTimestamp());
         $this->assertSame($t->addHours(8)->getTimestamp(), $ticket->closed_at?->getTimestamp());
         $this->assertSame(3, Message::query()->where('ticket_id', $ticket->id)->count());
+    }
+
+    public function test_fundir_tickets_apaga_a_marca_do_visto_do_que_fica(): void
+    {
+        $t = $this->base();
+        $this->import([$this->in('1', $t), $this->in('3', $t->addHours(8))]);
+        Ticket::query()->each(fn (Ticket $ticket) => Cache::put('presence-last-in:'.$ticket->id, 999999, now()->addDay()));
+
+        app(RecoverMessages::class)->ingest($this->channel, $this->in('2', $t->addHours(4)), IngestMode::IMPORTED);
+
+        $ticket = Ticket::query()->sole();
+        $this->assertLessThan(999999, (int) Cache::get('presence-last-in:'.$ticket->id), 'a marca velha do ticket que ficou foi apagada na fusão');
     }
 
     public function test_reimportar_nao_cria_tickets(): void
