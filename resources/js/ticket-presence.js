@@ -40,9 +40,11 @@ document.addEventListener('alpine:init', () => {
             this.bindOffline();
 
             const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0, sig: '' });
-            advance(entry, Date.now());
 
-            if (entry.refs++ === 0) this.subscribe(ticketId);
+            if (entry.refs++ === 0) {
+                advance(entry, Date.now()); // só na criação: um segundo `watch` não pode gravar a assinatura sem redesenhar
+                this.subscribe(ticketId);
+            }
             this.clock ??= setInterval(() => this.tick(), 1000);
         },
 
@@ -56,7 +58,10 @@ document.addEventListener('alpine:init', () => {
             connection.bind('state_change', ({ current }) => {
                 if (current === 'connected') return;
 
-                Object.values(this.entries).forEach((entry) => markOffline(entry, selfId));
+                Object.values(this.entries).forEach((entry) => {
+                    markOffline(entry, selfId);
+                    advance(entry, Date.now());
+                });
                 this.version++;
             });
         },

@@ -196,3 +196,18 @@ test('advance: sem mudança não muda, evento seguido de advance não muda de no
 
     assert.equal(advance(entry, 1000 + VIEWING_TTL_MS), true);
 });
+
+test('advance: entry recém-criada com sig vazio muda no primeiro e não no segundo', () => {
+    const entry = { presence: setup(), sig: '' };
+    assert.equal(advance(entry, 0), true);
+    assert.equal(advance(entry, 0), false);
+});
+
+test('advance: o vencimento do "digitando" muda', () => {
+    const presence = setup();
+    const entry = { presence, sig: presence.signature(0) };
+    presence.typing(2, true, false, 0);
+    assert.equal(advance(entry, 0), true);
+    assert.equal(advance(entry, TYPING_TTL_MS - 1), false);
+    assert.equal(advance(entry, TYPING_TTL_MS), true);
+});
