@@ -110,6 +110,18 @@ class HandleWahaEventTest extends TestCase
         $this->statusAt($channel, 'WORKING', 1_796_412_559_617, 'evt_a');
 
         Http::assertNothingSent();
+        $this->assertSame(ChannelStatus::STOPPED, $channel->fresh()->status);
+        $this->assertNull($channel->fresh()->last_event_at);
+    }
+
+    public function test_status_com_timestamp_igual_ao_guardado_aplica(): void
+    {
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::WORKING]);
+        $channel->forceFill(['status_event_ms' => 1_796_412_560_709])->save();
+
+        $this->statusAt($channel, 'STARTING', 1_796_412_560_709, 'evt_a');
+
+        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
     }
 
     /** @return array{Channel, WahaEvent} */
