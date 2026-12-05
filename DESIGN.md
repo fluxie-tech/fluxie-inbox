@@ -451,8 +451,8 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
 - **Tela Equipe** (`/equipe`, supervisor e admin; item `users` no menu): uma linha por usuário ativo num painel `divide-y`:
   ponto de 8 px (`ok` cheio online, só borda `ink-3` offline) com o texto "online"/"offline" ao lado (leitor de tela lê o estado),
   nome, "em 2026-000010 (Contato)" com link `/inbox?ticket=ID` quando o usuário está vendo uma conversa Aguardando ou Em atendimento,
-  "na Fila" quando online sem conversa, e à direita "N em atendimento" (do banco). Um elemento oculto por conversa assina o canal de
-  presença sem se anunciar; pendente e encerrada não assinam.
+  "na Fila" quando online sem conversa, e à direita "N em atendimento" (do banco). Quem vê qual conversa vem de avisos no canal `team`
+  (sem um canal por conversa); só Aguardando e Em atendimento entram na lista; a tela redesenha no máximo a cada 1,5 s por `ticket.updated`.
 - **Foco de teclado:** contorno de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo.
 
 ### Conversa (signature)

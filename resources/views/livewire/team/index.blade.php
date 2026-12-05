@@ -1,10 +1,5 @@
-<section class="mx-auto w-full max-w-[120rem] space-y-4 p-6" data-team-board>
+<section class="mx-auto w-full max-w-[120rem] space-y-4 p-6" data-team-board x-data="teamBoard" data-team-tickets="{{ $openTickets->toJson() }}">
     <x-page-header class="mb-6" title="Equipe" subtitle="Quem está online agora, em qual conversa e quantos atendimentos tem em aberto." />
-
-    {{-- Um elemento oculto por conversa listada assina o canal de presença dela (sem anunciar); ao sair da lista, o destroy larga o canal. --}}
-    @foreach ($tickets as $ticket)
-        <span wire:key="team-watch-{{ $ticket->id }}" data-team-watch="{{ $ticket->id }}" data-protocol="{{ $ticket->protocol }}" data-contact="{{ $ticket->contact->label() }}" x-data="ticketViewers({{ $ticket->id }}, false)" hidden></span>
-    @endforeach
 
     <ul data-panel class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" aria-label="Equipe">
         @foreach ($members as $member)

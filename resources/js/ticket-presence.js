@@ -143,6 +143,23 @@ document.addEventListener('alpine:init', () => {
 
             entry.beat = Date.now();
             this.whisper(ticketId, 'viewing', { tab: TAB });
+            this.whisperTeam('viewing', { ticket: Number(ticketId), tab: TAB });
+        },
+
+        // A tela Equipe lê quem vê o quê pelo canal `team`, sem assinar um canal por conversa.
+        whisperTeam(event, data) {
+            try {
+                window.Echo.join('team').whisper(event, data);
+            } catch {
+                // canal ainda não assinado ou conexão caída: o próximo batimento repete.
+            }
+        },
+
+        // Resposta ao `request` do canal `team`: reanuncia as conversas abertas nesta aba.
+        announceTeam() {
+            Object.entries(this.entries).forEach(([id, entry]) => {
+                if (entry.viewingOn) this.whisperTeam('viewing', { ticket: Number(id), tab: TAB });
+            });
         },
 
         request(ticketId) {
@@ -169,6 +186,7 @@ document.addEventListener('alpine:init', () => {
             if (!entry?.viewingOn) return;
 
             entry.viewingOn = false;
+            this.whisperTeam('left', { ticket: Number(ticketId), tab: TAB });
             if (!entry.subscribed) return;
             this.whisper(ticketId, 'left', { tab: TAB });
         },

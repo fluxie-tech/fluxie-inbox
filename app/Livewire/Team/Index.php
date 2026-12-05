@@ -20,8 +20,7 @@ class Index extends Component
         $this->authorize('supervisor');
     }
 
-    /** Recalcula as contagens e as conversas assinadas; as que saem da lista largam o canal quando o elemento some. */
-    #[On('echo-private:inbox,.ticket.updated')]
+    /** Recalcula as contagens e as conversas abertas; o `ticket.updated` chega pelo navegador (`teamBoard`, com freio), não por aqui. */
     #[On('realtime-reconnected')]
     public function refresh(): void {}
 
@@ -31,10 +30,11 @@ class Index extends Component
             'members' => User::query()->where('active', true)->orderBy('name')
                 ->withCount(['assignedTickets as serving_count' => fn (Builder $query) => $query->where('status', TicketStatus::EM_ATENDIMENTO->value)])
                 ->get(),
-            // Pendente (automação) e encerrada ninguém atende: não assinam o canal.
-            'tickets' => Ticket::query()->with('contact')
+            // Pendente (automação) e encerrada ninguém atende: ficam fora da lista de conversas.
+            'openTickets' => Ticket::query()->with('contact')
                 ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
-                ->orderBy('id')->get(),
+                ->orderBy('id')->get()
+                ->mapWithKeys(fn (Ticket $ticket) => [$ticket->id => ['protocol' => $ticket->protocol, 'contact' => $ticket->contact?->label()]]),
         ]);
     }
 }

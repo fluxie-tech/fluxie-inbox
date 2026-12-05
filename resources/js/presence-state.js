@@ -107,13 +107,41 @@ export function advance(entry, now) {
     return changed;
 }
 
+/** Quem está vendo qual conversa, lido do canal `team` (tela Equipe): usuário -> avisos por conversa e aba. Ids em texto casam com número. */
+export function createTeamViewing(ttl = VIEWING_TTL_MS) {
+    const seen = new Map(); // userId -> Map("ticket:aba" -> {ticket, at})
+    const key = (ticketId, tab) => `${Number(ticketId)}:${tab}`;
+
+    return {
+        viewing(userId, ticketId, tab, now) {
+            const id = Number(userId);
+            if (!seen.has(id)) seen.set(id, new Map());
+            seen.get(id).set(key(ticketId, tab), { ticket: Number(ticketId), at: now });
+        },
+        left(userId, ticketId, tab) {
+            seen.get(Number(userId))?.delete(key(ticketId, tab));
+        },
+        leave(userId) {
+            seen.delete(Number(userId));
+        },
+        clear() {
+            seen.clear();
+        },
+        // Ticket do aviso mais novo dentro do TTL, ou null.
+        where(userId, now) {
+            let best = null;
+
+            for (const v of seen.get(Number(userId))?.values() ?? []) {
+                if (now - v.at < ttl && (!best || v.at >= best.at)) best = v;
+            }
+
+            return best ? best.ticket : null;
+        },
+    };
+}
+
 /** Queda do websocket: a entrada deixa de estar assinada e a presença volta a "desconhecida" (conta como "tem colega"). */
 export function markOffline(entry, selfId) {
     entry.subscribed = false;
     entry.presence = createPresence(selfId);
-}
-
-/** Primeira conversa da lista em que o usuário aparece como quem está vendo (`[{id, protocol, contact, viewerIds}]`), ou null. */
-export function conversationOf(userId, conversations) {
-    return conversations.find((c) => c.viewerIds.some((id) => Number(id) === Number(userId))) ?? null;
 }
