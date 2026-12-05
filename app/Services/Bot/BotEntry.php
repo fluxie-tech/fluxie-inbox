@@ -100,6 +100,9 @@ class BotEntry
     /** Alguém respondeu pelo celular: a triagem automática acaba e o ticket segue com humanos. */
     public function humanTookOver(Ticket $ticket): void
     {
+        // Ordem do bot: sessão antes do ticket (como `CloseTicket`), senão esta transação e o `exclusive()` se esperam em ciclo.
+        BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
+
         $changed = Ticket::query()->whereKey($ticket->id)->where('status', TicketStatus::PENDENTE->value)->update([
             'status' => TicketStatus::EM_ATENDIMENTO->value,
             // A espera da triagem é do bot: quem respondeu pelo celular não a deixa contar como espera de humano.
