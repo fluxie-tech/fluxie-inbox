@@ -22,7 +22,8 @@
 - Teste com tempo: nada de `travel()` para expirar cache (falha no Redis); `Cache::forget`. No JS, injetar `now`/timers.
 - Cada commit que corrige um item de `docs/superpowers/menores-pendentes.md` tira o item de lá no mesmo commit; o `DESIGN.md` muda no mesmo commit quando o comportamento descrito mudar.
 - Testes locais: `DB_PORT=5433` (o `pg-test` desta máquina está na 5433).
-- `git add` só dos arquivos da tarefa (nunca `-A`/`.`) e conferir `git show --stat HEAD` depois do commit.
+- `git add` só dos arquivos da tarefa (nunca `-A`/`.`) e conferir `git show --stat HEAD` depois do commit; `git ls-files -d` vazio antes de cada despacho e depois de cada commit (05/12 sumiram arquivos do disco sem comando git).
+- Prova de quais eventos o componente ouve: o efeito `listeners` do mount (`$screen->effects['listeners']`), que junta `getListeners()` e os `#[On]`. Nunca `instance()->getListeners()`: o Livewire guarda os `#[On]` à parte (`SupportEvents::getComponentListeners`).
 
 ## Decisões tomadas neste plano (o dono revisa)
 
@@ -44,6 +45,10 @@
 
 ---
 
+### Task 0: linha de base (controladora, antes da Task 1)
+
+- [ ] No código de hoje (HEAD do plano), medir no local com a pilha completa (Reverb, worker, scheduler) e CPU 6x, no cenário de 150 conversas (roteiro do Apêndice A de `docs/superpowers/plans/2026-12-04-navegador-leve.md`): respostas com `html` num `ticket.updated` de outra conversa (faixa, selo, ficha, Histórico), canais de websocket abertos na Fila, timers ativos e mutações observadas. Gravar no ledger; a Task 9 repete as mesmas medidas.
+
 ### Task 1: faixa do topo e selo da Fila recalculam o número e não redesenham sem mudança
 
 **Files:**
@@ -58,6 +63,7 @@
   - `BannerTest::test_ticket_updated_que_nao_muda_o_numero_nao_redesenha`: 1 ticket estourado visível; `Livewire::test(Banner::class)->assertSee('SLA estourado: 1')`; `dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999])` → sem `html`.
   - `BannerTest::test_ticket_updated_que_muda_o_numero_redesenha`: estoura um segundo ticket depois do mount → evento → `html` presente e `assertSee('SLA estourado: 2')`.
   - `BannerTest::test_alerts_refresh_e_channel_status_redesenham_com_o_numero_igual`: `dispatch('alerts-refresh')` e `dispatch('echo-private:inbox,.channel.status', ['channel_id' => $canal->id, 'status' => 'WORKING'])` → `html` presente.
+  - `BannerTest::test_canal_que_cai_aparece_pelo_channel_status_com_o_numero_igual`: canal ativo com `down_since` e `down_alerted_at` preenchidos e status `STARTING` depois do mount; `dispatch('echo-private:inbox,.channel.status', ['channel_id' => $canal->id, 'status' => 'STARTING'])` → `html` presente e a faixa `data-alert=\"connection-down\"` aparece (o `ChannelAlerts::confirmDown` despacha `ChannelStatusChanged` ao fim da tolerância, então a faixa não depende do `ticket.updated`).
   - `BannerTest::test_refresh_completo_regrava_o_numero_guardado`: estoura depois do mount, `call('$refresh')` mostra 1; um `ticket.updated` seguinte sem mudança → sem `html`.
   - `QueueItemTest::test_ticket_updated_que_nao_muda_as_contagens_nao_redesenha`, `::test_ticket_updated_que_muda_as_contagens_redesenha` (`assertSeeHtml('data-test="sla-badge"')`), `::test_realtime_reconnected_e_alerts_refresh_redesenham_mesmo_sem_mudar`, `::test_ticket_updated_que_nao_muda_preserva_o_item_ativo` (com `['current' => true]`, depois de uma mudança o HTML ainda traz `data-current="`).
 - [ ] **Step 2:** rodar e ver falhar (hoje todo evento traz `html`).
@@ -76,10 +82,10 @@
 - Produces: `ContactCard::getListeners(): array` (só o compacto ouve `ticket.updated`); `History\Index::refresh(array $payload = []): void`; `History\Index::results(): Builder` privado (a query do `HistorySearch` com os filtros da tela, sem `with`/paginação), usado pelo `render()` e pela Task 3.
 
 - [ ] **Step 1 (RED):**
-  - `ContactCardCompactTest::test_ficha_completa_nao_ouve_ticket_updated_mas_o_compacto_ouve`: `assertArrayNotHasKey('echo-private:inbox,.ticket.updated', $full->instance()->getListeners())` e `assertSame('refresh', $compact->instance()->getListeners()['echo-private:inbox,.ticket.updated'])`.
+  - `ContactCardCompactTest::test_ficha_completa_nao_ouve_ticket_updated_mas_o_compacto_ouve`: `assertNotContains('echo-private:inbox,.ticket.updated', $full->effects['listeners'] ?? [])` e `assertContains('echo-private:inbox,.ticket.updated', $compact->effects['listeners'])`, lidos logo depois do mount; as duas fichas seguem com `echo-private:inbox,.contact.updated` e `realtime-reconnected`.
   - `HistoryLiveTest::test_ticket_aberto_nao_redesenha_o_historico` (ticket AGUARDANDO → sem `html`), `::test_ticket_encerrado_fora_do_filtro_nao_redesenha` (`set('q', 'Maria')`, encerrado de "Joao" → sem `html`; de "Maria" → aparece), `::test_ticket_aberto_na_conversa_mostrada_redesenha` (`call('select', $id)` e evento com esse id → `html`), `::test_ticket_id_invalido_nao_redesenha` (`'abc'` → sem `html`, sem exceção).
 - [ ] **Step 2:** ver falhar.
-- [ ] **Step 3:** `ContactCard`: tirar o `#[On('echo-private:inbox,.ticket.updated')]` de `refresh()` (fica o de `realtime-reconnected`) e `getListeners()` devolve `['echo-private:inbox,.ticket.updated' => 'refresh']` só quando `$this->compact`. `History\Index`: `refresh` recebe o payload, relê sem `ticket_id`, e dá `skipRender()` se o id é inválido ou se não é o `ticketId` aberto e não está em `results()->whereKey($id)`; o `contact.updated` sai deste método (vai para a Task 3).
+- [ ] **Step 3:** `ContactCard`: tirar o `#[On('echo-private:inbox,.ticket.updated')]` de `refresh()` (fica o de `realtime-reconnected`) e `getListeners()` devolve `['echo-private:inbox,.ticket.updated' => 'refresh']` só quando `$this->compact`. `History\Index`: `refresh` recebe o payload, relê sem `ticket_id`, e dá `skipRender()` se o id é inválido ou se não é o `ticketId` aberto e não está em `results()->whereKey($id)`. O `#[On('echo-private:inbox,.contact.updated')]` continua em `refresh` nesta tarefa (sem `ticket_id`, relê como hoje); a Task 3 o move.
 - [ ] **Step 4 (GREEN):** os novos e os arquivos `ContactCardCompactTest`, `ContactCardTest`, `HistoryLiveTest` inteiros.
 - [ ] **Step 5:** commit `perf: ficha completa e Histórico ignoram evento de outro ticket`.
 
@@ -153,9 +159,9 @@
 **Interfaces:**
 - Produces: `createTeamViewing(ttl = VIEWING_TTL_MS)` com `viewing(userId, ticketId, tab, now)`, `left(userId, ticketId, tab)`, `leave(userId)`, `clear()`, `where(userId, now) -> number | null` (ticket do aviso mais novo dentro do TTL); whispers no canal `team`: `viewing {ticket, tab}`, `left {ticket, tab}`, `request {}`; a identidade sai sempre do membro do canal, nunca do `data`.
 
-- [ ] **Step 1 (RED):** node: `createTeamViewing: where devolve o ticket do aviso mais novo e some no TTL`, `left da única aba apaga, duas abas mantém, leave apaga tudo, id em texto casa com número`. PHP: `TeamPageTest::test_equipe_nao_assina_canal_por_conversa` (`assertDontSeeHtml('ticketViewers(')` e `data-team-tickets` só com as 2 conversas abertas, sem a pendente nem a encerrada), no lugar de `test_assina_so_conversas_aguardando_e_em_atendimento`; `::test_equipe_nao_ouve_ticket_updated_no_servidor` (`assertArrayNotHasKey('echo-private:inbox,.ticket.updated', $page->instance()->getListeners())`); `test_contagem_atualiza_com_ticket_updated` passa a usar `call('$refresh')`.
+- [ ] **Step 1 (RED):** node: `createTeamViewing: where devolve o ticket do aviso mais novo e some no TTL`, `left da única aba apaga, duas abas mantém, leave apaga tudo, id em texto casa com número`. PHP: `TeamPageTest::test_equipe_nao_assina_canal_por_conversa` (`assertDontSeeHtml('ticketViewers(')` e `data-team-tickets` só com as 2 conversas abertas, sem a pendente nem a encerrada), no lugar de `test_assina_so_conversas_aguardando_e_em_atendimento`; `::test_equipe_nao_ouve_ticket_updated_no_servidor` (`assertNotContains('echo-private:inbox,.ticket.updated', $page->effects['listeners'] ?? [])` e `assertContains('realtime-reconnected', ...)`, lidos depois do mount); `test_contagem_atualiza_com_ticket_updated` passa a usar `call('$refresh')`.
 - [ ] **Step 2:** ver falhar.
-- [ ] **Step 3:** `announce()`/`notViewing()` também cochicham `viewing`/`left` no canal `team` (try/catch, como o `whisper` atual); em queda do socket o store da Equipe faz `clear()`. `team-presence.js` ouve `viewing`, `left` e `request` (este responde com o reanúncio da conversa aberta) e, no `leaving`, `leave(id)`. O `teamBoard` lê `data-team-tickets` no `init` e a cada redesenho do Livewire, pede `request` uma vez ao entrar, tem um relógio de 5 s que só incrementa a versão quando algum `where` mudou, e ouve `window.Echo.private('inbox').listen('.ticket.updated', ...)` com freio de 1500 ms chamando `this.$wire.$refresh()` (desligar no `destroy` com `stopListening` do mesmo callback). `teamMember.where` lê do store, sem `querySelectorAll`.
+- [ ] **Step 3:** `announce()`/`notViewing()` também cochicham `viewing`/`left` no canal `team` (try/catch, como o `whisper` atual); em queda do socket o store da Equipe faz `clear()`. `team-presence.js` ouve `viewing`, `left` e `request` (este responde com o reanúncio da conversa aberta) e, no `leaving`, `leave(id)`. O `teamBoard` lê `data-team-tickets` no `init` e de novo depois de cada redesenho do próprio componente: `Livewire.hook('commit', ({ component, succeed }) => { if (component.id === this.$wire.$id) succeed(() => this.$nextTick(() => this.readTickets())); })`, registrado no `init` e com o retorno do `hook` chamado no `destroy`; pede `request` uma vez ao entrar, tem um relógio de 5 s que só incrementa a versão quando algum `where` mudou, e ouve `window.Echo.private('inbox').listen('.ticket.updated', ...)` com freio de 1500 ms chamando `this.$wire.$refresh()` (desligar no `destroy` com `stopListening` do mesmo callback). `teamMember.where` lê do store, sem `querySelectorAll`.
 - [ ] **Step 4 (GREEN):** `node --test tests/js`, `TeamPageTest`, `PresenceChannelsTest`.
 - [ ] **Step 5:** commit `perf: Equipe lê quem vê pelo canal team, sem um canal por conversa`.
 
@@ -194,6 +200,7 @@
 
 ### Task 9: medir, conferir na tela e fechar a parte 2 (controladora)
 
-- [ ] Medir no local com a pilha completa (Reverb, worker, scheduler) e CPU 6x, no cenário de 150 conversas (roteiro do Apêndice A de `docs/superpowers/plans/2026-12-04-navegador-leve.md`): respostas sem `html` num `ticket.updated` de outra conversa (faixa, selo, ficha, Histórico), canais de websocket abertos na Fila (meta: o da empresa, o `team` e o da conversa aberta), timers ativos e mutações observadas.
+- [ ] Repetir as medidas da Task 0 com a pilha completa (Reverb, worker, scheduler) e CPU 6x, no cenário de 150 conversas (roteiro do Apêndice A de `docs/superpowers/plans/2026-12-04-navegador-leve.md`): respostas sem `html` num `ticket.updated` de outra conversa (faixa, selo, ficha, Histórico), canais de websocket abertos na Fila (meta: o da empresa, o `team` e o da conversa aberta), timers ativos e mutações observadas.
 - [ ] `conferente-visual` em 720p, 1080p e 2K: faixa de SLA e de canal caído aparecendo e dispensada voltando no prazo; "quem está vendo" e "digitando" no cabeçalho; Equipe mostrando "em [protocolo]" com duas sessões; horário relativo avançando; etiqueta renomeada em outra aba; console e CSP limpos.
 - [ ] Registrar as medidas no ledger; portão 6 (revisor-final) e portão 7.
+- [ ] Depois do merge e da rc no staging (pelo botão): correção do WAHA que vai neste PR. Atualizar e conferir que o canal volta a "Conectado" sem abrir Canais (log do WAHA mostra a ordem das entregas).
