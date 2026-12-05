@@ -4,7 +4,7 @@
 // presence-state.js; aqui só ficam o Echo, o relógio de 1 s (só com canal assinado) e a reatividade do Alpine (`version`).
 
 import {
-    createPresence, initialsBadge, markOffline, typingLabel, VIEWING_HEARTBEAT_MS,
+    advance, createPresence, initialsBadge, markOffline, typingLabel, VIEWING_HEARTBEAT_MS,
 } from './presence-state.js';
 
 const REQUEST_MIN_MS = 15000;
@@ -40,7 +40,7 @@ document.addEventListener('alpine:init', () => {
             this.bindOffline();
 
             const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0, sig: '' });
-            entry.sig ||= entry.presence.signature(Date.now());
+            advance(entry, Date.now());
 
             if (entry.refs++ === 0) this.subscribe(ticketId);
             this.clock ??= setInterval(() => this.tick(), 1000);
@@ -80,7 +80,7 @@ document.addEventListener('alpine:init', () => {
             const entry = this.entries[ticketId];
             // O evento já redesenha: grava a assinatura para o relógio não redesenhar de novo pela mesma mudança.
             const bump = () => {
-                entry.sig = entry.presence.signature(Date.now());
+                advance(entry, Date.now());
                 this.version++;
             };
 
@@ -177,10 +177,7 @@ document.addEventListener('alpine:init', () => {
                 if (entry.viewingOn && now - entry.beat >= VIEWING_HEARTBEAT_MS) this.announce(id, true);
                 if (entry.presence.needsRequest(now)) this.request(id);
 
-                const sig = entry.presence.signature(now);
-
-                if (sig !== entry.sig) changed = true;
-                entry.sig = sig;
+                if (advance(entry, now)) changed = true;
             });
 
             if (changed) this.version++;

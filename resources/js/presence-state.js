@@ -97,6 +97,16 @@ export function authDelay({ reconnecting, channelName = 'presence-', random = Ma
     return reconnecting && channelName.startsWith('presence-') ? reconnectDelay(random) : 0;
 }
 
+/** Grava a assinatura atual na entrada e diz se mudou desde a última: o relógio só redesenha quando é verdadeiro. */
+export function advance(entry, now) {
+    const sig = entry.presence.signature(now);
+    const changed = sig !== entry.sig;
+
+    entry.sig = sig;
+
+    return changed;
+}
+
 /** Queda do websocket: a entrada deixa de estar assinada e a presença volta a "desconhecida" (conta como "tem colega"). */
 export function markOffline(entry, selfId) {
     entry.subscribed = false;

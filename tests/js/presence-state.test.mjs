@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    createPresence, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
+    advance, createPresence, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -183,4 +183,16 @@ test('signature muda quando o nome de quem vê muda no mesmo id', () => {
     const antes = p.signature(1000);
     p.join({ id: 2, name: 'Ana Souza', initials: 'AS' });
     assert.notEqual(p.signature(1000), antes);
+});
+
+test('advance: sem mudança não muda, evento seguido de advance não muda de novo, vencimento do "vendo" muda', () => {
+    const presence = setup();
+    const entry = { presence, sig: presence.signature(0) };
+    assert.equal(advance(entry, 1000), false);
+
+    presence.viewing(2, 'a', 1000);
+    assert.equal(advance(entry, 1000), true); // o evento (bump) grava a assinatura
+    assert.equal(advance(entry, 2000), false); // o relógio não repete
+
+    assert.equal(advance(entry, 1000 + VIEWING_TTL_MS), true);
 });
