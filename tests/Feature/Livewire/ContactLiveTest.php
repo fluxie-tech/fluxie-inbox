@@ -62,6 +62,23 @@ class ContactLiveTest extends TestCase
         $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertDontSee('Antigo');
     }
 
+    public function test_fila_redesenha_contato_renomeado_para_fora_da_busca_e_tira_o_cartao_velho(): void
+    {
+        Ticket::factory()->create([
+            'channel_id' => Channel::factory()->connected()->create()->id,
+            'contact_id' => $this->contact->id,
+            'status' => TicketStatus::AGUARDANDO,
+        ]);
+        // A busca "ntig" não repete o nome inteiro no campo: o `assertDontSee` olha só o cartão.
+        $inbox = Livewire::actingAs($this->user)->test(Inbox::class)->set('search', 'ntig')->assertSee('Antigo');
+        $this->contact->update(['name' => 'Novo']);
+
+        $result = $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id]);
+
+        $this->assertArrayHasKey('html', $result->effects);
+        $result->assertDontSee('Antigo');
+    }
+
     public function test_fila_ignora_contact_updated_de_contato_sem_ticket_visivel(): void
     {
         $inbox = $this->inbox();

@@ -173,6 +173,7 @@ class Index extends Component
     {
         return in_array($contactId, $this->shownContactIds, true)
             || $contactId === $this->contactId
+            // O `select` já autorizou o ticket aberto: a checagem só decide se redesenha, sem escopo de leitura.
             || ($this->ticketId !== null && Ticket::query()->whereKey($this->ticketId)->where('contact_id', $contactId)->exists())
             || $this->results()->where('contact_id', $contactId)->exists();
     }

@@ -126,9 +126,13 @@ final class TicketQueueQuery
     /** A Fila desenha este contato? Num ticket aberto visível, na aba "Encerrados" ou no ticket aberto na tela (qualquer um que o usuário leia). */
     public function showsContact(User $user, int $contactId, ?int $openTicketId): bool
     {
-        return Ticket::query()->visibleTo($user)->where('contact_id', $contactId)->exists()
-            || $this->closedTab($user)->where('contact_id', $contactId)->exists()
-            || ($openTicketId !== null && Ticket::query()->readableBy($user)->whereKey($openTicketId)->where('contact_id', $contactId)->exists());
+        // Uma consulta só: o contato tem ticket em algum dos três conjuntos (subconsultas por id: o `visibleTo` do admin não põe condição).
+        return Ticket::query()->where('contact_id', $contactId)
+            ->where(fn (Builder $any) => $any
+                ->whereIn('tickets.id', Ticket::query()->visibleTo($user)->select('tickets.id'))
+                ->orWhereIn('tickets.id', $this->closedTab($user)->select('tickets.id'))
+                ->when($openTicketId !== null, fn (Builder $q) => $q->orWhereIn('tickets.id', Ticket::query()->readableBy($user)->whereKey($openTicketId)->select('tickets.id'))))
+            ->exists();
     }
 
     /**
