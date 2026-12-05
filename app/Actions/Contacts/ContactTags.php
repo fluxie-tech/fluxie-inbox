@@ -31,7 +31,8 @@ class ContactTags
 
         $result = DB::transaction(function () use ($contact, $tag): string {
             // A linha do contato travada serializa quem aplica ao mesmo contato: o limite é contado e usado sem outra aplicação no meio.
-            Contact::query()->whereKey($contact->id)->lockForUpdate()->first();
+            // `for no key update` (e não `for update`): não bloqueia insert de mensagem nem update de ticket do contato (a chave estrangeira pede só `for key share`).
+            Contact::query()->whereKey($contact->id)->lock('for no key update')->first();
 
             // Releitura travada, no mesmo escopo: a etiqueta apagada ou de outro escopo no meio não é aplicada (nem dá erro de chave estrangeira).
             if (Tag::query()->ofContact()->sharedLock()->find($tag->id) === null) {
