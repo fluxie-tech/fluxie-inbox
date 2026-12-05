@@ -64,7 +64,7 @@ final class HistorySearch
      *
      * @return array{sectors: Collection<int, Sector>, outcomes: Collection<int, CloseReason>}
      */
-    public static function filterChoices(): array
+    public function filterChoices(): array
     {
         return [
             'sectors' => Sector::withTrashed()

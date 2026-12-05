@@ -204,7 +204,7 @@ class Index extends Component
             'showChannel' => Channel::showsNumberInHeader(),
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),
-            ...HistorySearch::filterChoices(),
+            ...(new HistorySearch)->filterChoices(),
             'agents' => $user->canSeeAllSectors() ? User::query()->orderBy('name')->get(['id', 'name']) : null,
             'filteredContact' => $this->contactId === null ? null : Contact::query()->find($this->contactId)?->label(),
         ]);
