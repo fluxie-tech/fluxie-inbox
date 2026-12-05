@@ -32,7 +32,14 @@ export function createClock(ms = 30000, timers = { setInterval: (fn, every) => s
     const subscribers = new Set();
     let timer = null;
 
-    const tick = () => subscribers.forEach((entry) => entry.fn());
+    // Um inscrito que lança não pode calar os outros da tela.
+    const tick = () => subscribers.forEach((entry) => {
+        try {
+            entry.fn();
+        } catch (error) {
+            console.error(error);
+        }
+    });
 
     return {
         add(fn) {
@@ -53,12 +60,14 @@ export function createClock(ms = 30000, timers = { setInterval: (fn, every) => s
 
 const clock = createClock();
 
+/** Ao voltar à aba o navegador pode ter pausado o intervalo: recalcula já. */
+export function onVisibility(state, relogio) {
+    if (state === 'visible') relogio.tick();
+}
+
 // Sem `document` (testes em node) só a função `label` e o `createClock` interessam.
 if (typeof document !== 'undefined') {
-    // Ao voltar à aba o navegador pode ter pausado o intervalo: recalcula já.
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') clock.tick();
-    });
+    document.addEventListener('visibilitychange', () => onVisibility(document.visibilityState, clock));
 
     document.addEventListener('alpine:init', () => {
         window.Alpine.data('relativeTime', (iso, style = 'long') => ({
