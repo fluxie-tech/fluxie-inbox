@@ -222,3 +222,29 @@ trava da rodada é redundante: sem mensagem nova do cliente, nenhuma requisiçã
 - [ ] **Step 4 (GREEN):** `PresenceSendTest`, `MarkTicketSeenTest`, `SendMediaTest` e `tests/Feature/Bot` inteiros.
 - [ ] **Step 5:** commit `fix: resposta do cliente ao menu do bot recebe o visto`.
 - [ ] Staging, depois da rc: responder o menu da automação em menos de 30 s e ver os dois tiques azuis.
+
+### Task 1b (achado na revisão, 05/12; executar antes da Task 3): `skipRender` de um evento não apaga o redesenho de outro na mesma requisição
+
+Causa: o Livewire 4 junta vários eventos do mesmo componente num commit (várias `calls`). O `#[Renderless]` só pula quando todas as
+chamadas pedem (`HandleComponents::shouldSkipRenderAfterCalls`, `vendor/livewire/livewire/src/Mechanisms/HandleComponents/HandleComponents.php:615`),
+mas um `skipRender()` chamado dentro do método grava `skipRender` no `store` do componente para a requisição inteira. Com dois
+`ticket.updated` agrupados, o que não é do componente apaga o redesenho do que é (TicketTags, ContactCard, Histórico, faixa, selo
+e os `contactUpdated` da Task 3).
+
+**Files:**
+- Create: `app/Livewire/Hooks/RenderIfAnyCallRenders.php` (um `Livewire\ComponentHook`)
+- Modify: `app/Providers/AppServiceProvider.php` (`Livewire::componentHook(RenderIfAnyCallRenders::class)` no `boot`)
+- Modify: `app/Livewire/Alerts/Banner.php`, `app/Livewire/Navigation/QueueItem.php` (sai a guarda `! $this->counted &&` do `skipRender`; o `counted` fica só para o `render()` não contar de novo)
+- Test: `tests/Feature/Livewire/RenderIfAnyCallRendersTest.php` (novo)
+
+**Interfaces:**
+- Produces: regra global "a requisição redesenha se qualquer chamada não pediu `skipRender()`", a mesma do `#[Renderless]`.
+
+- [ ] **Step 1 (RED):** com `Livewire::test(...)->update(calls: [...])` (o `Testable` aceita várias calls num commit), dois `__dispatch` na mesma requisição:
+  - `test_evento_de_outro_ticket_antes_do_proprio_ainda_redesenha` (TicketTags: `ticket.updated` de outro ticket e depois do próprio → `html` presente; na ordem inversa também);
+  - `test_dois_eventos_que_nao_sao_do_componente_continuam_sem_redesenhar` (dois de outro ticket → sem `html`);
+  - `test_faixa_com_evento_sem_mudanca_antes_da_mudanca_redesenha` (Banner: primeiro sem mudança, depois o que muda o número → `html` e o número novo).
+- [ ] **Step 2:** ver falhar.
+- [ ] **Step 3:** o gancho, no `call`: antes do método guarda e tira o `skipRender` do `store` (`\Livewire\store($this->component)`, chaves `skipRender` e `unset`, `vendor/livewire/livewire/src/Mechanisms/DataStore.php`); depois do método, se o método não pediu `skipRender`, marca a requisição como "redesenha" (chave própria no `store`); ao fim de cada chamada, se a requisição já foi marcada, `skipRender` fica desligado, senão volta o pedido anterior ou o novo. Comentário de uma linha com o porquê.
+- [ ] **Step 4 (GREEN):** os novos, `tests/Feature/Alertas`, `tests/Feature/Navigation`, `tests/Feature/Livewire`, `tests/Feature/History`, `tests/Feature/Inbox`.
+- [ ] **Step 5:** commit `fix: evento ignorado não apaga o redesenho de outro na mesma requisição`.
