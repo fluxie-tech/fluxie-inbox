@@ -3,6 +3,7 @@
 namespace App\Livewire\Alerts;
 
 use App\Console\Commands\PurgeNotificationsCommand;
+use App\Events\AlertsRead;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -38,6 +39,8 @@ class Bell extends Component
         return [
             'echo-private:users.'.Auth::id().',.Illuminate\\Notifications\\Events\\BroadcastNotificationCreated' => 'received',
             'alerts-refresh' => '$refresh',
+            // Outra aba do mesmo usuário marcou como lido (a volta à aba < 60 s não relê sozinha).
+            'echo-private:users.'.Auth::id().',.alerts.read' => '$refresh',
         ];
     }
 
@@ -98,7 +101,7 @@ class Bell extends Component
 
     public function markAllRead(): void
     {
-        Auth::user()?->unreadNotifications()->update(['read_at' => now()]);
+        AlertsRead::ifChanged(Auth::user()?->unreadNotifications()->update(['read_at' => now()]) ?? 0);
     }
 
     /** O sino ficou aberto o bastante: tudo vira lido (o contador zera), e o destaque dos que eram novos fica até fechar. */
@@ -112,7 +115,7 @@ class Bell extends Component
 
         $this->held = [...$this->held, ...$unread->get(['id'])->map(fn (DatabaseNotification $n): string => $n->id)->all()];
         $this->watching = true;
-        $unread->update(['read_at' => now()]);
+        AlertsRead::ifChanged($unread->update(['read_at' => now()]));
     }
 
     public function releaseHeld(): void

@@ -4,6 +4,7 @@ namespace Tests\Feature\Alertas;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\AlertsRead;
 use App\Livewire\Alerts\Bell;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -17,6 +18,7 @@ use App\Notifications\SlaBreached;
 use App\Notifications\SlaWarning;
 use App\Notifications\UpdateFinished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -175,6 +177,38 @@ class BellTest extends TestCase
         $this->actingAs($eu);
 
         Livewire::test(Bell::class)->call('markAllRead')->assertViewHas('unread', 0);
+    }
+
+    public function test_marcar_como_lido_avisa_as_outras_abas_do_usuario(): void
+    {
+        $eu = User::factory()->create();
+        $channel = Channel::factory()->create();
+        $eu->notify(new ChannelDown($channel));
+        $this->actingAs($eu);
+        Event::fake([AlertsRead::class]);
+
+        Livewire::test(Bell::class)->call('markAllRead');
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+        Event::assertDispatched(AlertsRead::class, fn (AlertsRead $e) => $e->userId === $eu->id);
+
+        // Sem nenhum não lido, nada mudou e nenhuma outra aba precisa reler.
+        Livewire::test(Bell::class)->call('markAllRead')->call('seenWhileOpen');
+        Event::assertDispatchedTimes(AlertsRead::class, 1);
+
+        $eu->notify(new ChannelDown($channel));
+        Livewire::test(Bell::class)->call('seenWhileOpen');
+        Event::assertDispatchedTimes(AlertsRead::class, 2);
+    }
+
+    public function test_sino_ouve_o_aviso_de_leitura_das_outras_abas(): void
+    {
+        $eu = User::factory()->create();
+        $this->actingAs($eu);
+
+        $screen = Livewire::test(Bell::class);
+
+        $this->assertContains('echo-private:users.'.$eu->id.',.alerts.read', $screen->effects['listeners']);
+        $this->assertArrayHasKey('html', $screen->dispatch('echo-private:users.'.$eu->id.',.alerts.read')->effects);
     }
 
     public function test_notificacao_com_mais_de_7_dias_nao_aparece(): void
