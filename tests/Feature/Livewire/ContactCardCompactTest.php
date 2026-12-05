@@ -383,18 +383,30 @@ class ContactCardCompactTest extends TestCase
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $new->id])->assertSee((string) $new->protocol);
     }
 
-    public function test_ficha_completa_nao_ouve_ticket_updated_mas_o_compacto_ouve(): void
+    public function test_as_duas_fichas_ouvem_ticket_updated_e_a_completa_so_redesenha_pelo_ticket_do_contato(): void
     {
         $full = $this->card();
         $compact = $this->card(['compact' => true]);
 
-        $this->assertNotContains('echo-private:inbox,.ticket.updated', $full->effects['listeners'] ?? []);
-        $this->assertContains('echo-private:inbox,.ticket.updated', $compact->effects['listeners']);
-
         foreach ([$full, $compact] as $screen) {
+            $this->assertContains('echo-private:inbox,.ticket.updated', $screen->effects['listeners']);
             $this->assertContains('echo-private:inbox,.contact.updated', $screen->effects['listeners']);
             $this->assertContains('realtime-reconnected', $screen->effects['listeners']);
         }
+    }
+
+    public function test_ficha_completa_redesenha_com_ticket_do_contato_e_nao_com_o_de_outro(): void
+    {
+        $contact = Contact::factory()->create();
+        $full = $this->card(['contactId' => $contact->id]);
+        $own = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => $contact->id]);
+        $foreign = Ticket::factory()->create(['channel_id' => $own->channel_id, 'contact_id' => Contact::factory()->create()->id]);
+
+        $other = $full->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $foreign->id]);
+        $this->assertArrayNotHasKey('html', $other->effects, 'ticket de outro contato não redesenha a ficha completa');
+
+        $mine = $full->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $own->id]);
+        $this->assertArrayHasKey('html', $mine->effects);
     }
 
     public function test_reconexao_sem_payload_relê_a_lista_de_atendimentos(): void

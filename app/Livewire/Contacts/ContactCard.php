@@ -217,19 +217,18 @@ class ContactCard extends Component
     }
 
     /**
-     * Só o compacto (painel da Fila) lista atendimentos que mudam ao vivo; a ficha completa não ouve `ticket.updated`.
+     * As duas fichas listam os atendimentos do contato com o status, então as duas ouvem `ticket.updated`.
      *
      * @return array<string, string>
      */
     public function getListeners(): array
     {
-        return $this->compact ? ['echo-private:inbox,.ticket.updated' => 'refresh'] : [];
+        return ['echo-private:inbox,.ticket.updated' => 'refresh'];
     }
 
     /**
-     * Um ticket do contato mudou (`ticket.updated`, que só chega à ficha compacta pelo `getListeners()`) ou o websocket reconectou
-     * (`realtime-reconnected`, sem payload, que na compacta relê sempre): a lista de atendimentos anteriores se atualiza, menos com o formulário
-     * aberto. Ticket de outro contato não redesenha. O `! $this->compact` só pesa na reconexão da ficha completa, que não lista atendimentos ao vivo.
+     * Um ticket do contato mudou (`ticket.updated`) ou o websocket reconectou (`realtime-reconnected`, sem payload, que sempre relê):
+     * a lista de atendimentos se atualiza, menos com o formulário aberto. Ticket de outro contato não redesenha.
      *
      * @param  array{ticket_id?: int|string}  $payload
      */
@@ -239,7 +238,7 @@ class ContactCard extends Component
         $id = $payload['ticket_id'] ?? null;
         $ticketId = $id === null ? null : filter_var($id, FILTER_VALIDATE_INT);
 
-        if ($this->editing || ! $this->compact || ($id !== null && ($ticketId === false || ! $this->contact()->tickets()->whereKey($ticketId)->exists()))) {
+        if ($this->editing || ($id !== null && ($ticketId === false || ! $this->contact()->tickets()->whereKey($ticketId)->exists()))) {
             $this->skipRender();
         }
     }
