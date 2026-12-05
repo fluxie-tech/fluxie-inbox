@@ -138,6 +138,8 @@ class Index extends Component
 
         $ticketId = filter_var($id, FILTER_VALIDATE_INT);
 
+        // Ticket encerrado nunca sai do resultado filtrado (não há reabertura: `OpenTicketByAgent` cria ticket novo), então ignorar o de fora não deixa linha velha.
+
         if ($ticketId === false || ($ticketId !== $this->ticketId && ! $this->results()->whereKey($ticketId)->exists())) {
             $this->skipRender();
         }

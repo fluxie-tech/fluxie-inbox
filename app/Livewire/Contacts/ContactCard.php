@@ -227,8 +227,9 @@ class ContactCard extends Component
     }
 
     /**
-     * Um ticket do contato mudou: a lista de atendimentos anteriores se atualiza, menos com o formulário aberto. Ticket de outro
-     * contato não redesenha; a reconexão (sem payload) relê sempre.
+     * Um ticket do contato mudou (`ticket.updated`, que só chega à ficha compacta pelo `getListeners()`) ou o websocket reconectou
+     * (`realtime-reconnected`, sem payload, que relê sempre): a lista de atendimentos anteriores se atualiza, menos com o formulário
+     * aberto. Ticket de outro contato não redesenha. O `! $this->compact` só pesa na reconexão da ficha completa, que não lista atendimentos ao vivo.
      *
      * @param  array{ticket_id?: int|string}  $payload
      */
