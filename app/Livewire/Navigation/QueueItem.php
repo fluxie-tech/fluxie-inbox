@@ -24,6 +24,9 @@ class QueueItem extends Component
     #[Locked]
     public array $counts = ['waiting' => 0, 'breached' => 0];
 
+    /** Marcado por `onTicketUpdated` para o `render()` da mesma requisição não contar de novo (não persiste). */
+    private bool $counted = false;
+
     /** @return array<string, string> */
     public function getListeners(): array
     {
@@ -46,6 +49,7 @@ class QueueItem extends Component
         }
 
         $this->counts = $counts;
+        $this->counted = true;
     }
 
     /** @return array{waiting: int, breached: int} */
@@ -59,7 +63,10 @@ class QueueItem extends Component
     public function render(): View
     {
         $user = Auth::user();
-        $this->counts = $this->currentCounts();
+        if (! $this->counted) {
+            $this->counts = $this->currentCounts();
+        }
+
         $item = $user === null ? null : collect(app(Navigation::class)->primary($user))->first(fn (NavItem $nav): bool => $nav->route === 'inbox');
 
         return view('livewire.navigation.queue-item', [

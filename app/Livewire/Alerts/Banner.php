@@ -25,6 +25,9 @@ class Banner extends Component
     #[Locked]
     public int $breached = 0;
 
+    /** Marcado por `onTicketUpdated` para o `render()` da mesma requisição não contar de novo (não persiste). */
+    private bool $counted = false;
+
     /** @return array<string, string> */
     public function getListeners(): array
     {
@@ -58,6 +61,7 @@ class Banner extends Component
         }
 
         $this->breached = $count;
+        $this->counted = true;
     }
 
     private function breachedCount(): int
@@ -83,7 +87,10 @@ class Banner extends Component
 
     public function render(): View
     {
-        $this->breached = $this->breachedCount();
+        if (! $this->counted) {
+            $this->breached = $this->breachedCount();
+        }
+
         $down = ConnectionState::down();
 
         return view('livewire.alerts.banner', [

@@ -8,6 +8,7 @@ use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -84,6 +85,19 @@ class QueueItemTest extends TestCase
         $screen->assertSeeHtml('data-test="sla-badge"');
     }
 
+    public function test_contagem_que_muda_conta_uma_vez_so_na_requisicao(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $screen = Livewire::test(QueueItem::class);
+        $this->estourar();
+
+        DB::enableQueryLog();
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
+        $contagens = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'count(*)') && str_contains($q['query'], 'sla_due_at'));
+
+        $this->assertCount(1, $contagens);
+    }
+
     public function test_realtime_reconnected_e_alerts_refresh_redesenham_mesmo_sem_mudar(): void
     {
         $this->estourar();
@@ -95,7 +109,7 @@ class QueueItemTest extends TestCase
         }
     }
 
-    public function test_ticket_updated_que_nao_muda_preserva_o_item_ativo(): void
+    public function test_redesenho_por_mudanca_de_contagem_preserva_o_item_ativo(): void
     {
         $this->actingAs(User::factory()->create());
         $screen = Livewire::test(QueueItem::class, ['current' => true]);

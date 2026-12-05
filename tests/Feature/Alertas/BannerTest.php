@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Alerts\AlertRecipients;
 use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -222,6 +223,20 @@ class BannerTest extends TestCase
 
         $this->assertArrayHasKey('html', $screen->effects);
         $screen->assertSeeHtml('data-alert="connection-down"');
+    }
+
+    public function test_numero_que_muda_conta_uma_vez_so_na_requisicao(): void
+    {
+        $dono = User::factory()->create();
+        $this->actingAs($dono);
+        $screen = Livewire::test(Banner::class);
+        $this->estourar($dono);
+
+        DB::enableQueryLog();
+        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
+        $contagens = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'count(*)') && str_contains($q['query'], 'sla_due_at'));
+
+        $this->assertCount(1, $contagens);
     }
 
     public function test_refresh_completo_regrava_o_numero_guardado(): void
