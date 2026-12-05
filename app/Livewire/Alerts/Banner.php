@@ -54,8 +54,7 @@ class Banner extends Component
     {
         $count = $this->breachedCount();
 
-        // `counted`: um evento anterior desta requisição já mudou o número; o `skipRender` valeria para a requisição toda e o perderia.
-        if (! $this->counted && $count === $this->breached) {
+        if ($count === $this->breached) {
             $this->skipRender();
 
             return;

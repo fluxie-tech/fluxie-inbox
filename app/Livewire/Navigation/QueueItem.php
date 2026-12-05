@@ -42,8 +42,7 @@ class QueueItem extends Component
     {
         $counts = $this->currentCounts();
 
-        // `counted`: um evento anterior desta requisição já mudou os números; o `skipRender` valeria para a requisição toda e os perderia.
-        if (! $this->counted && $counts === $this->counts) {
+        if ($counts === $this->counts) {
             $this->skipRender();
 
             return;

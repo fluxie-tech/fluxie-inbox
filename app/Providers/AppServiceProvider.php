@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Livewire\Hooks\RenderIfAnyCallRenders;
 use App\Models\User;
 use App\Services\Waha\WebhookSignature;
 use Carbon\CarbonImmutable;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,7 +23,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // No `register` e não no `boot`: o Livewire só liga os ganchos no boot dele, e este precisa vir antes do SupportEvents,
+        // que roda o listener de `__dispatch` dentro do `call`.
+        Livewire::componentHook(RenderIfAnyCallRenders::class);
     }
 
     /**

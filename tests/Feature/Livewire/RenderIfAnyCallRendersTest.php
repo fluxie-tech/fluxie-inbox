@@ -1,0 +1,101 @@
+<?php
+
+namespace Tests\Feature\Livewire;
+
+use App\Enums\ChannelStatus;
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Livewire\Alerts\Banner;
+use App\Livewire\Inbox\TicketTags;
+use App\Models\Channel;
+use App\Models\Contact;
+use App\Models\Tag;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** A regra global: a requisição redesenha se qualquer chamada não pediu `skipRender()` (a mesma do `#[Renderless]`). */
+class RenderIfAnyCallRendersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const EVENT = 'echo-private:inbox,.ticket.updated';
+
+    private Ticket $ticket;
+
+    private Ticket $other;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $channel = Channel::factory()->create(['status' => ChannelStatus::WORKING]);
+        $this->ticket = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
+        $this->other = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => Contact::factory()->create()->id]);
+    }
+
+    private function tags(): Testable
+    {
+        return Livewire::actingAs($this->user)->test(TicketTags::class, ['ticketId' => $this->ticket->id]);
+    }
+
+    /** @return array{method: string, params: array<int, mixed>, path: string} */
+    private function event(Ticket $ticket): array
+    {
+        return ['method' => '__dispatch', 'params' => [self::EVENT, [['ticket_id' => $ticket->id]]], 'path' => ''];
+    }
+
+    public function test_evento_de_outro_ticket_antes_do_proprio_ainda_redesenha(): void
+    {
+        $screen = $this->tags();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chegou depois']));
+
+        $screen->update(calls: [$this->event($this->other), $this->event($this->ticket)]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSee('Chegou depois');
+    }
+
+    public function test_evento_de_outro_ticket_depois_do_proprio_ainda_redesenha(): void
+    {
+        $screen = $this->tags();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chegou antes']));
+
+        $screen->update(calls: [$this->event($this->ticket), $this->event($this->other)]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSee('Chegou antes');
+    }
+
+    public function test_dois_eventos_que_nao_sao_do_componente_continuam_sem_redesenhar(): void
+    {
+        $screen = $this->tags();
+
+        $screen->update(calls: [$this->event($this->other), $this->event($this->other)]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_faixa_com_evento_sem_mudanca_antes_do_refresh_redesenha(): void
+    {
+        $channel = Channel::query()->firstOrFail();
+        $this->actingAs($this->user);
+        $screen = Livewire::test(Banner::class);
+        $channel->update(['name' => 'Loja Centro', 'status' => ChannelStatus::FAILED]);
+
+        // O número de estourados não mudou (skipRender), mas o refresh da mesma requisição precisa do redesenho.
+        $screen->update(calls: [
+            ['method' => '__dispatch', 'params' => [self::EVENT, [[]]], 'path' => ''],
+            ['method' => '__dispatch', 'params' => ['alerts-refresh', []], 'path' => ''],
+        ]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSee('Loja Centro');
+    }
+}
