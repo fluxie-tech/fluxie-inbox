@@ -126,7 +126,6 @@ class Index extends Component
      * @param  array{ticket_id?: int|string}  $payload
      */
     #[On('echo-private:inbox,.ticket.updated')]
-    #[On('echo-private:inbox,.contact.updated')]
     #[On('realtime-reconnected')]
     public function refresh(array $payload = []): void
     {
@@ -141,6 +140,21 @@ class Index extends Component
         // Ticket encerrado nunca sai do resultado filtrado (não há reabertura: `OpenTicketByAgent` cria ticket novo), então ignorar o de fora não deixa linha velha.
 
         if ($ticketId === false || ($ticketId !== $this->ticketId && ! $this->results()->whereKey($ticketId)->exists())) {
+            $this->skipRender();
+        }
+    }
+
+    /**
+     * Nome do contato mudou: só relê se ele tem ticket no resultado filtrado.
+     *
+     * @param  array{contact_id?: int|string}  $payload
+     */
+    #[On('echo-private:inbox,.contact.updated')]
+    public function contactUpdated(array $payload = []): void
+    {
+        $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($contactId === false || ! $this->results()->where('contact_id', $contactId)->exists()) {
             $this->skipRender();
         }
     }

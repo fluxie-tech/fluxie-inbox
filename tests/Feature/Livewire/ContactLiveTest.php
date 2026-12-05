@@ -8,6 +8,7 @@ use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,6 +60,28 @@ class ContactLiveTest extends TestCase
         $this->contact->update(['name' => 'Novo']);
 
         $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertDontSee('Antigo');
+    }
+
+    public function test_fila_ignora_contact_updated_de_contato_sem_ticket_visivel(): void
+    {
+        $inbox = $this->inbox();
+        $outro = Contact::factory()->create();
+
+        $this->assertArrayNotHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $outro->id])->effects);
+        $this->assertArrayNotHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => 'abc'])->effects);
+    }
+
+    public function test_fila_ignora_contact_updated_de_ticket_de_setor_que_o_usuario_nao_ve(): void
+    {
+        $inbox = Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Inbox::class);
+        Ticket::factory()->create([
+            'channel_id' => Channel::factory()->connected()->create()->id,
+            'contact_id' => $this->contact->id,
+            'sector_id' => Sector::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+        ]);
+
+        $this->assertArrayNotHasKey('html', $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->effects);
     }
 
     public function test_ficha_fechada_rele_o_contato(): void

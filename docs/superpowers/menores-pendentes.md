@@ -78,9 +78,6 @@ corrigido em `feat/fora-do-horario-e-ordem-da-fila` (erro permanente por item vi
 
 Branch `feat/tempo-real-e-presenca`.
 
-- `app/Livewire/Inbox/Inbox.php:297`, `app/Livewire/History/Index.php:118`, `app/Livewire/Contacts/Index.php:109`: Fila, Histórico e
-  Contatos re-renderizam em todo `contact.updated`, mesmo de contato fora da tela (a spec, parte 2, pedia "só se o contato está
-  na tela"). Rajada real: `PullFromGoogleJob` (até 200 por rodada). Saída se pesar: debounce no cliente.
 - `resources/js/composer-mode.js:44`: o rascunho de nota some da vista depois do reload (o `init` só carrega o de `reply`). Já
   existia; agora a aba recarrega sozinha. Saída: lembrar o modo no `sessionStorage`.
 - Sete arquivos de teste (commit 4e17ddb4): `Queue::assertNotPushed(Job)` no lugar de `assertNothingPushed()` é mais frouxo, outro

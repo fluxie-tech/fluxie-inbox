@@ -51,6 +51,27 @@ class ContactsLiveTest extends TestCase
             ->assertDontSee('Ana 01');
     }
 
+    public function test_contact_updated_de_contato_fora_da_busca_nao_redesenha(): void
+    {
+        Contact::factory()->create(['name' => 'Zeca Antigo']);
+        $ana = Contact::factory()->create(['name' => 'Ana']);
+        $page = $this->page()->set('search', 'Zeca');
+
+        $this->assertArrayNotHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $ana->id])->effects);
+        $this->assertArrayNotHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => 'abc'])->effects);
+
+        $novo = Contact::factory()->create(['name' => 'Zeca Novo']);
+        $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $novo->id])->assertSee('Zeca Novo');
+    }
+
+    public function test_contact_updated_do_contato_da_gaveta_redesenha_mesmo_fora_do_filtro(): void
+    {
+        $ana = Contact::factory()->create(['name' => 'Ana']);
+        $page = $this->page()->call('select', $ana->id)->set('search', 'Zeca');
+
+        $this->assertArrayHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $ana->id])->effects);
+    }
+
     public function test_reconexao_tambem_re_renderiza(): void
     {
         $page = $this->page();

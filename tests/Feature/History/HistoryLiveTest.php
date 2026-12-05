@@ -116,6 +116,24 @@ class HistoryLiveTest extends TestCase
             ->assertDontSee('Nome Antigo');
     }
 
+    public function test_contact_updated_de_contato_sem_ticket_encerrado_nao_redesenha(): void
+    {
+        $page = $this->page();
+        $semEncerrado = Contact::factory()->create();
+
+        $this->assertArrayNotHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $semEncerrado->id])->effects);
+        $this->assertArrayNotHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => 'abc'])->effects);
+    }
+
+    public function test_contact_updated_de_contato_com_encerrado_redesenha(): void
+    {
+        $contact = Contact::factory()->create();
+        $this->closed($contact);
+        $page = $this->page();
+
+        $this->assertArrayHasKey('html', $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id])->effects);
+    }
+
     public function test_pagina_2_segue_a_mesma_depois_do_evento(): void
     {
         $tickets = collect(range(1, 26))->map(fn (int $i): Ticket => $this->closed(Contact::factory()->create(['name' => sprintf('Cliente %02d', $i)]), $i));

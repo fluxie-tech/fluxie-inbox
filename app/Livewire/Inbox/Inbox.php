@@ -7,6 +7,7 @@ use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
+use App\Livewire\Inbox\Concerns\RefreshesForVisibleContact;
 use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Models\Ticket;
 use App\Models\User;
@@ -31,6 +32,7 @@ class Inbox extends Component
 {
     use ActsOnMessages;
     use ComposesMessages;
+    use RefreshesForVisibleContact;
     use TakesNotes;
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
@@ -294,8 +296,6 @@ class Inbox extends Component
      */
     #[On('echo-private:inbox,.ticket.updated')]
     #[On('echo-private:inbox,.channel.status')]
-    // Nome do contato mudou (ficha, agenda, Google): lista e cabeçalho relêem o banco.
-    #[On('echo-private:inbox,.contact.updated')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]
     // As etiquetas mudaram no painel (ficha do contato ou etiquetas da conversa): o card da fila se atualiza na hora, sem esperar o websocket.

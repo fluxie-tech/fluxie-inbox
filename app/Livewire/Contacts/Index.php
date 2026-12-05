@@ -6,6 +6,7 @@ use App\Actions\Contacts\CreateContact;
 use App\Models\Contact;
 use App\Models\Tag;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -107,21 +108,39 @@ class Index extends Component
     }
 
     /** O websocket avisou que algo mudou: a lista relê o banco; filtros e página (na URL) ficam como estão. */
-    #[On('echo-private:inbox,.contact.updated')]
     #[On('realtime-reconnected')]
     public function refresh(): void {}
+
+    /**
+     * Nome do contato mudou: só relê se ele é o da gaveta ou está na lista filtrada.
+     *
+     * @param  array{contact_id?: int|string}  $payload
+     */
+    #[On('echo-private:inbox,.contact.updated')]
+    public function contactUpdated(array $payload = []): void
+    {
+        $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($contactId === false || ($contactId !== $this->selectedId && ! $this->contacts()->whereKey($contactId)->exists())) {
+            $this->skipRender();
+        }
+    }
+
+    /** @return Builder<Contact> */
+    private function contacts(): Builder
+    {
+        return Contact::query()
+            ->search($this->search)
+            ->when($this->tagId !== null, fn ($query) => $query->whereHas('tags', fn ($tags) => $tags->whereKey($this->tagId)))
+            ->orderByRaw('lower(name) nulls last')
+            ->orderBy('id');
+    }
 
     public function render(): View
     {
         return view('livewire.contacts.index', [
             'tags' => Tag::sortedByName(Tag::query()->ofContact()->get()),
-            'contacts' => Contact::query()
-                ->with('tags')
-                ->search($this->search)
-                ->when($this->tagId !== null, fn ($query) => $query->whereHas('tags', fn ($tags) => $tags->whereKey($this->tagId)))
-                ->orderByRaw('lower(name) nulls last')
-                ->orderBy('id')
-                ->paginate(self::PER_PAGE),
+            'contacts' => $this->contacts()->with('tags')->paginate(self::PER_PAGE),
         ]);
     }
 }
