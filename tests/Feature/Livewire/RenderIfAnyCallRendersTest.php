@@ -15,6 +15,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -145,6 +146,21 @@ class RenderIfAnyCallRendersTest extends TestCase
         $screen->update(calls: [['method' => 'bump', 'params' => [], 'path' => '']]);
 
         $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_app_nao_usa_json_nem_island_sem_ajustar_o_gancho(): void
+    {
+        $uses = [];
+
+        foreach ([[base_path('app'), 'Livewire\Attributes\Json'], [resource_path('views'), '@island']] as [$dir, $needle]) {
+            foreach (File::allFiles($dir) as $file) {
+                if (str_contains($file->getContents(), $needle)) {
+                    $uses[] = $file->getPathname();
+                }
+            }
+        }
+
+        $this->assertSame([], $uses, 'app/Livewire/Hooks/RenderIfAnyCallRenders.php não conhece #[Json] nem @island: os ganchos de chamada desses recursos rodam antes do gancho e o voto de skip da requisição se perde. Ajuste o gancho antes de usar.');
     }
 
     public function test_lista_de_ouvintes_e_lida_uma_vez_por_requisicao_nao_por_evento(): void
