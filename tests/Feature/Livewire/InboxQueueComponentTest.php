@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\QueueDensity;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
@@ -80,11 +81,14 @@ class InboxQueueComponentTest extends TestCase
         $this->ticket('Alice Aberta');
 
         $this->queue()->assertSeeHtml('queue-card');
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN, 'queue_density' => QueueDensity::COMPACTO]))
+            ->test(Queue::class)->assertSeeHtml('queue-card--compact');
 
         $css = (string) file_get_contents(resource_path('css/app.css'));
         $this->assertStringContainsString('content-visibility: auto', $css);
         $this->assertStringContainsString('contain-intrinsic-size: auto 84px', $css);
         $this->assertStringContainsString('contain-intrinsic-size: auto 64px', $css);
+        $this->assertStringContainsString('.queue-card--compact {', $css);
     }
 
     public function test_aba_e_etiqueta_ficam_na_url(): void
