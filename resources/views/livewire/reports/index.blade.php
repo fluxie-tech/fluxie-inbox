@@ -25,11 +25,7 @@
     @endif
 
     {{-- Células com `px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela encosta nas bordas do painel. --}}
-    <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
-        <div class="border-b border-line px-4 py-3.5">
-            <h2 class="text-base font-semibold text-ink">Aguardando resposta além do SLA</h2>
-            <p class="text-xs text-ink-3">Clientes esperando resposta humana, perto de estourar ou já estourados (só conta o horário de funcionamento).</p>
-        </div>
+    <x-panel title="Aguardando resposta além do SLA" subtitle="Clientes esperando resposta humana, perto de estourar ou já estourados (só conta o horário de funcionamento).">
 
         @if ($data['waiting'] === [])
             <x-empty-state icon="clock" title="Ninguém perto nem além do SLA agora." />
@@ -66,13 +62,9 @@
                 <p class="border-t border-line px-4 py-3 text-xs text-ink-3">e mais {{ $data['waiting_more'] }}</p>
             @endif
         @endif
-    </div>
+    </x-panel>
 
-    <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
-        <div class="border-b border-line px-4 py-3.5">
-            <h2 class="text-base font-semibold text-ink">SLA cumprido por dia</h2>
-            <p class="text-xs text-ink-3">Respostas dentro de {{ $sla }} min, por dia de abertura. A faixa verde é a meta de {{ $target }}%.</p>
-        </div>
+    <x-panel title="SLA cumprido por dia" :subtitle="'Respostas dentro de '.$sla.' min, por dia de abertura. A faixa verde é a meta de '.$target.'%.'">
         <div class="p-4">
             @if ($trend === null)
                 <x-empty-state icon="chart-bar" title="Escolha 7 ou 30 dias para ver a tendência." />
@@ -82,23 +74,16 @@
                 <x-trend-chart caption="SLA cumprido por dia" :points="$trend" :target="$target" />
             @endif
         </div>
-    </div>
+    </x-panel>
 
-    <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
-        <div class="border-b border-line px-4 py-3.5">
-            <h2 class="text-base font-semibold text-ink">Mensagens recebidas por hora</h2>
-            <p class="text-xs text-ink-3">Quando os clientes escrevem, por dia da semana e hora (Brasília). O traço verde marca o horário de atendimento.</p>
-        </div>
+    <x-panel title="Mensagens recebidas por hora" subtitle="Quando os clientes escrevem, por dia da semana e hora (Brasília). O traço verde marca o horário de atendimento.">
         <div class="p-4">
             <x-heatmap caption="Mensagens recebidas por dia da semana e hora" :rows="$heatmap['rows']" :max="$heatmap['max']" />
         </div>
-    </div>
+    </x-panel>
 
     <div data-testid="split-grid" class="grid gap-6 2xl:grid-cols-2 2xl:items-start">
-        <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
-            <div class="border-b border-line px-4 py-3.5">
-                <h2 class="text-base font-semibold text-ink">Volume por setor</h2>
-            </div>
+        <x-panel title="Volume por setor">
             <div class="p-4">
                 @if ($data['by_sector'] === [])
                     <x-empty-state icon="chart-bar" title="Nenhum ticket no período." />
@@ -106,13 +91,9 @@
                     <x-bar-chart data-testid="sector-volume" class="max-w-[560px]" caption="Volume por setor" :rows="collect($data['by_sector'])->map(fn ($row) => ['label' => $row['name'], 'value' => $row['count']])->all()" />
                 @endif
             </div>
-        </div>
+        </x-panel>
 
-        <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
-            <div class="border-b border-line px-4 py-3.5">
-                <h2 class="text-base font-semibold text-ink">Desempenho por atendente</h2>
-                <p class="text-xs text-ink-3">Assumidos, primeira resposta e encerrados no período. Tempos em horário de expediente.</p>
-            </div>
+        <x-panel title="Desempenho por atendente" subtitle="Assumidos, primeira resposta e encerrados no período. Tempos em horário de expediente.">
             <div class="overflow-x-auto">
                 <flux:table class="w-full min-w-[40rem]">
                     <caption class="sr-only">Desempenho por atendente</caption>
@@ -151,6 +132,6 @@
                     <x-agent-chart caption="1ª resposta mediana por atendente" :rows="collect($data['by_agent'])->map(fn ($row) => ['name' => $row['name'], 'seconds' => $row['median_seconds']])->all()" :sla-seconds="$sla * 60" />
                 </div>
             @endif
-        </div>
+        </x-panel>
     </div>
 </section>
