@@ -401,4 +401,12 @@ class SidebarTest extends TestCase
 
         $this->assertStringNotContainsString('WhatsApp desconectado', $this->page(UserRole::ATENDENTE));
     }
+
+    public function test_layout_monta_um_seletor_de_densidade_so(): void
+    {
+        $html = $this->page(UserRole::ATENDENTE);
+
+        $this->assertSame(1, substr_count($html, 'data-test="queue-density"'));
+        $this->assertSame(1, substr_count($html, 'data-test="logout-button"'));
+    }
 }

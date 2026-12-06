@@ -27,11 +27,11 @@ class AppearanceTest extends TestCase
         $this->assertLessThan($assets, $apply);
     }
 
-    public function test_o_seletor_de_tema_esta_nos_dois_menus_do_usuario(): void
+    public function test_o_seletor_de_tema_esta_no_menu_do_usuario(): void
     {
         $html = $this->page();
 
-        $this->assertSame(2, substr_count($html, 'data-test="appearance-switcher"'));
+        $this->assertSame(1, substr_count($html, 'data-test="appearance-switcher"'));
         foreach (['light' => 'Claro', 'dark' => 'Escuro', 'system' => 'Sistema'] as $value => $label) {
             $this->assertStringContainsString('value="'.$value.'"', $html);
             $this->assertStringContainsString($label, $html);
