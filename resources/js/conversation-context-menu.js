@@ -64,6 +64,7 @@ document.addEventListener('alpine:init', () => {
         floatRound: false,
         floatMenuStyle: '',
         floatReactStyle: '',
+        quiet: false,
 
         bubbleOf(id) {
             return this.$root.querySelector(`[data-message-menu="${id}"]`);
@@ -72,12 +73,19 @@ document.addEventListener('alpine:init', () => {
         // Devolve o foco à bolha, que existe sempre; os botões dos menus somem ao fechar. Procura pelo id porque o Livewire pode ter
         // trocado o elemento.
         focusBubble(id) {
-            this.bubbleOf(id)?.focus({ preventScroll: true });
+            this.focusQuiet(this.bubbleOf(id));
+        },
+
+        // Foco por código não é do mouse: o `focusin` dele não leva os flutuantes de volta (o `track` o ignora).
+        focusQuiet(element) {
+            this.quiet = true;
+            element?.focus({ preventScroll: true });
+            this.quiet = false;
         },
 
         // Mouse ou foco sobre uma linha com menu: leva os flutuantes à bolha dela. Com um menu aberto eles ficam onde estão.
         track(event) {
-            if (this.actionsOpen || this.barOpen) {
+            if (this.quiet || this.actionsOpen || this.barOpen) {
                 return;
             }
 
@@ -259,7 +267,7 @@ document.addEventListener('alpine:init', () => {
             if (this.open || this.actionsOpen || this.barOpen) {
                 event.stopPropagation();
                 this.closeAll();
-                this.returnTo?.focus();
+                this.focusQuiet(this.returnTo);
             }
         },
 
@@ -283,8 +291,8 @@ document.addEventListener('alpine:init', () => {
 
             this.target = messageTarget(bubble.dataset);
             this.anchor = anchor;
-            // O flutuante não recebe foco: o Esc devolve o foco à bolha.
-            this.returnTo = anchor?.dataset?.float ? bubble : document.activeElement;
+            // O flutuante não recebe foco: o Esc devolve o foco ao botão mínimo da bolha (ou a ela, sem botão).
+            this.returnTo = anchor?.dataset?.float ? bubble.querySelector('[data-menu-button]') ?? bubble : document.activeElement;
             this.info = false;
             this.actionsPlaced = false;
             this.actionsStyle = 'top:0;left:0;visibility:hidden';
@@ -325,7 +333,10 @@ document.addEventListener('alpine:init', () => {
             this.actionsOpen = false;
             this.info = false;
             this.actionsPlaced = false;
-            this.anchor?.setAttribute('aria-expanded', 'false');
+
+            if (this.anchor?.dataset?.menuButton !== undefined) {
+                this.anchor.setAttribute('aria-expanded', 'false');
+            }
         },
 
         // O `.outside` do Alpine roda no document, depois do `onClick` da raiz: sem este guarda ele fecharia o menu que o clique no
@@ -355,7 +366,7 @@ document.addEventListener('alpine:init', () => {
 
             this.closeActions();
             this.target = messageTarget(bubble.dataset);
-            this.returnTo = bubble;
+            this.returnTo = bubble.querySelector('[data-menu-button]') ?? bubble;
             this.barStyle = 'top:0;left:0;visibility:hidden';
             this.barOpen = true;
             await this.$nextTick();

@@ -691,7 +691,6 @@ class InboxTranscriptTest extends TestCase
             $this->assertSame(1, substr_count($m[1], 'data-menu-button'), 'um botão de menu por bolha');
         }
 
-        file_put_contents('C:/Users/bkpdi/AppData/Local/Temp/dbg.html', $html);
         $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$simples->id.'"[^>]*>\s*(?:<!--.*?-->\s*)*(<button[^>]*>)/s', $html, $primeiro), 'o botão mínimo é o primeiro filho da bolha (só marcadores do Livewire antes)');
         foreach (['data-menu-button', 'wire:key="mb-'.$simples->id.'"', 'wire:ignore.self', 'aria-haspopup="menu"', 'aria-label="Ações da mensagem"', 'class="bubble-menu"'] as $parte) {
             $this->assertStringContainsString($parte, $primeiro[1]);

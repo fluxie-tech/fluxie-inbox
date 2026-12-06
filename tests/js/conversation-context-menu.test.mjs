@@ -255,6 +255,7 @@ function hoverBubble(id, dataset = {}, rect = { top: 100, bottom: 140, left: 20,
     const b = { ...bubble(id, dataset), rect, measured: 0, getBoundingClientRect() { this.measured += 1; return this.rect; } };
 
     b.row = { querySelector: () => b };
+    b.querySelector = () => null;
 
     return b;
 }
@@ -441,4 +442,71 @@ test('untrack com a barra aberta mantém os flutuantes', () => {
     c.untrack();
 
     assert.equal(c.floatMenu, false);
+});
+
+// Esc e foco por código: os flutuantes são do mouse.
+function withButton(b) {
+    const button = { dataset: { menuButton: '' }, focused: 0, focus() { this.focused += 1; }, setAttribute(k, v) { this.attrs[k] = v; }, attrs: {} };
+
+    b.querySelector = (sel) => (sel === '[data-menu-button]' ? button : null);
+
+    return button;
+}
+
+const flutuante = (tipo) => ({ dataset: { float: tipo }, getBoundingClientRect: () => ({ top: 104, bottom: 128, left: 264, right: 296 }), setAttribute() {} });
+const esc = { stopPropagation() {} };
+
+for (const tipo of ['menu', 'react']) {
+    test(`Esc depois de abrir pelo flutuante da ${tipo === 'menu' ? 'ação' : 'reação'} devolve o foco ao botão mínimo`, async () => {
+        const b = hoverBubble(7, { react: '' });
+        const button = withButton(b);
+        const { c } = floating({ bubbles: { 7: b } });
+
+        c.$refs = { actions: { offsetWidth: 100, offsetHeight: 50, getClientRects: () => [1], querySelectorAll: () => [] }, bar: { offsetWidth: 100, offsetHeight: 40, getClientRects: () => [1], querySelectorAll: () => [] } };
+        c.track(over(b));
+        c.onClick({ target: { closest: (sel) => (sel === '[data-float]' ? flutuante(tipo) : null) } });
+        await new Promise((r) => setImmediate(r));
+        c.escape(esc);
+
+        assert.equal(button.focused, 1);
+        assert.equal(b.focused, 0);
+    });
+}
+
+test('foco por código (Esc, focusBubble) não faz os flutuantes reaparecerem', async () => {
+    const b = hoverBubble(7, { react: '' });
+    const button = withButton(b);
+    const { c } = floating({ bubbles: { 7: b } });
+
+    // O foco de verdade dispara `focusin`, que chega ao `track`.
+    b.focus = () => c.track(over(b, 'focusin'));
+    button.focus = () => c.track(over(b, 'focusin', { '[data-menu-button]': {} }));
+    c.$refs = { actions: { offsetWidth: 100, offsetHeight: 50, getClientRects: () => [1], querySelectorAll: () => [] } };
+    c.track(over(b));
+    c.onClick({ target: { closest: (sel) => (sel === '[data-float]' ? flutuante('menu') : null) } });
+    await new Promise((r) => setImmediate(r));
+    c.escape(esc);
+
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.floatReact, false);
+
+    c.target = { ...c.target, id: 7 };
+    c.reply();
+
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.floatReact, false);
+});
+
+test('closeActions só grava aria-expanded na âncora que é o botão mínimo', () => {
+    const { c } = component();
+    const gravados = [];
+    const span = { dataset: { float: 'menu' }, setAttribute: (k, v) => gravados.push(['span', k, v]) };
+    const botao = { dataset: { menuButton: '' }, setAttribute: (k, v) => gravados.push(['botao', k, v]) };
+
+    c.anchor = span;
+    c.closeActions();
+    c.anchor = botao;
+    c.closeActions();
+
+    assert.deepEqual(gravados, [['botao', 'aria-expanded', 'false']]);
 });
