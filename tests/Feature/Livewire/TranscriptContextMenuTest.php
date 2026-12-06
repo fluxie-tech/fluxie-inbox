@@ -99,7 +99,7 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:click="onClick\(\$event\)"/', $html);
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:keydown\.escape\.window\.capture="escape\(\$event\)"/', $html);
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:contextmenu\.window="outside\(\$event\)"/', $html);
-        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:scroll\.window\.capture="closeAll\(\)"/', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:scroll\.window\.capture\.passive="closeAll\(\)"/', $html);
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:resize\.window="closeAll\(\)"/', $html);
     }
 
