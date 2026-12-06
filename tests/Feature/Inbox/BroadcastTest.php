@@ -115,15 +115,26 @@ class BroadcastTest extends TestCase
 
     public function test_eventos_do_ticket_saem_tambem_no_canal_privado_do_ticket(): void
     {
-        $ticket = Ticket::factory()->for($this->channel)->create();
+        $ticket = Ticket::factory()->for($this->channel)->create(['assigned_user_id' => User::factory()]);
         $message = Message::factory()->for($ticket)->create();
+        $names = fn ($event): array => array_map(fn ($channel): string => $channel->name, array_values($event->broadcastOn()));
 
-        foreach ([new MessageCreated($message->load('ticket')), new MessageStatusChanged($message), new TicketUpdated($ticket)] as $event) {
-            $names = array_map(fn ($channel): string => $channel->name, $event->broadcastOn());
+        $this->assertSame(
+            ['private-inbox', 'private-ticket.'.$ticket->id, 'private-users.'.$ticket->assigned_user_id],
+            $names(new MessageCreated($message->load('ticket'))),
+        );
+        $this->assertSame(['private-ticket.'.$ticket->id], $names(new MessageStatusChanged($message)));
+        $this->assertSame(['private-inbox', 'private-ticket.'.$ticket->id], $names(new TicketUpdated($ticket)));
+    }
 
-            $this->assertContains('private-ticket.'.$ticket->id, $names);
-            $this->assertContains('private-inbox', $names);
-        }
+    public function test_ticket_updated_leva_o_contato_e_nenhum_texto(): void
+    {
+        $ticket = Ticket::factory()->for($this->channel)->create();
+
+        $this->assertSame(
+            ['ticket_id' => $ticket->id, 'message_id' => null, 'type' => 'ticket.updated', 'contact_id' => $ticket->contact_id],
+            (new TicketUpdated($ticket))->broadcastWith(),
+        );
     }
 
     public function test_reverb_so_aceita_a_origem_do_app_por_padrao(): void

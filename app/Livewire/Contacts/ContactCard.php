@@ -8,6 +8,7 @@ use App\Actions\Contacts\ResyncContact;
 use App\Actions\Contacts\SaveContact;
 use App\Livewire\Forms\ContactForm;
 use App\Models\Contact;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Contacts\ContactCardData;
 use Flux\Flux;
@@ -230,26 +231,32 @@ class ContactCard extends Component
      * Um ticket do contato mudou (`ticket.updated`) ou o websocket reconectou (`realtime-reconnected`, sem payload, que sempre relê):
      * a lista de atendimentos se atualiza, menos com o formulário aberto. Ticket de outro contato não redesenha.
      *
-     * @param  array{ticket_id?: int|string}  $payload
+     * @param  array{ticket_id?: int|string, contact_id?: int|string|null}  $payload
      */
     #[On('realtime-reconnected')]
     public function refresh(array $payload = []): void
     {
-        $id = $payload['ticket_id'] ?? null;
-        $ticketId = $id === null ? null : filter_var($id, FILTER_VALIDATE_INT);
-
-        if ($this->editing) {
-            $this->skipRender();
-
-            return;
-        }
-
-        // Contato apagado (a fusão do lid): não há o que reler.
-        $contact = Contact::query()->find($this->contactId);
-
-        if ($contact === null || ($id !== null && ($ticketId === false || ! $contact->tickets()->whereKey($ticketId)->exists()))) {
+        if ($this->editing || ! $this->touchesThisContact($payload)) {
             $this->skipRender();
         }
+    }
+
+    /**
+     * Com `contact_id` no payload decide sem consultar; só um evento sem ele custa uma consulta.
+     *
+     * @param  array{ticket_id?: int|string, contact_id?: int|string|null}  $payload
+     */
+    private function touchesThisContact(array $payload): bool
+    {
+        if (array_key_exists('contact_id', $payload)) {
+            return filter_var($payload['contact_id'], FILTER_VALIDATE_INT) === $this->contactId;
+        }
+
+        $ticketId = isset($payload['ticket_id']) ? filter_var($payload['ticket_id'], FILTER_VALIDATE_INT) : null;
+
+        // Sem payload (reconexão) sempre relê; contato apagado a `render()` desenha vazio.
+        return $ticketId === null
+            || ($ticketId !== false && Ticket::query()->whereKey($ticketId)->where('contact_id', $this->contactId)->exists());
     }
 
     /**

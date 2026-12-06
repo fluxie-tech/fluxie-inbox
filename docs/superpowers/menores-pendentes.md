@@ -82,7 +82,6 @@ Branch `feat/tempo-real-e-presenca`.
   existia; agora a aba recarrega sozinha. Saída: lembrar o modo no `sessionStorage`.
 - Sete arquivos de teste (commit 4e17ddb4): `Queue::assertNotPushed(Job)` no lugar de `assertNothingPushed()` é mais frouxo, outro
   job indevido passaria. Saída: closure que exclui só `BroadcastEvent`.
-- `tests/Feature/Livewire/ContactLiveTest.php`, `test_evento_de_outro_contato_nao_renderiza`: prova o estado, não o `skipRender`.
 
 ## Menores adiados da revisão final de "tempo real e presença", PR 2 (03/12/2026)
 
