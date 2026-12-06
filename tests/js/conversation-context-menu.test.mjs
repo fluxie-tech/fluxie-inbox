@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { after, test } from 'node:test';
 import { copyText, messageTarget, pointInRects, pointRect } from '../../resources/js/context-menu-helpers.js';
 
 test('pointRect: retângulo de tamanho zero no ponto, com a direita à largura do menu para abrir à direita do ponto', () => {
@@ -67,6 +67,15 @@ globalThis.window = { Alpine: { data: (name, factory) => { registered[name] = fa
 
 await import('../../resources/js/conversation-context-menu.js');
 registered['alpine:init']();
+globalThis.requestAnimationFrame = (fn) => fn();
+
+after(() => {
+    for (const [nome, original] of Object.entries(originals)) {
+        if (original === undefined) delete globalThis[nome];
+        else globalThis[nome] = original;
+    }
+    delete globalThis.requestAnimationFrame;
+});
 
 function component({ bubbles = {} } = {}) {
     const calls = [];
@@ -130,4 +139,65 @@ test('foco volta para a bolha depois de escolher item', () => {
     c.reply();
 
     assert.equal(b.focused, 2);
+});
+
+test('foco vai para o textarea ao começar a editar', async () => {
+    const area = { focused: 0, getClientRects: () => [1], focus() { this.focused += 1; } };
+    const b = { ...bubble(5, { body: 'oi', edit: '' }), querySelector: () => area };
+    const { c } = component({ bubbles: { 5: b } });
+
+    c.target = { ...c.target, id: 5 };
+    await c.startEdit();
+
+    assert.equal(c.editingId, 5);
+    assert.equal(area.focused, 1);
+});
+
+test('foco volta para a bolha depois de confirmar o Apagar', () => {
+    const b = bubble(5, { body: 'oi', revoke: '' });
+    const { c, calls } = component({ bubbles: { 5: b } });
+
+    c.target = { ...c.target, id: 5 };
+    c.revoke();
+
+    assert.deepEqual(calls, [['revoke', 5]]);
+    assert.equal(b.focused, 1);
+});
+
+test('digitar no texto limpa o aviso da edição', () => {
+    const { c } = component();
+
+    c.editNotice = 'aviso';
+    c.clearNotice();
+
+    assert.equal(c.editNotice, '');
+});
+
+test('abrir B antes do quadro de A: só B se posiciona', async () => {
+    const item = { focused: 0, getClientRects: () => [1], focus() { this.focused += 1; } };
+    const menu = { offsetWidth: 100, offsetHeight: 50, getClientRects: () => [1], querySelectorAll: () => [item] };
+    const mk = (id) => ({ dataset: { messageMenu: String(id) }, querySelector: () => ({ getBoundingClientRect: () => ({ top: 0, bottom: 10, right: 200 }), setAttribute() {} }) });
+    const { c } = component({ bubbles: {} });
+    const frames = [];
+
+    c.$refs = { actions: menu };
+    c.$root.closest = () => null;
+    globalThis.window.innerWidth = 1000;
+    globalThis.window.innerHeight = 800;
+    globalThis.requestAnimationFrame = (fn) => frames.push(fn);
+    const a = c.openActions(mk(1), null);
+    await new Promise((r) => setImmediate(r));
+    const b = c.openActions(mk(2), null);
+    await new Promise((r) => setImmediate(r));
+    frames.splice(0).forEach((fn) => fn());
+    await Promise.all([a, b]);
+    await new Promise((r) => setImmediate(r));
+    frames.splice(0).forEach((fn) => fn());
+    await new Promise((r) => setImmediate(r));
+    globalThis.requestAnimationFrame = (fn) => fn();
+
+    assert.equal(item.focused, 1);
+    assert.equal(c.target.id, 2);
+    assert.equal(c.actionsPlaced, true);
+    assert.equal(c.actionsStyle.includes('visibility:hidden'), false);
 });

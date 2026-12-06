@@ -54,6 +54,8 @@ document.addEventListener('alpine:init', () => {
         editText: '',
         // Aviso (região `aria-live`) na edição aberta.
         editNotice: '',
+        // Conta as aberturas do menu de ações: a que ficou para trás (outra bolha abriu, ou fechou) não posiciona nem foca.
+        openSeq: 0,
 
         bubbleOf(id) {
             return this.$root.querySelector(`[data-message-menu="${id}"]`);
@@ -167,6 +169,7 @@ document.addEventListener('alpine:init', () => {
 
         async openActions(bubble, point) {
             this.closeOthers();
+            const seq = ++this.openSeq;
 
             // Com o menu já aberto (noutra bolha) ele não passa por `actionsOpen=false`: no build CSP o `x-show` esconde com atraso e o
             // esconder cairia depois do mostrar, deixando o menu invisível e preso. Só volta o chevron antigo e reposiciona escondido.
@@ -191,6 +194,10 @@ document.addEventListener('alpine:init', () => {
             // Mede a largura só depois de um quadro: no 1º frame o menu ainda pode estar sem o tamanho final.
             await new Promise((resolve) => requestAnimationFrame(resolve));
 
+            if (seq !== this.openSeq || !this.actionsOpen) {
+                return;
+            }
+
             const { top, left, above } = placeMenu({
                 button: point ? pointRect(point.x, point.y, menu.offsetWidth) : this.anchor.getBoundingClientRect(),
                 menuWidth: menu.offsetWidth,
@@ -209,6 +216,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         closeActions() {
+            this.openSeq += 1;
             this.actionsOpen = false;
             this.info = false;
             this.actionsPlaced = false;
@@ -302,6 +310,8 @@ document.addEventListener('alpine:init', () => {
         revoke() {
             if (this.fresh() && this.target.revoke) {
                 this.$wire.$parent.revoke(this.target.id);
+                // O diálogo do Apagar devolve o foco ao item do menu; ao confirmar, o menu já fechou e o foco vai à bolha.
+                this.focusBubble(this.target.id);
             }
         },
 
@@ -320,12 +330,24 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        startEdit() {
+        async startEdit() {
             if (this.fresh() && this.target.edit) {
                 this.editingId = this.target.id;
                 this.editText = this.target.body;
                 this.editNotice = '';
+                await this.$nextTick();
+
+                const area = this.bubbleOf(this.editingId)?.querySelector('textarea');
+
+                if (area) {
+                    await shown(area);
+                    area.focus({ preventScroll: true });
+                }
             }
+        },
+
+        clearNotice() {
+            this.editNotice = '';
         },
 
         cancelEdit() {

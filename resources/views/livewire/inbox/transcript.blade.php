@@ -156,7 +156,7 @@
                     <p @if ($v->canEdit) x-show="editingId !== {{ $message->id }}" @endif class="break-words whitespace-pre-wrap">{{ \App\Support\WhatsAppText::html($message->body) }}@if ($v->timeMode === 'inline')@include('livewire.inbox.message-time', ['mode' => 'inline'])@endif</p>
                     @if ($v->canEdit)
                         <div x-cloak x-show="editingId === {{ $message->id }}" class="space-y-1">
-                            <textarea x-model="editText" rows="3" maxlength="4096" class="w-full rounded-md border border-line bg-surface px-2 py-1 text-sm" aria-label="Novo texto da mensagem"></textarea>
+                            <textarea x-model="editText" x-on:input="clearNotice()" rows="3" maxlength="4096" class="w-full rounded-md border border-line bg-surface px-2 py-1 text-sm" aria-label="Novo texto da mensagem"></textarea>
                             <p role="status" aria-live="polite" x-text="editNotice" class="text-xs text-danger empty:hidden"></p>
                             <div class="flex justify-end gap-2 text-xs">
                                 <flux:button type="button" size="xs" variant="subtle" x-on:click="cancelEdit()">Cancelar</flux:button>

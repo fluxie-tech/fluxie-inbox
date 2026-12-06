@@ -27,7 +27,7 @@ const menu = (dataset) => {
     const calls = [];
     const component = factories.conversationContextMenu();
 
-    component.$root = { querySelector: () => (dataset === null ? null : { dataset, focus() {} }) };
+    component.$root = { querySelector: () => (dataset === null ? null : { dataset, focus() {}, querySelector: () => null }) };
     component.$wire = { $parent: new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) }) };
     component.$nextTick = (fn) => fn?.();
     component.$dispatch = (...args) => calls.push(['dispatch', ...args]);
@@ -92,7 +92,7 @@ const twoBubbles = (bubbles) => {
     component.$root = { querySelector: (selector) => {
         const dataset = bubbles[selector.match(/"(\d+)"/)[1]];
 
-        return dataset ? { dataset, focus() {} } : null;
+        return dataset ? { dataset, focus() {}, querySelector: () => null } : null;
     } };
 
     return { component, calls };
