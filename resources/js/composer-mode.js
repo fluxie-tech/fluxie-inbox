@@ -113,8 +113,6 @@ document.addEventListener('alpine:init', () => {
         init() {
             this.footer = this.$el;
             this.$nextTick(() => {
-                this.set(this.load('reply'), false);
-
                 // Só volta ao modo nota quem tem rascunho de nota: sem ele, abre em Responder (ninguém salva nota achando que respondeu).
                 const note = this.savedMode() === 'note' ? this.load('note') : '';
 
@@ -122,6 +120,8 @@ document.addEventListener('alpine:init', () => {
                     this.mode = 'note';
                     this.set(note, false);
                     this.$dispatch('composer-mode', 'note');
+                } else {
+                    this.set(this.load('reply'), false);
                 }
 
                 this.sync();

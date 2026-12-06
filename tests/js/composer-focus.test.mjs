@@ -354,3 +354,22 @@ test('sessionStorage bloqueado não quebra o init', () => {
         assert.doesNotThrow(() => composer.toggle('note'));
     });
 });
+
+test('com rascunho de resposta e de nota, o modo nota volta com o texto da nota e a troca preserva os dois', () => {
+    const draft = (text) => JSON.stringify({ text, at: Date.now() });
+    const local = { 'rascunho:7:206:reply': draft('texto resposta'), 'rascunho:7:206:note': draft('texto nota') };
+
+    withStorages({ session: { 'composer-mode:7:206': 'note' }, local }, () => {
+        const { composer, field } = reopen(206);
+
+        assert.equal(composer.mode, 'note');
+        assert.equal(field.value, 'texto nota');
+
+        composer.toggle('reply');
+        assert.equal(field.value, 'texto resposta');
+        composer.toggle('note');
+        assert.equal(field.value, 'texto nota');
+        assert.equal(JSON.parse(local['rascunho:7:206:reply']).text, 'texto resposta');
+        assert.equal(JSON.parse(local['rascunho:7:206:note']).text, 'texto nota');
+    });
+});
