@@ -68,9 +68,11 @@ document.addEventListener('alpine:init', () => {
         mentionStatus: '',
         found: null,
 
-        // Respostas rápidas: a lista vem do servidor uma vez por compositor (na 1ª abertura do botão ou no 1º `/`); o resto filtra aqui.
+        // Respostas rápidas: a lista vem do servidor na 1ª abertura do botão e a cada abertura do `/`; o resto filtra aqui.
         // `quickStatus` é próprio: o `onMention` zera o `mentionStatus` a cada tecla sem `@`.
         quickReplies: null,
+        quickSlash: false,
+        quickToken: 0,
         quickLoading: null,
         quickMenuOpen: false,
         quickItems: [],
@@ -245,16 +247,31 @@ document.addEventListener('alpine:init', () => {
             }
 
             // A busca em curso é reaproveitada (`/p` e `/pr` seguidos); falhou, a próxima tentativa busca de novo.
-            this.quickLoading ??= $wire.quickReplyList().then((list) => (this.quickReplies = list)).finally(() => (this.quickLoading = null));
+            return this.quickLoading ?? this.reloadQuickReplies();
+        },
 
-            return this.quickLoading;
+        // Cada abertura do `/` busca de novo: a lista antiga fica até a nova chegar, e resposta atrasada de busca anterior é descartada.
+        reloadQuickReplies() {
+            const token = ++this.quickToken;
+            const request = $wire.quickReplyList()
+                // Busca velha: devolve a mais nova (ou a lista já gravada por ela) e engole a própria falha.
+                .then((list) => (token === this.quickToken ? (this.quickReplies = list) : (this.quickLoading ?? this.quickReplies)), (error) => {
+                    if (token === this.quickToken) {
+                        throw error;
+                    }
+
+                    return this.quickLoading ?? this.quickReplies;
+                })
+                .finally(() => token === this.quickToken && (this.quickLoading = null));
+
+            return (this.quickLoading = request);
         },
 
         toggleQuickMenu() {
             this.quickMenuOpen = !this.quickMenuOpen;
 
             if (this.quickMenuOpen) {
-                this.loadQuickReplies().catch(() => (this.quickMenuOpen = false));
+                this.reloadQuickReplies().catch(() => (this.quickMenuOpen = false));
             }
         },
 
@@ -275,7 +292,10 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.loadQuickReplies().then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
+            const opening = !this.quickSlash;
+
+            this.quickSlash = true;
+            (opening ? this.reloadQuickReplies() : this.loadQuickReplies()).then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
         },
 
         refreshQuickList() {
@@ -291,6 +311,8 @@ document.addEventListener('alpine:init', () => {
         closeQuickList(event = null) {
             const was = this.quickOpen;
 
+            // Escolher, enviar, sair do campo e Esc fecham a abertura: o próximo `/` busca de novo.
+            this.quickSlash = false;
             this.quickOpen = false;
             this.quickItems = [];
             this.quickActiveId = null;

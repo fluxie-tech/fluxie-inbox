@@ -4,8 +4,6 @@
 // Chrome grava ~128 kbps, bem acima do necessário: 5 min passam de 4 MB, contra ~1,2 MB). Mono a 48 kHz é o que a mensagem de voz
 // do WhatsApp usa; o navegador pode ignorar o pedido, e o remux só vale se o arquivo gravado for mono. Eco, ruído e ganho
 // automático ligados são o padrão dos navegadores e ajudam voz de atendente em sala com barulho.
-import { webmToOgg } from './webm-to-ogg.js';
-
 export const VOICE_BITS_PER_SECOND = 32000;
 
 export const VOICE_CONSTRAINTS = {
@@ -19,6 +17,8 @@ export const VOICE_CONSTRAINTS = {
  */
 export async function voiceFile(blob, mime) {
     if (mime.includes('webm')) {
+        // Só quem grava voz paga pelo conversor: ele sai do bundle de toda página.
+        const { webmToOgg } = await import('./webm-to-ogg.js');
         const ogg = await webmToOgg(blob);
 
         return ogg ? { blob: ogg, mime: 'audio/ogg' } : null;

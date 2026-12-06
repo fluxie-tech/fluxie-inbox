@@ -43,3 +43,41 @@ test('escapeCloses: Esc com a busca aberta fecha de qualquer lugar; fechada, nã
     assert.equal(escapeCloses(false, 'Escape'), false);
     assert.equal(escapeCloses(true, 'Enter'), false);
 });
+
+test('afterContent: com o campo já na janela roda na hora', async () => {
+    const { afterContent } = await import('../../resources/js/command-palette.js');
+    let ran = 0;
+
+    afterContent({ querySelector: () => ({}) }, () => ran++, class {});
+
+    assert.equal(ran, 1);
+});
+
+test('afterContent: sem o campo espera o conteúdo chegar e roda uma vez', async () => {
+    const { afterContent } = await import('../../resources/js/command-palette.js');
+    let input = null;
+    let ran = 0;
+    let notify = null;
+    let disconnected = false;
+
+    class Watcher {
+        constructor(callback) {
+            notify = callback;
+        }
+        observe() {}
+        disconnect() {
+            disconnected = true;
+        }
+    }
+
+    afterContent({ querySelector: () => input }, () => ran++, Watcher);
+    assert.equal(ran, 0);
+
+    notify();
+    assert.equal(ran, 0);
+
+    input = {};
+    notify();
+    assert.equal(ran, 1);
+    assert.equal(disconnected, true);
+});

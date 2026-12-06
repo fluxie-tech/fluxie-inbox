@@ -1,6 +1,8 @@
 {{-- Janela "Nova conversa": contato (da lista ou telefone novo), canal, setor e a primeira mensagem. Ver App\Actions\Inbox\StartConversation. --}}
 {{-- `absolute`: a raiz fica fora do fluxo, senão vira uma célula a mais na grade do Inbox e empurra os detalhes para baixo da fila. --}}
 <div class="absolute">
+    {{-- Reexecuta o pedido de abrir feito antes da carga (resources/js/new-conversation-replay.js). Filho, não a raiz: nó novo é sempre iniciado pelo Alpine. --}}
+    <div hidden x-data="newConversationReplay($wire)"></div>
     <flux:modal name="new-conversation" class="w-full max-w-lg">
         <form wire:submit="submit" class="space-y-4">
             <div>

@@ -48,11 +48,20 @@ class TicketTagsTest extends TestCase
         return Livewire::actingAs($as ?? $this->user)->test(TicketTags::class, ['ticketId' => $this->ticket->id, ...$props]);
     }
 
+    public function test_etiquetas_ouvem_o_ticket_updated_do_proprio_ticket_e_o_tags_changed_da_empresa(): void
+    {
+        $listeners = $this->block()->effects['listeners'] ?? [];
+
+        $this->assertContains('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', $listeners);
+        $this->assertNotContains('echo-private:inbox,.ticket.updated', $listeners);
+        $this->assertContains('echo-private:inbox,.tags.changed', $listeners);
+    }
+
     public function test_atualizacao_de_outro_ticket_nao_redesenha(): void
     {
         $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'contact_id' => Contact::factory()->create()->id]);
 
-        $screen = $this->block()->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $other->id]);
+        $screen = $this->block()->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $other->id]);
 
         $this->assertArrayNotHasKey('html', $screen->effects);
     }
@@ -62,7 +71,7 @@ class TicketTagsTest extends TestCase
         $screen = $this->block();
         $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Por fora']));
 
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id])->assertSee('Por fora');
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id])->assertSee('Por fora');
     }
 
     public function test_reconexao_sem_payload_relê_as_etiquetas(): void
@@ -78,7 +87,7 @@ class TicketTagsTest extends TestCase
         $screen = $this->block();
         $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chave errada']));
 
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['outra' => 1])->assertSee('Chave errada');
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['outra' => 1])->assertSee('Chave errada');
     }
 
     public function test_ticket_id_em_string_do_proprio_ticket_redesenha(): void
@@ -86,7 +95,7 @@ class TicketTagsTest extends TestCase
         $screen = $this->block();
         $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Id em texto']));
 
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => (string) $this->ticket->id])->assertSee('Id em texto');
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => (string) $this->ticket->id])->assertSee('Id em texto');
     }
 
     public function test_etiqueta_renomeada_por_fora_aparece_com_o_evento(): void
@@ -152,7 +161,7 @@ class TicketTagsTest extends TestCase
         $screen = $this->block()->assertSee('Livre');
         $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
 
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id])->assertDontSee('Livre');
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id])->assertDontSee('Livre');
     }
 
     public function test_aplica_a_etiqueta_da_conversa_com_evento_e_aviso_a_fila(): void

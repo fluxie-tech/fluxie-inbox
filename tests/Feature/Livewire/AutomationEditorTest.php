@@ -31,6 +31,14 @@ class AutomationEditorTest extends TestCase
         $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: true);
     }
 
+    public function test_pagina_do_editor_carrega_o_js_do_editor(): void
+    {
+        $script = '#<script[^>]+src="[^"]*/flow-editor[^"]*\.js"#';
+
+        $this->assertMatchesRegularExpression($script, $this->actingAs($this->user)->get('/automacao/'.$this->workflow->id)->assertOk()->getContent());
+        $this->assertDoesNotMatchRegularExpression($script, $this->actingAs($this->user)->get('/inbox')->assertOk()->getContent());
+    }
+
     public function test_so_supervisor_e_admin_abrem_o_editor(): void
     {
         $url = '/automacao/'.$this->workflow->id;

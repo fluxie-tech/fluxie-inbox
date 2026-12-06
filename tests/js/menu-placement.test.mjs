@@ -54,3 +54,19 @@ test('placeBar: nunca sai da tela', () => {
     assert.equal(placeBar({ button: { ...FACE, left: 950, right: 974 }, ...BAR, out: false }).left, 792);
     assert.equal(placeBar({ button: { ...FACE, left: 26, right: 50 }, ...BAR, out: true }).left, 8);
 });
+
+test('placeMenu nunca sai da tela: botão a 1 px da borda direita', () => {
+    const view = { viewportWidth: 1280, viewportHeight: 800 };
+
+    for (const right of [1279, 1280, 1300, 200, 100]) {
+        const r = placeMenu({ button: { top: 100, bottom: 120, right }, menuWidth: 209, menuHeight: 100, area: null, ...view });
+
+        assert.ok(r.left >= 8 && r.left + 209 <= 1280 - 8, `right=${right} left=${r.left}`);
+    }
+});
+
+test('placeMenu: menu mais largo que a tela fica na margem', () => {
+    const r = placeMenu({ button: { top: 100, bottom: 120, right: 300 }, menuWidth: 500, menuHeight: 100, area: null, viewportWidth: 400, viewportHeight: 800 });
+
+    assert.equal(r.left, 8);
+});

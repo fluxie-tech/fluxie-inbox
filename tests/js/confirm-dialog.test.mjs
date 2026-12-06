@@ -40,3 +40,31 @@ test('actionKey: lê também wire:click com modificador (wire:click.prevent)', a
     assert.equal(sameAction(key, el({ 'wire:click.prevent': 'delete(1)', 'data-confirm': 'Apagar?' })), true);
     assert.equal(sameAction(key, el({ 'wire:click.prevent': 'delete(2)', 'data-confirm': 'Apagar?' })), false);
 });
+
+const opener = () => {
+    const events = [];
+
+    return { events, isConnected: true, dispatchEvent: (e) => events.push(e.type) };
+};
+
+test('notifyCancelled: cancelar (clique ou Esc) avisa o abridor mesmo ainda visível (menu em transição de saída)', async () => {
+    const { notifyCancelled } = await import('../../resources/js/confirm-dialog.js');
+    const abridor = opener();
+
+    notifyCancelled(abridor, '');
+    notifyCancelled(abridor, 'cancel');
+
+    assert.deepEqual(abridor.events, ['confirm-cancelled', 'confirm-cancelled']);
+});
+
+test('notifyCancelled: confirmação, abridor desconectado ou ausente não avisam', async () => {
+    const { notifyCancelled } = await import('../../resources/js/confirm-dialog.js');
+    const desconectado = { ...opener(), isConnected: false };
+    const confirmado = opener();
+
+    notifyCancelled(desconectado, '');
+    notifyCancelled(confirmado, 'ok');
+    notifyCancelled(null, '');
+
+    assert.deepEqual([...desconectado.events, ...confirmado.events], []);
+});

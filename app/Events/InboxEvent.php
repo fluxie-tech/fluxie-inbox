@@ -37,6 +37,8 @@ abstract class InboxEvent implements ShouldBroadcast, ShouldDispatchAfterCommit
     {
         return array_filter([
             new PrivateChannel('inbox'),
+            // A conversa aberta ouve só o próprio ticket (a autorização é a do `ticket.{id}` da presença).
+            new PrivateChannel('ticket.'.$this->ticketId),
             $this->assigneeId !== null ? new PrivateChannel('users.'.$this->assigneeId) : null,
         ]);
     }

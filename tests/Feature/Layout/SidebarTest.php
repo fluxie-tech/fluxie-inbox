@@ -401,4 +401,15 @@ class SidebarTest extends TestCase
 
         $this->assertStringNotContainsString('WhatsApp desconectado', $this->page(UserRole::ATENDENTE));
     }
+
+    public function test_layout_monta_um_seletor_de_densidade_so(): void
+    {
+        $html = $this->page(UserRole::ATENDENTE);
+
+        // O menu vive na gaveta do celular: nenhum ancestral dele pode esconder (`hidden lg:block`).
+        $escondido = '//*[@data-test="sidebar-menu-button"]/ancestor-or-self::*[contains(concat(" ", normalize-space(@class), " "), " hidden ")]';
+        $this->assertSame(0, $this->xpath($html)->query($escondido)->length);
+        $this->assertSame(1, substr_count($html, 'data-test="queue-density"'));
+        $this->assertSame(1, substr_count($html, 'data-test="logout-button"'));
+    }
 }

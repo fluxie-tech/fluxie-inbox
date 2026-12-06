@@ -61,7 +61,7 @@
         @endif
     </section>
 
-    <livewire:inbox.new-conversation />
+    <livewire:inbox.new-conversation defer />
 
     {{-- Detalhes --}}
     @if ($ticket)

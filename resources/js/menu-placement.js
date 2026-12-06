@@ -15,7 +15,8 @@ export function placeMenu({ button, menuWidth, menuHeight, area, viewportWidth, 
     const below = button.bottom + gap;
     const wanted = below + menuHeight > floor ? button.top - menuHeight - gap : below;
     const top = Math.max(Math.min(wanted, floor - menuHeight), ceiling);
-    const left = Math.min(Math.max(button.right - menuWidth, margin), viewportWidth - menuWidth - margin);
+    // O máximo vem de dentro do mínimo: menu mais largo que a tela fica na margem esquerda.
+    const left = Math.max(Math.min(button.right - menuWidth, viewportWidth - menuWidth - margin), margin);
 
     return { top, left, above: wanted !== below };
 }

@@ -103,6 +103,19 @@ class PresenceChannelsTest extends TestCase
         $this->entrar($admin, 'presence-ticket.'.$ticket->id)->assertOk();
     }
 
+    public function test_canal_privado_do_ticket_autoriza_quem_ve_e_nega_quem_nao_ve(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $livre = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
+        $alheio = Ticket::factory()->create(['channel_id' => $livre->channel_id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()]);
+
+        $this->entrar($user, 'private-ticket.'.$livre->id)->assertOk()->assertJsonStructure(['auth']);
+        $this->entrar($user, 'private-ticket.'.$alheio->id)->assertForbidden();
+        $this->entrar($user, 'private-ticket.999999')->assertForbidden();
+        $this->entrar($user, 'private-ticket.abc')->assertForbidden();
+        $this->entrar(User::factory()->create(['active' => false]), 'private-ticket.'.$livre->id)->assertForbidden();
+    }
+
     public function test_atendente_entra_em_ticket_atribuido_a_ele(): void
     {
         $user = User::factory()->create(['role' => UserRole::ATENDENTE]);

@@ -25,6 +25,13 @@ export function sameAction(key, element) {
     return actionKey(element) === key;
 }
 
+/** Cancelar (botão ou Esc): avisa o abridor para quem o contém decidir o foco. Não testa visibilidade: no `close` o menu da bolha ainda está na transição de saída e o abridor ainda aparece, mas some logo depois e o foco cairia no `body`. */
+export function notifyCancelled(element, returnValue) {
+    if (element && returnValue !== 'ok' && element.isConnected) {
+        element.dispatchEvent(new CustomEvent('confirm-cancelled', { bubbles: true }));
+    }
+}
+
 let pending = null;
 let pendingKey = '';
 
@@ -108,6 +115,8 @@ if (typeof document !== 'undefined') {
 
         const element = pending;
         pending = null;
+
+        notifyCancelled(element, event.target.returnValue);
 
         if (element && event.target.returnValue === 'ok' && element.isConnected && sameAction(pendingKey, element)) {
             element.dataset.confirmed = '1';

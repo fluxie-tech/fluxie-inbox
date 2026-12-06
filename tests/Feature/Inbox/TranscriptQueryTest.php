@@ -37,10 +37,21 @@ class TranscriptQueryTest extends TestCase
         }
     }
 
-    /** @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, hasMore: bool} */
-    private function pagina(int ...$limit): array
+    /**
+     * @param  array{sent_at: string, id: int}|null  $from
+     * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, hasMore: bool, capped: bool, oldest: array{sent_at: string, id: int}|null}
+     */
+    private function pagina(?array $from = null, int $page = TranscriptQuery::PAGE): array
     {
-        return app(TranscriptQuery::class)->for($this->admin, $this->ticket->id, ...$limit);
+        return app(TranscriptQuery::class)->for($this->admin, $this->ticket->id, $from, $page);
+    }
+
+    /** @return array{sent_at: string, id: int} o cursor da mensagem mais antiga do ticket */
+    private function daPrimeira(): array
+    {
+        $oldest = $this->ticket->messages()->orderBy('sent_at')->orderBy('id')->firstOrFail();
+
+        return ['sent_at' => $oldest->sent_at->format('Y-m-d H:i:s'), 'id' => $oldest->id];
     }
 
     public function test_traz_as_50_mais_recentes_e_avisa_que_ha_mais(): void
@@ -54,7 +65,7 @@ class TranscriptQueryTest extends TestCase
         $this->assertSame('msg-55', $page['messages']->last()?->body);
         $this->assertTrue($page['hasMore']);
 
-        $all = $this->pagina(100);
+        $all = $this->pagina(null, 100);
         $this->assertCount(55, $all['messages']);
         $this->assertFalse($all['hasMore']);
     }
@@ -90,7 +101,63 @@ class TranscriptQueryTest extends TestCase
         TicketNote::factory()->create(['ticket_id' => $this->ticket->id, 'body' => 'antiga', 'created_at' => now()->subMinutes(55)->subSeconds(30)]);
 
         $this->assertNotContains('antiga', $this->pagina()['notes']->pluck('body')->all());
-        $this->assertContains('antiga', $this->pagina(100)['notes']->pluck('body')->all());
+        $this->assertContains('antiga', $this->pagina($this->daPrimeira())['notes']->pluck('body')->all());
+    }
+
+    public function test_nota_anterior_a_primeira_mensagem_aparece_sem_mais_anteriores(): void
+    {
+        $this->mensagens(10);
+        TicketNote::factory()->create(['ticket_id' => $this->ticket->id, 'body' => 'antes de tudo', 'created_at' => now()->subHour()]);
+
+        $page = $this->pagina();
+
+        $this->assertFalse($page['hasMore']);
+        $this->assertContains('antes de tudo', $page['notes']->pluck('body')->all());
+    }
+
+    public function test_cursor_considera_sent_at_e_nao_so_o_id(): void
+    {
+        $this->mensagens(60);
+        $cursor = $this->pagina()['oldest'];
+        // Id maior que todas, mas anterior a todas pelo horário (mensagem recuperada).
+        $recuperada = Message::factory()->for($this->ticket)->create(['body' => 'recuperada', 'sent_at' => now()->subDay()]);
+
+        $this->assertNotNull($cursor);
+        $this->assertNotContains($recuperada->id, $this->pagina($cursor)['messages']->modelKeys());
+
+        $older = app(TranscriptQuery::class)->older($this->admin, $this->ticket->id, $cursor);
+        $this->assertNotNull($older);
+        $bodies = $this->pagina($older)['messages']->pluck('body')->all();
+
+        $this->assertSame(1, count(array_keys($bodies, 'recuperada', true)));
+        $this->assertSame('recuperada', $bodies[0]);
+    }
+
+    public function test_ver_anteriores_nao_passa_do_teto(): void
+    {
+        $total = TranscriptQuery::MAX + 10;
+        $rows = [];
+
+        foreach (range(1, $total) as $n) {
+            $rows[] = [
+                'ticket_id' => $this->ticket->id, 'channel_id' => $this->ticket->channel_id, 'contact_id' => $this->ticket->contact_id,
+                'wa_message_id' => "lote-{$n}", 'direction' => 'in', 'type' => 'text', 'body' => "m{$n}", 'origin' => 'contato',
+                'sent_at' => now()->subSeconds($total - $n)->format('Y-m-d H:i:s'), 'created_at' => now(), 'updated_at' => now(),
+            ];
+        }
+
+        Message::query()->insert($rows);
+        // 975 na tela: a 36ª mais antiga é o cursor.
+        $from = $this->ticket->messages()->orderBy('sent_at')->orderBy('id')->skip(35)->firstOrFail();
+        $cursor = ['sent_at' => $from->sent_at->format('Y-m-d H:i:s'), 'id' => $from->id];
+        $this->assertCount(975, $this->pagina($cursor)['messages']);
+
+        $older = app(TranscriptQuery::class)->older($this->admin, $this->ticket->id, $cursor);
+        $this->assertNotNull($older);
+        $page = $this->pagina($older);
+
+        $this->assertCount(TranscriptQuery::MAX, $page['messages']);
+        $this->assertTrue($page['capped']);
     }
 
     public function test_ticket_invisivel_nao_devolve_nada(): void

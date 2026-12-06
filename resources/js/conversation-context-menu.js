@@ -52,9 +52,19 @@ document.addEventListener('alpine:init', () => {
         // Edição: uma bolha por vez.
         editingId: null,
         editText: '',
+        // Aviso (região `aria-live`) na edição aberta.
+        editNotice: '',
+        // Conta as aberturas do menu de ações: a que ficou para trás (outra bolha abriu, ou fechou) não posiciona nem foca.
+        openSeq: 0,
 
         bubbleOf(id) {
             return this.$root.querySelector(`[data-message-menu="${id}"]`);
+        },
+
+        // Devolve o foco à bolha, que existe sempre; os botões dos menus somem ao fechar. Procura pelo id porque o Livewire pode ter
+        // trocado o elemento.
+        focusBubble(id) {
+            this.bubbleOf(id)?.focus({ preventScroll: true });
         },
 
         onClick(event) {
@@ -159,6 +169,7 @@ document.addEventListener('alpine:init', () => {
 
         async openActions(bubble, point) {
             this.closeOthers();
+            const seq = ++this.openSeq;
 
             // Com o menu já aberto (noutra bolha) ele não passa por `actionsOpen=false`: no build CSP o `x-show` esconde com atraso e o
             // esconder cairia depois do mostrar, deixando o menu invisível e preso. Só volta o chevron antigo e reposiciona escondido.
@@ -180,6 +191,12 @@ document.addEventListener('alpine:init', () => {
             const menu = this.$refs.actions;
 
             await shown(menu);
+            // Mede a largura só depois de um quadro: no 1º frame o menu ainda pode estar sem o tamanho final.
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+
+            if (seq !== this.openSeq || !this.actionsOpen) {
+                return;
+            }
 
             const { top, left, above } = placeMenu({
                 button: point ? pointRect(point.x, point.y, menu.offsetWidth) : this.anchor.getBoundingClientRect(),
@@ -199,6 +216,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         closeActions() {
+            this.openSeq += 1;
             this.actionsOpen = false;
             this.info = false;
             this.actionsPlaced = false;
@@ -279,23 +297,28 @@ document.addEventListener('alpine:init', () => {
 
             this.$wire.$parent.react(this.target.id, emoji);
             this.barOpen = false;
+            this.focusBubble(this.target.id);
         },
 
         reply() {
             if (this.fresh()) {
                 this.$wire.$parent.reply(this.target.id);
+                this.focusBubble(this.target.id);
             }
         },
 
         revoke() {
             if (this.fresh() && this.target.revoke) {
                 this.$wire.$parent.revoke(this.target.id);
+                // O diálogo do Apagar devolve o foco ao item do menu; ao confirmar, o menu já fechou e o foco vai à bolha.
+                this.focusBubble(this.target.id);
             }
         },
 
         copy() {
             if (this.fresh() && this.target.hasText) {
                 copyText(this.target.body, { clipboard: navigator.clipboard, legacy: () => {} });
+                this.focusBubble(this.target.id);
             }
         },
 
@@ -303,29 +326,68 @@ document.addEventListener('alpine:init', () => {
         noteFrom() {
             if (this.fresh() && this.target.note) {
                 this.$dispatch('note-from-message', this.target.body);
+                this.focusBubble(this.target.id);
             }
         },
 
-        startEdit() {
+        async startEdit() {
             if (this.fresh() && this.target.edit) {
                 this.editingId = this.target.id;
                 this.editText = this.target.body;
+                this.editNotice = '';
+
+                const id = this.editingId;
+
+                await this.$nextTick();
+
+                const area = this.bubbleOf(id)?.querySelector('textarea');
+
+                if (area) {
+                    await shown(area);
+
+                    if (this.editingId === id) {
+                        area.focus({ preventScroll: true });
+                    }
+                }
             }
+        },
+
+        // O Apagar cancelado (botão ou Esc): o menu já fechou, então o foco vai à bolha em vez de cair no `body`.
+        // Só para o abridor dentro do menu de ações, já fechado (o clique no Cancelar ou o Esc o fecham antes do `close` do diálogo);
+        // os outros abridores ficam com o foco nativo do `<dialog>`.
+        confirmCancelled(event) {
+            if (!this.actionsOpen && event.target.closest('[data-message-actions]')) {
+                this.focusBubble(this.target.id);
+            }
+        },
+
+        clearNotice() {
+            this.editNotice = '';
         },
 
         cancelEdit() {
             this.editingId = null;
+            this.editNotice = '';
         },
 
         // Confere a bolha em edição (não o `target`, que é a última tocada nos menus e pode ser outra).
         saveEdit() {
             const bubble = this.editingId === null ? null : this.bubbleOf(this.editingId);
 
-            if (bubble && messageTarget(bubble.dataset).edit) {
+            if (bubble && !messageTarget(bubble.dataset).edit) {
+                // Fora do prazo: a edição fica aberta, com o texto, para o atendente copiá-lo.
+                this.editNotice = 'O prazo de 15 minutos para editar acabou. Copie o texto se quiser enviá-lo de novo.';
+
+                return;
+            }
+
+            if (bubble) {
                 this.$wire.$parent.editMessage(this.editingId, this.editText);
+                this.focusBubble(this.editingId);
             }
 
             this.editingId = null;
+            this.editNotice = '';
         },
 
         showAt(x, y, text) {

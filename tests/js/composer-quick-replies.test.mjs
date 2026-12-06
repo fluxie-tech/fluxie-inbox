@@ -145,7 +145,7 @@ test('Esc fecha a lista do / e só consome com ela aberta', async () => {
     assert.equal(composer.quickStatus, '');
 });
 
-test('botão abre sem ir ao servidor da segunda vez e insere no cursor', async () => {
+test('botão busca de novo a cada abertura e insere no cursor', async () => {
     const { composer, field, calls } = open({ value: 'oi ', wire: { set() { throw new Error('sem $wire.set'); } } });
 
     assert.deepEqual(composer.quickList, []);
@@ -159,8 +159,9 @@ test('botão abre sem ir ao servidor da segunda vez e insere no cursor', async (
 
     composer.toggleQuickMenu();
     composer.toggleQuickMenu();
+    assert.equal(composer.quickList.length, 3, 'a lista antiga fica na tela até a nova chegar');
     await settle();
-    assert.equal(calls.list, 1);
+    assert.equal(calls.list, 2);
 
     composer.insertQuickReply('X');
     assert.equal(field.value, 'oi X');
@@ -220,4 +221,70 @@ test('campo que perdeu o foco enquanto a lista carregava não abre a lista', asy
     await settle();
 
     assert.equal(composer.quickOpen, false);
+});
+
+test('reabrir a lista busca de novo e digitar com ela aberta não busca', async () => {
+    const { composer, field, calls } = open();
+
+    type(composer, field, '/p');
+    type(composer, field, '/pr');
+    await settle();
+    assert.equal(calls.list, 1);
+
+    type(composer, field, 'oi');
+    type(composer, field, '/p');
+    await settle();
+    assert.equal(calls.list, 2);
+});
+
+test('a lista antiga fica até a nova chegar e resposta atrasada não sobrescreve a mais nova', async () => {
+    const resolvers = [];
+    const { composer, field } = open({ list: () => new Promise((r) => resolvers.push(r)) });
+    const fresh = [{ id: 9, shortcut: 'novo', body: 'Novo.' }];
+
+    type(composer, field, '/p');
+    resolvers[0](replies);
+    await settle();
+    type(composer, field, 'oi');
+    type(composer, field, '/n');
+    assert.equal(composer.quickReplies.length, 3);
+
+    type(composer, field, 'oi');
+    type(composer, field, '/n');
+    resolvers[2](fresh);
+    await settle();
+    resolvers[1](replies);
+    await settle();
+
+    assert.deepEqual(composer.quickReplies, fresh);
+    assert.equal(composer.quickOpen, true);
+});
+
+test('escolher a resposta e digitar / de novo busca outra vez', async () => {
+    const { composer, field, calls } = open();
+
+    type(composer, field, '/pr');
+    await settle();
+    composer.pickQuickReply(composer.quickItems[0]);
+    field.value = '';
+    type(composer, field, '/', false);
+    type(composer, field, '/');
+    await settle();
+
+    assert.equal(calls.list, 2);
+});
+
+test('busca velha que falha não fecha a lista da mais nova', async () => {
+    const calls = [];
+    const { composer, field } = open({ list: () => new Promise((resolve, reject) => calls.push({ resolve, reject })) });
+
+    type(composer, field, '/p');
+    type(composer, field, 'oi');
+    type(composer, field, '/p');
+    calls[1].resolve(replies);
+    await settle();
+    calls[0].reject(new Error('rede'));
+    await settle();
+
+    assert.equal(composer.quickOpen, true);
 });

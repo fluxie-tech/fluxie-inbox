@@ -339,17 +339,83 @@ class InboxTranscriptTest extends TestCase
         $t->call('loadOlder');
         $this->say($ticket, 'nova;');
 
-        $t->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
-            ->assertSee('msg-1;')->assertSee('nova;')->assertSet('shown', 100);
+        $t->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])
+            ->assertSee('msg-1;')->assertSee('nova;');
     }
 
-    public function test_shown_e_travado(): void
+    public function test_mensagem_nova_nao_tira_a_mais_antiga_da_tela(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 50) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+
+        foreach (range(1, 3) as $n) {
+            $this->say($ticket, "nova-{$n};");
+        }
+
+        $t->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id])
+            ->assertSee('msg-1;')->assertSee('nova-3;');
+        $this->assertSame(53, substr_count($t->html(), ' id="message-'));
+    }
+
+    public function test_ver_anteriores_respeita_sent_at_com_id_alto(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 60) as $n) {
+            Message::factory()->for($ticket)->create(['body' => "msg-{$n};", 'sent_at' => now()->subMinutes(100 - $n)]);
+        }
+
+        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        // Id maior que todas, `sent_at` anterior a todas: o cursor por id sozinho a perderia.
+        Message::factory()->for($ticket)->create(['body' => 'recuperada;', 'sent_at' => now()->subDay()]);
+
+        $html = $t->call('loadOlder')->html();
+
+        $this->assertSame(1, substr_count($html, 'recuperada;'));
+        $this->assertLessThan(strpos($html, 'msg-1;'), strpos($html, 'recuperada;'));
+    }
+
+    public function test_ver_anteriores_para_no_teto(): void
+    {
+        $ticket = $this->ticket();
+        $total = TranscriptQuery::MAX + 10;
+        $rows = [];
+
+        foreach (range(1, $total) as $n) {
+            $rows[] = [
+                'ticket_id' => $ticket->id, 'channel_id' => $ticket->channel_id, 'contact_id' => $ticket->contact_id,
+                'wa_message_id' => "lote-{$n}", 'direction' => 'in', 'type' => 'text', 'body' => "m{$n};", 'origin' => 'contato',
+                'sent_at' => now()->subSeconds($total - $n)->format('Y-m-d H:i:s'), 'created_at' => now(), 'updated_at' => now(),
+            ];
+        }
+
+        Message::query()->insert($rows);
+
+        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+
+        foreach (range(1, 25) as $unused) {
+            $t->call('loadOlder');
+        }
+
+        $t->assertDontSeeHtml('data-testid="load-older"')
+            ->assertSee('Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.')
+            ->assertSee("m{$total};")
+            ->assertDontSee('m10;');
+        $this->assertSame(TranscriptQuery::MAX, substr_count($t->html(), ' id="message-'));
+    }
+
+    public function test_from_e_travado(): void
     {
         $this->expectException(CannotUpdateLockedPropertyException::class);
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
             ->test(Transcript::class, ['ticketId' => $this->ticket()->id])
-            ->set('shown', 5000);
+            ->set('from', ['sent_at' => '2000-01-01 00:00:00', 'id' => 1]);
     }
 
     public function test_usuario_sem_acesso_ao_ticket_nao_ve_mensagens(): void
@@ -362,6 +428,21 @@ class InboxTranscriptTest extends TestCase
             ->assertDontSee('segredo;');
     }
 
+    public function test_conversa_ouve_o_canal_do_proprio_ticket(): void
+    {
+        $ticket = $this->ticket();
+        $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $listeners = $screen->effects['listeners'] ?? [];
+
+        foreach (['.message.created', '.message.status', '.ticket.updated'] as $event) {
+            $this->assertContains('echo-private:ticket.'.$ticket->id.','.$event, $listeners);
+            $this->assertNotContains('echo-private:inbox,'.$event, $listeners);
+        }
+
+        $this->say($ticket, 'nova;');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id])->assertSee('nova;');
+    }
+
     public function test_evento_de_outro_ticket_nao_atualiza(): void
     {
         $ticket = $this->ticket();
@@ -371,8 +452,8 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'nova;');
 
-        $screen->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $other->id])->assertDontSee('nova;');
-        $screen->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id])->assertSee('nova;');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $other->id])->assertDontSee('nova;');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id])->assertSee('nova;');
     }
 
     public function test_ticket_updated_do_ticket_aberto_atualiza(): void
@@ -385,8 +466,8 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'nova;');
 
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $other->id])->assertDontSee('nova;');
-        $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])->assertSee('nova;');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $other->id])->assertDontSee('nova;');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])->assertSee('nova;');
     }
 
     public function test_bloco_citado_aparece_escapado_e_com_ancora_da_original(): void

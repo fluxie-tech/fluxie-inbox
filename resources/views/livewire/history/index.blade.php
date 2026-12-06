@@ -87,8 +87,8 @@
                             <span class="tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m/Y') }}</span>
                         </span>
                         <x-contact-chips :contact="$item->contact" testid="history-chip" class="mt-0.5" />
-                        <span class="mt-0.5 block truncate text-xs text-ink-2">
-                            {{ $item->protocol }} · {{ $item->sector?->name ?? 'Sem setor' }}
+                        <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-2">
+                            <span class="min-w-0 break-words">{{ $item->protocol }} · {{ $item->sector?->name ?? 'Sem setor' }}</span>
                             @if ($item->closeReason)
                                 <x-status-badge tone="neutral">{{ $item->closeReason->name }}</x-status-badge>
                             @elseif ($item->closed_reason)
@@ -162,5 +162,5 @@
     @endif
 
     {{-- A janela do "Conversar" do painel de detalhes (a raiz dela sai do fluxo da grade). --}}
-    <livewire:inbox.new-conversation />
+    <livewire:inbox.new-conversation defer />
 </div>

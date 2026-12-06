@@ -19,6 +19,24 @@ export function isShortcut(event) {
     return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && String(event.key).toLowerCase() === 'k';
 }
 
+/** A busca carrega depois da página (`defer`): sem o campo ainda na janela, `run` espera o conteúdo chegar e roda uma vez. */
+export function afterContent(root, run, Watcher = MutationObserver) {
+    if (root.querySelector('input[type="search"]')) {
+        run();
+
+        return;
+    }
+
+    const watcher = new Watcher(() => {
+        if (root.querySelector('input[type="search"]')) {
+            watcher.disconnect();
+            run();
+        }
+    });
+
+    watcher.observe(root, { childList: true, subtree: true });
+}
+
 /** Esc fecha a busca aberta de qualquer lugar da página, não só com o foco dentro dela. */
 export function escapeCloses(open, key) {
     return open === true && key === 'Escape';
@@ -117,9 +135,11 @@ if (typeof document !== 'undefined') {
         }
 
         root.showModal();
-        watch(root);
-        markFirst(root);
-        input?.focus();
+        afterContent(root, () => {
+            watch(root);
+            markFirst(root);
+            root.querySelector('input[type="search"]').focus();
+        });
     };
 
     document.addEventListener('keydown', (event) => {

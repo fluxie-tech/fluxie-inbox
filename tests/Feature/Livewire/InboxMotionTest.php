@@ -139,10 +139,11 @@ class InboxMotionTest extends TestCase
     {
         $t0 = now()->subHour();
         $this->mensagem($t0->copy()->addMinutes(10));
-        $this->mensagem($t0->copy()->addMinutes(20));
+        $this->mensagem($t0->copy()->addMinutes(30));
         $t = $this->transcript();
 
-        $this->mensagem($t0);
+        // Entre as duas pelo horário (mais antiga que a última, mas dentro do cursor da tela).
+        $this->mensagem($t0->copy()->addMinutes(20));
         $this->assertFalse($this->pulou($t->call('refresh')));
 
         // O guardado é o maior id, não o da última por horário: sem mensagem nova, nada anima.
@@ -182,7 +183,7 @@ class InboxMotionTest extends TestCase
         $t = $this->transcript();
 
         Message::query()->latest('id')->firstOrFail()->update(['delivery_status' => DeliveryStatus::READ]);
-        $t->dispatch('echo-private:inbox,.message.status', payload: ['ticket_id' => $this->ticket->id]);
+        $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.status', payload: ['ticket_id' => $this->ticket->id]);
 
         $this->assertTrue($this->pulou($t));
     }

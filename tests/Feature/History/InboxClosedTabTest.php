@@ -165,6 +165,6 @@ class InboxClosedTabTest extends TestCase
         $this->assertStringNotContainsString('card-channel-icon', $html);
         $this->assertStringNotContainsString('card-sla', $html);
         $screen->assertDontSeeHtml('sr-only">Encerrado');
-        $this->assertLessThanOrEqual(9, $queries);
+        $this->assertLessThanOrEqual(6, $queries);
     }
 }

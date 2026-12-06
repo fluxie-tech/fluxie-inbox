@@ -38,7 +38,7 @@ class NoteHighlightTest extends TestCase
         $colleague = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
         $own = TicketNote::factory()->for($ticket)->create(['user_id' => $me->id]);
 
-        $component->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
+        $component->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])
             ->assertSeeHtml('data-new-note="'.$colleague->id.'"')
             ->assertDontSeeHtml('data-new-note="'.$own->id.'"')
             ->assertDontSeeHtml('data-new-note="'.$old->id.'"');

@@ -16,10 +16,21 @@ final class ChannelLink
 
     public function start(Channel $channel): void
     {
+        $before = $channel->last_event_at;
+        $statusBefore = $channel->status;
+
         (new ChannelSession($channel))->start();
 
         $this->calls->applyQuietly($channel);
-        $this->setStatus($channel, ChannelStatus::STARTING);
+
+        // Um `session.status` que chegou durante o início é mais novo que este STARTING: não o sobrescreve. A coluna tem precisão de
+        // segundo, então o status entra na comparação: um webhook no mesmo segundo que muda o status também é detectado.
+        // O `refresh()` descarta alteração não salva do model; os chamadores salvam antes.
+        $channel->refresh();
+
+        if ($channel->status === $statusBefore && $channel->last_event_at?->toIso8601String() === $before?->toIso8601String()) {
+            $this->setStatus($channel, ChannelStatus::STARTING);
+        }
     }
 
     public function stop(Channel $channel): void

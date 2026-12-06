@@ -14,6 +14,7 @@ Artisan::command('inspire', function () {
 Schedule::command('app:close-inactive-tickets')->everyMinute()->withoutOverlapping(10);
 Schedule::command('app:expire-bot-sessions')->everyMinute()->withoutOverlapping(10);
 Schedule::command('app:drain-outbox')->everyMinute()->withoutOverlapping(10);
+Schedule::command('app:refresh-channel-status')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('app:sync-google-contacts')->everyTenMinutes()->withoutOverlapping(10);
 // O backup roda às 02:15 do horário de exibição (o `schedule` das demais tarefas é UTC); a checagem avisa os admins se passar de 26 h sem backup bom (ver config/backup.php).
 Schedule::command('app:backup-database')->dailyAt(config()->string('backup.hour'))->timezone(config()->string('app.display_timezone'))->withoutOverlapping(60);

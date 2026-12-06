@@ -21,6 +21,7 @@ use App\Services\Inbox\SendFailure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -73,6 +74,14 @@ class HistoryPageTest extends TestCase
         foreach (['Encerrado por atendente', 'Encerrado por inatividade'] as $motivo) {
             $this->assertSame(1, $xpath->query('//*[@data-status-tone="neutral"][contains(normalize-space(.), "'.$motivo.'")]')->length, $motivo);
         }
+    }
+
+    public function test_a_segunda_linha_do_item_quebra_em_vez_de_cortar_o_setor_e_o_selo(): void
+    {
+        $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
+        $html = $this->page()->html();
+
+        $this->assertMatchesRegularExpression('/<span class="[^"]*flex-wrap[^"]*"[^>]*>\s*<span[^>]*>[^<]*·[^<]*<\/span>\s*(?:<!--.*?-->\s*)*<span[^>]*data-status-tone/s', $html);
     }
 
     public function test_sem_ticket_aberto_a_coluna_de_detalhes_nao_ocupa_espaco(): void
@@ -135,6 +144,7 @@ class HistoryPageTest extends TestCase
         $ticket = $this->closed('Maria');
         $semNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
         Channel::factory()->create(['active' => true, 'waha_session' => 'segundo']);
+        Once::flush(); // outra requisição: o número de canais ativos é lembrado por requisição
         $comNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
 
         $this->assertStringNotContainsString('sem número', $semNumero);
@@ -379,6 +389,7 @@ class HistoryPageTest extends TestCase
     {
         $countQueries = function (int $rows): int {
             Ticket::query()->delete();
+            Once::flush();
             foreach (range(1, $rows) as $i) {
                 $this->closed('Cliente '.$i, ['assigned_user_id' => $this->agent->id]);
             }
