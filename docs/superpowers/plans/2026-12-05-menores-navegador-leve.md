@@ -295,6 +295,31 @@ e redirect rodam em `onMorphed` e não dependem do morph.
 - [ ] **Step 4:** a linha "Trocar de conversa enquanto chega `ticket.updated`..." sai de `menores-pendentes.md`; commit
   `fix: resposta do Livewire não se aplica a componente que já saiu da tela`.
 
+### Task 11b: baratos do celular (achados da conferência da Task 11, 06/12)
+
+Conferência em 390x844 e 360x800: Contatos mostra só a coluna Contato (a tabela tem `min-w-[52rem]` e rola por dentro; o
+"Conversar" fica fora da tela) e a página tem 48 px de margem à esquerda contra 16 px na Fila; no Histórico a segunda linha
+do item (`protocolo · setor`, `history/index.blade.php:91`) trunca o setor e o chip de status some em alguns itens. Só CSS ou
+poucas linhas (spec, "Celular").
+
+**Files:**
+- Modify: `resources/views/livewire/contacts/index.blade.php` (seção `p-6`, `flux:table` `min-w-[52rem]`, colunas Telefone e
+  Etiquetas)
+- Modify: `resources/views/livewire/history/index.blade.php` (segunda linha do item, ~:91)
+- Test: o teste de view existente de Contatos e do Histórico
+
+- [ ] **Step 1: teste que falha:** abaixo de `sm`, Telefone e Etiquetas saem da tabela (`hidden sm:table-cell` nas colunas e
+  células) e a tabela perde a largura mínima (`sm:min-w-[52rem]`); o telefone continua visível no celular dentro da célula
+  Contato (`sm:hidden`). Margem da seção `p-4 sm:p-6`.
+- [ ] **Step 2:** Histórico: a segunda linha quebra em vez de cortar o setor (`flex-wrap`/`min-w-0`) e o chip de status fica
+  visível.
+- [ ] **Step 3:** `npm run build`; testes das duas telas; controlador confere 390x844 e 360x800 (Contatos sem rolagem
+  interna, "Conversar" à vista) e 1280x720 (tabela igual a antes).
+- [ ] **Step 4:** commit `fix: Contatos e Histórico cabem no celular`.
+
+Ficam para o dono (lista no relato final): placeholder da busca cortado em Contatos/Histórico; cabeçalho da conversa com
+~250 px no celular (Encerrar na 3ª linha).
+
 ### Task 11: fechamento
 
 - [ ] **Step 1:** em `menores-pendentes.md` não sobra linha das seções "Segunda leva", "Parte 1" e "status do canal"; as
