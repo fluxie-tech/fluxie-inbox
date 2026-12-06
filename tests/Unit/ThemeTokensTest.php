@@ -148,6 +148,17 @@ class ThemeTokensTest extends TestCase
         }
     }
 
+    /** A cauda da primeira bolha do grupo é o `::before` da bolha, na cor dela (`--bubble-bg`), com 8 x 13 px. */
+    public function test_cauda_da_bolha_e_um_pseudo_elemento_de_8_por_13_na_cor_da_bolha(): void
+    {
+        $css = file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css');
+
+        $this->assertSame(1, preg_match('/\.bubble--tail::before \{([^}]*)\}/', $css, $m), '.bubble--tail::before ausente');
+        $this->assertStringContainsString('width: 8px', $m[1]);
+        $this->assertStringContainsString('height: 13px', $m[1]);
+        $this->assertStringContainsString('background: var(--bubble-bg)', $m[1]);
+    }
+
     /** O único link com cor própria dentro da bolha é o "Conversar" do contato (`text-accent-content`); os demais herdam `ink`, coberto acima. Teste de caracterização. */
     public function test_link_dentro_da_bolha_da_equipe_tem_contraste(): void
     {

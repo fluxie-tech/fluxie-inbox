@@ -99,22 +99,10 @@
         [$message, $v] = [$row->item, $row->view];
     @endphp
 
-    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" class="group/row flex items-center gap-1 {{ $v->out ? 'justify-end' : 'justify-start' }} {{ $message->reactions->isNotEmpty() && ! $v->sticker ? 'mb-3' : '' }} {{ $row->continues ? 'mt-0.5' : ($loop->first ? '' : 'mt-2') }}">
+    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" @class(['msg-row', 'msg-row--out' => $v->out, 'msg-row--react' => $message->reactions->isNotEmpty() && ! $v->sticker, 'msg-row--cont' => $row->continues, 'msg-row--first' => ! $row->continues && $loop->first])>
         {{-- Folga igual dos dois lados (px-3). Com mouse o botão cobre o canto por cima do conteúdo, com degradê, como no WhatsApp Web; só no toque (sem hover) pe-9 reserva o espaço dele. --}}
-        <div data-bubble class="group relative max-w-[min(75%,68ch)] text-sm text-ink {{ $v->sticker ? 'flex flex-col gap-3' : 'rounded-lg shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] '.($v->outside ? 'p-[2px]' : 'p-[3px]') }} {{ $v->tail ? ($v->out ? 'rounded-se-none' : 'rounded-ss-none') : '' }} {{ $v->hasMenu && ! $v->sticker ? '[@media(hover:none)]:pe-9' : '' }} {{ match (true) {
-            // Cada tipo tem a sua cara: cliente (cheia, branca), nossa (neutro suave), bot (tom do bot) e enviada pelo celular
-            // (tracejada, no fundo da equipe). O âmbar fica só para nota interna e aviso. A figurinha solta não tem fundo: só define a cor da pílula da hora.
-            $v->sticker => ($v->out ? 'items-end [--bubble-bg:var(--color-bubble-out)]' : 'items-start [--bubble-bg:var(--color-surface)]'),
-            $v->outside => 'border border-dashed border-ink-3 bg-(--bubble-bg) [--bubble-bg:var(--color-bubble-out)]',
-            $message->origin === \App\Enums\MessageOrigin::BOT => 'bg-(--bubble-bg) [--bubble-bg:color-mix(in_oklab,var(--color-bot)_15%,var(--color-canvas))]',
-            $v->out => 'bg-(--bubble-bg) [--bubble-bg:var(--color-bubble-out)]',
-            default => 'bg-(--bubble-bg) [--bubble-bg:var(--color-surface)]',
-        } }}" @if ($v->sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($v->hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @if ($v->canReact) data-react @endif @if ($v->hasText) data-body="{{ $message->body }}" @endif @if ($v->canNote) data-note @endif @if ($v->canEdit) data-edit @endif @if ($v->canRevoke) data-revoke @endif @if ($v->out) data-out @endif data-sent="{{ $message->sent_at->timezone($tz)->format('d/m H:i') }}" @if ($v->out && $message->delivered_at) data-delivered="{{ $message->delivered_at->timezone($tz)->format('d/m H:i') }}" @endif @if ($v->out && $message->read_at) data-read="{{ $message->read_at->timezone($tz)->format('d/m H:i') }}" @endif @endif>
-            @if ($v->tail)
-                @include('livewire.inbox.bubble-tail', ['out' => $v->out])
-            @endif
-
-            {{-- Figurinha solta: nome e imagem a 4 px (`gap-1`); os 12 px do `gap-3` ficam só entre a imagem e a pílula da hora. --}}
+        <div data-bubble @class(['bubble', 'bubble--sticker' => $v->sticker, 'bubble--tail' => $v->tail, 'bubble--out' => $v->out, 'bubble--bot' => ! $v->sticker && ! $v->outside && $message->origin === \App\Enums\MessageOrigin::BOT, 'bubble--outside' => ! $v->sticker && $v->outside, 'bubble--menu' => $v->hasMenu && ! $v->sticker, 'group']) @if ($v->tail) data-tail @endif @if ($v->sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($v->hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @if ($v->canReact) data-react @endif @if ($v->hasText) data-body="{{ $message->body }}" @endif @if ($v->canNote) data-note @endif @if ($v->canEdit) data-edit @endif @if ($v->canRevoke) data-revoke @endif @if ($v->out) data-out @endif data-sent="{{ $message->sent_at->timezone($tz)->format('d/m H:i') }}" @if ($v->out && $message->delivered_at) data-delivered="{{ $message->delivered_at->timezone($tz)->format('d/m H:i') }}" @endif @if ($v->out && $message->read_at) data-read="{{ $message->read_at->timezone($tz)->format('d/m H:i') }}" @endif @endif>
+            {{-- Figurinha solta: nome e imagem a 4 px (`gap-1`); os 12 px do `.bubble--sticker` (`gap: .75rem`) ficam só entre a imagem e a pílula da hora. --}}
             @if ($v->sticker)
                 <div class="flex flex-col gap-1 {{ $v->out ? 'items-end' : 'items-start' }}">
             @endif

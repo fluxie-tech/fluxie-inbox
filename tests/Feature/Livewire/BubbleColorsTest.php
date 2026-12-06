@@ -61,10 +61,12 @@ class BubbleColorsTest extends TestCase
         $html = $this->html($this->ticket->messages()->firstOrFail());
 
         $client = $this->bubble($html, 'Oi do cliente');
-        $this->assertStringContainsString('[--bubble-bg:var(--color-surface)]', $client);
+        $this->assertContains('bubble', explode(' ', $client));
+        $this->assertDoesNotMatchRegularExpression('/bubble--(out|bot|outside)/', $client);
         $this->assertStringNotContainsString('border-line', $client);
-        $this->assertStringNotContainsString('dark:[--bubble-bg:var(--color-canvas)]', $client);
-        $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $this->bubble($html, 'Resposta do atendente'));
+        $team = $this->bubble($html, 'Resposta do atendente');
+        $this->assertStringContainsString('bubble--out', $team);
+        $this->assertDoesNotMatchRegularExpression('/bubble--(bot|outside)/', $team);
     }
 
     public function test_bolha_do_bot_tem_o_tom_do_bot_e_o_rotulo_no_mesmo_tom(): void
@@ -72,8 +74,27 @@ class BubbleColorsTest extends TestCase
         $this->message(MessageDirection::OUT, MessageOrigin::BOT, 'Resposta automática do bot');
         $html = $this->html($this->ticket->messages()->firstOrFail());
 
-        $this->assertStringContainsString('[--bubble-bg:color-mix(in_oklab,var(--color-bot)_15%,var(--color-canvas))]', $this->bubble($html, 'Resposta automática do bot'));
+        $bot = $this->bubble($html, 'Resposta automática do bot');
+        $this->assertStringContainsString('bubble--out', $bot);
+        $this->assertStringContainsString('bubble--bot', $bot);
+        $this->assertStringNotContainsString('bubble--outside', $bot);
         $this->assertMatchesRegularExpression('/text-bot[^>]*>[^<]*Automação · resposta automática/', $html);
+    }
+
+    /** A cor é variável definida pelas classes: `.bubble--bot` e `.bubble--outside` vêm depois de `.bubble--out` e é a ordem que as faz vencer. */
+    public function test_cores_da_bolha_vem_das_classes_no_css(): void
+    {
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertStringContainsString('.bubble--out { --bubble-bg: var(--color-bubble-out)', $css);
+        $this->assertStringContainsString('--bubble-bg: color-mix(in oklab, var(--color-bot) 15%, var(--color-canvas))', $css);
+        $this->assertMatchesRegularExpression('/\.bubble \{[^}]*--bubble-bg: var\(--color-surface\)/s', $css);
+        $this->assertMatchesRegularExpression('/\.bubble \{[^}]*max-width: min\(75%, 68ch\)/s', $css);
+
+        $out = strpos($css, '.bubble--out {');
+        $this->assertNotFalse($out);
+        $this->assertGreaterThan($out, strpos($css, '.bubble--bot {'));
+        $this->assertGreaterThan($out, strpos($css, '.bubble--outside {'));
     }
 
     public function test_nota_interna_tem_o_fundo_amarelo_de_aviso_e_nao_o_ambar_translucido(): void
@@ -111,7 +132,9 @@ class BubbleColorsTest extends TestCase
         $html = $this->html($this->ticket->messages()->firstOrFail());
 
         $bubble = $this->bubble($html, 'Mandei pelo celular');
-        $this->assertStringContainsString('border-dashed', $bubble);
+        $this->assertStringContainsString('bubble--out', $bubble);
+        $this->assertStringContainsString('bubble--outside', $bubble);
+        $this->assertStringNotContainsString('bubble--bot', $bubble);
         $this->assertStringNotContainsString('warn', $bubble);
         $this->assertStringContainsString('Enviada pelo celular', $html);
     }

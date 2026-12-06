@@ -287,3 +287,57 @@ flow-node { display: block; }
 html:has([data-page-layout]) {
     scrollbar-gutter: stable;
 }
+
+/* Linha e bolha da conversa (transcript.blade.php): classes nomeadas no lugar de uma lista de utilitários por mensagem. */
+@layer components {
+    .msg-row { display: flex; align-items: center; gap: .25rem; justify-content: flex-start; margin-top: .5rem; }
+    .msg-row--out { justify-content: flex-end; }
+    .msg-row--react { margin-bottom: .75rem; }
+    .msg-row--cont { margin-top: .125rem; }
+    .msg-row--first { margin-top: 0; }
+
+    /* Cada tipo tem a sua cor: cliente (cheia, branca), nossa (neutro suave), bot (tom do bot) e enviada pelo celular (tracejada, no fundo da equipe). O âmbar fica só para nota interna e aviso. A figurinha solta não tem fundo: só define a cor da pílula da hora. `--out` é o lado (cauda, canto reto, figurinha) e `--bot`/`--outside` só trocam a cor, por isso vêm depois dele: com a mesma especificidade, a ordem é o que os faz vencer. */
+    .bubble {
+        position: relative;
+        max-width: min(75%, 68ch);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm--line-height);
+        color: var(--color-ink);
+        border-radius: var(--radius-lg);
+        box-shadow: 0 1px .5px rgb(0 0 0 / .13);
+        padding: 3px;
+        background: var(--bubble-bg);
+        --bubble-bg: var(--color-surface);
+    }
+    .bubble--out { --bubble-bg: var(--color-bubble-out); }
+    .bubble--bot { --bubble-bg: color-mix(in oklab, var(--color-bot) 15%, var(--color-canvas)); }
+    .bubble--outside { padding: 2px; border: 1px dashed var(--color-ink-3); --bubble-bg: var(--color-bubble-out); }
+    .bubble--sticker { display: flex; flex-direction: column; gap: .75rem; align-items: flex-start; padding: 0; background: none; box-shadow: none; border-radius: 0; }
+    .bubble--sticker.bubble--out { align-items: flex-end; }
+
+    /* Cauda da primeira bolha do grupo: por fora da bolha, na cor dela, do lado do autor (`--out` espelha para a equipe). */
+    .bubble--tail { border-start-start-radius: 0; }
+    .bubble--tail.bubble--out { border-start-start-radius: var(--radius-lg); border-start-end-radius: 0; }
+    .bubble--tail::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        inset-inline-start: -8px;
+        width: 8px;
+        height: 13px;
+        background: var(--bubble-bg);
+        mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 13'><path d='M8 0H2.6C.9 0 .2 1.4 1.3 2.9L8 12z'/></svg>") no-repeat;
+        mask-size: 100% 100%;
+    }
+    .bubble--tail.bubble--out::before { inset-inline-start: auto; inset-inline-end: -8px; transform: scaleX(-1); }
+}
+
+/* Fora do `@layer`, para valer sobre o padding da bolha: só no toque (sem hover) o botão de ações ocupa o canto, e `pe-9` reserva o espaço dele. */
+@media (hover: none) {
+    .bubble--menu { padding-inline-end: 2.25rem; }
+}
+
+/* A reação rápida só aparece com o mouse sobre a linha (antes `group/row`); fora do `@layer`, para vencer o `opacity-0` do botão. */
+@media (hover: hover) {
+    .msg-row:hover > [data-react-button] { opacity: 1; }
+}

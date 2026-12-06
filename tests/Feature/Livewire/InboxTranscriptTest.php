@@ -67,9 +67,9 @@ class InboxTranscriptTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $html);
+        $this->assertStringContainsString('bubble--out', $html);
+        $this->assertMatchesRegularExpression('/<div data-bubble class="bubble(?: |")/', $html);
         $this->assertStringNotContainsString('dark:[--bubble-bg:var(--color-canvas)]', $html);
-        $this->assertStringContainsString('max-w-[min(75%,68ch)]', $html);
         $this->assertStringNotContainsString('max-w-[75%]', $html);
     }
 
@@ -97,15 +97,27 @@ class InboxTranscriptTest extends TestCase
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
         $bubble = fn (string $text): string => $this->bubbleOf($html, $text);
 
-        $this->assertStringContainsString('data-testid="bubble-tail"', $bubble('primeira'));
-        $this->assertStringContainsString('rounded-ss-none', $bubble('primeira'));
-        $this->assertStringContainsString('-start-2', $bubble('primeira'));
+        $this->assertStringContainsString('data-tail', $bubble('primeira'));
+        $this->assertStringContainsString('bubble--tail', $bubble('primeira'));
+        $this->assertStringNotContainsString('bubble--out', $bubble('primeira'));
         $this->assertStringContainsString('data-continues="1"', $bubble('segunda'));
-        $this->assertStringNotContainsString('data-testid="bubble-tail"', $bubble('segunda'));
-        $this->assertStringContainsString('rounded-lg', $bubble('segunda'));
-        $this->assertStringNotContainsString('rounded-ss-', $bubble('segunda'));
-        $this->assertStringContainsString('rounded-se-none', $bubble('da equipe'));
-        $this->assertStringContainsString('-end-2 -scale-x-100', $bubble('da equipe'));
+        $this->assertStringNotContainsString('data-tail', $bubble('segunda'));
+        $this->assertStringNotContainsString('bubble--tail', $bubble('segunda'));
+        $this->assertStringContainsString('bubble--tail bubble--out', $bubble('da equipe'));
+        $this->assertStringNotContainsString('data-testid="bubble-tail"', $html);
+    }
+
+    public function test_bolha_do_bot_que_abre_o_grupo_tem_cauda_do_lado_da_equipe(): void
+    {
+        [$me, $ticket] = $this->mine();
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::BOT, 'body' => 'do bot']);
+
+        $bubble = $this->bubbleOf(Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html(), 'do bot');
+
+        $this->assertStringContainsString('data-tail', $bubble);
+        $this->assertStringContainsString('bubble--tail', $bubble);
+        $this->assertStringContainsString('bubble--out', $bubble);
+        $this->assertStringContainsString('bubble--bot', $bubble);
     }
 
     public function test_bolha_enviada_pelo_celular_nao_tem_cauda(): void
@@ -115,15 +127,11 @@ class InboxTranscriptTest extends TestCase
 
         $bubble = $this->bubbleOf(Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html(), 'do celular');
 
-        $this->assertStringNotContainsString('data-testid="bubble-tail"', $bubble);
-        $this->assertStringContainsString('border-dashed', $bubble);
-        $this->assertStringContainsString('border-ink-3', $bubble);
-        $this->assertStringContainsString('[--bubble-bg:var(--color-bubble-out)]', $bubble, 'mesmo fundo da bolha da equipe');
-        $this->assertStringNotContainsString('[--bubble-bg:var(--color-surface)]', $bubble);
-        $this->assertStringContainsString('rounded-lg', $bubble);
-        $this->assertStringNotContainsString('rounded-se-none', $bubble);
-        $this->assertStringContainsString('p-[2px]', $bubble, 'a borda de 1 px completa os 3 px');
-        $this->assertStringNotContainsString('p-[3px]', $bubble);
+        $this->assertStringNotContainsString('data-tail', $bubble);
+        $this->assertStringNotContainsString('bubble--tail', $bubble);
+        $this->assertStringContainsString('bubble--outside', $bubble);
+        $this->assertStringContainsString('bubble--out', $bubble);
+        $this->assertStringNotContainsString('bubble--bot', $bubble);
     }
 
     public function test_bolha_do_digitando_segue_as_bolhas_novas(): void
@@ -252,13 +260,32 @@ class InboxTranscriptTest extends TestCase
         $this->assertNotContains('mt-2', $separators[0]);
         $this->assertContains('mt-2', $separators[1]);
         // Primeira bolha do grupo (nome, quando há, vai dentro dela): 8 px.
-        $this->assertContains('mt-2', $classes($row('primeira'))[0]);
-        $this->assertContains('mt-2', $classes($row('da equipe'))[0]);
-        // Bolha que continua o grupo: 2 px.
-        $this->assertContains('mt-0.5', $classes($row('segunda'))[0]);
-        // Automação e celular abrem o grupo como as demais: 8 px.
-        $this->assertContains('mt-2', $classes($row('da automacao'))[0]);
-        $this->assertContains('mt-2', $classes($row('do celular'))[0]);
+        foreach (['primeira', 'da equipe', 'da automacao', 'do celular'] as $abre) {
+            $this->assertContains('msg-row', $classes($row($abre))[0]);
+            $this->assertNotContains('msg-row--cont', $classes($row($abre))[0]);
+            $this->assertNotContains('msg-row--first', $classes($row($abre))[0]);
+        }
+        // Bolha que continua o grupo: 2 px. Automação e celular abrem o grupo como as demais: 8 px (os quatro acima).
+        $this->assertContains('msg-row--cont', $classes($row('segunda'))[0]);
+    }
+
+    public function test_linha_e_bolha_sem_utilitarios_de_layout(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $message = $this->say($ticket, 'oi');
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertSame(1, preg_match('/<div wire:key="message-'.$message->id.'"[^>]*>/', $html, $row));
+        $this->assertStringContainsString('msg-row', $row[0]);
+        foreach (['group/row', 'items-center', 'justify-'] as $utility) {
+            $this->assertStringNotContainsString($utility, $row[0]);
+        }
+
+        $this->assertSame(1, preg_match('/<div data-bubble[^>]*>/', $html, $bubble));
+        foreach (['max-w-[', 'shadow-[', 'p-[3px]', 'bg-(--bubble-bg)'] as $utility) {
+            $this->assertStringNotContainsString($utility, $bubble[0]);
+        }
     }
 
     public function test_mensagem_do_proprio_usuario_mostra_voce(): void
@@ -668,12 +695,12 @@ class InboxTranscriptTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
         $this->assertStringNotContainsString('ps-3 pe-9', $html);
-        $this->assertSame(1, substr_count($html, '[@media(hover:none)]:pe-9'), 'só a bolha com menu reserva espaço, e só no toque');
+        $this->assertSame(1, substr_count($html, 'bubble--menu'), 'só a bolha com menu reserva espaço, e só no toque');
 
         $this->actingAs($me);
         $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
         $this->assertStringNotContainsString('message-menu-button', $readonly);
-        $this->assertStringNotContainsString('[@media(hover:none)]:pe-9', $readonly);
+        $this->assertStringNotContainsString('bubble--menu', $readonly);
     }
 
     public function test_fundo_da_bolha_e_do_botao_vem_da_mesma_variavel(): void
@@ -683,8 +710,7 @@ class InboxTranscriptTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        $this->assertStringContainsString('[--bubble-bg:color-mix(in_oklab,var(--color-bot)_15%,var(--color-canvas))]', $html);
-        $this->assertStringContainsString('bg-(--bubble-bg)', $html);
+        $this->assertStringContainsString('bubble--bot', $html);
         preg_match('/<button[^>]*data-testid="message-menu-button"[^>]*>/', $html, $m);
         $this->assertStringContainsString('var(--bubble-bg)', $m[0]);
         $this->assertStringNotContainsString('bg-surface/80', $m[0]);
