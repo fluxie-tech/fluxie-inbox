@@ -62,8 +62,15 @@ document.addEventListener('alpine:init', () => {
         floatMenu: false,
         floatReact: false,
         floatRound: false,
-        floatMenuStyle: '',
-        floatReactStyle: '',
+        menuPos: '',
+        reactPos: '',
+        // A visibilidade mora no estilo: com `x-show` junto do `x-bind:style` (string), o estilo novo apaga o `display:none` do `x-show`.
+        get floatMenuStyle() {
+            return this.floatMenu ? this.menuPos : `${this.menuPos};display:none`;
+        },
+        get floatReactStyle() {
+            return this.floatReact ? this.reactPos : `${this.reactPos};display:none`;
+        },
         quiet: false,
 
         bubbleOf(id) {
@@ -134,8 +141,8 @@ document.addEventListener('alpine:init', () => {
             this.floatRound = 'overMedia' in bubble.dataset;
             this.floatMenu = menu.visible && !focusOnButton;
             this.floatReact = react.visible && 'react' in bubble.dataset;
-            this.floatMenuStyle = `top:${menu.top}px;left:${menu.left}px;--bubble-bg:${getComputedStyle(bubble).getPropertyValue('--bubble-bg')}`;
-            this.floatReactStyle = `top:${react.top}px;left:${react.left}px`;
+            this.menuPos = `top:${menu.top}px;left:${menu.left}px;--bubble-bg:${getComputedStyle(bubble).getPropertyValue('--bubble-bg')}`;
+            this.reactPos = `top:${react.top}px;left:${react.left}px`;
         },
 
         untrack() {

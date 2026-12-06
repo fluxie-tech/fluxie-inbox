@@ -534,3 +534,37 @@ test('focusQuiet desliga o silêncio mesmo se o foco lançar', () => {
     assert.throws(() => c.focusQuiet({ focus() { throw new Error('foco'); } }));
     assert.equal(c.quiet, false);
 });
+
+test('flutuante escondido leva display:none no próprio estilo (o x-bind:style sobrescreve o x-show)', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+    const hidden = (style) => style.includes('display:none');
+
+    assert.equal(hidden(c.floatMenuStyle) && hidden(c.floatReactStyle), true, 'antes de qualquer track');
+
+    c.track(over(b));
+    assert.equal(hidden(c.floatMenuStyle) || hidden(c.floatReactStyle), false, 'visíveis');
+
+    c.hideFloaters();
+    assert.equal(hidden(c.floatMenuStyle) && hidden(c.floatReactStyle), true, 'hideFloaters');
+
+    c.track(over(b, 'focusin', { '[data-menu-button]': {} }));
+    assert.equal(hidden(c.floatMenuStyle), true, 'foco no botão mínimo esconde só o menu');
+    assert.equal(hidden(c.floatReactStyle), false);
+
+    c.untrack();
+    assert.equal(hidden(c.floatMenuStyle) && hidden(c.floatReactStyle), true, 'untrack');
+});
+
+test('bolha fora da área: place esconde os dois flutuantes pelo estilo', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.$root.closest = () => ({ getBoundingClientRect: () => ({ top: 120, bottom: 975 }) });
+    b.rect = { top: 100, bottom: 140, left: 20, right: 300 };
+    c.place(b);
+
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.floatMenuStyle.includes('display:none'), true);
+    assert.equal(c.floatReactStyle.includes('display:none'), true);
+});

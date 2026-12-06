@@ -79,8 +79,8 @@
         </div>
 
         {{-- Menu e reação flutuantes, um par para a conversa inteira: seguem o mouse sobre a bolha (`track`). `span` aria-hidden: o mouse não leva foco a eles; o teclado usa o botão mínimo da bolha. --}}
-        <span wire:key="float-menu" wire:ignore.self data-float="menu" aria-hidden="true" x-cloak x-show="floatMenu" x-bind:style="floatMenuStyle" x-bind:class="floatRound ? 'float-btn float-btn--round' : 'float-btn'"></span>
-        <span wire:key="float-react" wire:ignore.self data-float="react" aria-hidden="true" x-cloak x-show="floatReact" x-bind:style="floatReactStyle" class="float-btn float-btn--react"></span>
+        <span wire:key="float-menu" wire:ignore.self data-float="menu" aria-hidden="true" x-cloak x-bind:style="floatMenuStyle" x-bind:class="floatRound ? 'float-btn float-btn--round' : 'float-btn'"></span>
+        <span wire:key="float-react" wire:ignore.self data-float="react" aria-hidden="true" x-cloak x-bind:style="floatReactStyle" class="float-btn float-btn--react"></span>
     @endif
 
 @if (count($timeline) === 0)
