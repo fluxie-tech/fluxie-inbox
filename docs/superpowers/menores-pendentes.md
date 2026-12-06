@@ -114,12 +114,6 @@ Branch `fix/arestas-inbox`.
   ("Ack descartado"). Até 3 avisos por foto ou vídeo HD. Não confirmado se o ack vem com o id da filha. Saída: guardar o id da filha
   num cache curto e tratar o ack como feito.
 
-## Parte 1 do "navegador leve", menores adiados (04/12/2026)
-
-Branch `perf/conversa-leve`, da revisão final.
-
-- Task 5 M4: corrida com cliques rápidos entre bolhas. Refazer a conferência depois do D1 (troca sem `actionsOpen=false`).
-
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
