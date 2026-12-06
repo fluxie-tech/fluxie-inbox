@@ -6,6 +6,8 @@ use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\MessageCreated;
+use App\Events\TicketSeen;
 use App\Events\TicketUpdated;
 use App\Jobs\MarkTicketSeenJob;
 use App\Livewire\Inbox\Inbox;
@@ -61,13 +63,50 @@ class AgentSeenTest extends TestCase
 
     public function test_o_responsavel_abre_e_a_tela_de_todos_se_atualiza(): void
     {
-        Event::fake([TicketUpdated::class]);
+        Event::fake([TicketSeen::class, TicketUpdated::class]);
         $this->inbound();
 
         Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $this->ticket->id);
 
         $this->assertNotNull($this->ticket->fresh()?->agent_seen_at);
-        Event::assertDispatched(TicketUpdated::class);
+        Event::assertDispatched(TicketSeen::class);
+        Event::assertNotDispatched(TicketUpdated::class);
+    }
+
+    public function test_supervisor_que_so_espia_nao_dispara_visto(): void
+    {
+        Event::fake([TicketSeen::class]);
+        $this->inbound();
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class)->call('select', $this->ticket->id);
+
+        Event::assertNotDispatched(TicketSeen::class);
+    }
+
+    public function test_responder_pelo_painel_zera_sem_ticket_seen_e_com_message_created(): void
+    {
+        Event::fake([TicketSeen::class, MessageCreated::class]);
+        $this->inbound();
+
+        app(OutgoingMessages::class)->create($this->ticket, $this->owner, 'Oi, já te atendo');
+
+        $this->assertSame(0, $this->unread());
+        Event::assertDispatched(MessageCreated::class);
+        Event::assertNotDispatched(TicketSeen::class);
+    }
+
+    /** O `MessageCreated` redesenha a Fila: o visto já tem de estar no banco quando ele sai. */
+    public function test_visto_gravado_antes_do_message_created(): void
+    {
+        $this->inbound();
+        $seen = [];
+        Event::listen(MessageCreated::class, function () use (&$seen): void {
+            $seen[] = $this->unread();
+        });
+
+        app(OutgoingMessages::class)->create($this->ticket, $this->owner, 'Oi, já te atendo');
+
+        $this->assertSame([0], $seen);
     }
 
     public function test_supervisor_que_so_espia_nao_zera_as_nao_lidas_do_atendente(): void
@@ -159,10 +198,11 @@ class AgentSeenTest extends TestCase
     public function test_abrir_sem_novidade_nao_dispara_atualizacao(): void
     {
         $this->seenUpTo($this->inbound(now()->subMinutes(5)->toDateTimeString()));
-        Event::fake([TicketUpdated::class]);
+        Event::fake([TicketSeen::class, TicketUpdated::class]);
 
         Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $this->ticket->id);
 
+        Event::assertNotDispatched(TicketSeen::class);
         Event::assertNotDispatched(TicketUpdated::class);
     }
 

@@ -75,6 +75,18 @@ class InboxQueueComponentTest extends TestCase
             ->assertDontSeeHtml('data-hide-below-lg');
     }
 
+    public function test_visto_e_mensagem_nova_redesenham_a_fila(): void
+    {
+        $ticket = $this->ticket('Alice Aberta');
+        $queue = $this->queue();
+
+        $seen = $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id]);
+        $this->assertArrayHasKey('html', $seen->effects);
+
+        $created = $this->queue()->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => 1, 'type' => 'message.created', 'direction' => 'out']);
+        $this->assertArrayHasKey('html', $created->effects);
+    }
+
     public function test_card_chama_o_pai_e_destaca_no_navegador(): void
     {
         $this->ticket('Alice Aberta');

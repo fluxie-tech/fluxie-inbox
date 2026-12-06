@@ -45,6 +45,8 @@ class Queue extends Component
 
     /** Qualquer evento da fila só pede nova leitura do banco; o texto nunca viaja pelo websocket. */
     #[On('echo-private:inbox,.ticket.updated')]
+    // Só a Fila ouve o visto: o selo de não lidas some, nada mais muda.
+    #[On('echo-private:inbox,.ticket.seen')]
     #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]

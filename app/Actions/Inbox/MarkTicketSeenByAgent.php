@@ -4,7 +4,7 @@ namespace App\Actions\Inbox;
 
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
-use App\Events\TicketUpdated;
+use App\Events\TicketSeen;
 use App\Models\Ticket;
 use App\Models\User;
 
@@ -14,7 +14,7 @@ use App\Models\User;
  */
 class MarkTicketSeenByAgent
 {
-    public function __invoke(Ticket $ticket, User $by): void
+    public function __invoke(Ticket $ticket, User $by, bool $announce = true): void
     {
         $mine = $ticket->assigned_user_id === null || $ticket->assigned_user_id === $by->id;
 
@@ -24,7 +24,7 @@ class MarkTicketSeenByAgent
 
         // A marca é o id da última mensagem do cliente lida AGORA: o que chegar depois tem id maior e segue não lido (sem corrida,
         // nem com duas mensagens no mesmo segundo). Sem mensagem do cliente depois da marca não há o que zerar: nada de gravar
-        // nem de avisar a Fila.
+        // nem de avisar a Fila. `$announce` falso: quem chama já avisa a Fila por outro evento (o `MessageCreated`).
         $max = $ticket->messages()->where('direction', MessageDirection::IN->value)->max('id');
         $latestId = is_numeric($max) ? (int) $max : null;
 
@@ -36,6 +36,8 @@ class MarkTicketSeenByAgent
         Ticket::query()->whereKey($ticket->id)->update(['agent_seen_at' => now(), 'agent_seen_message_id' => $latestId]);
         $ticket->refresh();
 
-        TicketUpdated::dispatch($ticket);
+        if ($announce) {
+            TicketSeen::dispatch($ticket->id);
+        }
     }
 }

@@ -7,6 +7,7 @@ use App\Actions\Inbox\CloseTicket;
 use App\Enums\TicketStatus;
 use App\Events\MessageCreated;
 use App\Events\MessageStatusChanged;
+use App\Events\TicketSeen;
 use App\Events\TicketUpdated;
 use App\Models\Channel;
 use App\Models\Message;
@@ -84,6 +85,15 @@ class BroadcastTest extends TestCase
 
         Event::assertDispatchedTimes(TicketUpdated::class, 2);
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->status);
+    }
+
+    public function test_ticket_seen_vai_so_para_o_canal_da_fila(): void
+    {
+        $event = new TicketSeen(7);
+
+        $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
+        $this->assertSame('ticket.seen', $event->broadcastAs());
+        $this->assertSame(['ticket_id' => 7, 'message_id' => null, 'type' => 'ticket.seen'], $event->broadcastWith());
     }
 
     public function test_payload_do_evento_nao_contem_texto(): void
