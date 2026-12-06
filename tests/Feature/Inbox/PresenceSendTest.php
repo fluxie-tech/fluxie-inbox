@@ -229,6 +229,18 @@ class PresenceSendTest extends TestCase
         $this->assertSame(6, (int) Cache::get('presence-last-in:'.$this->ticket->id));
     }
 
+    public function test_marca_que_falha_ao_gravar_e_esquecida(): void
+    {
+        LastInboundMark::note($this->ticket->id, 5);
+        $held = Cache::lock('presence-last-in-lock:'.$this->ticket->id, 10);
+        $this->assertTrue($held->get());
+
+        LastInboundMark::note($this->ticket->id, 6);
+        $held->release();
+
+        $this->assertNull(Cache::get('presence-last-in:'.$this->ticket->id));
+    }
+
     public function test_cache_fora_do_ar_nao_derruba_a_gravacao_da_mensagem_do_cliente(): void
     {
         Cache::shouldReceive('get')->andThrow(new \RuntimeException('redis fora'));

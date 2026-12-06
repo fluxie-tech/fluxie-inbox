@@ -29,6 +29,8 @@ final class LastInboundMark
             });
         } catch (Throwable $e) {
             Log::warning('Presença (marca do cliente) falhou e foi ignorada', ['erro' => $e->getMessage()]);
+            // A marca antiga (menor que a mensagem que falhou) faria o visto seguinte pular mensagens novas do cliente.
+            self::forget($ticketId);
         }
     }
 
