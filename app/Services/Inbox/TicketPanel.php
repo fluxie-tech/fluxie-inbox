@@ -152,6 +152,25 @@ final class TicketPanel
         ];
     }
 
+    /**
+     * O que o usuário pode fazer com o ticket aberto, para os botões da tela (sem ticket, nada).
+     *
+     * @return array<string, bool>
+     */
+    public function abilities(User $user, ?Ticket $ticket): array
+    {
+        $can = fn (string $ability): bool => $ticket !== null && $user->can($ability, $ticket);
+
+        return [
+            'canClaim' => $can('claim'),
+            'canClose' => $can('close'),
+            'canReply' => $can('reply'),
+            'canTransfer' => $can('transfer'),
+            'canTransferToPerson' => $can('transferToPerson'),
+            'canTakeover' => $can('takeover'),
+        ];
+    }
+
     /** Outra pessoa encerrou enquanto o painel estava aberto. */
     public function alreadyClosed(Ticket $ticket): bool
     {

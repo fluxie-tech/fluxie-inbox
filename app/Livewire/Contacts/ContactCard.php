@@ -8,7 +8,6 @@ use App\Actions\Contacts\ResyncContact;
 use App\Actions\Contacts\SaveContact;
 use App\Livewire\Forms\ContactForm;
 use App\Models\Contact;
-use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Contacts\ContactCardData;
 use Flux\Flux;
@@ -256,7 +255,7 @@ class ContactCard extends Component
 
         // Sem payload (reconexão) sempre relê; contato apagado a `render()` desenha vazio.
         return $ticketId === null
-            || ($ticketId !== false && Ticket::query()->whereKey($ticketId)->where('contact_id', $this->contactId)->exists());
+            || ($ticketId !== false && app(ContactCardData::class)->hasTicket($this->contactId, $ticketId));
     }
 
     /**

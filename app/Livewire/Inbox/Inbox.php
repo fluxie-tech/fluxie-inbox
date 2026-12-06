@@ -369,12 +369,7 @@ class Inbox extends Component
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),
-            'canClaim' => $ticket !== null && $user->can('claim', $ticket),
-            'canClose' => $ticket !== null && $user->can('close', $ticket),
-            'canReply' => $ticket !== null && $user->can('reply', $ticket),
-            'canTransfer' => $ticket !== null && $user->can('transfer', $ticket),
-            'canTransferToPerson' => $ticket !== null && $user->can('transferToPerson', $ticket),
-            'canTakeover' => $ticket !== null && $user->can('takeover', $ticket),
+            ...$panel->abilities($user, $ticket),
             ...$panel->transferForm($this->panel, $ticket, $user, $this->transferSectorId),
             ...$panel->closeForm($this->panel, (int) $this->closeReasonId),
         ]);

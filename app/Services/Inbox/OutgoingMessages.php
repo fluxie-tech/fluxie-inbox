@@ -57,7 +57,8 @@ class OutgoingMessages
         // Quem responde pelo painel viu a conversa: zera as não lidas (só se for o responsável). Antes do `MessageCreated`, que
         // redesenha a Fila: nenhum evento depois do visto a redesenharia (`announce: false`).
         if ($author !== null && $origin === MessageOrigin::PAINEL) {
-            app(MarkTicketSeenByAgent::class)($ticket, $author, announce: false);
+            $markSeen = app(MarkTicketSeenByAgent::class);
+            $markSeen($ticket, $author, announce: false);
         }
 
         MessageCreated::dispatch($message);
