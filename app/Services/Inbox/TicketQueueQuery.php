@@ -14,6 +14,7 @@ use App\Support\TicketQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tudo o que a Fila lê do banco para se desenhar: a lista aberta, as abas, os encerrados recentes, a presença do cliente e as etiquetas.
@@ -99,13 +100,27 @@ final class TicketQueueQuery
             ->get();
     }
 
-    /** @return array{pendentes: int, aguardando: int, meus: int} */
+    /**
+     * As três contagens das abas numa consulta só. `visible` marca, por ticket aberto, se `visibleTo` o deixa ver; o `meus` conta por
+     * `assigned_user_id` mesmo fora do que o usuário vê (inativo, por exemplo).
+     *
+     * @return array{pendentes: int, aguardando: int, meus: int}
+     */
     public function counts(User $user): array
     {
+        $open = Ticket::query()->open()->select('status', 'assigned_user_id')->addSelect(['visible' => Ticket::query()
+            ->from('tickets', 'seen')->visibleTo($user)->selectRaw('true')->whereColumn('seen.id', 'tickets.id')]);
+
+        $row = (array) DB::query()->fromSub($open, 'open')->selectRaw(
+            'count(*) filter (where status = ? and visible) as pendentes, count(*) filter (where status = ? and visible) as aguardando, '
+            .'count(*) filter (where assigned_user_id = ?) as meus',
+            [TicketStatus::PENDENTE->value, TicketStatus::AGUARDANDO->value, $user->id],
+        )->first();
+
         return [
-            'pendentes' => Ticket::query()->open()->visibleTo($user)->where('status', TicketStatus::PENDENTE->value)->count(),
-            'aguardando' => Ticket::query()->open()->visibleTo($user)->where('status', TicketStatus::AGUARDANDO->value)->count(),
-            'meus' => Ticket::query()->open()->where('assigned_user_id', $user->id)->count(),
+            'pendentes' => is_int($row['pendentes'] ?? null) ? $row['pendentes'] : 0,
+            'aguardando' => is_int($row['aguardando'] ?? null) ? $row['aguardando'] : 0,
+            'meus' => is_int($row['meus'] ?? null) ? $row['meus'] : 0,
         ];
     }
 

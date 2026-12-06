@@ -16,6 +16,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Once;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -371,6 +372,7 @@ class InboxQueueCardTest extends TestCase
     {
         $count = function (int $tickets): int {
             Ticket::query()->delete();
+            Once::flush();
             foreach (range(1, $tickets) as $i) {
                 $ticket = $this->ticket();
                 $ticket->contact->tags()->attach(Tag::factory()->contato()->create());

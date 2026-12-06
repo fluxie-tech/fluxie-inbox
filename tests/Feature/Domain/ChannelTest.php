@@ -5,6 +5,7 @@ namespace Tests\Feature\Domain;
 use App\Enums\ChannelStatus;
 use App\Models\Channel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -58,5 +59,22 @@ class ChannelTest extends TestCase
         $this->assertFalse(ChannelStatus::WORKING->needsQr());
         $this->assertTrue(ChannelStatus::FAILED->isProblem());
         $this->assertFalse(ChannelStatus::STARTING->isProblem());
+    }
+
+    public function test_shows_number_in_header_consulta_uma_vez_por_requisicao(): void
+    {
+        Channel::factory()->create(['active' => true, 'waha_session' => 'um']);
+        Channel::factory()->create(['active' => true, 'waha_session' => 'dois']);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $first = Channel::showsNumberInHeader();
+        $second = Channel::showsNumberInHeader();
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertTrue($first);
+        $this->assertTrue($second);
+        $this->assertCount(1, $queries);
     }
 }

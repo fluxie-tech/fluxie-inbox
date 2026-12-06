@@ -21,6 +21,7 @@ use App\Services\Inbox\SendFailure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -135,6 +136,7 @@ class HistoryPageTest extends TestCase
         $ticket = $this->closed('Maria');
         $semNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
         Channel::factory()->create(['active' => true, 'waha_session' => 'segundo']);
+        Once::flush(); // outra requisição: o número de canais ativos é lembrado por requisição
         $comNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
 
         $this->assertStringNotContainsString('sem número', $semNumero);
@@ -379,6 +381,7 @@ class HistoryPageTest extends TestCase
     {
         $countQueries = function (int $rows): int {
             Ticket::query()->delete();
+            Once::flush();
             foreach (range(1, $rows) as $i) {
                 $this->closed('Cliente '.$i, ['assigned_user_id' => $this->agent->id]);
             }
