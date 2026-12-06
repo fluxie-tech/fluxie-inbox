@@ -132,14 +132,14 @@ class RealtimeRefreshTest extends TestCase
         $screen->dispatch('realtime-reconnected')->assertSee($earlier->protocol);
     }
 
-    public function test_sino_mostra_o_horario_para_o_navegador_atualizar_sozinho(): void
+    public function test_sino_mostra_o_horario_pronto_do_servidor(): void
     {
         $this->admin->notify(new ChannelUp(Channel::factory()->create(['name' => 'Canal do sino'])));
 
         $html = Livewire::actingAs($this->admin)->test(Bell::class)->assertSee('Canal do sino')->html();
 
-        // O texto "há 3 segundos" é calculado no servidor e congela; o navegador recalcula a partir do instante gravado.
-        $this->assertMatchesRegularExpression('/<time[^>]*x-data="relativeTime\(/', $html);
-        $this->assertMatchesRegularExpression('/datetime="\d{4}-\d{2}-\d{2}T/', $html);
+        // O texto "há 3 segundos" vem pronto do servidor e só muda quando o sino redesenha: a cada alerta e ao navegar (aceito na 1ª spec).
+        $this->assertDoesNotMatchRegularExpression('/x-data="relativeTime\(/', $html);
+        $this->assertMatchesRegularExpression('/<time datetime="\d{4}-\d{2}-\d{2}T[^"]*"[^>]*>\s*\S[^<]*<\/time>/u', $html);
     }
 }
