@@ -25,13 +25,12 @@ document.addEventListener('alpine:init', () => {
             clearTimeout(this.timers[ticketId]);
 
             if (!LABELS[state]) {
-                const { [ticketId]: _gone, ...rest } = this.states;
-                this.states = rest;
+                delete this.states[ticketId];
 
                 return;
             }
 
-            this.states = { ...this.states, [ticketId]: state };
+            this.states[ticketId] = state;
             this.timers[ticketId] = setTimeout(() => this.set(ticketId, 'parou'), this.ttlMs);
         },
 

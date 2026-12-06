@@ -42,6 +42,18 @@ class AvatarComponentTest extends TestCase
             ->assertSee('aria-label="Maria Souza"', false);
     }
 
+    public function test_avatar_sem_foto_nao_tem_alpine(): void
+    {
+        $this->blade('<x-avatar name="Maria Souza" />')->assertDontSee('x-data', false);
+    }
+
+    public function test_avatar_com_foto_tem_o_fallback(): void
+    {
+        $this->blade('<x-avatar src="/foto.webp" name="Maria Souza" />')
+            ->assertSee('x-data', false)
+            ->assertSee('x-on:error', false);
+    }
+
     public function test_round_usa_circulo_e_rounded_nao(): void
     {
         $this->blade('<x-avatar name="Maria" shape="round" />')->assertSee('data-circle="true"', false);

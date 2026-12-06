@@ -79,10 +79,15 @@ class ClientPresence
      */
     public function states(array $ticketIds): array
     {
+        if ($ticketIds === []) {
+            return [];
+        }
+
         $states = [];
+        $found = Cache::many(array_map($this->key(...), $ticketIds));
 
         foreach ($ticketIds as $id) {
-            $state = Cache::get($this->key($id));
+            $state = $found[$this->key($id)] ?? null;
 
             if ($state === 'digitando' || $state === 'gravando') {
                 $states[$id] = $state;
