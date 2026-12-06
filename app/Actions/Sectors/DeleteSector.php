@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sectors;
 
+use App\Events\QuickRepliesChanged;
 use App\Models\QuickReply;
 use App\Models\Sector;
 use App\Models\Workflow;
@@ -32,6 +33,9 @@ class DeleteSector
             $locked->users()->detach();
             $locked->delete();
         });
+
+        // Quem tinha o setor deixa de vê-lo: as respostas rápidas que cada um enxerga mudam.
+        QuickRepliesChanged::dispatch();
     }
 
     /** @return list<string> */

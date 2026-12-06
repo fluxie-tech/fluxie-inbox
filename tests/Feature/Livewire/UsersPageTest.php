@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\QuickRepliesChanged;
 use App\Livewire\Settings\Users;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -11,6 +12,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -148,6 +150,51 @@ class UsersPageTest extends TestCase
         $this->assertSame('Novo Nome', $fresh?->name);
         $this->assertSame($hash, $fresh?->password);
         $this->assertSame([$new->id], $fresh?->sectors()->pluck('sectors.id')->all());
+    }
+
+    public function test_mudar_setores_do_usuario_avisa_as_respostas_rapidas(): void
+    {
+        $target = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $sector = Sector::factory()->create();
+        Event::fake([QuickRepliesChanged::class]);
+
+        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
+            ->call('edit', $target->id)
+            ->set('sectorIds', [$sector->id])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Event::assertDispatchedTimes(QuickRepliesChanged::class, 1);
+    }
+
+    public function test_mudar_o_papel_do_usuario_avisa_as_respostas_rapidas(): void
+    {
+        $target = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        Event::fake([QuickRepliesChanged::class]);
+
+        Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
+            ->call('edit', $target->id)
+            ->set('role', 'supervisor')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Event::assertDispatchedTimes(QuickRepliesChanged::class, 1);
+    }
+
+    public function test_salvar_sem_mudar_setores_nem_papel_nao_avisa(): void
+    {
+        $target = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $sector = Sector::factory()->create();
+        $target->sectors()->attach($sector);
+        Event::fake([QuickRepliesChanged::class]);
+
+        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
+            ->call('edit', $target->id)
+            ->set('name', 'Outro Nome')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Event::assertNotDispatched(QuickRepliesChanged::class);
     }
 
     public function test_senha_nova_na_edicao_troca_a_senha(): void

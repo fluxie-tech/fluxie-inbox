@@ -4,6 +4,7 @@ namespace App\Actions\Users;
 
 use App\Enums\AuditAction;
 use App\Enums\UserRole;
+use App\Events\QuickRepliesChanged;
 use App\Models\User;
 use App\Services\Audit\Auditor;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,11 @@ class SaveUser
         });
 
         $sectorsChanged = ($sectorChanges['attached'] ?? []) !== [] || ($sectorChanges['detached'] ?? []) !== [];
+
+        // Setores e papel decidem quais respostas rápidas a pessoa vê.
+        if ($sectorsChanged || (! $creating && $oldRole !== $role)) {
+            QuickRepliesChanged::dispatch();
+        }
 
         $this->audit($actor, $user, $creating, $dirty, $oldRole, $sectorsChanged);
     }

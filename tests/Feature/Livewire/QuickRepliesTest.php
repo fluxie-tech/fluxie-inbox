@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\QuickRepliesChanged;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Settings\QuickReplies;
 use App\Models\Channel;
@@ -14,6 +15,7 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -60,6 +62,21 @@ class QuickRepliesTest extends TestCase
 
         $this->page()->call('delete', $reply->id);
         $this->assertSame(0, QuickReply::query()->count());
+    }
+
+    public function test_salvar_e_apagar_avisam_as_telas(): void
+    {
+        Event::fake([QuickRepliesChanged::class]);
+        $page = $this->page();
+
+        $page->call('newReply')->set('shortcut', 'preco')->set('body', 'Tabela')->call('save')->assertHasNoErrors();
+        $reply = QuickReply::query()->sole();
+        $page->call('edit', $reply->id)->set('body', 'Nova tabela')->call('save')->assertHasNoErrors();
+        $page->call('delete', $reply->id);
+        Event::assertDispatchedTimes(QuickRepliesChanged::class, 3);
+
+        $page->call('delete', 999999);
+        Event::assertDispatchedTimes(QuickRepliesChanged::class, 3);
     }
 
     /** @return array<string, array{string, string}> */

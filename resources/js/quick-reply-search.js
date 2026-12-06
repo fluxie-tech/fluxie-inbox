@@ -14,3 +14,48 @@ export function filterQuickReplies(replies, draft) {
 
     return query === null ? [] : replies.filter((r) => r.shortcut.startsWith(query)).slice(0, MAX_ITEMS);
 }
+
+/**
+ * Uma lista por página: `get(fetch)` busca uma vez e reaproveita a busca em curso; `invalidate()` deixa a lista velha (aviso do
+ * servidor ou reconexão). Busca que começou antes do `invalidate` entrega a lista a quem pediu, mas não a guarda como nova.
+ */
+export function createQuickReplyCache() {
+    let list = null;
+    let loading = null;
+    let generation = 0;
+
+    return {
+        get(fetch) {
+            if (list !== null) {
+                return Promise.resolve(list);
+            }
+
+            if (loading !== null) {
+                return loading;
+            }
+
+            const started = generation;
+            const request = fetch()
+                .then((result) => {
+                    if (started === generation) {
+                        list = result;
+                    }
+
+                    return result;
+                })
+                .finally(() => {
+                    if (loading === request) {
+                        loading = null;
+                    }
+                });
+
+            return (loading = request);
+        },
+
+        invalidate() {
+            list = null;
+            loading = null;
+            generation++;
+        },
+    };
+}

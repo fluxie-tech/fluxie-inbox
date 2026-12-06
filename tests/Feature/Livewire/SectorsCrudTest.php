@@ -5,6 +5,7 @@ namespace Tests\Feature\Livewire;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\QuickRepliesChanged;
 use App\Livewire\Settings\Sectors;
 use App\Models\QuickReply;
 use App\Models\Sector;
@@ -14,6 +15,7 @@ use App\Models\Workflow;
 use App\Models\WorkflowVersion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -103,6 +105,16 @@ class SectorsCrudTest extends TestCase
 
         $this->assertSoftDeleted($sector);
         $this->assertSame(0, $user->sectors()->count());
+    }
+
+    public function test_apagar_setor_avisa_as_respostas_rapidas(): void
+    {
+        Event::fake([QuickRepliesChanged::class]);
+        $sector = Sector::factory()->create();
+
+        $this->page()->call('remove', $sector->id)->assertHasNoErrors();
+
+        Event::assertDispatchedTimes(QuickRepliesChanged::class, 1);
     }
 
     public function test_apagar_com_ticket_aberto_e_recusado_mas_encerrado_nao_impede(): void

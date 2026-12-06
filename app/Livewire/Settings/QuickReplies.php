@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Events\QuickRepliesChanged;
 use App\Models\QuickReply;
 use App\Models\Sector;
 use Illuminate\Contracts\View\View;
@@ -69,6 +70,7 @@ class QuickReplies extends Component
 
         $reply = $this->editingId === null ? new QuickReply : QuickReply::query()->findOrFail($this->editingId);
         $reply->fill(['shortcut' => $this->shortcut, 'body' => trim($this->body), 'sector_id' => $this->sectorId])->save();
+        QuickRepliesChanged::dispatch();
 
         $this->resetForm();
     }
@@ -77,7 +79,9 @@ class QuickReplies extends Component
     {
         $this->authorize('supervisor');
 
-        QuickReply::query()->whereKey($id)->delete();
+        if (QuickReply::query()->whereKey($id)->delete() > 0) {
+            QuickRepliesChanged::dispatch();
+        }
     }
 
     public function cancel(): void

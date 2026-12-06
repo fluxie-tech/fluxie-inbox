@@ -8,7 +8,7 @@ import { insertAt } from './composer-insert.js';
 import { askConfirm } from './confirm-dialog.js';
 import { consumeEscape } from './escape-consumer.js';
 import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from './mention-search.js';
-import { filterQuickReplies, quickReplyQuery } from './quick-reply-search.js';
+import { createQuickReplyCache, filterQuickReplies, quickReplyQuery } from './quick-reply-search.js';
 import { isReloadingForVersion } from './reload-marker.js';
 import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
@@ -19,6 +19,16 @@ let lastOpenedTicket = null;
 let lastDestroy = { ticketId: null, at: 0 };
 
 document.addEventListener('alpine:init', () => {
+    // Uma lista de respostas rápidas por página (os compositores vêm e vão com a conversa); fica velha com o aviso do servidor ou
+    // na reconexão do tempo real. Guardas: alguns testes montam `document` e `window` sem `querySelector`, `Echo` e `Livewire`.
+    const quickCache = createQuickReplyCache();
+
+    if (document.querySelector?.('meta[name="alert-user"]')?.content) {
+        window.Echo?.private('inbox').listen('.quick-replies.changed', () => quickCache.invalidate());
+    }
+
+    window.Livewire?.on('realtime-reconnected', () => quickCache.invalidate());
+
     // Uma vez por carga do Inbox (fica na raiz, existe mesmo sem ticket aberto): apaga os rascunhos com mais de 7 dias e os
     // dos tickets que o servidor diz estarem encerrados. Falha de storage ou de rede não atrapalha nada.
     window.Alpine.data('draftCleanup', ($wire, userId) => ({
@@ -68,12 +78,11 @@ document.addEventListener('alpine:init', () => {
         mentionStatus: '',
         found: null,
 
-        // Respostas rápidas: a lista vem do servidor na 1ª abertura do botão e a cada abertura do `/`; o resto filtra aqui.
+        // Respostas rápidas: a lista vem do servidor uma vez por página (`quickCache`) e de novo depois de um aviso; o resto filtra aqui.
         // `quickStatus` é próprio: o `onMention` zera o `mentionStatus` a cada tecla sem `@`.
         quickReplies: null,
         quickSlash: false,
         quickToken: 0,
-        quickLoading: null,
         quickMenuOpen: false,
         quickItems: [],
         quickOpen: false,
@@ -241,37 +250,18 @@ document.addEventListener('alpine:init', () => {
             return this.people !== null ? Promise.resolve(this.people) : $wire.mentionable().then((list) => (this.people = list));
         },
 
+        // A lista antiga fica até a nova chegar; resposta de uma chamada anterior à mais recente não a sobrescreve.
         loadQuickReplies() {
-            if (this.quickReplies !== null) {
-                return Promise.resolve(this.quickReplies);
-            }
-
-            // A busca em curso é reaproveitada (`/p` e `/pr` seguidos); falhou, a próxima tentativa busca de novo.
-            return this.quickLoading ?? this.reloadQuickReplies();
-        },
-
-        // Cada abertura do `/` busca de novo: a lista antiga fica até a nova chegar, e resposta atrasada de busca anterior é descartada.
-        reloadQuickReplies() {
             const token = ++this.quickToken;
-            const request = $wire.quickReplyList()
-                // Busca velha: devolve a mais nova (ou a lista já gravada por ela) e engole a própria falha.
-                .then((list) => (token === this.quickToken ? (this.quickReplies = list) : (this.quickLoading ?? this.quickReplies)), (error) => {
-                    if (token === this.quickToken) {
-                        throw error;
-                    }
 
-                    return this.quickLoading ?? this.quickReplies;
-                })
-                .finally(() => token === this.quickToken && (this.quickLoading = null));
-
-            return (this.quickLoading = request);
+            return quickCache.get(() => $wire.quickReplyList()).then((list) => (token === this.quickToken ? (this.quickReplies = list) : list));
         },
 
         toggleQuickMenu() {
             this.quickMenuOpen = !this.quickMenuOpen;
 
             if (this.quickMenuOpen) {
-                this.reloadQuickReplies().catch(() => (this.quickMenuOpen = false));
+                this.loadQuickReplies().catch(() => (this.quickMenuOpen = false));
             }
         },
 
@@ -292,10 +282,8 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            const opening = !this.quickSlash;
-
             this.quickSlash = true;
-            (opening ? this.reloadQuickReplies() : this.loadQuickReplies()).then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
+            this.loadQuickReplies().then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
         },
 
         refreshQuickList() {
@@ -311,7 +299,7 @@ document.addEventListener('alpine:init', () => {
         closeQuickList(event = null) {
             const was = this.quickOpen;
 
-            // Escolher, enviar, sair do campo e Esc fecham a abertura: o próximo `/` busca de novo.
+            // Escolher, enviar, sair do campo e Esc fecham a abertura do `/`.
             this.quickSlash = false;
             this.quickOpen = false;
             this.quickItems = [];

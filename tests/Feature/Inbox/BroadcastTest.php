@@ -7,6 +7,7 @@ use App\Actions\Inbox\CloseTicket;
 use App\Enums\TicketStatus;
 use App\Events\MessageCreated;
 use App\Events\MessageStatusChanged;
+use App\Events\QuickRepliesChanged;
 use App\Events\TicketSeen;
 use App\Events\TicketUpdated;
 use App\Models\Channel;
@@ -94,6 +95,16 @@ class BroadcastTest extends TestCase
         $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
         $this->assertSame('ticket.seen', $event->broadcastAs());
         $this->assertSame(['ticket_id' => 7, 'message_id' => null, 'type' => 'ticket.seen'], $event->broadcastWith());
+    }
+
+    public function test_quick_replies_changed_vai_para_o_canal_da_fila(): void
+    {
+        $event = new QuickRepliesChanged;
+
+        $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
+        $this->assertSame('quick-replies.changed', $event->broadcastAs());
+        $this->assertSame([], $event->broadcastWith());
+        $this->assertSame('realtime', $event->broadcastQueue());
     }
 
     public function test_payload_do_evento_nao_contem_texto(): void
