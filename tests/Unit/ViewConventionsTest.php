@@ -197,7 +197,7 @@ class ViewConventionsTest extends TestCase
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
             'livewire/inbox/partials/composer.blade.php' => 4, // abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
-            'livewire/inbox/transcript.blade.php' => 11, // citação clicável, menu da mensagem (chevron que se funde à bolha) e seus itens, emojis da reação, item do menu Copiar da seleção
+            'livewire/inbox/transcript.blade.php' => 15, // botão mínimo da bolha, citação, itens do menu, emojis, Reenviar e edição (peso do HTML por bolha, decisão do dono 06/12)
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
             'pages/settings/⚡two-factor-setup-modal.blade.php' => 1, // copiar dentro do campo
         ];

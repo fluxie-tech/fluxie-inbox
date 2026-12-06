@@ -40,10 +40,10 @@ Campo e select que dividem a linha com um botão usam `size="sm"` (32 px, raio 6
 
 - **Ícone sem texto** sempre com `aria-label` e, quando couber, `tooltip` (o tooltip só aparece com mouse: o `aria-label` é o que vale em toque e leitor de tela).
 - **Ações vizinhas** usam `flux:button.group` com `variant="filled"` ou `outline` (as variantes `subtle` e `ghost` não se colam).
-- **Carregamento**: `flux:button` com `wire:click` ou `type="submit"` já mostra o spinner e bloqueia o clique; não repetir com `wire:loading` à mão, só `wire:loading.attr="disabled"` quando o botão faz uma chamada longa e há outras ações na tela.
+- **Carregamento**: `flux:button` com `wire:click` ou `type="submit"` já mostra o spinner e bloqueia o clique; não repetir com `wire:loading` à mão, só `wire:loading.attr="disabled"` quando o botão faz uma chamada longa e há outras ações na tela. Exceção: o Reenviar e os Cancelar/Salvar da edição na bolha são `<button>` crus (`.bubble-action`), pelo peso do HTML por bolha (decisão do dono, 06/12); o Reenviar perde o spinner, e o toque em dobro é barrado no servidor pela trava por `updated_at` de `ResendTicketMessage`.
 - **Destrutivo** pede confirmação (`wire:confirm`) e usa o texto do que será perdido.
 - Mantém `wire:click`, `wire:confirm`, `x-on:click`, `data-testid`/`data-test` ao trocar o componente.
-- `<button>` cru só para **gatilho interno** (abas `role="tab"`, itens de menu e de lista selecionável, controles do Alpine). Os que sobram estão listados em `ViewConventionsTest` com o motivo; mudar a lista é uma decisão, não um acaso.
+- `<button>` cru só para **gatilho interno** (abas `role="tab"`, itens de menu e de lista selecionável, controles do Alpine). Os que sobram estão listados em `ViewConventionsTest` com o motivo; mudar a lista é uma decisão, não um acaso. A bolha da conversa é a outra exceção aprovada (botão mínimo do menu, Reenviar e edição), contada em `ViewConventionsTest`.
 - Cru que precisa parecer Flux copia as proporções do componente grátis equivalente (ex.: "Responder | Nota privada" usa o desenho do
   `flux:radio.group variant="segmented"`: trilho `h-8 rounded-lg bg-muted p-[3px]`, opção `rounded-md px-3 text-sm font-medium`,
   escolhida em `bg-surface shadow-xs`). Os componentes Pro (fluxui.dev) servem só de referência visual; nunca copiar o código deles.

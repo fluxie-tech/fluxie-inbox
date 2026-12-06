@@ -163,8 +163,8 @@
                             <textarea x-model="editText" x-on:input="clearNotice()" rows="3" maxlength="4096" class="w-full rounded-md border border-line bg-surface px-2 py-1 text-sm" aria-label="Novo texto da mensagem"></textarea>
                             <p role="status" aria-live="polite" x-text="editNotice" class="text-xs text-danger empty:hidden"></p>
                             <div class="flex justify-end gap-2 text-xs">
-                                <flux:button type="button" size="xs" variant="subtle" x-on:click="cancelEdit()">Cancelar</flux:button>
-                                <flux:button type="button" size="xs" variant="primary" x-on:click="saveEdit()">Salvar</flux:button>
+                                <button type="button" class="bubble-action" x-on:click="cancelEdit()">Cancelar</button>
+                                <button type="button" class="bubble-action bubble-action--primary" x-on:click="saveEdit()">Salvar</button>
                             </div>
                         </div>
                     @endif
@@ -203,11 +203,11 @@
 
             @if ($v->resend === 'safe')
                 <div class="px-1.5 py-[3px]">
-                    <flux:button type="button" size="xs" variant="subtle" wire:click="$parent.resend({{ $message->id }}, true)">Reenviar</flux:button>
+                    <button type="button" class="bubble-action" wire:click="$parent.resend({{ $message->id }}, true)">Reenviar</button>
                 </div>
             @elseif ($v->resend === 'confirm')
                 <div class="px-1.5 py-[3px]">
-                    <flux:button type="button" size="xs" variant="subtle" wire:click="$parent.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de reenviar. Reenviar mesmo assim?" data-confirm-label="Reenviar" data-confirm-tone="primary">Reenviar</flux:button>
+                    <button type="button" class="bubble-action" wire:click="$parent.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de reenviar. Reenviar mesmo assim?" data-confirm-label="Reenviar" data-confirm-tone="primary">Reenviar</button>
                 </div>
             @endif
 

@@ -213,6 +213,9 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertSame(1, substr_count($html, 'x-model="editText"'));
         $this->assertStringContainsString('saveEdit()', $html);
         $this->assertDoesNotMatchRegularExpression('/saveEdit\(\d/', $html);
+        $this->assertStringContainsString('<button type="button" class="bubble-action" x-on:click="cancelEdit()">Cancelar</button>', $html);
+        $this->assertStringContainsString('<button type="button" class="bubble-action bubble-action--primary" x-on:click="saveEdit()">Salvar</button>', $html);
+        $this->assertStringNotContainsString('data-flux-button', $html);
     }
 
     public function test_chevron_aberto_fica_visivel_mesmo_sem_o_ponteiro_na_bolha(): void
