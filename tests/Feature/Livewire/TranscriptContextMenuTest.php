@@ -71,7 +71,7 @@ class TranscriptContextMenuTest extends TestCase
         [$me, $ticket] = $this->conversa();
         $this->actingAs($me);
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
 
         $this->assertSame(1, substr_count($html, 'x-data="conversationContextMenu"'));
         $this->assertStringContainsString('data-selection-menu', $html);
@@ -173,7 +173,7 @@ class TranscriptContextMenuTest extends TestCase
         [$me, $ticket] = $this->conversa();
         $this->actingAs($me);
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
 
         foreach (['data-message-actions', 'quick-react-bar', 'data-menu-button', 'editingId'] as $ausente) {
             $this->assertStringNotContainsString($ausente, $html);
