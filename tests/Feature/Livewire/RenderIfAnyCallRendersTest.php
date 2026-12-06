@@ -28,8 +28,6 @@ class RenderIfAnyCallRendersTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const EVENT = 'echo-private:inbox,.ticket.updated';
-
     private Ticket $ticket;
 
     private Ticket $other;
@@ -54,7 +52,7 @@ class RenderIfAnyCallRendersTest extends TestCase
     /** @return array{method: string, params: array<int, mixed>, path: string} */
     private function event(Ticket $ticket): array
     {
-        return ['method' => '__dispatch', 'params' => [self::EVENT, [['ticket_id' => $ticket->id]]], 'path' => ''];
+        return ['method' => '__dispatch', 'params' => ['echo-private:ticket.'.$this->ticket->id.',.ticket.updated', [['ticket_id' => $ticket->id]]], 'path' => ''];
     }
 
     public function test_evento_de_outro_ticket_antes_do_proprio_ainda_redesenha(): void
@@ -97,7 +95,7 @@ class RenderIfAnyCallRendersTest extends TestCase
 
         // O número de estourados não mudou (skipRender), mas o refresh da mesma requisição precisa do redesenho.
         $screen->update(calls: [
-            ['method' => '__dispatch', 'params' => [self::EVENT, [[]]], 'path' => ''],
+            ['method' => '__dispatch', 'params' => ['echo-private:inbox,.ticket.updated', [[]]], 'path' => ''],
             ['method' => '__dispatch', 'params' => ['alerts-refresh', []], 'path' => ''],
         ]);
 

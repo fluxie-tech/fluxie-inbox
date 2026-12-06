@@ -98,9 +98,22 @@ class BroadcastTest extends TestCase
             $event->broadcastWith(),
         );
         $this->assertEquals(
-            [new PrivateChannel('inbox'), new PrivateChannel('users.'.$ticket->assigned_user_id)],
+            [new PrivateChannel('inbox'), new PrivateChannel('ticket.'.$ticket->id), new PrivateChannel('users.'.$ticket->assigned_user_id)],
             array_values($event->broadcastOn()),
         );
+    }
+
+    public function test_eventos_do_ticket_saem_tambem_no_canal_privado_do_ticket(): void
+    {
+        $ticket = Ticket::factory()->for($this->channel)->create();
+        $message = Message::factory()->for($ticket)->create();
+
+        foreach ([new MessageCreated($message->load('ticket')), new MessageStatusChanged($message), new TicketUpdated($ticket)] as $event) {
+            $names = array_map(fn ($channel): string => $channel->name, $event->broadcastOn());
+
+            $this->assertContains('private-ticket.'.$ticket->id, $names);
+            $this->assertContains('private-inbox', $names);
+        }
     }
 
     public function test_reverb_so_aceita_a_origem_do_app_por_padrao(): void

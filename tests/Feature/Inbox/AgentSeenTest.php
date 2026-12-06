@@ -97,7 +97,7 @@ class AgentSeenTest extends TestCase
         $this->assertSame(1, $this->unread());
 
         Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
-            ->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
+            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
 
         $this->assertSame(0, $this->unread());
     }
@@ -110,7 +110,7 @@ class AgentSeenTest extends TestCase
 
         $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
             ->set('visible', false)
-            ->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
+            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
 
         $this->assertSame(1, $this->unread());
         Queue::assertPushed(MarkTicketSeenJob::class);

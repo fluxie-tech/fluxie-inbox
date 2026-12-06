@@ -36,13 +36,18 @@ class TicketTags extends Component
         $this->ticket();
     }
 
+    /** @return array<string, string> */
+    public function getListeners(): array
+    {
+        return ['echo-private:ticket.'.$this->ticketId.',.ticket.updated' => 'refresh'];
+    }
+
     /**
      * Outra pessoa mudou o ticket: as etiquetas se atualizam sem esperar uma interação. Evento de outro ticket não redesenha;
      * a reconexão (sem payload) relê sempre.
      *
      * @param  array{ticket_id?: int|string}  $payload
      */
-    #[On('echo-private:inbox,.ticket.updated')]
     #[On('realtime-reconnected')]
     #[On('echo-private:inbox,.tags.changed')]
     public function refresh(array $payload = []): void

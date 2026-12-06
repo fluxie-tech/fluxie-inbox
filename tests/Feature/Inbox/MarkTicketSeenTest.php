@@ -106,11 +106,11 @@ class MarkTicketSeenTest extends TestCase
         $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
             ->test(Transcript::class, ['ticketId' => $this->ticket->id]);
 
-        $screen->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'out']);
-        $screen->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $this->ticket->id + 1, 'direction' => 'in']);
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'out']);
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id + 1, 'direction' => 'in']);
         Queue::assertNotPushed(MarkTicketSeenJob::class);
 
-        $screen->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
         Queue::assertPushed(MarkTicketSeenJob::class, 1);
     }
 }

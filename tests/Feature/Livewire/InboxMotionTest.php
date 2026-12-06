@@ -182,7 +182,7 @@ class InboxMotionTest extends TestCase
         $t = $this->transcript();
 
         Message::query()->latest('id')->firstOrFail()->update(['delivery_status' => DeliveryStatus::READ]);
-        $t->dispatch('echo-private:inbox,.message.status', payload: ['ticket_id' => $this->ticket->id]);
+        $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.status', payload: ['ticket_id' => $this->ticket->id]);
 
         $this->assertTrue($this->pulou($t));
     }

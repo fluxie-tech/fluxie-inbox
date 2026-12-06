@@ -44,10 +44,19 @@ class Transcript extends Component
     #[Locked]
     public int $shown = TranscriptQuery::PAGE;
 
+    /** @return array<string, string> */
+    public function getListeners(): array
+    {
+        $channel = 'echo-private:ticket.'.$this->ticketId;
+
+        return [
+            $channel.',.message.created' => 'refreshForEvent',
+            $channel.',.message.status' => 'refreshForEvent',
+            $channel.',.ticket.updated' => 'refreshForEvent',
+        ];
+    }
+
     /** @param  array<string, mixed>  $payload */
-    #[On('echo-private:inbox,.message.created')]
-    #[On('echo-private:inbox,.message.status')]
-    #[On('echo-private:inbox,.ticket.updated')]
     public function refreshForEvent(array $payload = []): void
     {
         $id = $payload['ticket_id'] ?? null;

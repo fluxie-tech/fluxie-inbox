@@ -124,8 +124,6 @@ dono decide quais entram depois da medição no staging.
 - `resources/js/voice-config.js:7` (`webm-to-ogg`) e `resources/js/flow-editor.js:4-7` no bundle de toda página. Saída: `import()`.
 - `resources/views/layouts/app/sidebar.blade.php:58-114`: cabeçalho de celular duplicado com um segundo `QueueDensity`. Celular
   está fora desde 23/11; só com o dono.
-- Conversa aberta ouve o canal da empresa e descarta os outros tickets (`app/Livewire/Inbox/Transcript.php:44-55`). Saída: canal
-  por ticket.
 - Trocar de conversa enquanto chega `ticket.updated` do próprio ticket que se deixa (medido aos 300 ms, CPU 6x): ~13 "Undefined
   variable" no console por troca. O cartão do contato e as etiquetas ainda são os certos quando a requisição sai, e o Livewire
   morfa a resposta num componente já removido. Só ruído, a tela fica certa. O evento de outro ticket já não causa isso (Task 7b).
