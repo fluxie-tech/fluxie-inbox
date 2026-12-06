@@ -221,3 +221,40 @@ test('campo que perdeu o foco enquanto a lista carregava não abre a lista', asy
 
     assert.equal(composer.quickOpen, false);
 });
+
+test('reabrir a lista busca de novo e digitar com ela aberta não busca', async () => {
+    const { composer, field, calls } = open();
+
+    type(composer, field, '/p');
+    type(composer, field, '/pr');
+    await settle();
+    assert.equal(calls.list, 1);
+
+    type(composer, field, 'oi');
+    type(composer, field, '/p');
+    await settle();
+    assert.equal(calls.list, 2);
+});
+
+test('a lista antiga fica até a nova chegar e resposta atrasada não sobrescreve a mais nova', async () => {
+    const resolvers = [];
+    const { composer, field } = open({ list: () => new Promise((r) => resolvers.push(r)) });
+    const fresh = [{ id: 9, shortcut: 'novo', body: 'Novo.' }];
+
+    type(composer, field, '/p');
+    resolvers[0](replies);
+    await settle();
+    type(composer, field, 'oi');
+    type(composer, field, '/n');
+    assert.equal(composer.quickReplies.length, 3);
+
+    type(composer, field, 'oi');
+    type(composer, field, '/n');
+    resolvers[2](fresh);
+    await settle();
+    resolvers[1](replies);
+    await settle();
+
+    assert.deepEqual(composer.quickReplies, fresh);
+    assert.equal(composer.quickOpen, true);
+});

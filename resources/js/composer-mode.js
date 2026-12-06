@@ -68,9 +68,11 @@ document.addEventListener('alpine:init', () => {
         mentionStatus: '',
         found: null,
 
-        // Respostas rápidas: a lista vem do servidor uma vez por compositor (na 1ª abertura do botão ou no 1º `/`); o resto filtra aqui.
+        // Respostas rápidas: a lista vem do servidor na 1ª abertura do botão e a cada abertura do `/`; o resto filtra aqui.
         // `quickStatus` é próprio: o `onMention` zera o `mentionStatus` a cada tecla sem `@`.
         quickReplies: null,
+        quickSlash: false,
+        quickToken: 0,
         quickLoading: null,
         quickMenuOpen: false,
         quickItems: [],
@@ -245,9 +247,17 @@ document.addEventListener('alpine:init', () => {
             }
 
             // A busca em curso é reaproveitada (`/p` e `/pr` seguidos); falhou, a próxima tentativa busca de novo.
-            this.quickLoading ??= $wire.quickReplyList().then((list) => (this.quickReplies = list)).finally(() => (this.quickLoading = null));
+            return this.quickLoading ?? this.reloadQuickReplies();
+        },
 
-            return this.quickLoading;
+        // Cada abertura do `/` busca de novo: a lista antiga fica até a nova chegar, e resposta atrasada de busca anterior é descartada.
+        reloadQuickReplies() {
+            const token = ++this.quickToken;
+            const request = $wire.quickReplyList()
+                .then((list) => (token === this.quickToken ? (this.quickReplies = list) : (this.quickLoading ?? this.quickReplies)))
+                .finally(() => token === this.quickToken && (this.quickLoading = null));
+
+            return (this.quickLoading = request);
         },
 
         toggleQuickMenu() {
@@ -270,12 +280,16 @@ document.addEventListener('alpine:init', () => {
             }
 
             if (quickReplyQuery(event.target.value) === null) {
+                this.quickSlash = false;
                 this.closeQuickList();
 
                 return;
             }
 
-            this.loadQuickReplies().then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
+            const opening = !this.quickSlash;
+
+            this.quickSlash = true;
+            (opening ? this.reloadQuickReplies() : this.loadQuickReplies()).then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
         },
 
         refreshQuickList() {

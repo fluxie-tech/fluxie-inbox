@@ -134,7 +134,6 @@ Branch `perf/conversa-leve`, da revisão final.
 - Task 5 M4: corrida com cliques rápidos entre bolhas. Refazer a conferência depois do D1 (troca sem `actionsOpen=false`).
 - Task 5: `saveEdit` (`resources/js/conversation-context-menu.js`) descarta o texto em silêncio quando a bolha deixou de ser
   editável (prazo de 15 min).
-- Task 6: a lista de respostas rápidas carrega uma vez por compositor; resposta nova da Configuração só aparece ao trocar de ticket.
 - D4: uma vez (720p), na primeira abertura do menu de uma bolha de saída, o menu saiu 8,8 px da tela (l=1079, r=1288,8). Não se
   repetiu. Hipótese: largura medida antes da hora em `placeMenu` (`resources/js/menu-placement.js`).
 
