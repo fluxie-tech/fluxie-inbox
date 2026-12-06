@@ -26,6 +26,15 @@ class ScheduleTest extends TestCase
         return $event;
     }
 
+    public function test_comando_agendado_a_cada_cinco_minutos(): void
+    {
+        $event = $this->event('app:refresh-channel-status');
+
+        $this->assertSame('*/5 * * * *', $event->expression);
+        $this->assertTrue($event->withoutOverlapping);
+        $this->assertSame(10, $event->expiresAt);
+    }
+
     public function test_backup_diario_as_0215_sem_sobreposicao(): void
     {
         $event = $this->event('app:backup-database');

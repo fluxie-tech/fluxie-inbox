@@ -141,16 +141,6 @@ Branch `perf/conversa-leve`, da revisão final.
 - D4: uma vez (720p), na primeira abertura do menu de uma bolha de saída, o menu saiu 8,8 px da tela (l=1079, r=1288,8). Não se
   repetiu. Hipótese: largura medida antes da hora em `placeMenu` (`resources/js/menu-placement.js`).
 
-## Menores adiados do "status do canal fora de ordem" (05/12/2026)
-
-Branch `fix/status-canal-fora-de-ordem`, revisão final.
-
-- `app/Services/Waha/ChannelLink.php:17-23` (pré-existente): `start()` grava STARTING com o relógio do app depois de o WAHA já ter
-  iniciado a sessão; um WORKING processado nesse meio tempo é sobrescrito. Só roda pela tela de Canais, que consulta o status
-  sozinha e corrige. Mesmo tipo de limite do `refresh` anotado no plano.
-- Webhook `session.status` que esgota as repetições e nunca chega (app fora do ar por mais de ~13 min): o canal fica no último
-  status até abrir Canais. Saída: reconsultar a sessão pelo scheduler ou no boot. Oferecer ao dono.
-
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.

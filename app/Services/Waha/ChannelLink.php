@@ -16,10 +16,18 @@ final class ChannelLink
 
     public function start(Channel $channel): void
     {
+        $before = $channel->last_event_at;
+
         (new ChannelSession($channel))->start();
 
         $this->calls->applyQuietly($channel);
-        $this->setStatus($channel, ChannelStatus::STARTING);
+
+        // Um `session.status` que chegou durante o início é mais novo que este STARTING: não o sobrescreve.
+        $channel->refresh();
+
+        if ($channel->last_event_at?->toIso8601String() === $before?->toIso8601String()) {
+            $this->setStatus($channel, ChannelStatus::STARTING);
+        }
     }
 
     public function stop(Channel $channel): void
