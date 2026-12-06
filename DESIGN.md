@@ -448,11 +448,14 @@ Só `flux:button`; regras completas em `docs/ui-botoes.md`.
   "Som desligado neste navegador" com "Ativar som". Mesma regra de antes (sem som ativo e sem lembrança, ou alerta crítico); não é
   faixa e não se dispensa.
   Um `role="status"` fora do botão anuncia o aviso ao leitor de tela quando o ícone aparece.
+  O horário de cada alerta ("há 3 minutos") vem pronto do servidor e só muda quando o sino redesenha (novo alerta ou navegação).
 - **Linha de avisos:** uma só faixa no topo (`surface`, borda de baixo `line`, texto `ink` de 12 px, cerca de 30 px), em vez de
   uma faixa colorida por aviso. Cada aviso é um ponto de 8 px (só ele leva a cor: `danger`, `warn`, `ok`) e o texto. Ordem:
   WhatsApp desconectado, sem conexão com o servidor (vermelhos, `role="alert"`), reconectando (âmbar), SLA estourado e "WhatsApp
   voltou" (`role="status"`). A conexão é âmbar nos primeiros 30 s e vermelha depois; som crítico e balão só no vermelho. Só a
   lista de canais encolhe (nome inteiro no `title`). Um ✕ dispensa todos os avisos à vista; sem nenhum à vista, a linha some.
+  É o único aviso de WhatsApp desconectado: o menu lateral não repete, nem recolhido. A regra é canal a canal (canal ativo com
+  queda confirmada).
 - **Tela Equipe** (`/equipe`, supervisor e admin; item `users` no menu): uma linha por usuário ativo num painel `divide-y`:
   ponto de 8 px (`ok` cheio online, só borda `ink-3` offline) com o texto "online"/"offline" ao lado (leitor de tela lê o estado),
   nome, "em 2026-000010 (Contato)" com link `/inbox?ticket=ID` quando o usuário está vendo uma conversa Aguardando ou Em atendimento,

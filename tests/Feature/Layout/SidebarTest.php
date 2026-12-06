@@ -352,27 +352,15 @@ class SidebarTest extends TestCase
         $this->assertSame(0, $xpath->query('//*[@data-test="sla-badge"]')->length);
     }
 
-    public function test_aviso_quando_nenhum_canal_esta_conectado(): void
+    public function test_menu_lateral_nao_repete_o_aviso_da_faixa(): void
     {
         Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
 
-        $this->assertStringContainsString('WhatsApp desconectado', $this->page(UserRole::ATENDENTE));
-    }
-
-    public function test_aviso_de_whatsapp_tem_texto_e_icone_com_rotulo_para_a_sidebar_fechada(): void
-    {
-        Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
-
-        $xpath = $this->xpath($this->page(UserRole::ATENDENTE));
-        $notice = $xpath->query('//*[@data-test="whatsapp-down"]')->item(0);
-
-        $this->assertNotNull($notice);
-        $this->assertSame('WhatsApp desconectado', $xpath->query('.//*[@aria-label="WhatsApp desconectado"]', $notice)->item(0)?->getAttribute('aria-label'));
-        // `aria-label` num elemento sem papel costuma ser ignorado por leitores de tela: o ícone precisa de `role="img"`.
-        $this->assertSame('img', $xpath->query('.//*[@aria-label="WhatsApp desconectado"]', $notice)->item(0)?->getAttribute('role'));
-        $text = $xpath->query('.//p', $notice)->item(0);
-        $this->assertStringContainsString('As mensagens ficam aguardando', (string) $text?->textContent);
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:hidden', (string) $text?->getAttribute('class'));
+        foreach ([[UserRole::ATENDENTE, '/inbox'], [UserRole::ADMIN, '/inbox'], [UserRole::ADMIN, route('profile.edit')]] as [$role, $url]) {
+            $xpath = $this->xpath($this->page($role, $url));
+            $this->assertSame(0, $xpath->query('//*[@data-test="whatsapp-down"]')->length, $role->value.' '.$url);
+            $this->assertGreaterThan(0, $xpath->query('//*[@role="alert"][contains(., "WhatsApp desconectado")]')->length, $role->value.' '.$url);
+        }
     }
 
     public function test_o_nome_acessivel_da_marca_contem_o_texto_visivel(): void

@@ -109,3 +109,8 @@ e tratar o que aparecer.
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
 - Futuro app/parte mobile separado (auditoria em `docs/ux-audit/2026-11-15-ux-audit-mobile.md`, branch local `docs/ux-audit-mobile`).
+
+## Achados de 06/12 (navegador leve 2, parte 1b)
+
+- 06/12, perf/navegador-leve-2-limpezas (achado na conferência visual, anterior à fatia): `resources/views/components/conversation-header-line.blade.php:13` — no Histórico com a ficha aberta em 360x800 a página rola 25 px na horizontal (`scrollWidth` 385 > 360); a linha do cabeçalho com `basis-full` não encolhe. Em 390 não ocorre.
+- 06/12, perf/navegador-leve-2-limpezas (observação, anterior à fatia): `resources/views/livewire/inbox/composer.blade.php:33` — com o canal fora, o compositor ainda mostra o aviso amarelo "O WhatsApp deste canal está desconectado..." além da faixa do topo. Decidir se fica (é contextual ao envio) ou sai pela regra da faixa.

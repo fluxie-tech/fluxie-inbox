@@ -8,7 +8,6 @@ use App\Models\Channel;
 use App\Models\User;
 use App\Notifications\ChannelDown;
 use App\Notifications\ChannelUp;
-use App\Support\SidebarState;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -74,7 +73,6 @@ class ChannelDownGraceTest extends TestCase
         $this->at(30);
         $this->runConfirmJobs();
         $this->assertSame(0, Channel::query()->confirmedDown()->count());
-        $this->assertFalse(app(SidebarState::class)->whatsappDown());
 
         $this->at(61);
         $this->runConfirmJobs();
@@ -82,7 +80,6 @@ class ChannelDownGraceTest extends TestCase
         Notification::assertSentTo($this->user, ChannelDown::class);
         $this->assertNotNull($channel->fresh()->down_alerted_at);
         $this->assertSame([$channel->id], Channel::query()->confirmedDown()->pluck('id')->all());
-        $this->assertTrue(app(SidebarState::class)->whatsappDown());
     }
 
     public function test_volta_so_avisa_se_a_queda_foi_anunciada(): void

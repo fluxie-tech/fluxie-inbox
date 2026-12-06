@@ -17,10 +17,15 @@
 @endphp
 
 {{-- `@container`: o QR (224 px) só fica ao lado das informações quando o cartão tem largura para os dois (em 1280 há dois cartões de ~310 px). --}}
-<x-panel wire:poll.5s="refreshStatus" class="@container" :title="$channel->name" :subtitle="$channel->phoneLabel() ?? 'número ainda não lido'">
+<x-panel class="@container" :title="$channel->name" :subtitle="$channel->phoneLabel() ?? 'número ainda não lido'">
     <x-slot:actions>
         <x-status-badge :tone="$tone">{{ $label }}</x-status-badge>
     </x-slot:actions>
+
+    {{-- Conectado, o estado chega pelo evento `channel.status` e pela reconsulta agendada (`app:refresh-channel-status`); o poll de 5 s fica só para o QR e a conexão. --}}
+    @if ($status !== \App\Enums\ChannelStatus::WORKING)
+        <div data-channel-poll wire:key="channel-poll-{{ $channel->id }}" wire:poll.5s="refreshStatus" hidden></div>
+    @endif
 
     @if ($channel->previous_phone && $channel->phone_changed_at?->gt(now()->subDays(7)))
         <p class="border-b border-line px-4 py-3 text-xs text-warn" role="status">

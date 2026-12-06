@@ -39,11 +39,24 @@ class ReportsMarkupTest extends TestCase
 
     public function test_titulos_dos_paineis_tem_16px(): void
     {
-        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->html();
+        $xpath = $this->page();
 
         foreach (['Aguardando resposta além do SLA', 'Volume por setor', 'Desempenho por atendente'] as $titulo) {
-            $this->assertMatchesRegularExpression('/<h2 class="text-base font-semibold [^"]*">'.$titulo.'<\/h2>/u', $html);
+            $h2 = $xpath->query("//*[@data-panel-header]//h2[normalize-space()='{$titulo}']")->item(0);
+            $this->assertInstanceOf(\DOMElement::class, $h2, $titulo);
+            $classes = explode(' ', $h2->getAttribute('class'));
+            $this->assertContains('text-base', $classes, $titulo);
+            $this->assertContains('font-semibold', $classes, $titulo);
         }
+    }
+
+    public function test_paineis_dos_relatorios_sao_o_x_panel(): void
+    {
+        $xpath = $this->page();
+
+        $this->assertSame(5, $xpath->query('//*[@data-panel]/*[1][@data-panel-header]//h2')->length);
+        $this->assertSame(4, $xpath->query('//*[@data-panel]/*[@data-panel-header]//*[@data-panel-subtitle]')->length);
+        $this->assertSame(0, $xpath->query('//*[@data-panel]/*[@data-panel-header]//*[@data-panel-subtitle][normalize-space()=""]')->length);
     }
 
     private function page(): \DOMXPath

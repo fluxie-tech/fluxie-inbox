@@ -1,6 +1,6 @@
 // "há 3 minutos" que continua certo: o servidor desenha o texto uma vez e ele congelaria; aqui o navegador recalcula a partir
-// do instante gravado (ISO 8601), a cada 30 s. Usado no sino de alertas (resources/views/livewire/alerts/bell.blade.php) e no card da
-// Fila (estilo `narrow`: "há 3 min").
+// do instante gravado (ISO 8601), a cada 30 s. Usado no card da Fila
+// (estilo `narrow`: "há 3 min").
 
 const UNITS = [
     ['day', 86400],
@@ -10,7 +10,6 @@ const UNITS = [
 ];
 
 const formatters = {
-    long: new Intl.RelativeTimeFormat('pt-BR', { numeric: 'always' }),
     narrow: new Intl.RelativeTimeFormat('pt-BR', { numeric: 'always', style: 'narrow' }),
 };
 
@@ -70,7 +69,7 @@ if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => onVisibility(document.visibilityState, clock));
 
     document.addEventListener('alpine:init', () => {
-        window.Alpine.data('relativeTime', (iso, style = 'long') => ({
+        window.Alpine.data('relativeTime', (iso, style = 'narrow') => ({
             label: label(iso, style),
             off: null,
 

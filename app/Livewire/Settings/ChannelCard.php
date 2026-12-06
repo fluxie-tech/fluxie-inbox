@@ -21,7 +21,10 @@ use Throwable;
 
 /**
  * Um número de WhatsApp na tela de Canais: conexão, QR, pareamento e texto de teste.
+ * `alerts-refresh` (o tempo real reconectou): redesenha e relê o canal, e o poll volta se ele não estiver WORKING (o `channel.status`
+ * pode ter se perdido na queda do websocket).
  */
+#[On('alerts-refresh')]
 class ChannelCard extends Component
 {
     use RecoversHistory;

@@ -38,7 +38,7 @@
                             @if ($item['detail'] !== '')
                                 <span class="block truncate text-xs text-ink-3">{{ $item['detail'] }}</span>
                             @endif
-                            <time datetime="{{ $item['at'] }}" x-data="relativeTime('{{ $item['at'] }}')" x-text="label" class="block text-xs text-ink-3">{{ $item['time'] }}</time>
+                            <time datetime="{{ $item['at'] }}" class="block text-xs text-ink-3">{{ $item['time'] }}</time>
                         </span>
                         @if ($item['unread'])
                             <span class="mt-1 size-2 shrink-0 rounded-full bg-accent"><span class="sr-only">não lido</span></span>

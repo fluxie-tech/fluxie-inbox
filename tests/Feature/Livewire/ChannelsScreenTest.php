@@ -16,6 +16,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -649,14 +650,59 @@ class ChannelsScreenTest extends TestCase
         $this->assertSame(1, $xpath->query($this->panel('Últimos eventos'))->length);
     }
 
+    public function test_cartao_conectado_nao_consulta_o_waha_a_cada_5s(): void
+    {
+        $channel = Channel::factory()->connected()->create(['name' => 'Comercial']);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
+            ->assertDontSeeHtml('wire:poll.5s');
+    }
+
+    public function test_cartao_volta_a_consultar_quando_o_canal_cai(): void
+    {
+        $channel = Channel::factory()->connected()->create(['name' => 'Comercial']);
+        $card = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->assertDontSeeHtml('wire:poll.5s');
+
+        // Direto no banco, sem o observer (alertas e jobs não importam aqui): o cartão relê o canal no próximo request.
+        Channel::query()->whereKey($channel->id)->update(['status' => ChannelStatus::STOPPED->value]);
+
+        $card->dispatch('echo-private:inbox,.channel.status', ['channel_id' => $channel->id, 'status' => 'STOPPED'])
+            ->assertSeeHtml('wire:poll.5s="refreshStatus"');
+    }
+
+    public function test_cartao_relê_o_canal_quando_o_tempo_real_reconecta(): void
+    {
+        $channel = Channel::factory()->connected()->create(['name' => 'Comercial']);
+        $card = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->assertDontSeeHtml('wire:poll.5s');
+
+        // A queda do websocket perdeu o evento `channel.status`: o banco já mudou e só o reconectar avisa a tela.
+        Channel::query()->whereKey($channel->id)->update(['status' => ChannelStatus::STOPPED->value]);
+
+        $card->dispatch('alerts-refresh')
+            ->assertSeeHtml('wire:poll.5s="refreshStatus"');
+    }
+
+    public function test_recuperacao_pedida_no_canal_conectado_segue_com_o_poll_do_resultado(): void
+    {
+        Queue::fake();
+        $channel = Channel::factory()->connected()->create();
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
+            ->call('recover')
+            ->assertSeeHtml('wire:poll.3s="checkRecoverResult"')
+            ->assertDontSeeHtml('wire:poll.5s');
+    }
+
     public function test_cartao_do_canal_mantem_os_estados(): void
     {
         $qr = Channel::factory()->create(['name' => 'Financeiro', 'status' => ChannelStatus::SCAN_QR_CODE]);
         $html = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $qr])->set('qrValue', 'abc')->html();
         $xpath = $this->xpath($html);
 
-        $root = '//*[@data-panel][@*[name()="wire:poll.5s"]="refreshStatus"][./*[@data-panel-header]//h2[normalize-space()="Financeiro"]]';
-        $this->assertSame(1, $xpath->query($root)->length, 'o painel é a raiz com o poll');
+        $root = '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="Financeiro"]]';
+        $this->assertSame(1, $xpath->query($root)->length, 'o painel é a raiz');
+        $this->assertSame(1, $xpath->query($root.'/*[@data-channel-poll][@*[name()="wire:poll.5s"]="refreshStatus"]')->length, 'QR em leitura consulta a cada 5 s');
+        $this->assertSame(0, $xpath->query('//*[@data-panel][@*[name()="wire:poll.5s"]]')->length);
         $this->assertSame(1, $xpath->query($root.'//*[@x-ref="canvas"][@*[name()="wire:ignore"]]')->length);
         $this->assertSame(1, $xpath->query($root.'//*[contains(., "O QR é renovado automaticamente.")][not(*)]')->length);
         $this->assertSame(1, $xpath->query($root.'//button[@*[name()="wire:click"]="connect"][contains(., "Gerar novo QR")]')->length);

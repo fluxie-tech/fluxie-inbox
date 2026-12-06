@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Google\ContactSyncStatus;
 use App\Services\Google\GoogleAccount;
+use Illuminate\Database\Eloquent\Collection;
 
 /** O que a ficha do contato mostra além do formulário: etiquetas, sincronização com o Google e atendimentos anteriores. */
 class ContactCardData
@@ -18,9 +19,12 @@ class ContactCardData
     public function __construct(private readonly ContactSyncStatus $syncStatus, private readonly GoogleAccount $account) {}
 
     /**
+     * `links` diz, por atendimento anterior, se o usuário o lê (`mine`) e como abri-lo: encerrado vai ao Histórico; aberto, na Fila
+     * (`compact` sem `readonly`, o único com `$parent.select`), seleciona (`select`); nos outros vai à Inbox por link.
+     *
      * @return array<string, mixed>
      */
-    public function for(Contact $contact, ?int $currentTicketId, User $user): array
+    public function for(Contact $contact, ?int $currentTicketId, User $user, bool $compact, bool $readonly): array
     {
         $others = Ticket::query()->where('contact_id', $contact->id)->when($currentTicketId !== null, fn ($query) => $query->whereKeyNot($currentTicketId));
         $history = (clone $others)->with(['sector', 'channel', 'closeReason'])->latest('opened_at')->limit(self::HISTORY_LIMIT)->get();
@@ -38,11 +42,33 @@ class ContactCardData
             'history' => $history,
             'historyTotal' => $historyTotal,
             'hasMore' => $historyTotal > self::HISTORY_LIMIT,
-            'openable' => Ticket::query()->readableBy($user)->whereIn('id', $history->modelKeys())->pluck('id')->all(),
+            'links' => $this->links($history, $user, $compact, $readonly),
             // "Conversar" abre Nova conversa com o contato: em ticket ativo a conversa já está aberta, então só serve em encerrado ou sem ticket.
             'canChat' => $current === null || $current->status === TicketStatus::ENCERRADO,
             'currentChannelId' => $current?->channel_id,
         ];
+    }
+
+    /**
+     * @param  Collection<int, Ticket>  $history
+     * @return array<int, array{mine: bool, href: ?string, select: bool}>
+     */
+    private function links(Collection $history, User $user, bool $compact, bool $readonly): array
+    {
+        $readable = Ticket::query()->readableBy($user)->whereIn('id', $history->modelKeys())->pluck('id')->all();
+
+        return $history->mapWithKeys(function (Ticket $past) use ($readable, $compact, $readonly): array {
+            $mine = in_array($past->id, $readable, true);
+            $closed = $past->status === TicketStatus::ENCERRADO;
+            $select = $mine && ! $closed && $compact && ! $readonly;
+            $href = match (true) {
+                $mine && $closed => route('historico', ['ticketId' => $past->id]),
+                $mine && ! $select => route('inbox', ['ticket' => $past->id]),
+                default => null,
+            };
+
+            return [$past->id => ['mine' => $mine, 'href' => $href, 'select' => $select]];
+        })->all();
     }
 
     public function hasTicket(int $contactId, int $ticketId): bool
