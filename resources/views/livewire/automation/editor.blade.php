@@ -6,6 +6,9 @@
     data-config="{{ json_encode($config, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) }}"
     x-on:keydown.window="shortcut($event)"
 >
+    {{-- O Alpine do editor só é carregado aqui. A página abre por carga completa (o link em automation/index não usa wire:navigate): o módulo executa antes do Livewire iniciar o Alpine e registra `flowEditor` em `alpine:init`. --}}
+    @vite('resources/js/flow-editor.js')
+
     <header data-editor-header class="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-6 py-4">
         <div class="min-w-40 flex-1">
             <a href="{{ route('automacao') }}" wire:navigate class="inline-flex min-h-8 items-center text-xs text-ink-3 hover:text-ink hover:underline">← Automação</a>

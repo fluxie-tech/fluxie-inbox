@@ -29,3 +29,9 @@ test('voiceFile recusa (null) o que não vira OGG/Opus mono: lixo, outros format
         assert.equal(await voiceFile(new Blob([webm], { type: mime }), mime), null, mime);
     }
 });
+
+test('o conversor de áudio não entra estático no bundle de toda página', () => {
+    const source = readFileSync(new URL('../../resources/js/voice-config.js', import.meta.url), 'utf8');
+
+    assert.doesNotMatch(source, /import\s[^;]*from\s+['"]\.\/webm-to-ogg\.js['"]/);
+});

@@ -119,7 +119,6 @@ Branch `fix/arestas-inbox`.
 Branch `perf/conversa-leve`, spec `docs/superpowers/specs/2026-12-04-navegador-leve-design.md`. Ficaram fora das 4 partes; o
 dono decide quais entram depois da medição no staging.
 
-- `resources/js/voice-config.js:7` (`webm-to-ogg`) e `resources/js/flow-editor.js:4-7` no bundle de toda página. Saída: `import()`.
 - `resources/views/layouts/app/sidebar.blade.php:58-114`: cabeçalho de celular duplicado com um segundo `QueueDensity`. Celular
   está fora desde 23/11; só com o dono.
 - Trocar de conversa enquanto chega `ticket.updated` do próprio ticket que se deixa (medido aos 300 ms, CPU 6x): ~13 "Undefined
