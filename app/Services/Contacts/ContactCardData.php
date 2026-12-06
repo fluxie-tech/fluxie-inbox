@@ -44,4 +44,9 @@ class ContactCardData
             'currentChannelId' => $current?->channel_id,
         ];
     }
+
+    public function hasTicket(int $contactId, int $ticketId): bool
+    {
+        return Ticket::query()->whereKey($ticketId)->where('contact_id', $contactId)->exists();
+    }
 }

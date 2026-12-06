@@ -125,8 +125,12 @@ trait ComposesMessages
      */
     public function send(?int $anchorId = null, bool $confirmed = false, ?string $sendKey = null): void
     {
-        // Sem o filtro de visibilidade: quem perde a corrida do assumir ainda precisa receber o aviso, não um 404.
-        $ticket = Ticket::findOrFail($this->ticketId);
+        $ticket = $this->readableTicket();
+
+        if ($ticket === null) {
+            return;
+        }
+
         $claims = $this->authorizeCompose($ticket);
         $this->confirmSendQuestion = null;
 
@@ -163,11 +167,7 @@ trait ComposesMessages
 
         // A resposta do envio pode chegar cortada depois de ele ter saído: o mesmo código de novo é repetição, não vale enviar outra vez.
         if (! app(SendOnce::class)->first($this->user(), $sendKey)) {
-            $this->discardAttachments();
-            $this->reset('draft');
-            $this->cancelReply();
-            $this->notice = 'Essa mensagem já tinha saído.';
-            $this->dispatch('transcript-refresh');
+            $this->repeatedSend($sendKey);
 
             return;
         }
@@ -190,6 +190,22 @@ trait ComposesMessages
         }
     }
 
+    /** Código já anotado: se o envio terminou, é repetição (limpa o campo); se ainda não, o campo fica e o atendente tenta de novo. */
+    private function repeatedSend(?string $sendKey): void
+    {
+        if (! app(SendOnce::class)->wasSent($this->user(), $sendKey)) {
+            $this->notice = 'O envio anterior ainda não terminou. Tente de novo em instantes.';
+
+            return;
+        }
+
+        $this->discardAttachments();
+        $this->reset('draft');
+        $this->cancelReply();
+        $this->notice = 'Essa mensagem já tinha saído.';
+        $this->dispatch('transcript-refresh');
+    }
+
     /** @param  array{error: ?string, failures: list<string>}  $result */
     private function finishSend(array $result, ?string $sendKey): void
     {
@@ -200,6 +216,7 @@ trait ComposesMessages
             return;
         }
 
+        app(SendOnce::class)->confirm($this->user(), $sendKey);
         $this->reset('draft', 'attachments');
         $this->cancelReply();
 
@@ -252,10 +269,25 @@ trait ComposesMessages
         app(Presence::class)->announce($ticket, $on, $recording);
     }
 
+    /** Uma gravação nova que chega apaga o temporário da anterior que esperava o diálogo (o "Cancelar" mantém a prévia e o "Enviar" sobe outra cópia). */
+    public function updatingVoice(): void
+    {
+        $this->voice?->delete();
+    }
+
     /** Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. */
     public function sendVoice(int $ticketId, ?int $anchorId = null, bool $confirmed = false): void
     {
-        $ticket = Ticket::findOrFail($this->ticketId);
+        $ticket = $this->readableTicket();
+
+        if ($ticket === null) {
+            // A gravação não pode mais ir a este ticket: descarta o temporário (o texto do rascunho fica).
+            $this->voice?->delete();
+            $this->voice = null;
+
+            return;
+        }
+
         $claims = $this->authorizeCompose($ticket);
         $this->confirmSendQuestion = null;
         $this->resetErrorBag('voice');
@@ -323,6 +355,19 @@ trait ComposesMessages
     public function dismissSendQuestion(): void
     {
         $this->confirmSendQuestion = null;
+    }
+
+    /** O ticket aberto, se o usuário ainda o vê; se saiu do que ele vê no meio do caminho, aviso na tela e nada sai (sem 404). */
+    private function readableTicket(): ?Ticket
+    {
+        $ticket = Ticket::query()->readableBy($this->user())->find($this->ticketId);
+
+        if ($ticket === null) {
+            Ticket::findOrFail($this->ticketId);
+            $this->notice = 'Esta conversa não está mais disponível para você.';
+        }
+
+        return $ticket;
     }
 
     /** O campo vale para quem responde e para quem pode assumir para responder; devolve se o envio precisa assumir antes (403 nos demais). */

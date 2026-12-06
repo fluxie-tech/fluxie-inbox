@@ -278,3 +278,98 @@ test('fechar o ticket e abri-lo de novo foca; recriar o footer (destroy seguido 
         Date.now = realNow;
     }
 });
+
+// Modo nota lembrado no sessionStorage: depois do reload o rascunho de nota não some da vista.
+const withStorages = ({ session = {}, local = {}, sessionThrows = false } = {}, run) => {
+    const before = [window.localStorage, window.sessionStorage];
+    const bag = (data, throws = false) => ({
+        getItem: (key) => { if (throws) throw new Error('bloqueado'); return data[key] ?? null; },
+        setItem: (key, value) => { if (throws) throw new Error('bloqueado'); data[key] = String(value); },
+        removeItem: (key) => { delete data[key]; },
+    });
+
+    window.localStorage = bag(local);
+    window.sessionStorage = bag(session, sessionThrows);
+
+    try {
+        return run({ session, local });
+    } finally {
+        [window.localStorage, window.sessionStorage] = before;
+    }
+};
+
+const reopen = (ticket) => {
+    const dispatched = [];
+    const field = { value: '', focus() {}, dispatchEvent() {} };
+    const composer = factories.composerMode({ attachments: [] }, ticket, 7);
+
+    composer.$el = { querySelector: () => field };
+    composer.$nextTick = (fn) => fn();
+    composer.$dispatch = (name, detail) => dispatched.push([name, detail]);
+    globalThis.document.activeElement = { tagName: 'INPUT' };
+    composer.init();
+
+    return { composer, field, dispatched };
+};
+
+test('nota com rascunho volta no modo nota depois do reload', () => {
+    withStorages({}, () => {
+        const first = reopen(201);
+
+        first.composer.toggle('note');
+        first.field.value = 'oi nota';
+        first.composer.save('note', 'oi nota');
+
+        const { composer, field, dispatched } = reopen(201);
+
+        assert.equal(composer.mode, 'note');
+        assert.equal(field.value, 'oi nota');
+        assert.deepEqual(dispatched, [['composer-mode', 'note']]);
+    });
+});
+
+test('modo nota sem rascunho de nota abre em responder', () => {
+    withStorages({ session: { 'composer-mode:7:202': 'note' } }, () => {
+        assert.equal(reopen(202).composer.mode, 'reply');
+    });
+});
+
+test('sem modo guardado abre em responder', () => {
+    withStorages({ local: { 'rascunho:7:203:note': JSON.stringify({ text: 'x', at: Date.now() }) } }, () => {
+        assert.equal(reopen(203).composer.mode, 'reply');
+    });
+});
+
+test('valor estranho no sessionStorage abre em responder', () => {
+    withStorages({ session: { 'composer-mode:7:204': 'banana' }, local: { 'rascunho:7:204:note': JSON.stringify({ text: 'x', at: Date.now() }) } }, () => {
+        assert.equal(reopen(204).composer.mode, 'reply');
+    });
+});
+
+test('sessionStorage bloqueado não quebra o init', () => {
+    withStorages({ sessionThrows: true }, () => {
+        const { composer } = reopen(205);
+
+        assert.equal(composer.mode, 'reply');
+        assert.doesNotThrow(() => composer.toggle('note'));
+    });
+});
+
+test('com rascunho de resposta e de nota, o modo nota volta com o texto da nota e a troca preserva os dois', () => {
+    const draft = (text) => JSON.stringify({ text, at: Date.now() });
+    const local = { 'rascunho:7:206:reply': draft('texto resposta'), 'rascunho:7:206:note': draft('texto nota') };
+
+    withStorages({ session: { 'composer-mode:7:206': 'note' }, local }, () => {
+        const { composer, field } = reopen(206);
+
+        assert.equal(composer.mode, 'note');
+        assert.equal(field.value, 'texto nota');
+
+        composer.toggle('reply');
+        assert.equal(field.value, 'texto resposta');
+        composer.toggle('note');
+        assert.equal(field.value, 'texto nota');
+        assert.equal(JSON.parse(local['rascunho:7:206:reply']).text, 'texto resposta');
+        assert.equal(JSON.parse(local['rascunho:7:206:note']).text, 'texto nota');
+    });
+});

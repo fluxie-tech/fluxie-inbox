@@ -22,7 +22,7 @@ class BubbleFormattingTest extends TestCase
         Message::factory()->for($ticket)->create(['body' => '*Jessé @ Fluxie:* <b>oi</b>']);
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
-            ->set('ticketId', $ticket->id)
+            ->call('select', $ticket->id)
             ->assertSeeHtml('<strong>Jessé @ Fluxie:</strong>')
             ->assertSeeHtml('&lt;b&gt;oi&lt;/b&gt;')
             ->assertDontSeeHtml('<b>oi</b>');

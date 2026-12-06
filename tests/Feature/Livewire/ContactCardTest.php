@@ -17,6 +17,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -115,7 +116,7 @@ class ContactCardTest extends TestCase
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
         $ticket = Ticket::factory()->for($this->contact)->for(Channel::factory()->connected()->create())->create();
 
-        Livewire::actingAs($admin)->test(Inbox::class)->set('ticketId', $ticket->id)->assertSeeLivewire('contacts.contact-card');
+        Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->assertSeeLivewire('contacts.contact-card');
     }
 
     private function connectGoogle(): void
@@ -182,7 +183,7 @@ class ContactCardTest extends TestCase
         $this->card()->call('resync');
 
         $this->assertSame('rate_limited', $this->contact->fresh()?->google_error);
-        Queue::assertNotPushed(SyncContactToGoogleJob::class);
+        $this->assertNothingPushedExceptBroadcasts();
     }
 
     public function test_a_ficha_lista_os_5_atendimentos_mais_recentes_com_motivo_e_resumo(): void
@@ -452,5 +453,25 @@ class ContactCardTest extends TestCase
 
         $this->card()->assertSeeHtml('data-testid="contact-sheet"')->assertSee('Atualizar do Google');
         $this->card()->set('editing', true)->assertSeeHtml('wire:submit="save"')->assertSee('Atualizar do Google');
+    }
+
+    public function test_ticket_updated_de_outro_contato_nao_consulta_nem_redesenha(): void
+    {
+        $channel = Channel::factory()->create();
+        $outroContato = Contact::factory()->create();
+        $outro = Ticket::factory()->for($channel)->create(['contact_id' => $outroContato->id]);
+        $meu = Ticket::factory()->for($channel)->create(['contact_id' => $this->contact->id]);
+        $card = $this->card();
+
+        DB::enableQueryLog();
+        $card->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $outro->id, 'contact_id' => $outroContato->id]);
+        $tabelas = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $q): bool => str_contains($q, '"contacts"') || str_contains($q, '"tickets"'));
+        DB::disableQueryLog();
+
+        $this->assertCount(0, $tabelas);
+        $this->assertArrayNotHasKey('html', $card->effects);
+
+        $card->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $meu->id, 'contact_id' => $this->contact->id]);
+        $this->assertArrayHasKey('html', $card->effects);
     }
 }

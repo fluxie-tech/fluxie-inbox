@@ -4,7 +4,7 @@
 @endphp
 
 <header class="flex flex-wrap items-center 2xl:flex-nowrap gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2">
-    <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="$set('ticketId', null)" aria-label="Voltar para a lista" />
+    <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="deselect" aria-label="Voltar para a lista" />
     <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative />
 
     <div class="min-w-0 flex-1 basis-56 2xl:basis-0">

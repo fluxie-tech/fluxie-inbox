@@ -42,7 +42,7 @@
         </x-panel>
 
         <div class="2xl:col-span-2">
-            <livewire:settings.holidays />
+            <livewire:settings.holidays :key="'holidays'" />
         </div>
 
         <x-panel title="Prazo de primeira resposta (SLA)" subtitle="Minutos de funcionamento até a primeira resposta humana. Aparece nos relatórios e nos alertas de espera.">

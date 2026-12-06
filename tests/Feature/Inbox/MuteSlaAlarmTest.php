@@ -114,7 +114,7 @@ class MuteSlaAlarmTest extends TestCase
         $ticket = $this->breached();
         (new MuteSlaAlarm)($ticket, $this->owner, true);
 
-        Livewire::actingAs($this->owner)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleSlaAlarm', false);
+        Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $ticket->id)->call('toggleSlaAlarm', false);
 
         $this->assertSame(1, $this->alarms($this->owner));
         $this->assertSame(1, $ticket->events()->where('type', 'sla_alarm_unmuted')->count());
@@ -127,7 +127,7 @@ class MuteSlaAlarmTest extends TestCase
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $other->sectors()->attach($sector);
 
-        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleSlaAlarm', true)->assertForbidden();
+        Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id)->call('toggleSlaAlarm', true)->assertForbidden();
 
         $this->assertNull($ticket->fresh()?->sla_alarm_muted_at);
     }
@@ -152,7 +152,7 @@ class MuteSlaAlarmTest extends TestCase
     {
         $ticket = $this->breached(['sla_due_at' => now()->addHour()]);
 
-        Livewire::actingAs($this->owner)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleSlaAlarm', true)
+        Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $ticket->id)->call('toggleSlaAlarm', true)
             ->assertSet('notice', 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.');
     }
 

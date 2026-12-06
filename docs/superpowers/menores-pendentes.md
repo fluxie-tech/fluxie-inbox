@@ -74,28 +74,13 @@ Branch `fix/rodada-debug-01-12` (PR #184).
 Nenhum pendente. `ContactToPerson::names` fechado sem código (dono, 02/12: só o nome, sem sobrenome); `PullFromGoogleJob`
 corrigido em `feat/fora-do-horario-e-ordem-da-fila` (erro permanente por item vira `null` e é marcado).
 
-## Menores adiados da revisão final de "tempo real e presença", PR 1 (03/12/2026)
-
-Branch `feat/tempo-real-e-presenca`.
-
-- `resources/js/composer-mode.js:44`: o rascunho de nota some da vista depois do reload (o `init` só carrega o de `reply`). Já
-  existia; agora a aba recarrega sozinha. Saída: lembrar o modo no `sessionStorage`.
-- Sete arquivos de teste (commit 4e17ddb4): `Queue::assertNotPushed(Job)` no lugar de `assertNothingPushed()` é mais frouxo, outro
-  job indevido passaria. Saída: closure que exclui só `BroadcastEvent`.
-- `tests/Feature/Livewire/ContactLiveTest.php`, `test_evento_de_outro_contato_nao_renderiza`: prova o estado, não o `skipRender`.
-
 ## Menores adiados da revisão final de "tempo real e presença", PR 2 (03/12/2026)
 
 Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar pelo símbolo.
 
 - T2, `tests/Feature/Inbox/AgentTypingTest.php`: o teste de limite usa a chave do rate limit escrita à mão (`presence:{id}`); se a chave mudar, o teste passa sem provar nada.
-- T3, `resources/js/presence-state.js` (`needsRequest`, `typingLabel:78`): `needsRequest` ignora membros; faltam testes de borda em 30 e 45 s; `typingLabel` com nome vazio; entradas vencidas ficam sem poda.
-- T4, `resources/js/ticket-presence.js`: `selfId` NaN sem a meta `alert-user`; o store não tem teste automatizado; `resources/js/echo.js:22-36` perde o status HTTP do erro do authorizer e captura o `socketId` antes do atraso; sem tratamento de pagehide/bfcache.
-- T5, `app/Livewire/Inbox/Concerns/ComposesMessages.php` e `app/Services/Inbox/ConcurrentReply.php:33`: voz cancelada e reenviada sobe outra cópia; `author_user_id <>` ignora autor apagado (nulo).
-- T6, `app/Livewire/Inbox/Concerns/ComposesMessages.php`: claim sem envio só em falha de disco ou arquivos todos recusados; falta teste node do texto "também está aqui" (`ticket-presence.js`, `colleagueLabel`).
 - T9, `app/Services/Inbox/NoteMentions.php:39` e `app/Support/NoteBody.php`: homônimos escolhidos e depois trocados notificam os dois; dois homônimos em `@` diferentes (o segundo perde o id); o teste de consultas depende de não haver mensagens; nome com `*`, `_` ou `~` perde o destaque (WhatsAppText); `notify` depois do create (mesmo padrão do `TicketAssigned`).
 - Revisão final M-4, `resources/js/voice-recorder.js` ~188-201: a gravação de voz é descartada no JS quando outro assume antes.
-- Revisão final M-5, `app/Livewire/Inbox/Inbox.php:38`: `send`/`sendVoice` sem filtro de visibilidade e `$ticketId` sem `#[Locked]` (pré-existente); com `ticketId` adulterado, o atendente vê o primeiro nome de quem respondeu numa EM_ATENDIMENTO sem setor; nada é enviado.
 
 ## Menores adiados da revisão final de "foco e congelamento" (03/12/2026)
 
@@ -103,7 +88,6 @@ Branch `fix/foco-e-congelamento`.
 
 F1 (envio repetido saindo em dobro após resposta cortada) corrigido em `fix/envio-repetido` (03/12): código por envio, conferido no servidor.
 
-- F2, `app/Livewire/Inbox/Concerns/ComposesMessages.php` (`send`, `compose`): um erro fatal (tempo máximo, memória) ou um processo morto entre o `Cache::add` do `SendOnce` e o envio deixa o código preso por 600 s. O reenvio então diz "já tinha saído", limpa o campo e a mensagem não saiu. É raro: o envio só grava e enfileira. Saída possível: anotar o código só depois de gravar, dentro da transação.
 
 ## Menores adiados da revisão final de "arestas da inbox" (03/12/2026)
 
@@ -113,6 +97,13 @@ Branch `fix/arestas-inbox`.
   mandar `message.ack` com o id da filha HD enviada pelo celular, o ack não acha linha, tenta 6 vezes e grava um `Log::warning`
   ("Ack descartado"). Até 3 avisos por foto ou vídeo HD. Não confirmado se o ack vem com o id da filha. Saída: guardar o id da filha
   num cache curto e tratar o ack como feito.
+
+## Carga preguiçosa (N+1) que a suíte não alcança
+
+2026-12-06, branch `perf/navegador-leve-2-menores`. O aviso `Carga preguiçosa (N+1)` só dispara com mais de um modelo na coleção (o Laravel
+ignora modelo único), e só onde a suíte passa. A suíte inteira deu 4 relações e todas foram corrigidas na tarefa 9; nada passou do teto.
+Daqui em diante, ler o log de uma sessão real (`grep -o '"model":"[^"]*","relation":"[^"]*"' storage/logs/laravel.log | sort | uniq -c`)
+e tratar o que aparecer.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 

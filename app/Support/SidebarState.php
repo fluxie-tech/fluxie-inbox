@@ -18,7 +18,7 @@ class SidebarState
 
         return [
             'waiting' => $visible()->where('status', TicketStatus::AGUARDANDO->value)->count(),
-            'breached' => Ticket::query()->slaOverdue(now())->visibleTo($user)->count(),
+            'breached' => Ticket::query()->slaBreachedFor($user)->count(),
         ];
     }
 

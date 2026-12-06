@@ -17,6 +17,7 @@ use App\Services\Inbox\TicketQueueQuery;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -34,6 +35,7 @@ class Inbox extends Component
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
 
+    #[Locked]
     public ?int $ticketId = null;
 
     /** O ticket que estava aberto antes do atual, para o botão "Voltar". */
@@ -86,6 +88,16 @@ class Inbox extends Component
         }
 
         $this->ticketId = $ticketId;
+        $this->notice = null;
+        $this->replyToId = null;
+        $this->discardAttachments();
+        $this->closePanel();
+    }
+
+    /** "Voltar para a lista": fecha a conversa sem marcar nada como visto. */
+    public function deselect(): void
+    {
+        $this->ticketId = null;
         $this->notice = null;
         $this->replyToId = null;
         $this->discardAttachments();
@@ -357,12 +369,7 @@ class Inbox extends Component
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),
-            'canClaim' => $ticket !== null && $user->can('claim', $ticket),
-            'canClose' => $ticket !== null && $user->can('close', $ticket),
-            'canReply' => $ticket !== null && $user->can('reply', $ticket),
-            'canTransfer' => $ticket !== null && $user->can('transfer', $ticket),
-            'canTransferToPerson' => $ticket !== null && $user->can('transferToPerson', $ticket),
-            'canTakeover' => $ticket !== null && $user->can('takeover', $ticket),
+            ...$panel->abilities($user, $ticket),
             ...$panel->transferForm($this->panel, $ticket, $user, $this->transferSectorId),
             ...$panel->closeForm($this->panel, (int) $this->closeReasonId),
         ]);

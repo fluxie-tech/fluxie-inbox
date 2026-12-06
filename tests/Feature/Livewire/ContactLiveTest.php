@@ -214,5 +214,6 @@ class ContactLiveTest extends TestCase
         $this->contact->update(['name' => 'Novo']);
 
         $card->dispatch(self::ECHO, ['contact_id' => $outro->id])->assertSet('form.name', 'Antigo')->assertDontSee('Novo');
+        $this->assertArrayNotHasKey('html', $card->effects);
     }
 }

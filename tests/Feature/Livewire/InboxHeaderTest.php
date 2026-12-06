@@ -13,6 +13,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\AutoCloseSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -294,6 +295,26 @@ class InboxHeaderTest extends TestCase
         $this->assertSame(0, $queue()->query($lock)->length);
     }
 
+    public function test_ticket_aberto_nao_muda_por_fora(): void
+    {
+        $a = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO]);
+        $b = Ticket::factory()->create(['channel_id' => $a->channel_id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->call('select', $a->id)->set('ticketId', $b->id);
+    }
+
+    public function test_voltar_para_a_lista_fecha_a_conversa(): void
+    {
+        $a = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        $component = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->call('select', $a->id);
+        $this->assertStringContainsString('wire:click="deselect"', $component->html());
+
+        $component->call('deselect')->assertSet('ticketId', null);
+    }
+
     public function test_quem_nao_e_o_responsavel_nao_marca_o_ticket(): void
     {
         $sector = Sector::factory()->create();
@@ -301,7 +322,7 @@ class InboxHeaderTest extends TestCase
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $other->sectors()->attach($sector);
 
-        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $ticket->id)->call('toggleAutoClosePause', true)->assertForbidden();
+        Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id)->call('toggleAutoClosePause', true)->assertForbidden();
 
         $this->assertNull($ticket->fresh()->auto_close_paused_at);
     }

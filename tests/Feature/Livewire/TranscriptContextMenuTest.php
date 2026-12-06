@@ -71,7 +71,7 @@ class TranscriptContextMenuTest extends TestCase
         [$me, $ticket] = $this->conversa();
         $this->actingAs($me);
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
 
         $this->assertSame(1, substr_count($html, 'x-data="conversationContextMenu"'));
         $this->assertStringContainsString('data-selection-menu', $html);
@@ -99,7 +99,7 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:click="onClick\(\$event\)"/', $html);
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:keydown\.escape\.window\.capture="escape\(\$event\)"/', $html);
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:contextmenu\.window="outside\(\$event\)"/', $html);
-        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:scroll\.window\.capture="closeAll\(\)"/', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:scroll\.window\.capture\.passive="closeAll\(\)"/', $html);
         $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:resize\.window="closeAll\(\)"/', $html);
     }
 
@@ -173,7 +173,7 @@ class TranscriptContextMenuTest extends TestCase
         [$me, $ticket] = $this->conversa();
         $this->actingAs($me);
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
 
         foreach (['data-message-actions', 'quick-react-bar', 'data-menu-button', 'editingId'] as $ausente) {
             $this->assertStringNotContainsString($ausente, $html);

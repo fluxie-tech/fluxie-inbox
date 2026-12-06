@@ -671,7 +671,7 @@ class InboxTranscriptTest extends TestCase
         $this->assertSame(1, substr_count($html, '[@media(hover:none)]:pe-9'), 'só a bolha com menu reserva espaço, e só no toque');
 
         $this->actingAs($me);
-        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
         $this->assertStringNotContainsString('message-menu-button', $readonly);
         $this->assertStringNotContainsString('[@media(hover:none)]:pe-9', $readonly);
     }
@@ -756,7 +756,7 @@ class InboxTranscriptTest extends TestCase
         $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1']);
         $this->actingAs($me);
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
 
         $this->assertStringNotContainsString('data-testid="message-menu-button"', $html);
     }
@@ -893,7 +893,7 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'ok')->update(['wa_message_id' => 'W3']);
         $this->actingAs($me);
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true])->render();
+        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
 
         $this->assertStringNotContainsString('data-testid="quick-react"', $html);
     }
@@ -916,5 +916,13 @@ class InboxTranscriptTest extends TestCase
         $this->assertSame(1, preg_match('/<div[^>]*data-testid="reactions"[^>]*>/', $this->menuHtml($me, $ticket), $m));
         $this->assertStringContainsString('absolute', $m[0], 'a pastilha sai do fluxo e não abre uma linha dentro da bolha');
         $this->assertStringContainsString('-bottom-', $m[0]);
+    }
+
+    public function test_rolagem_fecha_menus_com_ouvinte_passivo(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'oi');
+
+        $this->assertStringContainsString('x-on:scroll.window.capture.passive="closeAll()"', $this->menuHtml($me, $ticket));
     }
 }

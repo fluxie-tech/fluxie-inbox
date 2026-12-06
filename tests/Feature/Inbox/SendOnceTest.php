@@ -14,6 +14,7 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Services\Inbox\SendOnce;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -163,6 +164,41 @@ class SendOnceTest extends TestCase
         $component->call('send', null, false, 'k-1');
 
         $component->assertCount('attachments', 0)->assertSet('notice', self::ALREADY_SENT);
+        $this->assertSame(1, $this->sent());
+    }
+
+    public function test_envio_que_nao_terminou_nao_limpa_o_campo(): void
+    {
+        app(SendOnce::class)->first($this->me, 'k-1');
+
+        $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1')
+            ->assertSet('draft', 'oi')
+            ->assertSet('notice', 'O envio anterior ainda não terminou. Tente de novo em instantes.');
+
+        $this->assertSame(0, $this->sent());
+    }
+
+    public function test_envio_confirmado_repetido_diz_que_ja_saiu(): void
+    {
+        $once = app(SendOnce::class);
+        $once->first($this->me, 'k-1');
+        $once->confirm($this->me, 'k-1');
+
+        $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1')
+            ->assertSet('draft', '')
+            ->assertSet('notice', self::ALREADY_SENT);
+
+        $this->assertSame(0, $this->sent());
+    }
+
+    public function test_pendente_vence_em_60_segundos(): void
+    {
+        app(SendOnce::class)->first($this->me, 'k-1');
+        // Simula a expiração do 'pending' (nunca travel(): no Redis o TTL é do servidor).
+        app(SendOnce::class)->release($this->me, 'k-1');
+
+        $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1');
+
         $this->assertSame(1, $this->sent());
     }
 

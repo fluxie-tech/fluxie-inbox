@@ -367,7 +367,7 @@ class TicketTagsTest extends TestCase
         $tag = Tag::factory()->create(['name' => 'Urgente']);
         $this->block()->call('addTag', $tag->id)->call('removeTag', $tag->id);
 
-        $events = TicketEvent::query()->where('ticket_id', $this->ticket->id)->orderBy('id')->get();
+        $events = TicketEvent::query()->with('actor')->where('ticket_id', $this->ticket->id)->orderBy('id')->get();
         $timeline = new TicketTimeline($events);
         $sentences = $events->map(fn (TicketEvent $e): string => $timeline->sentence($e))->values()->all();
 

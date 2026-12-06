@@ -158,6 +158,23 @@ class ClientPresenceTest extends TestCase
         $this->assertSame([$a->id => 'digitando'], app(ClientPresence::class)->states([$a->id, $b->id]));
     }
 
+    public function test_states_le_tudo_numa_ida_ao_cache(): void
+    {
+        Cache::shouldReceive('many')->once()->with(['client-presence:1', 'client-presence:2', 'client-presence:3'])
+            ->andReturn(['client-presence:1' => 'digitando', 'client-presence:2' => null, 'client-presence:3' => 'gravando']);
+        Cache::shouldReceive('get')->never();
+
+        $this->assertSame([1 => 'digitando', 3 => 'gravando'], app(ClientPresence::class)->states([1, 2, 3]));
+    }
+
+    public function test_states_sem_ids_nao_consulta_o_cache(): void
+    {
+        Cache::shouldReceive('many')->never();
+        Cache::shouldReceive('get')->never();
+
+        $this->assertSame([], app(ClientPresence::class)->states([]));
+    }
+
     public function test_chegada_de_mensagem_do_cliente_limpa_o_estado(): void
     {
         Queue::fake();

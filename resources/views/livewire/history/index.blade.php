@@ -162,5 +162,5 @@
     @endif
 
     {{-- A janela do "Conversar" do painel de detalhes (a raiz dela sai do fluxo da grade). --}}
-    <livewire:inbox.new-conversation defer />
+    <livewire:inbox.new-conversation defer :key="'new-conversation'" />
 </div>

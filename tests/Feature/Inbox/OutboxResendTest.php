@@ -93,7 +93,7 @@ class OutboxResendTest extends TestCase
         $this->assertSame('confirm', ($this->service())($message, $this->me, false));
 
         $this->assertSame(DeliveryStatus::FAILED, $message->fresh()?->delivery_status);
-        Queue::assertNotPushed(SendTicketMessageJob::class);
+        $this->assertNothingPushedExceptBroadcasts();
     }
 
     public function test_reenvio_confirmado_usa_a_mesma_linha_e_vai_para_a_fila_de_saida(): void

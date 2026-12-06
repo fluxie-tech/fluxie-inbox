@@ -3,7 +3,7 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 window.Pusher = Pusher;
 
-import { authDelay, RECONNECT_JITTER_MS } from './presence-state';
+import { authDelay, createAuthHandler, RECONNECT_JITTER_MS } from './presence-state';
 
 const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content;
 const url = new URL(meta('reverb-url') || window.location.origin);
@@ -19,22 +19,20 @@ window.Echo = new Echo({
     enabledTransports: ['ws', 'wss'],
     // Mesmo POST padrão do Echo; numa reconexão em massa cada aba espera um atraso aleatório antes de reautorizar os canais.
     channelAuthorization: {
-        customHandler: ({ socketId, channelName }, callback) => {
-            setTimeout(() => {
-                fetch('/broadcasting/auth', {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        Accept: 'application/json',
-                        'X-CSRF-TOKEN': meta('csrf-token') ?? '',
-                    },
-                    body: new URLSearchParams({ socket_id: socketId, channel_name: channelName }),
-                })
-                    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-                    .then((data) => callback(null, data), (error) => callback(error, null));
-            }, authDelay({ reconnecting, channelName }));
-        },
+        customHandler: createAuthHandler({
+            request: (socketId, channelName) => fetch('/broadcasting/auth', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': meta('csrf-token') ?? '',
+                },
+                body: new URLSearchParams({ socket_id: socketId, channel_name: channelName }),
+            }),
+            currentSocketId: () => window.Echo?.socketId?.(),
+            delayFor: (channelName) => authDelay({ reconnecting, channelName }),
+        }),
     },
 });
 

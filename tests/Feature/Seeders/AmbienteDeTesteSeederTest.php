@@ -145,7 +145,7 @@ class AmbienteDeTesteSeederTest extends TestCase
     {
         $this->seed(AmbienteDeTesteSeeder::class);
 
-        $audios = Message::query()->where('type', 'media')->where('media_mime', 'audio/wav')
+        $audios = Message::query()->with('ticket')->where('type', 'media')->where('media_mime', 'audio/wav')
             ->whereHas('ticket.contact', fn ($q) => $q->where('name', 'Cliente com Áudios'))->get();
         $this->assertCount(2, $audios);
         $this->assertSame($audios->first()->ticket_id, $audios->last()->ticket_id);

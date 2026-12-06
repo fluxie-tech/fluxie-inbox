@@ -52,6 +52,6 @@
             </ul>
         </x-panel>
 
-        <livewire:settings.auto-close />
+        <livewire:settings.auto-close :key="'auto-close'" />
     </div>
 </x-settings-page>

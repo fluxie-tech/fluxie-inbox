@@ -310,7 +310,7 @@ class CloseInactiveTicketsTest extends TestCase
         $this->assertNull($ticket->fresh()?->auto_close_warned_at);
         $this->assertSame(0, $ticket->events()->where('type', 'auto_close_warned')->count());
         $this->assertSame(0, $this->autoReplies($ticket));
-        Queue::assertNotPushed(SendTicketMessageJob::class);
+        $this->assertNothingPushedExceptBroadcasts();
         Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'falhou ao criar');
     }
 
@@ -328,7 +328,7 @@ class CloseInactiveTicketsTest extends TestCase
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
         $this->assertSame(0, $ticket->events()->where('type', 'closed')->count());
         $this->assertSame(0, $this->autoReplies($ticket));
-        Queue::assertNotPushed(SendTicketMessageJob::class);
+        $this->assertNothingPushedExceptBroadcasts();
         Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'falhou ao criar');
     }
 

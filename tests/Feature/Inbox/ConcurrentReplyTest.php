@@ -57,6 +57,13 @@ class ConcurrentReplyTest extends TestCase
         $this->assertSame('Maria respondeu enquanto você escrevia. Enviar mesmo assim?', $this->question($this->anchor));
     }
 
+    public function test_resposta_do_painel_de_autor_apagado_tambem_pergunta(): void
+    {
+        $this->message(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => null]);
+
+        $this->assertSame('Outra pessoa respondeu enquanto você escrevia. Enviar mesmo assim?', $this->question($this->anchor));
+    }
+
     public function test_resposta_pelo_celular_pergunta_com_texto_generico(): void
     {
         $this->message(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL]);

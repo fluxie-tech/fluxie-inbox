@@ -7,6 +7,8 @@ use App\Actions\Inbox\CloseTicket;
 use App\Enums\TicketStatus;
 use App\Events\MessageCreated;
 use App\Events\MessageStatusChanged;
+use App\Events\QuickRepliesChanged;
+use App\Events\TicketSeen;
 use App\Events\TicketUpdated;
 use App\Models\Channel;
 use App\Models\Message;
@@ -18,7 +20,9 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class BroadcastTest extends TestCase
@@ -73,6 +77,20 @@ class BroadcastTest extends TestCase
         Event::assertDispatched(MessageStatusChanged::class);
     }
 
+    public function test_status_da_mensagem_nao_consulta_tickets_nem_gera_aviso_de_carga_preguicosa(): void
+    {
+        Log::spy();
+        $ticket = Ticket::factory()->for($this->channel)->create();
+        Message::factory()->count(2)->for($ticket)->create();
+        $message = Message::query()->get()->firstOrFail();
+
+        DB::enableQueryLog();
+        new MessageStatusChanged($message);
+
+        $this->assertSame([], array_values(array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'from "tickets"'))));
+        Log::shouldNotHaveReceived('warning');
+    }
+
     public function test_assumir_e_encerrar_disparam_ticket_updated(): void
     {
         Event::fake([TicketUpdated::class]);
@@ -84,6 +102,25 @@ class BroadcastTest extends TestCase
 
         Event::assertDispatchedTimes(TicketUpdated::class, 2);
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->status);
+    }
+
+    public function test_ticket_seen_vai_so_para_o_canal_da_fila(): void
+    {
+        $event = new TicketSeen(7);
+
+        $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
+        $this->assertSame('ticket.seen', $event->broadcastAs());
+        $this->assertSame(['ticket_id' => 7, 'message_id' => null, 'type' => 'ticket.seen'], $event->broadcastWith());
+    }
+
+    public function test_quick_replies_changed_vai_para_o_canal_da_fila(): void
+    {
+        $event = new QuickRepliesChanged;
+
+        $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
+        $this->assertSame('quick-replies.changed', $event->broadcastAs());
+        $this->assertSame([], $event->broadcastWith());
+        $this->assertSame('realtime', $event->broadcastQueue());
     }
 
     public function test_payload_do_evento_nao_contem_texto(): void
@@ -105,15 +142,26 @@ class BroadcastTest extends TestCase
 
     public function test_eventos_do_ticket_saem_tambem_no_canal_privado_do_ticket(): void
     {
-        $ticket = Ticket::factory()->for($this->channel)->create();
+        $ticket = Ticket::factory()->for($this->channel)->create(['assigned_user_id' => User::factory()]);
         $message = Message::factory()->for($ticket)->create();
+        $names = fn ($event): array => array_map(fn ($channel): string => $channel->name, array_values($event->broadcastOn()));
 
-        foreach ([new MessageCreated($message->load('ticket')), new MessageStatusChanged($message), new TicketUpdated($ticket)] as $event) {
-            $names = array_map(fn ($channel): string => $channel->name, $event->broadcastOn());
+        $this->assertSame(
+            ['private-inbox', 'private-ticket.'.$ticket->id, 'private-users.'.$ticket->assigned_user_id],
+            $names(new MessageCreated($message->load('ticket'))),
+        );
+        $this->assertSame(['private-ticket.'.$ticket->id], $names(new MessageStatusChanged($message)));
+        $this->assertSame(['private-inbox', 'private-ticket.'.$ticket->id], $names(new TicketUpdated($ticket)));
+    }
 
-            $this->assertContains('private-ticket.'.$ticket->id, $names);
-            $this->assertContains('private-inbox', $names);
-        }
+    public function test_ticket_updated_leva_o_contato_e_nenhum_texto(): void
+    {
+        $ticket = Ticket::factory()->for($this->channel)->create();
+
+        $this->assertSame(
+            ['ticket_id' => $ticket->id, 'message_id' => null, 'type' => 'ticket.updated', 'contact_id' => $ticket->contact_id],
+            (new TicketUpdated($ticket))->broadcastWith(),
+        );
     }
 
     public function test_reverb_so_aceita_a_origem_do_app_por_padrao(): void

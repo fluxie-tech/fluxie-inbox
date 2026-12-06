@@ -20,7 +20,9 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
@@ -172,6 +174,23 @@ class OutboxDrainTest extends TestCase
         $this->assertSame(SendFailure::EXPIRED, $fresh->failure_code);
         $this->assertStringContainsString('24 h', (string) $fresh->failure_reason);
         Http::assertNothingSent();
+    }
+
+    public function test_expirar_varias_nao_consulta_tickets_e_nao_gera_aviso_de_carga_preguicosa(): void
+    {
+        Http::fake();
+        Log::spy();
+
+        foreach (['a', 'b', 'c'] as $text) {
+            Message::query()->whereKey($this->queued($text)->id)->update(['created_at' => now()->subHours(25)]);
+        }
+
+        DB::enableQueryLog();
+        app(DrainOutbox::class)($this->channel);
+
+        $ticketReads = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_starts_with($q['query'], 'select') && str_contains($q['query'], 'from "tickets"'))->count();
+        $this->assertSame(0, $ticketReads, 'o evento de status não consulta o ticket');
+        Log::shouldNotHaveReceived('warning');
     }
 
     public function test_canal_fora_de_working_nao_envia_nada_mas_ainda_expira(): void

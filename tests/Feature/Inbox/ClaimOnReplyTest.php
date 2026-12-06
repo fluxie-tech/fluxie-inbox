@@ -97,6 +97,22 @@ class ClaimOnReplyTest extends TestCase
         $this->assertSame(1, $this->mine());
     }
 
+    public function test_anexos_todos_recusados_nao_assumem(): void
+    {
+        $component = $this->inbox()
+            ->set('upload', UploadedFile::fake()->createWithContent('a.jpg', "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"))
+            ->call('commitUpload', $this->ticket->id)
+            ->assertCount('attachments', 1);
+        // O temporário some do disco antes do envio: nenhum arquivo sobra para enviar.
+        $component->get('attachments')[0]->delete();
+
+        $component->call('send');
+
+        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+        $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
+        $this->assertTrue($component->errors()->isNotEmpty());
+    }
+
     public function test_voz_em_conversa_sem_dono_assume_e_envia(): void
     {
         $voice = UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64));
@@ -120,13 +136,13 @@ class ClaimOnReplyTest extends TestCase
         $this->assertNotSame($this->me->id, $this->ticket->refresh()->assigned_user_id);
     }
 
-    public function test_perdedor_recebe_o_aviso_mesmo_em_ticket_sem_setor_assumido_por_outro_setor(): void
+    public function test_perdedor_em_ticket_sem_setor_recebe_o_aviso_generico_de_conversa_indisponivel(): void
     {
         $ticket = $this->waiting(['sector_id' => null]);
         $component = $this->inbox(ticket: $ticket)->set('draft', 'oi');
         $this->maria($ticket);
 
-        $component->call('send')->assertSet('notice', 'Maria assumiu esta conversa antes de você.')->assertSet('draft', 'oi');
+        $component->call('send')->assertSet('notice', 'Esta conversa não está mais disponível para você.')->assertSet('draft', 'oi');
 
         $this->assertSame(0, $this->mine());
     }
@@ -159,9 +175,13 @@ class ClaimOnReplyTest extends TestCase
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $other->sectors()->attach(Sector::factory()->create());
 
-        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $this->ticket->id)->set('draft', 'oi')->call('send')->assertForbidden();
+        $ticket = $this->waiting(['sector_id' => null]);
+        $component = Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id)->set('draft', 'oi');
+        $ticket->update(['sector_id' => $this->sector->id]);
 
-        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+        $component->call('send')->assertSet('notice', 'Esta conversa não está mais disponível para você.')->assertSet('draft', 'oi');
+
+        $this->assertNull($ticket->refresh()->assigned_user_id);
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
@@ -273,7 +293,7 @@ class ClaimOnReplyTest extends TestCase
     {
         return [
             'commitUpload' => ['commitUpload', 404],
-            'sendVoice' => ['sendVoice', 403],
+            'sendVoice' => ['sendVoice', 200],
             'typing' => ['typing', 404],
             'recording' => ['recording', 404],
         ];
@@ -284,15 +304,23 @@ class ClaimOnReplyTest extends TestCase
     {
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $other->sectors()->attach(Sector::factory()->create());
-        $component = Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $this->ticket->id);
+        $ticket = $this->waiting(['sector_id' => null]);
+        $component = Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id);
+        $component->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat(' ', 64)));
+        $ticket->update(['sector_id' => $this->sector->id]);
 
         match ($action) {
-            'commitUpload', 'sendVoice' => $component->call($action, $this->ticket->id),
-            default => $component->call($action, true, $this->ticket->id),
+            'commitUpload', 'sendVoice' => $component->call($action, $ticket->id),
+            default => $component->call($action, true, $ticket->id),
         };
 
         $component->assertStatus($status);
-        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+        // `sendVoice` passa pelo filtro de visibilidade: em vez de 403, o aviso na tela e nada enviado.
+        if ($action === 'sendVoice') {
+            // A gravação não pode mais ser enviada a este ticket: o temporário é descartado.
+            $component->assertSet('notice', 'Esta conversa não está mais disponível para você.')->assertSet('voice', null);
+        }
+        $this->assertNull($ticket->refresh()->assigned_user_id);
     }
 
     public function test_colega_que_chega_com_texto_no_campo_nao_tira_o_campo(): void

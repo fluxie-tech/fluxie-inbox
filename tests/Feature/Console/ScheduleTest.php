@@ -33,6 +33,7 @@ class ScheduleTest extends TestCase
         $this->assertSame('*/5 * * * *', $event->expression);
         $this->assertTrue($event->withoutOverlapping);
         $this->assertSame(10, $event->expiresAt);
+        $this->assertTrue($event->runInBackground);
     }
 
     public function test_backup_diario_as_0215_sem_sobreposicao(): void

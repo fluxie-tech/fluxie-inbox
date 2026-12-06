@@ -41,7 +41,7 @@ class CloseWithSummaryTest extends TestCase
 
     private function inbox(): Testable
     {
-        return Livewire::actingAs($this->me)->test(Inbox::class)->set('ticketId', $this->ticket->id);
+        return Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
     }
 
     private function reason(string $name): CloseReason
@@ -209,7 +209,11 @@ class CloseWithSummaryTest extends TestCase
     {
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
 
-        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $this->ticket->id)->call('openPanel', 'close')->assertNotFound();
+        $ticket = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'contact_id' => Contact::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => null]);
+        $component = Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id);
+        $ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+
+        $component->call('openPanel', 'close')->assertNotFound();
     }
 
     public function test_encerramento_sem_motivo_continua_valendo_para_a_rotina(): void

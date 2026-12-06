@@ -93,7 +93,7 @@ Oi', Signature::apply('Oi', $this->me->fresh() ?? $this->me, null));
 
     public function test_envio_pelo_painel_grava_o_texto_ja_assinado(): void
     {
-        Livewire::actingAs($this->me)->test(Inbox::class)->set('ticketId', $this->ticket->id)->set('draft', 'Bom dia!')->call('send');
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->set('draft', 'Bom dia!')->call('send');
 
         $this->assertSame("*Jessé @ Fluxie Distribuidora:*\nBom dia!", Message::query()->firstOrFail()->body);
     }
@@ -102,7 +102,7 @@ Oi', Signature::apply('Oi', $this->me->fresh() ?? $this->me, null));
     {
         $this->me->forceFill(['sign_messages' => false])->save();
 
-        $component = Livewire::actingAs($this->me->fresh() ?? $this->me)->test(Inbox::class)->set('ticketId', $this->ticket->id)
+        $component = Livewire::actingAs($this->me->fresh() ?? $this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->assertDontSee('Assinatura ligada')
             ->assertDontSee('Assinatura desligada')
             ->assertDontSeeHtml('toggleSign');
@@ -115,7 +115,7 @@ Bom dia!', Message::query()->firstOrFail()->body);
 
     public function test_legenda_de_arquivo_nao_leva_assinatura(): void
     {
-        Livewire::actingAs($this->me)->test(Inbox::class)->set('ticketId', $this->ticket->id)
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->set('upload', UploadedFile::fake()->createWithContent('foto.jpg', self::JPEG))
             ->call('commitUpload', $this->ticket->id)
             ->set('draft', 'Segue a foto')
@@ -133,7 +133,7 @@ Bom dia!', Message::query()->firstOrFail()->body);
 
     public function test_rascunho_mais_assinatura_acima_de_4096_e_recusado_sem_enviar(): void
     {
-        Livewire::actingAs($this->me)->test(Inbox::class)->set('ticketId', $this->ticket->id)
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->set('draft', str_repeat('a', 4090))->call('send')->assertHasErrors(['draft']);
 
         $this->assertSame(0, Message::query()->count());

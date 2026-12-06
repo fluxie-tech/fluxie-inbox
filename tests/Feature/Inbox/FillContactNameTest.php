@@ -152,7 +152,7 @@ class FillContactNameTest extends TestCase
 
         app(FillContactName::class)->queueFor(Contact::factory()->create(['name_source' => 'google']), $this->channel);
 
-        Queue::assertNotPushed(FillContactNameJob::class);
+        $this->assertNothingPushedExceptBroadcasts();
     }
 
     public function test_contato_so_lid_consulta_pelo_lid(): void

@@ -235,7 +235,7 @@ class InboxAttachmentsTest extends TestCase
         $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
 
         $component = Livewire::actingAs($this->me)->test(Inbox::class);
-        $component->set('ticketId', $this->ticket->id);
+        $component->call('select', $this->ticket->id);
         $component->set('upload', $this->upload('foto.jpg', self::JPEG))->call('commitUpload', $this->ticket->id)->assertForbidden();
     }
 

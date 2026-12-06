@@ -24,7 +24,7 @@
 
 {{-- O monograma está sempre embaixo; a foto o cobre e, se falhar ao carregar (URL vencida, 404), some e deixa o monograma à vista. --}}
 <span
-    x-data="{ failed: false }"
+    @if ($src) x-data="{ failed: false }" @endif
     @if ($decorative) aria-hidden="true" @else role="img" aria-label="{{ $name }}" @endif
     {{ $attributes->class('relative inline-flex flex-none') }}
 >

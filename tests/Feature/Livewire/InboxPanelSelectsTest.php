@@ -47,7 +47,7 @@ class InboxPanelSelectsTest extends TestCase
 
     private function open(string $panel): Testable
     {
-        return Livewire::actingAs($this->admin)->test(Inbox::class)->set('ticketId', $this->ticket->id)->call('openPanel', $panel);
+        return Livewire::actingAs($this->admin)->test(Inbox::class)->call('select', $this->ticket->id)->call('openPanel', $panel);
     }
 
     /** @return array<string, array{string, string}> */

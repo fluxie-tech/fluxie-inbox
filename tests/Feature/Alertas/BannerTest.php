@@ -133,6 +133,37 @@ class BannerTest extends TestCase
         $this->assertSame(0, app(SidebarState::class)->counts($dono)['breached']);
     }
 
+    public function test_selo_do_menu_nao_conta_o_silenciado(): void
+    {
+        $dono = User::factory()->create();
+        $base = ['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $dono->id, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5)];
+        Ticket::factory()->create($base);
+        Ticket::factory()->create($base + ['sla_alarm_muted_at' => now()]);
+
+        $contagem = app(AlertRecipients::class)->breachedFor($dono)->count();
+
+        $this->assertSame(1, app(SidebarState::class)->counts($dono)['breached']);
+        $this->assertSame($contagem, app(SidebarState::class)->counts($dono)['breached']);
+    }
+
+    public function test_selo_do_atendente_segue_a_regra_da_faixa(): void
+    {
+        $setor = Sector::factory()->create();
+        $atendente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $atendente->sectors()->attach($setor);
+        $outro = User::factory()->create();
+        Ticket::factory()->create([
+            'channel_id' => Channel::factory()->create()->id,
+            'sector_id' => $setor->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $outro->id,
+            'waiting_since' => now()->subHour(),
+            'sla_due_at' => now()->subMinutes(5),
+        ]);
+
+        $this->assertSame(0, app(SidebarState::class)->counts($atendente)['breached']);
+    }
+
     public function test_silenciar_grava_so_15_min_ou_1_h_e_avisa_o_navegador(): void
     {
         Channel::factory()->create(['status' => ChannelStatus::FAILED]);

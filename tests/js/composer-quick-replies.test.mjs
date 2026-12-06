@@ -9,11 +9,13 @@ const originalDocument = globalThis.document;
 const originalWindow = globalThis.window;
 const stored = [];
 
-globalThis.document = { addEventListener: (event, handler) => { initHandler = handler; }, querySelector: () => null };
-globalThis.window = { localStorage: { getItem: () => null, setItem: (key, value) => stored.push([key, value]), removeItem() {} }, Alpine: { data: (name, factory) => { factories[name] = factory; } } };
+const handlers = {};
+const reconnect = {};
+
+globalThis.document = { addEventListener: (event, handler) => { initHandler = handler; }, querySelector: (selector) => (selector === 'meta[name="alert-user"]' ? { content: '7' } : null) };
+globalThis.window = { Echo: { private: () => ({ listen(name, handler) { handlers[name] = handler; return this; } }) }, Livewire: { on: (name, handler) => { reconnect[name] = handler; } }, localStorage: { getItem: () => null, setItem: (key, value) => stored.push([key, value]), removeItem() {} }, Alpine: { data: (name, factory) => { factories[name] = factory; } } };
 
 await import('../../resources/js/composer-mode.js');
-initHandler();
 
 after(() => {
     for (const [nome, original] of [['document', originalDocument], ['window', originalWindow]]) {
@@ -31,6 +33,8 @@ const replies = [
 ];
 
 const open = ({ list = () => Promise.resolve(replies), value = '', wire = {} } = {}) => {
+    initHandler(); // o cache é um por `alpine:init`: cada teste começa com o seu
+
     const calls = { list: 0, send: 0 };
     const field = {
         value,
@@ -145,7 +149,7 @@ test('Esc fecha a lista do / e só consome com ela aberta', async () => {
     assert.equal(composer.quickStatus, '');
 });
 
-test('botão busca de novo a cada abertura e insere no cursor', async () => {
+test('botão busca uma vez e insere no cursor', async () => {
     const { composer, field, calls } = open({ value: 'oi ', wire: { set() { throw new Error('sem $wire.set'); } } });
 
     assert.deepEqual(composer.quickList, []);
@@ -159,9 +163,9 @@ test('botão busca de novo a cada abertura e insere no cursor', async () => {
 
     composer.toggleQuickMenu();
     composer.toggleQuickMenu();
-    assert.equal(composer.quickList.length, 3, 'a lista antiga fica na tela até a nova chegar');
     await settle();
-    assert.equal(calls.list, 2);
+    assert.equal(composer.quickList.length, 3);
+    assert.equal(calls.list, 1);
 
     composer.insertQuickReply('X');
     assert.equal(field.value, 'oi X');
@@ -223,7 +227,7 @@ test('campo que perdeu o foco enquanto a lista carregava não abre a lista', asy
     assert.equal(composer.quickOpen, false);
 });
 
-test('reabrir a lista busca de novo e digitar com ela aberta não busca', async () => {
+test('reabrir a lista não busca de novo', async () => {
     const { composer, field, calls } = open();
 
     type(composer, field, '/p');
@@ -234,7 +238,7 @@ test('reabrir a lista busca de novo e digitar com ela aberta não busca', async 
     type(composer, field, 'oi');
     type(composer, field, '/p');
     await settle();
-    assert.equal(calls.list, 2);
+    assert.equal(calls.list, 1);
 });
 
 test('a lista antiga fica até a nova chegar e resposta atrasada não sobrescreve a mais nova', async () => {
@@ -245,10 +249,12 @@ test('a lista antiga fica até a nova chegar e resposta atrasada não sobrescrev
     type(composer, field, '/p');
     resolvers[0](replies);
     await settle();
+    handlers['.quick-replies.changed']();
     type(composer, field, 'oi');
     type(composer, field, '/n');
     assert.equal(composer.quickReplies.length, 3);
 
+    handlers['.quick-replies.changed']();
     type(composer, field, 'oi');
     type(composer, field, '/n');
     resolvers[2](fresh);
@@ -260,7 +266,7 @@ test('a lista antiga fica até a nova chegar e resposta atrasada não sobrescrev
     assert.equal(composer.quickOpen, true);
 });
 
-test('escolher a resposta e digitar / de novo busca outra vez', async () => {
+test('escolher a resposta e digitar / de novo não busca de novo', async () => {
     const { composer, field, calls } = open();
 
     type(composer, field, '/pr');
@@ -271,20 +277,48 @@ test('escolher a resposta e digitar / de novo busca outra vez', async () => {
     type(composer, field, '/');
     await settle();
 
-    assert.equal(calls.list, 2);
+    assert.equal(calls.list, 1);
 });
 
-test('busca velha que falha não fecha a lista da mais nova', async () => {
+test('falha na busca depois do evento não apaga a lista anterior', async () => {
     const calls = [];
     const { composer, field } = open({ list: () => new Promise((resolve, reject) => calls.push({ resolve, reject })) });
 
     type(composer, field, '/p');
+    calls[0].resolve(replies);
+    await settle();
+    handlers['.quick-replies.changed']();
     type(composer, field, 'oi');
     type(composer, field, '/p');
-    calls[1].resolve(replies);
-    await settle();
-    calls[0].reject(new Error('rede'));
+    calls[1].reject(new Error('rede'));
     await settle();
 
-    assert.equal(composer.quickOpen, true);
+    assert.equal(composer.quickReplies.length, 3);
+    assert.equal(composer.quickOpen, false);
+});
+
+test('quick-replies.changed faz a próxima abertura buscar', async () => {
+    const { composer, calls } = open();
+
+    composer.toggleQuickMenu();
+    await settle();
+    composer.toggleQuickMenu();
+    handlers['.quick-replies.changed']();
+    composer.toggleQuickMenu();
+    await settle();
+
+    assert.equal(calls.list, 2);
+});
+
+test('reconexão do tempo real também invalida a lista', async () => {
+    const { composer, calls } = open();
+
+    composer.toggleQuickMenu();
+    await settle();
+    reconnect['realtime-reconnected']();
+    composer.toggleQuickMenu();
+    composer.toggleQuickMenu();
+    await settle();
+
+    assert.equal(calls.list, 2);
 });
