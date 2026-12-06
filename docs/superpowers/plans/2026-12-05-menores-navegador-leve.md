@@ -272,6 +272,29 @@ Sem implementador. Servidor local com Reverb, como em `servidor-local-banco-prop
 - [ ] **Step 3:** registrar no ledger. O que ainda acontecer vira tarefa nova neste plano (11a, 11b), com RED reproduzindo,
   antes da Task 11.
 
+### Task 11a: resposta não se aplica a componente já removido (achado da Task 10)
+
+Medição da Task 10 (06/12, Reverb local): trocar de conversa A→B com um refresh de A em voo dá 13 "Alpine Expression
+Error: Undefined variable" + 13 `Uncaught Error` (tag-picker e menu "Copiar"), reproduzido 5/5 segurando a resposta (fetch
+retido): a raiz do `inbox.transcript`/`inbox.ticket-tags` de A já saiu do documento quando a resposta chega, e o
+`morph2` (`vendor/livewire/livewire/dist/livewire.esm.js:16496-16506`, `16260-16276`) não confere `isConnected`. Não há
+veto público do morph; o único ponto com veto é o gancho `morph.updating` (`skip()`, `livewire.esm.js:16354`). Dispatches
+e redirect rodam em `onMorphed` e não dependem do morph.
+
+**Files:**
+- Create: `resources/js/skip-detached-morph.js` (registrado onde os outros `Livewire.hook` já ficam)
+- Test: `tests/js/skip-detached-morph.test.mjs`
+
+**Interfaces:** `Livewire.hook('morph.updating', ...)`: quando o elemento é a raiz do componente (`el === component.el`) e
+`!el.isConnected`, chama `skip()`. Componente conectado: nada muda.
+
+- [ ] **Step 1: teste que falha:** raiz desconectada → `skip` chamado; raiz conectada ou elemento filho → `skip` não chamado.
+- [ ] **Step 2:** implementar e registrar; `node --test tests/js`; `npm run build`.
+- [ ] **Step 3 (controlador + conferente-visual):** a reprodução retida da Task 10 vai de 5/5 para 0/5; o controle sem troca
+  continua atualizando a conversa; Encerrar e Transferir no ambiente local continuam (dispatch/redirect).
+- [ ] **Step 4:** a linha "Trocar de conversa enquanto chega `ticket.updated`..." sai de `menores-pendentes.md`; commit
+  `fix: resposta do Livewire não se aplica a componente que já saiu da tela`.
+
 ### Task 11: fechamento
 
 - [ ] **Step 1:** em `menores-pendentes.md` não sobra linha das seções "Segunda leva", "Parte 1" e "status do canal"; as
