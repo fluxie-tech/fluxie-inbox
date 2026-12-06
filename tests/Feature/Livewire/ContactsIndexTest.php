@@ -175,7 +175,7 @@ class ContactsIndexTest extends TestCase
         $this->assertStringContainsString('sm:hidden', $html, 'telefone dentro da célula Contato');
         $this->assertStringContainsString('p-0 sm:p-6', $html, 'o wrapper do layout já dá a margem no celular');
         $this->assertStringContainsString('sm:w-44', $html);
-        $this->assertStringNotContainsString(' w-44', $html, 'ações sem largura fixa no celular, para o nome caber');
+        $this->assertDoesNotMatchRegularExpression('/[\s"]w-44[\s"]/', $html, 'ações sem largura fixa no celular, para o nome caber');
     }
 
     public function test_novo_contato_exige_nome(): void
