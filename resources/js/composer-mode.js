@@ -254,7 +254,14 @@ document.addEventListener('alpine:init', () => {
         reloadQuickReplies() {
             const token = ++this.quickToken;
             const request = $wire.quickReplyList()
-                .then((list) => (token === this.quickToken ? (this.quickReplies = list) : (this.quickLoading ?? this.quickReplies)))
+                // Busca velha: devolve a mais nova (ou a lista já gravada por ela) e engole a própria falha.
+                .then((list) => (token === this.quickToken ? (this.quickReplies = list) : (this.quickLoading ?? this.quickReplies)), (error) => {
+                    if (token === this.quickToken) {
+                        throw error;
+                    }
+
+                    return this.quickLoading ?? this.quickReplies;
+                })
                 .finally(() => token === this.quickToken && (this.quickLoading = null));
 
             return (this.quickLoading = request);
@@ -264,7 +271,7 @@ document.addEventListener('alpine:init', () => {
             this.quickMenuOpen = !this.quickMenuOpen;
 
             if (this.quickMenuOpen) {
-                this.loadQuickReplies().catch(() => (this.quickMenuOpen = false));
+                this.reloadQuickReplies().catch(() => (this.quickMenuOpen = false));
             }
         },
 
@@ -280,7 +287,6 @@ document.addEventListener('alpine:init', () => {
             }
 
             if (quickReplyQuery(event.target.value) === null) {
-                this.quickSlash = false;
                 this.closeQuickList();
 
                 return;
@@ -305,6 +311,8 @@ document.addEventListener('alpine:init', () => {
         closeQuickList(event = null) {
             const was = this.quickOpen;
 
+            // Escolher, enviar, sair do campo e Esc fecham a abertura: o próximo `/` busca de novo.
+            this.quickSlash = false;
             this.quickOpen = false;
             this.quickItems = [];
             this.quickActiveId = null;
