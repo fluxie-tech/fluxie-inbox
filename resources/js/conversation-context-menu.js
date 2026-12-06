@@ -286,7 +286,7 @@ document.addEventListener('alpine:init', () => {
             // Com o menu já aberto (noutra bolha) ele não passa por `actionsOpen=false`: no build CSP o `x-show` esconde com atraso e o
             // esconder cairia depois do mostrar, deixando o menu invisível e preso. Só volta o chevron antigo e reposiciona escondido.
             if (this.actionsOpen) {
-                this.anchor?.setAttribute('aria-expanded', 'false');
+                this.expanded(false);
             }
 
             this.target = messageTarget(bubble.dataset);
@@ -323,7 +323,7 @@ document.addEventListener('alpine:init', () => {
             // A animação cresce do lado do botão (o menu fica alinhado à direita dele) ou do ponto do clique (à direita do ponto).
             this.actionsStyle = `top:${top}px;left:${left}px;transform-origin:${above ? 'bottom' : 'top'} ${point ? 'left' : 'right'}`;
             this.actionsPlaced = true;
-            this.anchor?.setAttribute('aria-expanded', 'true');
+            this.expanded(true);
             await this.$nextTick();
             firstVisible(menu)?.focus({ preventScroll: true });
         },
@@ -334,8 +334,13 @@ document.addEventListener('alpine:init', () => {
             this.info = false;
             this.actionsPlaced = false;
 
+            this.expanded(false);
+        },
+
+        // Só o botão mínimo diz se o menu está aberto: o flutuante é `aria-hidden` e não recebe o atributo.
+        expanded(open) {
             if (this.anchor?.dataset?.menuButton !== undefined) {
-                this.anchor.setAttribute('aria-expanded', 'false');
+                this.anchor.setAttribute('aria-expanded', open ? 'true' : 'false');
             }
         },
 

@@ -510,3 +510,20 @@ test('closeActions só grava aria-expanded na âncora que é o botão mínimo', 
 
     assert.deepEqual(gravados, [['botao', 'aria-expanded', 'false']]);
 });
+
+test('abrir o menu pelo flutuante não grava aria-expanded no span aria-hidden', async () => {
+    const b = hoverBubble(7, { react: '' });
+    withButton(b);
+    const { c } = floating({ bubbles: { 7: b } });
+    const gravados = [];
+    const span = { ...flutuante('menu'), setAttribute: (k, v) => gravados.push([k, v]) };
+
+    c.$refs = { actions: { offsetWidth: 100, offsetHeight: 50, getClientRects: () => [1], querySelectorAll: () => [] } };
+    c.track(over(b));
+    c.onClick({ target: { closest: (sel) => (sel === '[data-float]' ? span : null) } });
+    await new Promise((r) => setImmediate(r));
+    c.onClick({ target: { closest: (sel) => (sel === '[data-float]' ? span : null) } });
+    await new Promise((r) => setImmediate(r));
+
+    assert.deepEqual(gravados, []);
+});
