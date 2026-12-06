@@ -114,6 +114,16 @@ document.addEventListener('alpine:init', () => {
             this.footer = this.$el;
             this.$nextTick(() => {
                 this.set(this.load('reply'), false);
+
+                // Só volta ao modo nota quem tem rascunho de nota: sem ele, abre em Responder (ninguém salva nota achando que respondeu).
+                const note = this.savedMode() === 'note' ? this.load('note') : '';
+
+                if (note !== '') {
+                    this.mode = 'note';
+                    this.set(note, false);
+                    this.$dispatch('composer-mode', 'note');
+                }
+
                 this.sync();
                 this.reanchor('restore');
 
@@ -135,6 +145,18 @@ document.addEventListener('alpine:init', () => {
         destroy() {
             lastDestroy = { ticketId, at: Date.now() };
             lastOpenedTicket = null; // fechar o ticket e voltar a ele foca de novo
+        },
+
+        modeKey() {
+            return `composer-mode:${userId}:${ticketId}`;
+        },
+
+        savedMode() {
+            try {
+                return window.sessionStorage.getItem(this.modeKey()) === 'note' ? 'note' : 'reply';
+            } catch {
+                return 'reply'; // storage bloqueado: abre em Responder
+            }
         },
 
         key(mode) {
@@ -481,6 +503,13 @@ document.addEventListener('alpine:init', () => {
 
             this.save(this.mode, this.field()?.value ?? '');
             this.mode = next;
+
+            try {
+                window.sessionStorage.setItem(this.modeKey(), next);
+            } catch {
+                // storage bloqueado: o modo não volta depois do reload
+            }
+
             this.closeLists();
             this.set(this.load(next));
             this.reanchor('typing'); // trocar de modo mantém a âncora; só a troca de conversa (init) reancora
