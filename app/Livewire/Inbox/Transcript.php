@@ -40,9 +40,14 @@ class Transcript extends Component
     #[Locked]
     public ?int $newestNoteId = null;
 
-    /** Quantas mensagens a conversa mostra: cresce com "Ver anteriores" e os eventos não o zeram. */
+    /**
+     * A mensagem mais antiga mostrada, `(sent_at, id)`: fixada no primeiro render e recuada só por "Ver anteriores", de modo que mensagem
+     * nova só soma e a mais antiga não sai da tela.
+     *
+     * @var array{sent_at: string, id: int}|null
+     */
     #[Locked]
-    public int $shown = TranscriptQuery::PAGE;
+    public ?array $from = null;
 
     /** @return array<string, string> */
     public function getListeners(): array
@@ -100,9 +105,14 @@ class Transcript extends Component
         }
     }
 
-    public function loadOlder(): void
+    public function loadOlder(TranscriptQuery $query): void
     {
-        $this->shown += TranscriptQuery::PAGE;
+        $user = auth()->user();
+        assert($user instanceof User);
+
+        if ($this->from !== null) {
+            $this->from = $query->older($user, $this->ticketId, $this->from) ?? $this->from;
+        }
     }
 
     #[On('transcript-refresh')]
@@ -163,7 +173,8 @@ class Transcript extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        $data = $query->for($user, $this->ticketId, $this->shown);
+        $data = $query->for($user, $this->ticketId, $this->from);
+        $this->from ??= $data['oldest'];
         // A lista vem por `sent_at`: o maior id (0 na conversa vazia) é o que nunca regride.
         $newest = $data['messages']->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
 

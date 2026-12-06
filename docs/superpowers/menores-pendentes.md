@@ -138,11 +138,8 @@ Branch `perf/conversa-leve`, da revisão final.
 - Task 5: `saveEdit` (`resources/js/conversation-context-menu.js`) descarta o texto em silêncio quando a bolha deixou de ser
   editável (prazo de 15 min).
 - Task 6: a lista de respostas rápidas carrega uma vez por compositor; resposta nova da Configuração só aparece ao trocar de ticket.
-- M-D `app/Livewire/Inbox/Transcript.php:94`: `shown` é uma quantidade; mensagem nova empurra para fora a mais antiga carregada.
-  Já era assim com o limite de 200. Saída: guardar o id da mais antiga.
 - D4: uma vez (720p), na primeira abertura do menu de uma bolha de saída, o menu saiu 8,8 px da tela (l=1079, r=1288,8). Não se
   repetiu. Hipótese: largura medida antes da hora em `placeMenu` (`resources/js/menu-placement.js`).
-- Task 4 M1 (`loadOlder` sem teto; o `max_calls` 50 limita) e M2 (nota anterior à primeira mensagem): podem esperar.
 
 ## Menores adiados do "status do canal fora de ordem" (05/12/2026)
 
