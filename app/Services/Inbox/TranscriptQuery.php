@@ -93,12 +93,14 @@ final class TranscriptQuery
     {
         $ticket = Ticket::query()->readableBy($user)->find($ticketId);
 
-        if ($ticket === null || $ticket->messages()->whereRaw(self::AT_OR_AFTER, [$from['sent_at'], $from['id']])->count() >= self::MAX) {
+        $shown = $ticket?->messages()->whereRaw(self::AT_OR_AFTER, [$from['sent_at'], $from['id']])->count() ?? self::MAX;
+
+        if ($ticket === null || $shown >= self::MAX) {
             return null;
         }
 
         $before = $ticket->messages()->whereRaw(self::BEFORE, [$from['sent_at'], $from['id']])
-            ->orderByDesc('sent_at')->orderByDesc('id')->limit($page)->get();
+            ->orderByDesc('sent_at')->orderByDesc('id')->limit(min($page, self::MAX - $shown))->get();
 
         return $before->isEmpty() ? null : self::cursor($before->last());
     }
@@ -106,6 +108,7 @@ final class TranscriptQuery
     /** @return array{sent_at: string, id: int} */
     private static function cursor(Message $message): array
     {
+        // `Y-m-d H:i:s` basta: `sent_at` é `timestamp` sem fração, no fuso do app.
         return ['sent_at' => $message->sent_at->format('Y-m-d H:i:s'), 'id' => $message->id];
     }
 }
