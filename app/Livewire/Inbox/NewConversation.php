@@ -114,10 +114,10 @@ class NewConversation extends Component
         $this->redirectRoute('inbox', ['ticket' => $result['ticket']->id]);
     }
 
-    /** Janela fechada: o espaço adiado não ocupa célula na grade da Fila, como a raiz `absolute` da view. */
+    /** Janela fechada: o espaço adiado não ocupa célula na grade da Fila, como a raiz `absolute` da view; o marcador faz resources/js/new-conversation-replay.js guardar o pedido de abrir até a carga. */
     public function placeholder(): string
     {
-        return '<div class="absolute"></div>';
+        return '<div class="absolute" data-new-conversation-pending></div>';
     }
 
     public function render(): View
