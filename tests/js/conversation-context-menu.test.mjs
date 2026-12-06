@@ -227,3 +227,24 @@ test('startEdit não foca se a edição mudou durante a espera', async () => {
 
     assert.equal(area.focused, 0);
 });
+
+test('closeAll sem nada aberto não mexe no estado', () => {
+    const { c } = component();
+
+    c.open = false;
+    c.actionsOpen = false;
+    c.barOpen = false;
+    const seq = c.openSeq;
+    c.closeAll();
+
+    assert.equal(c.openSeq, seq);
+});
+
+test('closeAll com a barra de reações aberta a fecha', () => {
+    const { c } = component();
+
+    c.barOpen = true;
+    c.closeAll();
+
+    assert.equal(c.barOpen, false);
+});

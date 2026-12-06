@@ -140,6 +140,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         closeAll() {
+            if (!this.open && !this.actionsOpen && !this.barOpen) return;
+
             this.closeOthers();
             this.closeActions();
         },

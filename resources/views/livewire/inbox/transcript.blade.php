@@ -35,7 +35,7 @@
     x-on:click="onClick($event)"
     x-on:keydown="onKeydown($event)"
     x-on:keydown.escape.window.capture="escape($event)"
-    x-on:scroll.window.capture="closeAll()"
+    x-on:scroll.window.capture.passive="closeAll()"
     x-on:resize.window="closeAll()"
     x-on:confirm-cancelled="confirmCancelled($event)"
 >

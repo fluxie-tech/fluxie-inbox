@@ -917,4 +917,12 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringContainsString('absolute', $m[0], 'a pastilha sai do fluxo e não abre uma linha dentro da bolha');
         $this->assertStringContainsString('-bottom-', $m[0]);
     }
+
+    public function test_rolagem_fecha_menus_com_ouvinte_passivo(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'oi');
+
+        $this->assertStringContainsString('x-on:scroll.window.capture.passive="closeAll()"', $this->menuHtml($me, $ticket));
+    }
 }
