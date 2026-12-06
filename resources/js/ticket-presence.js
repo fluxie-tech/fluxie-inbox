@@ -70,7 +70,7 @@ document.addEventListener('alpine:init', () => {
             if (!entry || --entry.refs > 0) return;
 
             this.notViewing(ticketId);
-            window.Echo.leave(`ticket.${ticketId}`);
+            window.Echo.leaveChannel(`presence-ticket.${ticketId}`);
             delete this.entries[ticketId];
 
             if (Object.keys(this.entries).length === 0) {
