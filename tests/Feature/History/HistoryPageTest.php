@@ -76,6 +76,14 @@ class HistoryPageTest extends TestCase
         }
     }
 
+    public function test_a_segunda_linha_do_item_quebra_em_vez_de_cortar_o_setor_e_o_selo(): void
+    {
+        $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
+        $html = $this->page()->html();
+
+        $this->assertMatchesRegularExpression('/<span class="[^"]*flex-wrap[^"]*"[^>]*>\s*<span[^>]*>[^<]*·[^<]*<\/span>\s*(?:<!--.*?-->\s*)*<span[^>]*data-status-tone/s', $html);
+    }
+
     public function test_sem_ticket_aberto_a_coluna_de_detalhes_nao_ocupa_espaco(): void
     {
         $ticket = $this->closed('Maria');

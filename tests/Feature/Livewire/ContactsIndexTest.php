@@ -163,6 +163,19 @@ class ContactsIndexTest extends TestCase
         $this->assertMatchesRegularExpression('/data-testid="contacts-table".*<tbody.*Nenhum contato encontrado\..*<\/tbody>/s', $html);
     }
 
+    public function test_no_celular_a_tabela_mostra_so_contato_e_acoes_e_o_telefone_vai_dentro_do_contato(): void
+    {
+        Contact::factory()->create(['name' => 'Maria Souza']);
+        $html = $this->page()->html();
+
+        $this->assertStringContainsString('sm:min-w-[52rem]', $html);
+        $this->assertStringNotContainsString(' min-w-[52rem]', $html, 'sem largura mínima abaixo de sm');
+        $this->assertSame(4, substr_count($html, 'hidden sm:table-cell'), 'Telefone e Etiquetas, cabeçalho e célula');
+        $this->assertMatchesRegularExpression('/<td[^>]*hidden sm:table-cell[^>]*>\s*<span[^>]*tabular-nums/', $html);
+        $this->assertStringContainsString('sm:hidden', $html, 'telefone dentro da célula Contato');
+        $this->assertStringContainsString('p-4 sm:p-6', $html);
+    }
+
     public function test_novo_contato_exige_nome(): void
     {
         $this->page()->set('newPhone', '16997524950')->set('newName', '')->call('createContact')->assertHasErrors(['newName']);
