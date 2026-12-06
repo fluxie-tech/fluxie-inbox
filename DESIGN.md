@@ -483,7 +483,11 @@ sem borda e com uma sombra fina (`0 1px .5px rgb(0 0 0 / .13)`):
   máscara da mesma curva de 8 × 13 px na cor da bolha (`--bubble-bg`), por fora dela e espelhada na equipe.
   As seguintes ficam com os quatro cantos arredondados.
 - **Reação:** pílula `surface` sem borda, com contorno de 2 px da cor do fundo da conversa (`talk`), presa à borda de baixo da bolha.
-- **Menu e reação da bolha:** um botão de menu e um de reação por conversa, que seguem o mouse sobre a bolha (o menu no canto de cima, do lado do fim, com degradê da cor da bolha ou em círculo sobre mídia e citação; a reação ao lado da bolha, do lado de dentro da conversa). Cada bolha com menu tem um único botão nativo, invisível até ganhar foco e sempre visível no toque, que abre o menu com as reações; a rolagem esconde os flutuantes, e o flutuante de bolha meio escondida sob o cabeçalho ou o campo de resposta não aparece.
+- **Menu e reação da bolha:** um botão de menu e um de reação por conversa, que seguem o mouse sobre a bolha (o menu no canto de
+  cima, do lado do fim, com degradê da cor da bolha ou em círculo sobre mídia e citação; a reação ao lado da bolha, do lado de
+  dentro da conversa). Cada bolha com menu tem um único botão nativo, invisível até ganhar foco e sempre visível no toque, que
+  abre o menu com as reações; a rolagem esconde os flutuantes, e o flutuante de bolha meio escondida sob o cabeçalho ou o campo
+  de resposta não aparece.
 - **Nota interna:** card âmbar (`warn-soft`, borda `warn-line`), cantos de 12 px.
 - **Listas do compositor** (`/` das respostas rápidas, `@` da menção e o quadro do botão de respostas rápidas): balões flutuantes por cima da
   conversa (`absolute bottom-full`, `shadow-lg`), altura máxima com rolagem por dentro; nunca empurram a barra de resposta nem mudam a

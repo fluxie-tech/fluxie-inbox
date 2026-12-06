@@ -53,6 +53,8 @@ Ancorar sempre por símbolo ou por conteúdo. Os números de linha deste plano s
   (`onKeydown`).
 - Build CSP do Alpine: só as expressões que o arquivo já usa.
   - `x-show` com propriedade (`floatMenu`).
+    (Depois da conferência, 81c529f4: os flutuantes saíram do `x-show`, porque o `x-bind:style` em string apagava o `display:none`;
+    a visibilidade mora nos getters `floatMenuStyle`/`floatReactStyle`.)
   - `x-bind` com propriedade ou ternário simples (`floatRound ? '...' : '...'`).
   - Eventos com chamada de método (`track($event)`).
   - Nada de método dentro do atributo.
