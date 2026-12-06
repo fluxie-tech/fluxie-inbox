@@ -17,7 +17,6 @@ use App\Models\User;
 use App\Services\Alerts\ChannelAlerts;
 use App\Services\Inbox\SendFailure;
 use App\Support\ConnectionState;
-use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -27,20 +26,6 @@ use Tests\TestCase;
 class InactiveChannelTest extends TestCase
 {
     use RefreshDatabase;
-
-    public function test_canal_desativado_nao_conta_para_o_aviso_de_whatsapp_fora(): void
-    {
-        $state = app(SidebarState::class);
-
-        Channel::factory()->create(['waha_session' => 'a', 'active' => false]);
-        $this->assertFalse($state->whatsappDown(), 'só há canal desativado de propósito');
-
-        Channel::factory()->create(['waha_session' => 'b', 'active' => true]);
-        $this->assertTrue($state->whatsappDown(), 'um canal ativo e parado é queda de verdade');
-
-        Channel::query()->where('waha_session', 'b')->update(['status' => ChannelStatus::WORKING]);
-        $this->assertFalse($state->whatsappDown(), 'um ativo conectado basta');
-    }
 
     public function test_canal_desativado_nao_alerta_nem_aparece_na_faixa(): void
     {

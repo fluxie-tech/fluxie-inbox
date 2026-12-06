@@ -50,8 +50,6 @@
 
             <flux:spacer />
 
-            <livewire:navigation.whatsapp-warning />
-
             <x-desktop-user-menu :name="auth()->user()->name" />
         </flux:sidebar>
 
