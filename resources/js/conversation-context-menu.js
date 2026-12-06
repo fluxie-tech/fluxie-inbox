@@ -353,8 +353,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         // O Apagar cancelado (botão ou Esc): o menu já fechou, então o foco vai à bolha em vez de cair no `body`.
-        confirmCancelled() {
-            this.focusBubble(this.target.id);
+        // Só para o abridor dentro do menu de ações, já fechado (o clique no Cancelar ou o Esc o fecham antes do `close` do diálogo);
+        // os outros abridores ficam com o foco nativo do `<dialog>`.
+        confirmCancelled(event) {
+            if (!this.actionsOpen && event.target.closest('[data-message-actions]')) {
+                this.focusBubble(this.target.id);
+            }
         },
 
         clearNotice() {

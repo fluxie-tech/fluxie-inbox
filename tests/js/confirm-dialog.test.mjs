@@ -47,9 +47,9 @@ const opener = (visible) => {
     return { events, isConnected: true, getClientRects: () => (visible ? [1] : []), dispatchEvent: (e) => events.push(e.type) };
 };
 
-test('notifyCancelled: cancelar (clique ou Esc) com o abridor escondido avisa o abridor', async () => {
+test('notifyCancelled: cancelar (clique ou Esc) avisa o abridor mesmo ainda visível (menu em transição de saída)', async () => {
     const { notifyCancelled } = await import('../../resources/js/confirm-dialog.js');
-    const hidden = opener(false);
+    const hidden = opener(true);
 
     notifyCancelled(hidden, '');
     notifyCancelled(hidden, 'cancel');
@@ -57,9 +57,9 @@ test('notifyCancelled: cancelar (clique ou Esc) com o abridor escondido avisa o 
     assert.deepEqual(hidden.events, ['confirm-cancelled', 'confirm-cancelled']);
 });
 
-test('notifyCancelled: abridor visível ou confirmação não avisam', async () => {
+test('notifyCancelled: confirmação, abridor desconectado ou ausente não avisam', async () => {
     const { notifyCancelled } = await import('../../resources/js/confirm-dialog.js');
-    const shown = opener(true);
+    const shown = { ...opener(true), isConnected: false };
     const hidden = opener(false);
 
     notifyCancelled(shown, '');

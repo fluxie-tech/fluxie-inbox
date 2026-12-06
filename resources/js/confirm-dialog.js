@@ -25,9 +25,9 @@ export function sameAction(key, element) {
     return actionKey(element) === key;
 }
 
-/** Cancelar (botão ou Esc) com o abridor escondido: o `<dialog>` devolveria o foco a ele e o foco cairia no `body`. Avisa o abridor para quem o contém reposicionar o foco. */
+/** Cancelar (botão ou Esc): avisa o abridor para quem o contém decidir o foco. Não testa visibilidade: no `close` o menu da bolha ainda está na transição de saída e o abridor ainda aparece, mas some logo depois e o foco cairia no `body`. */
 export function notifyCancelled(element, returnValue) {
-    if (element && returnValue !== 'ok' && element.isConnected && element.getClientRects().length === 0) {
+    if (element && returnValue !== 'ok' && element.isConnected) {
         element.dispatchEvent(new CustomEvent('confirm-cancelled', { bubbles: true }));
     }
 }

@@ -202,12 +202,16 @@ test('abrir B antes do quadro de A: só B se posiciona', async () => {
     assert.equal(c.actionsStyle.includes('visibility:hidden'), false);
 });
 
-test('cancelar o Apagar devolve o foco à bolha do alvo', () => {
+test('cancelar o Apagar devolve o foco à bolha só para abridor do menu da bolha com o menu fechado', () => {
     const b = bubble(5, { body: 'oi', revoke: '' });
     const { c } = component({ bubbles: { 5: b } });
 
     c.target = { ...c.target, id: 5 };
-    c.confirmCancelled();
+    c.actionsOpen = false;
+    c.confirmCancelled({ target: { closest: () => ({}) } });
+    c.confirmCancelled({ target: { closest: () => null } });
+    c.actionsOpen = true;
+    c.confirmCancelled({ target: { closest: () => ({}) } });
 
     assert.equal(b.focused, 1);
 });
