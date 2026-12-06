@@ -123,6 +123,9 @@ test('colleagueLabel diz o primeiro nome de quem está vendo', () => {
 
     store.entries[3].presence.members([{ id: 3, name: '  Ana Lima' }]);
     assert.equal(store.colleagueLabel(3), 'Ana também está aqui');
+
+    store.entries[3].presence.members([{ id: 3, name: '' }]);
+    assert.equal(store.colleagueLabel(3), 'Alguém também está aqui');
     clearInterval(store.clock);
     delete globalThis.window.Echo;
 });

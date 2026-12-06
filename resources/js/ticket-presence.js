@@ -226,7 +226,7 @@ document.addEventListener('alpine:init', () => {
         colleagueLabel(ticketId) {
             const first = this.viewers(ticketId)[0];
 
-            return first ? `${firstName(first.name)} também está aqui` : '';
+            return first ? `${firstName(first.name) || 'Alguém'} também está aqui` : '';
         },
     });
 
