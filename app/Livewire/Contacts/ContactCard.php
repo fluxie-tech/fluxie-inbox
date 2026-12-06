@@ -299,6 +299,6 @@ class ContactCard extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        return view('livewire.contacts.contact-card', ['contact' => $contact] + $data->for($contact, $this->currentTicketId, $user));
+        return view('livewire.contacts.contact-card', ['contact' => $contact] + $data->for($contact, $this->currentTicketId, $user, $this->compact, $this->readonly));
     }
 }
