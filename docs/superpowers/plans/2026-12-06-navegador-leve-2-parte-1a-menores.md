@@ -76,7 +76,7 @@ Os números vão ao ledger `.superpowers/sdd/2026-12-06-navegador-leve-2-parte-1
 
 ---
 
-### Tarefa 0: pré-voo (controlador, só leitura)
+### Task 0: pré-voo (controlador, só leitura)
 
 Antes de despachar a Tarefa 1, o controlador confere o plano contra o branch e anota no ledger o que mudou. Nenhum arquivo é editado.
 
@@ -108,7 +108,7 @@ Antes de despachar a Tarefa 1, o controlador confere o plano contra o branch e a
 
 ---
 
-### Tarefa 1: chaves fixas dos filhos
+### Task 1: chaves fixas dos filhos
 
 Modelo: `implementador` sonnet, medium (5 views e 1 teste).
 
@@ -137,7 +137,7 @@ Modelo: `implementador` sonnet, medium (5 views e 1 teste).
 - [ ] **Step 4:** rodar o arquivo e `tests/Feature/Livewire/NewConversation*Test.php`. Esperado: PASS.
 - [ ] **Step 5:** commit `perf: nova conversa e filhos das configurações com chave fixa`.
 
-### Tarefa 2: fechar menus da conversa só quando há algo aberto
+### Task 2: fechar menus da conversa só quando há algo aberto
 
 Modelo: `implementador` haiku (código inteiro abaixo, 2 arquivos + 1 teste).
 
@@ -174,7 +174,7 @@ closeAll() {
   `php artisan test tests/Feature/Livewire/InboxTranscriptTest.php`. Esperado: PASS.
 - [ ] **Step 5:** commit `perf: rolagem só fecha os menus da conversa quando há um aberto`.
 
-### Tarefa 3: `ticket.seen` só para a Fila
+### Task 3: `ticket.seen` só para a Fila
 
 Modelo: `implementador` sonnet, medium.
 
@@ -219,7 +219,7 @@ Modelo: `implementador` sonnet, medium.
 - [ ] **Step 4:** rodar o recorte dos afetados e `tests/Feature/Inbox tests/Feature/Livewire --parallel`. Esperado: PASS.
 - [ ] **Step 5:** commit `perf: marcar como vista avisa só a Fila (ticket.seen)`.
 
-### Tarefa 4: canais dos eventos e `contact_id` na ficha (B2, B3)
+### Task 4: canais dos eventos e `contact_id` na ficha (B2, B3)
 
 Modelo: `implementador` sonnet, medium.
 
@@ -258,7 +258,7 @@ Modelo: `implementador` sonnet, medium.
 - [ ] **Step 4:** `tests/Feature/Inbox tests/Feature/Livewire tests/Feature/Alertas --parallel`. Esperado: PASS.
 - [ ] **Step 5:** commit `perf: status da mensagem só no canal do ticket e ficha pula evento de outro contato`.
 
-### Tarefa 5: soltar o `private-ticket.N` da conversa que saiu (B1)
+### Task 5: soltar o `private-ticket.N` da conversa que saiu (B1)
 
 Modelo: `implementador` sonnet, medium.
 
@@ -301,7 +301,7 @@ Modelo: `implementador` sonnet, medium.
   Tarefa 17 (canais depois de trocar três conversas, presença ainda viva).
 - [ ] **Step 5:** commit `perf: conversa que sai da tela solta o canal privado do ticket`.
 
-### Tarefa 6: presença no navegador (T3, T4 e o texto "também está aqui")
+### Task 6: presença no navegador (T3, T4 e o texto "também está aqui")
 
 Modelo: `implementador` sonnet, medium.
 
@@ -352,7 +352,7 @@ Modelo: `implementador` sonnet, medium.
 - [ ] **Step 4:** `node --test tests/js` e `npm run build`. Esperado: PASS e build sem erro.
 - [ ] **Step 5:** commit `fix: presença poda o vencido, ignora quem saiu do canal e reautoriza com o socket atual`.
 
-### Tarefa 7: Fila mais leve (itens 7 a 10)
+### Task 7: Fila mais leve (itens 7 a 10)
 
 Modelo: `implementador` sonnet, medium.
 
@@ -393,7 +393,7 @@ Modelo: `implementador` sonnet, medium.
   PASS. O `Cache::many` só se prova de verdade na suíte com Redis da Tarefa 16.
 - [ ] **Step 5:** commit `perf: Fila lê a presença em lote, corta a prévia e avatar sem foto não liga o Alpine`.
 
-### Tarefa 8: agenda em segundo plano e marca do cliente que falha
+### Task 8: agenda em segundo plano e marca do cliente que falha
 
 Modelo: `implementador` haiku (código inteiro abaixo).
 
@@ -415,7 +415,7 @@ Modelo: `implementador` haiku (código inteiro abaixo).
 - [ ] **Step 4:** os dois arquivos e `tests/Feature/Inbox/Presence*Test.php`. Esperado: PASS.
 - [ ] **Step 5:** commit `fix: status do canal em segundo plano e marca do cliente esquecida quando falha`.
 
-### Tarefa 9: N+1 vira aviso no log e a leva corrige até uns 10 pontos
+### Task 9: N+1 vira aviso no log e a leva corrige até uns 10 pontos
 
 Modelo: `implementador` sonnet, medium.
 
@@ -442,7 +442,7 @@ Modelo: `implementador` sonnet, medium.
   chamadas de `Log` se resolve com o `with()` na origem, nunca afrouxando o teste.
 - [ ] **Step 5:** suíte inteira com `--parallel`. Esperado: PASS. Commit `perf: carga preguiçosa vira aviso no log e corrige os N+1 mais comuns`.
 
-### Tarefa 10: selo do menu igual à faixa
+### Task 10: selo do menu igual à faixa
 
 Modelo: `implementador` haiku (código inteiro abaixo).
 
@@ -465,7 +465,7 @@ Modelo: `implementador` haiku (código inteiro abaixo).
   `queue-badge` e `sla-badge`, que passam por `SidebarState::counts`). Esperado: PASS.
 - [ ] **Step 5:** commit `fix: selo de SLA do menu segue a mesma regra da faixa`.
 
-### Tarefa 11: respostas rápidas carregam uma vez
+### Task 11: respostas rápidas carregam uma vez
 
 Modelo: `implementador` sonnet, medium.
 
@@ -527,7 +527,7 @@ Modelo: `implementador` sonnet, medium.
 - [ ] **Step 4:** `tests/Feature/Livewire tests/Feature/Inbox --parallel`, `node --test tests/js` e `npm run build`. Esperado: PASS.
 - [ ] **Step 5:** commit `perf: respostas rápidas carregam uma vez e recarregam por evento`.
 
-### Tarefa 12: o rascunho de nota volta depois do reload
+### Task 12: o rascunho de nota volta depois do reload
 
 Modelo: `implementador` sonnet, medium.
 
@@ -554,7 +554,7 @@ Modelo: `implementador` sonnet, medium.
 - [ ] **Step 4:** `node --test tests/js`. Esperado: PASS.
 - [ ] **Step 5:** commit `fix: rascunho de nota volta depois de recarregar a página`.
 
-### Tarefa 13: `Inbox::$ticketId` travado (M-5)
+### Task 13: `Inbox::$ticketId` travado (M-5)
 
 Modelo: `implementador` sonnet, medium.
 
@@ -609,7 +609,7 @@ Modelo: `implementador` sonnet, medium.
 - [ ] **Step 4:** `tests/Feature/Inbox tests/Feature/Livewire --parallel`. Esperado: PASS.
 - [ ] **Step 5:** commit `fix: ticket aberto no Inbox só muda pelo select`.
 
-### Tarefa 14: envio mais seguro (T5, T6, F2)
+### Task 14: envio mais seguro (T5, T6, F2)
 
 Modelo: `implementador` sonnet, medium.
 
@@ -662,7 +662,7 @@ Modelo: `implementador` sonnet, medium.
 - [ ] **Step 4:** `tests/Feature/Inbox tests/Feature/Livewire --parallel`. Esperado: PASS.
 - [ ] **Step 5:** commit `fix: envio não perde texto preso, conta autor apagado e não assume sem enviar`.
 
-### Tarefa 15: testes de fila que conferem tudo menos o broadcast
+### Task 15: testes de fila que conferem tudo menos o broadcast
 
 Modelo: `implementador` sonnet, medium (8 arquivos, troca mecânica).
 
@@ -689,7 +689,7 @@ Modelo: `implementador` sonnet, medium (8 arquivos, troca mecânica).
   `superpowers:systematic-debugging`, sem afrouxar o teste.
 - [ ] **Step 5:** commit `test: filas dos testes recusam qualquer job que não seja broadcast`.
 
-### Tarefa 16: portão 7 (controlador)
+### Task 16: portão 7 (controlador)
 
 Antes desta tarefa, o portão 6: o agente `revisor-final` (opus, medium) revisa o branch inteiro. Os achados baratos se corrigem com RED antes.
 
@@ -705,7 +705,7 @@ Antes desta tarefa, o portão 6: o agente `revisor-final` (opus, medium) revisa 
 - [ ] `docs/superpowers/menores-pendentes.md` sem as linhas fechadas: `composer-mode.js:44`, os sete arquivos, `ContactLiveTest`, T3, T4,
   T5, T6, M-5 e F2. T2, T9, M-4 e M2 ficam.
 
-### Tarefa 17: medição local da parte (controlador)
+### Task 17: medição local da parte (controlador)
 
 O controlador despacha o `conferente-visual` (sonnet, medium), com chrome-devtools, no servidor local deste branch com o
 `AmbienteDeTesteSeeder`, do mesmo jeito da linha de base:
