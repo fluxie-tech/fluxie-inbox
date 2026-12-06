@@ -306,4 +306,17 @@ class AutomationIndexTest extends TestCase
         $two = $this->xpath($this->page()->html());
         $this->assertSame('2 workflows', trim($two->query($panel('Workflows').'//*[@data-panel-subtitle]')->item(0)?->textContent ?? ''));
     }
+
+    /** O editor registra o `flowEditor` em `alpine:init` (flow-editor.js), que só dispara em carga completa: o link não pode navegar por SPA. */
+    public function test_link_editar_abre_o_editor_por_carga_completa(): void
+    {
+        app(WorkflowPublisher::class)->create('Triagem', $this->user, template: true);
+
+        $html = Livewire::actingAs($this->user)->test(Index::class)->html();
+
+        $link = collect(explode('<a ', $html))->first(fn (string $tag): bool => str_starts_with($tag, 'href="http://localhost/automacao/'));
+
+        $this->assertNotNull($link);
+        $this->assertStringNotContainsString('wire:navigate', explode('</a>', $link)[0]);
+    }
 }

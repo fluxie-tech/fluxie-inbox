@@ -33,8 +33,10 @@ class AutomationEditorTest extends TestCase
 
     public function test_pagina_do_editor_carrega_o_js_do_editor(): void
     {
-        $this->actingAs($this->user)->get('/automacao/'.$this->workflow->id)->assertOk()->assertSee('flow-editor', false);
-        $this->actingAs($this->user)->get('/inbox')->assertOk()->assertDontSee('flow-editor', false);
+        $script = '#<script[^>]+src="[^"]*/flow-editor-[^"]+\.js"#';
+
+        $this->assertMatchesRegularExpression($script, $this->actingAs($this->user)->get('/automacao/'.$this->workflow->id)->assertOk()->getContent());
+        $this->assertDoesNotMatchRegularExpression($script, $this->actingAs($this->user)->get('/inbox')->assertOk()->getContent());
     }
 
     public function test_so_supervisor_e_admin_abrem_o_editor(): void

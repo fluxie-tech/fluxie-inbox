@@ -8,7 +8,10 @@ import { token, variableChoices } from './flow-editor/variables.js';
 import { insertAt } from './composer-insert.js';
 import { shown } from './shown.js';
 
-document.addEventListener('alpine:init', () => {
+// Já iniciado (carga por navegação SPA, em que o `alpine:init` não dispara mais): registra na hora; senão, espera o evento.
+const whenAlpineInit = (register) => (window.Livewire?.initialRenderIsFinished ? register() : document.addEventListener('alpine:init', register));
+
+whenAlpineInit(() => {
     // Os dados da página (grafo, setores, etiquetas...) chegam em `data-config` (JSON) e não por argumento: o build CSP do Alpine não
     // tem `JSON.parse` nas expressões de atributo (ver tests/Unit/AlpineCspSubsetTest.php).
     window.Alpine.data('flowEditor', ($wire) => {
