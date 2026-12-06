@@ -359,12 +359,21 @@ document.addEventListener('alpine:init', () => {
         outsideActions(event) {
             if (!event.target.closest('[data-menu-button], [data-float]')) {
                 this.closeActions();
+                this.hideIfOutsideRoot(event);
             }
         },
 
         outsideBar(event) {
             if (!event.target.closest('[data-menu-button], [data-float]')) {
                 this.barOpen = false;
+                this.hideIfOutsideRoot(event);
+            }
+        },
+
+        // Menu/barra abertos seguravam os flutuantes (`untrack`); fechados por clique fora da conversa, o mouse já não está numa bolha.
+        hideIfOutsideRoot(event) {
+            if (!this.$root.contains(event.target)) {
+                this.hideFloaters();
             }
         },
 

@@ -444,6 +444,24 @@ test('untrack com a barra aberta mantém os flutuantes', () => {
     assert.equal(c.floatMenu, false);
 });
 
+for (const [nome, flag, fora] of [['outsideActions', 'actionsOpen', 'outsideActions'], ['outsideBar', 'barOpen', 'outsideBar']]) {
+    test(`${nome} com clique fora da conversa esconde os flutuantes; dentro dela, não`, () => {
+        const b = hoverBubble(7, { react: '' });
+        const { c } = floating({ bubbles: { 7: b } });
+        const alvo = { closest: () => null };
+
+        c.track(over(b));
+        c[flag] = true;
+        c.$root.contains = (el) => el === b;
+        c[fora]({ target: Object.assign(b, { closest: () => null }) });
+        assert.equal(c.floatMenu, true);
+
+        c[fora]({ target: alvo });
+        assert.equal(c.floatMenu, false);
+        assert.equal(c.hoverId, null);
+    });
+}
+
 // Esc e foco por código: os flutuantes são do mouse.
 function withButton(b) {
     const button = { dataset: { menuButton: '' }, focused: 0, focus() { this.focused += 1; }, setAttribute(k, v) { this.attrs[k] = v; }, attrs: {} };
