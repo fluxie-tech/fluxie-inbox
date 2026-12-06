@@ -241,6 +241,10 @@ class ChannelCard extends Component
         }
     }
 
+    /** O redesenho relê o canal e o poll volta se ele não estiver WORKING (o evento pode ter se perdido na queda do websocket). */
+    #[On('alerts-refresh')]
+    public function refreshAfterReconnect(): void {}
+
     public function render(): View
     {
         $tickets = Ticket::query()->where('channel_id', $this->channel->id);

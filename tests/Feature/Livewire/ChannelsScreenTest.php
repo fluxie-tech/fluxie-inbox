@@ -670,6 +670,18 @@ class ChannelsScreenTest extends TestCase
             ->assertSeeHtml('wire:poll.5s="refreshStatus"');
     }
 
+    public function test_cartao_relê_o_canal_quando_o_tempo_real_reconecta(): void
+    {
+        $channel = Channel::factory()->connected()->create(['name' => 'Comercial']);
+        $card = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->assertDontSeeHtml('wire:poll.5s');
+
+        // A queda do websocket perdeu o evento `channel.status`: o banco já mudou e só o reconectar avisa a tela.
+        Channel::query()->whereKey($channel->id)->update(['status' => ChannelStatus::STOPPED->value]);
+
+        $card->dispatch('alerts-refresh')
+            ->assertSeeHtml('wire:poll.5s="refreshStatus"');
+    }
+
     public function test_recuperacao_pedida_no_canal_conectado_segue_com_o_poll_do_resultado(): void
     {
         Queue::fake();
