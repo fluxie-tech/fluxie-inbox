@@ -91,5 +91,5 @@
         @endif
     </flux:modal>
 
-    <livewire:inbox.new-conversation defer />
+    <livewire:inbox.new-conversation defer :key="'new-conversation'" />
 </section>
