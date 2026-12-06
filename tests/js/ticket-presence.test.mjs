@@ -71,3 +71,23 @@ test('unwatch sai só do canal de presença, sem derrubar o private-ticket', () 
 
     assert.deepEqual(left, ['leaveChannel:presence-ticket.7']);
 });
+
+test('ticketChannel.destroy solta só o private-ticket, depois de um tique', async () => {
+    const calls = [];
+
+    globalThis.window.Echo = {
+        leave: (nome) => calls.push(`leave:${nome}`),
+        leaveChannel: (nome) => calls.push(`leaveChannel:${nome}`),
+    };
+
+    const channel = factories.ticketChannel(5);
+
+    channel.init();
+    channel.destroy();
+    assert.deepEqual(calls, []);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    delete globalThis.window.Echo;
+
+    assert.deepEqual(calls, ['leaveChannel:private-ticket.5']);
+});

@@ -202,3 +202,28 @@ export function markOffline(entry, selfId) {
     entry.subscribed = false;
     entry.presence = createPresence(selfId);
 }
+
+// Quantas partes da tela seguram o `private-ticket.N`. Ao chegar a 0 o canal é solto no tique seguinte, e só se ninguém o pegou de
+// volta: o morph que troca de conversa destrói o antigo antes de criar o novo, e o cleanup do Livewire ainda faz `stopListening`.
+// Nunca `Echo.leave('ticket.N')`: sairia também do `presence-ticket.N`.
+export function createChannelRefs(leave, defer = (fn) => setTimeout(fn, 0)) {
+    const refs = new Map();
+    const count = (id) => refs.get(id) ?? 0;
+
+    return {
+        count,
+        hold(id) {
+            refs.set(id, count(id) + 1);
+        },
+        release(id) {
+            if (count(id) === 0) return;
+            refs.set(id, count(id) - 1);
+            if (count(id) > 0) return;
+
+            refs.delete(id);
+            defer(() => {
+                if (count(id) === 0) leave(`private-ticket.${id}`);
+            });
+        },
+    };
+}

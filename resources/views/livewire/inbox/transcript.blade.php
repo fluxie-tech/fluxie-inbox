@@ -4,6 +4,9 @@
     <span wire:key="transcript-visibility" x-data="transcriptVisibility" hidden aria-hidden="true"></span>
 @endunless
 
+{{-- Segura o canal `private-ticket.N` enquanto esta conversa está na tela e o solta ao trocar (resources/js/ticket-presence.js). --}}
+<span wire:key="ticket-channel-{{ $ticketId }}" x-data="ticketChannel({{ $ticketId }})" hidden aria-hidden="true"></span>
+
 @php
     $tz = config('app.display_timezone');
     // Só as 20 últimas bolhas levam nome de transição, e só no Inbox (`$animate`): o Histórico não anima ao trocar de ticket.

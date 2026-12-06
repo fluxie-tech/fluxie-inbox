@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline,
+    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS, REQUEST_MIN_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -278,4 +278,54 @@ test('o freio responde ao pedido no máximo uma vez por REQUEST_MIN_MS', () => {
     assert.equal(gate.allow(1000 + REQUEST_MIN_MS - 1), false);
     assert.equal(gate.allow(1000 + REQUEST_MIN_MS), true);
     assert.equal(gate.allow(1000 + REQUEST_MIN_MS + 1), false);
+});
+
+function channelRefs() {
+    const left = [];
+    const queue = [];
+    const refs = createChannelRefs((name) => left.push(name), (fn) => queue.push(fn));
+
+    return { refs, left, run: () => queue.splice(0).forEach((fn) => fn()) };
+}
+
+test('createChannelRefs solta o canal quando a última conversa sai', () => {
+    const { refs, left, run } = channelRefs();
+
+    refs.hold(5);
+    refs.release(5);
+    run();
+
+    assert.deepEqual(left, ['private-ticket.5']);
+});
+
+test('A → B → A no mesmo tique não solta A', () => {
+    const { refs, left, run } = channelRefs();
+
+    refs.hold(5);
+    refs.release(5);
+    refs.hold(5);
+    run();
+
+    assert.deepEqual(left, []);
+});
+
+test('release sem hold não faz nada', () => {
+    const { refs, left, run } = channelRefs();
+
+    refs.release(9);
+    run();
+
+    assert.deepEqual(left, []);
+    assert.equal(refs.count(9), 0);
+});
+
+test('duas partes no mesmo ticket: soltar uma não solta o canal', () => {
+    const { refs, left, run } = channelRefs();
+
+    refs.hold(5);
+    refs.hold(5);
+    refs.release(5);
+    run();
+
+    assert.deepEqual(left, []);
 });

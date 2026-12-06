@@ -4,7 +4,7 @@
 // presence-state.js; aqui só ficam o Echo, o relógio de 1 s (só com canal assinado) e a reatividade do Alpine (`version`).
 
 import {
-    advance, createPresence, initialsBadge, markOffline, REQUEST_MIN_MS, typingLabel, VIEWING_HEARTBEAT_MS,
+    advance, createChannelRefs, createPresence, initialsBadge, markOffline, REQUEST_MIN_MS, typingLabel, VIEWING_HEARTBEAT_MS,
 } from './presence-state.js';
 
 // Id aleatório desta aba: duas abas do mesmo usuário não se apagam ao fechar uma.
@@ -32,6 +32,7 @@ document.addEventListener('alpine:init', () => {
         entries: {},
         clock: null,
         offlineBound: false,
+        channels: createChannelRefs((name) => window.Echo?.leaveChannel(name)),
 
         watch(ticketId) {
             if (!window.Echo) return;
@@ -258,6 +259,16 @@ document.addEventListener('alpine:init', () => {
 
             store.notViewing(ticketId);
             store.unwatch(ticketId);
+        },
+    }));
+
+    // Segura o `private-ticket.N` enquanto a conversa está na tela (o canal em si é assinado por quem escuta: Transcript, TicketTags).
+    Alpine.data('ticketChannel', (ticketId) => ({
+        init() {
+            Alpine.store('ticketPresence').channels.hold(ticketId);
+        },
+        destroy() {
+            Alpine.store('ticketPresence').channels.release(ticketId);
         },
     }));
 
