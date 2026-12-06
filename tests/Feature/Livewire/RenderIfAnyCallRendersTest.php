@@ -52,6 +52,7 @@ class RenderIfAnyCallRendersTest extends TestCase
     /** @return array{method: string, params: array<int, mixed>, path: string} */
     private function event(Ticket $ticket): array
     {
+        // O canal é sempre o do ticket do componente (`$this->ticket`); só o `ticket_id` do payload é do evento recebido.
         return ['method' => '__dispatch', 'params' => ['echo-private:ticket.'.$this->ticket->id.',.ticket.updated', [['ticket_id' => $ticket->id]]], 'path' => ''];
     }
 
