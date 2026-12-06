@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs,
+    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs, createAuthHandler,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS, REQUEST_MIN_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -160,7 +160,9 @@ test('signature muda quando o "digitando" vence e de digitando para gravando', (
     const digitando = p.signature(1000);
     p.typing(2, true, true, 500);
     assert.notEqual(p.signature(1000), digitando);
-    assert.notEqual(p.signature(TYPING_TTL_MS + 500), p.signature(TYPING_TTL_MS - 1000));
+    // O relógio só avança e a poda apaga: o instante anterior se lê primeiro.
+    const antes = p.signature(TYPING_TTL_MS - 1000);
+    assert.notEqual(p.signature(TYPING_TTL_MS + 500), antes);
 });
 
 test('signature muda quando o nome de quem vê muda no mesmo id', () => {
@@ -328,4 +330,66 @@ test('duas partes no mesmo ticket: soltar uma não solta o canal', () => {
     run();
 
     assert.deepEqual(left, []);
+});
+
+test('needsRequest ignora quem não é membro', () => {
+    const p = setup();
+    p.viewing(99, 'a', 0);
+    assert.equal(p.needsRequest(31000), false);
+});
+
+test('needsRequest nas bordas', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    assert.equal(p.needsRequest(30000), false);
+    assert.equal(p.needsRequest(30001), true);
+    assert.equal(p.needsRequest(44999), true);
+    assert.equal(p.needsRequest(45000), false);
+});
+
+test('typingLabel com nome vazio ou com espaço na frente', () => {
+    assert.equal(typingLabel({ name: '', recording: false }), 'Alguém está digitando…');
+    assert.equal(typingLabel({ name: '  Ana Lima', recording: false }), 'Ana está digitando…');
+});
+
+test('signature poda o que venceu', () => {
+    const p = setup();
+    p.viewing(2, 'a', 0);
+    p.typing(3, true, false, 0);
+    assert.notEqual(p.signature(1000), '|');
+    assert.equal(p.signature(46000), '|');
+    assert.deepEqual(p.viewers(46000), []);
+    assert.equal(p.needsRequest(46000), false);
+    p.viewing(2, 'a', 46000);
+    assert.deepEqual(p.viewers(47000).map((v) => v.id), [2]);
+});
+
+test('createAuthHandler usa o socket da hora do envio', async () => {
+    let fire;
+    const sent = [];
+    const handler = createAuthHandler({
+        request: async (socketId, channelName) => { sent.push([socketId, channelName]); return { ok: true, json: async () => ({ auth: 'x' }) }; },
+        currentSocketId: () => 'novo',
+        delayFor: () => 5,
+        schedule: (fn) => { fire = fn; },
+    });
+    const done = new Promise((resolve) => handler({ socketId: 'velho', channelName: 'presence-ticket.1' }, (e, d) => resolve([e, d])));
+
+    fire();
+    assert.deepEqual(await done, [null, { auth: 'x' }]);
+    assert.deepEqual(sent, [['novo', 'presence-ticket.1']]);
+});
+
+test('createAuthHandler leva o status do erro', async () => {
+    const handler = createAuthHandler({
+        request: async () => ({ ok: false, status: 403 }),
+        currentSocketId: () => undefined,
+        delayFor: () => 0,
+        schedule: (fn) => fn(),
+    });
+    const [error, data] = await new Promise((resolve) => handler({ socketId: 's', channelName: 'c' }, (e, d) => resolve([e, d])));
+
+    assert.equal(error.status, 403);
+    assert.equal(error.message, 'HTTP 403');
+    assert.equal(data, null);
 });

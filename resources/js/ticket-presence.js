@@ -4,7 +4,7 @@
 // presence-state.js; aqui só ficam o Echo, o relógio de 1 s (só com canal assinado) e a reatividade do Alpine (`version`).
 
 import {
-    advance, createChannelRefs, createPresence, initialsBadge, markOffline, REQUEST_MIN_MS, typingLabel, VIEWING_HEARTBEAT_MS,
+    advance, createChannelRefs, createPresence, firstName, initialsBadge, markOffline, REQUEST_MIN_MS, typingLabel, VIEWING_HEARTBEAT_MS,
 } from './presence-state.js';
 
 // Id aleatório desta aba: duas abas do mesmo usuário não se apagam ao fechar uma.
@@ -25,7 +25,8 @@ const TAB = (() => {
 
 document.addEventListener('alpine:init', () => {
     const Alpine = window.Alpine;
-    const selfId = Number(document.querySelector('meta[name="alert-user"]')?.content);
+    const rawSelf = Number(document.querySelector('meta[name="alert-user"]')?.content);
+    const selfId = Number.isInteger(rawSelf) && rawSelf > 0 ? rawSelf : null;
 
     Alpine.store('ticketPresence', {
         version: 0,
@@ -35,7 +36,7 @@ document.addEventListener('alpine:init', () => {
         channels: createChannelRefs((name) => window.Echo?.leaveChannel(name)),
 
         watch(ticketId) {
-            if (!window.Echo) return;
+            if (!window.Echo || selfId === null) return;
             this.bindOffline();
 
             const entry = (this.entries[ticketId] ??= { refs: 0, presence: createPresence(selfId), subscribed: false, viewingOn: false, beat: 0, asked: 0, sig: '' });
@@ -225,7 +226,7 @@ document.addEventListener('alpine:init', () => {
         colleagueLabel(ticketId) {
             const first = this.viewers(ticketId)[0];
 
-            return first ? `${first.name.split(' ')[0]} também está aqui` : '';
+            return first ? `${firstName(first.name)} também está aqui` : '';
         },
     });
 
@@ -285,7 +286,16 @@ document.addEventListener('alpine:init', () => {
     });
 
     // Fechar a aba não passa por `destroy`: avisa que saiu (sem esperar resposta).
+    // Página que volta do bfcache (`persisted`) não recria o Alpine: reanuncia as conversas que `pagehide` tinha encerrado.
+    let hidden = [];
+
     window.addEventListener('pagehide', () => {
-        Object.keys(store.entries).forEach((id) => store.notViewing(id));
+        hidden = Object.entries(store.entries).filter(([, entry]) => entry.viewingOn).map(([id]) => id);
+        hidden.forEach((id) => store.notViewing(id));
+    });
+
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) hidden.forEach((id) => store.viewing(id));
+        hidden = [];
     });
 });

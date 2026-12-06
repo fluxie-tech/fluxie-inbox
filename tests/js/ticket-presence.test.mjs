@@ -91,3 +91,60 @@ test('ticketChannel.destroy solta só o private-ticket, depois de um tique', asy
 
     assert.deepEqual(calls, ['leaveChannel:private-ticket.5']);
 });
+
+test('sem o meta alert-user o watch não assina', () => {
+    const original = globalThis.document.querySelector;
+    const joined = [];
+
+    globalThis.document.querySelector = () => null;
+    listeners['alpine:init']();
+    globalThis.window.Echo = { join: (nome) => { joined.push(nome); return new Proxy({}, { get: () => () => ({}) }); }, leaveChannel() {} };
+
+    stores.ticketPresence.watch(9);
+    delete globalThis.window.Echo;
+    globalThis.document.querySelector = original;
+    listeners['alpine:init']();
+
+    assert.deepEqual(joined, []);
+});
+
+test('colleagueLabel diz o primeiro nome de quem está vendo', () => {
+    listeners['alpine:init']();
+    const store = stores.ticketPresence;
+    const chain = new Proxy({}, { get: () => () => chain });
+
+    globalThis.window.Echo = { join: () => chain, leaveChannel() {} };
+    store.watch(3);
+    assert.equal(store.colleagueLabel(3), '');
+
+    store.entries[3].presence.members([{ id: 3, name: 'Maria Souza' }]);
+    store.entries[3].presence.viewing(3, 'x', Date.now());
+    assert.equal(store.colleagueLabel(3), 'Maria também está aqui');
+
+    store.entries[3].presence.members([{ id: 3, name: '  Ana Lima' }]);
+    assert.equal(store.colleagueLabel(3), 'Ana também está aqui');
+    clearInterval(store.clock);
+    delete globalThis.window.Echo;
+});
+
+test('pagehide avisa que saiu e pageshow persistido volta a anunciar', () => {
+    listeners['alpine:init']();
+    const store = stores.ticketPresence;
+    const whispers = [];
+    const chain = new Proxy({}, { get: (_, k) => (k === 'whisper' ? (evento) => whispers.push(evento) : () => chain) });
+
+    globalThis.window.Echo = { join: () => chain, leaveChannel() {} };
+    store.watch(4);
+    Object.assign(store.entries[4], { subscribed: true });
+    store.viewing(4);
+    whispers.length = 0;
+
+    listeners['pagehide']();
+    assert.ok(whispers.includes('left'));
+    whispers.length = 0;
+
+    listeners['pageshow']({ persisted: true });
+    assert.ok(whispers.includes('viewing'));
+    clearInterval(store.clock);
+    delete globalThis.window.Echo;
+});

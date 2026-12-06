@@ -17,6 +17,14 @@ export function createPresence(rawSelfId) {
 
     const freshest = (id) => Math.max(-Infinity, ...(seen.get(id)?.values() ?? []));
     const colleagues = () => [...seen.keys()].filter((id) => id !== selfId);
+    // Poda o que venceu: aba sem aviso dentro do TTL, usuário sem aba e quem digita há mais que o TTL.
+    const prune = (now) => {
+        for (const [id, tabs] of seen) {
+            for (const [tab, at] of tabs) if (now - at >= VIEWING_TTL_MS) tabs.delete(tab);
+            if (tabs.size === 0) seen.delete(id);
+        }
+        for (const [id, t] of typers) if (now - t.at >= TYPING_TTL_MS) typers.delete(id);
+    };
 
     return {
         members(list) {
@@ -63,13 +71,14 @@ export function createPresence(rawSelfId) {
         },
         // Texto que só muda quando `viewers(now)` ou `typist(now)` mudam: o relógio só redesenha com isso.
         signature(now) {
+            prune(now);
             const t = this.typist(now);
 
             return `${this.viewers(now).map((v) => `${v.id}:${v.name}`).join(',')}|${t ? `${t.name}:${t.recording}` : ''}`;
         },
         // Aba oculta tem timer limitado a 1/min: perto de expirar, pede-se (`request`) a quem está vendo que se anuncie de novo, e responde na hora.
         needsRequest(now) {
-            return colleagues().some((id) => {
+            return colleagues().filter((id) => people.has(id)).some((id) => {
                 const age = now - freshest(id);
 
                 return age > 2 * VIEWING_HEARTBEAT_MS && age < VIEWING_TTL_MS;
@@ -83,10 +92,12 @@ export function initialsBadge(viewers, max = 3) {
     return { shown: viewers.slice(0, max), extra: Math.max(0, viewers.length - max) };
 }
 
+export const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0];
+
 export function typingLabel(typist) {
     if (!typist) return '';
 
-    return `${typist.name.split(' ')[0]} ${typist.recording ? 'está gravando áudio…' : 'está digitando…'}`;
+    return `${firstName(typist.name) || 'Alguém'} ${typist.recording ? 'está gravando áudio…' : 'está digitando…'}`;
 }
 
 export function reconnectDelay(random = Math.random) {
@@ -97,6 +108,17 @@ export function reconnectDelay(random = Math.random) {
 // private-inbox e private-users reautorizam na hora, senão perdem eventos entre a reconexão e a releitura.
 export function authDelay({ reconnecting, channelName = 'presence-', random = Math.random }) {
     return reconnecting && channelName.startsWith('presence-') ? reconnectDelay(random) : 0;
+}
+
+/** O `customHandler` do Echo: espera o atraso e autoriza com o socket de agora (o de antes do atraso pode ter caído). */
+export function createAuthHandler({ request, currentSocketId, delayFor, schedule = setTimeout }) {
+    return ({ socketId, channelName }, callback) => {
+        schedule(() => {
+            request(currentSocketId() ?? socketId, channelName)
+                .then((r) => (r.ok ? r.json() : Promise.reject(Object.assign(new Error(`HTTP ${r.status}`), { status: r.status }))))
+                .then((data) => callback(null, data), (error) => callback(error, null));
+        }, delayFor(channelName));
+    };
 }
 
 /** Grava a assinatura atual na entrada e diz se mudou desde a última: o relógio só redesenha quando é verdadeiro. */
