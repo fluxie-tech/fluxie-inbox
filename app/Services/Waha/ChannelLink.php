@@ -23,6 +23,7 @@ final class ChannelLink
         $this->calls->applyQuietly($channel);
 
         // Um `session.status` que chegou durante o início é mais novo que este STARTING: não o sobrescreve.
+        // O `refresh()` descarta alteração não salva do model; os chamadores salvam antes.
         $channel->refresh();
 
         if ($channel->last_event_at?->toIso8601String() === $before?->toIso8601String()) {
