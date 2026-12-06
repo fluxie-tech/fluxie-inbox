@@ -7,6 +7,7 @@ use App\Enums\TicketStatus;
 use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Alerts\AlertRecipients;
 
 /** O que o menu lateral mostra além dos links: pendências do usuário e se o WhatsApp está fora do ar. */
 class SidebarState
@@ -18,7 +19,7 @@ class SidebarState
 
         return [
             'waiting' => $visible()->where('status', TicketStatus::AGUARDANDO->value)->count(),
-            'breached' => Ticket::query()->slaOverdue(now())->visibleTo($user)->count(),
+            'breached' => app(AlertRecipients::class)->breachedFor($user)->count(),
         ];
     }
 
