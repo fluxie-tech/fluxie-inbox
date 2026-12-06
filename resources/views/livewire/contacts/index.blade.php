@@ -1,4 +1,4 @@
-<section class="mx-auto grid w-full max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-6">
+<section class="mx-auto grid w-full max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-6 p-0 sm:p-6">
     <div>
         <x-page-header title="Contatos" subtitle="Quem fala com a empresa. Edite o nome e os dados; contatos editados vão para o Google Contacts.">
             <flux:button size="sm" variant="primary" icon="plus" wire:click="$toggle('showNew')">Novo contato</flux:button>
@@ -40,7 +40,7 @@
                     <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Contato</span></flux:table.column>
                     <flux:table.column class="hidden sm:table-cell w-40 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Telefone</span></flux:table.column>
                     <flux:table.column class="hidden sm:table-cell w-60 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Etiquetas</span></flux:table.column>
-                    <flux:table.column class="relative w-44 px-4! border-line!"><span class="sr-only">Ações</span></flux:table.column>
+                    <flux:table.column class="relative sm:w-44 px-4! border-line!"><span class="sr-only">Ações</span></flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
                     @forelse ($contacts as $contact)
