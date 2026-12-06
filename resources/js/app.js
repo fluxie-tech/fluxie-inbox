@@ -38,5 +38,6 @@ import './auth-ui';
 import './relative-time';
 import './transcript-visibility';
 import './channel-qr';
+import './skip-detached-morph';
 import './avatar-cropper';
 import './system-update';
