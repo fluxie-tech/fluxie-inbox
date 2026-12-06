@@ -7,6 +7,7 @@ use App\Enums\MessageOrigin;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 /**
@@ -30,7 +31,7 @@ final class ConcurrentReply
             ->where('auto_reply', false)
             ->where(fn ($query) => $query
                 ->where('origin', MessageOrigin::FORA_DO_PAINEL->value)
-                ->orWhere(fn ($panel) => $panel->where('origin', MessageOrigin::PAINEL->value)->where('author_user_id', '<>', $by->id)))
+                ->orWhere(fn ($panel) => $panel->where('origin', MessageOrigin::PAINEL->value)->where(fn (Builder $other) => $other->whereNull('author_user_id')->orWhere('author_user_id', '<>', $by->id))))
             ->with('author:id,name')
             ->orderBy('id')
             ->first();
@@ -39,9 +40,11 @@ final class ConcurrentReply
             return null;
         }
 
-        $who = $reply->origin === MessageOrigin::FORA_DO_PAINEL || $reply->author === null
-            ? 'Chegou uma resposta pelo celular'
-            : Str::before(trim($reply->author->name), ' ').' respondeu';
+        $who = match (true) {
+            $reply->origin === MessageOrigin::FORA_DO_PAINEL => 'Chegou uma resposta pelo celular',
+            $reply->author === null => 'Outra pessoa respondeu',
+            default => Str::before(trim($reply->author->name), ' ').' respondeu',
+        };
 
         return $who.' enquanto você escrevia. Enviar mesmo assim?';
     }

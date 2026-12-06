@@ -167,11 +167,7 @@ trait ComposesMessages
 
         // A resposta do envio pode chegar cortada depois de ele ter saído: o mesmo código de novo é repetição, não vale enviar outra vez.
         if (! app(SendOnce::class)->first($this->user(), $sendKey)) {
-            $this->discardAttachments();
-            $this->reset('draft');
-            $this->cancelReply();
-            $this->notice = 'Essa mensagem já tinha saído.';
-            $this->dispatch('transcript-refresh');
+            $this->repeatedSend($sendKey);
 
             return;
         }
@@ -194,6 +190,22 @@ trait ComposesMessages
         }
     }
 
+    /** Código já anotado: se o envio terminou, é repetição (limpa o campo); se ainda não, o campo fica e o atendente tenta de novo. */
+    private function repeatedSend(?string $sendKey): void
+    {
+        if (! app(SendOnce::class)->wasSent($this->user(), $sendKey)) {
+            $this->notice = 'O envio anterior ainda não terminou. Tente de novo em instantes.';
+
+            return;
+        }
+
+        $this->discardAttachments();
+        $this->reset('draft');
+        $this->cancelReply();
+        $this->notice = 'Essa mensagem já tinha saído.';
+        $this->dispatch('transcript-refresh');
+    }
+
     /** @param  array{error: ?string, failures: list<string>}  $result */
     private function finishSend(array $result, ?string $sendKey): void
     {
@@ -204,6 +216,7 @@ trait ComposesMessages
             return;
         }
 
+        app(SendOnce::class)->confirm($this->user(), $sendKey);
         $this->reset('draft', 'attachments');
         $this->cancelReply();
 
@@ -254,6 +267,12 @@ trait ComposesMessages
         // O "digitando" do painel não espera o WAHA: se o aviso ao cliente falhar, o colega ainda vê.
         AgentTyping::dispatch($ticket->id, $this->user()->id, $on, $recording);
         app(Presence::class)->announce($ticket, $on, $recording);
+    }
+
+    /** Uma gravação nova que chega apaga o temporário da anterior que esperava o diálogo (o "Cancelar" mantém a prévia e o "Enviar" sobe outra cópia). */
+    public function updatingVoice(): void
+    {
+        $this->voice?->delete();
     }
 
     /** Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. */

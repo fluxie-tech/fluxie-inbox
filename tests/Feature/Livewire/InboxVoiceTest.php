@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
@@ -157,6 +158,24 @@ class InboxVoiceTest extends TestCase
         $this->assertFalse($request['convert']);
         $this->assertSame('audio/ogg; codecs=opus', $request['file']['mimetype']);
         $this->assertSame(base64_encode(OggOpusTest::header().str_repeat("\0", 64)), $request['file']['data']);
+    }
+
+    public function test_nova_gravacao_apaga_a_que_esperava_o_dialogo(): void
+    {
+        $anchor = Message::factory()->create(['ticket_id' => $this->ticket->id, 'direction' => MessageDirection::IN])->id;
+        Message::factory()->create(['ticket_id' => $this->ticket->id, 'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL]);
+        $header = OggOpusTest::header().str_repeat("\0", 64);
+
+        $component = $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('a.ogg', $header))
+            ->call('sendVoice', $this->ticket->id, $anchor);
+        $component->assertNotSet('confirmSendQuestion', null);
+        $first = $component->get('voice');
+        $this->assertTrue($first->exists());
+
+        $component->set('voice', UploadedFile::fake()->createWithContent('b.ogg', $header));
+
+        $this->assertFalse($first->exists());
+        $this->assertTrue($component->get('voice')->exists());
     }
 
     public function test_gravacao_webm_e_recusada_sem_criar_mensagem_nem_chamar_o_waha(): void

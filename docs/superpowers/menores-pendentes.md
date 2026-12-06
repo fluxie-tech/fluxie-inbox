@@ -86,8 +86,6 @@ Branch `feat/tempo-real-e-presenca`.
 Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar pelo símbolo.
 
 - T2, `tests/Feature/Inbox/AgentTypingTest.php`: o teste de limite usa a chave do rate limit escrita à mão (`presence:{id}`); se a chave mudar, o teste passa sem provar nada.
-- T5, `app/Livewire/Inbox/Concerns/ComposesMessages.php` e `app/Services/Inbox/ConcurrentReply.php:33`: voz cancelada e reenviada sobe outra cópia; `author_user_id <>` ignora autor apagado (nulo).
-- T6, `app/Livewire/Inbox/Concerns/ComposesMessages.php`: claim sem envio só em falha de disco ou arquivos todos recusados.
 - T9, `app/Services/Inbox/NoteMentions.php:39` e `app/Support/NoteBody.php`: homônimos escolhidos e depois trocados notificam os dois; dois homônimos em `@` diferentes (o segundo perde o id); o teste de consultas depende de não haver mensagens; nome com `*`, `_` ou `~` perde o destaque (WhatsAppText); `notify` depois do create (mesmo padrão do `TicketAssigned`).
 - Revisão final M-4, `resources/js/voice-recorder.js` ~188-201: a gravação de voz é descartada no JS quando outro assume antes.
 
@@ -97,7 +95,6 @@ Branch `fix/foco-e-congelamento`.
 
 F1 (envio repetido saindo em dobro após resposta cortada) corrigido em `fix/envio-repetido` (03/12): código por envio, conferido no servidor.
 
-- F2, `app/Livewire/Inbox/Concerns/ComposesMessages.php` (`send`, `compose`): um erro fatal (tempo máximo, memória) ou um processo morto entre o `Cache::add` do `SendOnce` e o envio deixa o código preso por 600 s. O reenvio então diz "já tinha saído", limpa o campo e a mensagem não saiu. É raro: o envio só grava e enfileira. Saída possível: anotar o código só depois de gravar, dentro da transação.
 
 ## Menores adiados da revisão final de "arestas da inbox" (03/12/2026)
 

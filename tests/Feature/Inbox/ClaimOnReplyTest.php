@@ -97,6 +97,22 @@ class ClaimOnReplyTest extends TestCase
         $this->assertSame(1, $this->mine());
     }
 
+    public function test_anexos_todos_recusados_nao_assumem(): void
+    {
+        $component = $this->inbox()
+            ->set('upload', UploadedFile::fake()->createWithContent('a.jpg', "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"))
+            ->call('commitUpload', $this->ticket->id)
+            ->assertCount('attachments', 1);
+        // O temporário some do disco antes do envio: nenhum arquivo sobra para enviar.
+        $component->get('attachments')[0]->delete();
+
+        $component->call('send');
+
+        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+        $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
+        $this->assertTrue($component->errors()->isNotEmpty());
+    }
+
     public function test_voz_em_conversa_sem_dono_assume_e_envia(): void
     {
         $voice = UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64));

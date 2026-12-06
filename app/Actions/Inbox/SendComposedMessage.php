@@ -37,6 +37,15 @@ final class SendComposedMessage
         $captioned = $this->captionsFirstFile($draft, $files);
         $separateText = $draft !== '' && ! $captioned;
 
+        // Sem texto, só arquivos que nenhum passa: quem só podia assumir não assume para não enviar nada.
+        if ($draft === '' && $files !== []) {
+            $errors = array_map(AttachmentRules::validate(...), $files);
+
+            if (! in_array(null, $errors, true)) {
+                return $errors[array_key_first($errors)];
+            }
+        }
+
         if ($separateText && mb_strlen(Signature::apply($draft, $by, $ticket->sector)) > self::MESSAGE_LIMIT) {
             return self::SIGNED_LIMIT_ERROR;
         }

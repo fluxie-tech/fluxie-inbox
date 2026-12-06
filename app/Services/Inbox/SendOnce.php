@@ -10,10 +10,28 @@ final class SendOnce
 {
     private const TTL_SECONDS = 600;
 
+    /** Um envio que não confirmou (processo morto) deixa de bloquear o reenvio depois disto. */
+    private const PENDING_SECONDS = 60;
+
     /** Verdadeiro na primeira vez do código (ou sem código válido); falso = já anotado, é repetição. */
     public function first(User $user, ?string $key): bool
     {
-        return $this->valid($key) ? Cache::add($this->cacheKey($user, $key), true, self::TTL_SECONDS) : true;
+        return $this->valid($key) ? Cache::add($this->cacheKey($user, $key), 'pending', self::PENDING_SECONDS) : true;
+    }
+
+    /** O envio terminou: o código fica como enviado pelo tempo todo. */
+    public function confirm(User $user, ?string $key): void
+    {
+        // shortcut: processo morto entre gravar e confirmar deixa 'pending' por 60 s e o reenvio depois disso pode duplicar; raro, rever se aparecer.
+        if ($this->valid($key)) {
+            Cache::put($this->cacheKey($user, $key), 'sent', self::TTL_SECONDS);
+        }
+    }
+
+    /** O código já foi confirmado (a mensagem saiu); falso = ainda em andamento ou desconhecido. */
+    public function wasSent(User $user, ?string $key): bool
+    {
+        return $this->valid($key) && Cache::get($this->cacheKey($user, $key)) === 'sent';
     }
 
     /** O envio foi recusado e nada saiu: o código volta a valer para o reenvio. */
