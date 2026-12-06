@@ -25,7 +25,7 @@ class DeferredWindowsTest extends TestCase
         $this->assertStringContainsString('"name":"search.palette"', str_replace('&quot;', '"', $html));
     }
 
-    public function test_a_janela_carregada_reexecuta_o_pedido_de_abrir_guardado(): void
+    public function test_janela_carregada_tem_o_gancho_que_reexecuta_o_pedido(): void
     {
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(NewConversation::class)
             ->assertSeeHtml('x-data="newConversationReplay($wire)"');
