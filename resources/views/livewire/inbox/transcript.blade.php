@@ -36,6 +36,9 @@
     x-on:contextmenu="onContextMenu($event)"
     x-on:contextmenu.window="outside($event)"
     x-on:click="onClick($event)"
+    x-on:mouseover="track($event)"
+    x-on:focusin="track($event)"
+    x-on:mouseleave="untrack()"
     x-on:keydown="onKeydown($event)"
     x-on:keydown.escape.window.capture="escape($event)"
     x-on:scroll.window.capture.passive="closeAll()"
@@ -74,6 +77,10 @@
                 <button type="button" data-testid="quick-react-emoji" x-on:click="react('{{ $emoji }}')" class="rounded px-1 text-base hover:bg-canvas">{{ $emoji }}</button>
             @endforeach
         </div>
+
+        {{-- Menu e reação flutuantes, um par para a conversa inteira: seguem o mouse sobre a bolha (`track`). `span` aria-hidden: o mouse não leva foco a eles; o teclado usa o botão mínimo da bolha. --}}
+        <span wire:key="float-menu" wire:ignore.self data-float="menu" aria-hidden="true" x-cloak x-show="floatMenu" x-bind:style="floatMenuStyle" x-bind:class="floatRound ? 'float-btn float-btn--round' : 'float-btn'"></span>
+        <span wire:key="float-react" wire:ignore.self data-float="react" aria-hidden="true" x-cloak x-show="floatReact" x-bind:style="floatReactStyle" class="float-btn float-btn--react"></span>
     @endif
 
 @if (count($timeline) === 0)
@@ -101,7 +108,12 @@
 
     <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" @class(['msg-row', 'msg-row--out' => $v->out, 'msg-row--react' => $message->reactions->isNotEmpty() && ! $v->sticker, 'msg-row--cont' => $row->continues, 'msg-row--first' => ! $row->continues && $loop->first])>
         {{-- Folga igual dos dois lados (px-3). Com mouse o botão cobre o canto por cima do conteúdo, com degradê, como no WhatsApp Web; só no toque (sem hover) pe-9 reserva o espaço dele. --}}
-        <div data-bubble @class(['bubble', 'bubble--sticker' => $v->sticker, 'bubble--tail' => $v->tail, 'bubble--out' => $v->out, 'bubble--bot' => ! $v->sticker && ! $v->outside && $message->origin === \App\Enums\MessageOrigin::BOT, 'bubble--outside' => ! $v->sticker && $v->outside, 'bubble--menu' => $v->hasMenu && ! $v->sticker, 'group']) @if ($v->tail) data-tail @endif @if ($v->sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($v->hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @if ($v->canReact) data-react @endif @if ($v->hasText) data-body="{{ $message->body }}" @endif @if ($v->canNote) data-note @endif @if ($v->canEdit) data-edit @endif @if ($v->canRevoke) data-revoke @endif @if ($v->out) data-out @endif data-sent="{{ $message->sent_at->timezone($tz)->format('d/m H:i') }}" @if ($v->out && $message->delivered_at) data-delivered="{{ $message->delivered_at->timezone($tz)->format('d/m H:i') }}" @endif @if ($v->out && $message->read_at) data-read="{{ $message->read_at->timezone($tz)->format('d/m H:i') }}" @endif @endif>
+        <div data-bubble @class(['bubble', 'bubble--sticker' => $v->sticker, 'bubble--tail' => $v->tail, 'bubble--out' => $v->out, 'bubble--bot' => ! $v->sticker && ! $v->outside && $message->origin === \App\Enums\MessageOrigin::BOT, 'bubble--outside' => ! $v->sticker && $v->outside, 'bubble--menu' => $v->hasMenu && ! $v->sticker, 'group']) @if ($v->tail) data-tail @endif @if ($v->sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($v->hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @if ($v->menuOverMedia) data-over-media @endif @if ($v->canReact) data-react @endif @if ($v->hasText) data-body="{{ $message->body }}" @endif @if ($v->canNote) data-note @endif @if ($v->canEdit) data-edit @endif @if ($v->canRevoke) data-revoke @endif @if ($v->out) data-out @endif data-sent="{{ $message->sent_at->timezone($tz)->format('d/m H:i') }}" @if ($v->out && $message->delivered_at) data-delivered="{{ $message->delivered_at->timezone($tz)->format('d/m H:i') }}" @endif @if ($v->out && $message->read_at) data-read="{{ $message->read_at->timezone($tz)->format('d/m H:i') }}" @endif @endif>
+            @if ($v->hasMenu)
+                {{-- O único botão nativo da bolha, o primeiro filho (chave `mb-`: nada se insere antes dele e o foco e o `aria-expanded` sobrevivem ao morph). Invisível até o foco; o ícone vem do CSS. O menu é o único da raiz e lê os `data-*` desta bolha. --}}
+                <button type="button" wire:key="mb-{{ $message->id }}" wire:ignore.self data-menu-button class="bubble-menu" aria-haspopup="menu" aria-label="Ações da mensagem"></button>
+            @endif
+
             {{-- Figurinha solta: nome e imagem a 4 px (`gap-1`); os 12 px do `.bubble--sticker` (`gap: .75rem`) ficam só entre a imagem e a pílula da hora. --}}
             @if ($v->sticker)
                 <div class="flex flex-col gap-1 {{ $v->out ? 'items-end' : 'items-start' }}">
@@ -199,15 +211,6 @@
                 </div>
             @endif
 
-            @if ($v->hasMenu)
-                {{-- Só o botão: o menu é o único da raiz (`data-message-actions`) e lê os `data-*` desta bolha. --}}
-                <div class="absolute end-1 top-1">
-                    <button type="button" wire:ignore.self data-testid="message-menu-button" data-menu-button aria-haspopup="menu" aria-expanded="false" aria-label="Ações da mensagem" class="inline-flex min-h-6 min-w-6 items-center justify-center {{ $v->menuOverMedia ? 'rounded-full bg-surface shadow-sm' : 'rounded-md bg-[linear-gradient(to_right,transparent,var(--bubble-bg)_40%)] ps-3 pe-1' }} text-ink-3 pointer-events-none opacity-0 translate-x-1 transition-[opacity,translate] duration-(--duration-base) ease-(--ease-out) group-hover:translate-x-0 group-hover:opacity-100 hover:text-ink focus-visible:translate-x-0 focus-visible:opacity-100 motion-reduce:translate-x-0 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100 group-hover:pointer-events-auto focus-visible:pointer-events-auto [@media(hover:none)]:pointer-events-auto aria-expanded:translate-x-0 aria-expanded:opacity-100 aria-expanded:pointer-events-auto">
-                        <svg class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
-                    </button>
-                </div>
-            @endif
-
             @if ($v->timeMode === 'below')
                 <div class="px-1.5 py-[3px]">
                     @include('livewire.inbox.message-time', ['mode' => 'below'])
@@ -216,11 +219,6 @@
                 @include('livewire.inbox.message-time', ['mode' => 'pill'])
             @endif
         </div>
-
-        @if ($v->canReact)
-            {{-- Reação rápida ao lado da bolha, do lado de dentro da conversa. A barra é a única da raiz e abre por cima, junto da carinha. --}}
-            <flux:button size="xs" variant="subtle" icon="face-smile" data-testid="quick-react" data-react-button="{{ $message->id }}" aria-label="Reagir à mensagem" title="Reagir" class="{{ $v->out ? 'order-first' : 'order-last' }} opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" />
-        @endif
     </div>
 @endforeach
 </div>

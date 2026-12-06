@@ -60,7 +60,7 @@ test('messageTarget: bolha do cliente sem texto não oferece copiar, editar nem 
 
 // Componente Alpine `conversationContextMenu`, com a raiz e o Livewire simulados.
 const registered = {};
-const originals = { document: globalThis.document, window: globalThis.window };
+const originals = { document: globalThis.document, window: globalThis.window, getComputedStyle: globalThis.getComputedStyle };
 
 globalThis.document = { addEventListener: (event, handler) => { registered[event] = handler; }, activeElement: null };
 globalThis.window = { Alpine: { data: (name, factory) => { registered[name] = factory; } } };
@@ -68,6 +68,7 @@ globalThis.window = { Alpine: { data: (name, factory) => { registered[name] = fa
 await import('../../resources/js/conversation-context-menu.js');
 registered['alpine:init']();
 globalThis.requestAnimationFrame = (fn) => fn();
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#fff' });
 
 after(() => {
     for (const [nome, original] of Object.entries(originals)) {
@@ -77,11 +78,11 @@ after(() => {
     delete globalThis.requestAnimationFrame;
 });
 
-function component({ bubbles = {} } = {}) {
+function component({ bubbles = {}, area = null } = {}) {
     const calls = [];
     const c = registered.conversationContextMenu();
 
-    c.$root = { querySelector: (selector) => bubbles[/"(\d+)"/.exec(selector)?.[1]] ?? null };
+    c.$root = { querySelector: (selector) => bubbles[/"(\d+)"/.exec(selector)?.[1]] ?? null, closest: () => area };
     c.$wire = { $parent: { editMessage: (...a) => calls.push(['edit', ...a]), react: (...a) => calls.push(['react', ...a]), reply: (...a) => calls.push(['reply', ...a]), revoke: (...a) => calls.push(['revoke', ...a]) } };
     c.$nextTick = async () => {};
     c.$dispatch = () => {};
@@ -247,4 +248,197 @@ test('closeAll com a barra de reações aberta a fecha', () => {
     c.closeAll();
 
     assert.equal(c.barOpen, false);
+});
+
+// Flutuantes: a bolha falsa mede, tem linha e guarda quantas vezes foi medida.
+function hoverBubble(id, dataset = {}, rect = { top: 100, bottom: 140, left: 20, right: 300 }) {
+    const b = { ...bubble(id, dataset), rect, measured: 0, getBoundingClientRect() { this.measured += 1; return this.rect; } };
+
+    b.row = { querySelector: () => b };
+
+    return b;
+}
+
+/** Evento sobre uma bolha: `closest` responde pelo mapa de seletores. */
+const over = (b, type = 'mouseover', extra = {}) => ({ type, target: { closest: (sel) => (sel === '.msg-row' ? b.row : extra[sel] ?? null) } });
+const overElsewhere = (extra = {}) => ({ type: 'mouseover', target: { closest: (sel) => extra[sel] ?? null } });
+
+function floating(opts = {}) {
+    const ctx = component(opts);
+
+    globalThis.window.innerWidth = 1000;
+
+    return ctx;
+}
+
+test('track mostra os dois flutuantes na bolha com reação e não recalcula na mesma bolha', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.track(over(b));
+    c.track(over(b));
+
+    assert.equal(b.measured, 1);
+    assert.equal(c.hoverId, 7);
+    assert.equal(c.floatMenu, true);
+    assert.equal(c.floatReact, true);
+    assert.equal(c.floatRound, false);
+    assert.equal(c.floatMenuStyle, 'top:104px;left:264px;--bubble-bg:#fff');
+    assert.equal(c.floatReactStyle, 'top:108px;left:304px');
+});
+
+test('track sem data-react mostra só o menu; com data-over-media o menu fica redondo', () => {
+    const plain = hoverBubble(7, {});
+    const media = hoverBubble(8, { react: '', overMedia: '' });
+    const { c } = floating({ bubbles: { 7: plain, 8: media } });
+
+    c.track(over(plain));
+
+    assert.equal(c.floatMenu, true);
+    assert.equal(c.floatReact, false);
+
+    c.track(over(media));
+
+    assert.equal(c.floatRound, true);
+    assert.equal(c.floatMenuStyle.startsWith('top:104px;left:272px'), true);
+});
+
+test('track com o menu ou a barra abertos não move os flutuantes', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.actionsOpen = true;
+    c.track(over(b));
+    c.actionsOpen = false;
+    c.barOpen = true;
+    c.track(over(b));
+
+    assert.equal(b.measured, 0);
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.hoverId, null);
+});
+
+test('track no foco do botão mínimo mostra só a reação', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.track(over(b, 'focusin', { '[data-menu-button]': {} }));
+
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.floatReact, true);
+});
+
+test('track fora das linhas esconde; sobre um flutuante mantém', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.track(over(b));
+    c.track(overElsewhere({ '[data-float]': {} }));
+
+    assert.equal(c.floatMenu, true);
+    assert.equal(c.floatReact, true);
+
+    c.track(overElsewhere());
+
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.floatReact, false);
+});
+
+test('clique no flutuante do menu abre a bolha do hoverId, pelo id', async () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+    const float = { dataset: { float: 'menu' }, getBoundingClientRect: () => ({ top: 104, bottom: 128, left: 264, right: 296 }), setAttribute() {} };
+
+    c.$refs = { actions: { offsetWidth: 100, offsetHeight: 50, getClientRects: () => [1], querySelectorAll: () => [] } };
+    c.track(over(b));
+    c.onClick({ target: { closest: (sel) => (sel === '[data-float]' ? float : null) } });
+    await new Promise((r) => setImmediate(r));
+
+    assert.equal(c.target.id, 7);
+    assert.equal(c.actionsOpen, true);
+    assert.equal(c.returnTo, b);
+});
+
+test('clique no flutuante com a bolha sumida esconde e não abre', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.track(over(b));
+    delete c.$root.querySelector;
+    c.$root.querySelector = () => null;
+    c.onClick({ target: { closest: (sel) => (sel === '[data-float]' ? { dataset: { float: 'menu' } } : null) } });
+
+    assert.equal(c.actionsOpen, false);
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.floatReact, false);
+});
+
+test('closeAll com só os flutuantes visíveis os esconde', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.track(over(b));
+    c.closeAll();
+
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.floatReact, false);
+});
+
+test('depois do closeAll, track na mesma bolha mostra os flutuantes de novo', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.track(over(b));
+    c.closeAll();
+    c.track(over(b));
+
+    assert.equal(c.floatMenu, true);
+    assert.equal(c.hoverId, 7);
+});
+
+test('clique no flutuante com a bolha deslocada reposiciona e não abre', async () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+    const float = { dataset: { float: 'menu' }, getBoundingClientRect: () => ({ top: 104, bottom: 128, left: 264, right: 296 }), setAttribute() {} };
+    const click = { target: { closest: (sel) => (sel === '[data-float]' ? float : null) } };
+
+    c.$refs = { actions: { offsetWidth: 100, offsetHeight: 50, getClientRects: () => [1], querySelectorAll: () => [] } };
+    c.track(over(b));
+    b.rect = { top: 140, bottom: 180, left: 20, right: 300 };
+    c.onClick(click);
+
+    assert.equal(c.actionsOpen, false);
+    assert.equal(c.floatMenuStyle.startsWith('top:144px'), true);
+
+    c.onClick(click);
+    await new Promise((r) => setImmediate(r));
+
+    assert.equal(c.actionsOpen, true);
+});
+
+test('track com a bolha fora da área rolável não mostra o flutuante', () => {
+    const b = hoverBubble(7, { react: '' });
+    const area = { getBoundingClientRect: () => ({ top: 120, bottom: 500 }) };
+    const { c } = floating({ bubbles: { 7: b }, area });
+
+    c.track(over(b));
+
+    assert.equal(c.floatMenu, false);
+    assert.equal(c.floatReact, false);
+});
+
+test('untrack com a barra aberta mantém os flutuantes', () => {
+    const b = hoverBubble(7, { react: '' });
+    const { c } = floating({ bubbles: { 7: b } });
+
+    c.track(over(b));
+    c.barOpen = true;
+    c.untrack();
+
+    assert.equal(c.floatMenu, true);
+
+    c.barOpen = false;
+    c.untrack();
+
+    assert.equal(c.floatMenu, false);
 });

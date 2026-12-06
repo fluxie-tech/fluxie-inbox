@@ -675,15 +675,34 @@ class InboxTranscriptTest extends TestCase
             ->assertDispatched('transcript-refresh');
     }
 
-    public function test_menu_da_bolha_e_um_chevron_sem_linha_propria(): void
+    public function test_cada_bolha_com_menu_tem_um_so_botao_nativo(): void
     {
         [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'Bom dia')->update(['wa_message_id' => 'W1']);
+        $simples = $this->say($ticket, 'Bom dia');
+        $simples->update(['wa_message_id' => 'W1']);
+        $citacao = Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'body' => 'com citação', 'quoted_wa_message_id' => 'W1', 'quoted_snapshot' => ['author' => 'Maria', 'type' => 'text', 'excerpt' => 'antiga']]);
+        $foto = Message::factory()->for($ticket)->create(['wa_message_id' => 'W3', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        $this->assertStringContainsString('data-testid="message-menu-button"', $html);
-        $this->assertStringNotContainsString('mt-1 flex justify-end', $html, 'o menu não ocupa mais uma linha entre o texto e o horário');
+        $this->assertSame(3, substr_count($html, 'data-menu-button'));
+        foreach ([$simples, $citacao, $foto] as $message) {
+            $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$message->id.'"[^>]*>(.*?)(?:<div wire:key="message-|\z)/s', $html, $m), 'bolha '.$message->id);
+            $this->assertSame(1, substr_count($m[1], 'data-menu-button'), 'um botão de menu por bolha');
+        }
+
+        file_put_contents('C:/Users/bkpdi/AppData/Local/Temp/dbg.html', $html);
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$simples->id.'"[^>]*>\s*(?:<!--.*?-->\s*)*(<button[^>]*>)/s', $html, $primeiro), 'o botão mínimo é o primeiro filho da bolha (só marcadores do Livewire antes)');
+        foreach (['data-menu-button', 'wire:key="mb-'.$simples->id.'"', 'wire:ignore.self', 'aria-haspopup="menu"', 'aria-label="Ações da mensagem"', 'class="bubble-menu"'] as $parte) {
+            $this->assertStringContainsString($parte, $primeiro[1]);
+        }
+        $this->assertStringNotContainsString('data-testid', $primeiro[1]);
+        $this->assertStringNotContainsString('aria-expanded', $primeiro[1]);
+
+        $this->assertSame(1, preg_match('/<div wire:key="message-'.$simples->id.'".*?(?=<div wire:key="message-|\z)/s', $html, $linha));
+        $this->assertSame(1, substr_count($linha[0], '<button'), 'a bolha de texto simples tem um só botão');
+        $this->assertStringNotContainsString('data-react-button', $html);
+        $this->assertStringNotContainsString('data-testid="quick-react"', $html);
     }
 
     public function test_bolha_tem_folga_igual_dos_dois_lados(): void
@@ -699,71 +718,83 @@ class InboxTranscriptTest extends TestCase
 
         $this->actingAs($me);
         $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
-        $this->assertStringNotContainsString('message-menu-button', $readonly);
+        $this->assertStringNotContainsString('data-menu-button', $readonly);
         $this->assertStringNotContainsString('bubble--menu', $readonly);
     }
 
-    public function test_fundo_da_bolha_e_do_botao_vem_da_mesma_variavel(): void
+    public function test_botao_minimo_fica_oculto_e_sem_clique_em_repouso(): void
     {
-        [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1', 'origin' => MessageOrigin::BOT]);
+        $regra = $this->regraCss('.bubble-menu');
 
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-
-        $this->assertStringContainsString('bubble--bot', $html);
-        preg_match('/<button[^>]*data-testid="message-menu-button"[^>]*>/', $html, $m);
-        $this->assertStringContainsString('var(--bubble-bg)', $m[0]);
-        $this->assertStringNotContainsString('bg-surface/80', $m[0]);
+        $this->assertStringContainsString('opacity: 0', $regra);
+        $this->assertStringContainsString('pointer-events: none', $regra);
     }
 
-    public function test_chevron_aparece_no_hover_e_no_foco(): void
+    public function test_botao_minimo_aparece_no_foco_do_teclado(): void
     {
-        [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1']);
+        $regra = $this->regraCss('.bubble-menu:focus-visible');
 
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-        preg_match('/<button[^>]*data-testid="message-menu-button"[^>]*>/', $html, $m);
-        preg_match('/\sclass="([^"]*)"/', $m[0], $c);
-        $classes = preg_split('/\s+/', trim($c[1]));
-
-        foreach (['opacity-0', 'group-hover:opacity-100', 'focus-visible:opacity-100', '[@media(hover:none)]:opacity-100', 'translate-x-1', 'group-hover:translate-x-0', 'focus-visible:translate-x-0', 'motion-reduce:translate-x-0', 'transition-[opacity,translate]'] as $classe) {
-            $this->assertContains($classe, $classes);
-        }
+        $this->assertStringContainsString('opacity: 1', $regra);
+        $this->assertStringContainsString('pointer-events: auto', $regra);
     }
 
-    public function test_chevron_oculto_nao_captura_clique(): void
+    public function test_degrade_do_botao_vem_da_cor_da_bolha(): void
     {
-        [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1']);
-
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-        preg_match('/<button[^>]*data-testid="message-menu-button"[^>]*>/', $html, $m);
-        preg_match('/\sclass="([^"]*)"/', $m[0], $c);
-        $classes = preg_split('/\s+/', trim($c[1]));
-
-        foreach (['pointer-events-none', 'group-hover:pointer-events-auto', 'focus-visible:pointer-events-auto', '[@media(hover:none)]:pointer-events-auto'] as $classe) {
-            $this->assertContains($classe, $classes);
-        }
+        $this->assertStringContainsString('var(--bubble-bg)', $this->regraCss('.bubble-menu'));
     }
 
-    public function test_setinha_sobre_midia_ou_citacao_flutua_sem_degrade(): void
+    /** O corpo da primeira regra de `app.css` com exatamente este seletor (espaços normalizados). */
+    private function regraCss(string $seletor): string
+    {
+        $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(resource_path('css/app.css')));
+
+        $this->assertSame(1, preg_match('/(?:^|[ }{])'.preg_quote($seletor, '/').' \{([^}]*)\}/', $css, $m), $seletor);
+
+        return $m[1];
+    }
+
+    public function test_bolha_sobre_midia_ou_citacao_marca_data_over_media(): void
     {
         [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'Texto simples')->update(['wa_message_id' => 'W1']);
-        Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'body' => 'com citação', 'quoted_wa_message_id' => 'W1', 'quoted_snapshot' => ['author' => 'Maria', 'type' => 'text', 'excerpt' => 'antiga']]);
-        Message::factory()->for($ticket)->create(['wa_message_id' => 'W3', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);
+        $simples = $this->say($ticket, 'Texto simples');
+        $simples->update(['wa_message_id' => 'W1']);
+        $citacao = Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'body' => 'com citação', 'quoted_wa_message_id' => 'W1', 'quoted_snapshot' => ['author' => 'Maria', 'type' => 'text', 'excerpt' => 'antiga']]);
+        $foto = Message::factory()->for($ticket)->create(['wa_message_id' => 'W3', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-        preg_match_all('/<button[^>]*data-testid="message-menu-button"[^>]*>/', $html, $m);
 
-        $this->assertCount(3, $m[0]);
-        $this->assertStringContainsString('linear-gradient', $m[0][0]);
-        $this->assertStringNotContainsString('rounded-full', $m[0][0]);
-        foreach ([$m[0][1], $m[0][2]] as $botao) {
-            $this->assertStringContainsString('rounded-full', $botao);
-            $this->assertStringContainsString('shadow-sm', $botao);
-            $this->assertStringNotContainsString('linear-gradient', $botao);
-        }
+        $this->assertStringNotContainsString('data-over-media', $this->bubbleOpenTag($html, $simples->id));
+        $this->assertStringContainsString('data-over-media', $this->bubbleOpenTag($html, $citacao->id));
+        $this->assertStringContainsString('data-over-media', $this->bubbleOpenTag($html, $foto->id));
+    }
+
+    private function bubbleOpenTag(string $html, int $id): string
+    {
+        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$id.'"[^>]*>/', $html, $m));
+
+        return $m[0];
+    }
+
+    public function test_bolha_sem_menu_nao_tem_botao_nem_flutuantes(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1', 'revoked_at' => now()]);
+
+        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertStringNotContainsString('data-menu-button', $html);
+        $this->assertStringNotContainsString('data-float', $html);
+
+        $this->say($ticket, 'Ok')->update(['wa_message_id' => 'W2']);
+        $this->actingAs($me);
+        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $this->assertStringNotContainsString('data-menu-button', $readonly);
+        $this->assertStringNotContainsString('data-float', $readonly);
+
+        $ticket->update(['status' => TicketStatus::ENCERRADO]);
+        $semResposta = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+        $this->assertStringNotContainsString('data-menu-button', $semResposta);
+        $this->assertStringNotContainsString('data-float', $semResposta);
     }
 
     public function test_mensagem_apagada_nao_tem_menu(): void
@@ -773,7 +804,7 @@ class InboxTranscriptTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        $this->assertStringNotContainsString('data-testid="message-menu-button"', $html);
+        $this->assertStringNotContainsString('data-menu-button', $html);
     }
 
     public function test_modo_leitura_nao_tem_menu(): void
@@ -784,7 +815,7 @@ class InboxTranscriptTest extends TestCase
 
         $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
 
-        $this->assertStringNotContainsString('data-testid="message-menu-button"', $html);
+        $this->assertStringNotContainsString('data-menu-button', $html);
     }
 
     public function test_permissoes_da_conversa_nao_crescem_com_o_numero_de_mensagens(): void
@@ -898,30 +929,58 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringNotContainsString(' data-read', $tag[0]);
     }
 
-    public function test_carinha_de_reacao_aparece_com_permissao_e_traz_os_emojis_da_barra(): void
+    public function test_flutuante_de_reacao_existe_com_menu_e_traz_os_emojis_da_barra(): void
     {
         [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'oi')->update(['wa_message_id' => 'W1']);
+        $message = $this->say($ticket, 'oi');
+        $message->update(['wa_message_id' => 'W1']);
 
         $html = $this->menuHtml($me, $ticket);
 
-        $this->assertStringContainsString('data-testid="quick-react"', $html);
+        $this->assertSame(1, substr_count($html, 'data-float="react"'));
+        $this->assertStringContainsString(' data-react', $this->bubbleOpenTag($html, $message->id));
         $this->assertSame(count(ReactToMessage::EMOJIS), substr_count($html, 'data-testid="quick-react-emoji"'));
     }
 
-    public function test_carinha_de_reacao_nao_aparece_sem_id_do_whatsapp_apagada_ou_em_modo_leitura(): void
+    public function test_bolha_sem_reacao_fica_sem_data_react(): void
     {
         [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'sem id')->update(['wa_message_id' => null]);
+        $semId = $this->say($ticket, 'sem id');
+        $semId->update(['wa_message_id' => null]);
         $this->say($ticket, 'apagada')->update(['wa_message_id' => 'W2', 'revoked_at' => now()]);
 
-        $this->assertStringNotContainsString('data-testid="quick-react"', $this->menuHtml($me, $ticket));
+        $html = $this->menuHtml($me, $ticket);
+
+        $this->assertSame(1, substr_count($html, 'data-menu-button'), 'a apagada não tem menu');
+        $this->assertStringNotContainsString(' data-react', $this->bubbleOpenTag($html, $semId->id));
 
         $this->say($ticket, 'ok')->update(['wa_message_id' => 'W3']);
         $this->actingAs($me);
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
 
-        $this->assertStringNotContainsString('data-testid="quick-react"', $html);
+        $this->assertStringNotContainsString('data-float', $readonly);
+    }
+
+    /**
+     * Medido em 06/12/2026: 136.805 bytes para 50 bolhas de texto (25 do cliente e 25 da equipe), 2.736 B por bolha; eram
+     * 267.552 B (5.351 B por bolha) com o chevron e a carinha em cada uma. O teto de 170 KB tem ~24% de folga.
+     */
+    public function test_cinquenta_bolhas_de_texto_cabem_no_teto(): void
+    {
+        [$me, $ticket] = $this->mine();
+
+        foreach (range(1, 50) as $n) {
+            $doCliente = $n <= 25;
+            Message::factory()->for($ticket)->create(array_merge([
+                'wa_message_id' => 'M'.$n,
+                'body' => 'Mensagem de teste '.$n,
+                'sent_at' => now()->subHour()->addSeconds($n),
+            ], $doCliente ? [] : ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id]));
+        }
+
+        $bytes = strlen(Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html());
+
+        $this->assertLessThan(170_000, $bytes);
     }
 
     public function test_horario_aparece_uma_so_vez_em_texto_e_em_foto_com_legenda(): void

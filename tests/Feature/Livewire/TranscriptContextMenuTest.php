@@ -64,6 +64,7 @@ class TranscriptContextMenuTest extends TestCase
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
         $this->assertMatchesRegularExpression('/<button[^>]*data-menu-button[^>]*wire:ignore\.self|<button[^>]*wire:ignore\.self[^>]*data-menu-button/', $html);
+        $this->assertStringContainsString('wire:key="mb-', $html);
     }
 
     public function test_historico_tem_o_copiar_e_nenhuma_bolha_com_menu(): void
@@ -125,8 +126,17 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertSame(count(ReactToMessage::EMOJIS), substr_count($html, 'data-testid="quick-react-emoji"'));
         $this->assertSame(0, substr_count($html, 'x-data="messageMenu"'));
         $this->assertSame(0, substr_count($html, 'x-data="messageEdit"'));
-        $this->assertSame(3, substr_count($html, 'data-testid="quick-react"'));
+        $this->assertSame(0, substr_count($html, 'data-testid="quick-react"'));
         $this->assertSame(3, substr_count($html, 'data-menu-button'));
+        $this->assertSame(1, preg_match('/<span[^>]*data-float="menu"[^>]*>/', $html, $menu));
+        $this->assertSame(1, preg_match('/<span[^>]*data-float="react"[^>]*>/', $html, $react));
+        $this->assertStringContainsString('aria-hidden="true"', $menu[0]);
+        $this->assertStringContainsString('aria-hidden="true"', $react[0]);
+        $this->assertSame(1, substr_count($html, 'data-float="menu"'));
+        $this->assertSame(1, substr_count($html, 'data-float="react"'));
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:mouseover="track\(\$event\)"/', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:focusin="track\(\$event\)"/', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="conversationContextMenu"[^>]*x-on:mouseleave="untrack\(\)"/', $html);
         $this->assertStringNotContainsString('conversation-menu-open', $html);
     }
 
@@ -207,14 +217,22 @@ class TranscriptContextMenuTest extends TestCase
 
     public function test_chevron_aberto_fica_visivel_mesmo_sem_o_ponteiro_na_bolha(): void
     {
-        [$me, $ticket] = $this->conversa();
+        $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(resource_path('css/app.css')));
 
-        $html = $this->html($me, $ticket);
+        $this->assertSame(1, preg_match('/\.bubble-menu\[aria-expanded="true"\][^{]*\{([^}]*)\}/', $css, $m));
+        $this->assertStringContainsString('opacity: 1', $m[1]);
+    }
 
-        $this->assertSame(1, preg_match('/<button[^>]*data-menu-button[^>]*>/', $html, $m));
-        foreach (['aria-expanded:opacity-100', 'aria-expanded:translate-x-0', 'aria-expanded:pointer-events-auto'] as $classe) {
-            $this->assertStringContainsString($classe, $m[0]);
-        }
+    public function test_toque_mostra_o_botao_minimo_e_esconde_os_flutuantes(): void
+    {
+        $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(resource_path('css/app.css')));
+
+        $inicio = strpos($css, '@media (hover: none) {');
+        $this->assertNotFalse($inicio, '@media (hover: none)');
+        $bloco = substr($css, $inicio, 400);
+
+        $this->assertMatchesRegularExpression('/\.bubble-menu \{[^}]*opacity: 1/', $bloco);
+        $this->assertMatchesRegularExpression('/\[data-float\] \{[^}]*display: none !important/', $bloco);
     }
 
     /**

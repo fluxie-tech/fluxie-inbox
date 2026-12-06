@@ -33,3 +33,22 @@ export function placeBar({ button, barWidth, barHeight, out, viewportWidth }, ma
 
     return { top, left, origin: out ? 'right' : 'left' };
 }
+
+/**
+ * Botões flutuantes que seguem o mouse sobre uma bolha: o menu no canto de cima, do lado do fim, por dentro dela (32 px com degradê,
+ * 24 px redondo sobre mídia), e a reação ao lado, centrada na altura, do lado de dentro da conversa. São `fixed`, sem o corte do
+ * `overflow` da área rolável: `visible` diz se o flutuante cabe nela.
+ * @param {{ bubble: {top: number, bottom: number, left: number, right: number}, out: boolean, round: boolean, area: {top: number, bottom: number} | null, viewportWidth: number }} input
+ * @returns {{ menu: { top: number, left: number, visible: boolean }, react: { top: number, left: number, visible: boolean } }}
+ */
+export function placeFloaters({ bubble, out, round, area, viewportWidth }, size = 24, inset = 4, gap = GAP, margin = MARGIN) {
+    const fits = (top) => area === null || (top >= area.top && top + size <= area.bottom);
+    const menuTop = bubble.top + inset;
+    const reactTop = bubble.top + (bubble.bottom - bubble.top - size) / 2;
+    const reactLeft = out ? bubble.left - gap - size : bubble.right + gap;
+
+    return {
+        menu: { top: menuTop, left: bubble.right - inset - (round ? 24 : 32), visible: fits(menuTop) },
+        react: { top: reactTop, left: Math.min(Math.max(reactLeft, margin), viewportWidth - size - margin), visible: fits(reactTop) },
+    };
+}

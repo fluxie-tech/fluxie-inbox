@@ -122,7 +122,11 @@ class ViewConventionsTest extends TestCase
         }
 
         $views = $this->views();
-        $this->assertMatchesRegularExpression('/data-testid="message-menu-button"[^>]*class="[^"]*(?=[^"]*min-h-6)(?=[^"]*min-w-6)/', $views['livewire/inbox/transcript.blade.php'], 'botão Ações da mensagem');
+        $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css'));
+        foreach (['.bubble-menu', '.float-btn'] as $seletor) {
+            $this->assertMatchesRegularExpression('/(?:^|[ }{])'.preg_quote($seletor, '/').' \{[^}]*min-width: 1\.5rem;[^}]*min-height: 1\.5rem/', $css, $seletor.' (alvo de 24 px)');
+        }
+        $this->assertMatchesRegularExpression('/\.float-btn--react \{[^}]*width: 1\.5rem;[^}]*height: 1\.5rem/', $css, 'reação flutuante');
         $this->assertMatchesRegularExpression('/min-h-6[^\n]*aria-label="Renomear|aria-label="Renomear[^\n]*min-h-6/', $views['livewire/settings/sectors.blade.php'], 'botão Renomear');
         $this->assertMatchesRegularExpression('/id="alert-volume"[^\n]*class="[^"]*(?<![\w-])h-6(?![\w-])/', $views['pages/settings/⚡alerts.blade.php'], 'controle de volume');
     }
