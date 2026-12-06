@@ -23,13 +23,13 @@
                 <flux:textarea wire:model.live.debounce.400ms="warnMessage" rows="3" label="Texto do aviso" />
                 <p class="text-xs text-ink-3">Use @{{nome}} e @{{protocolo}} no texto.</p>
                 @error('warnMessage')
-                    <p class="text-xs text-danger" role="alert">{{ $message }}</p>
+                    <p wire:key="auto-close-warn-error" class="text-xs text-danger" role="alert">{{ $message }}</p>
                 @enderror
                 <p class="text-xs text-ink-3">Prévia</p>
                 <p class="rounded-md bg-accent-soft px-3 py-2 text-sm whitespace-pre-wrap text-ink">{{ $warnPreview }}</p>
 
                 <p class="text-sm font-medium text-ink">Espera entre o aviso e o encerramento</p>
-                <div class="flex max-w-xs gap-2">
+                <div wire:key="auto-close-after-warn" class="flex max-w-xs gap-2">
                     <flux:input type="number" min="0" wire:model="afterWarnHours" label="Horas" />
                     <flux:input type="number" min="0" wire:model="afterWarnMinutes" label="Minutos" />
                 </div>

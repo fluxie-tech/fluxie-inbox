@@ -122,7 +122,11 @@ class ViewConventionsTest extends TestCase
         }
 
         $views = $this->views();
-        $this->assertMatchesRegularExpression('/data-testid="message-menu-button"[^>]*class="[^"]*(?=[^"]*min-h-6)(?=[^"]*min-w-6)/', $views['livewire/inbox/transcript.blade.php'], 'botão Ações da mensagem');
+        $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css'));
+        foreach (['.bubble-menu', '.float-btn'] as $seletor) {
+            $this->assertMatchesRegularExpression('/(?:^|[ }{])'.preg_quote($seletor, '/').' \{[^}]*min-width: 1\.5rem;[^}]*min-height: 1\.5rem/', $css, $seletor.' (alvo de 24 px)');
+        }
+        $this->assertMatchesRegularExpression('/\.float-btn--react \{[^}]*width: 1\.5rem;[^}]*height: 1\.5rem/', $css, 'reação flutuante');
         $this->assertMatchesRegularExpression('/min-h-6[^\n]*aria-label="Renomear|aria-label="Renomear[^\n]*min-h-6/', $views['livewire/settings/sectors.blade.php'], 'botão Renomear');
         $this->assertMatchesRegularExpression('/id="alert-volume"[^\n]*class="[^"]*(?<![\w-])h-6(?![\w-])/', $views['pages/settings/⚡alerts.blade.php'], 'controle de volume');
     }
@@ -193,7 +197,7 @@ class ViewConventionsTest extends TestCase
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
             'livewire/inbox/partials/composer.blade.php' => 4, // abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
-            'livewire/inbox/transcript.blade.php' => 11, // citação clicável, menu da mensagem (chevron que se funde à bolha) e seus itens, emojis da reação, item do menu Copiar da seleção
+            'livewire/inbox/transcript.blade.php' => 15, // botão mínimo da bolha, citação, itens do menu, emojis, Reenviar e edição (peso do HTML por bolha, decisão do dono 06/12)
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
             'pages/settings/⚡two-factor-setup-modal.blade.php' => 1, // copiar dentro do campo
         ];

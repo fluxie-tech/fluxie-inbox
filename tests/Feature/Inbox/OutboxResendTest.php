@@ -129,9 +129,15 @@ class OutboxResendTest extends TestCase
         $screen = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
 
         $html = $screen->html();
-        // Dois botões "Reenviar" (flux:button): o seguro e o que pede confirmação.
+        // Dois botões "Reenviar" (botão próprio): o seguro e o que pede confirmação.
         $this->assertSame(2, substr_count($html, 'wire:click="$parent.resend('));
         $this->assertSame(1, substr_count($html, 'data-confirm="Esta mensagem pode já ter sido enviada'));
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(0, $xpath->query('//*[@data-bubble]//*[@data-flux-button]')->length, 'a bolha não usa flux:button');
+        $this->assertSame(2, $xpath->query('//*[@data-bubble]//button[@type="button"][contains(concat(" ", @class, " "), " bubble-action ")][normalize-space()="Reenviar"]')->length);
     }
 
     public function test_reenviar_pela_tela_enfileira_e_recusa_sem_confirmacao_quando_precisa(): void

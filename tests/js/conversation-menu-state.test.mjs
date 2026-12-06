@@ -122,7 +122,7 @@ test('salvar com a bolha que deixou de ser editável não chama o servidor e man
 
 /** Duas bolhas com chevron falso; `writes` guarda cada valor gravado em `actionsOpen` (o `false` no meio do caminho esconde o menu no build CSP). */
 const swapRig = () => {
-    const chevron = () => { const el = { aria: 'false', setAttribute(name, value) { if (name === 'aria-expanded') el.aria = value; } }; return el; };
+    const chevron = () => { const el = { aria: 'false', dataset: { menuButton: '' }, setAttribute(name, value) { if (name === 'aria-expanded') el.aria = value; } }; return el; };
     const bubble = (id) => { const button = chevron(); return { button, dataset: { messageMenu: String(id), react: '' }, querySelector: () => button }; };
     const bubbles = { 1: bubble(1), 2: bubble(2) };
     const { component } = menu({});

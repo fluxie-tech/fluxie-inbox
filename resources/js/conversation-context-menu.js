@@ -5,7 +5,7 @@
 
 import { contextMenuTarget } from './context-menu-rule.js';
 import { copyText, messageTarget, pointInRects, pointRect } from './context-menu-helpers.js';
-import { placeBar, placeMenu } from './menu-placement.js';
+import { placeBar, placeFloaters, placeMenu } from './menu-placement.js';
 import { shown } from './shown.js';
 
 const NATIVE = 'input, textarea, [contenteditable], a[href], img, video, audio, [data-document-card]';
@@ -56,6 +56,22 @@ document.addEventListener('alpine:init', () => {
         editNotice: '',
         // Conta as aberturas do menu de ações: a que ficou para trás (outra bolha abriu, ou fechou) não posiciona nem foca.
         openSeq: 0,
+        // Botões flutuantes de menu e reação: seguem o mouse sobre a bolha (`track`). `hoverRect` é onde a bolha estava no último posicionamento.
+        hoverId: null,
+        hoverRect: null,
+        floatMenu: false,
+        floatReact: false,
+        floatRound: false,
+        menuPos: '',
+        reactPos: '',
+        // A visibilidade mora no estilo: com `x-show` junto do `x-bind:style` (string), o estilo novo apaga o `display:none` do `x-show`.
+        get floatMenuStyle() {
+            return this.floatMenu ? this.menuPos : `${this.menuPos};display:none`;
+        },
+        get floatReactStyle() {
+            return this.floatReact ? this.reactPos : `${this.reactPos};display:none`;
+        },
+        quiet: false,
 
         bubbleOf(id) {
             return this.$root.querySelector(`[data-message-menu="${id}"]`);
@@ -64,17 +80,120 @@ document.addEventListener('alpine:init', () => {
         // Devolve o foco à bolha, que existe sempre; os botões dos menus somem ao fechar. Procura pelo id porque o Livewire pode ter
         // trocado o elemento.
         focusBubble(id) {
-            this.bubbleOf(id)?.focus({ preventScroll: true });
+            this.focusQuiet(this.bubbleOf(id));
+        },
+
+        // Foco por código não é do mouse: o `focusin` dele não leva os flutuantes de volta (o `track` o ignora).
+        focusQuiet(element) {
+            this.quiet = true;
+            try {
+                element?.focus({ preventScroll: true });
+            } finally {
+                this.quiet = false;
+            }
+        },
+
+        // Mouse ou foco sobre uma linha com menu: leva os flutuantes à bolha dela. Com um menu aberto eles ficam onde estão.
+        track(event) {
+            if (this.quiet || this.actionsOpen || this.barOpen) {
+                return;
+            }
+
+            const target = event.target;
+            const bubble = target.closest('.msg-row')?.querySelector('[data-message-menu]');
+
+            if (target.closest('[data-float]')) {
+                return;
+            }
+
+            if (!bubble) {
+                this.hideFloaters();
+
+                return;
+            }
+
+            const id = Number(bubble.dataset.messageMenu);
+            // No foco do botão mínimo (já visível) só a reação aparece.
+            const focusOnButton = event.type === 'focusin' && target.closest('[data-menu-button]') !== null;
+
+            if (id === this.hoverId) {
+                this.floatMenu = this.floatMenu && !focusOnButton;
+
+                return;
+            }
+
+            this.hoverId = id;
+            this.place(bubble, focusOnButton);
+        },
+
+        // Posiciona os flutuantes na bolha; um só `getBoundingClientRect` por posicionamento.
+        place(bubble, focusOnButton = false) {
+            const rect = bubble.getBoundingClientRect();
+            const { menu, react } = placeFloaters({
+                bubble: rect,
+                out: 'out' in bubble.dataset,
+                round: 'overMedia' in bubble.dataset,
+                area: this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null,
+                viewportWidth: window.innerWidth,
+            });
+
+            this.hoverRect = { top: rect.top, left: rect.left };
+            this.floatRound = 'overMedia' in bubble.dataset;
+            this.floatMenu = menu.visible && !focusOnButton;
+            this.floatReact = react.visible && 'react' in bubble.dataset;
+            this.menuPos = `top:${menu.top}px;left:${menu.left}px;--bubble-bg:${getComputedStyle(bubble).getPropertyValue('--bubble-bg')}`;
+            this.reactPos = `top:${react.top}px;left:${react.left}px`;
+        },
+
+        untrack() {
+            if (!this.actionsOpen && !this.barOpen) {
+                this.hideFloaters();
+            }
+        },
+
+        // Zera o `hoverId` também: senão o mouse que volta à mesma bolha (depois da rolagem, do Esc) não a reposiciona.
+        hideFloaters() {
+            this.floatMenu = false;
+            this.floatReact = false;
+            this.hoverId = null;
+            this.hoverRect = null;
         },
 
         onClick(event) {
-            const chevron = event.target.closest('[data-menu-button]');
-            const face = event.target.closest('[data-react-button]');
+            const button = event.target.closest('[data-menu-button]');
+            const float = event.target.closest('[data-float]');
 
-            if (chevron) {
-                this.toggleActions(chevron.closest('[data-message-menu]'));
-            } else if (face) {
-                this.toggleBar(face);
+            if (button) {
+                this.toggleActions(button.closest('[data-message-menu]'), button);
+
+                return;
+            }
+
+            if (!float) {
+                return;
+            }
+
+            const bubble = this.bubbleOf(this.hoverId);
+
+            if (!bubble) {
+                this.hideFloaters();
+
+                return;
+            }
+
+            const rect = bubble.getBoundingClientRect();
+
+            // A bolha se deslocou (mensagem nova) sem o mouse mexer: o flutuante está sobre outra. Reposiciona; o segundo clique abre.
+            if (rect.top !== this.hoverRect.top || rect.left !== this.hoverRect.left) {
+                this.place(bubble);
+
+                return;
+            }
+
+            if (float.dataset.float === 'menu') {
+                this.toggleActions(bubble, float);
+            } else {
+                this.toggleBar(bubble, float);
             }
         },
 
@@ -140,10 +259,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         closeAll() {
-            if (!this.open && !this.actionsOpen && !this.barOpen) return;
+            if (!this.open && !this.actionsOpen && !this.barOpen && !this.floatMenu && !this.floatReact) return;
 
             this.closeOthers();
             this.closeActions();
+            this.hideFloaters();
         },
 
         // Tudo menos o menu de ações: o "Copiar" da seleção e a barra de reações.
@@ -157,31 +277,32 @@ document.addEventListener('alpine:init', () => {
             if (this.open || this.actionsOpen || this.barOpen) {
                 event.stopPropagation();
                 this.closeAll();
-                this.returnTo?.focus();
+                this.focusQuiet(this.returnTo);
             }
         },
 
-        toggleActions(bubble) {
+        toggleActions(bubble, anchor = bubble.querySelector('[data-menu-button]')) {
             if (this.actionsOpen && this.target.id === Number(bubble.dataset.messageMenu)) {
                 this.closeActions();
             } else {
-                this.openActions(bubble, null);
+                this.openActions(bubble, null, anchor);
             }
         },
 
-        async openActions(bubble, point) {
+        async openActions(bubble, point, anchor = bubble.querySelector('[data-menu-button]')) {
             this.closeOthers();
             const seq = ++this.openSeq;
 
             // Com o menu já aberto (noutra bolha) ele não passa por `actionsOpen=false`: no build CSP o `x-show` esconde com atraso e o
             // esconder cairia depois do mostrar, deixando o menu invisível e preso. Só volta o chevron antigo e reposiciona escondido.
             if (this.actionsOpen) {
-                this.anchor?.setAttribute('aria-expanded', 'false');
+                this.expanded(false);
             }
 
             this.target = messageTarget(bubble.dataset);
-            this.anchor = bubble.querySelector('[data-menu-button]');
-            this.returnTo = document.activeElement;
+            this.anchor = anchor;
+            // O flutuante não recebe foco: o Esc devolve o foco ao botão mínimo da bolha (ou a ela, sem botão).
+            this.returnTo = anchor?.dataset?.float ? bubble.querySelector('[data-menu-button]') ?? bubble : document.activeElement;
             this.info = false;
             this.actionsPlaced = false;
             this.actionsStyle = 'top:0;left:0;visibility:hidden';
@@ -212,7 +333,7 @@ document.addEventListener('alpine:init', () => {
             // A animação cresce do lado do botão (o menu fica alinhado à direita dele) ou do ponto do clique (à direita do ponto).
             this.actionsStyle = `top:${top}px;left:${left}px;transform-origin:${above ? 'bottom' : 'top'} ${point ? 'left' : 'right'}`;
             this.actionsPlaced = true;
-            this.anchor?.setAttribute('aria-expanded', 'true');
+            this.expanded(true);
             await this.$nextTick();
             firstVisible(menu)?.focus({ preventScroll: true });
         },
@@ -222,31 +343,46 @@ document.addEventListener('alpine:init', () => {
             this.actionsOpen = false;
             this.info = false;
             this.actionsPlaced = false;
-            this.anchor?.setAttribute('aria-expanded', 'false');
+
+            this.expanded(false);
+        },
+
+        // Só o botão mínimo diz se o menu está aberto: o flutuante é `aria-hidden` e não recebe o atributo.
+        expanded(open) {
+            if (this.anchor?.dataset?.menuButton !== undefined) {
+                this.anchor.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
         },
 
         // O `.outside` do Alpine roda no document, depois do `onClick` da raiz: sem este guarda ele fecharia o menu que o clique no
-        // chevron (ou na carinha) de outra bolha acabou de abrir.
+        // botão (ou no flutuante) de outra bolha acabou de abrir.
         outsideActions(event) {
-            if (!event.target.closest('[data-menu-button], [data-react-button]')) {
+            if (!event.target.closest('[data-menu-button], [data-float]')) {
                 this.closeActions();
+                this.hideIfOutsideRoot(event);
             }
         },
 
         outsideBar(event) {
-            if (!event.target.closest('[data-menu-button], [data-react-button]')) {
+            if (!event.target.closest('[data-menu-button], [data-float]')) {
                 this.barOpen = false;
+                this.hideIfOutsideRoot(event);
             }
         },
 
-        async toggleBar(button) {
-            const bubble = this.bubbleOf(button.dataset.reactButton);
+        // Menu/barra abertos seguravam os flutuantes (`untrack`); fechados por clique fora da conversa, o mouse já não está numa bolha.
+        hideIfOutsideRoot(event) {
+            if (!this.$root.contains(event.target)) {
+                this.hideFloaters();
+            }
+        },
 
+        async toggleBar(bubble, button) {
             if (!bubble) {
                 return;
             }
 
-            if (this.barOpen && this.target.id === Number(button.dataset.reactButton)) {
+            if (this.barOpen && this.target.id === Number(bubble.dataset.messageMenu)) {
                 this.barOpen = false;
 
                 return;
@@ -254,7 +390,7 @@ document.addEventListener('alpine:init', () => {
 
             this.closeActions();
             this.target = messageTarget(bubble.dataset);
-            this.returnTo = button;
+            this.returnTo = bubble.querySelector('[data-menu-button]') ?? bubble;
             this.barStyle = 'top:0;left:0;visibility:hidden';
             this.barOpen = true;
             await this.$nextTick();

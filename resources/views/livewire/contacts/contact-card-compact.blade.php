@@ -1,4 +1,4 @@
-<div class="contents text-sm">
+<div wire:key="contact-card-compact" class="contents text-sm">
     {{-- Um bloco só: a linha "Conversa" (as etiquetas do ticket) e a linha "Contato". --}}
     <x-disclosure title="Etiquetas" remember="tags" testid="details-tags">
     <div class="space-y-3">

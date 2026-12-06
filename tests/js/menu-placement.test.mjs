@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { placeBar, placeMenu } from '../../resources/js/menu-placement.js';
+import { placeBar, placeFloaters, placeMenu } from '../../resources/js/menu-placement.js';
 
 const VIEW = { viewportWidth: 1000, viewportHeight: 800 };
 const MENU = { menuWidth: 150, menuHeight: 100 };
@@ -69,4 +69,48 @@ test('placeMenu: menu mais largo que a tela fica na margem', () => {
     const r = placeMenu({ button: { top: 100, bottom: 120, right: 300 }, menuWidth: 500, menuHeight: 100, area: null, viewportWidth: 400, viewportHeight: 800 });
 
     assert.equal(r.left, 8);
+});
+
+const BUBBLE = { top: 100, bottom: 140, left: 20, right: 300 };
+
+test('placeFloaters: bolha do cliente põe a reação à direita, centrada, e o menu no canto de dentro', () => {
+    const r = placeFloaters({ bubble: BUBBLE, out: false, round: false, area: null, viewportWidth: 1000 });
+
+    assert.deepEqual(r, { menu: { top: 104, left: 264, visible: true }, react: { top: 108, left: 304, visible: true } });
+});
+
+test('placeFloaters: sobre mídia o menu redondo tem 24 px', () => {
+    const r = placeFloaters({ bubble: BUBBLE, out: false, round: true, area: null, viewportWidth: 1000 });
+
+    assert.equal(r.menu.left, 272);
+    assert.equal(r.menu.visible, true);
+    assert.equal(r.react.visible, true);
+});
+
+test('placeFloaters: bolha da equipe põe a reação à esquerda', () => {
+    const r = placeFloaters({ bubble: { ...BUBBLE, left: 600, right: 900 }, out: true, round: false, area: null, viewportWidth: 1000 });
+
+    assert.equal(r.react.left, 572);
+    assert.equal(r.menu.visible, true);
+    assert.equal(r.react.visible, true);
+});
+
+test('placeFloaters: a reação não sai da tela', () => {
+    const r = placeFloaters({ bubble: { ...BUBBLE, right: 990 }, out: false, round: false, area: null, viewportWidth: 1000 });
+
+    assert.equal(r.react.left, 1000 - 24 - 8);
+    assert.equal(r.menu.visible, true);
+    assert.equal(r.react.visible, true);
+});
+
+test('placeFloaters: flutuante fora da área rolável fica invisível', () => {
+    const abaixo = placeFloaters({ bubble: BUBBLE, out: false, round: false, area: { top: 120, bottom: 500 }, viewportWidth: 1000 });
+
+    assert.equal(abaixo.menu.visible, false);
+    assert.equal(abaixo.react.visible, false);
+
+    const cortado = placeFloaters({ bubble: BUBBLE, out: false, round: false, area: { top: 0, bottom: 130 }, viewportWidth: 1000 });
+
+    assert.equal(cortado.menu.visible, true);
+    assert.equal(cortado.react.visible, false);
 });

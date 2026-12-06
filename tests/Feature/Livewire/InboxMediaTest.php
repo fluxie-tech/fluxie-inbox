@@ -456,8 +456,9 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
     {
         $html = $this->standaloneSticker();
 
-        $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
-        $this->assertMatchesRegularExpression('/<div data-bubble class="[^"]*gap-3[^"]*items-start[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<div data-bubble[^>]*p-\[3px\]/', $html);
+        $this->assertMatchesRegularExpression('/<div data-bubble class="[^"]*bubble--sticker[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<div data-bubble class="[^"]*bubble--out/', $html);
         $this->assertMatchesRegularExpression('/data-testid="message-time"[^>]*data-time-mode="pill"[^>]*class="[^"]*px-2 py-0\.5[^"]*bg-\(--bubble-bg\)/', $html);
     }
 
@@ -467,7 +468,7 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
 
         $html = $this->standaloneSticker(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id]);
 
-        $this->assertMatchesRegularExpression('/<div data-bubble class="[^"]*items-end[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
+        $this->assertMatchesRegularExpression('/<div data-bubble class="[^"]*bubble--sticker[^"]*bubble--out[^"]*"[^>]*data-testid="sticker-standalone"/', $html);
         $this->assertMatchesRegularExpression('/data-time-mode="pill".*?aria-label="[A-Za-zê ]+"/s', $html);
     }
 
@@ -481,7 +482,8 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
             $html = $this->standaloneSticker($attributes);
 
             $this->assertStringNotContainsString('sticker-standalone', $html, json_encode($attributes));
-            $this->assertStringContainsString('rounded-lg', $html);
+            $this->assertStringContainsString('class="bubble', $html);
+            $this->assertStringNotContainsString('bubble--sticker', $html);
         }
     }
 
@@ -513,9 +515,9 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
 
         $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]')->length);
         $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]/*[contains(@class, "gap-1")][*[@data-testid="author-line"]]//img')->length, 'nome e imagem juntos, a 4 px');
-        $this->assertStringContainsString('gap-3', $xpath->query('//*[@data-testid="sticker-standalone"]')->item(0)->getAttribute('class'), '12 px só entre a imagem e a pílula');
+        $this->assertStringContainsString('bubble--sticker', $xpath->query('//*[@data-testid="sticker-standalone"]')->item(0)->getAttribute('class'), '12 px só entre a imagem e a pílula');
         $this->assertSame(1, $xpath->query('//*[@data-testid="sticker-standalone"]//*[@data-testid="message-time"][@data-time-mode="pill"]')->length);
-        $this->assertStringNotContainsString('rounded-lg p-[3px]', $html);
+        $this->assertDoesNotMatchRegularExpression('/<div data-bubble[^>]*p-\[3px\]/', $html);
     }
 
     public function test_figurinha_sem_bolha_com_reacao_presa_na_imagem_do_lado_da_hora(): void
@@ -561,7 +563,7 @@ Contato: Beto (+55 11 90000-0002, +55 11 3000-0000)'])
         $this->assertContains('end-2', $classes);
 
         $row = $xpath->query('//*[@id="message-'.$message->id.'"]')->item(0);
-        $this->assertNotContains('mb-3', explode(' ', $row->getAttribute('class')), 'a reação não pende abaixo do bloco');
+        $this->assertNotContains('msg-row--react', explode(' ', $row->getAttribute('class')), 'a reação não pende abaixo do bloco');
     }
 
     public function test_nome_do_documento_respeita_as_2_linhas(): void

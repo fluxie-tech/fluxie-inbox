@@ -5,7 +5,7 @@
         </x-page-header>
 
         @if ($showNew)
-            <form wire:submit="createContact" class="mt-4 grid gap-3 rounded-[14px] border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <form wire:key="contacts-new" wire:submit="createContact" class="mt-4 grid gap-3 rounded-[14px] border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <flux:input label="Telefone" placeholder="(16) 99752-4950" wire:model="newPhone" />
                 <flux:input label="Nome" wire:model="newName" />
                 <flux:button size="sm" type="submit" variant="primary">Cadastrar</flux:button>
@@ -19,10 +19,10 @@
         @endif
 
         @if ($notice !== '')
-            <flux:callout class="mt-4" icon="information-circle" variant="warning" :text="$notice" />
+            <flux:callout wire:key="contacts-notice" class="mt-4" icon="information-circle" variant="warning" :text="$notice" />
         @endif
 
-        <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+        <div wire:key="contacts-search" class="mt-4 flex flex-col gap-3 sm:flex-row">
             <flux:input size="sm" icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
             @if ($tags->isNotEmpty())
                 <div class="sm:w-80 sm:flex-none">
