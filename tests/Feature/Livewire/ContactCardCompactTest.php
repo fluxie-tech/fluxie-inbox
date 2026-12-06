@@ -428,6 +428,7 @@ class ContactCardCompactTest extends TestCase
         $this->assertArrayNotHasKey('html', $screen->effects);
         // A reconexão sempre redesenha (sem consulta no `refresh`); o `render()` devolve a ficha vazia.
         $screen->dispatch('realtime-reconnected')->assertOk()->assertDontSee($this->contact->label());
+        $this->assertArrayHasKey('html', $screen->effects);
         // Etiqueta renomeada em Configurações chega à ficha do contato apagado: a ficha some, sem 404.
         $screen->dispatch('echo-private:inbox,.tags.changed')->assertOk()->assertDontSee($this->contact->label());
     }

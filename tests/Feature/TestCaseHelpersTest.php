@@ -24,4 +24,11 @@ class TestCaseHelpersTest extends TestCase
         $this->expectExceptionMessage(SendTicketMessageJob::class);
         $this->assertNothingPushedExceptBroadcasts();
     }
+
+    public function test_helper_passa_com_a_fila_vazia(): void
+    {
+        Queue::fake();
+
+        $this->assertNothingPushedExceptBroadcasts();
+    }
 }

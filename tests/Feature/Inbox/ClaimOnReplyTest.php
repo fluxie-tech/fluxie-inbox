@@ -136,7 +136,7 @@ class ClaimOnReplyTest extends TestCase
         $this->assertNotSame($this->me->id, $this->ticket->refresh()->assigned_user_id);
     }
 
-    public function test_perdedor_recebe_o_aviso_mesmo_em_ticket_sem_setor_assumido_por_outro_setor(): void
+    public function test_perdedor_em_ticket_sem_setor_recebe_o_aviso_generico_de_conversa_indisponivel(): void
     {
         $ticket = $this->waiting(['sector_id' => null]);
         $component = $this->inbox(ticket: $ticket)->set('draft', 'oi');
@@ -306,6 +306,7 @@ class ClaimOnReplyTest extends TestCase
         $other->sectors()->attach(Sector::factory()->create());
         $ticket = $this->waiting(['sector_id' => null]);
         $component = Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id);
+        $component->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat(' ', 64)));
         $ticket->update(['sector_id' => $this->sector->id]);
 
         match ($action) {
@@ -315,7 +316,10 @@ class ClaimOnReplyTest extends TestCase
 
         $component->assertStatus($status);
         // `sendVoice` passa pelo filtro de visibilidade: em vez de 403, o aviso na tela e nada enviado.
-        $action === 'sendVoice' && $component->assertSet('notice', 'Esta conversa não está mais disponível para você.');
+        if ($action === 'sendVoice') {
+            // A gravação não pode mais ser enviada a este ticket: o temporário é descartado.
+            $component->assertSet('notice', 'Esta conversa não está mais disponível para você.')->assertSet('voice', null);
+        }
         $this->assertNull($ticket->refresh()->assigned_user_id);
     }
 

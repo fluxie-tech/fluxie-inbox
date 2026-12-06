@@ -176,7 +176,7 @@ class OutboxDrainTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_expirar_varias_nao_consulta_o_ticket_de_cada_uma_e_nao_gera_aviso_de_carga_preguicosa(): void
+    public function test_expirar_varias_nao_consulta_tickets_e_nao_gera_aviso_de_carga_preguicosa(): void
     {
         Http::fake();
         Log::spy();
@@ -189,7 +189,7 @@ class OutboxDrainTest extends TestCase
         app(DrainOutbox::class)($this->channel);
 
         $ticketReads = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_starts_with($q['query'], 'select') && str_contains($q['query'], 'from "tickets"'))->count();
-        $this->assertSame(1, $ticketReads, 'os tickets das mensagens vêm numa consulta só');
+        $this->assertSame(0, $ticketReads, 'o evento de status não consulta o ticket');
         Log::shouldNotHaveReceived('warning');
     }
 

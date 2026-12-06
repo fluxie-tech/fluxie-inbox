@@ -17,7 +17,6 @@ use App\Models\User;
 use App\Services\Inbox\SendOnce;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
@@ -196,7 +195,7 @@ class SendOnceTest extends TestCase
     {
         app(SendOnce::class)->first($this->me, 'k-1');
         // Simula a expiração do 'pending' (nunca travel(): no Redis o TTL é do servidor).
-        Cache::forget("send-key:{$this->me->id}:k-1");
+        app(SendOnce::class)->release($this->me, 'k-1');
 
         $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1');
 

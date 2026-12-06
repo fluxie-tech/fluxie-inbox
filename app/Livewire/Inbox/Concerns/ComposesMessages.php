@@ -281,6 +281,10 @@ trait ComposesMessages
         $ticket = $this->readableTicket();
 
         if ($ticket === null) {
+            // A gravação não pode mais ir a este ticket: descarta o temporário (o texto do rascunho fica).
+            $this->voice?->delete();
+            $this->voice = null;
+
             return;
         }
 

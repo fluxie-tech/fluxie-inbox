@@ -9,7 +9,7 @@ class MessageStatusChanged extends InboxEvent
 {
     public function __construct(Message $message)
     {
-        parent::__construct($message->ticket_id, $message->id, $message->loadMissing('ticket')->ticket?->assigned_user_id);
+        parent::__construct($message->ticket_id, $message->id);
     }
 
     /**

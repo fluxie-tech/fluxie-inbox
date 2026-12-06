@@ -20,6 +20,7 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
@@ -76,14 +77,17 @@ class BroadcastTest extends TestCase
         Event::assertDispatched(MessageStatusChanged::class);
     }
 
-    public function test_status_da_mensagem_carrega_o_ticket_sem_carga_preguicosa(): void
+    public function test_status_da_mensagem_nao_consulta_tickets_nem_gera_aviso_de_carga_preguicosa(): void
     {
         Log::spy();
         $ticket = Ticket::factory()->for($this->channel)->create();
         Message::factory()->count(2)->for($ticket)->create();
+        $message = Message::query()->get()->firstOrFail();
 
-        new MessageStatusChanged(Message::query()->get()->firstOrFail());
+        DB::enableQueryLog();
+        new MessageStatusChanged($message);
 
+        $this->assertSame([], array_values(array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'from "tickets"'))));
         Log::shouldNotHaveReceived('warning');
     }
 
