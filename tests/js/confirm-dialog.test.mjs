@@ -40,3 +40,31 @@ test('actionKey: lê também wire:click com modificador (wire:click.prevent)', a
     assert.equal(sameAction(key, el({ 'wire:click.prevent': 'delete(1)', 'data-confirm': 'Apagar?' })), true);
     assert.equal(sameAction(key, el({ 'wire:click.prevent': 'delete(2)', 'data-confirm': 'Apagar?' })), false);
 });
+
+const opener = (visible) => {
+    const events = [];
+
+    return { events, isConnected: true, getClientRects: () => (visible ? [1] : []), dispatchEvent: (e) => events.push(e.type) };
+};
+
+test('notifyCancelled: cancelar (clique ou Esc) com o abridor escondido avisa o abridor', async () => {
+    const { notifyCancelled } = await import('../../resources/js/confirm-dialog.js');
+    const hidden = opener(false);
+
+    notifyCancelled(hidden, '');
+    notifyCancelled(hidden, 'cancel');
+
+    assert.deepEqual(hidden.events, ['confirm-cancelled', 'confirm-cancelled']);
+});
+
+test('notifyCancelled: abridor visível ou confirmação não avisam', async () => {
+    const { notifyCancelled } = await import('../../resources/js/confirm-dialog.js');
+    const shown = opener(true);
+    const hidden = opener(false);
+
+    notifyCancelled(shown, '');
+    notifyCancelled(hidden, 'ok');
+    notifyCancelled(null, '');
+
+    assert.deepEqual([...shown.events, ...hidden.events], []);
+});

@@ -201,3 +201,25 @@ test('abrir B antes do quadro de A: só B se posiciona', async () => {
     assert.equal(c.actionsPlaced, true);
     assert.equal(c.actionsStyle.includes('visibility:hidden'), false);
 });
+
+test('cancelar o Apagar devolve o foco à bolha do alvo', () => {
+    const b = bubble(5, { body: 'oi', revoke: '' });
+    const { c } = component({ bubbles: { 5: b } });
+
+    c.target = { ...c.target, id: 5 };
+    c.confirmCancelled();
+
+    assert.equal(b.focused, 1);
+});
+
+test('startEdit não foca se a edição mudou durante a espera', async () => {
+    const area = { focused: 0, getClientRects: () => [1], focus() { this.focused += 1; } };
+    const b = { ...bubble(5, { body: 'oi', edit: '' }), querySelector: () => area };
+    const { c } = component({ bubbles: { 5: b } });
+
+    c.target = { ...c.target, id: 5 };
+    c.$nextTick = async () => { c.editingId = null; };
+    await c.startEdit();
+
+    assert.equal(area.focused, 0);
+});

@@ -25,6 +25,13 @@ export function sameAction(key, element) {
     return actionKey(element) === key;
 }
 
+/** Cancelar (botão ou Esc) com o abridor escondido: o `<dialog>` devolveria o foco a ele e o foco cairia no `body`. Avisa o abridor para quem o contém reposicionar o foco. */
+export function notifyCancelled(element, returnValue) {
+    if (element && returnValue !== 'ok' && element.isConnected && element.getClientRects().length === 0) {
+        element.dispatchEvent(new CustomEvent('confirm-cancelled', { bubbles: true }));
+    }
+}
+
 let pending = null;
 let pendingKey = '';
 
@@ -108,6 +115,8 @@ if (typeof document !== 'undefined') {
 
         const element = pending;
         pending = null;
+
+        notifyCancelled(element, event.target.returnValue);
 
         if (element && event.target.returnValue === 'ok' && element.isConnected && sameAction(pendingKey, element)) {
             element.dataset.confirmed = '1';

@@ -335,15 +335,26 @@ document.addEventListener('alpine:init', () => {
                 this.editingId = this.target.id;
                 this.editText = this.target.body;
                 this.editNotice = '';
+
+                const id = this.editingId;
+
                 await this.$nextTick();
 
-                const area = this.bubbleOf(this.editingId)?.querySelector('textarea');
+                const area = this.bubbleOf(id)?.querySelector('textarea');
 
                 if (area) {
                     await shown(area);
-                    area.focus({ preventScroll: true });
+
+                    if (this.editingId === id) {
+                        area.focus({ preventScroll: true });
+                    }
                 }
             }
+        },
+
+        // O Apagar cancelado (botão ou Esc): o menu já fechou, então o foco vai à bolha em vez de cair no `body`.
+        confirmCancelled() {
+            this.focusBubble(this.target.id);
         },
 
         clearNotice() {
