@@ -527,3 +527,10 @@ test('abrir o menu pelo flutuante não grava aria-expanded no span aria-hidden',
 
     assert.deepEqual(gravados, []);
 });
+
+test('focusQuiet desliga o silêncio mesmo se o foco lançar', () => {
+    const { c } = component();
+
+    assert.throws(() => c.focusQuiet({ focus() { throw new Error('foco'); } }));
+    assert.equal(c.quiet, false);
+});

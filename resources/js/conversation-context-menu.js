@@ -79,8 +79,11 @@ document.addEventListener('alpine:init', () => {
         // Foco por código não é do mouse: o `focusin` dele não leva os flutuantes de volta (o `track` o ignora).
         focusQuiet(element) {
             this.quiet = true;
-            element?.focus({ preventScroll: true });
-            this.quiet = false;
+            try {
+                element?.focus({ preventScroll: true });
+            } finally {
+                this.quiet = false;
+            }
         },
 
         // Mouse ou foco sobre uma linha com menu: leva os flutuantes à bolha dela. Com um menu aberto eles ficam onde estão.
