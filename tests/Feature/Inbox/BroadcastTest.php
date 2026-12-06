@@ -21,6 +21,7 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class BroadcastTest extends TestCase
@@ -73,6 +74,17 @@ class BroadcastTest extends TestCase
         app(ApplyAck::class)($this->wahaEvent('message.ack', ['id' => 'W1', 'ack' => 3]));
 
         Event::assertDispatched(MessageStatusChanged::class);
+    }
+
+    public function test_status_da_mensagem_carrega_o_ticket_sem_carga_preguicosa(): void
+    {
+        Log::spy();
+        $ticket = Ticket::factory()->for($this->channel)->create();
+        Message::factory()->count(2)->for($ticket)->create();
+
+        new MessageStatusChanged(Message::query()->get()->firstOrFail());
+
+        Log::shouldNotHaveReceived('warning');
     }
 
     public function test_assumir_e_encerrar_disparam_ticket_updated(): void

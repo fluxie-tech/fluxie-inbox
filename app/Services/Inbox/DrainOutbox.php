@@ -75,6 +75,7 @@ class DrainOutbox
     public function expire(?Channel $channel = null): void
     {
         Message::query()
+            ->with('ticket')
             ->where('delivery_status', DeliveryStatus::QUEUED->value)
             ->where('created_at', '<', now()->subHours(self::EXPIRES_AFTER_HOURS))
             ->when($channel !== null, fn ($q) => $q->where('channel_id', $channel?->id))

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Livewire\Hooks\RenderIfAnyCallRenders;
 use App\Models\User;
 use App\Services\Waha\WebhookSignature;
+use App\Support\LazyLoadingWatch;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -66,6 +67,8 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands(
             app()->isProduction(),
         );
+
+        LazyLoadingWatch::enable(app()->isProduction());
 
         Password::defaults(fn (): ?Password => app()->isProduction()
             ? Password::min(12)
