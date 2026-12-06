@@ -52,9 +52,17 @@ document.addEventListener('alpine:init', () => {
         // Edição: uma bolha por vez.
         editingId: null,
         editText: '',
+        // Aviso (região `aria-live`) na edição aberta.
+        editNotice: '',
 
         bubbleOf(id) {
             return this.$root.querySelector(`[data-message-menu="${id}"]`);
+        },
+
+        // Devolve o foco à bolha, que existe sempre; os botões dos menus somem ao fechar. Procura pelo id porque o Livewire pode ter
+        // trocado o elemento.
+        focusBubble(id) {
+            this.bubbleOf(id)?.focus({ preventScroll: true });
         },
 
         onClick(event) {
@@ -180,6 +188,8 @@ document.addEventListener('alpine:init', () => {
             const menu = this.$refs.actions;
 
             await shown(menu);
+            // Mede a largura só depois de um quadro: no 1º frame o menu ainda pode estar sem o tamanho final.
+            await new Promise((resolve) => requestAnimationFrame(resolve));
 
             const { top, left, above } = placeMenu({
                 button: point ? pointRect(point.x, point.y, menu.offsetWidth) : this.anchor.getBoundingClientRect(),
@@ -279,11 +289,13 @@ document.addEventListener('alpine:init', () => {
 
             this.$wire.$parent.react(this.target.id, emoji);
             this.barOpen = false;
+            this.focusBubble(this.target.id);
         },
 
         reply() {
             if (this.fresh()) {
                 this.$wire.$parent.reply(this.target.id);
+                this.focusBubble(this.target.id);
             }
         },
 
@@ -296,6 +308,7 @@ document.addEventListener('alpine:init', () => {
         copy() {
             if (this.fresh() && this.target.hasText) {
                 copyText(this.target.body, { clipboard: navigator.clipboard, legacy: () => {} });
+                this.focusBubble(this.target.id);
             }
         },
 
@@ -303,6 +316,7 @@ document.addEventListener('alpine:init', () => {
         noteFrom() {
             if (this.fresh() && this.target.note) {
                 this.$dispatch('note-from-message', this.target.body);
+                this.focusBubble(this.target.id);
             }
         },
 
@@ -310,22 +324,33 @@ document.addEventListener('alpine:init', () => {
             if (this.fresh() && this.target.edit) {
                 this.editingId = this.target.id;
                 this.editText = this.target.body;
+                this.editNotice = '';
             }
         },
 
         cancelEdit() {
             this.editingId = null;
+            this.editNotice = '';
         },
 
         // Confere a bolha em edição (não o `target`, que é a última tocada nos menus e pode ser outra).
         saveEdit() {
             const bubble = this.editingId === null ? null : this.bubbleOf(this.editingId);
 
-            if (bubble && messageTarget(bubble.dataset).edit) {
+            if (bubble && !messageTarget(bubble.dataset).edit) {
+                // Fora do prazo: a edição fica aberta, com o texto, para o atendente copiá-lo.
+                this.editNotice = 'O prazo de 15 minutos para editar acabou. Copie o texto se quiser enviá-lo de novo.';
+
+                return;
+            }
+
+            if (bubble) {
                 this.$wire.$parent.editMessage(this.editingId, this.editText);
+                this.focusBubble(this.editingId);
             }
 
             this.editingId = null;
+            this.editNotice = '';
         },
 
         showAt(x, y, text) {

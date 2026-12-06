@@ -9,6 +9,7 @@ const originalDocument = globalThis.document;
 const originalWindow = globalThis.window;
 
 globalThis.document = { addEventListener: (event, handler) => { initHandler = handler; } };
+globalThis.requestAnimationFrame = (fn) => fn();
 globalThis.window = { Alpine: { data: (name, factory) => { factories[name] = factory; } } };
 
 await import('../../resources/js/conversation-context-menu.js');
@@ -26,7 +27,7 @@ const menu = (dataset) => {
     const calls = [];
     const component = factories.conversationContextMenu();
 
-    component.$root = { querySelector: () => (dataset === null ? null : { dataset }) };
+    component.$root = { querySelector: () => (dataset === null ? null : { dataset, focus() {} }) };
     component.$wire = { $parent: new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) }) };
     component.$nextTick = (fn) => fn?.();
     component.$dispatch = (...args) => calls.push(['dispatch', ...args]);
@@ -91,7 +92,7 @@ const twoBubbles = (bubbles) => {
     component.$root = { querySelector: (selector) => {
         const dataset = bubbles[selector.match(/"(\d+)"/)[1]];
 
-        return dataset ? { dataset } : null;
+        return dataset ? { dataset, focus() {} } : null;
     } };
 
     return { component, calls };
@@ -109,14 +110,14 @@ test('salvar confere a bolha em edição, não a última tocada nos menus', () =
     assert.equal(component.editingId, null);
 });
 
-test('salvar com a bolha que deixou de ser editável não chama o servidor e limpa a edição', () => {
+test('salvar com a bolha que deixou de ser editável não chama o servidor e mantém a edição aberta', () => {
     const { component, calls } = twoBubbles({ 1: { messageMenu: '1' } });
 
     component.editingId = 1;
     component.saveEdit();
 
     assert.deepEqual(calls, []);
-    assert.equal(component.editingId, null);
+    assert.equal(component.editingId, 1);
 });
 
 /** Duas bolhas com chevron falso; `writes` guarda cada valor gravado em `actionsOpen` (o `false` no meio do caminho esconde o menu no build CSP). */
