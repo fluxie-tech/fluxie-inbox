@@ -145,6 +145,37 @@ class Ticket extends Model
     }
 
     /**
+     * Tickets com SLA estourado cujo alerta este usuário recebe: a regra de AlertRecipients::sla() vista do outro lado
+     * (o responsável, ou a fila quando não há responsável; supervisor e admin, todos). Alimenta a faixa, o som repetido e o selo do menu.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    public function scopeSlaBreachedFor(Builder $query, User $user): void
+    {
+        // Silenciado (até a próxima resposta) não conta: a faixa some e o som repetido para para todos.
+        $query->slaOverdue(now())
+            ->where(fn (Builder $q) => $q->whereNull('sla_alarm_muted_at')->orWhereColumn('sla_alarm_muted_at', '<', 'sla_due_at'));
+
+        if (! $user->active) {
+            $query->whereRaw('false');
+
+            return;
+        }
+
+        if ($user->canSeeAllSectors()) {
+            return;
+        }
+
+        $sectors = $user->sectors()->select('sectors.id');
+
+        $query->where(fn (Builder $q) => $q
+            ->where('assigned_user_id', $user->id)
+            ->orWhere(fn (Builder $queue) => $queue
+                ->whereNull('assigned_user_id')
+                ->where(fn (Builder $sector) => $sector->whereNull('sector_id')->orWhereIn('sector_id', $sectors))));
+    }
+
+    /**
      * Base do SLA. O `open()` fica junto do `whereIn`: o `status <> 'encerrado'` é o predicado dos índices parciais (ver SlaClock).
      *
      * @param  Builder<Ticket>  $query

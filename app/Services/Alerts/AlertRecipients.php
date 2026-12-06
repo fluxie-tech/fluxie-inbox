@@ -57,25 +57,7 @@ final class AlertRecipients
      */
     public function breachedFor(User $user): Builder
     {
-        // Silenciado (até a próxima resposta) não conta: a faixa some e o som repetido para para todos.
-        $query = Ticket::query()->slaOverdue(now())
-            ->where(fn (Builder $q) => $q->whereNull('sla_alarm_muted_at')->orWhereColumn('sla_alarm_muted_at', '<', 'sla_due_at'));
-
-        if (! $user->active) {
-            return $query->whereRaw('false');
-        }
-
-        if ($user->canSeeAllSectors()) {
-            return $query;
-        }
-
-        $sectors = $user->sectors()->select('sectors.id');
-
-        return $query->where(fn (Builder $q) => $q
-            ->where('assigned_user_id', $user->id)
-            ->orWhere(fn (Builder $queue) => $queue
-                ->whereNull('assigned_user_id')
-                ->where(fn (Builder $sector) => $sector->whereNull('sector_id')->orWhereIn('sector_id', $sectors))));
+        return Ticket::query()->slaBreachedFor($user);
     }
 
     /** @return Builder<User> */
