@@ -183,7 +183,7 @@ class ContactCardTest extends TestCase
         $this->card()->call('resync');
 
         $this->assertSame('rate_limited', $this->contact->fresh()?->google_error);
-        Queue::assertNotPushed(SyncContactToGoogleJob::class);
+        $this->assertNothingPushedExceptBroadcasts();
     }
 
     public function test_a_ficha_lista_os_5_atendimentos_mais_recentes_com_motivo_e_resumo(): void

@@ -74,13 +74,6 @@ Branch `fix/rodada-debug-01-12` (PR #184).
 Nenhum pendente. `ContactToPerson::names` fechado sem código (dono, 02/12: só o nome, sem sobrenome); `PullFromGoogleJob`
 corrigido em `feat/fora-do-horario-e-ordem-da-fila` (erro permanente por item vira `null` e é marcado).
 
-## Menores adiados da revisão final de "tempo real e presença", PR 1 (03/12/2026)
-
-Branch `feat/tempo-real-e-presenca`.
-
-- Sete arquivos de teste (commit 4e17ddb4): `Queue::assertNotPushed(Job)` no lugar de `assertNothingPushed()` é mais frouxo, outro
-  job indevido passaria. Saída: closure que exclui só `BroadcastEvent`.
-
 ## Menores adiados da revisão final de "tempo real e presença", PR 2 (03/12/2026)
 
 Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar pelo símbolo.

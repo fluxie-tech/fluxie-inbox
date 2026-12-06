@@ -4,10 +4,12 @@ namespace Tests;
 
 use App\Models\Setting;
 use App\Services\Setup\SetupState;
+use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -62,5 +64,16 @@ abstract class TestCase extends BaseTestCase
         if (! Features::enabled($feature)) {
             $this->markTestSkipped($message ?? "Fortify feature [{$feature}] is not enabled.");
         }
+    }
+
+    /** Com `Queue::fake()`: só o broadcast pode estar na fila; qualquer outro job derruba o teste, com a classe na mensagem. */
+    protected function assertNothingPushedExceptBroadcasts(): void
+    {
+        $classes = array_values(array_filter(
+            array_keys(Queue::pushedJobs()),
+            fn (string $class) => $class !== BroadcastEvent::class,
+        ));
+
+        $this->assertSame([], $classes, 'Jobs na fila além do broadcast: '.implode(', ', $classes));
     }
 }
