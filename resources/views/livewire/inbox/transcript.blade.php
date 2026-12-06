@@ -148,7 +148,9 @@
             @endif
 
             @if ($message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true))
-                @include('livewire.inbox.media', ['message' => $message])
+                <div wire:key="media-{{ $message->id }}" class="contents">
+                    @include('livewire.inbox.media', ['message' => $message])
+                </div>
             @endif
 
             @if ($v->sticker)

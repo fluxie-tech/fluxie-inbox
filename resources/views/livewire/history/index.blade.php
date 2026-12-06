@@ -13,13 +13,13 @@
             <h1 class="text-base font-semibold text-ink">Histórico</h1>
 
             @if ($filteredContact)
-                <flux:badge size="sm" data-testid="history-contact-filter">
+                <flux:badge wire:key="history-contact-filter" size="sm" data-testid="history-contact-filter">
                     Contato: {{ $filteredContact }}
                     <flux:badge.close wire:click="$set('contactId', null)" aria-label="Remover filtro de contato" />
                 </flux:badge>
             @endif
 
-            <div class="flex items-start gap-2">
+            <div wire:key="history-search" class="flex items-start gap-2">
                 <flux:input class="min-w-0 flex-1" icon="magnifying-glass" aria-label="Buscar no histórico" placeholder="Contato, protocolo ou texto" wire:model.live.debounce.400ms="q" clearable />
 
                 {{-- Os filtros moram num popover: ficam só a busca e o botão. Os campos só valem ao aplicar: "Aplicar", Esc ou clique fora com mudança enviam tudo de uma vez; "Limpar" volta ao padrão. --}}

@@ -6,7 +6,7 @@
 @elseif (! $compact && ! $editing)
     @include('livewire.contacts.contact-card-full')
 @else
-<form wire:submit="save" class="space-y-3 text-sm">
+<form wire:key="contact-card-form" wire:submit="save" class="space-y-3 text-sm">
     <div>
         <h2 class="text-xs font-semibold text-ink-3">Contato</h2>
         <p class="mt-1 tabular-nums text-ink">{{ $contact->phoneLabel() }}</p>

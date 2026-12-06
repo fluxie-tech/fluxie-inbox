@@ -1,6 +1,6 @@
 {{-- Gaveta de Contatos: ficha de leitura; "Editar contato" troca para o formulário e salvar volta para cá. --}}
 {{-- Coluna da altura útil do flyout (`min-h-dvh` menos o `p-8`): o rodapé desce ao fim com `mt-auto` e gruda com `sticky` em contato longo. --}}
-<div data-testid="contact-sheet" class="flex min-h-[calc(100dvh-4rem)] flex-col gap-4 text-sm">
+<div wire:key="contact-card-full" data-testid="contact-sheet" class="flex min-h-[calc(100dvh-4rem)] flex-col gap-4 text-sm">
     <div class="flex items-center gap-3">
         <x-avatar :src="$contact->avatarUrl()" :name="$contact->label()" shape="round" size="lg" decorative />
         {{-- `pe-8`: o X do flyout é absoluto no canto e o nome longo não passa por baixo dele. --}}

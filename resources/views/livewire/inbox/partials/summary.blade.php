@@ -2,7 +2,7 @@
 @php
     $nearest = $summary['nearest'];
 @endphp
-<div data-testid="queue-summary" class="grid flex-1 place-items-center p-6">
+<div wire:key="conversation-summary" data-testid="queue-summary" class="grid flex-1 place-items-center p-6">
     <div class="w-full max-w-sm space-y-4 text-center">
         <div class="flex items-center justify-center gap-8 text-sm text-ink-2">
             <p>Aguardando <span data-testid="summary-waiting" class="ms-1 tabular-nums text-base font-semibold text-ink">{{ $summary['waiting'] }}</span></p>

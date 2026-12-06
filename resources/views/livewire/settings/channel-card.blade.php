@@ -28,12 +28,12 @@
     @endif
 
     @if ($channel->previous_phone && $channel->phone_changed_at?->gt(now()->subDays(7)))
-        <p class="border-b border-line px-4 py-3 text-xs text-warn" role="status">
+        <p wire:key="channel-card-phone-changed" class="border-b border-line px-4 py-3 text-xs text-warn" role="status">
             Número alterado de {{ \App\Support\PhoneFormat::display($channel->previous_phone) }} para {{ $channel->phoneLabel() }} em {{ $channel->phone_changed_at->timezone(config('app.display_timezone'))->format('d/m/Y H:i') }}.
         </p>
     @endif
 
-    <div class="flex flex-col gap-4 p-4 @sm:flex-row">
+    <div wire:key="channel-card-qr" class="flex flex-col gap-4 p-4 @sm:flex-row">
         @if (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE && $qrValue)
             {{-- Desenhado no navegador com a logo; o `wire:ignore` impede o poll de apagar o canvas. A chave nova a cada QR redesenha. --}}
             <div wire:key="qr-{{ md5($qrValue) }}" x-data="channelQr($wire, @js($qrValue), @js(\App\Settings\CompanySettings::logoUrl()))" class="shrink-0">
@@ -62,13 +62,13 @@
     </div>
 
     @if (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE && ! $qrValue && ! $qr)
-        <p class="border-t border-line px-4 py-3 text-xs text-ink-3">Aguardando o QR do WAHA…</p>
+        <p wire:key="channel-card-qr-note" class="border-t border-line px-4 py-3 text-xs text-ink-3">Aguardando o QR do WAHA…</p>
     @elseif (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE)
-        <p class="border-t border-line px-4 py-3 text-xs text-ink-3">O QR é renovado automaticamente.</p>
+        <p wire:key="channel-card-qr-note" class="border-t border-line px-4 py-3 text-xs text-ink-3">O QR é renovado automaticamente.</p>
     @endif
 
     @if (! $inactive)
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3">
+        <div wire:key="channel-card-backfill" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3">
             <flux:checkbox wire:model="backfill" label="Importar histórico" />
             <div data-testid="backfill-days" class="flex items-center gap-2">
                 <flux:input wire:model="backfillDays" type="number" min="1" max="30" class="max-w-24" aria-label="Quantos dias importar" :disabled="! $backfill" />
@@ -85,7 +85,7 @@
     @endif
 
     @if (! $inactive && $status === \App\Enums\ChannelStatus::WORKING)
-        <div class="space-y-3 border-t border-line px-4 py-3">
+        <div wire:key="channel-card-import" class="space-y-3 border-t border-line px-4 py-3">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <flux:select size="sm" wire:model="importDays" class="max-w-44" aria-label="Dias a importar">
                     <flux:select.option value="1">Último dia</flux:select.option>
@@ -117,7 +117,7 @@
         </div>
     @endif
 
-    <div x-data="channelActions" class="border-t border-line px-4 py-3">
+    <div wire:key="channel-card-actions" x-data="channelActions" class="border-t border-line px-4 py-3">
         <div class="flex flex-wrap items-center gap-2">
             @if ($inactive)
                 <flux:button size="sm" variant="primary" wire:click="reactivate" wire:loading.attr="disabled">Reativar</flux:button>
@@ -174,11 +174,11 @@
         @endif
     </div>
 
-    <details wire:ignore.self class="group border-t border-line">
+    <details wire:ignore.self wire:key="channel-card-more" class="group border-t border-line">
         <summary class="cursor-pointer px-4 py-3 text-xs font-semibold text-ink-2 hover:text-ink">Mais opções</summary>
 
         <div class="space-y-5 px-4 pb-4">
-            <div class="flex items-end gap-2">
+            <div wire:key="channel-card-rename" class="flex items-end gap-2">
                 <div class="flex-1">
                     <flux:input size="sm" wire:model="channelName" label="Nome do canal" />
                     @error('channelName')
@@ -189,7 +189,7 @@
             </div>
 
             @if (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE)
-                <div>
+                <div wire:key="channel-card-pairing">
                     <p class="text-sm font-semibold text-ink">Conectar com código de pareamento</p>
 
                     <div class="mt-3 flex gap-2">
@@ -220,7 +220,7 @@
                                 <p class="text-xs text-danger">{{ $message }}</p>
                             @enderror
 
-                            <flux:button size="sm" variant="filled" wire:click="requestPairingCode" wire:loading.attr="disabled">
+                            <flux:button wire:key="channel-card-pairing-send" size="sm" variant="filled" wire:click="requestPairingCode" wire:loading.attr="disabled">
                                 Gerar código
                             </flux:button>
 
@@ -238,7 +238,7 @@
             @endif
 
             @if (! $inactive && $status === \App\Enums\ChannelStatus::WORKING)
-                <div>
+                <div wire:key="channel-card-test">
                     <p class="text-sm font-semibold text-ink">Enviar texto de teste</p>
 
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
@@ -253,7 +253,7 @@
                         <p class="mt-2 text-xs text-danger">{{ $message }}</p>
                     @enderror
 
-                    <div class="mt-3">
+                    <div wire:key="channel-card-test-send" class="mt-3">
                         <flux:button size="sm" variant="filled" wire:click="sendTest" wire:loading.attr="disabled">
                             Enviar teste
                         </flux:button>
