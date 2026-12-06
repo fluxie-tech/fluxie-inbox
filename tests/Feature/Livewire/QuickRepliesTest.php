@@ -114,7 +114,7 @@ class QuickRepliesTest extends TestCase
             'assigned_user_id' => $user->id,
         ]);
 
-        return Livewire::actingAs($user)->test(Inbox::class)->set('ticketId', $ticket->id);
+        return Livewire::actingAs($user)->test(Inbox::class)->call('select', $ticket->id);
     }
 
     public function test_a_lista_do_composer_mostra_so_as_do_setor_do_usuario_e_as_de_todos(): void

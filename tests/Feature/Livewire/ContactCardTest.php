@@ -116,7 +116,7 @@ class ContactCardTest extends TestCase
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
         $ticket = Ticket::factory()->for($this->contact)->for(Channel::factory()->connected()->create())->create();
 
-        Livewire::actingAs($admin)->test(Inbox::class)->set('ticketId', $ticket->id)->assertSeeLivewire('contacts.contact-card');
+        Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->assertSeeLivewire('contacts.contact-card');
     }
 
     private function connectGoogle(): void

@@ -229,7 +229,7 @@ class NoteMentionTest extends TestCase
         $me = $this->writer();
         $ticket = $this->ticket($me, TicketStatus::ENCERRADO);
 
-        Livewire::actingAs($me)->test(Inbox::class)->set('ticketId', $ticket->id)->call('mentionable')->assertForbidden();
+        Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->call('mentionable')->assertForbidden();
     }
 
     public function test_sino_mostra_a_mencao_com_texto_e_link_para_a_conversa(): void

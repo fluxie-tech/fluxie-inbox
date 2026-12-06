@@ -125,8 +125,12 @@ trait ComposesMessages
      */
     public function send(?int $anchorId = null, bool $confirmed = false, ?string $sendKey = null): void
     {
-        // Sem o filtro de visibilidade: quem perde a corrida do assumir ainda precisa receber o aviso, não um 404.
-        $ticket = Ticket::findOrFail($this->ticketId);
+        $ticket = $this->readableTicket();
+
+        if ($ticket === null) {
+            return;
+        }
+
         $claims = $this->authorizeCompose($ticket);
         $this->confirmSendQuestion = null;
 
@@ -255,7 +259,12 @@ trait ComposesMessages
     /** Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. */
     public function sendVoice(int $ticketId, ?int $anchorId = null, bool $confirmed = false): void
     {
-        $ticket = Ticket::findOrFail($this->ticketId);
+        $ticket = $this->readableTicket();
+
+        if ($ticket === null) {
+            return;
+        }
+
         $claims = $this->authorizeCompose($ticket);
         $this->confirmSendQuestion = null;
         $this->resetErrorBag('voice');
@@ -323,6 +332,19 @@ trait ComposesMessages
     public function dismissSendQuestion(): void
     {
         $this->confirmSendQuestion = null;
+    }
+
+    /** O ticket aberto, se o usuário ainda o vê; se saiu do que ele vê no meio do caminho, aviso na tela e nada sai (sem 404). */
+    private function readableTicket(): ?Ticket
+    {
+        $ticket = Ticket::query()->readableBy($this->user())->find($this->ticketId);
+
+        if ($ticket === null) {
+            Ticket::findOrFail($this->ticketId);
+            $this->notice = 'Esta conversa não está mais disponível para você.';
+        }
+
+        return $ticket;
     }
 
     /** O campo vale para quem responde e para quem pode assumir para responder; devolve se o envio precisa assumir antes (403 nos demais). */

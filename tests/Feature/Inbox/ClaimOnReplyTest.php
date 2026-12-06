@@ -126,7 +126,7 @@ class ClaimOnReplyTest extends TestCase
         $component = $this->inbox(ticket: $ticket)->set('draft', 'oi');
         $this->maria($ticket);
 
-        $component->call('send')->assertSet('notice', 'Maria assumiu esta conversa antes de você.')->assertSet('draft', 'oi');
+        $component->call('send')->assertSet('notice', 'Esta conversa não está mais disponível para você.')->assertSet('draft', 'oi');
 
         $this->assertSame(0, $this->mine());
     }
@@ -159,9 +159,13 @@ class ClaimOnReplyTest extends TestCase
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $other->sectors()->attach(Sector::factory()->create());
 
-        Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $this->ticket->id)->set('draft', 'oi')->call('send')->assertForbidden();
+        $ticket = $this->waiting(['sector_id' => null]);
+        $component = Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id)->set('draft', 'oi');
+        $ticket->update(['sector_id' => $this->sector->id]);
 
-        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+        $component->call('send')->assertSet('notice', 'Esta conversa não está mais disponível para você.')->assertSet('draft', 'oi');
+
+        $this->assertNull($ticket->refresh()->assigned_user_id);
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
@@ -273,7 +277,7 @@ class ClaimOnReplyTest extends TestCase
     {
         return [
             'commitUpload' => ['commitUpload', 404],
-            'sendVoice' => ['sendVoice', 403],
+            'sendVoice' => ['sendVoice', 200],
             'typing' => ['typing', 404],
             'recording' => ['recording', 404],
         ];
@@ -284,15 +288,19 @@ class ClaimOnReplyTest extends TestCase
     {
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $other->sectors()->attach(Sector::factory()->create());
-        $component = Livewire::actingAs($other)->test(Inbox::class)->set('ticketId', $this->ticket->id);
+        $ticket = $this->waiting(['sector_id' => null]);
+        $component = Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id);
+        $ticket->update(['sector_id' => $this->sector->id]);
 
         match ($action) {
-            'commitUpload', 'sendVoice' => $component->call($action, $this->ticket->id),
-            default => $component->call($action, true, $this->ticket->id),
+            'commitUpload', 'sendVoice' => $component->call($action, $ticket->id),
+            default => $component->call($action, true, $ticket->id),
         };
 
         $component->assertStatus($status);
-        $this->assertNull($this->ticket->refresh()->assigned_user_id);
+        // `sendVoice` passa pelo filtro de visibilidade: em vez de 403, o aviso na tela e nada enviado.
+        $action === 'sendVoice' && $component->assertSet('notice', 'Esta conversa não está mais disponível para você.');
+        $this->assertNull($ticket->refresh()->assigned_user_id);
     }
 
     public function test_colega_que_chega_com_texto_no_campo_nao_tira_o_campo(): void

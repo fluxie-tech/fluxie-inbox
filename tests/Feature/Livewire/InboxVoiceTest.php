@@ -129,7 +129,7 @@ class InboxVoiceTest extends TestCase
         Http::fake();
         $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
 
-        Livewire::actingAs($this->me)->test(Inbox::class)->set('ticketId', $this->ticket->id)->call('recording', true, $this->ticket->id)->assertForbidden();
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->call('recording', true, $this->ticket->id)->assertForbidden();
 
         Http::assertNothingSent();
     }
@@ -192,7 +192,7 @@ class InboxVoiceTest extends TestCase
         $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::PENDENTE]);
 
         Livewire::actingAs($this->me)->test(Inbox::class)
-            ->set('ticketId', $this->ticket->id)
+            ->call('select', $this->ticket->id)
             ->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64)))
             ->call('sendVoice', $this->ticket->id)
             ->assertForbidden();

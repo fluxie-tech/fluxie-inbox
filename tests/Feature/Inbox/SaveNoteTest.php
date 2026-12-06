@@ -74,7 +74,10 @@ class SaveNoteTest extends TestCase
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $encerrado->id)->set('draft', 'x')->call('saveNote')->assertForbidden();
 
         $alheio = $this->ticket($outro);
-        Livewire::actingAs($me)->test(Inbox::class)->set('ticketId', $alheio->id)->set('draft', 'x')->call('saveNote')->assertStatus(404);
+        $alheio->update(['sector_id' => null, 'status' => TicketStatus::AGUARDANDO, 'assigned_user_id' => null]);
+        $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $alheio->id)->set('draft', 'x');
+        $alheio->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $outro->id]);
+        $component->call('saveNote')->assertStatus(404);
 
         $this->assertSame(0, TicketNote::query()->count());
     }
