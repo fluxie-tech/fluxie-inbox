@@ -70,7 +70,7 @@ Os levantamentos detalhados desta spec ficaram no scratchpad da sessão de 06/12
 | Respostas rápidas | Carregam uma vez e recarregam por evento: criar, editar ou apagar, **e também quando os setores do usuário mudam** |
 | Marcar como vista | Evento próprio `ticket.seen`, **ouvido só pela Fila** |
 | N+1 (`preventLazyLoading`) | **Só aviso no log** em dev e teste; a leva corrige o que aparecer; o erro de verdade vem depois |
-| Bolha: botões | **Um botão de menu e um de reação flutuantes por conversa** para mouse e toque, no lugar dos dois botões por bolha; **cada bolha mantém um único botão nativo mínimo** para teclado e leitor de tela (decidido depois do builder check) |
+| Bolha: botões | **Um botão de menu e um de reação flutuantes por conversa** para o mouse, no lugar dos dois botões por bolha; **cada bolha mantém um único botão nativo mínimo** para teclado, leitor de tela e toque (decidido depois do builder check) |
 | Bolha: marcadores | **Desligar `inject_morph_markers` no app todo** |
 | Bolha: `content-visibility` | Só se o trace mostrar que layout e pintura pesam |
 | Conversa por página | Um componente filho por página; a **última página (a viva) com cerca de 15 mensagens**; o pai avisa a página que mudou **por evento**, sem props `#[Reactive]` (decidido depois do builder check) |
@@ -118,7 +118,14 @@ páginas. O dono escolheu o aviso por evento.
 ## Como (decidido)
 
 Cada parte segue os portões do `CLAUDE.md`: plano próprio, SDD, TDD, revisão e portão 7. Depois de cada parte vem a medição
-no staging (ver "Como medir").
+local (ver "Como medir").
+
+**Entrega** (decisão do dono, 06/12)
+- A execução vai de uma vez, com o Ultracode, parte por parte.
+- Os branches são empilhados, um por parte, cada um saindo do anterior: 1a → 1b → 2 → 3 → 4.
+- No fim, abro o PR da 1a contra a `main`. Cada PR seguinte é aberto contra a `main` depois que o anterior entra, para fugir
+  do PR empilhado que fecha com o auto-delete. Merge só pelo dono.
+- O staging é medido uma vez, no fim, quando o dono mergear e soltar a rc.
 
 ### Parte 1a: menores de tempo real, servidor, conversa e Fila (branch `perf/navegador-leve-2-menores`)
 
@@ -159,7 +166,8 @@ no staging (ver "Como medir").
 **Servidor**
 11. `refresh-channel-status` ganha `->runInBackground()`.
 12. `Model::handleLazyLoadingViolationUsing(...)` grava aviso no log fora da produção. A leva roda a suíte, lê os avisos e
-    corrige os `with()` que faltam.
+    corrige os `with()` que faltam, **até uns 10 pontos**. O resto vai para `menores-pendentes.md`. O limite é decisão minha,
+    para a parte não crescer.
 13. `LastInboundMark::note` esquece a marca (`Cache::forget`, num `try` próprio) quando o lock ou o cache falha.
 
 **Selo igual à faixa**
@@ -234,8 +242,9 @@ Antes de mudar, o trace no navegador (ver "Como medir"). Ele decide o item 5.
      (`x-data`, campo, `<audio>`, modal) e dá `wire:key` a esses blocos.
    - A conferência visual percorre todas as telas Livewire: Fila, conversa, ficha, faixa, sino, Contatos, Histórico,
      Configurações, automação e relatórios. Em cada uma, dispara as atualizações que mostram ou escondem blocos.
-   - Se aparecer bloco trocado e não houver correção barata, volta-se ao plano de agrupar as partes raras (`hasTop` e
-     `hasBottom` no `MessageView`), e isso é relatado ao dono.
+   - Se aparecer bloco trocado e não houver correção barata (dar chave), **a execução para e chama o dono** (decisão dele).
+     A alternativa conhecida é religar os marcadores e agrupar as partes raras (`hasTop` e `hasBottom` no `MessageView`),
+     que tira −48 KB em vez de −70 KB.
    - O builder check conferiu no vendor 4.4.10:
      - Sem os marcadores, o morph pareia por chave (`wire:key`, `wire:id`, `id`) e, sem chave, pela posição entre irmãos.
      - `smart_wire_keys` continua ligado.
@@ -259,67 +268,93 @@ caindo pelo menos 29%. Vira teste: o tamanho do HTML de 50 bolhas de texto abaix
 
 ### Parte 3: conversa por página (branch próprio)
 
-O `Transcript` vira um casco: menu único, "Ver anteriores", `data-newest-message-id`, estado vazio e a lista de páginas. Cada
-página é um filho `Inbox\TranscriptPage`.
+O `Transcript` vira um casco, e cada página é um filho `Inbox\TranscriptPage`. Nenhum dos dois tem `#[Reactive]` ou
+`#[Modelable]`; um teste de arquitetura garante isso em `app/Livewire`.
 
-**Páginas**
-- O estado do pai, todo `#[Locked]`, é uma lista `pages` de `{id, from, to}`.
-  - `id` vira a chave `page-{id}`.
-  - `from` e `to` são cursores `(sent_at, id)`.
-- Ao abrir, as ~35 mais antigas das 50 formam uma página selada, e as ~15 mais novas formam a **página viva**. O "Ver
+**O casco**
+- Guarda o menu único e a barra de reação, sempre renderizados no `Inbox` (não readonly). Antes o menu dependia de
+  `$anyMenu`; agora não depende mais.
+- Guarda também o "Ver anteriores", o estado vazio e a lista de páginas.
+- Redesenha quando:
+  - a lista de páginas muda: abrir, "Ver anteriores", selar uma página, reconstruir;
+  - a conversa passa de vazia para não vazia.
+- `$localIds` sai do casco.
+
+**As páginas**
+- O estado do casco, todo `#[Locked]`, é uma lista `pages` de `{id, from, to}`.
+  - `from` e `to` são cursores `(sent_at, id)`; `to = null` na página viva.
+  - A chave é `page-{id}` na página viva e `page-{id}-s` na selada.
+- Ao abrir, as ~35 mais antigas das 50 formam uma página selada e as ~15 mais novas formam a **página viva**. O "Ver
   anteriores" acrescenta páginas de 50.
-- Quando a viva passa de cerca de 15 mensagens, ela sela e abre outra.
-
-**O filho**
-- Props `#[Locked]`, fixas desde a montagem: `ticketId`, `pageId`, `from`, `to` e o destaque de nota. **Nenhuma
-  `#[Reactive]`.**
-- O filho calcula sozinho, no servidor, a cada render:
-  - `lead`: o último item antes do `from`, numa consulta pequena;
+- O filho recebe tudo como `#[Locked]` na montagem: `ticketId`, `pageId`, `from`, `to` e o destaque de nota. A cada render ele
+  calcula sozinho, no servidor:
+  - o `lead`: o último item antes do `from`, numa consulta pequena;
   - `canReply`;
-  - `today`.
-- O filho consulta só o seu intervalo, mensagens e notas pelo `created_at`, e mantém a conferência `Ticket::readableBy`: o
-  filho não confia no pai.
-- O laço de `transcript.blade.php` vira um partial, usado pela página e pelo Histórico.
+  - o dia de hoje.
+- O filho consulta só o seu intervalo, mensagens e notas pelo `created_at`. Ele mantém a conferência `Ticket::readableBy`
+  mesmo com o snapshot adulterado. O laço de `transcript.blade.php` vira um partial, usado pela página e pelo Histórico.
+- **Selar** (decisão do dono): quando a viva passa de cerca de 15 mensagens, o casco redesenha.
+  - A viva vira `page-{id}-s`, com `to` preenchido, e é remontada pela chave nova.
+  - A mesma resposta monta a nova viva, com `from` igual ao cursor da primeira mensagem excedente.
+  - Remontar para um áudio que estivesse tocando naquela página, desfaz seleção de texto e tira a animação daquela mensagem. O
+    dono aceitou, porque só atinge a página que sela, a cada ~15 mensagens.
+  - Selada e viva nunca se sobrepõem.
+- `data-newest-message-id`, a âncora do envio (`draft-store.js`, `ConcurrentReply`), fica **só na página viva**.
+- A citação ganha âncora sempre que a original existe no ticket, com uma consulta em lote por página.
 
 **Fronteira entre páginas**
-- `TranscriptTimeline::build(..., ?array $lead)` semeia o dia e o grupo com o lead, que o filho lê sozinho, como acima. Assim, o separador de dia e a continuação
+- `TranscriptTimeline::build(..., ?array $lead)` semeia o dia e o grupo com o lead. Assim, o separador de dia e a continuação
   do grupo atravessam a fronteira.
-- O "Ver anteriores" redesenha a página nova e a que perdeu o posto de mais antiga, não todas.
+- O "Ver anteriores" monta a página nova e avisa a que deixou de ser a mais antiga, porque o lead dela mudou.
 
 **Eventos**
-- O pai acha a página certa e avisa só ela, com `$this->dispatch('transcript-page-changed', pageId: ...)`.
-  - Cada página tem `#[On('transcript-page-changed')]`. A página com outro id faz `skipRender()`, e só a certa se redesenha.
-  - Todas viajam na mesma requisição, com commits pequenos sem render. O morph mantém o DOM, e o áudio e o Alpine sobrevivem.
-  - O construtor escolhe entre um evento com `pageId` e um nome por página (`transcript-page-changed.{id}`), que nem hidrata
-    as outras.
-- Como o pai acha a página certa:
+- O `$this->dispatch()` do servidor **não** chega aos filhos na mesma requisição. Confirmado no vendor 4.4.10
+  (`SupportEvents.php:59-72`, e `livewire.esm.js` em `dispatchEvents` e `registerListeners`).
+  - O navegador recebe o evento depois do morph do casco e faz uma segunda requisição para o filho.
+  - O parâmetro do evento vem do cliente. Ele só serve como seletor, nunca como limite.
+- Para a segunda requisição levar só a página certa, cada página ouve **um nome próprio**:
+  `#[On('transcript-page.{ticketId}.{pageId}')]`, com o placeholder do `SupportEvents::replaceDynamicPlaceholders`.
+- Como o casco acha a página certa:
   - Mensagem nova: um delta pequeno por `id > newestId` ou `updated_at >= syncedAt`.
   - Reação, edição, revogação e status: pelo `message_id` do `message.status`. A reação não toca `updated_at`, então o id é
     obrigatório.
-  - Nota criada ou apagada: compara contagem e maior id por página, e incrementa a página dona e a seguinte.
+  - Nota criada ou apagada: compara a contagem e o maior id por página, e avisa a página dona e a seguinte.
 - Mensagem com cursor anterior à página viva (recuperada, ou fusão de contato) reconstrói tudo.
-- `realtime-reconnected` avisa todas as páginas.
-- Mudança de `canReply` (Assumir, Transferir) e virada do dia avisam todas as páginas.
+- `realtime-reconnected`, mudança de `canReply` (Assumir, Transferir) e a virada do dia avisam todas as páginas. A virada do
+  dia vale no próximo evento, como hoje.
+- Sem props reativas, o casco **pode continuar pulando o redesenho** em `seen()`, em ticket alheio e em mensagem nova que não
+  sela.
 
-**Por que não `#[Reactive]`** (builder check, vendor 4.4.10)
-- `interceptPartition` e `getDeepChildrenWithBindings` juntam um commit de cada descendente reativo em toda ação de qualquer
-  ancestral.
-- `SupportReactiveProps::shouldSkipUpdate` só pula o filho se o pai direto renderizou o stub naquela requisição.
-- O `typing()` do `Inbox`, o Assumir e o abrir painel redesenhariam todas as páginas.
-- Sem props reativas, o pai **pode continuar pulando o redesenho** (`seen()`, ticket alheio), como hoje.
+**Latência** (decisão do dono)
+- Uma mensagem nova passa a levar duas idas ao servidor: casco e depois página. Antes era uma.
+- O spike mede, no navegador, o tempo do websocket até a bolha pintada, hoje e no desenho novo.
+- Se ficar acima de **hoje + 1 ida e volta + 100 ms**, só a página viva passa a ouvir o Echo `message.created` diretamente. O
+  casco e a viva vão na mesma requisição, e a mensagem volta a uma ida só.
+- Ouvir o Echo vale só para a viva. Para as outras páginas a recusa continua: N filhos hidratariam por evento.
 
-**Primeira tarefa do plano: spike**
-- Antes de gravar a parte 3, um teste prova no Livewire instalado que:
-  - uma ação `#[Renderless]` do `Inbox` (`typing`) não redesenha nenhuma página;
-  - o aviso por evento redesenha só a página certa.
-- Ele conta os renders por componente. Se o spike contradisser esta análise, a parte para e volta ao dono.
+**Primeira tarefa do plano: spike** (com o critério combinado)
+- **PHP**, contando renders por componente:
+  - evento da página X renderiza só X, e as outras nem hidratam;
+  - mensagem nova abaixo de ~15: o casco pula o redesenho e só a viva renderiza;
+  - selar: renderizam o casco, a selada remontada e a nova viva, com `to` e `from` sem sobreposição;
+  - reação ou edição renderiza só a página dona;
+  - mensagem recuperada reconstrói sem duplicar nem perder;
+  - usuário sem permissão recebe vazio em cada filho;
+  - nenhum `#[Reactive]` nem `#[Modelable]` em `app/Livewire`.
+- **Navegador** (chrome-devtools, local, ticket de 200 mensagens), contando os POSTs em `/livewire/update`:
+  - o `typing()` do `Inbox` leva 1 componente e nenhum HTML de página;
+  - mensagem nova do cliente: a requisição 1 é o casco, sem HTML de página, e a requisição 2 leva 1 componente;
+  - um `<audio>` tocando numa página antiga continua tocando depois de mensagem nova;
+  - a latência fica no critério acima;
+  - o custo de um evento não cresce de 50 para 200 mensagens carregadas.
+- **Se o spike reprovar** o desenho, a execução **pula a parte 3**, registra o que viu e segue para a parte 4. A parte 3 volta
+  ao dono depois. Decisão do dono.
 
 **Outros pontos**
-- A animação da bolha nova passa a ser decidida pela página viva, que guarda o próprio `newestId`. Precisa de spike no
-  navegador antes de fechar a tarefa.
-- "Reenviar" dentro do filho chama o `Inbox` (`$parent.$parent` ou `$wire.$parent.$parent`), mantendo o `data-confirm`.
-- Conferência de morph da conversa no fim da parte, porque os marcadores estão desligados desde a parte 2.
-- A citação ganha âncora sempre que a original existe no ticket, com uma consulta em lote por página.
+- A animação da bolha nova passa a ser decidida pela página viva, que guarda o próprio `newestId`.
+- "Reenviar" dentro do filho chama o `Inbox` com `$parent.$parent` (`$parent` é encadeável no `$wire`), mantendo o
+  `data-confirm`. O spike confirma o clique de ponta a ponta.
+- A conferência de morph da conversa se repete no fim da parte, porque os marcadores estão desligados desde a parte 2.
 
 ### Parte 4: Fila enxuta (branch próprio)
 
@@ -328,9 +363,14 @@ página é um filho `Inbox\TranscriptPage`.
      que sempre vem em seguida redesenha e anima.
    - A saída (`out`) continua redesenhando, porque o `ticket.updated` dela pode não vir.
    - Os testes `InboxMotionTest:90` e `:195` mudam.
-   - Contando o `ticket.seen` da parte 1a: por mensagem do cliente com a conversa aberta, a Fila redesenha uma vez só. Para
-     isso, a `Queue` junta o `ticket.seen` e o `ticket.updated` do mesmo ticket na mesma requisição, que o Livewire já
-     agrupa. Um teste conta os renders da `Queue` por mensagem recebida e por mensagem enviada.
+   - Contando o `ticket.seen` da parte 1a, o alvo é a Fila redesenhar uma vez só por mensagem do cliente com a conversa
+     aberta.
+   - Dois eventos de websocket só vão na mesma requisição se caírem na mesma janela de 5 ms do Livewire, e isso não é
+     garantido.
+   - O plano resolve no servidor. Exemplo: o `ticket.seen` pula o redesenho quando o ticket não tem não lidas a zerar no
+     cartão, ou quando já foi desenhado depois da marca.
+   - Um teste PHP conta os renders da `Queue` por mensagem recebida e por mensagem enviada. O navegador confirma contando os
+     POSTs.
 2. **Presença só na carga:** `clientPresence` é calculado só quando não é request do Livewire.
 3. **Avatar próprio no cartão:** um span com classe nomeada no lugar de `x-avatar`/`flux:avatar`, só no cartão. As outras 17
    telas seguem com `x-avatar`.
@@ -340,15 +380,21 @@ página é um filho `Inbox\TranscriptPage`.
    Sem payload, redesenha.
 5. **Menos marcadores e classes no cartão:** `@class` e ternários no lugar de `@if` onde couber; o `aria-current` repetido vai
    para CSS.
-6. **Digest**, se depois de 1 a 5 ainda sobrar custo: hash dos dados visíveis, e pular Blade e rede quando nada visível mudou.
-   O construtor só faz depois de medir, e pergunta ao dono se o ganho for pequeno.
+6. **Digest:** um hash dos dados visíveis, para pular Blade e rede quando nada visível mudou.
+   - Entra **só se poupar 20% ou mais** dos redesenhos (decisão do dono).
+   - A conta é feita depois dos itens 1 a 5, numa sequência simulada de eventos (mensagens, visto, nota, etiqueta).
+   - Abaixo disso, fica fora e o número vai para o relatório.
 
 Ao fim, a medição no staging (CPU 6x) volta ao dono. Ele decide se a Fila precisa de arquitetura nova (abordagens B, C ou D).
 
 ## Como medir (cada parte)
 
-O agente `conferente-visual`, com chrome-devtools, mede no staging com a carga fictícia (150 conversas, ticket longo
-`2026-900150`) e no servidor local com o `AmbienteDeTesteSeeder`:
+**Linha de base, antes da parte 1a:** trace local na `main`, com CPU 6x e a conversa longa e uma curta. Assim a leva compara
+contra uma medida do mesmo jeito, e não contra a tabela de 1º byte.
+
+**Entre as partes** (decisão do dono): o agente `conferente-visual`, com chrome-devtools, mede no **servidor local**, com o
+`AmbienteDeTesteSeeder` (inclui a Fila de ~205 cartões e a conversa longa). **No fim**, depois do merge e da rc pelo dono,
+mede no staging com a carga fictícia (150 conversas, ticket longo `2026-900150`).
 
 - O trace de abrir a conversa longa e uma curta, CPU 6x: tarefa mais longa, tempo total e número de elementos.
 - O tamanho do HTML da resposta e o tempo até o 1º byte, de 3 a 5 amostras, contra a tabela de base acima.
@@ -356,7 +402,8 @@ O agente `conferente-visual`, com chrome-devtools, mede no staging com a carga f
 - Partes 3 e 4: os bytes e o tempo de um evento (mensagem nova, reação), com 50 e com 200 mensagens carregadas.
 - As resoluções 720p, 1080p e 2K, e celular 390x844 e 360x800, nas partes que mudam o visual (1b e 2).
 
-Os números de cada parte entram no ledger e no PR.
+Os números de cada parte entram no ledger e no PR. Cada parte ainda tem a conferência visual das telas que toca, nas
+resoluções do projeto.
 
 ## Restrições
 
@@ -370,6 +417,5 @@ Os números de cada parte entram no ledger e no PR.
 
 - Os nomes dos arquivos e das classes novas: partials, `TranscriptPage`, `TicketSeen`, `QuickRepliesChanged`, as classes CSS.
 - Onde mora o contador de canais do B1 (`ticket-presence.js` ou a raiz do `transcript.blade.php`).
-- Evento único com `pageId` ou um nome por página na parte 3.
 - O ponto exato onde os setores de um usuário mudam, para o `quick-replies.changed`.
 - Se a parte 2 precisa de `content-visibility` (pelo trace).
