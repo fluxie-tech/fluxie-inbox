@@ -56,7 +56,7 @@ test('ticketViewers.destroy avisa que saiu e solta o canal', () => {
 test('unwatch sai só do canal de presença, sem derrubar o private-ticket', () => {
     const left = [];
     const chain = new Proxy({}, { get: () => () => chain });
-    listeners['alpine:init'](); // loja nova: o teste anterior trocou m�todos da primeira
+    listeners['alpine:init'](); // loja nova: o teste anterior trocou métodos da primeira
     const store = stores.ticketPresence;
 
     globalThis.window.Echo = {
