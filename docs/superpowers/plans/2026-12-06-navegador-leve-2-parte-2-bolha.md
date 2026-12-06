@@ -767,6 +767,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ### Task 7: Marcadores de morph desligados no app todo (item 4, commit próprio)
 
+> **Desvio (06/12, decisão registrada no ledger):** a Tarefa 7 ficou fora desta parte. A revisão da Tarefa 6 leu no vendor que,
+> sem os marcadores, um bloco que entra antes de irmãos com chave os desanexa e reanexa (rolagem, áudio, cursor do rascunho), e
+> listou telas que pedem invólucros permanentes, não só chaves. Fica para uma fatia própria. As Tarefas 8 e 9 rodam com os
+> marcadores ligados.
+
 Implementador: `sonnet`, `medium`. A config é uma linha, mas o passo 4 roda a suíte inteira e corrige os testes que quebrarem, o
 que é aberto; o `CLAUDE.md` só dá `haiku` a tarefa com o código completo no plano.
 

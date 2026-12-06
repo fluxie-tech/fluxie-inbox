@@ -114,3 +114,8 @@ e tratar o que aparecer.
 
 - 06/12, perf/navegador-leve-2-limpezas (achado na conferência visual, anterior à fatia): `resources/views/components/conversation-header-line.blade.php:13` — no Histórico com a ficha aberta em 360x800 a página rola 25 px na horizontal (`scrollWidth` 385 > 360); a linha do cabeçalho com `basis-full` não encolhe. Em 390 não ocorre.
 - 06/12, perf/navegador-leve-2-limpezas (observação, anterior à fatia): `resources/views/livewire/inbox/composer.blade.php:33` — com o canal fora, o compositor ainda mostra o aviso amarelo "O WhatsApp deste canal está desconectado..." além da faixa do topo. Decidir se fica (é contextual ao envio) ou sai pela regra da faixa.
+
+## Achados de 06/12 (navegador leve 2, parte 2)
+
+- 06/12, perf/navegador-leve-2-bolha: `resources/js/conversation-context-menu.js` (`track`) — depois de Tab no botão mínimo e blur, o flutuante do menu não volta enquanto o mouse segue na mesma bolha (mesmo `hoverId`); só ao trocar de bolha. Corrigir pede decidir quando religar o flutuante sem piscar com o botão focado.
+- 06/12, perf/navegador-leve-2-bolha: `resources/views/livewire/inbox/transcript.blade.php` (Reenviar) — sem o `data-flux-loading` do `flux:button`, um segundo clique rápido não reenvia (trava atômica no `ResendTicketMessage`), mas mostra o aviso "Esta mensagem não pode ser reenviada" (`Inbox.php:281`). Silenciar o aviso quando a mensagem acabou de sair do estado de falha, ou travar o botão no cliente.
