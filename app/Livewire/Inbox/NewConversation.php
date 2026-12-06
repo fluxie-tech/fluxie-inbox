@@ -114,6 +114,12 @@ class NewConversation extends Component
         $this->redirectRoute('inbox', ['ticket' => $result['ticket']->id]);
     }
 
+    /** Janela fechada: o espaço adiado não ocupa célula na grade da Fila, como a raiz `absolute` da view. */
+    public function placeholder(): string
+    {
+        return '<div class="absolute"></div>';
+    }
+
     public function render(): View
     {
         return view('livewire.inbox.new-conversation', $this->choices()->forView($this->user(), $this->contactId, $this->search));

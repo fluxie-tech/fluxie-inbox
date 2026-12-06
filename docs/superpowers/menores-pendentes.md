@@ -119,8 +119,6 @@ Branch `fix/arestas-inbox`.
 Branch `perf/conversa-leve`, spec `docs/superpowers/specs/2026-12-04-navegador-leve-design.md`. Ficaram fora das 4 partes; o
 dono decide quais entram depois da medição no staging.
 
-- `<livewire:inbox.new-conversation>` (Fila, Histórico, Contatos) e `<livewire:search.palette>` montados em toda carga mesmo
-  fechados. Saída: `lazy`.
 - `resources/js/voice-config.js:7` (`webm-to-ogg`) e `resources/js/flow-editor.js:4-7` no bundle de toda página. Saída: `import()`.
 - `resources/views/layouts/app/sidebar.blade.php:58-114`: cabeçalho de celular duplicado com um segundo `QueueDensity`. Celular
   está fora desde 23/11; só com o dono.

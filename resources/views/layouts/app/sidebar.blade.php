@@ -118,7 +118,7 @@
         <x-confirm-dialog />
 
         <dialog id="command-palette" aria-label="Busca" class="m-auto mt-[12vh] w-[calc(100vw-2rem)] max-w-lg rounded-xl border border-line bg-surface p-4 text-ink shadow-xl backdrop:bg-black/40">
-            <livewire:search.palette />
+            <livewire:search.palette defer />
         </dialog>
 
         @persist('toast')
