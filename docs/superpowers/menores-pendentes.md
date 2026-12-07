@@ -144,6 +144,7 @@ e tratar o que aparecer.
   encerrado. **Decisão:** dono (texto novo fora da spec).
 - 07/12, conferência visual da 1c (`resources/js/load-older.js`): com a conversa rolada até o topo (onde fica o "Ver anteriores"), a página
   antiga entra e a vista fica presa no topo: a bolha que estava na tela desce a altura da página nova (+3200 px na conversa longa do
-  seed; `scrollTop` do `.vt-talk-list` vai ao novo extremo). Igual na base 54df9604 (antes da 1c), com clique por tecla e por JS: não
-  é regressão. O `overflow-anchor: none` durante a carga não segura a leitura nesse caso. Candidato à 1d (Blade + JS), como bug com RED.
+  seed; `scrollTop` do `.vt-talk-list` vai ao novo extremo). Medido nas duas árvores com a vista no topo, um carregamento de página
+  por árvore: na base 54df9604 (antes da 1c), mouse +3200 e +3227 px nos dois cliques, Enter e `.click()` iguais; no HEAD da 1c,
+  mouse +19 px (só o separador) no 1º e +3227 no 2º, Enter e `.click()` +3200 e +3227. Não é regressão (a 1c melhorou o 1º clique). O `overflow-anchor: none` durante a carga não segura a leitura nesse caso. Candidato à 1d (Blade + JS), como bug com RED.
   **Decisão:** dono.
