@@ -20,8 +20,13 @@ after(() => {
 });
 
 const rig = (loadOlder, previous = '') => {
-    const page = { top: 0, getBoundingClientRect() { return { top: this.top }; } };
-    const anchor = { isConnected: true, top: 216, getBoundingClientRect() { return { top: this.top }; }, closest: (selector) => (selector === '[wire\\:id]' ? page : null) };
+    const SEL = '[wire\\:id]';
+    const ref = { top: 0, isConnected: true, getClientRects: () => [1], getBoundingClientRect() { return { top: this.top }; } };
+    const noBox = { getClientRects: () => [], getBoundingClientRect: () => ({ top: 0 }) };
+    const above = { matches: (selector) => selector === SEL, querySelectorAll: () => [noBox, ref] };
+    // display: contents: a raiz da página não tem caixa, o rect vem zerado.
+    const page = { previousElementSibling: above, getBoundingClientRect: () => ({ top: 0 }) };
+    const anchor = { isConnected: true, top: 216, getBoundingClientRect() { return { top: this.top }; }, closest: (selector) => (selector === SEL ? page : null) };
     const list = { style: { overflowAnchor: previous }, scrollTop: -2163, querySelector: () => anchor };
     const seen = [];
     const component = factories.loadOlder();
@@ -29,7 +34,7 @@ const rig = (loadOlder, previous = '') => {
     component.$root = { closest: (selector) => (selector === '.vt-talk-list' ? list : null) };
     component.$wire = { loadOlder: () => { seen.push(list.style.overflowAnchor); return loadOlder(); } };
 
-    return { component, list, seen, anchor, page };
+    return { component, list, seen, anchor, page, ref };
 };
 
 const observers = [];
@@ -114,11 +119,22 @@ test('âncora que saiu do DOM: desconecta sem mexer na rolagem', async () => {
     assert.equal(observers.at(-1).live, false);
 });
 
-test('rolagem do usuário não é desfeita', async () => {
-    const { component, list, anchor, page } = rig(async () => {});
+test('sem página acima não observa e não mexe na rolagem', async () => {
+    const { component, list, page } = rig(async () => {});
+    page.previousElementSibling = null;
+    const before = observers.length;
 
     await component.run();
-    page.top -= 300;
+
+    assert.equal(observers.length, before);
+    assert.equal(list.scrollTop, -2163);
+});
+
+test('rolagem do usuário não é desfeita', async () => {
+    const { component, list, anchor, ref } = rig(async () => {});
+
+    await component.run();
+    ref.top -= 300;
     anchor.top -= 300;
     list.scrollTop += 300;
     fire();
@@ -127,11 +143,24 @@ test('rolagem do usuário não é desfeita', async () => {
     component.stopHold();
 });
 
-test('segundo clique: corrige o .lead mesmo com mutações anteriores sem mudança de rel', async () => {
-    const { component, list, anchor, page } = rig(async () => {});
+test('raiz contents com rect zero não serve de referência', async () => {
+    const { component, list, anchor, ref } = rig(async () => {});
 
     await component.run();
-    page.top -= 500;
+    // A raiz fica sempre em 0: se fosse a referência, o top na janela contaria como mudança.
+    ref.top -= 300;
+    anchor.top -= 300;
+    fire();
+
+    assert.equal(list.scrollTop, -2163);
+    component.stopHold();
+});
+
+test('segundo clique: corrige o .lead mesmo com mutações anteriores sem mudança de rel', async () => {
+    const { component, list, anchor, ref } = rig(async () => {});
+
+    await component.run();
+    ref.top -= 500;
     anchor.top -= 500;
     fire();
     assert.equal(list.scrollTop, -2163);

@@ -22,15 +22,14 @@ document.addEventListener('alpine:init', () => {
             }
 
             // O .lead da página antiga chega em outro POST e pode tirar o separador de dia: a bolha sobe e a vista salta. Mede-se a
-            // posição da âncora relativa à página (a rolagem do usuário e as páginas novas acima não a mudam) e compensa uma vez.
+            // âncora relativa ao 1º elemento com caixa da página de cima (a rolagem do usuário move os dois juntos) e compensa uma vez.
             this.stopHold();
             const anchor = list?.querySelector('[id^="message-"]');
             const page = anchor?.closest('[wire\\:id]');
-            const relBefore = page ? anchor.getBoundingClientRect().top - page.getBoundingClientRect().top : null;
 
             try {
                 await this.$wire.loadOlder();
-                this.holdAnchor(list, anchor, page, relBefore);
+                this.holdAnchor(list, anchor, page);
             } finally {
                 // Um quadro depois do morph da resposta; antes disso o Chrome reancoraria e pularia a vista.
                 requestAnimationFrame(() => {
@@ -43,18 +42,34 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        holdAnchor(list, anchor, page, relBefore) {
-            if (relBefore === null) {
+        holdAnchor(list, anchor, page) {
+            // A raiz da página é `display: contents` (sem caixa): a referência é um descendente da página acima, que só existe após o POST 1.
+            let above = page?.previousElementSibling;
+
+            while (above && !above.matches('[wire\\:id]')) {
+                above = above.previousElementSibling;
+            }
+
+            const ref = above && [...above.querySelectorAll('*')].find((el) => el.getClientRects().length > 0);
+
+            if (!ref) {
                 return;
             }
 
+            const rel = () => anchor.getBoundingClientRect().top - ref.getBoundingClientRect().top;
+            const relBefore = rel();
             const observer = new MutationObserver(() => {
-                const rel = anchor.isConnected ? anchor.getBoundingClientRect().top - page.getBoundingClientRect().top : relBefore;
+                if (anchor.isConnected && ref.isConnected) {
+                    const delta = rel() - relBefore;
 
-                if (!anchor.isConnected || rel !== relBefore) {
-                    list.scrollTop += rel - relBefore;
-                    this.stopHold();
+                    if (delta) {
+                        list.scrollTop += delta;
+                    } else {
+                        return;
+                    }
                 }
+
+                this.stopHold();
             });
             const timer = setTimeout(() => this.stopHold(), 5000);
 
