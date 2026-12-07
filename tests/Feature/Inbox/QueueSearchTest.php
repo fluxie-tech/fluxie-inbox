@@ -46,7 +46,7 @@ class QueueSearchTest extends TestCase
 
     public function test_a_fila_tem_a_lupa_e_o_campo_e_abre_o_campo_se_ja_ha_busca(): void
     {
-        $this->page()->assertSeeHtml('aria-label="Buscar na fila"')->assertSeeHtml('data-testid="queue-search-field"')->assertSeeHtml('data-open="0"');
+        $this->page()->assertSeeHtml('aria-label="Buscar na fila"')->assertSeeHtml('data-testid="queue-search-field"')->assertSeeHtml('maxlength="100"')->assertSeeHtml('data-open="0"');
         $this->page()->set('search', 'maria')->assertSeeHtml('data-open="1"');
     }
 

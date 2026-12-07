@@ -20,7 +20,7 @@
                     <flux:button type="button" size="xs" variant="subtle" wire:click="clearContact">Trocar</flux:button>
                 </div>
             @else
-                <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="Buscar contato por nome, telefone ou e-mail" />
+                <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="Buscar contato por nome, telefone ou e-mail" maxlength="100" />
 
                 @if ($matches->isNotEmpty())
                     <ul class="divide-y divide-line overflow-hidden rounded-lg border border-line" role="listbox" aria-label="Contatos">
