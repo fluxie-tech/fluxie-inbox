@@ -55,17 +55,7 @@ class TransferTicket
                 ]) === 1;
 
             if ($moved) {
-                TicketEvent::create([
-                    'ticket_id' => $ticket->id,
-                    'type' => 'transferred',
-                    'actor_user_id' => $actor?->id,
-                    'payload' => array_filter([
-                        'from_sector' => $locked?->sector_id,
-                        'to_sector' => $to->id,
-                        'from_user' => $locked?->assigned_user_id,
-                        'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
-                    ], fn ($value) => $value !== null),
-                ]);
+                $this->record($ticket, $actor, $to, $locked, $note);
 
                 if ($endBot && $wasPending) {
                     BotSession::abandonByTeam($ticket->id);
@@ -84,5 +74,20 @@ class TransferTicket
 
             return $moved;
         });
+    }
+
+    private function record(Ticket $ticket, ?User $actor, Sector $to, ?Ticket $locked, ?string $note): void
+    {
+        TicketEvent::create([
+            'ticket_id' => $ticket->id,
+            'type' => 'transferred',
+            'actor_user_id' => $actor?->id,
+            'payload' => array_filter([
+                'from_sector' => $locked?->sector_id,
+                'to_sector' => $to->id,
+                'from_user' => $locked?->assigned_user_id,
+                'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
+            ], fn ($value) => $value !== null),
+        ]);
     }
 }

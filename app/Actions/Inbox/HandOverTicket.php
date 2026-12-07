@@ -23,7 +23,7 @@ class HandOverTicket
     {
         $newSectorId = $to !== null && $to->id !== $ticket->sector_id ? $to->id : null;
 
-        if (! $person->active || ($newSectorId !== null && ! $person->canHandleSector($newSectorId))) {
+        if (! $this->canTake($person, $newSectorId)) {
             return false;
         }
 
@@ -58,6 +58,12 @@ class HandOverTicket
 
             return $changed;
         });
+    }
+
+    /** Pessoa ativa que atende o setor de destino; sem troca de setor vale o da linha travada, conferido na transação. */
+    private function canTake(User $person, ?int $newSectorId): bool
+    {
+        return $person->active && ($newSectorId === null || $person->canHandleSector($newSectorId));
     }
 
     /** Grava o novo dono (e o setor, se mudou); falso quando nada mudaria ou o ticket está encerrado. */
