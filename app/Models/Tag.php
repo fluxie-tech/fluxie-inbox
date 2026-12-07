@@ -37,6 +37,17 @@ class Tag extends Model
         return $tags->sortBy(fn (Tag $tag): string => Str::ascii(mb_strtolower($tag->name)), SORT_STRING)->values();
     }
 
+    /**
+     * O que a tela mostra de cada etiqueta (id, nome, cor): base das assinaturas que decidem se há o que redesenhar.
+     *
+     * @param  Collection<int, Tag>  $tags
+     * @return array<int, array{int, string, string}>
+     */
+    public static function visible(Collection $tags): array
+    {
+        return $tags->map(fn (Tag $tag): array => [$tag->id, $tag->name, $tag->color->value])->values()->all();
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {

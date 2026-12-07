@@ -190,16 +190,7 @@ class TicketTags extends Component
     /** @param  array{applied: Collection<int, Tag>, available: Collection<int, Tag>, editable: bool}  $data */
     private function signatureOf(array $data): string
     {
-        return sha1((string) json_encode([$this->visible($data['applied']), $this->visible($data['available']), $data['editable']]));
-    }
-
-    /**
-     * @param  Collection<int, Tag>  $tags
-     * @return array<int, array{int, string, string}>
-     */
-    private function visible($tags): array
-    {
-        return $tags->map(fn (Tag $tag): array => [$tag->id, $tag->name, $tag->color->value])->values()->all();
+        return sha1((string) json_encode([Tag::visible($data['applied']), Tag::visible($data['available']), $data['editable']]));
     }
 
     public function render(): View
