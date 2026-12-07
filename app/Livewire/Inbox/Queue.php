@@ -4,9 +4,12 @@ namespace App\Livewire\Inbox;
 
 use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\TicketQueueQuery;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -15,6 +18,9 @@ use Livewire\Component;
  * A Fila (cabeçalho, abas, lista e cards), filha do `Inbox`: clicar num card, enviar ou abrir painel não a redesenha; ela só
  * se redesenha por evento da fila, busca, aba, etiqueta, ordem ou densidade. O card aberto é destacado pelo navegador (store
  * `openTicket`); `$openTicketId` só o informa ao servidor (abrir o grupo da automação, filtrar `showsContact`).
+ *
+ * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
+ * `ticket.seen` de cartão sem selo não a redesenham. Os demais eventos (canal, contato, etiquetas, densidade) caem em `refresh()`.
  */
 class Queue extends Component
 {
@@ -37,6 +43,14 @@ class Queue extends Component
     /** O ticket aberto na conversa; o navegador o acerta sem requisição (`$set(..., false)`), então não é `#[Locked]`. */
     public ?int $openTicketId = null;
 
+    /** @var list<int> Ids dos cartões desenhados por último (vazio na aba Encerrados); só o servidor escreve. */
+    #[Locked]
+    public array $drawnIds = [];
+
+    /** @var list<int> Dos `$drawnIds`, os desenhados com não lidas. */
+    #[Locked]
+    public array $unreadIds = [];
+
     public function mount(?int $openTicketId = null): void
     {
         $this->openTicketId = $openTicketId;
@@ -44,11 +58,9 @@ class Queue extends Component
     }
 
     /**
-     * Qualquer evento da fila só pede nova leitura do banco; o texto nunca viaja pelo websocket.
-     * Só a Fila ouve o visto (`.ticket.seen`): o selo de não lidas some, nada mais muda.
+     * Esses eventos só pedem nova leitura do banco; o texto nunca viaja pelo websocket.
+     * `ticket.updated` e `ticket.seen` têm ouvinte próprio (`ticketUpdated`, `seen`), que pula o que a Fila não desenhou.
      */
-    #[On('echo-private:inbox,.ticket.updated')]
-    #[On('echo-private:inbox,.ticket.seen')]
     #[On('echo-private:inbox,.channel.status')]
     #[On('contact-saved')]
     #[On('realtime-reconnected')]
@@ -57,6 +69,55 @@ class Queue extends Component
     // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
     #[On('queue-density-changed')]
     public function refresh(): void {}
+
+    /**
+     * Pula quando o ticket nem está na lista nem a Fila poderia mostrá-lo; sem payload válido, redesenha.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
+     */
+    #[On('echo-private:inbox,.ticket.updated')]
+    public function ticketUpdated(array $payload = []): void
+    {
+        $id = $this->ticketFrom($payload);
+
+        if ($id !== null && $this->ignores($id)) {
+            $this->skipRender();
+        }
+    }
+
+    /**
+     * O visto só zera o selo de não lidas (vai só ao canal `inbox`, e só a Fila o ouve): sem selo desenhado, nada muda.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
+     */
+    #[On('echo-private:inbox,.ticket.seen')]
+    public function seen(array $payload = []): void
+    {
+        $id = $this->ticketFrom($payload);
+
+        if ($id === null || ! in_array($id, $this->unreadIds, true)) {
+            $this->skipRender();
+        }
+    }
+
+    /** @param  array{ticket_id?: int|string}  $payload */
+    private function ticketFrom(array $payload): ?int
+    {
+        $id = filter_var($payload['ticket_id'] ?? null, FILTER_VALIDATE_INT);
+
+        return $id === false ? null : $id;
+    }
+
+    /** Fora da Fila: sem filtro ativo (a aba Encerrados conta como filtro), não desenhado e não visível agora. */
+    private function ignores(int $id): bool
+    {
+        if ($this->tab !== 'todos' || $this->tagId !== null || trim($this->search) !== '') {
+            return false;
+        }
+
+        return ! in_array($id, $this->drawnIds, true)
+            && ! Ticket::query()->open()->visibleTo($this->user())->whereKey($id)->exists();
+    }
 
     /** Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`. */
     #[On('echo-private:inbox,.message.created')]
@@ -102,8 +163,14 @@ class Queue extends Component
 
         $user = $this->user();
 
+        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort);
+
+        $drawn = $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['waiting'])->concat($data['active']);
+        $this->drawnIds = array_values(array_map(intval(...), $drawn->modelKeys()));
+        $this->unreadIds = array_values(array_map(intval(...), $drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->modelKeys()));
+
         return view('livewire.inbox.queue', [
-            ...app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort),
+            ...$data,
             'compact' => $user->prefersCompactQueue(),
             'queueSort' => $user->queue_sort,
         ]);

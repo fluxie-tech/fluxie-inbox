@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\MessageDirection;
 use App\Enums\QueueDensity;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
@@ -9,6 +10,7 @@ use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
@@ -78,6 +80,8 @@ class InboxQueueComponentTest extends TestCase
     public function test_visto_e_mensagem_nova_redesenham_a_fila(): void
     {
         $ticket = $this->ticket('Alice Aberta');
+        // O visto só redesenha cartão desenhado com não lidas; a mensagem vem antes da montagem, que grava o `unreadIds`.
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::IN]);
         $queue = $this->queue();
 
         $seen = $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id]);
