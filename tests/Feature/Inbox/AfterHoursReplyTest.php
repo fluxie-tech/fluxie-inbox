@@ -210,7 +210,11 @@ class AfterHoursReplyTest extends TestCase
 
     public function test_aviso_le_faixas_e_feriados_uma_vez(): void
     {
-        $sql = $this->scheduleQueries($this->incomingNow());
+        // Aviso de um fechamento anterior: o mesmo fechamento sairia cedo e o cálculo de horas úteis não rodaria.
+        $incoming = $this->incomingNow();
+        TicketEvent::query()->forceCreate(['ticket_id' => $incoming->ticket_id, 'type' => 'after_hours_reply', 'created_at' => now()->subDay()]);
+
+        $sql = $this->scheduleQueries($incoming);
 
         $this->assertSame(1, $this->botMessages());
         $this->assertCount(1, array_filter($sql, fn (string $q) => str_contains($q, '"business_hours"')), implode(PHP_EOL, $sql));
