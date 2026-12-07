@@ -364,6 +364,22 @@ class QueueRenderCountTest extends TestCase
         $this->assertFalse($this->rendered($queue));
     }
 
+    public function test_envio_pelo_painel_com_cliente_esperando_redesenha_no_sent_porque_zera_a_espera(): void
+    {
+        $t = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id, 'waiting_since' => now()->subMinutes(5)]);
+        $queue = $this->queue(['openTicketId' => $t->id]);
+        $renders = 0;
+        $m = app(OutgoingMessages::class)->create($t, $this->me, 'ok');
+
+        $renders += (int) $this->rendered($this->created($queue, $t->id, $m->id, 'out'));
+
+        app(OutboundStatus::class)->sent($m, $t->fresh(), ['id' => 'x']);
+        $renders += (int) $this->rendered($queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]));
+
+        $this->assertNull($t->fresh()->waiting_since);
+        $this->assertSame(2, $renders);
+    }
+
     public function test_a_animacao_nao_e_engolida_pelo_digest_com_dados_iguais(): void
     {
         [$queue, , $u] = $this->scene();

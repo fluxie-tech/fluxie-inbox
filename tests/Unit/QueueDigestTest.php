@@ -14,8 +14,10 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\TicketQueueQuery;
 use App\Support\QueueDigest;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** O digest cobre tudo o que o cartão e o cabeçalho da Fila desenham, e nada além disso. */
@@ -108,6 +110,57 @@ class QueueDigestTest extends TestCase
     public function test_densidade_muda_o_digest(): void
     {
         $this->assertNotSame($this->digest(), $this->digest(view: ['compact' => true]));
+    }
+
+    /**
+     * Cada campo de risco do cartão: `[prepara, muda]`. O digest tirado depois de `prepara` tem de diferir do tirado depois de `muda`.
+     *
+     * @return array<string, array{Closure(Ticket): mixed, Closure(Ticket): mixed}>
+     */
+    public static function camposDoCartao(): array
+    {
+        $none = fn (Ticket $t) => null;
+
+        return [
+            'espera (waiting_since)' => [fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(5)])->save(), fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(10)])->save()],
+            'estado do SLA' => [
+                fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(5), 'sla_warn_at' => now()->addMinutes(1), 'sla_due_at' => now()->addMinutes(5)])->save(),
+                fn (Ticket $t) => $t->forceFill(['sla_warn_at' => now()->subMinutes(2), 'sla_due_at' => now()->subMinute()])->save(),
+            ],
+            'responsável (nome)' => [
+                fn (Ticket $t) => $t->update(['assigned_user_id' => User::factory()->create(['name' => 'Ana'])->id]),
+                fn (Ticket $t) => $t->assignee->update(['name' => 'Bia']),
+            ],
+            'cadeado do encerramento' => [$none, fn (Ticket $t) => $t->forceFill(['auto_close_paused_at' => now()])->save()],
+            'alarme silenciado' => [
+                fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(5), 'sla_due_at' => now()->subMinute()])->save(),
+                fn (Ticket $t) => $t->forceFill(['sla_alarm_muted_at' => now()])->save(),
+            ],
+            'canal (nome)' => [$none, fn (Ticket $t) => $t->channel->update(['name' => 'Canal renomeado'])],
+            'contato (rótulo)' => [$none, fn (Ticket $t) => $t->contact->update(['name' => 'Outro Nome'])],
+            'contato (foto)' => [$none, fn (Ticket $t) => $t->contact->forceFill(['avatar_url' => 'https://exemplo.test/foto.jpg'])->save()],
+        ];
+    }
+
+    #[DataProvider('camposDoCartao')]
+    public function test_cada_campo_do_cartao_muda_o_digest(Closure $prepare, Closure $change): void
+    {
+        $prepare($this->first);
+        $before = $this->digest();
+
+        $change($this->first->fresh());
+
+        $this->assertNotSame($before, $this->digest());
+    }
+
+    /** Em memória, para as contagens das abas (que também mudariam num update real) não mascararem o campo. */
+    public function test_status_do_ticket_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['waiting']->first()->setAttribute('status', TicketStatus::PENDENTE);
+
+        $this->assertNotSame($before, $this->digest($data));
     }
 
     public function test_a_presenca_do_cliente_nao_muda_o_digest(): void
