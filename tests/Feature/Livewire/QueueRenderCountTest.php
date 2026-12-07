@@ -497,14 +497,20 @@ class QueueRenderCountTest extends TestCase
 
         $this->created($queue, $u->id, 0, 'in');
 
+        // Houve redesenho (o cartão de T mudou), e ele não anima: a marca é de U.
+        $this->inbound($t);
         $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
+        $this->assertTrue($this->rendered($queue));
         $this->assertFalse($this->animated($queue));
 
         $this->inbound($u);
         $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]);
         $this->assertTrue($this->animated($queue));
 
+        // A marca de U foi consumida: o redesenho seguinte (de novo por uma mudança real) não anima.
+        $this->inbound($t);
         $queue->call('refresh');
+        $this->assertTrue($this->rendered($queue));
         $this->assertFalse($this->animated($queue));
     }
 
