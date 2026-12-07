@@ -134,6 +134,24 @@ class NewConversationModalTest extends TestCase
         $this->assertSame(100, mb_strlen($component->get('search')));
     }
 
+    public function test_teto_conta_caracteres_e_nao_bytes(): void
+    {
+        $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('search', str_repeat('ã', 150));
+
+        $this->assertSame(100, mb_strlen($component->get('search')));
+    }
+
+    public function test_busca_de_exatos_100_caracteres_nao_muda(): void
+    {
+        $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('search', str_repeat('a', 100));
+
+        $this->assertSame(str_repeat('a', 100), $component->get('search'));
+    }
+
     public function test_inicia_pelo_contato_escolhido_e_vai_para_o_ticket(): void
     {
         $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
