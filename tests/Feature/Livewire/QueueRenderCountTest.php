@@ -612,4 +612,35 @@ class QueueRenderCountTest extends TestCase
         $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
         $queue->assertSee('Renomeada')->assertDontSee('Antiga');
     }
+
+    public function test_tags_changed_com_etiqueta_do_filtro_apagada_redesenha_e_limpa_o_filtro(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Some']);
+        $this->ticket()->tags()->attach($tag);
+        $queue = $this->queue(['tagId' => $tag->id]);
+        $tag->delete();
+
+        $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
+        $queue->assertSet('tagId', null);
+    }
+
+    public function test_tags_changed_com_so_a_cor_mudada_redesenha_a_fila(): void
+    {
+        $tag = Tag::factory()->create(['color' => 'azul']);
+        $this->ticket()->tags()->attach($tag);
+        $queue = $this->queue();
+        $tag->update(['color' => 'violeta']);
+
+        $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
+    }
+
+    public function test_tags_changed_com_etiqueta_fora_dos_cartoes_apagada_redesenha_a_lista_do_filtro(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Solta']);
+        $this->ticket();
+        $queue = $this->queue();
+        $tag->delete();
+
+        $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
+    }
 }
