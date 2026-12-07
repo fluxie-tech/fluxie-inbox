@@ -117,8 +117,8 @@ class Queue extends Component
 
         if ($id !== null && $this->ignores($id)) {
             $this->skipRender();
-        } elseif ($id !== null && ! $this->animate && $this->unchanged()) {
-            // Sem `$id` o ouvinte redesenha; com a animação ligada o redesenho é o que a anima, mesmo com os dados iguais.
+        } elseif ($id !== null && $this->unchanged()) {
+            // Sem `$id` o ouvinte redesenha. Dados iguais não redesenham nem com a animação ligada: nada visível se moveu.
             $this->skipRender();
         }
     }
@@ -161,7 +161,7 @@ class Queue extends Component
      * Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`.
      *
      * A de entrada espera o `ticket.updated` que o `AnnounceInbound` sempre despacha em seguida (`ticketUpdated` redesenha e anima).
-     * A de saída redesenha na hora: o `ticket.updated` do envio pelo painel (`OutboundStatus::sent`) só vem depois da resposta do
+     * A de saída redesenha na hora (se algo visível mudou; com dados iguais o digest pula): o `ticket.updated` do envio pelo painel (`OutboundStatus::sent`) só vem depois da resposta do
      * WAHA, e não vem se o envio falhar ou ficar na caixa de saída. Efeito aceito: se o `ticket.updated` chegar antes do
      * `message.created` (a fila `realtime` pode ter mais de um worker), o id fica em `$arriving` e o próximo `ticket.updated`
      * daquele ticket anima sem mensagem nova; o limite de 10 contém o dano.
@@ -187,6 +187,10 @@ class Queue extends Component
         }
 
         $this->animate = true;
+
+        if ($id !== null && $this->unchanged()) {
+            $this->skipRender();
+        }
     }
 
     /**

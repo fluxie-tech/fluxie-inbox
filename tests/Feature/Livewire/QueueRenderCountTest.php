@@ -131,6 +131,20 @@ class QueueRenderCountTest extends TestCase
         }
     }
 
+    /** Com filtro, o ticket que estava nas contagens das abas e deixou de ser visível muda o número: não é "fora da Fila". */
+    public function test_com_filtro_ativo_ticket_que_deixou_de_ser_visivel_redesenha(): void
+    {
+        $queue = $this->queue(['tab' => 'meus']);
+        $ticket = $this->ticket();
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $ticket->id]);
+        $this->assertTrue($this->rendered($queue));
+
+        $ticket->update(['sector_id' => $this->other->id]);
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $ticket->id]);
+
+        $this->assertTrue($this->rendered($queue));
+    }
+
     public function test_aba_encerrados_nunca_pula(): void
     {
         $hidden = $this->invisible();
@@ -380,14 +394,21 @@ class QueueRenderCountTest extends TestCase
         $this->assertSame(2, $renders);
     }
 
-    public function test_a_animacao_nao_e_engolida_pelo_digest_com_dados_iguais(): void
+    public function test_com_dados_iguais_a_animacao_nao_redesenha(): void
     {
         [$queue, , $u] = $this->scene();
 
         $this->created($queue, $u->id, 0, 'in');
         $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]);
 
-        $this->assertTrue($this->animated($queue));
+        $this->assertFalse($this->rendered($queue));
+    }
+
+    public function test_message_created_de_saida_com_dados_iguais_nao_redesenha(): void
+    {
+        [$queue, , $u] = $this->scene();
+
+        $this->assertFalse($this->rendered($this->created($queue, $u->id, 0, 'out')));
     }
 
     public function test_nota_nao_redesenha_a_fila(): void
@@ -473,13 +494,13 @@ class QueueRenderCountTest extends TestCase
     public function test_a_animacao_e_do_ticket_da_mensagem(): void
     {
         [$queue, $t, $u] = $this->scene();
-        $m = $this->inbound($u);
 
-        $this->created($queue, $u->id, $m->id, 'in');
+        $this->created($queue, $u->id, 0, 'in');
 
         $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
         $this->assertFalse($this->animated($queue));
 
+        $this->inbound($u);
         $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]);
         $this->assertTrue($this->animated($queue));
 
