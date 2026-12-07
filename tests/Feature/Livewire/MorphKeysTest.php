@@ -153,7 +153,9 @@ class MorphKeysTest extends TestCase
         $html = Livewire::actingAs($this->agent())->test(AutoClose::class)
             ->set('warnEnabled', true)->set('warnMessage', '')->call('save')->html();
 
-        $this->assertKeysSameParent($html, ['auto-close-warn-error', 'auto-close-after-warn']);
+        // O erro do aviso agora é o do Flux, dentro do campo: não há mais irmão condicional antes do bloco seguinte.
+        $this->assertKeysSameParent($html, ['auto-close-after-warn']);
+        $this->assertStringNotContainsString('auto-close-warn-error', $html);
     }
 
     public function test_channel_card_tem_chave_nos_irmaos_com_estado(): void

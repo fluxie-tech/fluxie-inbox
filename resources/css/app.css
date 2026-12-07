@@ -290,6 +290,7 @@ flow-node { display: block; }
 @media (hover: hover) {
     .queue-card:hover { background-color: var(--color-muted); }
 }
+.queue-card:focus-visible { outline-offset: -2px; } /* anel por dentro: a lista corta o anel de fora nos lados */
 .queue-card[aria-current="true"] { background-color: var(--color-muted); }
 .queue-time { color: var(--color-ink-3); }
 .queue-card[aria-current="true"] .queue-time { color: var(--color-ink-2); }
@@ -379,6 +380,8 @@ html:has([data-page-layout]) {
     .bubble-menu:hover, .float-btn:hover { color: var(--color-ink); }
     .bubble-menu:focus-visible { opacity: 1; pointer-events: auto; }
     .bubble-menu[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
+    /* Figurinha com nome: o botão desce para o canto da imagem, abaixo do rótulo (19 px = pt 3 + linha 16) mais os 4 px até a imagem e os 4 px de folga: 27 px. */
+    .bubble--sticker:has([data-testid="author-line"]) > .bubble-menu { top: 1.6875rem; }
     .bubble[data-over-media] > .bubble-menu { border-radius: 9999px; background: var(--color-surface); box-shadow: var(--shadow-sm); padding: 0; }
 
     /* Menu e reação flutuantes: um par por conversa, que segue o mouse (`track` em conversation-context-menu.js). `fixed`, fora do corte do `overflow` da área rolável. */
@@ -437,5 +440,7 @@ html:has([data-page-layout]) {
 @media (hover: none) {
     .bubble--menu { padding-inline-end: 2.25rem; }
     .bubble-menu { opacity: 1; pointer-events: auto; }
+    /* Área de toque de 44x44 sem mudar o que se vê: o `::before` transparente é do botão e recebe o toque. */
+    .bubble-menu::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
     [data-float] { display: none !important; }
 }

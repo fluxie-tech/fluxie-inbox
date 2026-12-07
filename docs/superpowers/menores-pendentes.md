@@ -110,19 +110,6 @@ e tratar o que aparecer.
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
 - Futuro app/parte mobile separado (auditoria em `docs/ux-audit/2026-11-15-ux-audit-mobile.md`, branch local `docs/ux-audit-mobile`).
 
-## Achados de 06/12 (navegador leve 2, parte 1b)
-
-- 06/12, perf/navegador-leve-2-limpezas (achado na conferência visual, anterior à fatia): `resources/views/components/conversation-header-line.blade.php:13` — no Histórico com a ficha aberta em 360x800 a página rola 25 px na horizontal (`scrollWidth` 385 > 360); a linha do cabeçalho com `basis-full` não encolhe. Em 390 não ocorre.
-- 06/12, perf/navegador-leve-2-limpezas (observação, anterior à fatia): `resources/views/livewire/inbox/composer.blade.php:33` — com o canal fora, o compositor ainda mostra o aviso amarelo "O WhatsApp deste canal está desconectado..." além da faixa do topo. Decidir se fica (é contextual ao envio) ou sai pela regra da faixa.
-
-## Achados de 06/12 (navegador leve 2, parte 2)
-
-- 06/12, perf/navegador-leve-2-bolha: `resources/js/conversation-context-menu.js:97` (`track`) — depois de Tab no botão mínimo e blur, o flutuante do menu não volta enquanto o mouse segue na mesma bolha (mesmo `hoverId`); só ao trocar de bolha. Corrigir pede decidir quando religar o flutuante sem piscar com o botão focado.
-- 06/12, perf/navegador-leve-2-bolha: `resources/views/livewire/inbox/transcript.blade.php:208-212` (Reenviar) — sem o `data-flux-loading` do `flux:button`, um segundo clique rápido não reenvia (trava atômica no `ResendTicketMessage`), mas mostra o aviso "Esta mensagem não pode ser reenviada" (`Inbox.php:281`). Silenciar o aviso quando a mensagem acabou de sair do estado de falha, ou travar o botão no cliente.
-- 06/12, perf/navegador-leve-2-bolha (anterior à fatia): `resources/views/livewire/inbox/transcript.blade.php:90` (`@foreach ($timeline)`) — "Ver anteriores" pausa um áudio que esteja tocando. As mensagens antigas entram antes das linhas com chave `message-{id}`; o morph desanexa e reanexa as linhas seguintes, e mover o `<audio>` o pausa (visto na conferência: `pause` ~500 ms depois, mesmo nó). Também: depois de Cancelar a edição o foco cai no body (`resources/js/conversation-context-menu.js:506`, `cancelEdit()` não chama `focusBubble`).
-- 06/12, perf/navegador-leve-2-bolha (anterior à fatia, mesma posição `end-1 top-1` da main): `resources/css/app.css:335` (`.bubble-menu`) — no toque o botão mínimo da bolha mede 32x24, abaixo do alvo de 44 px; e em 360x800 o círculo dele cobre o rótulo "Você" acima da figurinha da equipe.
-- 06/12, perf/navegador-leve-2-bolha (anterior à fatia): `resources/views/livewire/settings/auto-close.blade.php:14-16` — o erro de `idleMinutes` aparece duas vezes: no `flux:error` do campo (div role=alert) e no `<p class="text-danger">` do `@error` manual. Tirar um dos dois.
-
 ## Achados de 07/12 (navegador leve 2, parte 3)
 
 - 07/12, perf/navegador-leve-2-paginas (#200): `resources/views/livewire/inbox/transcript.blade.php:105` (laço de páginas) e
@@ -131,6 +118,17 @@ e tratar o que aparecer.
   - Provável causa: a página que era a mais antiga ganha o `lead` e perde o separador de dia e o nome do autor da primeira linha, no
     POST `.lead`, que chega depois do `loadOlder`.
   - Conferir se a rolagem pode compensar, ou se o `lead` deve vir no mesmo render.
+  - 07/12, `fix/navegador-leve-2-menores` (medidas em `.superpowers/sdd/2026-12-07-navegador-leve-2-menores/task-5-visual.md`):
+    duas rodadas de compensação no JS (posição da bolha relativa à janela e depois a uma bolha da página de cima) não fecharam:
+    rolagem do usuário logo após o clique saía 24 px fora, dois cliques seguidos 43 px, e uma corrida saltou a altura da página
+    nova. Revertido. Com `overflow-anchor: none` até o `.lead`, a rolagem do usuário e o 2º clique ficam parados, mas o 1º
+    clique ainda desce 19 px (o separador sai e o layout encolhe 49 px). Saída provável: o `lead` vir no mesmo render do
+    `loadOlder` (servidor), não compensação no navegador. **Decisão:** advisor/dono, numa fatia própria.
   - O "Ver anteriores" já pausava o áudio antes, o que a parte 3 resolveu.
-- 07/12, perf/navegador-leve-2-paginas (#200): na conferência local, um menu aberto numa bolha fecha quando outra bolha da mesma página é
-  redesenhada (reação). O menu não pula para outra bolha. Antes acontecia o mesmo, porque a conversa inteira era redesenhada.
+
+## Achados de 07/12 (navegador leve 2, parte 4)
+
+- 07/12, #201, staging rc.9: o hover e o cartão aberto têm a mesma cor (`--color-muted`), então com o mouse sobre um cartão não dá
+  para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final).
+- 07/12, #201, revisão da Tarefa 3: um cartão que entra na lista num redesenho, com o cliente já digitando, só mostra
+  "digitando…" no próximo evento pelo Echo. O seed da store só roda na carga. Antes da parte 4 já era assim.

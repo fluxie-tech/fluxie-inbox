@@ -233,7 +233,7 @@ class TranscriptContextMenuTest extends TestCase
 
         $inicio = strpos($css, '@media (hover: none) {');
         $this->assertNotFalse($inicio, '@media (hover: none)');
-        $bloco = substr($css, $inicio, 400);
+        $bloco = substr($css, $inicio, 900);
 
         $this->assertMatchesRegularExpression('/\.bubble-menu \{[^}]*opacity: 1/', $bloco);
         $this->assertMatchesRegularExpression('/\[data-float\] \{[^}]*display: none !important/', $bloco);

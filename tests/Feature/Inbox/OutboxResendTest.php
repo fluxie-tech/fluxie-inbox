@@ -115,9 +115,54 @@ class OutboxResendTest extends TestCase
         $message = $this->failed(SendFailure::EXPIRED);
 
         $this->assertSame('sent', ($this->service())($message, $this->me, true));
-        $this->assertSame('none', ($this->service())($message, $this->me, true));
+        $this->assertSame(ResendTicketMessage::PENDING, ($this->service())($message, $this->me, true));
 
         Queue::assertPushed(SendTicketMessageJob::class, 1);
+    }
+
+    public function test_segundo_toque_na_tela_nao_mostra_aviso(): void
+    {
+        $message = $this->failed(SendFailure::EXPIRED);
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
+            ->call('resend', $message->id, true)
+            ->call('resend', $message->id, true)
+            ->assertSet('notice', null);
+
+        Queue::assertPushed(SendTicketMessageJob::class, 1);
+    }
+
+    public function test_mensagem_entrante_continua_com_o_aviso(): void
+    {
+        $message = Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::IN, 'delivery_status' => null]);
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
+            ->call('resend', $message->id, true)
+            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.');
+
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
+    public function test_mensagem_de_origem_que_nao_e_do_painel_continua_com_o_aviso(): void
+    {
+        $message = $this->failed(SendFailure::EXPIRED, ['origin' => MessageOrigin::FORA_DO_PAINEL]);
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
+            ->call('resend', $message->id, true)
+            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.');
+
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
+    public function test_mensagem_fora_da_regra_continua_com_o_aviso(): void
+    {
+        $message = $this->failed(SendFailure::EXPIRED, ['type' => 'media', 'media_path' => null]);
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
+            ->call('resend', $message->id, true)
+            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.');
+
+        Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
     public function test_tela_mostra_reenviar_com_confirmacao_so_para_o_que_pode_ter_saido(): void
@@ -164,13 +209,12 @@ class OutboxResendTest extends TestCase
             ->assertSee('sai sozinha quando a conexão voltar');
     }
 
-    public function test_faixa_de_aviso_quando_o_canal_nao_esta_conectado(): void
+    public function test_composer_nao_repete_o_aviso_do_canal_fora(): void
     {
         $this->ticket->channel()->firstOrFail()->update(['status' => ChannelStatus::STOPPED]);
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
-            ->assertSee('WhatsApp deste canal está desconectado')
-            ->assertSee('saem sozinhas quando a conexão voltar');
+            ->assertDontSee('WhatsApp deste canal está desconectado');
     }
 
     public function test_sem_faixa_quando_o_canal_esta_conectado(): void

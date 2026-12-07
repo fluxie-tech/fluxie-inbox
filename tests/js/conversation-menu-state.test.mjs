@@ -167,3 +167,69 @@ test('botão direito noutra bolha com o menu aberto também troca sem passar por
     assert.equal(writes.includes(false), false);
     assert.equal(component.target.id, 2);
 });
+
+/** Linha da bolha 7 com o botão mínimo; `track` lê só `closest`, `dataset` e `activeElement`. */
+const trackRig = (focused, t) => {
+    const { component } = menu({});
+    const button = {};
+    const bubble = { dataset: { messageMenu: '7' }, querySelector: () => button };
+    const row = { closest: (sel) => (sel === '.msg-row' ? { querySelector: () => bubble } : null) };
+
+    const saved = globalThis.document;
+
+    t.after(() => { globalThis.document = saved; });
+    globalThis.document = { ...saved, activeElement: focused ? button : null };
+    component.actionsOpen = false;
+    Object.assign(component, { hoverId: 7, menuFits: true, floatMenu: false });
+
+    return { component, row };
+};
+
+test('mesma bolha: depois do blur do botão mínimo o mouse traz o flutuante de volta', (t) => {
+    const { component, row } = trackRig(false, t);
+
+    component.track({ type: 'mouseover', target: row });
+
+    assert.equal(component.floatMenu, true);
+});
+
+test('mesma bolha com o botão mínimo focado: o flutuante fica escondido', (t) => {
+    const { component, row } = trackRig(true, t);
+
+    component.track({ type: 'mouseover', target: row });
+
+    assert.equal(component.floatMenu, false);
+});
+
+test('cancelar a edição devolve o foco à bolha editada', () => {
+    const { component } = menu({});
+    const focused = [];
+
+    component.focusBubble = (id) => focused.push(id);
+    component.editingId = 7;
+    component.target.id = 9;
+    component.editNotice = 'x';
+    component.cancelEdit();
+
+    assert.deepEqual(focused, [7]);
+    assert.equal(component.editingId, null);
+    assert.equal(component.editNotice, '');
+});
+
+test('mesma bolha: focusin fora do botão mínimo não religa o flutuante', (t) => {
+    const { component, row } = trackRig(false, t);
+
+    component.track({ type: 'focusin', target: row });
+
+    assert.equal(component.floatMenu, false);
+});
+
+test('closeAll com os flutuantes escondidos ainda limpa o hoverId', () => {
+    const { component } = menu({ messageMenu: '7' });
+
+    component.actionsOpen = false;
+    component.hoverId = 7;
+    component.closeAll();
+
+    assert.equal(component.hoverId, null);
+});
