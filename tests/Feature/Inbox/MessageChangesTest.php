@@ -118,16 +118,17 @@ class MessageChangesTest extends TestCase
     {
         Event::fake([MessageStatusChanged::class]);
         $event = $this->edit('Texto corrigido');
-        $selects = 0;
+        $selects = [];
         DB::listen(function ($query) use (&$selects): void {
             if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"messages"')) {
-                $selects++;
+                $selects[] = $query->sql;
             }
         });
 
         $this->assertTrue(app(ApplyMessageChange::class)->edited($event));
 
-        $this->assertSame(1, $selects);
+        $this->assertCount(1, $selects);
+        $this->assertStringContainsString('for update', $selects[0]);
         $this->assertSame('Texto corrigido', $this->target->fresh()->body);
         $this->assertTrue(MessageEdit::query()->sole()->edited_at->equalTo($this->target->fresh()->edited_at));
         Event::assertDispatchedTimes(MessageStatusChanged::class, 1);
