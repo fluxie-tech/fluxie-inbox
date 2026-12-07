@@ -317,7 +317,7 @@ class Transcript extends Component
 
     public function render(TranscriptQuery $query): View
     {
-        if ($this->pages === [] || $this->syncedAt === '') {
+        if ($this->state() === null) {
             $this->open();
         }
 
