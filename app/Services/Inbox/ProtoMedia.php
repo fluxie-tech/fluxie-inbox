@@ -38,10 +38,10 @@ final class ProtoMedia
     public static function dimensions(mixed $message): array
     {
         foreach (['imageMessage', 'videoMessage', 'stickerMessage'] as $kind) {
-            $node = is_array($message) ? ($message[$kind] ?? $message[ucfirst($kind)] ?? null) : null;
+            $node = self::key($message, $kind);
 
             if (is_array($node)) {
-                return self::pair($node['width'] ?? $node['Width'] ?? null, $node['height'] ?? $node['Height'] ?? null);
+                return self::pair(self::key($node, 'width'), self::key($node, 'height'));
             }
         }
 
