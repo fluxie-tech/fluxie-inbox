@@ -24,7 +24,7 @@ use Livewire\Livewire;
  * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
  * `ticket.seen` de cartão sem selo não a redesenham. Canal, `contact-saved`, `tags-changed` do painel, reconexão e densidade caem em
  * `refresh()` (com digest); `contact.updated` vai ao trait `RefreshesOnContactUpdate` (sem digest: só relê se a Fila mostra o contato) e
- * `.tags.changed` ao `ForgetsMissingTag::tagsChanged`, que sempre redesenha.
+ * `.tags.changed` ao `tagsChanged()` daqui, que esquece a etiqueta do filtro apagada e só redesenha se o digest mudou.
  * Antes de redesenhar, compara o digest dos dados visíveis (`QueueDigest`) com o do último desenho.
  *
  * @phpstan-import-type QueueData from QueueDigest
