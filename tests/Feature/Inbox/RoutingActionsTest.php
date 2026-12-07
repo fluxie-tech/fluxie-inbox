@@ -9,6 +9,7 @@ use App\Enums\ClosedReason;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Models\BotSession;
 use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -170,6 +171,30 @@ class RoutingActionsTest extends TestCase
             ['from_sector' => $this->financeiro->id, 'to_sector' => $destino->id, 'from_user' => $real->id],
             $ticket->events()->where('type', 'transferred')->sole()->payload,
         );
+    }
+
+    public function test_transferir_ticket_da_triagem_encerra_o_bot_com_evento_proprio(): void
+    {
+        $actor = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        $session = BotSession::factory()->create(['ticket_id' => $ticket->id, 'waiting' => 'menu', 'expires_at' => now()->addHour()]);
+
+        $this->assertTrue((new TransferTicket)($ticket, $actor, $this->financeiro));
+
+        $this->assertSame(BotSession::ABANDONED, $session->fresh()?->state);
+        $this->assertNull($session->fresh()?->waiting);
+        $this->assertNull($session->fresh()?->expires_at);
+        $this->assertSame(1, $ticket->events()->where('type', 'bot_ended_by_team')->count());
+    }
+
+    public function test_bot_transferindo_nao_grava_evento_da_equipe(): void
+    {
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        $this->assertTrue((new TransferTicket)($ticket, null, $this->financeiro, endBot: false));
+
+        $this->assertSame(0, $ticket->events()->where('type', 'bot_ended_by_team')->count());
     }
 
     public function test_tomar_passa_o_ticket_para_quem_tomou(): void

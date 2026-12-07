@@ -103,8 +103,7 @@ class HandOverTicket
             return;
         }
 
-        BotSession::query()->where('ticket_id', $ticket->id)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
-        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_abandoned']);
+        BotSession::abandonByTeam($ticket->id);
     }
 
     private function record(Ticket $ticket, User $actor, ?Ticket $locked, ?int $newSectorId, User $person, ?string $note): void

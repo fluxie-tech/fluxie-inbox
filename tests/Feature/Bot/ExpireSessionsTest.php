@@ -70,11 +70,11 @@ class ExpireSessionsTest extends TestCase
         $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
 
         $reassigned = $this->botSession('-1 minute');
-        (new TransferTicket)($reassigned->ticket()->firstOrFail(), $agent, $support);
+        (new TransferTicket)($reassigned->ticket()->firstOrFail(), $agent, $support, endBot: false);
         (new HandOverTicket)($reassigned->ticket()->firstOrFail(), $supervisor, null, $agent);
 
         $queued = $this->botSession('-1 minute');
-        (new TransferTicket)($queued->ticket()->firstOrFail(), $agent, $support);
+        (new TransferTicket)($queued->ticket()->firstOrFail(), $agent, $support, endBot: false);
 
         $this->artisan('app:expire-bot-sessions')->assertSuccessful();
 

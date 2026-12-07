@@ -56,7 +56,7 @@ final class LiveQueue
     private function queue(?Sector $sector, bool $announce): void
     {
         if ($sector !== null) {
-            (new TransferTicket)($this->ticket, null, $sector, announce: $announce);
+            (new TransferTicket)($this->ticket, null, $sector, announce: $announce, endBot: false);
 
             return;
         }

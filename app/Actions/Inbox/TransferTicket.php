@@ -4,6 +4,7 @@ namespace App\Actions\Inbox;
 
 use App\Enums\TicketStatus;
 use App\Events\TicketUpdated;
+use App\Models\BotSession;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
@@ -16,11 +17,17 @@ class TransferTicket
     /**
      * Devolve o ticket à fila do setor de destino, sem responsável. Falso quando nada mudou: setor que não
      * recebe tickets, ticket já encerrado ou já parado no destino sem dono. `$announce` falso não toca o som de fila (quem
-     * chama vai atribuir o ticket em seguida).
+     * chama vai atribuir o ticket em seguida). Saindo da triagem, a sessão do bot acaba (`$endBot` falso é do próprio bot, que já
+     * cuida da sessão dele).
      */
-    public function __invoke(Ticket $ticket, ?User $actor, Sector $to, ?string $note = null, bool $announce = true): bool
+    public function __invoke(Ticket $ticket, ?User $actor, Sector $to, ?string $note = null, bool $announce = true, bool $endBot = true): bool
     {
-        return DB::transaction(function () use ($ticket, $actor, $to, $note, $announce): bool {
+        return DB::transaction(function () use ($ticket, $actor, $to, $note, $announce, $endBot): bool {
+            // Ordem de travas igual à da automação e do HandOverTicket (sessão, setor, ticket): outra ordem faz deadlock.
+            if ($endBot) {
+                BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
+            }
+
             // O setor é relido com trava antes do ticket (mesma ordem do DeleteSector): o modelo recebido pode estar velho.
             if (Sector::lockForReceiving($to->id) === null) {
                 return false;
@@ -59,6 +66,10 @@ class TransferTicket
                         'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
                     ], fn ($value) => $value !== null),
                 ]);
+
+                if ($endBot && $wasPending) {
+                    BotSession::abandonByTeam($ticket->id);
+                }
             }
 
             $ticket->refresh();

@@ -128,7 +128,7 @@ class HandOverTicketTest extends TestCase
         $this->assertSame(BotSession::ABANDONED, $session->fresh()?->state);
         $this->assertNull($session->fresh()?->waiting);
         $this->assertNull($session->fresh()?->expires_at);
-        $this->assertSame(1, $ticket->events()->where('type', 'bot_abandoned')->count());
+        $this->assertSame(1, $ticket->events()->where('type', 'bot_ended_by_team')->count());
         $this->assertFalse(BotSession::query()->active()->where('ticket_id', $ticket->id)->exists());
     }
 
