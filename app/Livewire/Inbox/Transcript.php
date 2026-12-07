@@ -3,7 +3,6 @@
 namespace App\Livewire\Inbox;
 
 use App\Actions\Inbox\MarkTicketSeenByAgent;
-use App\Jobs\MarkTicketSeenJob;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketNote;
@@ -173,13 +172,12 @@ class Transcript extends Component
             $user = auth()->user();
             $ticket = $user instanceof User ? app(TicketLookup::class)->readable($user, $this->ticketId) : null;
 
-            // Quem só espia (ticket de outro atendente) não manda o "visto" ao cliente.
-            if ($ticket !== null && $ticket->isMineOrUnassigned($user)) {
-                MarkTicketSeenJob::dispatch($this->ticketId);
-            }
+            if ($ticket !== null) {
+                app(MarkTicketSeenByAgent::class)->tellClient($ticket, $user);
 
-            if ($this->visible && $ticket !== null) {
-                $this->markSeenByAgent($ticket);
+                if ($this->visible) {
+                    $this->markSeenByAgent($ticket);
+                }
             }
         }
 
