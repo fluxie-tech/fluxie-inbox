@@ -20,7 +20,8 @@ after(() => {
 });
 
 const rig = (loadOlder, previous = '') => {
-    const anchor = { isConnected: true, top: 216, getBoundingClientRect() { return { top: this.top }; } };
+    const page = { top: 0, getBoundingClientRect() { return { top: this.top }; } };
+    const anchor = { isConnected: true, top: 216, getBoundingClientRect() { return { top: this.top }; }, closest: (selector) => (selector === '[wire\\:id]' ? page : null) };
     const list = { style: { overflowAnchor: previous }, scrollTop: -2163, querySelector: () => anchor };
     const seen = [];
     const component = factories.loadOlder();
@@ -28,7 +29,7 @@ const rig = (loadOlder, previous = '') => {
     component.$root = { closest: (selector) => (selector === '.vt-talk-list' ? list : null) };
     component.$wire = { loadOlder: () => { seen.push(list.style.overflowAnchor); return loadOlder(); } };
 
-    return { component, list, seen, anchor };
+    return { component, list, seen, anchor, page };
 };
 
 const observers = [];
@@ -98,6 +99,7 @@ test('mutação sem mudança da âncora não mexe na rolagem', async () => {
     fire();
 
     assert.equal(list.scrollTop, -2163);
+    component.stopHold();
 });
 
 test('âncora que saiu do DOM: desconecta sem mexer na rolagem', async () => {
@@ -110,4 +112,47 @@ test('âncora que saiu do DOM: desconecta sem mexer na rolagem', async () => {
 
     assert.equal(list.scrollTop, -2163);
     assert.equal(observers.at(-1).live, false);
+});
+
+test('rolagem do usuário não é desfeita', async () => {
+    const { component, list, anchor, page } = rig(async () => {});
+
+    await component.run();
+    page.top -= 300;
+    anchor.top -= 300;
+    list.scrollTop += 300;
+    fire();
+
+    assert.equal(list.scrollTop, -1863);
+    component.stopHold();
+});
+
+test('segundo clique: corrige o .lead mesmo com mutações anteriores sem mudança de rel', async () => {
+    const { component, list, anchor, page } = rig(async () => {});
+
+    await component.run();
+    page.top -= 500;
+    anchor.top -= 500;
+    fire();
+    assert.equal(list.scrollTop, -2163);
+
+    anchor.top -= 24;
+    fire();
+    assert.equal(list.scrollTop, -2187);
+
+    fire();
+    assert.equal(list.scrollTop, -2187);
+});
+
+test('novo clique desconecta o observer anterior', async () => {
+    const { component } = rig(async () => {});
+
+    await component.run();
+    const first = observers.at(-1);
+    await tick();
+    await component.run();
+
+    assert.equal(first.live, false);
+    assert.equal(observers.at(-1).live, true);
+    component.stopHold();
 });

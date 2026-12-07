@@ -5,6 +5,7 @@
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('loadOlder', () => ({
         loading: false,
+        stopHold() {},
 
         async run() {
             // Segundo clique antes da resposta: guardaria o 'none' do primeiro como valor a restaurar.
@@ -20,13 +21,16 @@ document.addEventListener('alpine:init', () => {
                 list.style.overflowAnchor = 'none';
             }
 
-            // O .lead da página antiga chega em outro POST e pode tirar o separador de dia: a bolha sobe e a vista salta. Compensa uma vez.
+            // O .lead da página antiga chega em outro POST e pode tirar o separador de dia: a bolha sobe e a vista salta. Mede-se a
+            // posição da âncora relativa à página (a rolagem do usuário e as páginas novas acima não a mudam) e compensa uma vez.
+            this.stopHold();
             const anchor = list?.querySelector('[id^="message-"]');
-            const topBefore = anchor?.getBoundingClientRect().top;
+            const page = anchor?.closest('[wire\\:id]');
+            const relBefore = page ? anchor.getBoundingClientRect().top - page.getBoundingClientRect().top : null;
 
             try {
                 await this.$wire.loadOlder();
-                this.holdAnchor(list, anchor, topBefore);
+                this.holdAnchor(list, anchor, page, relBefore);
             } finally {
                 // Um quadro depois do morph da resposta; antes disso o Chrome reancoraria e pularia a vista.
                 requestAnimationFrame(() => {
@@ -39,27 +43,26 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        holdAnchor(list, anchor, topBefore) {
-            if (!anchor) {
+        holdAnchor(list, anchor, page, relBefore) {
+            if (relBefore === null) {
                 return;
             }
 
-            let timer;
             const observer = new MutationObserver(() => {
-                const delta = anchor.isConnected ? anchor.getBoundingClientRect().top - topBefore : 0;
+                const rel = anchor.isConnected ? anchor.getBoundingClientRect().top - page.getBoundingClientRect().top : relBefore;
 
-                if (!anchor.isConnected || delta !== 0) {
-                    list.scrollTop += delta;
-                    stop();
+                if (!anchor.isConnected || rel !== relBefore) {
+                    list.scrollTop += rel - relBefore;
+                    this.stopHold();
                 }
             });
-            const stop = () => {
+            const timer = setTimeout(() => this.stopHold(), 5000);
+
+            this.stopHold = () => {
                 observer.disconnect();
                 clearTimeout(timer);
             };
-
             observer.observe(list, { childList: true, subtree: true });
-            timer = setTimeout(stop, 2000);
         },
     }));
 });
