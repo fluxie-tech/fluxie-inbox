@@ -49,7 +49,7 @@ class TranscriptShellTest extends TestCase
         $this->mensagens(TranscriptQuery::PAGE);
         $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
 
-        $this->assertSame(['page-1-s', 'page-2'], array_keys($t->snapshot['memo']['children']));
+        $this->assertSame(['page-1-s', 'page-2-l'], array_keys($t->snapshot['memo']['children']));
         $this->assertSame([TranscriptQuery::PAGE - TranscriptQuery::LIVE, TranscriptQuery::LIVE], array_map(fn (array $p): int => $this->contar($p), $t->get('pages')));
         $t->assertSee('msg-1;')->assertSee('msg-'.TranscriptQuery::PAGE.';')->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
     }
@@ -75,13 +75,15 @@ class TranscriptShellTest extends TestCase
         $v->assertSee('Nenhuma mensagem neste atendimento ainda.')->assertSet('empty', true);
     }
 
-    public function test_ver_anteriores_monta_a_pagina_nova_e_avisa_a_antiga(): void
+    public function test_ver_anteriores_remonta_a_pagina_antiga_com_o_lead_na_mesma_resposta(): void
     {
         $this->mensagens(TranscriptQuery::PAGE + 20);
         $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->assertSeeHtml('data-testid="load-older"')->assertDontSee('msg-1;');
         $antiga = $t->get('pages')[0]['id'];
 
-        $t->call('loadOlder')->assertDispatched('transcript-page.'.$this->ticket->id.'.'.$antiga.'.lead')->assertSee('msg-1;');
+        $t->call('loadOlder')->assertNotDispatched('transcript-page.'.$this->ticket->id.'.'.$antiga.'.lead')->assertSee('msg-1;');
+
+        $this->assertContains('page-'.$antiga.'-s-l', array_keys($t->snapshot['memo']['children']));
 
         $this->assertCount(3, $t->get('pages'));
         $this->assertSame($antiga, $t->get('pages')[1]['id']);

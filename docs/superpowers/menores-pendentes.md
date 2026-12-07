@@ -117,22 +117,6 @@ e tratar o que aparecer.
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
 - Futuro app/parte mobile separado (auditoria em `docs/ux-audit/2026-11-15-ux-audit-mobile.md`, branch local `docs/ux-audit-mobile`).
 
-## Achados de 07/12 (navegador leve 2, parte 3)
-
-- 07/12, perf/navegador-leve-2-paginas (#200): `resources/views/livewire/inbox/transcript.blade.php:105` (laço de páginas) e
-  `app/Livewire/Inbox/TranscriptPage.php` (`.lead`).
-  - No staging rc.8, depois de "Ver anteriores", a bolha que abria a página antiga subiu 30 px (de 183 para 153).
-  - Provável causa: a página que era a mais antiga ganha o `lead` e perde o separador de dia e o nome do autor da primeira linha, no
-    POST `.lead`, que chega depois do `loadOlder`.
-  - Conferir se a rolagem pode compensar, ou se o `lead` deve vir no mesmo render.
-  - 07/12, `fix/navegador-leve-2-menores` (medidas em `.superpowers/sdd/2026-12-07-navegador-leve-2-menores/task-5-visual.md`):
-    duas rodadas de compensação no JS (posição da bolha relativa à janela e depois a uma bolha da página de cima) não fecharam:
-    rolagem do usuário logo após o clique saía 24 px fora, dois cliques seguidos 43 px, e uma corrida saltou a altura da página
-    nova. Revertido. Com `overflow-anchor: none` até o `.lead`, a rolagem do usuário e o 2º clique ficam parados, mas o 1º
-    clique ainda desce 19 px (o separador sai e o layout encolhe 49 px). Saída provável: o `lead` vir no mesmo render do
-    `loadOlder` (servidor), não compensação no navegador. **Decisão:** advisor/dono, numa fatia própria.
-  - O "Ver anteriores" já pausava o áudio antes, o que a parte 3 resolveu.
-
 ## Achados de 07/12 (navegador leve 2, parte 4)
 
 - 07/12, #201, staging rc.9: o hover e o cartão aberto têm a mesma cor (`--color-muted`), então com o mouse sobre um cartão não dá

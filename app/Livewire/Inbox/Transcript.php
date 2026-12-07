@@ -224,8 +224,9 @@ class Transcript extends Component
         $page['notes'] = $query->noteSignatures($user, $this->ticketId, [$page])[$page['id']];
 
         array_unshift($this->pages, $page);
-        // A que era a mais antiga passa a continuar o dia e o grupo da nova.
-        $this->dispatch($this->event($first['id']).'.lead');
+        // A que era a mais antiga deixa de ser a primeira: a chave do laço muda e ela remonta aqui, já com o lead (`oldest=false`).
+        // A viva remontada não pode animar de novo a última bolha.
+        $this->liveBase = null;
     }
 
     #[On('transcript-refresh')]

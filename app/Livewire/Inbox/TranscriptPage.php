@@ -42,7 +42,7 @@ class TranscriptPage extends Component
     #[Locked]
     public int $highlightNotesAfter = 0;
 
-    /** Página mais antiga carregada: sem lead, para o dia e o autor do topo aparecerem. */
+    /** Página mais antiga carregada: sem lead, para o dia e o autor do topo aparecerem. Só de montagem: quando surge página acima, o casco a remonta. */
     #[Locked]
     public bool $oldest = true;
 
@@ -66,13 +66,6 @@ class TranscriptPage extends Component
 
     #[On('transcript-page.{ticketId}.{pageId}')]
     public function refreshPage(): void {}
-
-    /** Surgiu uma página acima desta: ela passa a continuar o dia e o grupo do lead. (Servidor; `#[Locked]` só barra o navegador.) */
-    #[On('transcript-page.{ticketId}.{pageId}.lead')]
-    public function gainLead(): void
-    {
-        $this->oldest = false;
-    }
 
     /** Só o autor apaga a própria nota; o aviso oferece "Desfazer" (ver `Transcript::restoreNote`). */
     public function deleteNote(int $noteId, TicketNoteTrash $trash): void

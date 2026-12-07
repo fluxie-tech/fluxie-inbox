@@ -98,10 +98,6 @@ class TranscriptPageTest extends TestCase
 
         $continua = $this->page($from, null, ['oldest' => false])->assertSeeHtml('data-continues')->assertDontSeeHtml('day-separator');
         $this->assertStringNotContainsString('author-line', $continua->html());
-
-        $this->page($from, null, ['oldest' => true])
-            ->dispatch('transcript-page.'.$this->ticket->id.'.1.lead')
-            ->assertSeeHtml('data-continues')->assertDontSeeHtml('day-separator');
     }
 
     public function test_pagina_mais_antiga_nao_consulta_o_lead(): void
