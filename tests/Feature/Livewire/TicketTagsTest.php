@@ -66,6 +66,26 @@ class TicketTagsTest extends TestCase
         $this->assertArrayNotHasKey('html', $screen->effects);
     }
 
+    public function test_ticket_updated_sem_mudanca_nas_etiquetas_nao_redesenha(): void
+    {
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Fixa']));
+
+        $screen = $this->block()->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_ticket_updated_com_etiqueta_nova_redesenha(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chegou agora']));
+
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSee('Chegou agora');
+    }
+
     public function test_atualizacao_do_proprio_ticket_redesenha(): void
     {
         $screen = $this->block();

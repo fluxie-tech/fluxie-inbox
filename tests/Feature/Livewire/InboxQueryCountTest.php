@@ -77,16 +77,16 @@ class InboxQueryCountTest extends TestCase
 
         $count = $this->queries(fn () => $t->call('select', $this->ticket->id));
 
-        // select de um card da Fila: a ação e o redesenho da Inbox com a conversa aberta.
-        $this->assertSame(48, $count);
+        // select de um card da Fila: a ação e o redesenho da Inbox com a conversa aberta (as etiquetas montam sem o `mount` ler o ticket).
+        $this->assertSame(47, $count);
     }
 
     public function test_abrir_por_link_conta_consultas(): void
     {
         $count = $this->queries(fn () => Livewire::actingAs($this->me)->withQueryParams(['ticket' => $this->ticket->id])->test(Inbox::class));
 
-        // Montagem da Inbox com ?ticket=: canSee, select, handoff e o primeiro desenho.
-        $this->assertSame(61, $count);
+        // Montagem da Inbox com ?ticket=: canSee, select, handoff e o primeiro desenho (as etiquetas montam sem o `mount` ler o ticket).
+        $this->assertSame(60, $count);
     }
 
     public function test_abrir_a_conversa_conta_consultas(): void
@@ -139,8 +139,8 @@ class InboxQueryCountTest extends TestCase
     {
         $count = $this->queries(fn () => Livewire::actingAs($this->me)->test(TicketTags::class, ['ticketId' => $this->ticket->id]));
 
-        // Montagem das etiquetas: o ticket (visibilidade), as tags do ticket e as do escopo.
-        $this->assertSame(4, $count);
+        // Montagem das etiquetas: o `mount` não lê; o `render` lê o ticket (visibilidade), as tags do ticket e as do escopo.
+        $this->assertSame(3, $count);
     }
 
     public function test_etiquetas_ticket_updated_conta_consultas(): void
@@ -149,7 +149,7 @@ class InboxQueryCountTest extends TestCase
 
         $count = $this->queries(fn () => $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]));
 
-        // ticket.updated do próprio ticket: relê o ticket, as tags do ticket e as do escopo.
+        // ticket.updated do próprio ticket: relê o ticket, as tags do ticket e as do escopo (uma vez; sem mudança visível não redesenha).
         $this->assertSame(3, $count);
     }
 }
