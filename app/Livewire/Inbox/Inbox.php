@@ -43,7 +43,8 @@ class Inbox extends Component
 
     public ?string $notice = null;
 
-    /** Painel aberto sobre a conversa: `transfer`, `close` ou nenhum. */
+    /** Painel aberto sobre a conversa: `transfer`, `close` ou nenhum. Travado: só `openPanel`/`closePanel` o escrevem. */
+    #[Locked]
     public ?string $panel = null;
 
     public ?int $transferSectorId = null;

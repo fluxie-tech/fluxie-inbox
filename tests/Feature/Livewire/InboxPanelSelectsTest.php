@@ -11,6 +11,7 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -82,5 +83,12 @@ class InboxPanelSelectsTest extends TestCase
 
         $this->assertSame($vendas->id, $this->ticket->fresh()?->sector_id);
         $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
+    }
+
+    public function test_painel_forjado_pelo_navegador_e_recusado(): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        Livewire::actingAs($this->admin)->test(Inbox::class)->call('select', $this->ticket->id)->set('panel', 'close');
     }
 }
