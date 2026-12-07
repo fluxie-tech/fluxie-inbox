@@ -57,7 +57,7 @@ class OutboxRecoveryTest extends TestCase
         $this->assertSame(DeliveryStatus::FAILED, $message->delivery_status);
         $this->assertSame(SendFailure::UNKNOWN, $message->failure_code);
         $this->assertSame(SendFailure::reason(SendFailure::UNKNOWN, new RuntimeException), $message->failure_reason);
-        Event::assertDispatched(MessageStatusChanged::class);
+        Event::assertDispatched(MessageStatusChanged::class, fn (MessageStatusChanged $e) => $e->messageId === $message->id);
     }
 
     public function test_envio_de_nove_minutos_ou_com_id_fica_como_esta(): void

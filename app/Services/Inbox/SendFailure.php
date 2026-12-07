@@ -56,14 +56,14 @@ final class SendFailure
         };
     }
 
-    public static function reason(string $kind, Throwable $error): string
+    public static function reason(string $kind, ?Throwable $error = null): string
     {
         return match ($kind) {
             self::RATE_LIMIT => 'Limite do WhatsApp (463/475): aguarde antes de enviar de novo; não reinicie a sessão.',
             self::UNKNOWN => 'Sem resposta do WhatsApp: a mensagem pode ter sido enviada. Confira no celular do cliente antes de reenviar.',
             self::EXPIRED => 'Não foi enviada: o WhatsApp ficou desconectado por mais de 24 h.',
             self::CANCELLED => 'Não foi enviada: o atendimento foi encerrado antes de a mensagem automática sair.',
-            default => Str::limit($error->getMessage(), 250),
+            default => Str::limit($error?->getMessage() ?? '', 250),
         };
     }
 
