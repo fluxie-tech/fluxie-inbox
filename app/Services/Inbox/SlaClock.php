@@ -99,6 +99,7 @@ final class SlaClock
     private function schedule(): int
     {
         $seconds = CompanySettings::slaMinutes() * 60;
+        $hours = $this->hours->snapshot();
         $scheduled = 0;
 
         $tickets = $this->open()
@@ -117,8 +118,8 @@ final class SlaClock
 
             // A espera tem de ser a mesma de quando o vencimento foi calculado: se acabou ou recomeçou no meio, não grava.
             $scheduled += $this->open()->whereKey($ticket->id)->where('waiting_since', $since)->whereNull('sla_due_at')->update([
-                'sla_warn_at' => $this->hours->addBusinessSeconds($since, (int) round($seconds * self::WARN_RATIO)),
-                'sla_due_at' => $this->hours->addBusinessSeconds($since, $seconds),
+                'sla_warn_at' => $hours->addBusinessSeconds($since, (int) round($seconds * self::WARN_RATIO)),
+                'sla_due_at' => $hours->addBusinessSeconds($since, $seconds),
             ]);
         }
 
