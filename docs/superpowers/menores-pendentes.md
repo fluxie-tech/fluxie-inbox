@@ -118,9 +118,13 @@ e tratar o que aparecer.
   - Provável causa: a página que era a mais antiga ganha o `lead` e perde o separador de dia e o nome do autor da primeira linha, no
     POST `.lead`, que chega depois do `loadOlder`.
   - Conferir se a rolagem pode compensar, ou se o `lead` deve vir no mesmo render.
+  - 07/12, `fix/navegador-leve-2-menores` (medidas em `.superpowers/sdd/2026-12-07-navegador-leve-2-menores/task-5-visual.md`):
+    duas rodadas de compensação no JS (posição da bolha relativa à janela e depois a uma bolha da página de cima) não fecharam:
+    rolagem do usuário logo após o clique saía 24 px fora, dois cliques seguidos 43 px, e uma corrida saltou a altura da página
+    nova. Revertido. Com `overflow-anchor: none` até o `.lead`, a rolagem do usuário e o 2º clique ficam parados, mas o 1º
+    clique ainda desce 19 px (o separador sai e o layout encolhe 49 px). Saída provável: o `lead` vir no mesmo render do
+    `loadOlder` (servidor), não compensação no navegador. **Decisão:** advisor/dono, numa fatia própria.
   - O "Ver anteriores" já pausava o áudio antes, o que a parte 3 resolveu.
-- 07/12, perf/navegador-leve-2-paginas (#200): na conferência local, um menu aberto numa bolha fecha quando outra bolha da mesma página é
-  redesenhada (reação). O menu não pula para outra bolha. Antes acontecia o mesmo, porque a conversa inteira era redesenhada.
 
 ## Achados de 07/12 (navegador leve 2, parte 4)
 
