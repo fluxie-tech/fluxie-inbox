@@ -122,3 +122,15 @@ e tratar o que aparecer.
 - 06/12, perf/navegador-leve-2-bolha (anterior à fatia): `resources/views/livewire/inbox/transcript.blade.php:90` (`@foreach ($timeline)`) — "Ver anteriores" pausa um áudio que esteja tocando. As mensagens antigas entram antes das linhas com chave `message-{id}`; o morph desanexa e reanexa as linhas seguintes, e mover o `<audio>` o pausa (visto na conferência: `pause` ~500 ms depois, mesmo nó). Também: depois de Cancelar a edição o foco cai no body (`resources/js/conversation-context-menu.js:506`, `cancelEdit()` não chama `focusBubble`).
 - 06/12, perf/navegador-leve-2-bolha (anterior à fatia, mesma posição `end-1 top-1` da main): `resources/css/app.css:335` (`.bubble-menu`) — no toque o botão mínimo da bolha mede 32x24, abaixo do alvo de 44 px; e em 360x800 o círculo dele cobre o rótulo "Você" acima da figurinha da equipe.
 - 06/12, perf/navegador-leve-2-bolha (anterior à fatia): `resources/views/livewire/settings/auto-close.blade.php:14-16` — o erro de `idleMinutes` aparece duas vezes: no `flux:error` do campo (div role=alert) e no `<p class="text-danger">` do `@error` manual. Tirar um dos dois.
+
+## Achados de 07/12 (navegador leve 2, parte 3)
+
+- 07/12, perf/navegador-leve-2-paginas (#200): `resources/views/livewire/inbox/transcript.blade.php:105` (laço de páginas) e
+  `app/Livewire/Inbox/TranscriptPage.php` (`.lead`).
+  - No staging rc.8, depois de "Ver anteriores", a bolha que abria a página antiga subiu 30 px (de 183 para 153).
+  - Provável causa: a página que era a mais antiga ganha o `lead` e perde o separador de dia e o nome do autor da primeira linha, no
+    POST `.lead`, que chega depois do `loadOlder`.
+  - Conferir se a rolagem pode compensar, ou se o `lead` deve vir no mesmo render.
+  - O "Ver anteriores" já pausava o áudio antes, o que a parte 3 resolveu.
+- 07/12, perf/navegador-leve-2-paginas (#200): na conferência local, um menu aberto numa bolha fecha quando outra bolha da mesma página é
+  redesenhada (reação). O menu não pula para outra bolha. Antes acontecia o mesmo, porque a conversa inteira era redesenhada.
