@@ -201,6 +201,14 @@ class Queue extends Component
         $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort);
 
         $drawn = $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['waiting'])->concat($data['active']);
+
+        // O responsável (ou qualquer um, sem responsável) está com a conversa aberta: o visto zera o selo em instantes, e desenhá-lo
+        // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.
+        $open = $drawn->first(fn (Ticket $t): bool => $t->id === $this->openTicketId);
+        if ($open !== null && in_array($open->assigned_user_id, [null, $user->id], true)) {
+            $open->setAttribute('unread', 0);
+        }
+
         $this->drawnIds = array_values(array_map(intval(...), $drawn->modelKeys()));
         $this->unreadIds = array_values(array_map(intval(...), $drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->modelKeys()));
 

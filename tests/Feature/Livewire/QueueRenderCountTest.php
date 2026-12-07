@@ -256,9 +256,9 @@ class QueueRenderCountTest extends TestCase
         $this->assertSame(1, $renders);
     }
 
-    public function test_mensagem_do_cliente_com_visto_depois_da_leitura_redesenha_duas_vezes(): void
+    public function test_mensagem_do_cliente_com_visto_depois_da_leitura_redesenha_uma_vez(): void
     {
-        // A Tarefa 2B, se o dono aprovar, faz este número cair para 1.
+        // O responsável com a conversa aberta: o ticket.updated já desenha o cartão sem selo, e o visto depois não redesenha.
         [$queue, $t] = $this->scene();
         $renders = 0;
         $m = $this->inbound($t);
@@ -267,12 +267,70 @@ class QueueRenderCountTest extends TestCase
 
         $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
         $renders += (int) $this->rendered($queue);
-        $queue->assertSeeHtml('card-unread');
+        $this->assertTrue($this->animated($queue));
+        $queue->assertDontSeeHtml('card-unread');
 
         app(MarkTicketSeenByAgent::class)($t->fresh(), $this->me, false);
         $renders += (int) $this->rendered($queue->dispatch(self::SEEN, ['ticket_id' => $t->id]));
 
-        $this->assertSame(2, $renders);
+        $this->assertSame(1, $renders);
+    }
+
+    public function test_supervisor_que_espia_ve_as_nao_lidas_do_responsavel(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $t = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+        Message::factory()->count(2)->for($t)->create(['direction' => MessageDirection::IN]);
+
+        $this->queue(['openTicketId' => $t->id], $supervisor)->assertSeeHtml('card-unread');
+    }
+
+    public function test_ticket_sem_responsavel_aberto_nasce_sem_selo(): void
+    {
+        $t = $this->ticket();
+        Message::factory()->count(2)->for($t)->create(['direction' => MessageDirection::IN]);
+
+        $this->queue(['openTicketId' => $t->id])->assertDontSeeHtml('card-unread');
+    }
+
+    public function test_mensagem_do_cliente_e_ticket_updated_na_mesma_requisicao_redesenham_uma_vez_sem_selo(): void
+    {
+        [$queue, $t] = $this->scene();
+        $m = $this->inbound($t);
+
+        $queue->update(calls: [
+            ['method' => '__dispatch', 'params' => [self::CREATED, [['ticket_id' => $t->id, 'message_id' => $m->id, 'type' => 'message.created', 'direction' => 'in']]], 'path' => ''],
+            ['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $t->id]]], 'path' => ''],
+        ]);
+
+        $this->assertTrue($this->rendered($queue));
+        $this->assertTrue($this->animated($queue));
+        $queue->assertDontSeeHtml('card-unread');
+    }
+
+    public function test_arriving_nao_repete_ticket(): void
+    {
+        [$queue, $t] = $this->scene();
+        $m = $this->inbound($t);
+
+        $this->created($queue, $t->id, $m->id, 'in');
+        $this->created($queue, $t->id, $m->id, 'in');
+
+        $this->assertSame([$t->id], $queue->get('arriving'));
+    }
+
+    public function test_arriving_guarda_so_os_dez_ultimos(): void
+    {
+        [$queue] = $this->scene();
+        $ids = [];
+
+        foreach (range(1, 11) as $_) {
+            $t = $this->ticket();
+            $ids[] = $t->id;
+            $this->created($queue, $t->id, $this->inbound($t)->id, 'in');
+        }
+
+        $this->assertSame(array_slice($ids, -10), $queue->get('arriving'));
     }
 
     public function test_mensagem_do_cliente_em_outro_ticket_redesenha_uma_vez_e_anima(): void
