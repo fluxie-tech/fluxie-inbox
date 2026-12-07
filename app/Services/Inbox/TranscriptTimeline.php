@@ -23,9 +23,10 @@ final class TranscriptTimeline
      *
      * @param  Collection<int, Message>  $messages
      * @param  Collection<int, TicketNote>  $notes
+     * @param  array{at: CarbonInterface, message: Message|null}|null  $lead
      * @return list<TimelineRow>
      */
-    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false): array
+    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false, ?array $lead = null): array
     {
         $replies = $this->replies($messages, $viewer, $readonly);
         $items = [];
@@ -40,8 +41,9 @@ final class TranscriptTimeline
 
         $today = CarbonImmutable::instance($now)->setTimezone($tz);
         $rows = [];
-        $day = null;
-        $previous = null;
+        // O lead (último item antes desta página) semeia o dia e o grupo; nota no lead deixa o grupo vazio.
+        $day = $lead === null ? null : CarbonImmutable::instance($lead['at'])->setTimezone($tz)->toDateString();
+        $previous = $lead['message'] ?? null;
 
         foreach ($order as $index) {
             [$at, $item] = $items[$index];
