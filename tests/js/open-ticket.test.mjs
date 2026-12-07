@@ -44,3 +44,22 @@ test('set(null) fecha a conversa', () => {
 
     assert.equal(store.is(5), false);
 });
+
+const cartao = (visto) => {
+    const attrs = {};
+    return { attrs, hasAttribute: (n) => n === 'data-seen-on-open' && visto, setAttribute: (n, v) => { attrs[n] = v; } };
+};
+
+test('open(id, el) marca o card como lido só se ele tem data-seen-on-open, e sempre abre o ticket', () => {
+    const store = stores.openTicket;
+    const comSelo = cartao(true);
+    const semSelo = cartao(false);
+
+    store.open(7, comSelo);
+    assert.equal(store.is(7), true);
+    assert.deepEqual(comSelo.attrs, { 'data-read': '' });
+
+    store.open(8, semSelo);
+    assert.equal(store.is(8), true);
+    assert.deepEqual(semSelo.attrs, {});
+});

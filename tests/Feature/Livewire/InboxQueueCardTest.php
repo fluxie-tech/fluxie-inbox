@@ -367,7 +367,7 @@ class InboxQueueCardTest extends TestCase
 
         $this->assertSame(2, substr_count($html, 'data-seen-on-open=""'));
         // O "lido" é posto à mão no clique: um `x-bind` seria apagado pelo redesenho junto com o que o servidor manda.
-        $this->assertStringContainsString("setAttribute('data-read'", $html);
+        $this->assertStringContainsString('$store.openTicket.open(', $html);
         $this->assertStringNotContainsString('x-bind:data-read', $html);
         $this->assertStringNotContainsString(':data-read', $html);
     }
