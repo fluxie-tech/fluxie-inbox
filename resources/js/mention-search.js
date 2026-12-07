@@ -65,12 +65,13 @@ export function resolveMentions(text, people, chosen) {
     }
 
     const ids = [];
-    const seen = {};
+    const seen = new Map();
 
     for (const best of found) {
         const picked = chosen.filter((c) => best.some((p) => p.id === c.id));
         const asked = found.filter((other) => other.length > 0 && other[0].name === best[0]?.name).length;
-        const k = (seen[best[0]?.name] = (seen[best[0]?.name] ?? -1) + 1);
+        const k = seen.get(best[0]?.name) ?? 0;
+        seen.set(best[0]?.name, k + 1);
         const pick = picked.length > 0 ? picked.slice(-asked)[k] : (best.length === 1 ? best[0] : null);
 
         if (pick !== undefined && pick !== null && !ids.includes(pick.id)) {

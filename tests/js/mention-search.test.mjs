@@ -54,6 +54,13 @@ test('resolveMentions: homônimos, valem os últimos escolhidos, um por ocorrên
     assert.deepEqual(resolveMentions('@João e @João', ana, [ana[2], ana[3]]), [3, 4]);
 });
 
+test('resolveMentions: nome igual a propriedade do objeto resolve o id; menos escolhidos que ocorrências', () => {
+    const odd = [{ id: 9, name: 'constructor' }, { id: 8, name: '__proto__' }];
+    assert.deepEqual(resolveMentions('oi @constructor', odd, [odd[0]]), [9]);
+    assert.deepEqual(resolveMentions('oi @__proto__', odd, [odd[1]]), [8]);
+    assert.deepEqual(resolveMentions('@João e @João', ana, [ana[3]]), [4]);
+});
+
 test('resolveMentions: Ana e Ana Paula, o nome mais longo ganha, sem repetir', () => {
     assert.deepEqual(resolveMentions('@Ana Paula e @Ana e @Ana', ana, []), [2, 1]);
     assert.deepEqual(resolveMentions('@Ana Paula', ana, [ana[0]]), [2]);
