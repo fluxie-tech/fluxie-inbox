@@ -187,6 +187,35 @@ class RoutingActionsTest extends TestCase
         $this->assertSame(1, $ticket->events()->where('type', 'bot_ended_by_team')->count());
     }
 
+    public function test_transferir_ticket_pendente_sem_sessao_nao_grava_evento_do_bot(): void
+    {
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+
+        $this->assertTrue((new TransferTicket)($ticket, $this->attendant($this->vendas), $this->financeiro));
+
+        $this->assertSame(0, $ticket->events()->where('type', 'bot_ended_by_team')->count());
+    }
+
+    public function test_trava_a_sessao_do_bot_antes_do_setor_e_do_ticket_na_mesma_ordem_da_automacao(): void
+    {
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        DB::enableQueryLog();
+        $this->assertTrue((new TransferTicket)($ticket, $this->attendant($this->vendas), $this->financeiro));
+
+        $locks = collect(DB::getQueryLog())->map(fn (array $q): string => strtolower($q['query']))
+            ->filter(fn (string $q): bool => str_contains($q, 'for update') || str_contains($q, 'for share'))
+            ->map(fn (string $q): string => match (true) {
+                str_contains($q, 'from "bot_sessions"') && str_contains($q, 'for update') => 'sessao',
+                str_contains($q, 'from "sectors"') && str_contains($q, 'for share') => 'setor',
+                str_contains($q, 'from "tickets"') && str_contains($q, 'for update') => 'ticket',
+                default => 'outro',
+            })->values()->all();
+
+        $this->assertSame(['sessao', 'setor', 'ticket'], array_slice($locks, 0, 3));
+    }
+
     public function test_bot_transferindo_nao_grava_evento_da_equipe(): void
     {
         $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
