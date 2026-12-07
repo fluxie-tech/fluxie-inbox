@@ -89,11 +89,15 @@ vira `FAILED/unknown`; a de 9 min e a com `wa_message_id`, não). Antes de A6: `
 
 ## Decisões do dono
 
-- **D3, evento na linha do tempo (pendente):** se a correção se confirmar, a transferência de ticket pendente (1) grava
-  `bot_abandoned`, que hoje se mostra como "Equipe respondeu pelo celular; a triagem da Automação acabou"
-  (`TicketEventText.php:34`, texto já impreciso no `HandOverTicket` pelo painel), (2) abandona a sessão sem evento, ou (3) ganha
-  tipo e texto novos (muda `TicketEventText` e a /auditoria).
-- **B2, ordem do aviso de menção (pendente):** ver "Fica de fora".
+- **D3, evento na linha do tempo (dono, 07/12: tipo e texto novos):** a saída da triagem por ação do painel grava um tipo novo,
+  `bot_ended_by_team`, com o rótulo "A equipe encaminhou durante a triagem; a Automação encerrou" em `TicketEventText::TYPES`.
+  Vale para `TransferTicket` e para o `HandOverTicket` (que hoje grava `bot_abandoned`, cujo texto "Equipe respondeu pelo
+  celular" é falso para o painel). `bot_abandoned` fica para a resposta pelo celular. Antes de trocar o `HandOverTicket`, conferir
+  que nada filtra ou conta `bot_abandoned` vindo dele (relatórios, /auditoria, testes); se algo depender, o `HandOverTicket` fica
+  como está e o ledger registra.
+- **B2, ordem do aviso de menção (dono, 07/12: corrigir se pequeno):** é pequeno, entra como `fix:`. Em `TakesNotes::saveNote`
+  (linhas 41-43) a ordem passa a `create` → `TicketUpdated::dispatch` → `notify`: a nota aparece a todos mesmo se o aviso falhar.
+  Sem transação nova. RED: `NoteMentions::notify` lançando (mock), `TicketUpdated` despachado mesmo assim.
 
 ## Fica de fora, e por quê
 
@@ -101,8 +105,6 @@ vira `FAILED/unknown`; a de 9 min e a com `wa_message_id`, não). Antes de A6: `
   centenas de milhares de linhas.
 - **A8** `failed_jobs` com falhas esperadas do WAHA: muda logs; não foi pedido. Fica para quando o dono quiser medir.
 - **A9** `SendTicketMessage::__invoke` só usado em testes: custo M em 10 arquivos de teste para 7 linhas.
-- **B2** ordem `create` → `notify` → `TicketUpdated` (T9): só importa se `notify` lançar exceção, e mudar a ordem muda o momento
-  do aviso. **Decisão do dono** (ver perguntas na entrega).
 - **B9** `deleteNote` sem reconferir a visibilidade do ticket: só apaga a própria nota, com estado velho no navegador.
 - **C3** `newerThan` sem `try`: o único chamador já está dentro de `Presence::attempt`.
 - **C7** timeout das chamadas de presença no painel e **C9** visto com canal desconectado: mudam comportamento, não foram pedidos.
@@ -137,7 +139,7 @@ vira `FAILED/unknown`; a de 9 min e a com `wa_message_id`, não). Antes de A6: `
 ## Para o builder
 
 - Ordem sugerida: caracterizações (recoverStuck, AgentRateLimits, SlaClock); envio (A2–A7, C4); presença (C2, C5, C6, C8, T2);
-  SLA (C1); notas (B1, B3–B8); ações do ticket (D1, D2 antes de D3+D12, D5, D6, D8, D10).
+  SLA (C1); notas (B1, B3–B8); notas também B2; ações do ticket (D1, D2 antes de D3+D12, D5, D6, D8, D10).
 - D3 começa pelo teste; se ele passar no código atual, registrar no ledger e pular a correção (e o D12).
 - C6: ler `resources/js` (composer, gravação de voz) para contar os `off` por gesto antes de fixar o teto; o teto tem de ser
   folgado o bastante para nunca cortar um `off` que siga um `on` aceito.
