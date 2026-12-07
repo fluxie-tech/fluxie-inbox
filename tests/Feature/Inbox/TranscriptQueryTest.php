@@ -253,6 +253,33 @@ class TranscriptQueryTest extends TestCase
         $this->assertNull($this->consulta()->range($this->admin, $this->ticket->id, null, null)['lead']);
     }
 
+    public function test_lead_no_mesmo_segundo_fica_com_a_nota(): void
+    {
+        $t = now()->startOfSecond();
+        $from = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
+        Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinute()]);
+        $nota = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinute()]);
+
+        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($from), null)['lead'];
+
+        $this->assertNull($lead['message']);
+        $this->assertSame($nota->created_at->getTimestamp(), $lead['at']->getTimestamp());
+    }
+
+    public function test_cursor_sem_as_chaves_devolve_intervalo_vazio_sem_erro(): void
+    {
+        $this->mensagens(3);
+        $agora = ['sent_at' => now()->format('Y-m-d H:i:s')];
+
+        foreach ([[[], null], [$agora, null], [null, $agora], [['id' => 1], ['id' => 2]]] as [$from, $to]) {
+            $r = $this->consulta()->range($this->admin, $this->ticket->id, $from, $to);
+
+            $this->assertCount(0, $r['messages']);
+            $this->assertCount(0, $r['notes']);
+            $this->assertNull($r['lead']);
+        }
+    }
+
     public function test_citada_ganha_ancora_quando_a_original_existe_no_ticket(): void
     {
         $t = now()->startOfSecond();

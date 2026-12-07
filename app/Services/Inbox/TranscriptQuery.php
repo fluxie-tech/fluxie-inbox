@@ -109,7 +109,10 @@ final class TranscriptQuery
     {
         $ticket = Ticket::query()->readableBy($user)->find($ticketId);
 
-        if ($ticket === null) {
+        // Cursor sem as chaves (snapshot antigo ou adulterado): intervalo vazio, nunca "undefined key" nem erro de SQL.
+        $broken = fn (?array $cursor): bool => $cursor !== null && ! isset($cursor['sent_at'], $cursor['id']);
+
+        if ($ticket === null || $broken($from) || $broken($to)) {
             return ['messages' => new Collection, 'notes' => new Collection, 'lead' => null, 'quoted' => []];
         }
 
