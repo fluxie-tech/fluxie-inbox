@@ -159,6 +159,53 @@ class AgentSeenTest extends TestCase
         $this->assertSame(0, $this->unread());
     }
 
+    /** O supervisor espia o ticket e o assume: o `ticket.updated` com a conversa aberta grava o visto (a Fila já zerou o cartão). */
+    public function test_assumir_com_a_conversa_aberta_grava_o_visto_no_ticket_updated(): void
+    {
+        $this->inbound();
+        $this->inbound();
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $screen = Livewire::actingAs($supervisor)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+
+        $this->ticket->update(['assigned_user_id' => $supervisor->id]);
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertNotNull($this->ticket->fresh()?->agent_seen_message_id);
+        $this->assertSame(0, $this->unread());
+    }
+
+    public function test_ticket_updated_de_quem_so_espia_nao_grava_o_visto(): void
+    {
+        $this->inbound();
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Transcript::class, ['ticketId' => $this->ticket->id])
+            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertNull($this->ticket->fresh()?->agent_seen_at);
+    }
+
+    public function test_ticket_updated_com_a_aba_em_segundo_plano_nao_grava_o_visto(): void
+    {
+        $this->inbound();
+
+        Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
+            ->set('visible', false)
+            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertNull($this->ticket->fresh()?->agent_seen_at);
+    }
+
+    public function test_ticket_updated_de_outro_ticket_ou_sem_ticket_id_nao_grava_o_visto(): void
+    {
+        $this->inbound();
+        $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id + 1]);
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', []);
+
+        $this->assertNull($this->ticket->fresh()?->agent_seen_at);
+    }
+
     public function test_voltar_a_aba_nao_zera_o_ticket_de_quem_nao_e_o_responsavel(): void
     {
         $this->inbound();

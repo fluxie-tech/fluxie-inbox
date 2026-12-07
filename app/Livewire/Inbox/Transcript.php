@@ -120,13 +120,29 @@ class Transcript extends Component
         return [
             $channel.',.message.created' => 'messageCreated',
             $channel.',.message.status' => 'refreshForEvent',
-            $channel.',.ticket.updated' => 'refreshForEvent',
+            $channel.',.ticket.updated' => 'ticketUpdated',
         ];
     }
 
     /** @param  array<string, mixed>  $payload */
     public function refreshForEvent(array $payload = []): void
     {
+        $this->handleEvent($payload, liveListens: false);
+    }
+
+    /**
+     * Troca de responsável com a conversa aberta (assumir, transferir, soltar): a Fila já zerou o cartão, então o visto se grava aqui.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function ticketUpdated(array $payload = []): void
+    {
+        $id = $payload['ticket_id'] ?? null;
+
+        if ($this->visible && is_numeric($id) && (int) $id === $this->ticketId) {
+            $this->markSeenByAgent();
+        }
+
         $this->handleEvent($payload, liveListens: false);
     }
 
