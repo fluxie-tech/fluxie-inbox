@@ -77,16 +77,28 @@ class TranscriptShellTest extends TestCase
 
     public function test_ver_anteriores_remonta_a_pagina_antiga_com_o_lead_na_mesma_resposta(): void
     {
-        $this->mensagens(TranscriptQuery::PAGE + 20);
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->assertSeeHtml('data-testid="load-older"')->assertDontSee('msg-1;');
+        $this->mensagens(TranscriptQuery::PAGE * 2 + 20);
+        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->assertSeeHtml('data-testid="load-older"');
         $antiga = $t->get('pages')[0]['id'];
+        $chaves = fn (): array => array_keys($t->snapshot['memo']['children']);
 
-        $t->call('loadOlder')->assertNotDispatched('transcript-page.'.$this->ticket->id.'.'.$antiga.'.lead')->assertSee('msg-1;');
+        $t->call('loadOlder')->assertNotDispatched('transcript-page.'.$this->ticket->id.'.'.$antiga.'.lead');
 
-        $this->assertContains('page-'.$antiga.'-s-l', array_keys($t->snapshot['memo']['children']));
-
-        $this->assertCount(3, $t->get('pages'));
+        $this->assertSame(['page-3-s', 'page-1-s-l', 'page-2-l'], $chaves());
         $this->assertSame($antiga, $t->get('pages')[1]['id']);
+
+        // A antiga remontada já continua o dia e o grupo: sem separador de dia na primeira linha dela.
+        $html = $t->html();
+        $inicio = strpos($html, 'wire:key="page-1-s-l"');
+        $this->assertNotFalse($inicio);
+        $pagina = substr($html, $inicio, strpos($html, 'wire:key="page-2-l"') - $inicio);
+        $this->assertStringContainsString('data-continues', $pagina);
+        $this->assertStringNotContainsString('day-separator', $pagina);
+
+        // O segundo clique só remonta a página do primeiro: a do 1º clique vira a que ganha o lead.
+        $t->call('loadOlder');
+
+        $this->assertSame(['page-4-s', 'page-3-s-l', 'page-1-s-l', 'page-2-l'], $chaves());
         $this->assertNull($t->get('pages')[0]['from']);
         $t->assertDontSeeHtml('data-testid="load-older"');
     }

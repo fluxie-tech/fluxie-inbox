@@ -163,6 +163,19 @@ class TranscriptShellEventsTest extends TestCase
         $this->assertSame($found[1], array_values(array_unique($found[1])));
     }
 
+    public function test_ver_anteriores_zera_a_base_da_viva_para_ela_nao_animar_de_novo(): void
+    {
+        $this->convo($this->ticket, TranscriptQuery::PAGE + 20);
+        $shell = $this->open();
+        $m = Message::factory()->for($this->ticket)->create(['body' => 'nova;', 'sent_at' => now()]);
+        $this->event($shell, 'message.created', $this->payload($m));
+        $this->assertNotNull($shell->get('liveBase'));
+
+        $shell->call('loadOlder');
+
+        $this->assertNull($shell->get('liveBase'));
+    }
+
     public function test_selar_anima_a_ultima(): void
     {
         $this->convo($this->ticket, TranscriptQuery::SEAL);
