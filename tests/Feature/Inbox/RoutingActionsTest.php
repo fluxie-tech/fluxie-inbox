@@ -76,6 +76,26 @@ class RoutingActionsTest extends TestCase
         ], $event->payload);
     }
 
+    public function test_nota_zero_segue_gravada_na_transferencia(): void
+    {
+        $owner = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, '0'));
+
+        $this->assertSame('0', $ticket->events()->where('type', 'transferred')->sole()->payload['note']);
+    }
+
+    public function test_nota_so_com_espacos_fica_fora_do_payload_da_transferencia(): void
+    {
+        $owner = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, '   '));
+
+        $this->assertArrayNotHasKey('note', $ticket->events()->where('type', 'transferred')->sole()->payload);
+    }
+
     public function test_transferir_para_setor_desativado_e_recusado(): void
     {
         $closed = Sector::factory()->create(['name' => 'Antigo', 'status' => SectorStatus::DESATIVADO]);
