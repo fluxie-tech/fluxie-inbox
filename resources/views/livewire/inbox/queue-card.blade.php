@@ -18,7 +18,7 @@
 >
     @if ($closedCard)
         <span class="shrink-0 self-center">
-            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
+            @include('livewire.inbox.queue-avatar')
         </span>
 
         <span class="min-w-0 flex-1">
@@ -48,7 +48,7 @@
             $timeTone = match ($sla) { 'estourou' => 'font-semibold text-danger', 'perto' => 'font-medium text-warn', default => 'text-ink-3 group-aria-[current=true]:text-ink-2' };
         @endphp
         <span class="relative shrink-0 self-center">
-            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
+            @include('livewire.inbox.queue-avatar')
             <span data-testid="card-channel-icon" class="absolute -end-1 -bottom-1 grid size-4 place-items-center rounded-full bg-surface text-ink-2 ring-2 ring-surface">
                 <svg viewBox="0 0 24 24" class="size-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
                 <span class="sr-only">{{ $item->channel->kind->label() }}</span>
