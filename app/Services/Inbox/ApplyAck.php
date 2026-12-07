@@ -33,14 +33,13 @@ class ApplyAck
 
         // Entregue e lido chegam quase juntos e em workers diferentes: a linha é lida com trava para que
         // o job que leu "entregue" não grave por cima de "lido".
-        return DB::transaction(fn (): bool => $this->apply($event, $waId, $status));
+        return DB::transaction(fn (): bool => $this->apply($event, $event->channel->id, $waId, $status));
     }
 
-    private function apply(WahaEvent $event, string $waId, DeliveryStatus $status): bool
+    private function apply(WahaEvent $event, int $channelId, string $waId, DeliveryStatus $status): bool
     {
         $message = Message::query()
-            ->where('channel_id', $event->channel_id)
-            ->where('wa_message_id', $waId)
+            ->waMessage($channelId, $waId)
             ->lockForUpdate()
             ->first();
 

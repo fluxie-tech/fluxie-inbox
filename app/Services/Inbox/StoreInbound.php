@@ -25,7 +25,7 @@ class StoreInbound
             return DB::transaction(fn () => $this->store($channel, $contact, $incoming, $mode, $freshAt, $arrivedAt));
         } catch (UniqueConstraintViolationException $e) {
             // Corrida com outro job da mesma mensagem: a linha dele vale, a nossa é descartada.
-            return Message::query()->where('channel_id', $channel->id)->where('wa_message_id', $incoming->waId)->first() ?? throw $e;
+            return Message::query()->waMessage($channel->id, $incoming->waId)->first() ?? throw $e;
         }
     }
 

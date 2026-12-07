@@ -52,14 +52,16 @@ class RecoverMessages
             return null;
         }
 
+        $waKey = Message::waKey($data['id']);
+
         // A varredura diária revê o dia inteiro: o que o webhook já gravou não ganha uma segunda cópia do envelope.
-        if (Message::query()->where('channel_id', $channel->id)->where('wa_message_id', Message::waKey($data['id']))->exists()) {
+        if (Message::query()->waMessage($channel->id, $waKey)->exists()) {
             return null;
         }
 
         try {
             $event = WahaEvent::query()->firstOrCreate(
-                ['waha_event_id' => $mode->value.':'.$channel->id.':'.Message::waKey($data['id'])],
+                ['waha_event_id' => $mode->value.':'.$channel->id.':'.$waKey],
                 [
                     'channel_id' => $channel->id,
                     'event' => 'message',

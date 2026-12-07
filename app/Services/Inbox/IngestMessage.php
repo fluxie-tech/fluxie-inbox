@@ -37,9 +37,14 @@ class IngestMessage
         }
 
         $channel = $event->channel;
-        $incoming = $channel === null ? null : IncomingMessage::fromEvent($event);
 
-        if ($channel === null || $incoming === null) {
+        if ($channel === null) {
+            return null;
+        }
+
+        $incoming = IncomingMessage::fromEvent($event);
+
+        if ($incoming === null) {
             return null;
         }
 
@@ -119,6 +124,6 @@ class IngestMessage
 
     private function find(Channel $channel, string $waId): ?Message
     {
-        return Message::query()->where('channel_id', $channel->id)->where('wa_message_id', $waId)->first();
+        return Message::query()->waMessage($channel->id, $waId)->first();
     }
 }

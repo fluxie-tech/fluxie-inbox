@@ -179,7 +179,7 @@ class ApplyMessageChange
 
     private function find(WahaEvent $event, string $waId): ?Message
     {
-        return Message::query()->where('channel_id', $event->channel_id)->where('wa_message_id', Message::waKey($waId))->first();
+        return $event->channel_id === null ? null : Message::query()->waMessage($event->channel_id, Message::waKey($waId))->first();
     }
 
     private function time(mixed $timestamp): CarbonImmutable
