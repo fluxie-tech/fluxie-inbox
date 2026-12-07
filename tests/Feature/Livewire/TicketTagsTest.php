@@ -129,6 +129,30 @@ class TicketTagsTest extends TestCase
         $this->assertArrayHasKey('html', $screen->effects);
     }
 
+    public function test_ticket_encerrado_por_fora_sem_mudar_etiquetas_redesenha_sem_o_seletor(): void
+    {
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Fixa']));
+        $screen = $this->block();
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertDontSeeHtml('Remover etiqueta');
+    }
+
+    public function test_cor_trocada_por_fora_redesenha_com_o_evento(): void
+    {
+        $tag = Tag::factory()->create(['color' => 'azul']);
+        $this->ticket->tags()->attach($tag);
+        $screen = $this->block();
+        $tag->update(['color' => 'rosa']);
+
+        $screen->dispatch('echo-private:inbox,.tags.changed');
+
+        $this->assertArrayHasKey('html', $screen->effects);
+    }
+
     public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_tela(): void
     {
         $tag = Tag::factory()->create();
