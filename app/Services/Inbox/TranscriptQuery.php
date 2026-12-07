@@ -30,7 +30,7 @@ final class TranscriptQuery
     /** A viva sela quando passa de tantas mensagens (invariante `LIVE < SEAL`). */
     public const SEAL = 30;
 
-    private const WITH = ['reactions', 'edits', 'ticket.channel', 'author'];
+    private const WITH = ['reactions', 'edits', 'author'];
 
     private const AT_OR_AFTER = '(messages.sent_at, messages.id) >= (?::timestamp, ?)';
 
@@ -74,17 +74,17 @@ final class TranscriptQuery
      *
      * @param  array{sent_at: string, id: int}|null  $from
      * @param  array{sent_at: string, id: int}|null  $to
-     * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, lead: array{at: CarbonInterface, message: Message|null}|null, quoted: array<string, int>}
+     * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, lead: array{at: CarbonInterface, message: Message|null}|null, quoted: array<string, int>, ticket: Ticket|null}
      */
     public function range(User $user, int $ticketId, ?array $from, ?array $to, bool $withLead = true): array
     {
-        $ticket = Ticket::query()->readableBy($user)->find($ticketId);
+        $ticket = Ticket::query()->readableBy($user)->with('channel')->find($ticketId);
 
         // Cursor sem as chaves (snapshot antigo ou adulterado): intervalo vazio, nunca "undefined key" nem erro de SQL.
         $broken = fn (?array $cursor): bool => $cursor !== null && ! isset($cursor['sent_at'], $cursor['id']);
 
         if ($ticket === null || $broken($from) || $broken($to)) {
-            return ['messages' => new Collection, 'notes' => new Collection, 'lead' => null, 'quoted' => []];
+            return ['messages' => new Collection, 'notes' => new Collection, 'lead' => null, 'quoted' => [], 'ticket' => null];
         }
 
         $messages = $ticket->messages()->with(self::WITH)
@@ -106,7 +106,7 @@ final class TranscriptQuery
             $quoted[(string) $original->wa_message_id] = $original->id;
         }
 
-        return ['messages' => $messages, 'notes' => $notes, 'lead' => $from === null || ! $withLead ? null : $this->lead($ticket, $from), 'quoted' => $quoted];
+        return ['messages' => $messages, 'notes' => $notes, 'lead' => $from === null || ! $withLead ? null : $this->lead($ticket, $from), 'quoted' => $quoted, 'ticket' => $ticket];
     }
 
     /**

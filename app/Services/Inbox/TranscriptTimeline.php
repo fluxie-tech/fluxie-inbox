@@ -5,6 +5,7 @@ namespace App\Services\Inbox;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Models\Message;
+use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -24,11 +25,12 @@ final class TranscriptTimeline
      * @param  Collection<int, Message>  $messages
      * @param  Collection<int, TicketNote>  $notes
      * @param  array{at: CarbonInterface, message: Message|null}|null  $lead
+     * @param  Ticket|null  $ticket  o ticket da página, já lido; sem ele a primeira mensagem o carrega
      * @return list<TimelineRow>
      */
-    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false, ?array $lead = null): array
+    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false, ?array $lead = null, ?Ticket $ticket = null): array
     {
-        $replies = $this->replies($messages, $viewer, $readonly);
+        $replies = $this->replies($messages, $viewer, $readonly, $ticket);
         $items = [];
 
         foreach ([...$messages, ...$notes] as $item) {
@@ -99,9 +101,9 @@ final class TranscriptTimeline
      *
      * @param  Collection<int, Message>  $messages
      */
-    private function replies(Collection $messages, ?User $viewer, bool $readonly): bool
+    private function replies(Collection $messages, ?User $viewer, bool $readonly, ?Ticket $ticket): bool
     {
-        $ticket = $readonly || $viewer === null ? null : $messages->first()?->ticket;
+        $ticket = $readonly || $viewer === null ? null : $ticket ?? $messages->first()?->ticket;
 
         return $ticket !== null && $viewer->can('reply', $ticket);
     }

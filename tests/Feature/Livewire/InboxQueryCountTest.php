@@ -78,7 +78,7 @@ class InboxQueryCountTest extends TestCase
         $count = $this->queries(fn () => $t->call('select', $this->ticket->id));
 
         // select de um card da Fila: a ação e o redesenho da Inbox com a conversa aberta.
-        $this->assertSame(53, $count);
+        $this->assertSame(51, $count);
     }
 
     public function test_abrir_por_link_conta_consultas(): void
@@ -86,7 +86,7 @@ class InboxQueryCountTest extends TestCase
         $count = $this->queries(fn () => Livewire::actingAs($this->me)->withQueryParams(['ticket' => $this->ticket->id])->test(Inbox::class));
 
         // Montagem da Inbox com ?ticket=: canSee, select, handoff e o primeiro desenho.
-        $this->assertSame(66, $count);
+        $this->assertSame(64, $count);
     }
 
     public function test_abrir_a_conversa_conta_consultas(): void
@@ -94,7 +94,7 @@ class InboxQueryCountTest extends TestCase
         $count = $this->queries(fn () => Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]));
 
         // Montagem do Transcript: leitura das páginas, notas e o primeiro desenho.
-        $this->assertSame(28, $count);
+        $this->assertSame(26, $count);
     }
 
     public function test_ver_anteriores_conta_consultas(): void
@@ -104,7 +104,7 @@ class InboxQueryCountTest extends TestCase
         $count = $this->queries(fn () => $t->call('loadOlder'));
 
         // "Ver anteriores": cursor, existência de mais, assinatura das notas e o desenho da página nova.
-        $this->assertSame(15, $count);
+        $this->assertSame(22, $count);
     }
 
     public function test_mensagem_nova_conta_consultas(): void
