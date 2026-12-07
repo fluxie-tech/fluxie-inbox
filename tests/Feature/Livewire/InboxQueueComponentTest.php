@@ -95,7 +95,10 @@ class InboxQueueComponentTest extends TestCase
         $seen = $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id]);
         $this->assertArrayHasKey('html', $seen->effects);
 
-        $created = $this->queue()->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => 1, 'type' => 'message.created', 'direction' => 'out']);
+        // Dados iguais não redesenham, nem para animar: a resposta precisa mudar a prévia do cartão.
+        $other = $this->queue();
+        $reply = Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'body' => 'Resposta nova', 'sent_at' => now()->addMinute()]);
+        $created = $other->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => $reply->id, 'type' => 'message.created', 'direction' => 'out']);
         $this->assertArrayHasKey('html', $created->effects);
     }
 
