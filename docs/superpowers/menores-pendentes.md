@@ -137,3 +137,6 @@ e tratar o que aparecer.
 - 07/12, `app/Services/Inbox/NewConversationChoices.php:50` (`defaults`): contato com dois tickets abertos de mesmo `opened_at`
   em canais diferentes; o `defaults()` pega um sem ordem fixa e o `openTicket()` pega o de maior `id`, então o canal
   pré-escolhido pode ser o do ticket que a janela não abre. Suspeita sem prova; vira tarefa de bug com RED se reproduzir.
+- 07/12, `app/Livewire/Inbox/Inbox.php:126` (`claim`): o mesmo usuário com duas abas assume numa e clica Assumir na outra (tela
+  velha) e vê "<o próprio nome> assumiu esta conversa antes de você."; antes era "Outra pessoa assumiu este ticket antes de você.".
+  Ideia: um aviso próprio quando o responsável é quem clicou. **Decisão:** dono (texto novo fora da spec).
