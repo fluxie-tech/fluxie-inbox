@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Actions\Inbox\OpenTicketByAgent;
 use App\Actions\Inbox\StartConversation;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
+use RuntimeException;
 use Tests\TestCase;
 
 class StartConversationTest extends TestCase
@@ -274,6 +276,22 @@ class StartConversationTest extends TestCase
         $this->assertPaceNotSpent();
         $second = Contact::factory()->create(['wa_id' => '5516988888888@c.us']);
         $this->assertTrue($this->start(contact: $second)['created']);
+    }
+
+    public function test_falha_na_transacao_sobe_e_devolve_o_ritmo_uma_vez(): void
+    {
+        $this->mock(OpenTicketByAgent::class)->shouldReceive('__invoke')->once()->andThrow(new RuntimeException('falha ao abrir'));
+
+        try {
+            $this->start();
+            $this->fail('A exceção deveria subir.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('falha ao abrir', $e->getMessage());
+        }
+
+        // Duas devoluções deixariam as tentativas em -1, não em 0.
+        $this->assertPaceNotSpent();
+        $this->assertEquals(0, RateLimiter::attempts('start-conversation:channel:'.$this->channel->id));
     }
 
     public function test_supervisor_inicia_em_qualquer_setor_que_receba(): void
