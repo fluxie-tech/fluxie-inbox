@@ -42,10 +42,11 @@ final class TicketNoteTrash
         $saved = Cache::get($this->undoKey($by->id, $token));
 
         $createdAt = is_array($saved) ? ($saved['created_at'] ?? null) : null;
+        $ticket = Ticket::query()->find($ticketId);
 
-        // Quem apagou pode ter sido inativado, ou o ticket ter sumido (mesclado, apagado), na janela de 60 s: nada é recriado e o token não é gasto.
+        // Quem apagou pode ter sido inativado, o ticket encerrado ou ter sumido (mesclado, apagado), na janela de 60 s: nada é recriado e o token não é gasto.
         if (! is_array($saved) || ($saved['ticket_id'] ?? null) !== $ticketId || ! is_string($createdAt)
-            || ! Ticket::query()->readableBy($by)->whereKey($ticketId)->exists()
+            || $ticket === null || ! $by->can('note', $ticket)
             || ! Cache::forget($this->undoKey($by->id, $token))) {
             return false;
         }

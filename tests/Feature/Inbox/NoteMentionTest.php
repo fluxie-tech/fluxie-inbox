@@ -242,6 +242,20 @@ class NoteMentionTest extends TestCase
         Event::assertDispatched(TicketUpdated::class);
     }
 
+    public function test_desfazer_nao_recria_nota_em_ticket_encerrado(): void
+    {
+        $me = $this->writer();
+        $ticket = $this->ticket($me);
+        $note = TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id]);
+        $service = app(TicketNoteTrash::class);
+
+        $token = $service->delete($note, $me);
+        $ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        $this->assertFalse($service->restore($me, $ticket->id, $token));
+        $this->assertSame(0, TicketNote::query()->where('ticket_id', $ticket->id)->count());
+    }
+
     public function test_mentionable_e_negado_em_conversa_encerrada(): void
     {
         $me = $this->writer();
