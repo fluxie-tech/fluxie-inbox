@@ -129,6 +129,7 @@ class MessageChangesTest extends TestCase
 
         $this->assertSame(1, $selects);
         $this->assertSame('Texto corrigido', $this->target->fresh()->body);
+        $this->assertTrue(MessageEdit::query()->sole()->edited_at->equalTo($this->target->fresh()->edited_at));
         Event::assertDispatchedTimes(MessageStatusChanged::class, 1);
     }
 
