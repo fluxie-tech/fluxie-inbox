@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\Inbox\TranscriptQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -103,6 +104,24 @@ class TranscriptPageTest extends TestCase
             ->assertSeeHtml('data-continues')->assertDontSeeHtml('day-separator');
     }
 
+    public function test_pagina_mais_antiga_nao_consulta_o_lead(): void
+    {
+        $this->msg(1);
+        $from = $this->msg(2);
+
+        $consultas = function (bool $oldest) use ($from): int {
+            $t = $this->page($from, null, ['oldest' => $oldest]);
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $t->call('$refresh');
+
+            return count(DB::getQueryLog());
+        };
+
+        // Com lead são duas consultas a mais (a mensagem e a nota anteriores); a mais antiga carregada descarta o lead, então não as faz.
+        $this->assertSame($consultas(false) - 2, $consultas(true));
+    }
+
     public function test_primeira_linha_com_lead_mantem_o_espacamento(): void
     {
         $this->msg(1);
@@ -170,6 +189,18 @@ class TranscriptPageTest extends TestCase
         $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
 
         $this->page(null, null, ['oldest' => true], $agente)->assertDontSee('segredo')->assertDontSee('nota-secreta');
+    }
+
+    public function test_usuario_sem_leitura_nao_cadastra_o_contato_do_cartao(): void
+    {
+        $cartao = $this->msg(1, ['type' => 'contact', 'body' => 'Contato: Maria Souza (+55 16 99999-0001)', 'wa_message_id' => 'W1']);
+        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $pagina = $this->page(null, null, ['oldest' => true], $agente);
+        $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
+
+        $pagina->call('addContact', $cartao->id, 0)->call('chatWith', $cartao->id, 0)->assertNotDispatched('start-conversation');
+
+        $this->assertNull(Contact::query()->where('wa_id', '5516999990001@c.us')->first());
     }
 
     public function test_cursor_sem_as_chaves_de_snapshot_antigo_da_pagina_vazia(): void

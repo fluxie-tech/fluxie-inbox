@@ -816,7 +816,7 @@ class InboxTranscriptTest extends TestCase
         return $m[0];
     }
 
-    public function test_bolha_sem_menu_nao_tem_botao_nem_flutuantes(): void
+    public function test_bolha_sem_menu_nao_tem_botao_e_os_flutuantes_ficam_so_no_casco_com_resposta(): void
     {
         [$me, $ticket] = $this->mine();
         $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1', 'revoked_at' => now()]);

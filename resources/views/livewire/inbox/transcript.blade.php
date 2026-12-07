@@ -102,7 +102,7 @@
     </div>
 
     @foreach ($pages as $page)
-        <livewire:inbox.transcript-page :key="$page['to'] === null ? 'page-'.$page['id'] : 'page-'.$page['id'].'-s'" :ticket-id="$ticketId" :page-id="$page['id']" :from="$page['from']" :to="$page['to']" :highlight-notes-after="$newestNoteId" :oldest="$loop->first" :anchor-floor="$page['to'] === null ? $newestId : 0" />
+        <livewire:inbox.transcript-page :key="$page['to'] === null ? 'page-'.$page['id'] : 'page-'.$page['id'].'-s'" :ticket-id="$ticketId" :page-id="$page['id']" :from="$page['from']" :to="$page['to']" :highlight-notes-after="$newestNoteId" :oldest="$loop->first" :anchor-floor="$page['to'] === null ? $newestId : 0" :newest-id="$page['to'] === null ? $liveBase : null" />
     @endforeach
 @else
     @if (count($timeline) === 0)

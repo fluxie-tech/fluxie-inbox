@@ -163,6 +163,21 @@ class TranscriptShellEventsTest extends TestCase
         $this->assertSame($found[1], array_values(array_unique($found[1])));
     }
 
+    public function test_selar_anima_a_ultima(): void
+    {
+        $this->convo($this->ticket, TranscriptQuery::SEAL);
+        $shell = $this->open();
+        $antes = $shell->get('newestId');
+
+        $m = Message::factory()->for($this->ticket)->create(['body' => 'ultima;', 'sent_at' => now()]);
+        $this->event($shell, 'message.created', $this->payload($m));
+
+        // A viva nova monta sabendo até onde o casco já conhecia: só o que passa disso anima.
+        $this->assertSame(['page-1-s', 'page-2'], $this->keys($shell));
+        $this->assertSame($antes, $shell->get('liveBase'));
+        $this->assertGreaterThan($antes, $shell->get('newestId'));
+    }
+
     public function test_reacao_e_edicao_avisam_so_a_pagina_dona(): void
     {
         $messages = $this->convo($this->ticket, TranscriptQuery::LIVE + 5);
@@ -182,6 +197,21 @@ class TranscriptShellEventsTest extends TestCase
         $big->dispatch('echo-private:ticket.'.$long->id.',.message.status', ['ticket_id' => $long->id, 'message_id' => $all[0]->id, 'type' => 'message.status']);
 
         $this->assertSame([], $this->dispatched($big));
+    }
+
+    public function test_edicao_avisada_por_status_nao_avisa_de_novo_no_evento_seguinte(): void
+    {
+        $messages = $this->convo($this->ticket, TranscriptQuery::LIVE + 5);
+        Message::query()->update(['updated_at' => now()->subHour()]);
+        $shell = $this->open();
+
+        $messages[0]->forceFill(['body' => 'editada;'])->save();
+        $this->event($shell, 'message.status', $this->payload($messages[0], 'message.status') + ['direction' => null]);
+        $this->assertSame([$this->ev(1)], $this->dispatched($shell));
+
+        $this->event($shell, 'ticket.updated', ['ticket_id' => $this->ticket->id, 'message_id' => null, 'type' => 'ticket.updated']);
+
+        $this->assertSame([], $this->dispatched($shell));
     }
 
     public function test_mensagem_recuperada_reconstroi_sem_duplicar_nem_perder(): void

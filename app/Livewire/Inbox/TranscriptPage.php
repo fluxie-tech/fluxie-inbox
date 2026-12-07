@@ -96,25 +96,32 @@ class TranscriptPage extends Component
     /** "Adicionar aos contatos" no cartão de contato recebido: cria o contato (ou reaproveita o que já existe) sem duplicar. */
     public function addContact(int $messageId, int $index, ContactFromCard $fromCard): void
     {
-        $fromCard($this->ticketId, $messageId, $index);
+        $fromCard($this->user(), $this->ticketId, $messageId, $index);
     }
 
     /** "Conversar" no cartão: garante o contato e abre a janela Nova conversa com ele. */
     public function chatWith(int $messageId, int $index, ContactFromCard $fromCard): void
     {
-        $contact = $fromCard($this->ticketId, $messageId, $index);
+        $contact = $fromCard($this->user(), $this->ticketId, $messageId, $index);
 
         if ($contact !== null) {
             $this->dispatch('start-conversation', contactId: $contact->id);
         }
     }
 
-    public function render(TranscriptQuery $query): View
+    private function user(): User
     {
         $user = auth()->user();
         assert($user instanceof User);
 
-        $data = $query->range($user, $this->ticketId, $this->from, $this->to);
+        return $user;
+    }
+
+    public function render(TranscriptQuery $query): View
+    {
+        $user = $this->user();
+
+        $data = $query->range($user, $this->ticketId, $this->from, $this->to, withLead: ! $this->oldest);
         $messages = $data['messages'];
         $live = $this->to === null;
         $newest = $messages->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
@@ -129,8 +136,8 @@ class TranscriptPage extends Component
         }
 
         $tz = config()->string('app.display_timezone');
-        // Só a página mais antiga carregada ignora o lead; sem item antes de `from`, a primeira linha também é a primeira da conversa.
-        $lead = $this->oldest ? null : $data['lead'];
+        // Só a página mais antiga carregada ignora o lead (a consulta nem o busca); sem item antes de `from`, a primeira linha também é a primeira da conversa.
+        $lead = $data['lead'];
 
         return view('livewire.inbox.transcript-page', [
             'live' => $live,

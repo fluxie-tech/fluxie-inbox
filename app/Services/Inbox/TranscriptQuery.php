@@ -70,13 +70,13 @@ final class TranscriptQuery
     /**
      * Mensagens com `from <= (sent_at, id) < to` e notas com `from.sent_at <= created_at < to.sent_at` (limite nulo = aberto; no empate de
      * segundo a nota fica na página do cursor). `lead`: o último item antes de `from`, para a página continuar o dia e o grupo. `quoted`:
-     * `wa_message_id => id` das originais citadas que existem no ticket.
+     * `wa_message_id => id` das originais citadas que existem no ticket. `$withLead` falso (a página mais antiga carregada) nem consulta o lead.
      *
      * @param  array{sent_at: string, id: int}|null  $from
      * @param  array{sent_at: string, id: int}|null  $to
      * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, lead: array{at: CarbonInterface, message: Message|null}|null, quoted: array<string, int>}
      */
-    public function range(User $user, int $ticketId, ?array $from, ?array $to): array
+    public function range(User $user, int $ticketId, ?array $from, ?array $to, bool $withLead = true): array
     {
         $ticket = Ticket::query()->readableBy($user)->find($ticketId);
 
@@ -106,7 +106,7 @@ final class TranscriptQuery
             $quoted[(string) $original->wa_message_id] = $original->id;
         }
 
-        return ['messages' => $messages, 'notes' => $notes, 'lead' => $from === null ? null : $this->lead($ticket, $from), 'quoted' => $quoted];
+        return ['messages' => $messages, 'notes' => $notes, 'lead' => $from === null || ! $withLead ? null : $this->lead($ticket, $from), 'quoted' => $quoted];
     }
 
     /**
@@ -115,7 +115,7 @@ final class TranscriptQuery
      */
     private function lead(Ticket $ticket, array $from): ?array
     {
-        $message = $ticket->messages()->with(self::WITH)->whereRaw(self::BEFORE, [$from['sent_at'], $from['id']])->orderByDesc('sent_at')->orderByDesc('id')->first();
+        $message = $ticket->messages()->select(['id', 'sent_at', 'direction', 'origin', 'author_user_id'])->whereRaw(self::BEFORE, [$from['sent_at'], $from['id']])->orderByDesc('sent_at')->orderByDesc('id')->first();
         $note = TicketNote::query()->where('ticket_id', $ticket->id)->where('created_at', '<', $from['sent_at'])->orderByDesc('created_at')->orderByDesc('id')->first();
 
         // Na linha do tempo a nota vem depois da mensagem do mesmo segundo, então ela vence o empate.

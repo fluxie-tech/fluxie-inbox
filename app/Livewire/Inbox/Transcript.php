@@ -48,6 +48,10 @@ class Transcript extends Component
     #[Locked]
     public int $newestId = 0;
 
+    /** O `newestId` de antes do último evento: a viva que monta agora (ao selar) anima só o que passa disso. */
+    #[Locked]
+    public ?int $liveBase = null;
+
     #[Locked]
     public string $syncedAt = '';
 
@@ -253,6 +257,8 @@ class Transcript extends Component
             return;
         }
 
+        $this->liveBase = $this->newestId;
+
         $result = app(TranscriptSync::class)->run($user, $this->ticketId, [
             'pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
             'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty,
@@ -291,6 +297,7 @@ class Transcript extends Component
             'capped' => $more['capped'],
             'empty' => $this->empty,
             'newestId' => $this->newestId,
+            'liveBase' => $this->liveBase,
             'newestNoteId' => $this->newestNoteId,
             'ticketId' => $this->ticketId,
         ]);

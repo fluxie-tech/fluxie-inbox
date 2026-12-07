@@ -85,7 +85,13 @@ final class TranscriptSync
             return null;
         }
 
-        $owner = $this->ownerOf(Message::query()->where('ticket_id', $ticketId)->find($id), $state['pages']);
+        $message = Message::query()->where('ticket_id', $ticketId)->find($id);
+        $owner = $this->ownerOf($message, $state['pages']);
+
+        // O delta seguinte não avisa de novo a página por esta mesma versão da mensagem.
+        if ($message !== null) {
+            $state['seenUpdates'][$message->id] = $this->stamp($message);
+        }
 
         return ['state' => $state, 'notify' => $owner === null ? [] : [$owner], 'render' => false];
     }
@@ -137,7 +143,7 @@ final class TranscriptSync
      */
     private function delta(int $ticketId, array $state): Collection
     {
-        return Message::query()->where('ticket_id', $ticketId)
+        return Message::query()->select(['id', 'sent_at', 'updated_at'])->where('ticket_id', $ticketId)
             ->where(fn ($q) => $q->where('id', '>', $state['newestId'])->orWhere('updated_at', '>=', $state['syncedAt']))->get();
     }
 
