@@ -5,6 +5,7 @@ namespace Tests\Feature\Livewire;
 use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
+use App\Enums\TagScope;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Queue as QueueComponent;
@@ -14,6 +15,7 @@ use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
+use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\OutboundStatus;
 use App\Services\Inbox\OutgoingMessages;
@@ -116,14 +118,15 @@ class QueueRenderCountTest extends TestCase
         $queue->assertSee($new->contact->name);
     }
 
-    public function test_com_filtro_ativo_nunca_pula(): void
+    public function test_com_filtro_ativo_redesenha_quando_algo_visivel_muda(): void
     {
-        $hidden = $this->invisible();
         $tag = Tag::factory()->create();
 
+        // Um ticket visível fora do filtro ainda muda os contadores das abas: o digest vê e redesenha.
         foreach ([['tab' => 'meus'], ['tagId' => $tag->id], ['search' => 'zzz']] as $params) {
             $queue = $this->queue($params);
-            $queue->dispatch(self::UPDATED, ['ticket_id' => $hidden->id]);
+            $new = $this->ticket();
+            $queue->dispatch(self::UPDATED, ['ticket_id' => $new->id]);
             $this->assertTrue($this->rendered($queue), json_encode($params));
         }
     }
@@ -142,13 +145,14 @@ class QueueRenderCountTest extends TestCase
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
         $closed = $this->ticket(['status' => TicketStatus::ENCERRADO]);
-        $open = $this->ticket();
+        $this->ticket();
 
         $queue = $this->queue([], $admin);
         $queue->dispatch(self::UPDATED, ['ticket_id' => $closed->id]);
         $this->assertFalse($this->rendered($queue));
 
-        $queue->dispatch(self::UPDATED, ['ticket_id' => $open->id]);
+        $new = $this->ticket();
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $new->id]);
         $this->assertTrue($this->rendered($queue));
     }
 
@@ -216,7 +220,7 @@ class QueueRenderCountTest extends TestCase
 
     private function animated(Testable $t): bool
     {
-        return ! (($t->effects['transition']['skip'] ?? false) === true);
+        return $this->rendered($t) && ($t->effects['transition']['skip'] ?? false) !== true;
     }
 
     private function created(Testable $t, int $ticketId, int $messageId, ?string $direction): Testable
@@ -346,22 +350,98 @@ class QueueRenderCountTest extends TestCase
         $this->assertTrue($this->animated($queue));
     }
 
-    public function test_envio_pelo_painel_redesenha_na_hora_e_no_sent(): void
+    public function test_envio_pelo_painel_anima_na_hora_e_o_sent_sem_mudanca_visivel_nao_redesenha(): void
     {
         [$queue, $t] = $this->scene();
-        $renders = 0;
         $m = app(OutgoingMessages::class)->create($t, $this->me, 'ok');
 
         $this->created($queue, $t->id, $m->id, 'out');
-        $renders += (int) $this->rendered($queue);
         $this->assertTrue($this->animated($queue));
 
         app(OutboundStatus::class)->sent($m, $t->fresh(), ['id' => 'x']);
         $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
-        $renders += (int) $this->rendered($queue);
-        $this->assertFalse($this->animated($queue));
 
-        $this->assertSame(2, $renders);
+        $this->assertFalse($this->rendered($queue));
+    }
+
+    public function test_a_animacao_nao_e_engolida_pelo_digest_com_dados_iguais(): void
+    {
+        [$queue, , $u] = $this->scene();
+
+        $this->created($queue, $u->id, 0, 'in');
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]);
+
+        $this->assertTrue($this->animated($queue));
+    }
+
+    public function test_nota_nao_redesenha_a_fila(): void
+    {
+        [$queue, $t] = $this->scene();
+
+        TicketNote::factory()->for($t)->create();
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
+
+        $this->assertFalse($this->rendered($queue));
+    }
+
+    public function test_envio_pelo_celular_redesenha_uma_vez(): void
+    {
+        [$queue, , $u] = $this->scene();
+        $renders = 0;
+        $m = Message::factory()->for($u)->create(['direction' => MessageDirection::OUT, 'sent_at' => now()]);
+        $u->fresh()->recordOutbound(now());
+
+        $renders += (int) $this->rendered($this->created($queue, $u->id, $m->id, 'out'));
+        $renders += (int) $this->rendered($queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]));
+
+        $this->assertSame(1, $renders);
+    }
+
+    public function test_etiqueta_redesenha_uma_vez(): void
+    {
+        [$queue, $t] = $this->scene();
+        $renders = 0;
+
+        $t->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONVERSA]));
+        $renders += (int) $this->rendered($queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]));
+        $renders += (int) $this->rendered($queue->dispatch('tags-changed'));
+
+        $this->assertSame(1, $renders);
+    }
+
+    public function test_aba_encerrados_sempre_redesenha(): void
+    {
+        $queue = $this->queue(['tab' => 'encerrados']);
+
+        $this->assertTrue($this->rendered($queue->call('refresh')));
+        $this->assertTrue($this->rendered($queue->call('refresh')));
+    }
+
+    public function test_render_por_troca_de_aba_grava_o_digest(): void
+    {
+        [$queue, $t] = $this->scene();
+
+        $queue->set('tab', 'aguardando')->set('tab', 'todos');
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
+
+        $this->assertFalse($this->rendered($queue));
+    }
+
+    public function test_ticket_updated_e_troca_de_ordem_na_mesma_requisicao_desenham_a_ordem_nova(): void
+    {
+        $old = $this->ticket(['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
+        $new = $this->ticket(['waiting_since' => now()->subHour(), 'last_inbound_at' => now()->subHour()]);
+        $this->me->chooseQueueSort('urgente');
+        $queue = $this->queue();
+
+        $queue->update(calls: [
+            ['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $old->id]]], 'path' => ''],
+            ['method' => 'setQueueSort', 'params' => ['recente'], 'path' => ''],
+        ]);
+
+        $html = $queue->html();
+        $this->assertTrue($this->rendered($queue));
+        $this->assertLessThan(strpos($html, 'ticket-'.$old->id), strpos($html, 'ticket-'.$new->id));
     }
 
     public function test_message_created_sem_payload_redesenha_e_anima(): void

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Enums\MessageDirection;
 use App\Enums\QueueDensity;
 use App\Enums\TicketStatus;
@@ -74,8 +75,12 @@ class InboxQueueComponentTest extends TestCase
     {
         $aberto = $this->ticket('Alice Aberta');
 
-        $this->queue(['openTicketId' => $aberto->id])
-            ->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $aberto->id])
+        $queue = $this->queue(['openTicketId' => $aberto->id]);
+        $novo = $this->ticket('Beto Novo');
+
+        // Um dado visível novo, para a Fila redesenhar (sem mudança o digest pula o render).
+        $queue->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $novo->id])
+            ->assertSee('Beto Novo')
             ->assertDontSeeHtml('data-hide-below-lg');
     }
 
@@ -86,6 +91,7 @@ class InboxQueueComponentTest extends TestCase
         Message::factory()->for($ticket)->create(['direction' => MessageDirection::IN]);
         $queue = $this->queue();
 
+        app(MarkTicketSeenByAgent::class)($ticket->fresh(), $this->me, false);
         $seen = $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id]);
         $this->assertArrayHasKey('html', $seen->effects);
 
@@ -177,6 +183,7 @@ class InboxQueueComponentTest extends TestCase
 
         $this->mock(ClientPresence::class, fn ($m) => $m->shouldNotReceive('states'));
 
-        $queue->call('refresh')->assertSeeHtml('data-client-presence="[]"');
+        $this->ticket('Beto Novo');
+        $queue->call('refresh')->assertSee('Beto Novo')->assertSeeHtml('data-client-presence="[]"');
     }
 }

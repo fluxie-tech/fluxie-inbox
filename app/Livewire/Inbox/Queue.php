@@ -7,6 +7,7 @@ use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\TicketQueueQuery;
+use App\Support\QueueDigest;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Livewire\Attributes\Locked;
@@ -22,6 +23,9 @@ use Livewire\Livewire;
  *
  * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
  * `ticket.seen` de cartão sem selo não a redesenham. Os demais eventos (canal, contato, etiquetas, densidade) caem em `refresh()`.
+ * Antes de redesenhar, compara o digest dos dados visíveis (`QueueDigest`) com o do último desenho.
+ *
+ * @phpstan-import-type QueueData from QueueDigest
  */
 class Queue extends Component
 {
@@ -56,6 +60,21 @@ class Queue extends Component
     #[Locked]
     public array $arriving = [];
 
+    /** Digest (`QueueDigest`) do que foi desenhado por último; vazio na aba Encerrados. Só o servidor escreve. */
+    #[Locked]
+    public string $digest = '';
+
+    /**
+     * Dados lidos nesta requisição, que `unchanged()` e `render()` compartilham (propriedade privada não persiste); valem
+     * só com a mesma `$dataKey`, para um `setQueueSort` na mesma requisição não desenhar a ordem velha.
+     *
+     * @var QueueData|null
+     */
+    private ?array $data = null;
+
+    /** @var list<int|string|null>|null */
+    private ?array $dataKey = null;
+
     public function mount(?int $openTicketId = null): void
     {
         $this->openTicketId = $openTicketId;
@@ -73,7 +92,12 @@ class Queue extends Component
     #[On('tags-changed')]
     // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
     #[On('queue-density-changed')]
-    public function refresh(): void {}
+    public function refresh(): void
+    {
+        if ($this->unchanged()) {
+            $this->skipRender();
+        }
+    }
 
     /**
      * Pula quando o ticket nem está na lista nem a Fila poderia mostrá-lo; sem payload válido, redesenha.
@@ -93,6 +117,9 @@ class Queue extends Component
 
         if ($id !== null && $this->ignores($id)) {
             $this->skipRender();
+        } elseif ($id !== null && ! $this->animate && $this->unchanged()) {
+            // Sem `$id` o ouvinte redesenha; com a animação ligada o redesenho é o que a anima, mesmo com os dados iguais.
+            $this->skipRender();
         }
     }
 
@@ -106,7 +133,7 @@ class Queue extends Component
     {
         $id = $this->ticketFrom($payload);
 
-        if ($id === null || ! in_array($id, $this->unreadIds, true)) {
+        if ($id === null || ! in_array($id, $this->unreadIds, true) || $this->unchanged()) {
             $this->skipRender();
         }
     }
@@ -191,6 +218,76 @@ class Queue extends Component
         return $this->openTicketId;
     }
 
+    /**
+     * Pula quando nada visível mudou desde o último desenho; a aba Encerrados sempre redesenha. Grava o digest lido: se a requisição
+     * redesenha por outra chamada, o `render()` lê os mesmos dados (mesma `$dataKey`) e grava o mesmo digest.
+     */
+    private function unchanged(): bool
+    {
+        if ($this->tab === 'encerrados') {
+            return false;
+        }
+
+        $digest = $this->digestOf($this->read());
+        $same = $digest === $this->digest;
+        $this->digest = $digest;
+
+        return $same;
+    }
+
+    /** @param  QueueData  $data */
+    private function digestOf(array $data): string
+    {
+        $user = $this->user();
+
+        return QueueDigest::of($data, [
+            'compact' => $user->prefersCompactQueue(),
+            'sort' => $user->queue_sort->value,
+            'tab' => $this->tab,
+            'tagId' => $this->tagId,
+            'search' => $this->search,
+            'openTicketId' => $this->openTicketId,
+        ]);
+    }
+
+    /**
+     * A leitura da Fila, uma vez por requisição e por `$dataKey`. O selo do cartão aberto é zerado aqui, para o digest e o desenho
+     * verem o mesmo número.
+     *
+     * @return QueueData
+     */
+    private function read(): array
+    {
+        $user = $this->user();
+        $key = [$this->tab, $this->tagId, $this->search, $user->queue_sort->value, $this->openTicketId];
+
+        if ($this->data !== null && $this->dataKey === $key) {
+            return $this->data;
+        }
+
+        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort, withPresence: ! Livewire::isLivewireRequest());
+
+        // O responsável (ou qualquer um, sem responsável) está com a conversa aberta: o visto zera o selo em instantes, e desenhá-lo
+        // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.
+        $open = $this->drawn($data)->first(fn (Ticket $t): bool => $t->id === $this->openTicketId);
+        if ($open !== null && in_array($open->assigned_user_id, [null, $user->id], true)) {
+            $open->setAttribute('unread', 0);
+        }
+
+        $this->dataKey = $key;
+
+        return $this->data = $data;
+    }
+
+    /**
+     * @param  QueueData  $data
+     * @return EloquentCollection<int, Ticket>
+     */
+    private function drawn(array $data): EloquentCollection
+    {
+        return $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['waiting'])->concat($data['active']);
+    }
+
     public function render(): View
     {
         if (! $this->animate) {
@@ -198,18 +295,10 @@ class Queue extends Component
         }
 
         $user = $this->user();
+        $data = $this->read();
+        $drawn = $this->drawn($data);
 
-        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort, withPresence: ! Livewire::isLivewireRequest());
-
-        $drawn = $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['waiting'])->concat($data['active']);
-
-        // O responsável (ou qualquer um, sem responsável) está com a conversa aberta: o visto zera o selo em instantes, e desenhá-lo
-        // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.
-        $open = $drawn->first(fn (Ticket $t): bool => $t->id === $this->openTicketId);
-        if ($open !== null && in_array($open->assigned_user_id, [null, $user->id], true)) {
-            $open->setAttribute('unread', 0);
-        }
-
+        $this->digest = $this->tab === 'encerrados' ? '' : $this->digestOf($data);
         $this->drawnIds = array_values(array_map(intval(...), $drawn->modelKeys()));
         $this->unreadIds = array_values(array_map(intval(...), $drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->modelKeys()));
 
