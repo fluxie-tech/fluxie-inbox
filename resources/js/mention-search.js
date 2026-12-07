@@ -41,12 +41,15 @@ export function mentionAt(text, caret, start) {
 }
 
 /**
- * Os ids a enviar com a nota, lendo cada `@Nome` do texto: vale o escolhido na lista (`chosen`) e, sem escolha, a pessoa da lista
- * `people` cujo nome bate; nome que bate com mais de uma pessoa e não foi escolhido fica sem id. Em cada `@` vence o nome mais
- * longo ("@Ana Paula" não é "@Ana"). O servidor confere de novo quem pode ser avisado.
+ * Os ids a enviar com a nota, lendo cada `@Nome` do texto: para N ocorrências do mesmo nome valem os N últimos escolhidos na lista
+ * (`chosen`) com esse nome, na ordem em que foram escolhidos, e a k-ésima ocorrência pega o k-ésimo deles. Sem escolhido, vale a
+ * pessoa da lista `people` cujo nome bate; nome que bate com mais de uma pessoa e não foi escolhido fica sem id. Em cada `@`
+ * vence o nome mais longo ("@Ana Paula" não é "@Ana"). O servidor confere de novo quem pode ser avisado.
+ *
+ * shortcut: apagar o 2º @Nome depois de escolher os dois mantém o último escolhido, porque chosen só zera no envio (composer-mode.js:553); subir se aparecer troca de homônimo no meio da nota
  */
 export function resolveMentions(text, people, chosen) {
-    const ids = [];
+    const found = [];
 
     for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
         // "fulano@Ana.com" não é menção: o @ abre uma menção só no início ou depois de algo que não é letra nem número.
@@ -57,10 +60,20 @@ export function resolveMentions(text, people, chosen) {
         const rest = text.slice(at + 1);
         const hits = people.filter((p) => rest.startsWith(p.name) && !/^[\p{L}\p{N}]/u.test(rest.slice(p.name.length, p.name.length + 1)));
         const longest = Math.max(0, ...hits.map((p) => p.name.length));
-        const best = hits.filter((p) => p.name.length === longest);
-        const pick = best.find((p) => chosen.some((c) => c.id === p.id)) ?? (best.length === 1 ? best[0] : null);
 
-        if (pick !== null && !ids.includes(pick.id)) {
+        found.push(hits.filter((p) => p.name.length === longest));
+    }
+
+    const ids = [];
+    const seen = {};
+
+    for (const best of found) {
+        const picked = chosen.filter((c) => best.some((p) => p.id === c.id));
+        const asked = found.filter((other) => other.length > 0 && other[0].name === best[0]?.name).length;
+        const k = (seen[best[0]?.name] = (seen[best[0]?.name] ?? -1) + 1);
+        const pick = picked.length > 0 ? picked.slice(-asked)[k] : (best.length === 1 ? best[0] : null);
+
+        if (pick !== undefined && pick !== null && !ids.includes(pick.id)) {
             ids.push(pick.id);
         }
     }

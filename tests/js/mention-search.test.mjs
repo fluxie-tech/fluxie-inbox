@@ -49,6 +49,11 @@ test('resolveMentions: @Nome digitado que bate com uma pessoa só avisa; homôni
     assert.deepEqual(resolveMentions('oi @João', ana, [ana[3]]), [4]);
 });
 
+test('resolveMentions: homônimos, valem os últimos escolhidos, um por ocorrência do nome', () => {
+    assert.deepEqual(resolveMentions('oi @João', ana, [ana[2], ana[3]]), [4]);
+    assert.deepEqual(resolveMentions('@João e @João', ana, [ana[2], ana[3]]), [3, 4]);
+});
+
 test('resolveMentions: Ana e Ana Paula, o nome mais longo ganha, sem repetir', () => {
     assert.deepEqual(resolveMentions('@Ana Paula e @Ana e @Ana', ana, []), [2, 1]);
     assert.deepEqual(resolveMentions('@Ana Paula', ana, [ana[0]]), [2]);
