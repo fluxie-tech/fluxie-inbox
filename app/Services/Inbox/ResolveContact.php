@@ -32,7 +32,7 @@ class ResolveContact
 
             // O lid também pode mudar para o mesmo telefone: o atual substitui o guardado (e funde o registro só de lid dele).
             if ($lid !== null && $contact->lid !== $lid) {
-                $this->claimLid($contact, $lid);
+                $this->takeLid($contact, $lid);
             }
 
             // O push name é o que o cliente escolheu no WhatsApp: serve de nome até alguém editar o contato; depois, nunca.
@@ -53,6 +53,18 @@ class ResolveContact
         return $byPhone ?? ($lid === null ? null : Contact::query()->where('lid', $lid)->first());
     }
 
+    /** Contato novo: findExisting já provou que ninguém tem esse lid (a trava consultiva cobre a corrida). */
+    private function takeLid(Contact $contact, string $lid): void
+    {
+        if ($contact->exists) {
+            $this->claimLid($contact, $lid);
+
+            return;
+        }
+
+        $contact->lid = $lid;
+    }
+
     /**
      * O lid pode já pertencer a outro registro (criado antes de o telefone aparecer). Sendo um registro só de lid, ele é
      * fundido neste; qualquer outro dono (que já tem telefone) o mantém, sem violar o índice único e travar a ingestão.
@@ -67,7 +79,7 @@ class ResolveContact
             return;
         }
 
-        if ($contact->exists && $owner->wa_id === null) {
+        if ($owner->wa_id === null) {
             app(MergeLidContact::class)($contact, $owner);
             $contact->lid = $lid;
         }
