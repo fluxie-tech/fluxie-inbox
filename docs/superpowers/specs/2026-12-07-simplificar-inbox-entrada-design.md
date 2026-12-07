@@ -83,7 +83,15 @@ Levantados por quatro leitores (ingestão; acks e mídia; contato; histórico e 
 | M2 | Bug (não confirmado) | Baixo | `HandleWahaEvent.php:65,89-102`, `IncomingMessage.php:97` (`ProtoMedia::isHdChild`, `ProtoMedia.php:17-25`) | Menor pendente. A filha HD de foto ou vídeo é ignorada na entrada. Se o WAHA mandar `message.ack` com o id dela, o ack tenta 6× e grava "Ack descartado" (até 3 avisos por mídia). Nenhum teste, fixture ou spec mostra esse ack | Primeiro a evidência. Depois: guardar o id da filha num cache curto (`waha:hd-filha:{canal}:{id}`, 10 min) no ramo que a ignora; `ApplyAck` trata esse id como feito. Ack que chega antes da filha segue como hoje | S |
 | R1 | Realtime | Médio | `AnnounceInbound.php:47` (pelo laço de `RecoverMessages.php:32-39`) | Na recuperação, 1 `TicketUpdated` por mensagem, cada um na sua transação: N avisos do mesmo ticket pela fila `realtime` e pelo Reverb (a Fila já ignora os repetidos pelo digest) | Na recuperação, um aviso por ticket no fim da rodada. Atinge também a importação (`ImportHistory.php:64-67` chama `ingest` em modo `RECOVERED` nos chats abertos): pede uma marca nova no caminho de 6 assinaturas e um ponto de despacho em cada laço | L |
 
-**Evidência do M2:** procurar "Ack descartado" no log e, em `waha_events`, um `message.ack` cujo id é de um `message`/`message.any`
+**Aprovação do dono (07/12):** abordagem 1 (E1–E14). R1 fica de fora. M2: busca de evidência autorizada no staging e na
+production, só leitura.
+
+**Resultado da busca do M2 (07/12):** consulta em `waha_events` (filha = `messageAssociation.associationType` 5 ou 10; ack casado
+pelo trecho final do id, por canal). Staging: 3 filhas HD, todas recebidas, cada uma com ack e com linha em `messages`; production:
+1 filha, sem ack. Nenhum ack sem linha, nenhum "Ack descartado" nos logs disponíveis. O caso do item (HD enviado pelo celular) não
+aparece em nenhum dos dois: **M2 não entra**, volta para `menores-pendentes` com a nota de como confirmar.
+
+**Como a evidência foi buscada:** procurar "Ack descartado" no log e, em `waha_events`, um `message.ack` cujo id é de um `message`/`message.any`
 ignorado como filha HD (mandar foto e vídeo HD pelo celular no staging). Ler logs ou o banco do staging ou da production precisa do
 OK do dono. Sem evidência, o M2 volta para `menores-pendentes` com esta nota.
 

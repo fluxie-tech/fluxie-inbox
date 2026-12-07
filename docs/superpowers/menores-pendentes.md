@@ -97,6 +97,11 @@ Branch `fix/arestas-inbox`.
   mandar `message.ack` com o id da filha HD enviada pelo celular, o ack não acha linha, tenta 6 vezes e grava um `Log::warning`
   ("Ack descartado"). Até 3 avisos por foto ou vídeo HD. Não confirmado se o ack vem com o id da filha. Saída: guardar o id da filha
   num cache curto e tratar o ack como feito.
+  - 07/12, `refactor/simplificar-inbox-entrada` (com OK do dono, só leitura): em `waha_events` desde 30/11, o staging tem 3 eventos de
+    filha HD (todas recebidas, `fromMe` falso), cada uma com ack e com linha gravada; a production tem 1, sem ack. Nenhum ack sem linha
+    nos dois, e nenhum "Ack descartado" nos logs dos contêineres (só cobrem desde o reinício de 07/12; o worker não grava arquivo em
+    `storage/logs`). Falta o caso do item: foto ou vídeo HD **enviado pelo celular**. Para confirmar: enviar um pelo celular do
+    número de teste do staging e repetir a consulta (consulta descrita na spec da 1a, `docs/superpowers/specs/2026-12-07-simplificar-inbox-entrada-design.md`).
 
 ## Carga preguiçosa (N+1) que a suíte não alcança
 
