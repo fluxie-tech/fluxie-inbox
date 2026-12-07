@@ -45,7 +45,7 @@ class ApplyAck
 
         // Depois de editar, o WhatsApp manda os acks com o id da ação de edição: a mensagem é a editada.
         $message ??= Message::query()
-            ->where('channel_id', $event->channel_id)
+            ->where('channel_id', $channelId)
             ->whereIn('id', MessageEdit::query()->select('message_id')->where('action_id', $waId))
             ->lockForUpdate()
             ->first();
