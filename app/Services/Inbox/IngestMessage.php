@@ -32,6 +32,10 @@ class IngestMessage
 
     public function __invoke(WahaEvent $event): ?Message
     {
+        if (CallReplyEcho::matches($event)) {
+            return null;
+        }
+
         $channel = $event->channel;
         $incoming = $channel === null ? null : IncomingMessage::fromEvent($event);
 
@@ -55,15 +59,23 @@ class IngestMessage
             $mode = IngestMode::RECOVERED;
         }
 
-        $pending = $incoming->fromMe && in_array($incoming->type, ['text', 'media'], true) ? $this->echo->match($channel, $contact, $incoming) : null;
+        $adopted = $this->adoptPanelEcho($channel, $contact, $incoming);
 
-        if ($pending !== null) {
-            return $this->echo->adopt($pending, $incoming);
+        if ($adopted !== null) {
+            return $adopted;
         }
 
         $freshAt = $this->freshAt($event, $incoming, $mode);
 
         return ($this->store)($channel, $contact, $incoming, $mode, $freshAt, $event->received_at);
+    }
+
+    /** O eco de uma mensagem enviada pelo painel não é mensagem nova: a pendente é adotada. */
+    private function adoptPanelEcho(Channel $channel, Contact $contact, IncomingMessage $incoming): ?Message
+    {
+        $pending = $incoming->fromMe && in_array($incoming->type, ['text', 'media'], true) ? $this->echo->match($channel, $contact, $incoming) : null;
+
+        return $pending === null ? null : $this->echo->adopt($pending, $incoming);
     }
 
     /**

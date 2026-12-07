@@ -85,6 +85,24 @@ class CallReplyEchoTest extends TestCase
         return Ticket::query()->sole();
     }
 
+    public function test_ingest_message_ignora_o_eco_da_ligacao_sem_o_job(): void
+    {
+        $event = WahaEvent::create([
+            'waha_event_id' => 'evt_'.uniqid(),
+            'channel_id' => $this->channel->id,
+            'event' => 'message.any',
+            'session' => 'main',
+            'payload' => ['event' => 'message.any', 'session' => 'main', 'payload' => [
+                'id' => 'true_5516997524950@c.us_'.uniqid(), 'from' => '5516999990001@c.us', 'to' => self::PEER,
+                'fromMe' => true, 'source' => 'api', 'body' => CallSettings::message(), 'timestamp' => 1_793_000_100, 'hasMedia' => false,
+            ]],
+            'received_at' => now(),
+        ]);
+
+        $this->assertNull(app(IngestMessage::class)($event));
+        $this->assertSame(0, Message::query()->count());
+    }
+
     public function test_eco_da_mensagem_de_ligacao_sem_ticket_nao_abre_ticket(): void
     {
         $this->assertNull($this->echo(CallSettings::message()));
