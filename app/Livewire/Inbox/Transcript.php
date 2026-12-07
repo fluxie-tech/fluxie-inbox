@@ -223,9 +223,6 @@ class Transcript extends Component
 
     public function loadOlder(TranscriptQuery $query): void
     {
-        $user = auth()->user();
-        assert($user instanceof User);
-
         $ticket = $this->readable();
         $from = $this->pages[0]['from'] ?? null;
         $cursor = $ticket === null || $from === null ? null : $query->older($ticket, $from);
