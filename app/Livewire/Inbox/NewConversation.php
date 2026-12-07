@@ -67,6 +67,7 @@ class NewConversation extends Component
     public function tagsChanged(): void
     {
         // Sem contato escolhido e com busca curta a janela não desenha contato algum, logo nenhuma etiqueta.
+        // Espelha a regra de NewConversationChoices::forView (contato nulo e busca >= 2); as duas mudam juntas.
         if ($this->contactId === null && mb_strlen(trim($this->search)) < 2) {
             $this->skipRender();
         }
