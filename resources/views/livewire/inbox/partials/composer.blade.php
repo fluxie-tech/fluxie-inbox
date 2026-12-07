@@ -29,10 +29,6 @@
             </div>
         @endif
 
-        @if ($canCompose && $ticket->channel->status !== \App\Enums\ChannelStatus::WORKING)
-            <p class="mb-1.5 truncate rounded-md bg-warn-soft px-3 py-1.5 text-xs text-warn" role="status" title="O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).">O WhatsApp deste canal está desconectado. As mensagens ficam aguardando e saem sozinhas quando a conexão voltar (por até 24 h).</p>
-        @endif
-
         @if ($canCompose)
             @if (! $canReply)
                 {{-- Sem dono: com colega na conversa (ou presença ainda desconhecida) fica o Assumir; sem colega, o campo e o envio assume. --}}

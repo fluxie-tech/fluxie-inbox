@@ -113,12 +113,10 @@ e tratar o que aparecer.
 ## Achados de 06/12 (navegador leve 2, parte 1b)
 
 - 06/12, perf/navegador-leve-2-limpezas (achado na conferência visual, anterior à fatia): `resources/views/components/conversation-header-line.blade.php:13` — no Histórico com a ficha aberta em 360x800 a página rola 25 px na horizontal (`scrollWidth` 385 > 360); a linha do cabeçalho com `basis-full` não encolhe. Em 390 não ocorre.
-- 06/12, perf/navegador-leve-2-limpezas (observação, anterior à fatia): `resources/views/livewire/inbox/composer.blade.php:33` — com o canal fora, o compositor ainda mostra o aviso amarelo "O WhatsApp deste canal está desconectado..." além da faixa do topo. Decidir se fica (é contextual ao envio) ou sai pela regra da faixa.
 
 ## Achados de 06/12 (navegador leve 2, parte 2)
 
 - 06/12, perf/navegador-leve-2-bolha (anterior à fatia, mesma posição `end-1 top-1` da main): `resources/css/app.css:335` (`.bubble-menu`) — no toque o botão mínimo da bolha mede 32x24, abaixo do alvo de 44 px; e em 360x800 o círculo dele cobre o rótulo "Você" acima da figurinha da equipe.
-- 06/12, perf/navegador-leve-2-bolha (anterior à fatia): `resources/views/livewire/settings/auto-close.blade.php:14-16` — o erro de `idleMinutes` aparece duas vezes: no `flux:error` do campo (div role=alert) e no `<p class="text-danger">` do `@error` manual. Tirar um dos dois.
 
 ## Achados de 07/12 (navegador leve 2, parte 3)
 

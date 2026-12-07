@@ -198,13 +198,12 @@ class OutboxResendTest extends TestCase
             ->assertSee('sai sozinha quando a conexão voltar');
     }
 
-    public function test_faixa_de_aviso_quando_o_canal_nao_esta_conectado(): void
+    public function test_composer_nao_repete_o_aviso_do_canal_fora(): void
     {
         $this->ticket->channel()->firstOrFail()->update(['status' => ChannelStatus::STOPPED]);
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
-            ->assertSee('WhatsApp deste canal está desconectado')
-            ->assertSee('saem sozinhas quando a conexão voltar');
+            ->assertDontSee('WhatsApp deste canal está desconectado');
     }
 
     public function test_sem_faixa_quando_o_canal_esta_conectado(): void
