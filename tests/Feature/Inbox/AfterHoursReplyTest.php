@@ -16,11 +16,13 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\WahaEvent;
 use App\Models\Workflow;
+use App\Services\Inbox\AfterHoursReply;
 use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\SendTicketMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
@@ -167,6 +169,33 @@ class AfterHoursReplyTest extends TestCase
         $this->ingest($this->inbound());
 
         $this->assertSame(0, $this->botMessages());
+    }
+
+    private function incomingNow(): Message
+    {
+        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO, withWorkflow: true, humanAt: CarbonImmutable::now()->subDay());
+
+        return Message::factory()->create([
+            'ticket_id' => $ticket->id,
+            'direction' => MessageDirection::IN,
+            'origin' => MessageOrigin::CONTATO,
+            'sent_at' => now(),
+        ]);
+    }
+
+    public function test_aviso_desligado_nao_consulta_o_horario(): void
+    {
+        Setting::put('after_hours_enabled', false, 'boolean');
+        $incoming = $this->incomingNow();
+        $sql = [];
+        DB::listen(function ($query) use (&$sql): void {
+            if (str_contains($query->sql, '"business_hours"') || str_contains($query->sql, '"holidays"')) {
+                $sql[] = $query->sql;
+            }
+        });
+
+        $this->assertNull(app(AfterHoursReply::class)($incoming));
+        $this->assertSame([], $sql);
     }
 
     public function test_texto_configurado_substitui_o_padrao(): void
