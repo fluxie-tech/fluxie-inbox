@@ -279,7 +279,7 @@ class ThemeTokensTest extends TestCase
     /** Aviso de apagada e separador de dia ficam direto sobre o fundo da conversa: `ink-2`, nunca `ink-3`. */
     public function test_aviso_de_apagada_e_separador_de_dia_nao_usam_ink_3(): void
     {
-        $lines = file(dirname(__DIR__, 2).'/resources/views/livewire/inbox/transcript.blade.php') ?: [];
+        $lines = file(dirname(__DIR__, 2).'/resources/views/livewire/inbox/timeline.blade.php') ?: [];
         $checked = 0;
 
         foreach ($lines as $line) {
