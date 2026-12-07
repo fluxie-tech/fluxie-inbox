@@ -169,29 +169,32 @@ test('botão direito noutra bolha com o menu aberto também troca sem passar por
 });
 
 /** Linha da bolha 7 com o botão mínimo; `track` lê só `closest`, `dataset` e `activeElement`. */
-const trackRig = (focused) => {
+const trackRig = (focused, t) => {
     const { component } = menu({});
     const button = {};
     const bubble = { dataset: { messageMenu: '7' }, querySelector: () => button };
     const row = { closest: (sel) => (sel === '.msg-row' ? { querySelector: () => bubble } : null) };
 
-    globalThis.document = { ...globalThis.document, activeElement: focused ? button : null };
+    const saved = globalThis.document;
+
+    t.after(() => { globalThis.document = saved; });
+    globalThis.document = { ...saved, activeElement: focused ? button : null };
     component.actionsOpen = false;
     Object.assign(component, { hoverId: 7, menuFits: true, floatMenu: false });
 
     return { component, row };
 };
 
-test('mesma bolha: depois do blur do botão mínimo o mouse traz o flutuante de volta', () => {
-    const { component, row } = trackRig(false);
+test('mesma bolha: depois do blur do botão mínimo o mouse traz o flutuante de volta', (t) => {
+    const { component, row } = trackRig(false, t);
 
     component.track({ type: 'mouseover', target: row });
 
     assert.equal(component.floatMenu, true);
 });
 
-test('mesma bolha com o botão mínimo focado: o flutuante fica escondido', () => {
-    const { component, row } = trackRig(true);
+test('mesma bolha com o botão mínimo focado: o flutuante fica escondido', (t) => {
+    const { component, row } = trackRig(true, t);
 
     component.track({ type: 'mouseover', target: row });
 
@@ -211,4 +214,12 @@ test('cancelar a edição devolve o foco à bolha editada', () => {
     assert.deepEqual(focused, [7]);
     assert.equal(component.editingId, null);
     assert.equal(component.editNotice, '');
+});
+
+test('mesma bolha: focusin fora do botão mínimo não religa o flutuante', (t) => {
+    const { component, row } = trackRig(false, t);
+
+    component.track({ type: 'focusin', target: row });
+
+    assert.equal(component.floatMenu, false);
 });

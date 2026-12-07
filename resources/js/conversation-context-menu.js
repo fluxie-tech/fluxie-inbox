@@ -119,10 +119,10 @@ document.addEventListener('alpine:init', () => {
             const focusOnButton = event.type === 'focusin' && target.closest('[data-menu-button]') !== null;
 
             if (id === this.hoverId) {
-                // Escondido enquanto o botão mínimo desta bolha tem o foco; fora dele, o mouse traz o flutuante de volta.
+                // Escondido enquanto o botão mínimo desta bolha tem o foco; fora dele, só o mouse traz o flutuante de volta.
                 const button = bubble.querySelector('[data-menu-button]');
 
-                this.floatMenu = this.menuFits && !focusOnButton && !(button && button === document.activeElement);
+                this.floatMenu = event.type === 'focusin' ? this.floatMenu && !focusOnButton : this.menuFits && !(button && button === document.activeElement);
 
                 return;
             }
