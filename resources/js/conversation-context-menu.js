@@ -265,7 +265,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         closeAll() {
-            if (!this.open && !this.actionsOpen && !this.barOpen && !this.floatMenu && !this.floatReact) return;
+            if (!this.open && !this.actionsOpen && !this.barOpen && !this.floatMenu && !this.floatReact && this.hoverId === null) return;
 
             this.closeOthers();
             this.closeActions();

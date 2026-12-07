@@ -223,3 +223,13 @@ test('mesma bolha: focusin fora do botão mínimo não religa o flutuante', (t) 
 
     assert.equal(component.floatMenu, false);
 });
+
+test('closeAll com os flutuantes escondidos ainda limpa o hoverId', () => {
+    const { component } = menu({ messageMenu: '7' });
+
+    component.actionsOpen = false;
+    component.hoverId = 7;
+    component.closeAll();
+
+    assert.equal(component.hoverId, null);
+});
