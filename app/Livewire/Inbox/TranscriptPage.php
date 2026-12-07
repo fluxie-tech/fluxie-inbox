@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ContactFromCard;
 use App\Models\Message;
 use App\Models\User;
+use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
 use App\Services\Inbox\TranscriptQuery;
 use App\Services\Inbox\TranscriptTimeline;
@@ -67,9 +68,13 @@ class TranscriptPage extends Component
     #[On('transcript-page.{ticketId}.{pageId}')]
     public function refreshPage(): void {}
 
-    /** Só o autor apaga a própria nota; o aviso oferece "Desfazer" (ver `Transcript::restoreNote`). */
+    /** Só o autor apaga a própria nota, e só enquanto ainda lê o ticket; o aviso oferece "Desfazer" (ver `Transcript::restoreNote`). */
     public function deleteNote(int $noteId, TicketNoteTrash $trash): void
     {
+        if (! app(TicketLookup::class)->canSee($this->user(), $this->ticketId)) {
+            return;
+        }
+
         $note = $trash->find($this->ticketId, $noteId);
 
         if ($note === null) {

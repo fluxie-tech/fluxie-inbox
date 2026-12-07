@@ -177,6 +177,22 @@ class TranscriptPageTest extends TestCase
         $this->assertNotNull($from);
     }
 
+    public function test_autor_que_nao_le_mais_o_ticket_nao_apaga_a_nota(): void
+    {
+        $setor = Sector::factory()->create();
+        $autor = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $autor->sectors()->attach($setor);
+        $this->ticket->update(['assigned_user_id' => $autor->id, 'sector_id' => $setor->id]);
+        $nota = TicketNote::factory()->for($this->ticket)->create(['user_id' => $autor->id]);
+
+        // Transferido para um setor que o autor não cobre e sem ele como responsável: ele já não lê o ticket.
+        $this->ticket->update(['assigned_user_id' => $this->me->id, 'sector_id' => Sector::factory()->create()->id]);
+
+        $this->page(null, null, ['oldest' => false], $autor)->call('deleteNote', $nota->id)->assertNotDispatched('toast-show');
+
+        $this->assertNotNull(TicketNote::query()->find($nota->id));
+    }
+
     public function test_usuario_sem_permissao_recebe_pagina_vazia(): void
     {
         $this->msg(1, ['body' => 'segredo']);
