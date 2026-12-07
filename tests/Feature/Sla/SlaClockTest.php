@@ -338,4 +338,20 @@ class SlaClockTest extends TestCase
         $this->assertSame(1, $reads('business_hours'), 'as faixas são lidas uma vez por rodada, não uma por ticket');
         $this->assertSame(1, $reads('holidays'), 'os feriados são lidos uma vez por rodada, não uma por ticket');
     }
+
+    public function test_rodada_sem_ticket_a_agendar_nao_le_o_expediente(): void
+    {
+        $this->at('2026-10-30 10:00');
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->tick();
+
+        $log = DB::getQueryLog();
+        DB::disableQueryLog();
+        $reads = fn (string $table): int => count(array_filter($log, fn (array $q): bool => str_contains($q['query'], 'from "'.$table.'"')));
+
+        $this->assertSame(0, $reads('business_hours'), 'rodada sem ticket não deve ler as faixas');
+        $this->assertSame(0, $reads('holidays'), 'rodada sem ticket não deve ler os feriados');
+    }
 }

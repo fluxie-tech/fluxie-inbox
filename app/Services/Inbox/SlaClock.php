@@ -99,7 +99,6 @@ final class SlaClock
     private function schedule(): int
     {
         $seconds = CompanySettings::slaMinutes() * 60;
-        $hours = $this->hours->snapshot();
         $scheduled = 0;
 
         $tickets = $this->open()
@@ -108,6 +107,13 @@ final class SlaClock
             ->orderBy('id')
             ->limit(self::BATCH)
             ->get(['id', 'waiting_since']);
+
+        if ($tickets->isEmpty()) {
+            return 0;
+        }
+
+        // Lido só depois de saber que há o que agendar: a rodada do minuto quase sempre vem vazia.
+        $hours = $this->hours->snapshot();
 
         foreach ($tickets as $ticket) {
             $since = $ticket->waiting_since;
