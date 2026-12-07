@@ -3,9 +3,7 @@
 namespace App\Livewire\Inbox;
 
 use App\Actions\Inbox\MarkTicketSeenByAgent;
-use App\Models\Message;
 use App\Models\Ticket;
-use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
@@ -22,11 +20,11 @@ use Livewire\Component;
  * quando a lista muda. Vive fora do `Inbox` para que digitar, abrir painéis e eventos da lista não o toquem; o evento de mensagem (ou o
  * `transcript-refresh` do `Inbox`) apenas avisa as páginas. Os valores padrão são seguros: uma aba aberta antes do deploy pode mandar um
  * snapshot sem as propriedades novas, e o casco então se reconstrói em vez de quebrar.
+ *
+ * @phpstan-import-type State from TranscriptSync
  */
 class Transcript extends Component
 {
-    private const TS = 'Y-m-d H:i:s';
-
     #[Locked]
     public int $ticketId;
 
@@ -80,42 +78,27 @@ class Transcript extends Component
     /** @var array{hasMore: bool, capped: bool}|null O `more` que o `loadOlder` já calculou, para o `render` da mesma requisição. */
     private ?array $more = null;
 
-    public function mount(int $ticketId, TranscriptQuery $query): void
+    public function mount(int $ticketId): void
     {
         $this->ticketId = $ticketId;
-        $this->open($query);
+        $this->open();
     }
 
     /** Monta o estado de quem abre a conversa agora; também reconstrói o casco quando o snapshot veio sem ele. */
-    private function open(TranscriptQuery $query): void
+    private function open(): void
+    {
+        $opened = app(TranscriptSync::class)->open($this->user(), $this->readable());
+
+        $this->apply($opened['state']);
+        $this->newestNoteId = $opened['newestNoteId'];
+    }
+
+    private function user(): User
     {
         $user = auth()->user();
         assert($user instanceof User);
 
-        // Antes de qualquer consulta: o que mudar depois deste instante o delta encontra.
-        $now = now()->format(self::TS);
-        $ticket = $this->readable();
-        $open = $ticket === null ? ['from' => null, 'live' => null] : $query->opening($ticket);
-
-        $this->nextPage = 1;
-        $pages = [['id' => $this->nextPage++, 'from' => $open['from'], 'to' => $open['live'], 'notes' => '0:0']];
-
-        if ($open['live'] !== null) {
-            $pages[] = ['id' => $this->nextPage++, 'from' => $open['live'], 'to' => null, 'notes' => '0:0'];
-        }
-
-        $signatures = $query->noteSignatures($ticket, $pages);
-        $this->pages = array_map(fn (array $page): array => [...$page, 'notes' => $signatures[$page['id']]], $pages);
-
-        $messages = Message::query()->where('ticket_id', $this->ticketId);
-        $this->newestId = $ticket === null ? 0 : (clone $messages)->latest('id')->first(['id'])->id ?? 0;
-        $this->seenUpdates = $ticket === null ? [] : $messages->where('updated_at', '>=', $now)->get()
-            ->mapWithKeys(fn (Message $message): array => [$message->id => (string) $message->updated_at?->format(self::TS)])->all();
-        $this->newestNoteId = $ticket === null ? 0 : TicketNote::query()->where('ticket_id', $this->ticketId)->latest('id')->first(['id'])->id ?? 0;
-        $this->canReply = $ticket !== null && $user->can('reply', $ticket);
-        $this->day = now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d');
-        $this->empty = $this->newestId === 0 && ! array_filter($signatures, fn (string $signature): bool => $signature !== '0:0');
-        $this->syncedAt = $now;
+        return $user;
     }
 
     private function readable(): ?Ticket
@@ -287,19 +270,17 @@ class Transcript extends Component
             return;
         }
 
-        if ($this->pages === [] || $this->syncedAt === '') {
+        $state = $this->state();
+
+        if ($state === null) {
             return;
         }
 
         $this->liveBase = $this->newestId;
 
-        $result = app(TranscriptSync::class)->run($user, $this->readable(), [
-            'pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
-            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty,
-        ], $payload, $all, $liveListens);
+        $result = app(TranscriptSync::class)->run($user, $this->readable(), $state, $payload, $all, $liveListens);
 
-        ['pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
-            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty] = $result['state'];
+        $this->apply($result['state']);
 
         foreach ($result['notify'] as $pageId) {
             $this->dispatch($this->event($pageId));
@@ -310,10 +291,34 @@ class Transcript extends Component
         }
     }
 
+    /**
+     * O estado de agora; nulo no snapshot de antes do deploy (sem as páginas), que o `render` reconstrói.
+     *
+     * @return State|null
+     */
+    private function state(): ?array
+    {
+        if ($this->pages === [] || $this->syncedAt === '') {
+            return null;
+        }
+
+        return [
+            'pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
+            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty,
+        ];
+    }
+
+    /** @param  State  $state */
+    private function apply(array $state): void
+    {
+        ['pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
+            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty] = $state;
+    }
+
     public function render(TranscriptQuery $query): View
     {
         if ($this->pages === [] || $this->syncedAt === '') {
-            $this->open($query);
+            $this->open();
         }
 
         // O casco não tem bolha com nome de transição: quem anima a mensagem nova é a página viva.

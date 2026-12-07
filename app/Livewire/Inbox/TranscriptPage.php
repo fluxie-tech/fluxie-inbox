@@ -78,10 +78,7 @@ class TranscriptPage extends Component
 
         $this->authorize('delete', $note);
 
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        $token = $trash->delete($note, $user);
+        $token = $trash->delete($note, $this->user());
 
         Flux::toast(text: 'Nota apagada.', duration: 8000, action: ['label' => 'Desfazer', 'event' => 'undo-note-delete', 'params' => ['token' => $token]]);
     }
