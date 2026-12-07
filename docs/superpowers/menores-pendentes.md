@@ -119,7 +119,7 @@ e tratar o que aparecer.
 
 - 06/12, perf/navegador-leve-2-bolha: `resources/js/conversation-context-menu.js:97` (`track`) — depois de Tab no botão mínimo e blur, o flutuante do menu não volta enquanto o mouse segue na mesma bolha (mesmo `hoverId`); só ao trocar de bolha. Corrigir pede decidir quando religar o flutuante sem piscar com o botão focado.
 - 06/12, perf/navegador-leve-2-bolha: `resources/views/livewire/inbox/transcript.blade.php:208-212` (Reenviar) — sem o `data-flux-loading` do `flux:button`, um segundo clique rápido não reenvia (trava atômica no `ResendTicketMessage`), mas mostra o aviso "Esta mensagem não pode ser reenviada" (`Inbox.php:281`). Silenciar o aviso quando a mensagem acabou de sair do estado de falha, ou travar o botão no cliente.
-- 06/12, perf/navegador-leve-2-bolha (anterior à fatia): `resources/views/livewire/inbox/transcript.blade.php:90` (`@foreach ($timeline)`) — "Ver anteriores" pausa um áudio que esteja tocando. As mensagens antigas entram antes das linhas com chave `message-{id}`; o morph desanexa e reanexa as linhas seguintes, e mover o `<audio>` o pausa (visto na conferência: `pause` ~500 ms depois, mesmo nó). Também: depois de Cancelar a edição o foco cai no body (`resources/js/conversation-context-menu.js:506`, `cancelEdit()` não chama `focusBubble`).
+- 06/12, perf/navegador-leve-2-bolha (anterior à fatia): depois de Cancelar a edição o foco cai no body (`resources/js/conversation-context-menu.js:506`, `cancelEdit()` não chama `focusBubble`). (A pausa do áudio no "Ver anteriores" foi resolvida pela parte 3, #200.)
 - 06/12, perf/navegador-leve-2-bolha (anterior à fatia, mesma posição `end-1 top-1` da main): `resources/css/app.css:335` (`.bubble-menu`) — no toque o botão mínimo da bolha mede 32x24, abaixo do alvo de 44 px; e em 360x800 o círculo dele cobre o rótulo "Você" acima da figurinha da equipe.
 - 06/12, perf/navegador-leve-2-bolha (anterior à fatia): `resources/views/livewire/settings/auto-close.blade.php:14-16` — o erro de `idleMinutes` aparece duas vezes: no `flux:error` do campo (div role=alert) e no `<p class="text-danger">` do `@error` manual. Tirar um dos dois.
 
@@ -134,3 +134,12 @@ e tratar o que aparecer.
   - O "Ver anteriores" já pausava o áudio antes, o que a parte 3 resolveu.
 - 07/12, perf/navegador-leve-2-paginas (#200): na conferência local, um menu aberto numa bolha fecha quando outra bolha da mesma página é
   redesenhada (reação). O menu não pula para outra bolha. Antes acontecia o mesmo, porque a conversa inteira era redesenhada.
+
+## Achados de 07/12 (navegador leve 2, parte 4)
+
+- 07/12, perf/navegador-leve-2-fila (#201), conferência local: o anel de foco do cartão da Fila (Tab) mostra só as linhas de cima e
+  de baixo. Os lados parecem cortados pelo contêiner (`resources/css/app.css`, `.queue-card`).
+- 07/12, #201, staging rc.9: o hover e o cartão aberto têm a mesma cor (`--color-muted`), então com o mouse sobre um cartão não dá
+  para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final).
+- 07/12, #201, revisão da Tarefa 3: um cartão que entra na lista num redesenho, com o cliente já digitando, só mostra
+  "digitando…" no próximo evento pelo Echo. O seed da store só roda na carga. Antes da parte 4 já era assim.
