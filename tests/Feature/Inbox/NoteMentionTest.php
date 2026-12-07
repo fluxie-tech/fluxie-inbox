@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\TicketUpdated;
 use App\Livewire\Alerts\Bell;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
@@ -17,8 +18,10 @@ use App\Services\Inbox\TicketNoteTrash;
 use App\Services\Inbox\TranscriptQuery;
 use App\Support\NoteBody;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class NoteMentionTest extends TestCase
@@ -222,6 +225,21 @@ class NoteMentionTest extends TestCase
 
         $this->assertSame(10, substr_count($html, 'data-mention'));
         $this->assertLessThanOrEqual(2, $users);
+    }
+
+    public function test_nota_aparece_a_todos_mesmo_se_o_aviso_falhar(): void
+    {
+        Event::fake([TicketUpdated::class]);
+        Notification::shouldReceive('send')->andThrow(new RuntimeException('falhou'));
+        $me = $this->writer();
+        $maria = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Maria']);
+        $ticket = $this->ticket($me);
+
+        $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->set('draft', 'Oi @Maria')->call('saveNote', [$maria->id]);
+
+        $component->assertHasNoErrors()->assertSet('draft', '');
+        $this->assertSame(1, TicketNote::query()->where('ticket_id', $ticket->id)->count());
+        Event::assertDispatched(TicketUpdated::class);
     }
 
     public function test_mentionable_e_negado_em_conversa_encerrada(): void
