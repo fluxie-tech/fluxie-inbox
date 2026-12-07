@@ -113,28 +113,43 @@ class InboxQueryCountTest extends TestCase
 
         $count = $this->queries(fn () => $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']));
 
-        // Mensagem recebida com a conversa aberta: o casco sincroniza e marca como visto.
+        // O Transcript recebe message.created (direction in): visibilidade, visto, releitura e delta de mensagens.
         $this->assertSame(10, $count);
     }
 
-    public function test_fila_conta_consultas(): void
+    public function test_fila_monta_conta_consultas(): void
     {
-        $count = $this->queries(function (): void {
-            Livewire::actingAs($this->me)->test(QueueComponent::class)->call('$refresh');
-        });
+        $count = $this->queries(fn () => Livewire::actingAs($this->me)->test(QueueComponent::class));
 
-        // Montagem da Fila e um $refresh: etiquetas, tickets, contagens das abas, encerrados recentes.
-        $this->assertSame(21, $count);
+        // Montagem da Fila: tickets, contatos, tags, canais, responsáveis, setores e contagens das abas, mais o count de canais ativos.
+        $this->assertSame(11, $count);
     }
 
-    public function test_etiquetas_contam_consultas(): void
+    public function test_fila_refresh_conta_consultas(): void
     {
-        $count = $this->queries(function (): void {
-            Livewire::actingAs($this->me)->test(TicketTags::class, ['ticketId' => $this->ticket->id])
-                ->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
-        });
+        $t = Livewire::actingAs($this->me)->test(QueueComponent::class);
 
-        // Montagem das etiquetas e um ticket.updated do próprio ticket.
-        $this->assertSame(7, $count);
+        $count = $this->queries(fn () => $t->call('$refresh'));
+
+        // $refresh da Fila já montada: a mesma leitura, sem o count de canais ativos.
+        $this->assertSame(10, $count);
+    }
+
+    public function test_etiquetas_montam_conta_consultas(): void
+    {
+        $count = $this->queries(fn () => Livewire::actingAs($this->me)->test(TicketTags::class, ['ticketId' => $this->ticket->id]));
+
+        // Montagem das etiquetas: o ticket (visibilidade), as tags do ticket e as do escopo.
+        $this->assertSame(4, $count);
+    }
+
+    public function test_etiquetas_ticket_updated_conta_consultas(): void
+    {
+        $t = Livewire::actingAs($this->me)->test(TicketTags::class, ['ticketId' => $this->ticket->id]);
+
+        $count = $this->queries(fn () => $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]));
+
+        // ticket.updated do próprio ticket: relê o ticket, as tags do ticket e as do escopo.
+        $this->assertSame(3, $count);
     }
 }
