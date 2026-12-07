@@ -135,9 +135,11 @@ class Inbox extends Component
         $ticket = Ticket::findOrFail($this->ticketId);
 
         $replyClaim = app(ReplyClaim::class);
-        $this->notice = $this->user()->can('claim', $ticket) ? $replyClaim->claim($this->user(), $ticket) : $replyClaim->lost($ticket);
+        $notice = $this->user()->can('claim', $ticket) ? $replyClaim->claim($this->user(), $ticket) : $replyClaim->lost($ticket);
 
-        if ($this->notice !== null) {
+        if ($notice !== null) {
+            $this->notice = $notice;
+
             return;
         }
 

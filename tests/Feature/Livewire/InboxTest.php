@@ -107,6 +107,19 @@ class InboxTest extends TestCase
         $this->assertSame($me->id, $ticket->fresh()->assigned_user_id);
     }
 
+    public function test_assumir_com_sucesso_mantem_o_aviso_que_ja_estava_na_tela(): void
+    {
+        $me = $this->user();
+        $ticket = $this->ticket();
+
+        Livewire::actingAs($me)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->set('notice', 'Aviso anterior.')
+            ->call('claim')
+            ->assertSet('notice', 'Aviso anterior.')
+            ->assertDispatched('queue-reveal');
+    }
+
     public function test_rodape_do_ticket_muda_de_chave_quando_o_atendente_ganha_ou_perde_o_direito_de_responder(): void
     {
         $me = $this->user();
