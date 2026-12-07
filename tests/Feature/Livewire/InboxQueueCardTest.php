@@ -349,6 +349,40 @@ class InboxQueueCardTest extends TestCase
         $this->assertStringNotContainsString('font-mono opacity-70', $html);
     }
 
+    private function unreadTicket(array $override = []): Ticket
+    {
+        $ticket = $this->ticket($override);
+        Message::factory()->for($ticket)->count(2)->create(['direction' => MessageDirection::IN, 'sent_at' => now()->subMinutes(3)]);
+
+        return $ticket;
+    }
+
+    public function test_cartao_com_nao_lidas_do_usuario_marca_o_selo_que_o_visto_zera(): void
+    {
+        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->unreadTicket(['assigned_user_id' => $me->id]);
+        $this->unreadTicket(['assigned_user_id' => null]);
+
+        $html = Livewire::actingAs($me)->test(Queue::class)->html();
+
+        $this->assertSame(2, substr_count($html, 'data-seen-on-open=""'));
+    }
+
+    public function test_cartao_de_outro_atendente_nao_marca_o_selo(): void
+    {
+        $this->unreadTicket(['assigned_user_id' => User::factory()->create()->id]);
+
+        $this->assertStringContainsString('data-testid="card-unread"', $this->html());
+        $this->assertStringNotContainsString('data-seen-on-open=""', $this->html());
+    }
+
+    public function test_cartao_sem_nao_lidas_nao_marca_o_selo(): void
+    {
+        $this->ticket();
+
+        $this->assertStringNotContainsString('data-seen-on-open=""', $this->html());
+    }
+
     public function test_icone_do_canal_aparece_sobre_o_avatar(): void
     {
         $this->ticket();

@@ -113,6 +113,14 @@ class BroadcastTest extends TestCase
         $this->assertSame(['ticket_id' => 7, 'message_id' => null, 'type' => 'ticket.seen'], $event->broadcastWith());
     }
 
+    public function test_ticket_seen_nao_volta_para_a_aba_que_abriu(): void
+    {
+        // O Livewire manda o `X-Socket-ID` do Echo: o evento o guarda e o broadcast pula a aba que abriu a conversa.
+        request()->headers->set('X-Socket-ID', '1234.5678');
+
+        $this->assertSame('1234.5678', (new TicketSeen(1))->socket);
+    }
+
     public function test_quick_replies_changed_vai_para_o_canal_da_fila(): void
     {
         $event = new QuickRepliesChanged;

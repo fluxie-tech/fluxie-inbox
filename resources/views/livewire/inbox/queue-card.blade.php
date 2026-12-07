@@ -1,14 +1,16 @@
 {{-- Card da fila (com `$closedCard`, o da aba Encerrados: só avatar, nome, hora, estado, protocolo e motivo; nada de canal, etiquetas, setor, SLA ou não lidas, para não ler relações que a aba não carrega): usado nas seções e no grupo recolhido "Na automação". Recebe `$item` e as variáveis da Fila (`$compact`, `$showSector`, `$showChannel`, `$tab`). O destaque do card aberto é do navegador (`aria-current`, store `openTicket`), não do servidor. --}}
 @php
     $closedCard = $closedCard ?? false;
+    // O visto do usuário zera este selo ao abrir: o navegador o esconde no clique (`data-read`, posto à mão para o próximo redesenho da Fila apagá-lo).
+    $seenOnOpen = ! $closedCard && (int) $item->getAttribute('unread') > 0 && $item->isMineOrUnassigned(auth()->user());
 @endphp
 <button
     type="button"
     wire:click="$parent.select({{ $item->id }})"
-    x-on:click="$store.openTicket.set({{ $item->id }})"
+    x-on:click="$store.openTicket.set({{ $item->id }}); $el.hasAttribute('data-seen-on-open') && $el.setAttribute('data-read', '')"
     x-bind:aria-current="$store.openTicket.is({{ $item->id }})"
     wire:key="{{ $closedCard ? 'closed-' : 'ticket-' }}{{ $item->id }}"
-    {{ new \Illuminate\View\ComponentAttributeBag($closedCard ? ['data-card' => 'closed'] : ['wire:transition' => 'card-'.$item->id]) }}
+    {{ new \Illuminate\View\ComponentAttributeBag($closedCard ? ['data-card' => 'closed'] : ['wire:transition' => 'card-'.$item->id] + ($seenOnOpen ? ['data-seen-on-open' => ''] : [])) }}
     class="queue-card{{ $compact ? ' queue-card--compact' : '' }}"
 >
     @if ($closedCard)

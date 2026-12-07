@@ -294,6 +294,8 @@ flow-node { display: block; }
 .queue-card[aria-current="true"] { background-color: var(--color-muted); }
 .queue-time { color: var(--color-ink-3); }
 .queue-card[aria-current="true"] .queue-time { color: var(--color-ink-2); }
+/* O clique abre a conversa e zera o selo no servidor; aqui ele some na hora, sem esperar o redesenho da Fila. */
+.queue-card[data-seen-on-open][data-read] [data-testid="card-unread"] { display: none; }
 
 /* Avatar próprio do card da Fila: mesmas medidas e cores do `flux:avatar` lg redondo, sem o custo do componente. */
 .queue-avatar { position: relative; display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 9999px; background: var(--color-accent-soft); color: var(--color-ink-2); font-size: 1rem; font-weight: 500; user-select: none; }
