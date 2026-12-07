@@ -108,14 +108,15 @@ class Queue extends Component
     public function ticketUpdated(array $payload = []): void
     {
         $id = $this->ticketFrom($payload);
+        $ignored = $id !== null && $this->ignores($id);
 
-        // A marca é consumida mesmo quando o render é pulado.
+        // A marca é consumida mesmo quando o render é pulado, mas ticket ignorado não anima o redesenho de outra chamada da requisição.
         if ($id !== null && in_array($id, $this->arriving, true)) {
             $this->arriving = array_values(array_diff($this->arriving, [$id]));
-            $this->animate = true;
+            $this->animate = $this->animate || ! $ignored;
         }
 
-        if ($id !== null && $this->ignores($id)) {
+        if ($ignored) {
             $this->skipRender();
         } elseif ($id !== null && $this->unchanged()) {
             // Sem `$id` o ouvinte redesenha. Dados iguais não redesenham nem com a animação ligada: nada visível se moveu.

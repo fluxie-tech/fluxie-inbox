@@ -529,6 +529,26 @@ class QueueRenderCountTest extends TestCase
         $this->assertFalse($this->animated($queue));
     }
 
+    public function test_marca_consumida_de_ticket_ignorado_nao_anima_o_redesenho_da_mesma_requisicao(): void
+    {
+        [$queue] = $this->scene();
+        $t = $this->ticket();
+        $this->created($queue, $t->id, $this->inbound($t)->id, 'in');
+        $this->assertSame([$t->id], $queue->get('arriving'));
+
+        // O ticket sai da visibilidade antes do `ticket.updated`; outra chamada da mesma requisição redesenha por um ticket novo.
+        $t->update(['sector_id' => $this->other->id]);
+        $new = $this->ticket();
+        $queue->update(calls: [
+            ['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $t->id]]], 'path' => ''],
+            ['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $new->id]]], 'path' => ''],
+        ]);
+
+        $this->assertTrue($this->rendered($queue));
+        $this->assertFalse($this->animated($queue));
+        $this->assertSame([], $queue->get('arriving'));
+    }
+
     public function test_mensagem_de_ticket_invisivel_nao_marca_animacao(): void
     {
         [$queue] = $this->scene();
