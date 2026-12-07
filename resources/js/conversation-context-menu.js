@@ -56,6 +56,15 @@ document.addEventListener('alpine:init', () => {
         editNotice: '',
         // Conta as aberturas do menu de ações: a que ficou para trás (outra bolha abriu, ou fechou) não posiciona nem foca.
         openSeq: 0,
+
+        // As ações da bolha moram no Inbox, pai do Transcript. O Alpine resolve `this.$wire` pelo elemento do evento: no Salvar da
+        // edição, que fica dentro de um TranscriptPage, seria a página (e o servidor responderia 419). O `init` roda na raiz deste
+        // `x-data`, cujo `$wire` é o Transcript.
+        init() {
+            const transcript = this.$wire;
+
+            this.inbox = () => transcript.$parent;
+        },
         // Botões flutuantes de menu e reação: seguem o mouse sobre a bolha (`track`). `hoverRect` é onde a bolha estava no último posicionamento.
         hoverId: null,
         hoverRect: null,
@@ -439,21 +448,21 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.$wire.$parent.react(this.target.id, emoji);
+            this.inbox().react(this.target.id, emoji);
             this.barOpen = false;
             this.focusBubble(this.target.id);
         },
 
         reply() {
             if (this.fresh()) {
-                this.$wire.$parent.reply(this.target.id);
+                this.inbox().reply(this.target.id);
                 this.focusBubble(this.target.id);
             }
         },
 
         revoke() {
             if (this.fresh() && this.target.revoke) {
-                this.$wire.$parent.revoke(this.target.id);
+                this.inbox().revoke(this.target.id);
                 // O diálogo do Apagar devolve o foco ao item do menu; ao confirmar, o menu já fechou e o foco vai à bolha.
                 this.focusBubble(this.target.id);
             }
@@ -532,7 +541,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             if (bubble) {
-                this.$wire.$parent.editMessage(this.editingId, this.editText);
+                this.inbox().editMessage(this.editingId, this.editText);
                 this.focusBubble(this.editingId);
             }
 
