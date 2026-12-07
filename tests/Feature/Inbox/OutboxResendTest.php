@@ -145,7 +145,7 @@ class OutboxResendTest extends TestCase
 
     public function test_mensagem_de_origem_que_nao_e_do_painel_continua_com_o_aviso(): void
     {
-        $message = $this->failed(SendFailure::EXPIRED, ['origin' => MessageOrigin::BOT, 'delivery_status' => DeliveryStatus::SENT]);
+        $message = $this->failed(SendFailure::EXPIRED, ['origin' => MessageOrigin::FORA_DO_PAINEL]);
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->call('resend', $message->id, true)
