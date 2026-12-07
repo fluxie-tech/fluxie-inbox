@@ -115,9 +115,32 @@ class OutboxResendTest extends TestCase
         $message = $this->failed(SendFailure::EXPIRED);
 
         $this->assertSame('sent', ($this->service())($message, $this->me, true));
-        $this->assertSame('none', ($this->service())($message, $this->me, true));
+        $this->assertSame(ResendTicketMessage::PENDING, ($this->service())($message, $this->me, true));
 
         Queue::assertPushed(SendTicketMessageJob::class, 1);
+    }
+
+    public function test_segundo_toque_na_tela_nao_mostra_aviso(): void
+    {
+        $message = $this->failed(SendFailure::EXPIRED);
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
+            ->call('resend', $message->id, true)
+            ->call('resend', $message->id, true)
+            ->assertSet('notice', null);
+
+        Queue::assertPushed(SendTicketMessageJob::class, 1);
+    }
+
+    public function test_mensagem_fora_da_regra_continua_com_o_aviso(): void
+    {
+        $message = $this->failed(SendFailure::EXPIRED, ['type' => 'media', 'media_path' => null]);
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
+            ->call('resend', $message->id, true)
+            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.');
+
+        Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
     public function test_tela_mostra_reenviar_com_confirmacao_so_para_o_que_pode_ter_saido(): void

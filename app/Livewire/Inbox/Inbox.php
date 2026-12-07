@@ -282,7 +282,7 @@ class Inbox extends Component
             default => null,
         };
 
-        if ($result === 'sent') {
+        if ($result === 'sent' || $result === ResendTicketMessage::PENDING) {
             $this->dispatch('transcript-refresh');
         }
     }

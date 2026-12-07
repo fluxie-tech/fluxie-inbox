@@ -25,6 +25,8 @@ class ResendTicketMessage
 
     public const NONE = 'none';
 
+    public const PENDING = 'pending';
+
     public function kind(Message $message, User $by): string
     {
         $mine = $message->author_user_id === $by->id || $by->canSeeAllSectors();
@@ -46,12 +48,17 @@ class ResendTicketMessage
     }
 
     /**
-     * @return string `sent` quando voltou para a fila de saída; `confirm` quando falta a confirmação; `none` quando não dá
-     *                (ou já foi reenviada por outro toque)
+     * @return string `sent` quando voltou para a fila de saída; `pending` quando outro toque (ou o envio) já a tirou da falha;
+     *                `confirm` quando falta a confirmação; `none` quando não dá
      */
     public function __invoke(Message $message, User $by, bool $confirmed): string
     {
         $message->refresh();
+
+        if ($message->delivery_status !== DeliveryStatus::FAILED) {
+            return self::PENDING;
+        }
+
         $kind = $this->kind($message, $by);
 
         if ($kind === self::NONE) {
@@ -70,7 +77,7 @@ class ResendTicketMessage
             ->update(['delivery_status' => null, 'failure_code' => null, 'failure_reason' => null, 'updated_at' => now()]);
 
         if ($locked !== 1) {
-            return self::NONE;
+            return self::PENDING;
         }
 
         SendTicketMessageJob::dispatch($message->id);
