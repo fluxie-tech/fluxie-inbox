@@ -251,7 +251,7 @@ class BusinessHours
     private function holidays(): array
     {
         return $this->holidaysMemo ?? array_fill_keys(
-            Holiday::query()->where('closes', true)->get()->map(fn (Holiday $h): string => $h->date->toDateString())->all(),
+            Holiday::query()->where('closes', true)->pluck('date')->map(fn (mixed $d): string => $d instanceof CarbonInterface ? $d->toDateString() : (is_string($d) ? $d : ''))->all(),
             true,
         );
     }
