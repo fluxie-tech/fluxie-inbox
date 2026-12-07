@@ -366,6 +366,10 @@ class InboxQueueCardTest extends TestCase
         $html = Livewire::actingAs($me)->test(Queue::class)->html();
 
         $this->assertSame(2, substr_count($html, 'data-seen-on-open=""'));
+        // O "lido" é posto à mão no clique: um `x-bind` seria apagado pelo redesenho junto com o que o servidor manda.
+        $this->assertStringContainsString("setAttribute('data-read'", $html);
+        $this->assertStringNotContainsString('x-bind:data-read', $html);
+        $this->assertStringNotContainsString(':data-read', $html);
     }
 
     public function test_cartao_de_outro_atendente_nao_marca_o_selo(): void
