@@ -53,14 +53,13 @@ final class TranscriptQuery
 
     /**
      * Onde a conversa abre: `from` é a mais antiga das últimas `PAGE` (nulo sem mensagem antes dela) e `live` a primeira das últimas
-     * `LIVE` (nulo com até `LIVE`). Ticket ilegível: os dois nulos.
+     * `LIVE` (nulo com até `LIVE`).
      *
      * @return array{from: array{sent_at: string, id: int}|null, live: array{sent_at: string, id: int}|null}
      */
-    public function opening(User $user, int $ticketId): array
+    public function opening(Ticket $ticket): array
     {
-        $ticket = Ticket::query()->readableBy($user)->find($ticketId);
-        $latest = $ticket?->messages()->select(['id', 'sent_at'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::PAGE + 1)->get() ?? new Collection;
+        $latest = $ticket->messages()->select(['id', 'sent_at'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::PAGE + 1)->get();
 
         $at = fn (int $n): ?array => ($message = $latest->count() > $n ? $latest->get($n - 1) : null) === null ? null : self::cursor($message);
 
@@ -127,16 +126,14 @@ final class TranscriptQuery
     }
 
     /**
-     * Há anteriores a `$from`? `capped`: há, mas a tela já tem `MAX`. Sem `$from` (ou sem acesso), os dois falsos.
+     * Há anteriores a `$from`? `capped`: há, mas a tela já tem `MAX`. Sem `$from`, os dois falsos.
      *
      * @param  array{sent_at: string, id: int}|null  $from
      * @return array{hasMore: bool, capped: bool}
      */
-    public function more(User $user, int $ticketId, ?array $from): array
+    public function more(Ticket $ticket, ?array $from): array
     {
-        $ticket = Ticket::query()->readableBy($user)->find($ticketId);
-
-        if ($from === null || $ticket === null || ! $ticket->messages()->whereRaw(self::BEFORE, [$from['sent_at'], $from['id']])->exists()) {
+        if ($from === null || ! $ticket->messages()->whereRaw(self::BEFORE, [$from['sent_at'], $from['id']])->exists()) {
             return ['hasMore' => false, 'capped' => false];
         }
 
@@ -147,16 +144,16 @@ final class TranscriptQuery
 
     /**
      * `pageId => "{quantidade}:{maior id}"` das notas de cada página (regra "Nota pertence à página"), numa agregação só; `"0:0"` sem nota
-     * ou com ticket ilegível. Mudou a assinatura, mudou o que a página mostra.
+     * ou com ticket ilegível (nulo). Mudou a assinatura, mudou o que a página mostra.
      *
      * @param  list<array{id: int, from: array{sent_at: string, id: int}|null, to: array{sent_at: string, id: int}|null}>  $pages
      * @return array<int, string>
      */
-    public function noteSignatures(User $user, int $ticketId, array $pages): array
+    public function noteSignatures(?Ticket $ticket, array $pages): array
     {
         $none = array_fill_keys(array_column($pages, 'id'), '0:0');
 
-        if ($pages === [] || Ticket::query()->readableBy($user)->find($ticketId) === null) {
+        if ($pages === [] || $ticket === null) {
             return $none;
         }
 
@@ -167,7 +164,7 @@ final class TranscriptQuery
              from jsonb_to_recordset(?::jsonb) as p(id int, f timestamp, t timestamp)
              left join ticket_notes n on n.ticket_id = ? and (p.f is null or n.created_at >= p.f) and (p.t is null or n.created_at < p.t)
              group by p.id',
-            [json_encode($bounds), $ticketId],
+            [json_encode($bounds), $ticket->id],
         );
 
         foreach ($rows as $row) {
@@ -180,18 +177,16 @@ final class TranscriptQuery
 
     /**
      * O cursor de "Ver anteriores": a `(sent_at, id)` da `$page`-ésima mensagem antes de `$from` (ou da mais antiga que houver). Nulo
-     * quando não há anteriores, a tela já está no teto ou o usuário não vê o ticket.
+     * quando não há anteriores ou a tela já está no teto.
      *
      * @param  array{sent_at: string, id: int}  $from
      * @return array{sent_at: string, id: int}|null
      */
-    public function older(User $user, int $ticketId, array $from, int $page = self::PAGE): ?array
+    public function older(Ticket $ticket, array $from, int $page = self::PAGE): ?array
     {
-        $ticket = Ticket::query()->readableBy($user)->find($ticketId);
+        $shown = $ticket->messages()->whereRaw(self::AT_OR_AFTER, [$from['sent_at'], $from['id']])->count();
 
-        $shown = $ticket?->messages()->whereRaw(self::AT_OR_AFTER, [$from['sent_at'], $from['id']])->count() ?? self::MAX;
-
-        if ($ticket === null || $shown >= self::MAX) {
+        if ($shown >= self::MAX) {
             return null;
         }
 

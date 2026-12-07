@@ -153,12 +153,12 @@ class AgentSeenTest extends TestCase
         return $reads;
     }
 
-    /** O visto ao vivo soma uma só leitura do ticket às que o resto do evento (sync) já faz. */
-    public function test_mensagem_do_cliente_com_a_conversa_aberta_le_o_ticket_uma_vez(): void
+    /** O visto ao vivo reaproveita a leitura do ticket que o resto do evento (sync) faz: não soma nenhuma. */
+    public function test_mensagem_do_cliente_com_a_conversa_aberta_reaproveita_a_leitura_do_ticket(): void
     {
         $this->inbound();
 
-        $this->assertSame($this->ticketReadsOnMessageCreated([]) + 1, $this->ticketReadsOnMessageCreated(['direction' => 'in']));
+        $this->assertSame($this->ticketReadsOnMessageCreated([]), $this->ticketReadsOnMessageCreated(['direction' => 'in']));
     }
 
     public function test_supervisor_que_abre_ticket_sem_dono_manda_visto(): void

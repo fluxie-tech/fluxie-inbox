@@ -3,6 +3,7 @@
 namespace App\Services\Inbox;
 
 use App\Models\Message;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -18,22 +19,21 @@ final class TranscriptSync
 {
     private const TS = 'Y-m-d H:i:s';
 
-    public function __construct(private readonly TicketLookup $lookup, private readonly TranscriptQuery $query) {}
+    public function __construct(private readonly TranscriptQuery $query) {}
 
     /**
      * @param  State  $state
      * @param  array<string, mixed>  $payload
      * @return array{state: State, notify: list<int>, render: bool}
      */
-    public function run(User $viewer, int $ticketId, array $state, array $payload, bool $all = false, bool $liveListens = false): array
+    public function run(User $viewer, ?Ticket $ticket, array $state, array $payload, bool $all = false, bool $liveListens = false): array
     {
-        $ticket = $this->lookup->readable($viewer, $ticketId);
-
         // O ticket sumiu ou o usuário perdeu o `read`: o casco esvazia e as páginas, que consultam pelo `range`, redesenham vazias.
         if ($ticket === null) {
             return ['state' => [...$state, 'empty' => true], 'notify' => array_column($state['pages'], 'id'), 'render' => true];
         }
 
+        $ticketId = $ticket->id;
         $status = $this->status($ticketId, $state, $payload);
 
         if ($status !== null) {
@@ -47,7 +47,7 @@ final class TranscriptSync
         $fetched = $this->delta($ticketId, $state);
         $plan = $this->plan($ticketId, $state, $fetched->reject(fn (Message $m): bool => $m->id <= $state['newestId'] && ($state['seenUpdates'][$m->id] ?? null) === $this->stamp($m)));
 
-        $signatures = $this->query->noteSignatures($viewer, $ticketId, $plan['pages']);
+        $signatures = $this->query->noteSignatures($ticket, $plan['pages']);
         $pages = array_map(fn (array $page): array => [...$page, 'notes' => $signatures[$page['id']]], $plan['pages']);
         $context = ['canReply' => $viewer->can('reply', $ticket), 'day' => now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d')];
         $newestId = max([$state['newestId'], ...$fetched->map(fn (Message $m): int => $m->id)->all()]);

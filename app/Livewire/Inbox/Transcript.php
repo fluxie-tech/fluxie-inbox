@@ -74,6 +74,12 @@ class Transcript extends Component
     #[Locked]
     public bool $empty = true;
 
+    /** Só nesta requisição (propriedade privada não vai ao snapshot): o ticket legível, lido uma vez. */
+    private ?Ticket $ticket = null;
+
+    /** @var array{hasMore: bool, capped: bool}|null O `more` que o `loadOlder` já calculou, para o `render` da mesma requisição. */
+    private ?array $more = null;
+
     public function mount(int $ticketId, TranscriptQuery $query): void
     {
         $this->ticketId = $ticketId;
@@ -88,8 +94,8 @@ class Transcript extends Component
 
         // Antes de qualquer consulta: o que mudar depois deste instante o delta encontra.
         $now = now()->format(self::TS);
-        $open = $query->opening($user, $this->ticketId);
-        $ticket = app(TicketLookup::class)->readable($user, $this->ticketId);
+        $ticket = $this->readable();
+        $open = $ticket === null ? ['from' => null, 'live' => null] : $query->opening($ticket);
 
         $this->nextPage = 1;
         $pages = [['id' => $this->nextPage++, 'from' => $open['from'], 'to' => $open['live'], 'notes' => '0:0']];
@@ -98,7 +104,7 @@ class Transcript extends Component
             $pages[] = ['id' => $this->nextPage++, 'from' => $open['live'], 'to' => null, 'notes' => '0:0'];
         }
 
-        $signatures = $query->noteSignatures($user, $this->ticketId, $pages);
+        $signatures = $query->noteSignatures($ticket, $pages);
         $this->pages = array_map(fn (array $page): array => [...$page, 'notes' => $signatures[$page['id']]], $pages);
 
         $messages = Message::query()->where('ticket_id', $this->ticketId);
@@ -110,6 +116,13 @@ class Transcript extends Component
         $this->day = now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d');
         $this->empty = $this->newestId === 0 && ! array_filter($signatures, fn (string $signature): bool => $signature !== '0:0');
         $this->syncedAt = $now;
+    }
+
+    private function readable(): ?Ticket
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $this->ticket ??= app(TicketLookup::class)->readable($user, $this->ticketId) : null;
     }
 
     /** @return array<string, string> */
@@ -170,13 +183,14 @@ class Transcript extends Component
         // Só `message.created` traz `direction`. Mensagem do cliente no ticket que está na tela: o atendente a vê, o cliente recebe o "visto".
         if (($payload['direction'] ?? null) === 'in') {
             $user = auth()->user();
-            $ticket = $user instanceof User ? app(TicketLookup::class)->readable($user, $this->ticketId) : null;
+            $ticket = $this->readable();
 
             if ($ticket !== null) {
+                assert($user instanceof User); // `readable()` só devolve ticket com usuário logado
                 app(MarkTicketSeenByAgent::class)->tellClient($ticket, $user);
 
                 if ($this->visible) {
-                    $this->markSeenByAgent($ticket);
+                    $this->markSeenByAgent();
                 }
             }
         }
@@ -192,7 +206,7 @@ class Transcript extends Component
     }
 
     /** Só vale para quem pode ver o ticket (e, dentro da ação, só para o responsável ou em ticket sem responsável). */
-    private function markSeenByAgent(?Ticket $ticket = null): void
+    private function markSeenByAgent(): void
     {
         $user = auth()->user();
 
@@ -200,7 +214,7 @@ class Transcript extends Component
             return;
         }
 
-        $ticket ??= app(TicketLookup::class)->readable($user, $this->ticketId);
+        $ticket = $this->readable();
 
         if ($ticket !== null) {
             app(MarkTicketSeenByAgent::class)($ticket, $user);
@@ -212,16 +226,17 @@ class Transcript extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        $first = $this->pages[0] ?? null;
-        $cursor = $first === null || $first['from'] === null ? null : $query->older($user, $this->ticketId, $first['from']);
+        $ticket = $this->readable();
+        $from = $this->pages[0]['from'] ?? null;
+        $cursor = $ticket === null || $from === null ? null : $query->older($ticket, $from);
 
-        if ($first === null || $cursor === null) {
+        if ($ticket === null || $cursor === null) {
             return;
         }
 
-        $more = $query->more($user, $this->ticketId, $cursor);
-        $page = ['id' => $this->nextPage++, 'from' => $more['hasMore'] || $more['capped'] ? $cursor : null, 'to' => $first['from'], 'notes' => '0:0'];
-        $page['notes'] = $query->noteSignatures($user, $this->ticketId, [$page])[$page['id']];
+        $this->more = $query->more($ticket, $cursor);
+        $page = ['id' => $this->nextPage++, 'from' => $this->more['hasMore'] || $this->more['capped'] ? $cursor : null, 'to' => $from, 'notes' => '0:0'];
+        $page['notes'] = $query->noteSignatures($ticket, [$page])[$page['id']];
 
         array_unshift($this->pages, $page);
         // A que era a mais antiga deixa de ser a primeira: a chave do laço muda e ela remonta aqui, já com o lead (`oldest=false`).
@@ -281,7 +296,7 @@ class Transcript extends Component
 
         $this->liveBase = $this->newestId;
 
-        $result = app(TranscriptSync::class)->run($user, $this->ticketId, [
+        $result = app(TranscriptSync::class)->run($user, $this->readable(), [
             'pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
             'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty,
         ], $payload, $all, $liveListens);
@@ -300,9 +315,6 @@ class Transcript extends Component
 
     public function render(TranscriptQuery $query): View
     {
-        $user = auth()->user();
-        assert($user instanceof User);
-
         if ($this->pages === [] || $this->syncedAt === '') {
             $this->open($query);
         }
@@ -311,7 +323,8 @@ class Transcript extends Component
         $this->skipTransition();
 
         // O "Ver anteriores" e o teto olham a partir da página mais antiga carregada.
-        $more = $query->more($user, $this->ticketId, $this->pages[0]['from']);
+        $ticket = $this->readable();
+        $more = $this->more ?? ($ticket === null ? ['hasMore' => false, 'capped' => false] : $query->more($ticket, $this->pages[0]['from']));
 
         return view('livewire.inbox.messages', [
             'pages' => $this->pages,

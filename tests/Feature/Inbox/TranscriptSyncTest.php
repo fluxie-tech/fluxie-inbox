@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Message;
-use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\TranscriptQuery;
@@ -55,15 +54,14 @@ class TranscriptSyncTest extends TestCase
 
     private function decide(array $state, array $payload = [], bool $all = false): array
     {
-        return app(TranscriptSync::class)->run($this->me, $this->ticket->id, $state, $payload, $all);
+        return app(TranscriptSync::class)->run($this->me, $this->ticket, $state, $payload, $all);
     }
 
     public function test_ticket_ilegivel_esvazia_o_casco(): void
     {
-        $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'sector_id' => Sector::factory()->create()->id]);
         $state = $this->state();
 
-        $result = app(TranscriptSync::class)->run(User::factory()->create(['role' => UserRole::ATENDENTE]), $other->id, $state, []);
+        $result = app(TranscriptSync::class)->run(User::factory()->create(['role' => UserRole::ATENDENTE]), null, $state, []);
 
         $this->assertTrue($result['render']);
         $this->assertTrue($result['state']['empty']);
@@ -122,14 +120,14 @@ class TranscriptSyncTest extends TestCase
         Message::factory()->for($this->ticket)->create(['sent_at' => now()]);
 
         $this->assertSame([2], $this->decide($state)['notify']);
-        $this->assertSame([], app(TranscriptSync::class)->run($this->me, $this->ticket->id, $state, [], liveListens: true)['notify']);
+        $this->assertSame([], app(TranscriptSync::class)->run($this->me, $this->ticket, $state, [], liveListens: true)['notify']);
 
         // Passando de SEAL, sela igual: a viva antiga remonta no casco, sem aviso.
         for ($i = 0; $i < TranscriptQuery::SEAL; $i++) {
             Message::factory()->for($this->ticket)->create(['sent_at' => now()]);
         }
 
-        $result = app(TranscriptSync::class)->run($this->me, $this->ticket->id, $state, [], liveListens: true);
+        $result = app(TranscriptSync::class)->run($this->me, $this->ticket, $state, [], liveListens: true);
 
         $this->assertTrue($result['render']);
         $this->assertCount(3, $result['state']['pages']);
