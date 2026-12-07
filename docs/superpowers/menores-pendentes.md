@@ -110,14 +110,6 @@ e tratar o que aparecer.
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
 - Futuro app/parte mobile separado (auditoria em `docs/ux-audit/2026-11-15-ux-audit-mobile.md`, branch local `docs/ux-audit-mobile`).
 
-## Achados de 06/12 (navegador leve 2, parte 1b)
-
-- 06/12, perf/navegador-leve-2-limpezas (achado na conferência visual, anterior à fatia): `resources/views/components/conversation-header-line.blade.php:13` — no Histórico com a ficha aberta em 360x800 a página rola 25 px na horizontal (`scrollWidth` 385 > 360); a linha do cabeçalho com `basis-full` não encolhe. Em 390 não ocorre.
-
-## Achados de 06/12 (navegador leve 2, parte 2)
-
-- 06/12, perf/navegador-leve-2-bolha (anterior à fatia, mesma posição `end-1 top-1` da main): `resources/css/app.css:335` (`.bubble-menu`) — no toque o botão mínimo da bolha mede 32x24, abaixo do alvo de 44 px; e em 360x800 o círculo dele cobre o rótulo "Você" acima da figurinha da equipe.
-
 ## Achados de 07/12 (navegador leve 2, parte 3)
 
 - 07/12, perf/navegador-leve-2-paginas (#200): `resources/views/livewire/inbox/transcript.blade.php:105` (laço de páginas) e
@@ -132,8 +124,6 @@ e tratar o que aparecer.
 
 ## Achados de 07/12 (navegador leve 2, parte 4)
 
-- 07/12, perf/navegador-leve-2-fila (#201), conferência local: o anel de foco do cartão da Fila (Tab) mostra só as linhas de cima e
-  de baixo. Os lados parecem cortados pelo contêiner (`resources/css/app.css`, `.queue-card`).
 - 07/12, #201, staging rc.9: o hover e o cartão aberto têm a mesma cor (`--color-muted`), então com o mouse sobre um cartão não dá
   para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final).
 - 07/12, #201, revisão da Tarefa 3: um cartão que entra na lista num redesenho, com o cliente já digitando, só mostra
