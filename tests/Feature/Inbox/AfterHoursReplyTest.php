@@ -184,7 +184,7 @@ class AfterHoursReplyTest extends TestCase
     }
 
     /** @return list<string> SQL que tocou as tabelas de horário e de feriado */
-    private function scheduleQueries(Message $incoming): array
+    private function scheduleQueries(Message $incoming, ?Message &$reply = null): array
     {
         $sql = [];
         DB::listen(function ($query) use (&$sql): void {
@@ -193,7 +193,7 @@ class AfterHoursReplyTest extends TestCase
             }
         });
 
-        app(AfterHoursReply::class)($incoming);
+        $reply = app(AfterHoursReply::class)($incoming);
 
         return $sql;
     }
@@ -201,15 +201,10 @@ class AfterHoursReplyTest extends TestCase
     public function test_aviso_desligado_nao_consulta_o_horario(): void
     {
         Setting::put('after_hours_enabled', false, 'boolean');
-        $incoming = $this->incomingNow();
-        $sql = [];
-        DB::listen(function ($query) use (&$sql): void {
-            if (str_contains($query->sql, '"business_hours"') || str_contains($query->sql, '"holidays"')) {
-                $sql[] = $query->sql;
-            }
-        });
 
-        $this->assertNull(app(AfterHoursReply::class)($incoming));
+        $sql = $this->scheduleQueries($this->incomingNow(), $reply);
+
+        $this->assertNull($reply);
         $this->assertSame([], $sql);
     }
 
@@ -218,10 +213,8 @@ class AfterHoursReplyTest extends TestCase
         $sql = $this->scheduleQueries($this->incomingNow());
 
         $this->assertSame(1, $this->botMessages());
-        $this->assertCount(1, array_filter($sql, fn (string $q) => str_contains($q, '"business_hours"')), implode('
-', $sql));
-        $this->assertCount(1, array_filter($sql, fn (string $q) => str_contains($q, '"holidays"')), implode('
-', $sql));
+        $this->assertCount(1, array_filter($sql, fn (string $q) => str_contains($q, '"business_hours"')), implode(PHP_EOL, $sql));
+        $this->assertCount(1, array_filter($sql, fn (string $q) => str_contains($q, '"holidays"')), implode(PHP_EOL, $sql));
     }
 
     public function test_texto_configurado_substitui_o_padrao(): void
