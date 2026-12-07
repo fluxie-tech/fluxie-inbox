@@ -13,6 +13,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\Livewire;
 
 /**
  * A Fila (cabeçalho, abas, lista e cards), filha do `Inbox`: clicar num card, enviar ou abrir painel não a redesenha; ela só
@@ -198,7 +199,7 @@ class Queue extends Component
 
         $user = $this->user();
 
-        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort);
+        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort, withPresence: ! Livewire::isLivewireRequest());
 
         $drawn = $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['waiting'])->concat($data['active']);
 

@@ -14,7 +14,9 @@ use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ClientPresence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -164,5 +166,17 @@ class InboxQueueComponentTest extends TestCase
             ->assertSeeHtml('x-data="queuePresence"')
             ->assertSeeHtml('data-client-presence=')
             ->assertSeeHtml('data-presence-ttl=');
+    }
+
+    public function test_redesenho_pelo_livewire_nao_le_a_presenca(): void
+    {
+        $ticket = $this->ticket('Alice Aberta');
+        Cache::put('client-presence:'.$ticket->id, 'digitando', 60);
+
+        $queue = $this->queue()->assertSeeHtml('digitando');
+
+        $this->mock(ClientPresence::class, fn ($m) => $m->shouldNotReceive('states'));
+
+        $queue->call('refresh')->assertSeeHtml('data-client-presence="[]"');
     }
 }
