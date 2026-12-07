@@ -139,6 +139,16 @@ class AgentTypingTest extends TestCase
         Event::assertNotDispatched(AgentTyping::class);
     }
 
+    public function test_limite_do_parou_nao_depende_do_digitando(): void
+    {
+        while (app(AgentRateLimits::class)->allowPresenceOff($this->agent)) {
+        }
+
+        $this->screen()->call('typing', true, $this->ticket->id);
+
+        $this->assertAnnounced(true, false);
+    }
+
     public function test_payload_so_tem_ids_e_booleanos(): void
     {
         $event = new AgentTyping(7, 3, true, false);
