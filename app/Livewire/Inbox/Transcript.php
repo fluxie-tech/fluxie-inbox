@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
 use App\Services\Inbox\TranscriptQuery;
+use App\Services\Inbox\TranscriptSync;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -139,7 +140,7 @@ class Transcript extends Component
             }
         }
 
-        $this->notifyPages();
+        $this->sync($payload);
     }
 
     /** A aba voltou a ficar visível: o que chegou em segundo plano conta como visto agora. */
@@ -187,10 +188,15 @@ class Transcript extends Component
     }
 
     #[On('transcript-refresh')]
-    #[On('realtime-reconnected')]
     public function refresh(): void
     {
-        $this->notifyPages();
+        $this->sync([]);
+    }
+
+    #[On('realtime-reconnected')]
+    public function reconnected(): void
+    {
+        $this->sync([], all: true);
     }
 
     /** O "Desfazer" do aviso: recria a nota idêntica (mesmo autor, origem e horário), uma vez só, e só neste ticket. */
@@ -203,7 +209,7 @@ class Transcript extends Component
             $trash->restore($user, $this->ticketId, $token);
         }
 
-        $this->notifyPages();
+        $this->sync([]);
     }
 
     private function event(int $pageId): string
@@ -212,26 +218,40 @@ class Transcript extends Component
     }
 
     /**
-     * Provisório (a `TranscriptSync` da Tarefa 5 troca isto): avisa todas as páginas e só redesenha o casco se a conversa passou de vazia
-     * a com conteúdo (ou o contrário) ou se o snapshot veio sem as páginas (aí `render` reconstrói).
+     * Aplica a decisão da `TranscriptSync`: grava o estado, avisa só as páginas que mudaram e só redesenha o casco quando as páginas mudam.
+     * Snapshot de antes do deploy (sem as páginas): o `render` reconstrói.
+     *
+     * @param  array<string, mixed>  $payload
      */
-    private function notifyPages(): void
+    private function sync(array $payload, bool $all = false): void
     {
-        foreach ($this->pages as $page) {
-            $this->dispatch($this->event($page['id']));
-        }
-
         $user = auth()->user();
-        $ticket = $user instanceof User ? app(TicketLookup::class)->readable($user, $this->ticketId) : null;
-        $empty = $ticket === null || (! $ticket->messages()->exists() && ! TicketNote::query()->where('ticket_id', $ticket->id)->exists());
 
-        if ($this->pages !== [] && $empty === $this->empty) {
+        if (! $user instanceof User) {
             $this->skipRender();
 
             return;
         }
 
-        $this->empty = $empty;
+        if ($this->pages === [] || $this->syncedAt === '') {
+            return;
+        }
+
+        $result = app(TranscriptSync::class)->run($user, $this->ticketId, [
+            'pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
+            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty,
+        ], $payload, $all);
+
+        ['pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
+            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty] = $result['state'];
+
+        foreach ($result['notify'] as $pageId) {
+            $this->dispatch($this->event($pageId));
+        }
+
+        if (! $result['render']) {
+            $this->skipRender();
+        }
     }
 
     public function render(TranscriptQuery $query): View

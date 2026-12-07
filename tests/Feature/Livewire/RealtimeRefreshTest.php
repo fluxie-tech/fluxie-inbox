@@ -17,6 +17,7 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\ChannelUp;
+use App\Services\Inbox\TranscriptQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Concerns\MountsTranscriptPage;
@@ -88,6 +89,21 @@ class RealtimeRefreshTest extends TestCase
         // O casco avisa a página viva; é ela que relê as mensagens.
         $screen->dispatch('realtime-reconnected')->assertDispatched('transcript-page.'.$ticket->id.'.'.$screen->get('pages')[0]['id']);
         $pagina->dispatch('transcript-page.'.$ticket->id.'.1')->assertSee('mensagem que chegou na queda');
+    }
+
+    public function test_reconectar_avisa_todas_as_paginas(): void
+    {
+        $ticket = $this->ticket();
+        Message::factory()->for($ticket)->count(TranscriptQuery::LIVE + 5)->create();
+        $screen = Livewire::actingAs($this->admin)->test(Transcript::class, ['ticketId' => $ticket->id]);
+
+        $screen->dispatch('realtime-reconnected');
+
+        $this->assertEqualsCanonicalizing(
+            array_map(fn (array $page): string => 'transcript-page.'.$ticket->id.'.'.$page['id'], $screen->get('pages')),
+            array_column($screen->effects['dispatches'] ?? [], 'name'),
+        );
+        $this->assertArrayNotHasKey('html', $screen->effects);
     }
 
     public function test_fila_se_atualiza_quando_o_websocket_volta(): void

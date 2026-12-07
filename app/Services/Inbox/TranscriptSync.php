@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Services\Inbox;
+
+use App\Models\Message;
+use App\Models\User;
+use Illuminate\Support\Collection;
+
+/**
+ * A decisão do casco da conversa a cada evento: quais páginas avisar, se as páginas foram reconstruídas ou seladas e o estado novo.
+ * Não conhece Livewire: recebe o estado `#[Locked]` do casco e devolve o novo.
+ *
+ * @phpstan-type Cursor array{sent_at: string, id: int}
+ * @phpstan-type Page array{id: int, from: Cursor|null, to: Cursor|null, notes: string}
+ * @phpstan-type State array{pages: non-empty-list<Page>, nextPage: int, newestId: int, syncedAt: string, seenUpdates: array<int, string>, canReply: bool, day: string, empty: bool}
+ */
+final class TranscriptSync
+{
+    private const TS = 'Y-m-d H:i:s';
+
+    public function __construct(private readonly TicketLookup $lookup, private readonly TranscriptQuery $query) {}
+
+    /**
+     * @param  State  $state
+     * @param  array<string, mixed>  $payload
+     * @return array{state: State, notify: list<int>, render: bool}
+     */
+    public function run(User $viewer, int $ticketId, array $state, array $payload, bool $all = false): array
+    {
+        $ticket = $this->lookup->readable($viewer, $ticketId);
+
+        if ($ticket === null) {
+            return ['state' => $state, 'notify' => [], 'render' => false];
+        }
+
+        $status = $this->status($ticketId, $state, $payload);
+
+        if ($status !== null) {
+            return $status;
+        }
+
+        // Antes da consulta: o que mudar depois deste instante o próximo delta encontra.
+        $now = now()->format(self::TS);
+        $fetched = $this->delta($ticketId, $state);
+        $plan = $this->plan($ticketId, $state, $fetched->reject(fn (Message $m): bool => $m->id <= $state['newestId'] && ($state['seenUpdates'][$m->id] ?? null) === $this->stamp($m)));
+
+        $signatures = $this->query->noteSignatures($viewer, $ticketId, $plan['pages']);
+        $pages = array_map(fn (array $page): array => [...$page, 'notes' => $signatures[$page['id']]], $plan['pages']);
+        $context = ['canReply' => $viewer->can('reply', $ticket), 'day' => now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d')];
+        $newestId = max([$state['newestId'], ...$fetched->map(fn (Message $m): int => $m->id)->all()]);
+        $empty = $newestId === 0 && ! array_filter($signatures, fn (string $signature): bool => $signature !== '0:0');
+
+        $everyone = $all || $context['canReply'] !== $state['canReply'] || $context['day'] !== $state['day'];
+        $notify = $everyone ? array_column($pages, 'id') : [...$plan['notify'], ...$this->changedNotes($state['pages'], $pages)];
+
+        return [
+            'state' => [
+                'pages' => $pages, 'nextPage' => $plan['nextPage'], 'newestId' => $newestId, 'syncedAt' => $now, 'seenUpdates' => $this->seen($fetched, $now),
+                'empty' => $empty, ...$context,
+            ],
+            // Página remontada ou montada nesta resposta não recebe o aviso.
+            'notify' => array_values(array_diff(array_unique($notify), $plan['mounted'])),
+            'render' => $plan['mounted'] !== [] || $empty !== $state['empty'],
+        ];
+    }
+
+    /**
+     * Reação ou edição (`message.status` com `message_id`): só a página dona da mensagem avisa, sem nada mais.
+     *
+     * @param  State  $state
+     * @param  array<string, mixed>  $payload
+     * @return array{state: State, notify: list<int>, render: bool}|null
+     */
+    private function status(int $ticketId, array $state, array $payload): ?array
+    {
+        $id = filter_var($payload['message_id'] ?? null, FILTER_VALIDATE_INT);
+
+        if (($payload['type'] ?? null) !== 'message.status' || $id === false) {
+            return null;
+        }
+
+        $owner = $this->ownerOf(Message::query()->where('ticket_id', $ticketId)->find($id), $state['pages']);
+
+        return ['state' => $state, 'notify' => $owner === null ? [] : [$owner], 'render' => false];
+    }
+
+    /**
+     * O que mudou na estrutura das páginas: reconstruídas (id novo, mesmas fronteiras) ou a viva selada, os avisos dos donos do delta e as
+     * páginas remontadas por isso.
+     *
+     * @param  State  $state
+     * @param  Collection<int, Message>  $fresh
+     * @return array{pages: non-empty-list<Page>, nextPage: int, notify: list<int>, mounted: list<int>}
+     */
+    private function plan(int $ticketId, array $state, Collection $fresh): array
+    {
+        $pages = $state['pages'];
+        $nextPage = $state['nextPage'];
+        $liveId = $pages[array_key_last($pages)]['id'];
+        [$rebuild, $notify] = $this->owners($fresh, $state, $liveId);
+
+        if ($rebuild) {
+            $pages = array_map(function (array $page) use (&$nextPage): array {
+                $page['id'] = $nextPage++;
+
+                return $page;
+            }, $pages);
+            $liveId = $pages[array_key_last($pages)]['id'];
+        }
+
+        $sealed = $this->seal($ticketId, $pages, $nextPage);
+        $mounted = $rebuild ? array_column($pages, 'id') : ($sealed === null ? [] : [$liveId, $sealed[array_key_last($sealed)]['id']]);
+
+        return ['pages' => $sealed ?? $pages, 'nextPage' => $nextPage, 'notify' => $notify, 'mounted' => $mounted];
+    }
+
+    /**
+     * @param  Collection<int, Message>  $fetched
+     * @return array<int, string>
+     */
+    private function seen(Collection $fetched, string $now): array
+    {
+        return $fetched->filter(fn (Message $m): bool => $this->stamp($m) >= $now)->mapWithKeys(fn (Message $m): array => [$m->id => $this->stamp($m)])->all();
+    }
+
+    /**
+     * Mensagens novas ou mexidas desde a última sincronização; `>=` em `syncedAt` não perde a edição do mesmo segundo da consulta anterior.
+     *
+     * @param  State  $state
+     * @return Collection<int, Message>
+     */
+    private function delta(int $ticketId, array $state): Collection
+    {
+        return Message::query()->where('ticket_id', $ticketId)
+            ->where(fn ($q) => $q->where('id', '>', $state['newestId'])->orWhere('updated_at', '>=', $state['syncedAt']))->get();
+    }
+
+    private function stamp(Message $message): string
+    {
+        return (string) $message->updated_at?->format(self::TS);
+    }
+
+    /**
+     * Páginas donas do delta; mensagem nova antes da viva e dentro das páginas pede reconstrução.
+     *
+     * @param  Collection<int, Message>  $messages
+     * @param  State  $state
+     * @return array{bool, list<int>}
+     */
+    private function owners(Collection $messages, array $state, int $liveId): array
+    {
+        $rebuild = false;
+        $notify = [];
+
+        foreach ($messages as $message) {
+            $owner = $this->ownerOf($message, $state['pages']);
+            $rebuild = $rebuild || ($message->id > $state['newestId'] && $owner !== null && $owner !== $liveId);
+
+            if ($owner !== null) {
+                $notify[] = $owner;
+            }
+        }
+
+        return [$rebuild, $rebuild ? [] : $notify];
+    }
+
+    /**
+     * O id da página que contém a mensagem, ou nulo (antes da mais antiga carregada).
+     *
+     * @param  list<Page>  $pages
+     */
+    private function ownerOf(?Message $message, array $pages): ?int
+    {
+        if ($message === null) {
+            return null;
+        }
+
+        $at = [$message->sent_at->format(self::TS), $message->id];
+
+        foreach ($pages as $page) {
+            $from = $page['from'];
+            $to = $page['to'];
+
+            if (($from === null || $at >= [$from['sent_at'], $from['id']]) && ($to === null || $at < [$to['sent_at'], $to['id']])) {
+                return $page['id'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A viva com mais de `SEAL` mensagens vira selada nas `SEAL` primeiras; a (`SEAL`+1)ª abre a nova viva. No máximo uma vez; nulo sem selar.
+     *
+     * @param  non-empty-list<Page>  $pages
+     * @return non-empty-list<Page>|null
+     */
+    private function seal(int $ticketId, array $pages, int &$nextPage): ?array
+    {
+        $last = array_key_last($pages);
+        $from = $pages[$last]['from'];
+
+        $first = Message::query()->where('ticket_id', $ticketId)
+            ->when($from !== null, fn ($q) => $q->whereRaw('(sent_at, id) >= (?::timestamp, ?)', [$from['sent_at'] ?? null, $from['id'] ?? null]))
+            ->orderBy('sent_at')->orderBy('id')->offset(TranscriptQuery::SEAL)->limit(1)->first();
+
+        if ($first === null) {
+            return null;
+        }
+
+        $cursor = TranscriptQuery::cursor($first);
+        $pages[$last]['to'] = $cursor;
+        $pages[] = ['id' => $nextPage++, 'from' => $cursor, 'to' => null, 'notes' => '0:0'];
+
+        return $pages;
+    }
+
+    /**
+     * Página com assinatura de notas diferente avisa, e a seguinte também (o lead dela pode ter mudado).
+     *
+     * @param  list<Page>  $before
+     * @param  list<Page>  $after
+     * @return list<int>
+     */
+    private function changedNotes(array $before, array $after): array
+    {
+        $old = array_column($before, 'notes', 'id');
+        $notify = [];
+
+        foreach ($after as $index => $page) {
+            if (isset($old[$page['id']]) && $old[$page['id']] !== $page['notes']) {
+                $notify[] = $page['id'];
+
+                if (isset($after[$index + 1])) {
+                    $notify[] = $after[$index + 1]['id'];
+                }
+            }
+        }
+
+        return $notify;
+    }
+}

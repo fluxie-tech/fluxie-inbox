@@ -14,6 +14,7 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
+use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -134,14 +135,17 @@ class RenderIfAnyCallRendersTest extends TestCase
     {
         // O evento do próprio ticket só redesenha o casco quando a lista muda: aqui, a primeira mensagem de um ticket vazio (e a volta a vazio).
         $screen = Livewire::actingAs($this->user)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-        $message = Message::factory()->for($this->ticket)->create();
+        Message::factory()->for($this->ticket)->create();
 
         $screen->update(calls: [['method' => 'seen', 'params' => [], 'path' => ''], $this->event($this->ticket)]);
         $this->assertArrayHasKey('html', $screen->effects);
 
-        $message->delete();
-        $screen->update(calls: [$this->event($this->ticket), ['method' => 'seen', 'params' => [], 'path' => '']]);
-        $this->assertArrayHasKey('html', $screen->effects);
+        // A volta a vazio vale para a nota apagada (o `newestId` das mensagens não recua).
+        $note = TicketNote::factory()->for($this->other)->create();
+        $other = Livewire::actingAs($this->user)->test(Transcript::class, ['ticketId' => $this->other->id])->assertSet('empty', false);
+        $note->delete();
+        $other->update(calls: [['method' => '__dispatch', 'params' => ['echo-private:ticket.'.$this->other->id.',.ticket.updated', [['ticket_id' => $this->other->id]]], 'path' => ''], ['method' => 'seen', 'params' => [], 'path' => '']]);
+        $this->assertArrayHasKey('html', $other->effects);
     }
 
     public function test_skip_do_hydrate_vence_a_chamada_que_renderiza_pelo_pipeline_real(): void

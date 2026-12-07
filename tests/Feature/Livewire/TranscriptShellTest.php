@@ -126,13 +126,14 @@ class TranscriptShellTest extends TestCase
         $t->dispatch('transcript-refresh')->assertSet('empty', false)->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
     }
 
-    public function test_evento_de_mensagem_avisa_todas_as_paginas_sem_redesenhar_o_casco(): void
+    public function test_evento_de_mensagem_avisa_so_a_viva_sem_redesenhar_o_casco(): void
     {
         $this->mensagens(TranscriptQuery::PAGE);
         $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        $nova = Message::factory()->for($this->ticket)->create(['sent_at' => now()->startOfSecond()]);
 
-        $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'out'])
-            ->assertDispatched('transcript-page.'.$this->ticket->id.'.1')->assertDispatched('transcript-page.'.$this->ticket->id.'.2');
+        $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'message_id' => $nova->id, 'direction' => 'out'])
+            ->assertDispatched('transcript-page.'.$this->ticket->id.'.2')->assertNotDispatched('transcript-page.'.$this->ticket->id.'.1');
         $this->assertArrayNotHasKey('html', $t->effects);
     }
 

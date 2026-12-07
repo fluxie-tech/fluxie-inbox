@@ -1,0 +1,132 @@
+<?php
+
+namespace Tests\Feature\Inbox;
+
+use App\Enums\UserRole;
+use App\Models\Channel;
+use App\Models\Message;
+use App\Models\Sector;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\Inbox\TranscriptQuery;
+use App\Services\Inbox\TranscriptSync;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+/** A decisão do casco da conversa, direto na classe: quem avisar, o que reconstruir e o que selar. */
+class TranscriptSyncTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $me;
+
+    private Ticket $ticket;
+
+    /** @var list<Message> */
+    private array $old = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'assigned_user_id' => $this->me->id]);
+
+        // Duas páginas: a selada (as 5 primeiras) e a viva (a 6ª em diante).
+        for ($i = 0; $i < 8; $i++) {
+            $this->old[] = Message::factory()->for($this->ticket)->create(['sent_at' => now()->subHour()->addSeconds($i * 10)]);
+        }
+
+        Carbon::setTestNow(now()->addMinute()->startOfSecond());
+    }
+
+    /** @return array<string, mixed> */
+    private function state(): array
+    {
+        $cut = TranscriptQuery::cursor($this->old[5]);
+        $pages = [['id' => 1, 'from' => null, 'to' => $cut, 'notes' => '0:0'], ['id' => 2, 'from' => $cut, 'to' => null, 'notes' => '0:0']];
+
+        return [
+            'pages' => $pages, 'nextPage' => 3, 'newestId' => $this->old[7]->id, 'syncedAt' => now()->format('Y-m-d H:i:s'), 'seenUpdates' => [],
+            'canReply' => $this->me->can('reply', $this->ticket), 'day' => now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d'), 'empty' => false,
+        ];
+    }
+
+    private function decide(array $state, array $payload = [], bool $all = false): array
+    {
+        return app(TranscriptSync::class)->run($this->me, $this->ticket->id, $state, $payload, $all);
+    }
+
+    public function test_ticket_ilegivel_nao_muda_nada(): void
+    {
+        $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'sector_id' => Sector::factory()->create()->id]);
+        $state = $this->state();
+
+        $result = app(TranscriptSync::class)->run(User::factory()->create(['role' => UserRole::ATENDENTE]), $other->id, $state, []);
+
+        $this->assertFalse($result['render']);
+        $this->assertSame([], $result['notify']);
+        $this->assertSame($state, $result['state']);
+    }
+
+    public function test_status_de_mensagem_avisa_so_a_dona(): void
+    {
+        $payload = fn (Message $m): array => ['type' => 'message.status', 'message_id' => $m->id];
+
+        $this->assertSame([1], $this->decide($this->state(), $payload($this->old[0]))['notify']);
+        $this->assertSame([2], $this->decide($this->state(), $payload($this->old[6]))['notify']);
+
+        $state = $this->state();
+        $state['pages'][0]['from'] = TranscriptQuery::cursor($this->old[2]);
+
+        $this->assertSame([], $this->decide($state, $payload($this->old[0]))['notify']);
+    }
+
+    public function test_delta_vazio_mantem_newest_id_e_avanca_synced_at(): void
+    {
+        $state = $this->state();
+        Carbon::setTestNow(now()->addSeconds(30));
+        $result = $this->decide($state);
+
+        $this->assertSame($state['newestId'], $result['state']['newestId']);
+        $this->assertSame(now()->format('Y-m-d H:i:s'), $result['state']['syncedAt']);
+        $this->assertSame([], $result['notify']);
+        $this->assertFalse($result['render']);
+    }
+
+    public function test_newest_id_vem_do_delta(): void
+    {
+        $state = $this->state();
+        $a = Message::factory()->for($this->ticket)->create(['sent_at' => now()]);
+        $b = Message::factory()->for($this->ticket)->create(['sent_at' => now()]);
+
+        $this->assertSame($b->id, $this->decide($state)['state']['newestId']);
+        $this->assertGreaterThan($a->id, $b->id);
+
+        Message::query()->whereKey([$a->id, $b->id])->delete();
+
+        // Só uma mensagem antiga com `updated_at` novo: o `newestId` não anda nem recua.
+        $state = $this->state();
+        Message::query()->whereKey($this->old[0]->id)->update(['updated_at' => now()]);
+
+        $result = $this->decide($state);
+        $this->assertSame($state['newestId'], $result['state']['newestId']);
+        $this->assertSame([1], $result['notify']);
+    }
+
+    public function test_mensagem_anterior_a_viva_reconstroi(): void
+    {
+        $state = $this->state();
+        Message::factory()->for($this->ticket)->create(['sent_at' => $this->old[1]->sent_at->copy()->addSeconds(5)]);
+
+        $result = $this->decide($state);
+
+        $this->assertTrue($result['render']);
+        $this->assertSame([], $result['notify']);
+        $this->assertSame([3, 4], array_column($result['state']['pages'], 'id'));
+        $this->assertSame(array_column($state['pages'], 'from'), array_column($result['state']['pages'], 'from'));
+        $this->assertSame(array_column($state['pages'], 'to'), array_column($result['state']['pages'], 'to'));
+        $this->assertSame(5, $result['state']['nextPage']);
+    }
+}
