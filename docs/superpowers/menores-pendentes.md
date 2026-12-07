@@ -142,3 +142,8 @@ e tratar o que aparecer.
   Ideia: um aviso próprio quando o responsável é quem clicou. Também numa tela velha de ticket já encerrado: a recusa da policy
   mostra "<nome do responsável> assumiu esta conversa antes de você."; ideia: usar o texto `ALREADY_CLOSED` quando o ticket está
   encerrado. **Decisão:** dono (texto novo fora da spec).
+- 07/12, conferência visual da 1c (`resources/js/load-older.js`): com a conversa rolada até o topo (onde fica o "Ver anteriores"), a página
+  antiga entra e a vista fica presa no topo: a bolha que estava na tela desce a altura da página nova (+3200 px na conversa longa do
+  seed; `scrollTop` do `.vt-talk-list` vai ao novo extremo). Igual na base 54df9604 (antes da 1c), com clique por tecla e por JS: não
+  é regressão. O `overflow-anchor: none` durante a carga não segura a leitura nesse caso. Candidato à 1d (Blade + JS), como bug com RED.
+  **Decisão:** dono.
