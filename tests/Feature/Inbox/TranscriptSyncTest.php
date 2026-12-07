@@ -198,6 +198,16 @@ class TranscriptSyncTest extends TestCase
         $this->assertSame($noteId, $opened['newestNoteId']);
     }
 
+    public function test_abrir_guarda_a_mensagem_mexida_agora_em_seen_updates(): void
+    {
+        [$ticket] = $this->longTicket();
+        $moved = Message::factory()->for($ticket)->create(['sent_at' => now()->subMinute(), 'updated_at' => now()]);
+
+        $state = app(TranscriptSync::class)->open($this->me, $ticket)['state'];
+
+        $this->assertSame([$moved->id => now()->format('Y-m-d H:i:s')], $state['seenUpdates']);
+    }
+
     public function test_abrir_ticket_ilegivel_devolve_estado_vazio(): void
     {
         $opened = app(TranscriptSync::class)->open(User::factory()->create(['role' => UserRole::ATENDENTE]), null);
