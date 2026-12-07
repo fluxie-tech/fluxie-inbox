@@ -22,7 +22,9 @@ use Livewire\Livewire;
  * `openTicket`); `$openTicketId` só o informa ao servidor (abrir o grupo da automação, filtrar `showsContact`).
  *
  * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
- * `ticket.seen` de cartão sem selo não a redesenham. Os demais eventos (canal, contato, etiquetas, densidade) caem em `refresh()`.
+ * `ticket.seen` de cartão sem selo não a redesenham. Canal, `contact-saved`, `tags-changed` do painel, reconexão e densidade caem em
+ * `refresh()` (com digest); `contact.updated` vai ao trait `RefreshesOnContactUpdate` (sem digest: só relê se a Fila mostra o contato) e
+ * `.tags.changed` ao `ForgetsMissingTag::tagsChanged`, que sempre redesenha.
  * Antes de redesenhar, compara o digest dos dados visíveis (`QueueDigest`) com o do último desenho.
  *
  * @phpstan-import-type QueueData from QueueDigest
