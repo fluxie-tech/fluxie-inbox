@@ -464,6 +464,21 @@ class QueueRenderCountTest extends TestCase
         $this->assertFalse($this->rendered($queue));
     }
 
+    public function test_duas_chamadas_com_digest_na_mesma_requisicao_redesenham(): void
+    {
+        $a = $this->ticket();
+        $queue = $this->queue();
+        $b = $this->ticket();
+
+        $queue->update(calls: [
+            ['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $b->id]]], 'path' => ''],
+            ['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $a->id]]], 'path' => ''],
+        ]);
+
+        $this->assertTrue($this->rendered($queue));
+        $queue->assertSee($b->contact->name);
+    }
+
     public function test_ticket_updated_e_troca_de_ordem_na_mesma_requisicao_desenham_a_ordem_nova(): void
     {
         $old = $this->ticket(['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
