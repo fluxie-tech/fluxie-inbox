@@ -60,6 +60,8 @@ document.addEventListener('alpine:init', () => {
         hoverId: null,
         hoverRect: null,
         floatMenu: false,
+        // O flutuante do menu cabe na bolha atual (gravado em `place`).
+        menuFits: false,
         floatReact: false,
         floatRound: false,
         menuPos: '',
@@ -117,7 +119,10 @@ document.addEventListener('alpine:init', () => {
             const focusOnButton = event.type === 'focusin' && target.closest('[data-menu-button]') !== null;
 
             if (id === this.hoverId) {
-                this.floatMenu = this.floatMenu && !focusOnButton;
+                // Escondido enquanto o botão mínimo desta bolha tem o foco; fora dele, o mouse traz o flutuante de volta.
+                const button = bubble.querySelector('[data-menu-button]');
+
+                this.floatMenu = this.menuFits && !focusOnButton && !(button && button === document.activeElement);
 
                 return;
             }
@@ -139,6 +144,7 @@ document.addEventListener('alpine:init', () => {
 
             this.hoverRect = { top: rect.top, left: rect.left };
             this.floatRound = 'overMedia' in bubble.dataset;
+            this.menuFits = menu.visible;
             this.floatMenu = menu.visible && !focusOnButton;
             this.floatReact = react.visible && 'react' in bubble.dataset;
             this.menuPos = `top:${menu.top}px;left:${menu.left}px;--bubble-bg:${getComputedStyle(bubble).getPropertyValue('--bubble-bg')}`;
@@ -504,8 +510,14 @@ document.addEventListener('alpine:init', () => {
         },
 
         cancelEdit() {
+            const id = this.editingId;
+
             this.editingId = null;
             this.editNotice = '';
+
+            if (id !== null) {
+                this.focusBubble(id);
+            }
         },
 
         // Confere a bolha em edição (não o `target`, que é a última tocada nos menus e pode ser outra).

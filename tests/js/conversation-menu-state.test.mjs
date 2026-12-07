@@ -167,3 +167,48 @@ test('botão direito noutra bolha com o menu aberto também troca sem passar por
     assert.equal(writes.includes(false), false);
     assert.equal(component.target.id, 2);
 });
+
+/** Linha da bolha 7 com o botão mínimo; `track` lê só `closest`, `dataset` e `activeElement`. */
+const trackRig = (focused) => {
+    const { component } = menu({});
+    const button = {};
+    const bubble = { dataset: { messageMenu: '7' }, querySelector: () => button };
+    const row = { closest: (sel) => (sel === '.msg-row' ? { querySelector: () => bubble } : null) };
+
+    globalThis.document = { ...globalThis.document, activeElement: focused ? button : null };
+    component.actionsOpen = false;
+    Object.assign(component, { hoverId: 7, menuFits: true, floatMenu: false });
+
+    return { component, row };
+};
+
+test('mesma bolha: depois do blur do botão mínimo o mouse traz o flutuante de volta', () => {
+    const { component, row } = trackRig(false);
+
+    component.track({ type: 'mouseover', target: row });
+
+    assert.equal(component.floatMenu, true);
+});
+
+test('mesma bolha com o botão mínimo focado: o flutuante fica escondido', () => {
+    const { component, row } = trackRig(true);
+
+    component.track({ type: 'mouseover', target: row });
+
+    assert.equal(component.floatMenu, false);
+});
+
+test('cancelar a edição devolve o foco à bolha editada', () => {
+    const { component } = menu({});
+    const focused = [];
+
+    component.focusBubble = (id) => focused.push(id);
+    component.editingId = 7;
+    component.target.id = 9;
+    component.editNotice = 'x';
+    component.cancelEdit();
+
+    assert.deepEqual(focused, [7]);
+    assert.equal(component.editingId, null);
+    assert.equal(component.editNotice, '');
+});
