@@ -6,7 +6,6 @@ use App\Models\Message;
 use App\Models\MessageReaction;
 use App\Models\TicketEvent;
 use App\Models\User;
-use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMessageActions;
 
 /**
@@ -31,7 +30,7 @@ class ReactToMessage
         $current = MessageReaction::query()->where('message_id', $message->id)->where('by', 'me')->value('emoji');
         $send = $current === $emoji ? '' : $emoji;
 
-        (new WahaMessageActions(new WahaClient($message->channel()->firstOrFail())))->react($fullId, $send);
+        WahaMessageActions::for($message)->react($fullId, $send);
 
         TicketEvent::create([
             'ticket_id' => $message->ticket_id,

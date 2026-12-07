@@ -2,6 +2,7 @@
 
 namespace App\Services\Waha;
 
+use App\Models\Message;
 use App\Services\Inbox\MessageActionFailed;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
@@ -14,6 +15,12 @@ use Illuminate\Http\Client\Response;
 class WahaMessageActions
 {
     public function __construct(private readonly WahaClient $client) {}
+
+    /** O cliente do canal da mensagem. */
+    public static function for(Message $message): self
+    {
+        return new self(new WahaClient($message->channel()->firstOrFail()));
+    }
 
     /** Emoji vazio remove a reação. */
     public function react(string $fullId, string $emoji): void

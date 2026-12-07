@@ -135,18 +135,24 @@ class NoteMentionTest extends TestCase
     {
         $me = $this->writer();
         $ticket = $this->ticket($me);
-        foreach (range(1, 6) as $i) {
-            User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        }
+        User::factory()->count(6)->create(['role' => UserRole::SUPERVISOR]);
 
         $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
         $this->assertArrayNotHasKey('html', $component->call('mentionable')->effects, 'o primeiro @ não redesenha o Inbox');
-        \DB::flushQueryLog();
-        \DB::enableQueryLog();
-        $list = $component->instance()->mentionable();
-        $queries = count(\DB::getQueryLog());
+        $count = function () use ($component): int {
+            \DB::flushQueryLog();
+            \DB::enableQueryLog();
+            $component->instance()->mentionable();
 
-        $this->assertLessThanOrEqual(6, $queries);
+            return count(\DB::getQueryLog());
+        };
+
+        $with6 = $count();
+        User::factory()->count(6)->create(['role' => UserRole::SUPERVISOR]);
+        $with12 = $count();
+        $list = $component->instance()->mentionable();
+
+        $this->assertSame($with6, $with12, 'o número de consultas não cresce com as pessoas');
         $this->assertNotEmpty($list);
         $this->assertSame(['id', 'name'], array_keys($list[0]));
     }

@@ -44,7 +44,7 @@ final class TranscriptQuery
     private function mentionedNames(Collection $notes): void
     {
         $ids = $notes->flatMap(fn (TicketNote $n): array => $n->mentions ?? [])->unique()->values()->all();
-        $names = $ids === [] ? [] : User::query()->whereKey($ids)->get()->mapWithKeys(fn (User $u): array => [$u->id => $u->name])->all();
+        $names = $ids === [] ? [] : User::query()->whereKey($ids)->pluck('name', 'id')->all();
 
         foreach ($notes as $note) {
             $note->setRelation('mentionedNames', array_values(array_intersect_key($names, array_flip($note->mentions ?? []))));
