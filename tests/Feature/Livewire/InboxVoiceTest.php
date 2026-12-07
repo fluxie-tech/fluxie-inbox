@@ -253,6 +253,15 @@ class InboxVoiceTest extends TestCase
         $this->assertCount(1, $stopped);
     }
 
+    public function test_aviso_de_gravacao_nao_redesenha(): void
+    {
+        Http::fake(['*' => Http::response([], 201)]);
+
+        $component = $this->inbox()->call('recording', true, $this->ticket->id);
+
+        $this->assertArrayNotHasKey('html', $component->effects);
+    }
+
     public function test_parar_de_gravar_em_conversa_que_nao_aceita_mais_resposta_e_ignorado_em_silencio(): void
     {
         Http::fake();

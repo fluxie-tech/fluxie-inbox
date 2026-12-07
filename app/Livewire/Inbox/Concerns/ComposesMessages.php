@@ -232,6 +232,7 @@ trait ComposesMessages
      * O atendente começou ou parou de gravar áudio: o cliente vê "gravando áudio…". Chega a cada poucos segundos
      * enquanto grava, então tem limite próprio (separado do de envio) e nunca devolve erro ao navegador.
      */
+    #[Renderless]
     public function recording(bool $on, int $ticketId): void
     {
         $this->announcePresence($on, $ticketId, recording: true);
