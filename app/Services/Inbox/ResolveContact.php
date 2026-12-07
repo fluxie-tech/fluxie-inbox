@@ -53,7 +53,10 @@ class ResolveContact
         return $byPhone ?? ($lid === null ? null : Contact::query()->where('lid', $lid)->first());
     }
 
-    /** Contato novo: findExisting já provou que ninguém tem esse lid (a trava consultiva cobre a corrida). */
+    /**
+     * Contato novo recebe o lid direto: o `findExisting`, sob a trava consultiva `contact:<lid>` do `lockIdentities`, já
+     * provou que o lid não tem dono. Contato existente passa pelo `claimLid`, que trata o dono anterior do lid.
+     */
     private function takeLid(Contact $contact, string $lid): void
     {
         if ($contact->exists) {
