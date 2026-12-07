@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Jobs\MarkTicketSeenJob;
 use App\Models\Message;
+use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\TicketLookup;
@@ -177,8 +178,8 @@ class Transcript extends Component
                 MarkTicketSeenJob::dispatch($this->ticketId);
             }
 
-            if ($this->visible) {
-                $this->markSeenByAgent();
+            if ($this->visible && $ticket !== null) {
+                $this->markSeenByAgent($ticket);
             }
         }
 
@@ -193,7 +194,7 @@ class Transcript extends Component
     }
 
     /** Só vale para quem pode ver o ticket (e, dentro da ação, só para o responsável ou em ticket sem responsável). */
-    private function markSeenByAgent(): void
+    private function markSeenByAgent(?Ticket $ticket = null): void
     {
         $user = auth()->user();
 
@@ -201,7 +202,7 @@ class Transcript extends Component
             return;
         }
 
-        $ticket = app(TicketLookup::class)->readable($user, $this->ticketId);
+        $ticket ??= app(TicketLookup::class)->readable($user, $this->ticketId);
 
         if ($ticket !== null) {
             app(MarkTicketSeenByAgent::class)($ticket, $user);
