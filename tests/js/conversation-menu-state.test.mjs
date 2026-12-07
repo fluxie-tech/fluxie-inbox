@@ -29,6 +29,7 @@ const menu = (dataset) => {
 
     component.$root = { querySelector: () => (dataset === null ? null : { dataset, focus() {}, querySelector: () => null }) };
     component.$wire = { $parent: new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) }) };
+    component.init();
     component.$nextTick = (fn) => fn?.();
     component.$dispatch = (...args) => calls.push(['dispatch', ...args]);
     component.target = { ...component.target, id: 7 };

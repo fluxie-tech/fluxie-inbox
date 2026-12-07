@@ -86,6 +86,7 @@ function component({ bubbles = {}, area = null } = {}) {
     c.$wire = { $parent: { editMessage: (...a) => calls.push(['edit', ...a]), react: (...a) => calls.push(['react', ...a]), reply: (...a) => calls.push(['reply', ...a]), revoke: (...a) => calls.push(['revoke', ...a]) } };
     c.$nextTick = async () => {};
     c.$dispatch = () => {};
+    c.init();
 
     return { c, calls };
 }
@@ -93,6 +94,20 @@ function component({ bubbles = {}, area = null } = {}) {
 function bubble(id, dataset) {
     return { dataset: { messageMenu: String(id), ...dataset }, focused: 0, focus() { this.focused += 1; } };
 }
+
+// O Salvar fica na bolha, dentro de um TranscriptPage: ali o `$wire` do evento é a página e o `$parent` dela é o Transcript,
+// sem as ações (o servidor respondia 419 e o navegador pedia para recarregar). As ações vão ao Inbox guardado no `init`.
+test('saveEdit chamado de dentro da página da conversa edita pelo Inbox', () => {
+    const b = bubble(5, { body: 'oi', edit: '' });
+    const { c, calls } = component({ bubbles: { 5: b } });
+
+    c.$wire = { $parent: {} };
+    c.editingId = 5;
+    c.editText = 'texto novo';
+    c.saveEdit();
+
+    assert.deepEqual(calls, [['edit', 5, 'texto novo']]);
+});
 
 test('saveEdit fora do prazo mantém o texto e avisa', () => {
     const b = bubble(5, { body: 'oi' });
