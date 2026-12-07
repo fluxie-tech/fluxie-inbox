@@ -38,12 +38,18 @@ class TranscriptQueryTest extends TestCase
     }
 
     /**
+     * O que a conversa mostra desde `$from` (sem ele, desde a abertura; `$tudo`: sem limite de baixo), pela abertura, o intervalo e o aviso.
+     *
      * @param  array{sent_at: string, id: int}|null  $from
      * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, hasMore: bool, capped: bool, oldest: array{sent_at: string, id: int}|null}
      */
-    private function pagina(?array $from = null, int $page = TranscriptQuery::PAGE): array
+    private function pagina(?array $from = null, bool $tudo = false): array
     {
-        return app(TranscriptQuery::class)->for($this->admin, $this->ticket->id, $from, $page);
+        $query = app(TranscriptQuery::class);
+        $from = $tudo ? null : ($from ?? $query->opening($this->admin, $this->ticket->id)['from']);
+        $range = $query->range($this->admin, $this->ticket->id, $from, null);
+
+        return [...$query->more($this->admin, $this->ticket->id, $from), 'messages' => $range['messages'], 'notes' => $range['notes'], 'oldest' => $from];
     }
 
     /** @return array{sent_at: string, id: int} o cursor da mensagem mais antiga do ticket */
@@ -65,7 +71,7 @@ class TranscriptQueryTest extends TestCase
         $this->assertSame('msg-55', $page['messages']->last()?->body);
         $this->assertTrue($page['hasMore']);
 
-        $all = $this->pagina(null, 100);
+        $all = $this->pagina(null, true);
         $this->assertCount(55, $all['messages']);
         $this->assertFalse($all['hasMore']);
     }
@@ -166,9 +172,180 @@ class TranscriptQueryTest extends TestCase
         $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
 
-        $page = app(TranscriptQuery::class)->for($outro, $this->ticket->id);
+        $query = app(TranscriptQuery::class);
+        $open = $query->opening($outro, $this->ticket->id);
+        $page = $query->range($outro, $this->ticket->id, $open['from'], null);
 
         $this->assertCount(0, $page['messages']);
-        $this->assertFalse($page['hasMore']);
+        $this->assertFalse($query->more($outro, $this->ticket->id, $open['from'])['hasMore']);
+    }
+
+    private function consulta(): TranscriptQuery
+    {
+        return app(TranscriptQuery::class);
+    }
+
+    /** @return array{sent_at: string, id: int} */
+    private function cursorDe(Message $message): array
+    {
+        return ['sent_at' => $message->sent_at->format('Y-m-d H:i:s'), 'id' => $message->id];
+    }
+
+    public function test_abertura_separa_a_viva_das_mais_novas(): void
+    {
+        $this->mensagens(TranscriptQuery::PAGE + 5);
+        $todas = $this->ticket->messages()->orderBy('sent_at')->orderBy('id')->get();
+
+        $abertura = $this->consulta()->opening($this->admin, $this->ticket->id);
+
+        $this->assertSame($this->cursorDe($todas[5]), $abertura['from']);
+        $this->assertSame($this->cursorDe($todas[count($todas) - TranscriptQuery::LIVE]), $abertura['live']);
+    }
+
+    public function test_abertura_sem_anteriores_e_com_poucas_mensagens(): void
+    {
+        $this->mensagens(TranscriptQuery::LIVE - 5);
+        $this->assertSame(['from' => null, 'live' => null], $this->consulta()->opening($this->admin, $this->ticket->id));
+
+        $outro = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id]);
+        Message::factory()->for($outro)->count(TranscriptQuery::PAGE)->create();
+        $abertura = $this->consulta()->opening($this->admin, $outro->id);
+
+        $this->assertNull($abertura['from']);
+        $this->assertNotNull($abertura['live']);
+    }
+
+    public function test_intervalo_nao_sobrepoe_nem_perde_no_empate_de_segundo(): void
+    {
+        $t = now()->startOfSecond();
+        $m = Message::factory()->for($this->ticket)->count(3)->sequence(['id' => 1], ['id' => 2], ['id' => 3])->create(['sent_at' => $t]);
+        $corte = $this->cursorDe($m[1]);
+
+        $cima = $this->consulta()->range($this->admin, $this->ticket->id, null, $corte);
+        $baixo = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null);
+
+        $this->assertSame([1], $cima['messages']->pluck('id')->all());
+        $this->assertSame([2, 3], $baixo['messages']->pluck('id')->all());
+    }
+
+    public function test_nota_no_segundo_do_cursor_vai_para_a_pagina_do_cursor(): void
+    {
+        $t = now()->startOfSecond();
+        $a = Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinute()]);
+        $b = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
+        TicketNote::factory()->for($this->ticket)->create(['created_at' => $t]);
+        $corte = $this->cursorDe($b);
+
+        $cima = $this->consulta()->range($this->admin, $this->ticket->id, null, $corte);
+        $baixo = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null);
+
+        $this->assertCount(0, $cima['notes']);
+        $this->assertCount(1, $baixo['notes']);
+        $this->assertSame([$a->id], $cima['messages']->pluck('id')->all());
+    }
+
+    public function test_lead_e_o_ultimo_item_antes_do_from(): void
+    {
+        $t = now()->startOfSecond();
+        $antes = Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinutes(3)]);
+        $from = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
+
+        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($from), null)['lead'];
+        $this->assertSame($antes->id, $lead['message']?->id);
+
+        $nota = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinute()]);
+        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($from), null)['lead'];
+        $this->assertNull($lead['message']);
+        $this->assertSame($nota->created_at->getTimestamp(), $lead['at']->getTimestamp());
+
+        $this->assertNull($this->consulta()->range($this->admin, $this->ticket->id, null, null)['lead']);
+    }
+
+    public function test_lead_no_mesmo_segundo_fica_com_a_nota(): void
+    {
+        $t = now()->startOfSecond();
+        $from = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
+        Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinute()]);
+        $nota = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinute()]);
+
+        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($from), null)['lead'];
+
+        $this->assertNull($lead['message']);
+        $this->assertSame($nota->created_at->getTimestamp(), $lead['at']->getTimestamp());
+    }
+
+    public function test_cursor_sem_as_chaves_devolve_intervalo_vazio_sem_erro(): void
+    {
+        $this->mensagens(3);
+        $agora = ['sent_at' => now()->format('Y-m-d H:i:s')];
+
+        foreach ([[[], null], [$agora, null], [null, $agora], [['id' => 1], ['id' => 2]]] as [$from, $to]) {
+            $r = $this->consulta()->range($this->admin, $this->ticket->id, $from, $to);
+
+            $this->assertCount(0, $r['messages']);
+            $this->assertCount(0, $r['notes']);
+            $this->assertNull($r['lead']);
+        }
+    }
+
+    public function test_citada_ganha_ancora_quando_a_original_existe_no_ticket(): void
+    {
+        $t = now()->startOfSecond();
+        $original = Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinutes(5)]);
+        $alheia = Message::factory()->for(Ticket::factory()->create(['channel_id' => $this->ticket->channel_id]))->create();
+        $a = Message::factory()->for($this->ticket)->create(['sent_at' => $t, 'quoted_wa_message_id' => $original->wa_message_id]);
+        Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->addSecond(), 'quoted_wa_message_id' => $alheia->wa_message_id]);
+        Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->addSeconds(2), 'quoted_wa_message_id' => 'NAOEXISTE']);
+
+        $quoted = $this->consulta()->range($this->admin, $this->ticket->id, $this->cursorDe($a), null)['quoted'];
+
+        $this->assertSame([$original->wa_message_id => $original->id], $quoted);
+    }
+
+    public function test_intervalo_de_ticket_invisivel_nao_devolve_nada(): void
+    {
+        $this->mensagens(2);
+        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
+
+        $r = $this->consulta()->range($agente, $this->ticket->id, null, null);
+
+        $this->assertCount(0, $r['messages']);
+        $this->assertCount(0, $r['notes']);
+        $this->assertNull($r['lead']);
+        $this->assertSame([], $r['quoted']);
+        $this->assertSame(['from' => null, 'live' => null], $this->consulta()->opening($agente, $this->ticket->id));
+    }
+
+    public function test_more_diz_se_ha_anteriores_e_se_bateu_no_teto(): void
+    {
+        $this->mensagens(3);
+        $segunda = $this->ticket->messages()->orderBy('sent_at')->skip(1)->firstOrFail();
+
+        $this->assertSame(['hasMore' => true, 'capped' => false], $this->consulta()->more($this->admin, $this->ticket->id, $this->cursorDe($segunda)));
+        $this->assertSame(['hasMore' => false, 'capped' => false], $this->consulta()->more($this->admin, $this->ticket->id, null));
+    }
+
+    public function test_assinatura_das_notas_por_pagina(): void
+    {
+        $t = now()->startOfSecond();
+        $corte = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
+        $antes = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinute()]);
+        $noCursor = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t]);
+        $depois = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->addMinute()]);
+        $cursor = $this->cursorDe($corte);
+        $paginas = [['id' => 1, 'from' => null, 'to' => $cursor], ['id' => 2, 'from' => $cursor, 'to' => null]];
+
+        $this->assertSame([1 => '1:'.$antes->id, 2 => '2:'.$depois->id], $this->consulta()->noteSignatures($this->admin, $this->ticket->id, $paginas));
+        $this->assertGreaterThan($antes->id, $noCursor->id);
+        $this->assertSame([1 => '3:'.$depois->id], $this->consulta()->noteSignatures($this->admin, $this->ticket->id, [['id' => 1, 'from' => null, 'to' => null]]));
+
+        TicketNote::query()->where('ticket_id', $this->ticket->id)->delete();
+        $this->assertSame([1 => '0:0', 2 => '0:0'], $this->consulta()->noteSignatures($this->admin, $this->ticket->id, $paginas));
+
+        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
+        TicketNote::factory()->for($this->ticket)->create(['created_at' => $t]);
+        $this->assertSame([1 => '0:0', 2 => '0:0'], $this->consulta()->noteSignatures($agente, $this->ticket->id, $paginas));
     }
 }

@@ -216,7 +216,7 @@ class NoteMentionTest extends TestCase
         }
 
         \DB::enableQueryLog();
-        $notes = app(TranscriptQuery::class)->for($me, $ticket->id)['notes'];
+        $notes = app(TranscriptQuery::class)->range($me, $ticket->id, null, null)['notes'];
         $html = $notes->map(fn (TicketNote $n): string => (string) NoteBody::html($n))->implode('');
         $users = collect(\DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "users"'))->count();
 

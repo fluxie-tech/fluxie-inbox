@@ -130,7 +130,7 @@ class OutboxResendTest extends TestCase
 
         $html = $screen->html();
         // Dois botões "Reenviar" (botão próprio): o seguro e o que pede confirmação.
-        $this->assertSame(2, substr_count($html, 'wire:click="$parent.resend('));
+        $this->assertSame(2, substr_count($html, 'wire:click="$parent.$parent.resend('));
         $this->assertSame(1, substr_count($html, 'data-confirm="Esta mensagem pode já ter sido enviada'));
 
         $dom = new \DOMDocument;

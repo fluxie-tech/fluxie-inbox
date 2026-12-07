@@ -36,6 +36,7 @@ class AlpineCspSubsetTest extends TestCase
             'atribuição ao alvo do evento' => ['<input x-on:change="$event.target.value = \'\'">', ['DOM']],
             'new' => ['<div x-on:click="x(new Foo())">', ['palavra-chave']],
             'espalhamento' => ['<div x-data="{ ...a }">', ['spread']],
+            'ok: $parent encadeado em wire:click' => ['<button wire:click="$parent.$parent.resend(1, true)">', []],
             'ok: ternário, chamada e comparação' => ['<div x-show="mode === \'reply\' && !filled ? a.b(1, 2) : c">', []],
             'ok: atribuição a objeto comum e índice' => ['<input x-model="selected.data[field.key]" x-on:click="open = !open">', []],
             'ok: crase dentro de string' => ['<button x-on:click="wrap(\'```\')">', []],

@@ -9,21 +9,21 @@
 
 @php
     $tz = config('app.display_timezone');
-    // Só as 20 últimas bolhas levam nome de transição, e só no Inbox (`$animate`): o Histórico não anima ao trocar de ticket.
-    // Cada nome é único na página e o morph custa por nome.
-    $recentIds = $messages->take(-20)->pluck('id');
-@endphp
 
-@php
-    // Só as mensagens que estão na página têm âncora; a citada que ficou para trás aparece sem rolar até ela.
-    $localIds = $messages->pluck('id', 'wa_message_id');
-@endphp
-
-@php
-    // Notas internas (só no Inbox; o Histórico não passa `$notes`) entram na conversa pelo horário, com separador de dia e grupos por autor.
-    $timeline = app(\App\Services\Inbox\TranscriptTimeline::class)->build($messages, $notes ?? collect(), $tz, now(), auth()->user(), $readonly);
-    // O menu de ações e a barra de reações são um só para a conversa inteira; só existem se alguma bolha tem menu (no Histórico, nenhuma).
-    $anyMenu = collect($timeline)->contains(fn ($row) => $row->view?->hasMenu);
+    if (isset($pages)) {
+        // O casco do Inbox: as bolhas vêm das páginas (`TranscriptPage`), cada uma com o seu intervalo; aqui só o que é da conversa inteira.
+        $timeline = [];
+        $isEmpty = $empty;
+    } else {
+        // Histórico: uma conversa só, sem páginas. Só as 20 últimas bolhas levam nome de transição, e só no Inbox (`$animate`).
+        // Cada nome é único na página e o morph custa por nome.
+        $recentIds = $messages->take(-20)->pluck('id');
+        // Só as mensagens que estão na página têm âncora; a citada que ficou para trás aparece sem rolar até ela.
+        $quoted = $messages->pluck('id', 'wa_message_id');
+        // Notas internas (só no Inbox; o Histórico não passa `$notes`) entram na conversa pelo horário, com separador de dia e grupos por autor.
+        $timeline = app(\App\Services\Inbox\TranscriptTimeline::class)->build($messages, $notes ?? collect(), $tz, now(), auth()->user(), $readonly);
+        $isEmpty = count($timeline) === 0;
+    }
 @endphp
 
 {{-- Um só componente para os menus da conversa (resources/js/conversation-context-menu.js): o menu de ações da mensagem e a barra de
@@ -31,7 +31,7 @@
      "Copiar" daqui. Link, imagem, vídeo, arquivo e campo ficam com o menu do navegador. Os menus são `fixed`: dentro da área rolável da
      conversa seriam cortados pelo `overflow` e passariam por baixo do campo de resposta. --}}
 <div
-    @class(['flex flex-1 flex-col justify-center' => count($timeline) === 0])
+    @class(['flex flex-1 flex-col justify-center' => $isEmpty])
     x-data="conversationContextMenu"
     x-on:contextmenu="onContextMenu($event)"
     x-on:contextmenu.window="outside($event)"
@@ -49,7 +49,7 @@
         <button type="button" role="menuitem" x-on:click="copySelection()" class="flex w-full items-center gap-2 rounded px-2 py-1 text-start hover:bg-canvas"><svg class="size-4 text-ink-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 3.5A1.5 1.5 0 0 1 8.5 2h6A1.5 1.5 0 0 1 16 3.5v8a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 7 11.5v-8Z"/><path d="M4 6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 17h6a1.5 1.5 0 0 0 1.5-1.5V15H8.5A3.5 3.5 0 0 1 5 11.5V6H4Z"/></svg>Copiar</button>
     </div>
 
-    @if ($anyMenu)
+    @if (! $readonly)
         {{-- Menu de ações da mensagem, único: os itens leem `target`, o `dataset` da bolha em foco. --}}
         <div wire:key="message-actions" data-message-actions x-ref="actions" x-cloak x-show="actionsOpen" x-bind:style="actionsStyle" x-bind:class="actionsPlaced ? 'opacity-100 scale-100' : 'opacity-0 scale-95'" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="outsideActions($event)" x-on:click="closeActions()" role="menu" class="fixed z-50 min-w-36 rounded-md border border-line bg-surface p-1 text-xs shadow-md transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]">
             <div x-show="target.react" class="flex gap-0.5 rounded-full border border-line bg-canvas px-1 py-0.5" role="group" aria-label="Reagir">
@@ -83,144 +83,32 @@
         <span wire:key="float-react" wire:ignore.self data-float="react" aria-hidden="true" x-cloak x-bind:style="floatReactStyle" class="float-btn float-btn--react"></span>
     @endif
 
-@if (count($timeline) === 0)
-    <x-empty-state compact icon="chat-bubble-left-right" title="Nenhuma mensagem neste atendimento ainda." />
-@endif
-
-@foreach ($timeline as $row)
-    @if ($row->kind === 'day')
-        <div data-testid="day-separator" role="separator" class="flex items-center gap-2.5 py-1 text-xs text-ink-2 {{ $loop->first ? '' : 'mt-2' }}">
-            <span class="h-px flex-1 bg-ink-3/40"></span>
-            <span>{{ $row->dayLabel }}</span>
-            <span class="h-px flex-1 bg-ink-3/40"></span>
-        </div>
-        @continue
-    @endif
-
-    @if ($row->kind === 'note')
-        @include('livewire.inbox.note', ['note' => $row->item, 'first' => $loop->first, 'isNew' => $row->item->id > ($highlightNotesAfter ?? PHP_INT_MAX) && $row->item->created_at >= ($highlightNotesSince ?? now()->addYear()) && $row->item->user_id !== auth()->id()])
-        @continue
-    @endif
-
-    @php
-        [$message, $v] = [$row->item, $row->view];
-    @endphp
-
-    <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" @class(['msg-row', 'msg-row--out' => $v->out, 'msg-row--react' => $message->reactions->isNotEmpty() && ! $v->sticker, 'msg-row--cont' => $row->continues, 'msg-row--first' => ! $row->continues && $loop->first])>
-        {{-- Folga igual dos dois lados (px-3). Com mouse o menu e a reação são os botões flutuantes da conversa, que seguem o mouse; o botão mínimo da bolha só aparece no foco do teclado. Só no toque (sem hover) o botão mínimo fica sempre visível e pe-9 reserva o espaço dele. --}}
-        <div data-bubble @class(['bubble', 'bubble--sticker' => $v->sticker, 'bubble--tail' => $v->tail, 'bubble--out' => $v->out, 'bubble--bot' => ! $v->sticker && ! $v->outside && $message->origin === \App\Enums\MessageOrigin::BOT, 'bubble--outside' => ! $v->sticker && $v->outside, 'bubble--menu' => $v->hasMenu && ! $v->sticker]) @if ($v->tail) data-tail @endif @if ($v->sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($v->hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @if ($v->menuOverMedia) data-over-media @endif @if ($v->canReact) data-react @endif @if ($v->hasText) data-body="{{ $message->body }}" @endif @if ($v->canNote) data-note @endif @if ($v->canEdit) data-edit @endif @if ($v->canRevoke) data-revoke @endif @if ($v->out) data-out @endif data-sent="{{ $message->sent_at->timezone($tz)->format('d/m H:i') }}" @if ($v->out && $message->delivered_at) data-delivered="{{ $message->delivered_at->timezone($tz)->format('d/m H:i') }}" @endif @if ($v->out && $message->read_at) data-read="{{ $message->read_at->timezone($tz)->format('d/m H:i') }}" @endif @endif>
-            @if ($v->hasMenu)
-                {{-- O único botão nativo da bolha, o primeiro filho (chave `mb-`: nada se insere antes dele e o foco e o `aria-expanded` sobrevivem ao morph). Invisível até o foco; o ícone vem do CSS. O menu é o único da raiz e lê os `data-*` desta bolha. --}}
-                <button type="button" wire:key="mb-{{ $message->id }}" wire:ignore.self data-menu-button class="bubble-menu" aria-haspopup="menu" aria-label="Ações da mensagem"></button>
-            @endif
-
-            {{-- Figurinha solta: nome e imagem a 4 px (`gap-1`); os 12 px do `.bubble--sticker` (`gap: .75rem`) ficam só entre a imagem e a pílula da hora. --}}
-            @if ($v->sticker)
-                <div class="flex flex-col gap-1 {{ $v->out ? 'items-end' : 'items-start' }}">
-            @endif
-
-            @if ($row->author)
-                <p data-testid="author-line" class="px-1.5 pt-[3px] text-xs font-semibold text-ink">{{ $row->author }}</p>
-            @endif
-
-            @if ($message->origin === \App\Enums\MessageOrigin::BOT)
-                <div class="px-1.5 py-[3px]">
-                    <p class="mb-0.5 font-mono text-xs tracking-wide text-bot uppercase">Automação · resposta automática</p>
-                </div>
-            @endif
-
-            @if ($v->outside)
-                <div class="px-1.5 py-[3px]">
-                    <p class="flex items-center gap-1 text-xs text-ink-2"><flux:icon.device-phone-mobile class="size-3.5" />Enviada pelo celular</p>
-                </div>
-            @endif
-
-            @if ($message->quoted_snapshot)
-                <button type="button" data-quote-target="{{ $localIds[$message->quoted_wa_message_id] ?? '' }}" class="block w-full rounded-md border-s-[3px] border-quote bg-black/6 dark:bg-black/22 ps-2 pe-1.5 py-1 text-start text-xs">
-                    @include('livewire.inbox.quote-preview', ['quote' => $message->quoted_snapshot, 'variant' => 'bubble'])
-                </button>
-            @endif
-
-            @if ($message->revoked_at)
-                <div class="px-1.5 py-[3px]">
-                    <p data-testid="revoked-notice" class="flex items-center gap-1 text-sm text-ink-2 italic"><flux:icon.no-symbol class="size-4" />{{ $v->out ? ($message->origin === \App\Enums\MessageOrigin::PAINEL ? 'Mensagem apagada pelo atendente' : 'Mensagem apagada no celular') : 'Mensagem apagada pelo cliente' }}</p>
-                </div>
-            @endif
-
-            @if ($message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true))
-                <div wire:key="media-{{ $message->id }}" class="contents">
-                    @include('livewire.inbox.media', ['message' => $message])
-                </div>
-            @endif
-
-            @if ($v->sticker)
-                </div>
-            @endif
-
-            @if ($v->hasText)
-                <div class="flow-root px-1.5 py-[3px]">
-                    <p @if ($v->canEdit) x-show="editingId !== {{ $message->id }}" @endif class="break-words whitespace-pre-wrap">{{ \App\Support\WhatsAppText::html($message->body) }}@if ($v->timeMode === 'inline')@include('livewire.inbox.message-time', ['mode' => 'inline'])@endif</p>
-                    @if ($v->canEdit)
-                        <div x-cloak x-show="editingId === {{ $message->id }}" class="space-y-1">
-                            <textarea x-model="editText" x-on:input="clearNotice()" rows="3" maxlength="4096" class="w-full rounded-md border border-line bg-surface px-2 py-1 text-sm" aria-label="Novo texto da mensagem"></textarea>
-                            <p role="status" aria-live="polite" x-text="editNotice" class="text-xs text-danger empty:hidden"></p>
-                            <div class="flex justify-end gap-2 text-xs">
-                                <button type="button" class="bubble-action" x-on:click="cancelEdit()">Cancelar</button>
-                                <button type="button" class="bubble-action bubble-action--primary" x-on:click="saveEdit()">Salvar</button>
-                            </div>
-                        </div>
-                    @endif
-                </div>
-            @elseif ($message->body === '' && ! $message->hasMedia() && $message->type !== 'view_once')
-                <div class="px-1.5 py-[3px]">
-                    <p class="break-words whitespace-pre-wrap">[{{ $message->type }}]</p>
-                </div>
-            @endif
-
-            @if ($message->edits->isNotEmpty())
-                <div class="px-1.5 py-[3px]">
-                    <div class="space-y-0.5 border-l-2 border-line pl-2 text-xs text-ink-2">
-                        @foreach ($message->edits as $edit)
-                            <p class="break-words whitespace-pre-wrap"><span class="font-mono text-xs uppercase">Antes:</span> {{ $edit->previous_body }}</p>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
-
-            @if ($message->reactions->isNotEmpty() && ! $v->sticker)
-                @include('livewire.inbox.reactions')
-            @endif
-
-            @if ($message->failure_reason)
-                <div class="px-1.5 py-[3px]">
-                    <p class="text-xs text-danger">{{ $message->failure_reason }}</p>
-                </div>
-            @endif
-
-            @if (! $readonly && $message->delivery_status === \App\Enums\DeliveryStatus::QUEUED)
-                <div class="px-1.5 py-[3px]">
-                    <p class="text-xs text-warn">Aguardando o WhatsApp reconectar. A mensagem sai sozinha quando a conexão voltar.</p>
-                </div>
-            @endif
-
-            @if ($v->resend === 'safe')
-                <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="$parent.resend({{ $message->id }}, true)">Reenviar</button>
-                </div>
-            @elseif ($v->resend === 'confirm')
-                <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="$parent.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de reenviar. Reenviar mesmo assim?" data-confirm-label="Reenviar" data-confirm-tone="primary">Reenviar</button>
-                </div>
-            @endif
-
-            @if ($v->timeMode === 'below')
-                <div class="px-1.5 py-[3px]">
-                    @include('livewire.inbox.message-time', ['mode' => 'below'])
-                </div>
-            @elseif ($v->timeMode === 'pill')
-                @include('livewire.inbox.message-time', ['mode' => 'pill'])
-            @endif
-        </div>
+@if (isset($pages))
+    {{-- Em invólucros permanentes com chave: os marcadores de morph seguem ligados e o bloco condicional não desloca as páginas. --}}
+    <div wire:key="load-older-slot" class="contents">
+        @if ($hasMore)
+            <div class="flex justify-center py-2" x-data="loadOlder">
+                <flux:button size="sm" variant="subtle" x-on:click="run()" data-testid="load-older">Ver anteriores</flux:button>
+            </div>
+        @elseif ($capped)
+            <flux:text size="sm" class="py-2 text-center" data-testid="load-older-capped">Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.</flux:text>
+        @endif
     </div>
-@endforeach
+
+    <div wire:key="transcript-empty" class="contents">
+        @if ($empty)
+            <x-empty-state compact icon="chat-bubble-left-right" title="Nenhuma mensagem neste atendimento ainda." />
+        @endif
+    </div>
+
+    @foreach ($pages as $page)
+        <livewire:inbox.transcript-page :key="$page['to'] === null ? 'page-'.$page['id'] : 'page-'.$page['id'].'-s'" :ticket-id="$ticketId" :page-id="$page['id']" :from="$page['from']" :to="$page['to']" :highlight-notes-after="$newestNoteId" :oldest="$loop->first" :anchor-floor="$page['to'] === null ? $newestId : 0" :newest-id="$page['to'] === null ? $liveBase : null" />
+    @endforeach
+@else
+    @if (count($timeline) === 0)
+        <x-empty-state compact icon="chat-bubble-left-right" title="Nenhuma mensagem neste atendimento ainda." />
+    @endif
+
+    @include('livewire.inbox.timeline', ['timeline' => $timeline, 'quoted' => $quoted, 'hasLead' => false])
+@endif
 </div>

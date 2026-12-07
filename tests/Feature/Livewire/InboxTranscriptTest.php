@@ -25,14 +25,31 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Attributes\On;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use ReflectionAttribute;
 use ReflectionMethod;
+use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
 class InboxTranscriptTest extends TestCase
 {
+    use MountsTranscriptPage;
     use RefreshDatabase;
+
+    /**
+     * Os corpos das mensagens que as páginas do casco cobrem, na ordem: soma o intervalo de cada item de `pages` (o casco não renderiza
+     * as bolhas; cada página é um filho).
+     *
+     * @return list<string>
+     */
+    private function shown(Testable $casco, Ticket $ticket, User $me): array
+    {
+        $query = app(TranscriptQuery::class);
+
+        return collect($casco->get('pages'))
+            ->flatMap(fn (array $page) => $query->range($me, $ticket->id, $page['from'], $page['to'])['messages']->pluck('body'))->values()->all();
+    }
 
     private function ticket(?Sector $sector = null): Ticket
     {
@@ -362,12 +379,16 @@ class InboxTranscriptTest extends TestCase
             $this->say($ticket, "msg-{$n};");
         }
 
-        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
         $t->call('loadOlder');
         $this->say($ticket, 'nova;');
 
-        $t->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])
-            ->assertSee('msg-1;')->assertSee('nova;');
+        $t->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id]);
+
+        $shown = $this->shown($t, $ticket, $me);
+        $this->assertContains('msg-1;', $shown);
+        $this->assertContains('nova;', $shown);
     }
 
     public function test_mensagem_nova_nao_tira_a_mais_antiga_da_tela(): void
@@ -378,15 +399,22 @@ class InboxTranscriptTest extends TestCase
             $this->say($ticket, "msg-{$n};");
         }
 
-        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $abertura = $t->get('pages')[0]['from'];
 
         foreach (range(1, 3) as $n) {
             $this->say($ticket, "nova-{$n};");
         }
 
-        $t->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id])
-            ->assertSee('msg-1;')->assertSee('nova-3;');
-        $this->assertSame(53, substr_count($t->html(), ' id="message-'));
+        $t->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id]);
+
+        $query = app(TranscriptQuery::class);
+        [$selada, $viva] = array_map(fn (array $page): array => $query->range($me, $ticket->id, $page['from'], $page['to'])['messages']->pluck('body')->all(), $t->get('pages'));
+        $this->assertContains('msg-1;', $selada);
+        $this->assertContains('nova-3;', $viva);
+        $this->assertCount(53, $this->shown($t, $ticket, $me));
+        $this->assertSame($abertura, $t->get('pages')[0]['from']);
     }
 
     public function test_ver_anteriores_respeita_sent_at_com_id_alto(): void
@@ -423,26 +451,28 @@ class InboxTranscriptTest extends TestCase
 
         Message::query()->insert($rows);
 
-        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $t = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
 
         foreach (range(1, 25) as $unused) {
             $t->call('loadOlder');
         }
 
         $t->assertDontSeeHtml('data-testid="load-older"')
-            ->assertSee('Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.')
-            ->assertSee("m{$total};")
-            ->assertDontSee('m10;');
-        $this->assertSame(TranscriptQuery::MAX, substr_count($t->html(), ' id="message-'));
+            ->assertSee('Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.');
+        $shown = $this->shown($t, $ticket, $me);
+        $this->assertContains("m{$total};", $shown);
+        $this->assertNotContains('m10;', $shown);
+        $this->assertCount(TranscriptQuery::MAX, $shown);
     }
 
-    public function test_from_e_travado(): void
+    public function test_pages_e_travado(): void
     {
         $this->expectException(CannotUpdateLockedPropertyException::class);
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
             ->test(Transcript::class, ['ticketId' => $this->ticket()->id])
-            ->set('from', ['sent_at' => '2000-01-01 00:00:00', 'id' => 1]);
+            ->set('pages', [['id' => 1, 'from' => ['sent_at' => '2000-01-01 00:00:00', 'id' => 1], 'to' => null, 'notes' => '0:0']]);
     }
 
     public function test_usuario_sem_acesso_ao_ticket_nao_ve_mensagens(): void
@@ -458,7 +488,8 @@ class InboxTranscriptTest extends TestCase
     public function test_conversa_ouve_o_canal_do_proprio_ticket(): void
     {
         $ticket = $this->ticket();
-        $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $screen = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
         $listeners = $screen->effects['listeners'] ?? [];
 
         foreach (['.message.created', '.message.status', '.ticket.updated'] as $event) {
@@ -466,8 +497,10 @@ class InboxTranscriptTest extends TestCase
             $this->assertNotContains('echo-private:inbox,'.$event, $listeners);
         }
 
+        // O casco avisa a página; é ela que consulta e mostra a mensagem. (A viva ouve o `message.created` sozinha.)
         $this->say($ticket, 'nova;');
-        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id])->assertSee('nova;');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])->assertDispatched('transcript-page.'.$ticket->id.'.1');
+        $this->transcriptPage($me, $ticket)->dispatch('transcript-page.'.$ticket->id.'.1')->assertSee('nova;');
     }
 
     public function test_evento_de_outro_ticket_nao_atualiza(): void
@@ -479,8 +512,8 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'nova;');
 
-        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $other->id])->assertDontSee('nova;');
-        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id])->assertSee('nova;');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $other->id])->assertNotDispatched('transcript-page.'.$ticket->id.'.1');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])->assertDispatched('transcript-page.'.$ticket->id.'.1');
     }
 
     public function test_ticket_updated_do_ticket_aberto_atualiza(): void
@@ -493,8 +526,8 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'nova;');
 
-        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $other->id])->assertDontSee('nova;');
-        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])->assertSee('nova;');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $other->id])->assertNotDispatched('transcript-page.'.$ticket->id.'.1');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])->assertDispatched('transcript-page.'.$ticket->id.'.1');
     }
 
     public function test_bloco_citado_aparece_escapado_e_com_ancora_da_original(): void
@@ -619,25 +652,34 @@ class InboxTranscriptTest extends TestCase
     public function test_transcript_refresh_atualiza(): void
     {
         $ticket = $this->ticket();
-        $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
-            ->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $screen = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
 
         $this->say($ticket, 'nova;');
 
-        $screen->dispatch('transcript-refresh')->assertSee('nova;');
+        $screen->dispatch('transcript-refresh')->assertDispatched('transcript-page.'.$ticket->id.'.'.$screen->get('pages')[0]['id']);
+        $this->transcriptPage($me, $ticket)->dispatch('transcript-page.'.$ticket->id.'.1')->assertSee('nova;');
     }
 
     public function test_digitar_barra_nao_consulta_o_transcript(): void
     {
         [$me, $ticket] = $this->mine();
-        $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
+        $this->say($ticket, 'oi');
+        $screen = Livewire::actingAs($me)->test(Inbox::class);
 
+        // A abertura e o intervalo de cada página: mensagens por `sent_at` e as notas.
+        $transcriptQueries = fn (): array => array_filter(DB::getQueryLog(), fn (array $q): bool => (str_contains($q['query'], 'from "messages"') && str_contains($q['query'], '"sent_at"') && str_contains($q['query'], 'order by'))
+            || str_contains($q['query'], 'from "ticket_notes"'));
+
+        // Controle positivo: abrir a conversa passa por esse filtro.
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $screen->set('draft', '/');
+        $screen->call('select', $ticket->id);
+        $this->assertNotSame([], $transcriptQueries());
 
-        $transcriptQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'limit '.(TranscriptQuery::PAGE + 1)));
-        $this->assertSame([], $transcriptQueries);
+        DB::flushQueryLog();
+        $screen->set('draft', '/');
+        $this->assertSame([], $transcriptQueries());
     }
 
     public function test_inbox_nao_escuta_message_status(): void
@@ -774,15 +816,17 @@ class InboxTranscriptTest extends TestCase
         return $m[0];
     }
 
-    public function test_bolha_sem_menu_nao_tem_botao_nem_flutuantes(): void
+    public function test_bolha_sem_menu_nao_tem_botao_e_os_flutuantes_ficam_so_no_casco_com_resposta(): void
     {
         [$me, $ticket] = $this->mine();
         $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1', 'revoked_at' => now()]);
 
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
+        // Os flutuantes moram no casco (um par para a conversa inteira); a bolha apagada não tem botão de menu.
         $this->assertStringNotContainsString('data-menu-button', $html);
-        $this->assertStringNotContainsString('data-float', $html);
+        $this->assertStringContainsString('data-float="menu"', $html);
+        $this->assertStringContainsString('data-float="react"', $html);
 
         $this->say($ticket, 'Ok')->update(['wa_message_id' => 'W2']);
         $this->actingAs($me);
@@ -793,7 +837,7 @@ class InboxTranscriptTest extends TestCase
         $ticket->update(['status' => TicketStatus::ENCERRADO]);
         $semResposta = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
         $this->assertStringNotContainsString('data-menu-button', $semResposta);
-        $this->assertStringNotContainsString('data-float', $semResposta);
+        $this->assertStringContainsString('data-float="menu"', $semResposta);
     }
 
     public function test_mensagem_apagada_nao_tem_menu(): void
@@ -837,7 +881,8 @@ class InboxTranscriptTest extends TestCase
         $this->say($ticket, 'outra');
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
-        $this->assertSame(['reply'], $calls);
+        // Uma checagem no casco (`canReply`) e uma na página; nenhuma cresce com as mensagens.
+        $this->assertSame(['reply', 'reply'], $calls);
         $this->assertSame(count($one), count($calls));
     }
 
@@ -873,7 +918,7 @@ class InboxTranscriptTest extends TestCase
 
         // Quem não pode responder o ticket não tem o campo de nota, então o item não aparece.
         $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $this->assertStringNotContainsString('Adicionar texto às notas', $this->menuHtml($outro, $ticket));
+        $this->assertDoesNotMatchRegularExpression('/<div[^>]*data-message-menu[^>]* data-note[ >]/', $this->menuHtml($outro, $ticket));
 
         $ticket->messages()->delete();
         Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);

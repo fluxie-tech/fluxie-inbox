@@ -164,7 +164,7 @@ class TranscriptContextMenuTest extends TestCase
         $this->assertStringNotContainsString('data-body', $this->bubbleTag($html, $foto->id));
     }
 
-    public function test_quem_ve_mas_nao_responde_nao_tem_menu_nem_barra(): void
+    public function test_menu_e_barra_existem_mesmo_sem_bolha_com_menu(): void
     {
         [$me, $ticket] = $this->conversa();
         $ticket->update(['status' => TicketStatus::ENCERRADO]);
@@ -172,10 +172,11 @@ class TranscriptContextMenuTest extends TestCase
         $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
 
         $this->assertStringContainsString('Bom dia', $html);
-        foreach (['data-message-actions', 'quick-react-bar', 'data-message-menu=', 'Adicionar texto às notas'] as $ausente) {
-            $this->assertStringNotContainsString($ausente, $html);
+        // O menu de ações, a barra e os flutuantes são do casco e sempre existem no Inbox; só a bolha não tem `data-message-menu`.
+        $this->assertStringNotContainsString('data-message-menu=', $html);
+        foreach (['data-message-actions', 'quick-react-bar', 'data-selection-menu'] as $presente) {
+            $this->assertStringContainsString($presente, $html);
         }
-        $this->assertStringContainsString('data-selection-menu', $html);
     }
 
     public function test_historico_nao_tem_menu_nem_barra_da_mensagem(): void

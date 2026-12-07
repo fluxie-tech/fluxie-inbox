@@ -18,11 +18,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
 /** Movimento da fila e da bolha nova: anima só quando chegou mensagem (View Transitions do Livewire; o visual se confere no navegador). */
 class InboxMotionTest extends TestCase
 {
+    use MountsTranscriptPage;
     use RefreshDatabase;
 
     private User $me;
@@ -55,9 +57,16 @@ class InboxMotionTest extends TestCase
         return Livewire::actingAs($this->me)->test(QueueComponent::class, ['openTicketId' => $this->ticket->id]);
     }
 
+    /** O casco: só a lista de páginas; ele nunca anima. */
     private function transcript(): Testable
     {
         return Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+    }
+
+    /** A página viva (a conversa inteira numa só): é ela que anima a bolha nova. */
+    private function viva(): Testable
+    {
+        return $this->transcriptPage($this->me, $this->ticket);
     }
 
     private function mensagens(int $quantas): void
@@ -116,7 +125,7 @@ class InboxMotionTest extends TestCase
     {
         $this->mensagens(25);
 
-        preg_match_all('/wire:transition="message-(\d+)"/', $this->transcript()->html(), $achadas);
+        preg_match_all('/wire:transition="message-(\d+)"/', $this->viva()->html(), $achadas);
         $ultimas = Message::query()->orderByDesc('id')->limit(20)->pluck('id')->map(fn ($id) => (string) $id)->all();
 
         $this->assertEqualsCanonicalizing($ultimas, $achadas[1]);
@@ -125,14 +134,14 @@ class InboxMotionTest extends TestCase
     public function test_a_conversa_sem_mensagem_nova_nao_anima_e_com_mensagem_nova_anima(): void
     {
         $this->mensagens(2);
-        $t = $this->transcript();
+        $t = $this->viva();
 
-        $this->assertTrue($this->pulou($t->call('refresh')));
+        $this->assertTrue($this->pulou($t->call('$refresh')));
 
         $this->mensagens(1);
 
-        $this->assertFalse($this->pulou($t->call('refresh')));
-        $this->assertTrue($this->pulou($t->call('refresh')));
+        $this->assertFalse($this->pulou($t->call('$refresh')));
+        $this->assertTrue($this->pulou($t->call('$refresh')));
     }
 
     public function test_mensagem_de_id_maior_e_horario_antigo_anima_e_depois_nada_anima(): void
@@ -140,52 +149,55 @@ class InboxMotionTest extends TestCase
         $t0 = now()->subHour();
         $this->mensagem($t0->copy()->addMinutes(10));
         $this->mensagem($t0->copy()->addMinutes(30));
-        $t = $this->transcript();
+        $t = $this->viva();
 
         // Entre as duas pelo horário (mais antiga que a última, mas dentro do cursor da tela).
         $this->mensagem($t0->copy()->addMinutes(20));
-        $this->assertFalse($this->pulou($t->call('refresh')));
+        $this->assertFalse($this->pulou($t->call('$refresh')));
 
         // O guardado é o maior id, não o da última por horário: sem mensagem nova, nada anima.
-        $this->assertTrue($this->pulou($t->call('refresh')));
+        $this->assertTrue($this->pulou($t->call('$refresh')));
     }
 
     public function test_id_que_nao_passa_do_guardado_nao_anima_mesmo_depois_de_a_lista_encolher(): void
     {
         $this->mensagem(now()->subMinutes(3));
-        $t = $this->transcript();
+        $t = $this->viva();
         $ultima = $this->mensagem(now()->subMinutes(2));
-        $this->assertFalse($this->pulou($t->call('refresh')));
+        $this->assertFalse($this->pulou($t->call('$refresh')));
 
         // A lista encolhe (o maior id sai): o guardado não regride...
         $id = $ultima->id;
         $ultima->delete();
-        $this->assertTrue($this->pulou($t->call('refresh')));
+        $this->assertTrue($this->pulou($t->call('$refresh')));
 
         // ...então voltar um id que não passa dele não anima.
         Message::factory()->for($this->ticket)->create(['id' => $id, 'sent_at' => now()]);
-        $this->assertTrue($this->pulou($t->call('refresh')));
+        $this->assertTrue($this->pulou($t->call('$refresh')));
     }
 
     public function test_a_primeira_mensagem_de_uma_conversa_vazia_anima(): void
     {
-        $t = $this->transcript();
-        $this->assertTrue($this->pulou($t->call('refresh')));
+        $t = $this->viva();
+        $this->assertTrue($this->pulou($t->call('$refresh')));
 
         $this->mensagens(1);
 
-        $this->assertFalse($this->pulou($t->call('refresh')));
+        $this->assertFalse($this->pulou($t->call('$refresh')));
     }
 
     public function test_status_de_mensagem_existente_nao_anima_a_conversa(): void
     {
         $this->mensagens(2);
-        $t = $this->transcript();
+        $casco = $this->transcript();
+        $viva = $this->viva();
 
         Message::query()->latest('id')->firstOrFail()->update(['delivery_status' => DeliveryStatus::READ]);
-        $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.status', payload: ['ticket_id' => $this->ticket->id]);
+        $casco->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.status', payload: ['ticket_id' => $this->ticket->id]);
 
-        $this->assertTrue($this->pulou($t));
+        // O casco nem se redesenha; a página que recebe o aviso relê a mensagem sem animar.
+        $this->assertArrayNotHasKey('html', $casco->effects);
+        $this->assertTrue($this->pulou($viva->dispatch('transcript-page.'.$this->ticket->id.'.1')));
     }
 
     public function test_a_mensagem_que_chega_com_ticket_aberto_anima_a_fila(): void

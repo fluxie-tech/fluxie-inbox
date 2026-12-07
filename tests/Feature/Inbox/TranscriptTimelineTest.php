@@ -14,6 +14,7 @@ use App\Services\Inbox\MessageView;
 use App\Services\Inbox\TimelineRow;
 use App\Services\Inbox\TranscriptTimeline;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -55,13 +56,14 @@ class TranscriptTimelineTest extends TestCase
     /**
      * @param  list<Message>  $messages
      * @param  list<TicketNote>  $notes
+     * @param  array{at: CarbonInterface, message: ?Message}|null  $lead
      * @return list<TimelineRow>
      */
-    private function build(array $messages, array $notes = [], ?User $viewer = null, bool $readonly = false): array
+    private function build(array $messages, array $notes = [], ?User $viewer = null, bool $readonly = false, ?array $lead = null): array
     {
         $messages = (new Collection($messages))->each(fn (Message $m) => $m->load(['contact', 'author']));
 
-        return (new TranscriptTimeline)->build($messages, new Collection($notes), self::TZ, $this->now, $viewer, $readonly);
+        return (new TranscriptTimeline)->build($messages, new Collection($notes), self::TZ, $this->now, $viewer, $readonly, $lead);
     }
 
     /**
@@ -226,5 +228,28 @@ class TranscriptTimelineTest extends TestCase
             }
             $this->assertSame('none', $row->view->resend);
         }
+    }
+
+    public function test_lead_continua_o_grupo_e_o_dia(): void
+    {
+        $lead = $this->msg('2026-11-30 10:00', ['direction' => MessageDirection::IN]);
+        $primeira = $this->msg('2026-11-30 10:01', ['direction' => MessageDirection::IN]);
+
+        $rows = $this->build([$primeira], lead: ['at' => $lead->sent_at, 'message' => $lead]);
+
+        $this->assertSame(['message'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
+        $this->assertTrue($rows[0]->continues);
+
+        $ontem = $this->msg('2026-11-29 23:59', ['direction' => MessageDirection::IN]);
+        $rows = $this->build([$primeira], lead: ['at' => $ontem->sent_at, 'message' => $ontem]);
+
+        $this->assertSame(['day', 'message'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
+        $this->assertFalse($rows[1]->continues);
+
+        $nota = $this->note('2026-11-30 10:00');
+        $rows = $this->build([$primeira], lead: ['at' => $nota->created_at, 'message' => null]);
+
+        $this->assertSame(['message'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
+        $this->assertFalse($rows[0]->continues);
     }
 }
