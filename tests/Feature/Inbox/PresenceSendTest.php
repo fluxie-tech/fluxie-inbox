@@ -515,4 +515,11 @@ class PresenceSendTest extends TestCase
             fn ($key, $value, $ttl): bool => $key === "presence-offline:{$this->channel->id}" && $ttl->getTimestamp() - now()->getTimestamp() >= 400 + 600,
         )->once();
     }
+
+    public function test_offline_de_canal_apagado_termina_sem_erro(): void
+    {
+        (new GoOfflineJob(999999, 'x'))->handle(app(Presence::class));
+
+        $this->addToAssertionCount(1);
+    }
 }

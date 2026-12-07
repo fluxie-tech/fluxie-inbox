@@ -24,6 +24,12 @@ class GoOfflineJob implements ShouldQueue
 
     public function handle(Presence $presence): void
     {
-        $presence->goOffline(Channel::findOrFail($this->channelId), $this->token);
+        $channel = Channel::query()->find($this->channelId);
+
+        if ($channel === null) {
+            return;
+        }
+
+        $presence->goOffline($channel, $this->token);
     }
 }
