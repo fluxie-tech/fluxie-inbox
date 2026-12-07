@@ -108,7 +108,7 @@ class InboxQueueComponentTest extends TestCase
 
         $this->queue()
             ->assertSeeHtml('wire:click="$parent.select(')
-            ->assertSeeHtml('x-on:click="$store.openTicket.set(')
+            ->assertSeeHtml('x-on:click="$store.openTicket.open(')
             ->assertSeeHtml('x-bind:aria-current="$store.openTicket.is(');
     }
 
