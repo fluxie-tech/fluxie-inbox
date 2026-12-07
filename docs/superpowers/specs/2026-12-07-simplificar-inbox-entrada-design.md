@@ -100,7 +100,8 @@ OK do dono. Sem evidência, o M2 volta para `menores-pendentes` com esta nota.
 - **Corridas A2 (`session.status` sem trava, `HandleWahaEvent.php:137-157`) e A12 (eco do painel fora da transação,
   `IngestMessage.php:58-62`):** a fila `inbound` tem um worker só (`docker/worker.sh:19`), então os jobs não se cruzam. Vira risco
   se um dia houver mais de um worker `inbound`; fica anotado aqui.
-- **`PanelEcho` (eco da mensagem do painel):** é do lado da saída; vai à 1b com o A12.\n- **Reentrega duplicada em `ApplyMessageChange.php:47-52,132-134`:** o WAHA não reenvia um webhook aceito (`HandleWahaEvent.php:25`).
+- **`PanelEcho` (eco da mensagem do painel):** é do lado da saída; vai à 1b com o A12.
+- **Reentrega duplicada em `ApplyMessageChange.php:47-52,132-134`:** o WAHA não reenvia um webhook aceito (`HandleWahaEvent.php:25`).
 - **`LastInboundMark::forget` antes do commit da fusão (`MergeLidContact.php:109`):** janela estreita, sem caso visto; não vale a
   mudança.
 - **Para outras fatias:** a regra "nome protegido" e o `updated_at` do preenchimento de nome contra o Google
