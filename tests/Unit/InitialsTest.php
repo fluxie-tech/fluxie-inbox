@@ -22,6 +22,8 @@ class InitialsTest extends TestCase
             'duas partes' => ['Maria Souza', 'MS'],
             'espaços sobrando' => ['  Ana   Paula  Lima ', 'AP'],
             'uma parte' => ['maria', 'Ma'],
+            'acento maiúsculo' => ['Édson Lima', 'ÉL'],
+            'acento minúsculo fica como está (strtoupper só mexe em ASCII)' => ['ágatha', 'ág'],
             'vazio' => ['', ''],
             'só espaços' => ['   ', ''],
             'telefone' => ['+55 16 99752-4950', '+1'],
