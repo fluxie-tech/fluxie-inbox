@@ -30,7 +30,12 @@ final class TicketNoteTrash
 
         $note->delete();
         TicketEvent::create(['ticket_id' => $note->ticket_id, 'type' => 'note_deleted', 'actor_user_id' => $by->id, 'payload' => ['note_id' => $note->id]]);
-        $this->touchTicket($note->ticket_id);
+
+        $ticket = Ticket::query()->find($note->ticket_id);
+
+        if ($ticket !== null) {
+            $this->touchTicket($ticket);
+        }
 
         return $token;
     }
@@ -59,7 +64,7 @@ final class TicketNoteTrash
         $note->save();
 
         TicketEvent::create(['ticket_id' => $ticketId, 'type' => 'note_restored', 'actor_user_id' => $by->id, 'payload' => ['note_id' => $note->id]]);
-        $this->touchTicket($ticketId);
+        $this->touchTicket($ticket);
 
         return true;
     }
@@ -70,12 +75,8 @@ final class TicketNoteTrash
         return 'undo-note:'.$userId.':'.$token;
     }
 
-    private function touchTicket(int $ticketId): void
+    private function touchTicket(Ticket $ticket): void
     {
-        $ticket = Ticket::find($ticketId);
-
-        if ($ticket !== null) {
-            TicketUpdated::dispatch($ticket);
-        }
+        TicketUpdated::dispatch($ticket);
     }
 }

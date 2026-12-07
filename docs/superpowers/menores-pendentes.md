@@ -131,7 +131,6 @@ e tratar o que aparecer.
   deadlock raro, que o Postgres aborta, sem dado errado. **Ideia:** travar de novo depois do ticket, ou deixar o abandono da
   sessão para o `exclusive()`.
 - 07/12, `TransferTicket`: o `FOR UPDATE` em `bot_sessions` fora do pendente custa uma consulta a mais.
-- 07/12, `TicketNoteTrash`: o `find` do ticket se repete entre o `restore` e o `touchTicket`.
 
 ## Achados adiados da simplificação da Inbox 1c (07/12/2026, refactor/simplificar-inbox)
 

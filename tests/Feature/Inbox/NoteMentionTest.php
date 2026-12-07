@@ -116,6 +116,23 @@ class NoteMentionTest extends TestCase
         $this->assertSame(0, $tickets);
     }
 
+    public function test_desfazer_le_o_ticket_uma_vez(): void
+    {
+        $me = $this->writer();
+        $ticket = $this->ticket($me);
+        $note = TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id]);
+        $service = app(TicketNoteTrash::class);
+        $token = $service->delete($note, $me);
+        $tickets = 0;
+        // Conta só a carga do ticket: o `exists` da policy `note` é a checagem de acesso, não a leitura.
+        \DB::listen(function ($q) use (&$tickets): void {
+            $tickets += str_starts_with($q->sql, 'select * from "tickets"') ? 1 : 0;
+        });
+
+        $this->assertTrue($service->restore($me, $ticket->id, $token));
+        $this->assertSame(1, $tickets);
+    }
+
     public function test_nota_sem_mencao_nao_guarda_nem_notifica(): void
     {
         Notification::fake();
