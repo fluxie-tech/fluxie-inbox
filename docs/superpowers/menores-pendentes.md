@@ -117,8 +117,6 @@ e tratar o que aparecer.
 
 ## Achados de 06/12 (navegador leve 2, parte 2)
 
-- 06/12, perf/navegador-leve-2-bolha: `resources/js/conversation-context-menu.js:97` (`track`) — depois de Tab no botão mínimo e blur, o flutuante do menu não volta enquanto o mouse segue na mesma bolha (mesmo `hoverId`); só ao trocar de bolha. Corrigir pede decidir quando religar o flutuante sem piscar com o botão focado.
-- 06/12, perf/navegador-leve-2-bolha (anterior à fatia): depois de Cancelar a edição o foco cai no body (`resources/js/conversation-context-menu.js:506`, `cancelEdit()` não chama `focusBubble`). (A pausa do áudio no "Ver anteriores" foi resolvida pela parte 3, #200.)
 - 06/12, perf/navegador-leve-2-bolha (anterior à fatia, mesma posição `end-1 top-1` da main): `resources/css/app.css:335` (`.bubble-menu`) — no toque o botão mínimo da bolha mede 32x24, abaixo do alvo de 44 px; e em 360x800 o círculo dele cobre o rótulo "Você" acima da figurinha da equipe.
 - 06/12, perf/navegador-leve-2-bolha (anterior à fatia): `resources/views/livewire/settings/auto-close.blade.php:14-16` — o erro de `idleMinutes` aparece duas vezes: no `flux:error` do campo (div role=alert) e no `<p class="text-danger">` do `@error` manual. Tirar um dos dois.
 
