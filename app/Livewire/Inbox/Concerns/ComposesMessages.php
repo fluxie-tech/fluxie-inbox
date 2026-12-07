@@ -14,7 +14,6 @@ use App\Services\Inbox\QuickReplyLookup;
 use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\SendOnce;
 use App\Services\Inbox\SendTicketMedia;
-use App\Services\Inbox\TicketLookup;
 use InvalidArgumentException;
 use Livewire\Attributes\Renderless;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -364,7 +363,7 @@ trait ComposesMessages
     /** O ticket aberto, se o usuário ainda o vê; se saiu do que ele vê no meio do caminho, aviso na tela e nada sai (sem 404). */
     private function readableTicket(): ?Ticket
     {
-        $ticket = $this->ticketId === null ? null : app(TicketLookup::class)->readable($this->user(), $this->ticketId);
+        $ticket = $this->ticketId === null ? null : $this->lookup()->readable($this->user(), $this->ticketId);
 
         if ($ticket === null) {
             Ticket::findOrFail($this->ticketId);

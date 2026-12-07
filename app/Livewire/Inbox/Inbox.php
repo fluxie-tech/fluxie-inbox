@@ -7,6 +7,7 @@ use App\Actions\Inbox\TakeoverTicket;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
+use App\Livewire\Inbox\Concerns\TogglesTicketOptions;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ReplyClaim;
@@ -32,6 +33,7 @@ class Inbox extends Component
     use ActsOnMessages;
     use ComposesMessages;
     use TakesNotes;
+    use TogglesTicketOptions;
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
 
@@ -173,41 +175,6 @@ class Inbox extends Component
     {
         $this->reset('panel', 'transferSectorId', 'transferNote', 'transferUserId', 'closeReasonId', 'closeSummary');
         $this->resetErrorBag();
-    }
-
-    /**
-     * Leva o "Não fecha sozinho" do ticket aberto ao estado que a tela mostrava ao clicar (`$paused`); só quem pode encerrar. Pedir o
-     * estado, e não inverter o do banco, impede uma tela velha de desmarcar o que outra pessoa acabou de marcar.
-     */
-    public function toggleAutoClosePause(bool $paused): void
-    {
-        $this->toggleOption(
-            fn (Ticket $ticket, User $user): bool => $this->ticketPanel()->setAutoClosePause($ticket, $user, $paused),
-            'Outra pessoa já tinha mudado esta opção.',
-        );
-    }
-
-    /** Silencia (ou religa) o alarme repetido do SLA estourado até a próxima resposta; mesma regra e mesmo cuidado do "Não fecha sozinho". */
-    public function toggleSlaAlarm(bool $muted): void
-    {
-        $this->toggleOption(
-            fn (Ticket $ticket, User $user): bool => $this->ticketPanel()->setSlaAlarmMuted($ticket, $user, $muted),
-            'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.',
-        );
-    }
-
-    /** Só quem pode encerrar muda a opção; `$set` devolve falso quando outra pessoa mudou antes, e `$conflict` é o aviso. */
-    private function toggleOption(callable $set, string $conflict): void
-    {
-        $ticket = $this->selected();
-
-        if ($this->closedNotice($ticket)) {
-            return;
-        }
-
-        $this->authorize('close', $ticket);
-
-        $this->notice = $set($ticket, $this->user()) ? null : $conflict;
     }
 
     /** Se o ticket já foi encerrado por outra pessoa, põe o aviso e devolve verdadeiro. */
