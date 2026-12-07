@@ -110,12 +110,12 @@ class ImportedTicketTest extends TestCase
         $t = $this->base();
         $this->import([$this->in('1', $t)]);
         $ticket = Ticket::query()->sole();
-        LastInboundMark::note($ticket->id, 999);
+        LastInboundMark::note($ticket->id, 999_999_999);
 
         $this->import([$this->in('2', $t->addHour())]);
 
         $this->assertSame($ticket->id, Ticket::query()->sole()->id);
-        $this->assertSame(999, (int) Cache::get('presence-last-in:'.$ticket->id));
+        $this->assertSame(999_999_999, (int) Cache::get('presence-last-in:'.$ticket->id));
     }
 
     public function test_reimportar_nao_cria_tickets(): void

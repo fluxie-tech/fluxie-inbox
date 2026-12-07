@@ -69,6 +69,7 @@ class ExpireSessionsTest extends TestCase
         $agent->sectors()->attach($support);
         $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
 
+        // `endBot: false` com ator humano só exercita a guarda do `exclusive()`; o painel encerra a sessão na hora.
         $reassigned = $this->botSession('-1 minute');
         (new TransferTicket)($reassigned->ticket()->firstOrFail(), $agent, $support, endBot: false);
         (new HandOverTicket)($reassigned->ticket()->firstOrFail(), $supervisor, null, $agent);
