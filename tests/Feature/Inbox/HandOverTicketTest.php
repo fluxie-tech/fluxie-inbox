@@ -202,6 +202,17 @@ class HandOverTicketTest extends TestCase
         $this->assertSame(0, $ticket->events()->count());
     }
 
+    public function test_modelo_velho_com_setor_que_a_pessoa_atende_agora_e_aceito_no_caminho_que_mantem_o_setor(): void
+    {
+        $person = $this->attendant($this->financeiro);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
+        Ticket::query()->whereKey($ticket->id)->update(['sector_id' => $this->financeiro->id]);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $person));
+
+        $this->assertSame($person->id, $ticket->assigned_user_id);
+    }
+
     public function test_modelo_velho_usa_o_responsavel_real_do_banco_no_evento(): void
     {
         $loaded = $this->attendant($this->vendas);

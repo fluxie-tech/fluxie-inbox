@@ -23,7 +23,7 @@ class HandOverTicket
     {
         $newSectorId = $to !== null && $to->id !== $ticket->sector_id ? $to->id : null;
 
-        if (! $person->active || ! $person->canHandleSector($newSectorId ?? $ticket->sector_id)) {
+        if (! $person->active || ($newSectorId !== null && ! $person->canHandleSector($newSectorId))) {
             return false;
         }
 
