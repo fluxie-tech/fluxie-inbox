@@ -16,9 +16,7 @@ class MarkTicketSeenByAgent
 {
     public function __invoke(Ticket $ticket, User $by, bool $announce = true): void
     {
-        $mine = $ticket->assigned_user_id === null || $ticket->assigned_user_id === $by->id;
-
-        if (! $mine || $ticket->status === TicketStatus::ENCERRADO) {
+        if (! $ticket->isMineOrUnassigned($by) || $ticket->status === TicketStatus::ENCERRADO) {
             return;
         }
 

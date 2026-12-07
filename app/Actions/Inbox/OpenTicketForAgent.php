@@ -15,7 +15,10 @@ final class OpenTicketForAgent
     public function __invoke(Ticket $ticket, User $by): void
     {
         if ($ticket->status !== TicketStatus::ENCERRADO) {
-            MarkTicketSeenJob::dispatch($ticket->id);
+            if ($ticket->isMineOrUnassigned($by)) {
+                MarkTicketSeenJob::dispatch($ticket->id);
+            }
+
             ($this->seen)($ticket, $by);
         }
     }

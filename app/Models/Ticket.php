@@ -109,6 +109,12 @@ class Ticket extends Model
         return $this->status === TicketStatus::ENCERRADO;
     }
 
+    /** Sem responsável, ou o responsável é este usuário: só então ele atende (e o cliente recebe o "visto"). */
+    public function isMineOrUnassigned(User $user): bool
+    {
+        return $this->assigned_user_id === null || $this->assigned_user_id === $user->id;
+    }
+
     /** Em triagem automática: só neste estado o bot conduz a conversa. */
     public function inBotTriage(): bool
     {

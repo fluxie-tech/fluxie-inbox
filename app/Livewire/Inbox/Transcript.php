@@ -169,7 +169,13 @@ class Transcript extends Component
 
         // Só `message.created` traz `direction`. Mensagem do cliente no ticket que está na tela: o atendente a vê, o cliente recebe o "visto".
         if (($payload['direction'] ?? null) === 'in') {
-            MarkTicketSeenJob::dispatch($this->ticketId);
+            $user = auth()->user();
+            $ticket = $user instanceof User ? app(TicketLookup::class)->readable($user, $this->ticketId) : null;
+
+            // Quem só espia (ticket de outro atendente) não manda o "visto" ao cliente.
+            if ($ticket !== null && $ticket->isMineOrUnassigned($user)) {
+                MarkTicketSeenJob::dispatch($this->ticketId);
+            }
 
             if ($this->visible) {
                 $this->markSeenByAgent();
