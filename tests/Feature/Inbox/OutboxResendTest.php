@@ -132,6 +132,17 @@ class OutboxResendTest extends TestCase
         Queue::assertPushed(SendTicketMessageJob::class, 1);
     }
 
+    public function test_mensagem_entrante_continua_com_o_aviso(): void
+    {
+        $message = Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::IN, 'delivery_status' => null]);
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
+            ->call('resend', $message->id, true)
+            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.');
+
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
     public function test_mensagem_fora_da_regra_continua_com_o_aviso(): void
     {
         $message = $this->failed(SendFailure::EXPIRED, ['type' => 'media', 'media_path' => null]);

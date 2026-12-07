@@ -19,6 +19,8 @@ use App\Models\User;
  */
 class ResendTicketMessage
 {
+    public const SENT = 'sent';
+
     public const SAFE = 'safe';
 
     public const CONFIRM = 'confirm';
@@ -55,7 +57,8 @@ class ResendTicketMessage
     {
         $message->refresh();
 
-        if ($message->delivery_status !== DeliveryStatus::FAILED) {
+        if ($message->delivery_status !== DeliveryStatus::FAILED
+            && $message->direction === MessageDirection::OUT && $message->origin === MessageOrigin::PAINEL) {
             return self::PENDING;
         }
 
@@ -82,6 +85,6 @@ class ResendTicketMessage
 
         SendTicketMessageJob::dispatch($message->id);
 
-        return 'sent';
+        return self::SENT;
     }
 }
