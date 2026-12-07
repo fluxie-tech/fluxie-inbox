@@ -55,7 +55,7 @@ final class TicketPanel
         return [
             'transferSectorId' => $keepsSector
                 ? ['nullable', 'integer']
-                : ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', self::receivingStatuses())],
+                : ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', SectorStatus::receiving())],
             'transferUserId' => $userId === null
                 ? ['nullable', 'integer']
                 : ['integer', Rule::in(collect($this->people($ticket, $by, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
@@ -206,16 +206,5 @@ final class TicketPanel
                 ->get(),
             'supervision' => $people()->whereIn('role', [UserRole::SUPERVISOR->value, UserRole::ADMIN->value])->get(),
         ];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function receivingStatuses(): array
-    {
-        return array_values(array_map(
-            fn (SectorStatus $status): string => $status->value,
-            array_filter(SectorStatus::cases(), fn (SectorStatus $status): bool => $status->receivesTickets()),
-        ));
     }
 }

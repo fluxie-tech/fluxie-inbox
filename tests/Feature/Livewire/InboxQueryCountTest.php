@@ -86,7 +86,7 @@ class InboxQueryCountTest extends TestCase
         $count = $this->queries(fn () => Livewire::actingAs($this->me)->withQueryParams(['ticket' => $this->ticket->id])->test(Inbox::class));
 
         // Montagem da Inbox com ?ticket=: uma leitura `readable` (no lugar de canSee, findOrFail e authorize do select e findOrFail do handoff), a abertura e o primeiro desenho (as etiquetas montam sem o `mount` ler o ticket).
-        $this->assertSame(57, $count);
+        $this->assertSame(56, $count);
     }
 
     public function test_abrir_a_conversa_conta_consultas(): void
@@ -122,7 +122,7 @@ class InboxQueryCountTest extends TestCase
         $count = $this->queries(fn () => Livewire::actingAs($this->me)->test(QueueComponent::class));
 
         // Montagem da Fila: tickets, contatos, tags, canais, responsáveis, setores e contagens das abas, mais o count de canais ativos.
-        $this->assertSame(11, $count);
+        $this->assertSame(10, $count);
     }
 
     public function test_fila_refresh_conta_consultas(): void
@@ -132,7 +132,7 @@ class InboxQueryCountTest extends TestCase
         $count = $this->queries(fn () => $t->call('$refresh'));
 
         // $refresh da Fila já montada: a mesma leitura, sem o count de canais ativos.
-        $this->assertSame(10, $count);
+        $this->assertSame(9, $count);
     }
 
     public function test_etiquetas_montam_conta_consultas(): void

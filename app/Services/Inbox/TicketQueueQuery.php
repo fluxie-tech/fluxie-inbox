@@ -4,6 +4,7 @@ namespace App\Services\Inbox;
 
 use App\Enums\ClosedReason;
 use App\Enums\QueueSort;
+use App\Enums\TagScope;
 use App\Enums\TicketStatus;
 use App\Models\Channel;
 use App\Models\Message;
@@ -45,10 +46,11 @@ final class TicketQueueQuery
     public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort, bool $withPresence = true): array
     {
         $list = $this->open($user, $tab, $tagId, $search, $sort);
+        $tags = Tag::query()->get();
 
         return [
-            'contactTags' => Tag::sortedByName(Tag::query()->ofContact()->get()),
-            'ticketTags' => Tag::sortedByName(Tag::query()->ofTicket()->get()),
+            'contactTags' => Tag::sortedByName($tags->where('scope', TagScope::CONTATO)),
+            'ticketTags' => Tag::sortedByName($tags->where('scope', TagScope::CONVERSA)),
             'pending' => $list->where('status', TicketStatus::PENDENTE),
             'waiting' => $list->where('status', TicketStatus::AGUARDANDO),
             'active' => $list->where('status', TicketStatus::EM_ATENDIMENTO),
