@@ -433,9 +433,10 @@ class InboxQueueCardTest extends TestCase
         $this->assertSame(2, $times->length);
         foreach ($times as $time) {
             $tokens = preg_split('/\s+/', trim($time->getAttribute('class')));
-            $this->assertContains('text-ink-3', $tokens);
-            $this->assertContains('group-aria-[current=true]:text-ink-2', $tokens);
-            $this->assertNotContains('text-ink-2', $tokens);
+            $this->assertContains('queue-time', $tokens);
+            foreach (['text-ink-3', 'text-ink-2', 'group-aria-[current=true]:text-ink-2'] as $gone) {
+                $this->assertNotContains($gone, $tokens);
+            }
         }
     }
 
@@ -502,8 +503,6 @@ class InboxQueueCardTest extends TestCase
 
         // O destaque do card aberto é do navegador (store `openTicket`, `aria-current`): o servidor não põe `bg-muted` fixo em nenhum card.
         foreach ([$ticket, $other] as $t) {
-            $this->assertContains('group', $classes($t));
-            $this->assertContains('aria-[current=true]:bg-muted', $classes($t));
             $this->assertNotContains('bg-muted', $classes($t));
             $this->assertSame('$store.openTicket.is('.$t->id.')', $card($t)->getAttribute('x-bind:aria-current'));
         }
@@ -582,7 +581,7 @@ class InboxQueueCardTest extends TestCase
         $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/following-sibling::*[@data-testid="card-unread"]')->length, 'selo na linha do nome, depois da hora');
         $this->assertStringContainsString('99+', $this->part($html, 'card-unread'));
         $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-testid="card-avatar"]')), 'a foto não encolhe no Compacto');
-        $this->assertContains('py-2', $this->classes($this->node($html, $card)));
+        $this->assertContains('queue-card--compact', $this->classes($this->node($html, $card)));
         $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="card-typing"]')->length, 'digitando no lugar da hora, na linha do nome');
         $this->assertStringContainsString('clientPresence.label('.$ticket->id.')', $this->node($html, $card.'//*[@data-testid="card-typing"]')->getAttribute('x-text'));
     }
@@ -619,7 +618,7 @@ class InboxQueueCardTest extends TestCase
         $card = '//button[@*[name()="wire:key"]="closed-'.$ticket->id.'"]';
 
         $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-testid="card-avatar"]')), 'a foto não encolhe no Compacto');
-        $this->assertContains('py-2', $this->classes($this->node($html, $card)));
+        $this->assertContains('queue-card--compact', $this->classes($this->node($html, $card)));
     }
 
     public function test_confortavel_segue_com_previa_avatar_grande_e_py_3(): void
@@ -631,7 +630,38 @@ class InboxQueueCardTest extends TestCase
 
         $this->assertSame(1, $this->xpath($html)->query($card.'//*[@data-testid="card-preview"]')->length);
         $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-testid="card-avatar"]')));
-        $this->assertContains('py-3', $this->classes($this->node($html, $card)));
+        $this->assertNotContains('queue-card--compact', $this->classes($this->node($html, $card)));
+    }
+
+    public function test_raiz_do_card_so_tem_as_classes_nomeadas(): void
+    {
+        $open = $this->ticket();
+        $closed = $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
+        $openCard = '//button[@*[name()="wire:key"]="ticket-'.$open->id.'"]';
+        $closedCard = '//button[@*[name()="wire:key"]="closed-'.$closed->id.'"]';
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class)->html();
+        $this->assertSame(['queue-card'], $this->classes($this->node($html, $openCard)));
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class, ['tab' => 'encerrados'])->html();
+        $this->assertSame(['queue-card'], $this->classes($this->node($html, $closedCard)));
+
+        $html = Livewire::actingAs($this->compactUser())->test(Queue::class)->html();
+        $this->assertSame(['queue-card', 'queue-card--compact'], $this->classes($this->node($html, $openCard)));
+
+        $html = Livewire::actingAs($this->compactUser())->test(Queue::class, ['tab' => 'encerrados'])->html();
+        $this->assertSame(['queue-card', 'queue-card--compact'], $this->classes($this->node($html, $closedCard)));
+    }
+
+    public function test_css_do_card_cobre_o_que_saiu_do_html(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+
+        $this->assertMatchesRegularExpression('/@media \(hover: hover\)\s*\{\s*\.queue-card:hover/', $css);
+        foreach (['.queue-card[aria-current="true"]', '.queue-card--compact', '.queue-time'] as $selector) {
+            $this->assertStringContainsString($selector, $css);
+        }
+        $this->assertMatchesRegularExpression('/\.queue-card:not\(\[data-card="closed"\]\)\s*\{[^}]*scroll-margin-top/', $css);
     }
 
     public function test_card_nao_usa_o_avatar_do_flux(): void

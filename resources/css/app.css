@@ -283,6 +283,17 @@ flow-node { display: block; }
 .queue-card { content-visibility: auto; contain-intrinsic-size: auto 84px; }
 .queue-card--compact { contain-intrinsic-size: auto 64px; }
 
+/* Classes fixas do card (antes repetidas em cada botão). O hover fica em `(hover: hover)`, como o Tailwind gera: no toque o fundo não gruda. O destaque do aberto é o `aria-current` posto pelo navegador. */
+.queue-card { display: flex; width: 100%; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; text-align: start; }
+.queue-card--compact { padding-block: .5rem; }
+.queue-card:not([data-card="closed"]) { scroll-margin-top: calc(var(--spacing) * 9); }
+@media (hover: hover) {
+    .queue-card:hover { background-color: var(--color-muted); }
+}
+.queue-card[aria-current="true"] { background-color: var(--color-muted); }
+.queue-time { color: var(--color-ink-3); }
+.queue-card[aria-current="true"] .queue-time { color: var(--color-ink-2); }
+
 /* Avatar próprio do card da Fila: mesmas medidas e cores do `flux:avatar` lg redondo, sem o custo do componente. */
 .queue-avatar { position: relative; display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 9999px; background: var(--color-accent-soft); color: var(--color-ink-2); font-size: 1rem; font-weight: 500; user-select: none; }
 .queue-avatar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .07); }
