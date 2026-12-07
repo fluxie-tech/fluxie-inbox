@@ -497,9 +497,9 @@ class InboxTranscriptTest extends TestCase
             $this->assertNotContains('echo-private:inbox,'.$event, $listeners);
         }
 
-        // O casco avisa a página; é ela que consulta e mostra a mensagem.
+        // O casco avisa a página; é ela que consulta e mostra a mensagem. (A viva ouve o `message.created` sozinha.)
         $this->say($ticket, 'nova;');
-        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id])->assertDispatched('transcript-page.'.$ticket->id.'.1');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])->assertDispatched('transcript-page.'.$ticket->id.'.1');
         $this->transcriptPage($me, $ticket)->dispatch('transcript-page.'.$ticket->id.'.1')->assertSee('nova;');
     }
 
@@ -513,7 +513,7 @@ class InboxTranscriptTest extends TestCase
         $this->say($ticket, 'nova;');
 
         $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $other->id])->assertNotDispatched('transcript-page.'.$ticket->id.'.1');
-        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.message.created', ['ticket_id' => $ticket->id])->assertDispatched('transcript-page.'.$ticket->id.'.1');
+        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])->assertDispatched('transcript-page.'.$ticket->id.'.1');
     }
 
     public function test_ticket_updated_do_ticket_aberto_atualiza(): void

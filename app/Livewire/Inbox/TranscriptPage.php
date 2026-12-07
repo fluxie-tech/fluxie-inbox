@@ -54,6 +54,16 @@ class TranscriptPage extends Component
     #[Locked]
     public int $anchorFloor = 0;
 
+    /**
+     * Só a viva ouve a mensagem nova direto do Echo (o casco a pula no aviso): ela chega no mesmo POST, sem esperar o casco.
+     *
+     * @return array<string, string>
+     */
+    public function getListeners(): array
+    {
+        return $this->to === null ? ['echo-private:ticket.'.$this->ticketId.',.message.created' => 'refreshPage'] : [];
+    }
+
     #[On('transcript-page.{ticketId}.{pageId}')]
     public function refreshPage(): void {}
 

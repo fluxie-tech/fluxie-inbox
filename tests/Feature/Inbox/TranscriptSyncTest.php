@@ -58,16 +58,17 @@ class TranscriptSyncTest extends TestCase
         return app(TranscriptSync::class)->run($this->me, $this->ticket->id, $state, $payload, $all);
     }
 
-    public function test_ticket_ilegivel_nao_muda_nada(): void
+    public function test_ticket_ilegivel_esvazia_o_casco(): void
     {
         $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'sector_id' => Sector::factory()->create()->id]);
         $state = $this->state();
 
         $result = app(TranscriptSync::class)->run(User::factory()->create(['role' => UserRole::ATENDENTE]), $other->id, $state, []);
 
-        $this->assertFalse($result['render']);
-        $this->assertSame([], $result['notify']);
-        $this->assertSame($state, $result['state']);
+        $this->assertTrue($result['render']);
+        $this->assertTrue($result['state']['empty']);
+        $this->assertSame(array_column($state['pages'], 'id'), $result['notify']);
+        $this->assertSame($state['pages'], $result['state']['pages']);
     }
 
     public function test_status_de_mensagem_avisa_so_a_dona(): void
@@ -113,6 +114,37 @@ class TranscriptSyncTest extends TestCase
         $result = $this->decide($state);
         $this->assertSame($state['newestId'], $result['state']['newestId']);
         $this->assertSame([1], $result['notify']);
+    }
+
+    public function test_live_listens_nao_avisa_a_viva(): void
+    {
+        $state = $this->state();
+        Message::factory()->for($this->ticket)->create(['sent_at' => now()]);
+
+        $this->assertSame([2], $this->decide($state)['notify']);
+        $this->assertSame([], app(TranscriptSync::class)->run($this->me, $this->ticket->id, $state, [], liveListens: true)['notify']);
+
+        // Passando de SEAL, sela igual: a viva antiga remonta no casco, sem aviso.
+        for ($i = 0; $i < TranscriptQuery::SEAL; $i++) {
+            Message::factory()->for($this->ticket)->create(['sent_at' => now()]);
+        }
+
+        $result = app(TranscriptSync::class)->run($this->me, $this->ticket->id, $state, [], liveListens: true);
+
+        $this->assertTrue($result['render']);
+        $this->assertCount(3, $result['state']['pages']);
+        $this->assertSame([], $result['notify']);
+    }
+
+    public function test_newest_id_nao_recua_com_mensagem_revogada(): void
+    {
+        $state = $this->state();
+        Message::query()->whereKey($this->old[7]->id)->update(['revoked_at' => now(), 'updated_at' => now()]);
+
+        $result = $this->decide($state);
+
+        $this->assertSame($state['newestId'], $result['state']['newestId']);
+        $this->assertFalse($result['state']['empty']);
     }
 
     public function test_mensagem_anterior_a_viva_reconstroi(): void

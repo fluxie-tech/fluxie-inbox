@@ -114,7 +114,7 @@ class Transcript extends Component
         $channel = 'echo-private:ticket.'.$this->ticketId;
 
         return [
-            $channel.',.message.created' => 'refreshForEvent',
+            $channel.',.message.created' => 'messageCreated',
             $channel.',.message.status' => 'refreshForEvent',
             $channel.',.ticket.updated' => 'refreshForEvent',
         ];
@@ -122,6 +122,22 @@ class Transcript extends Component
 
     /** @param  array<string, mixed>  $payload */
     public function refreshForEvent(array $payload = []): void
+    {
+        $this->handleEvent($payload, liveListens: false);
+    }
+
+    /**
+     * A viva ouve este evento sozinha: o casco só cuida do resto (selar, notas, o que mudou nas outras páginas).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function messageCreated(array $payload = []): void
+    {
+        $this->handleEvent($payload, liveListens: true);
+    }
+
+    /** @param  array<string, mixed>  $payload */
+    private function handleEvent(array $payload, bool $liveListens): void
     {
         $id = $payload['ticket_id'] ?? null;
 
@@ -140,7 +156,7 @@ class Transcript extends Component
             }
         }
 
-        $this->sync($payload);
+        $this->sync($payload, liveListens: $liveListens);
     }
 
     /** A aba voltou a ficar visível: o que chegou em segundo plano conta como visto agora. */
@@ -223,7 +239,7 @@ class Transcript extends Component
      *
      * @param  array<string, mixed>  $payload
      */
-    private function sync(array $payload, bool $all = false): void
+    private function sync(array $payload, bool $all = false, bool $liveListens = false): void
     {
         $user = auth()->user();
 
@@ -240,7 +256,7 @@ class Transcript extends Component
         $result = app(TranscriptSync::class)->run($user, $this->ticketId, [
             'pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
             'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty,
-        ], $payload, $all);
+        ], $payload, $all, $liveListens);
 
         ['pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
             'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty] = $result['state'];

@@ -118,10 +118,16 @@ class TranscriptShellEventsTest extends TestCase
         $live = $shell->get('pages')[1]['id'];
 
         $new = Message::factory()->for($this->ticket)->create(['body' => 'nova;', 'sent_at' => now()]);
-        $this->event($shell, 'message.created', $this->payload($new));
+        $this->event($shell, 'ticket.updated', ['ticket_id' => $this->ticket->id, 'message_id' => null, 'type' => 'ticket.updated']);
 
         $this->assertArrayNotHasKey('html', $shell->effects);
         $this->assertSame([$this->ev($live)], $this->dispatched($shell));
+
+        // O `message.created` que vem junto não avisa ninguém (seria a 3ª requisição).
+        $this->event($shell, 'message.created', $this->payload($new));
+
+        $this->assertArrayNotHasKey('html', $shell->effects);
+        $this->assertSame([], $this->dispatched($shell));
 
         // O `ticket.updated` que vem junto não avisa ninguém (seria a 3ª requisição).
         $this->event($shell, 'ticket.updated', ['ticket_id' => $this->ticket->id, 'message_id' => null, 'type' => 'ticket.updated']);
@@ -206,10 +212,10 @@ class TranscriptShellEventsTest extends TestCase
 
         $new = Message::factory()->for($this->ticket)->create(['body' => 'nova;', 'sent_at' => now()]);
 
-        $this->event($shell, 'message.created', $this->payload($new));
+        $this->event($shell, 'ticket.updated', ['ticket_id' => $this->ticket->id, 'message_id' => null, 'type' => 'ticket.updated']);
         $this->assertSame([$this->ev($live)], $this->dispatched($shell));
 
-        $this->event($shell, 'ticket.updated', ['ticket_id' => $this->ticket->id, 'message_id' => null, 'type' => 'ticket.updated']);
+        $this->event($shell, 'message.created', $this->payload($new));
         $this->assertSame([], $this->dispatched($shell));
         $this->assertArrayNotHasKey('html', $shell->effects);
 
@@ -286,6 +292,59 @@ class TranscriptShellEventsTest extends TestCase
         $this->assertSame(3, $shell->get('nextPage'));
         $this->assertSame(2, app(TranscriptQuery::class)->range($this->me, $this->ticket->id, $shell->get('pages')[1]['from'], null)['messages']->count());
         $this->assertSame([], $this->dispatched($shell));
+    }
+
+    private function pageOf(array $page): Testable
+    {
+        return Livewire::actingAs($this->me)->test(TranscriptPage::class, [
+            'ticketId' => $this->ticket->id, 'pageId' => $page['id'], 'from' => $page['from'], 'to' => $page['to'], 'highlightNotesAfter' => 0, 'oldest' => true,
+        ]);
+    }
+
+    public function test_viva_ouve_message_created_e_a_selada_nao(): void
+    {
+        $this->convo($this->ticket, TranscriptQuery::LIVE + 5);
+        [$sealed, $live] = $this->open()->get('pages');
+        $echo = 'echo-private:ticket.'.$this->ticket->id.',.message.created';
+
+        $this->assertContains($echo, $this->pageOf($live)->effects['listeners']);
+        $this->assertNotContains($echo, $this->pageOf($sealed)->effects['listeners']);
+    }
+
+    public function test_message_created_nao_despacha_para_a_viva(): void
+    {
+        $this->convo($this->ticket, TranscriptQuery::LIVE + 5);
+        $shell = $this->open();
+
+        $new = Message::factory()->for($this->ticket)->create(['body' => 'nova;', 'sent_at' => now()]);
+        $this->event($shell, 'message.created', $this->payload($new));
+
+        $this->assertSame([], $this->dispatched($shell));
+        $this->assertArrayNotHasKey('html', $shell->effects);
+    }
+
+    public function test_selar_com_a_viva_ouvindo_o_echo(): void
+    {
+        $this->convo($this->ticket, TranscriptQuery::LIVE);
+        $shell = $this->open();
+        $oldLive = $shell->get('pages')[0];
+
+        for ($i = TranscriptQuery::LIVE; $i < TranscriptQuery::SEAL; $i++) {
+            Message::factory()->for($this->ticket)->create(['sent_at' => now()->subMinutes(30)->addSeconds($i)]);
+        }
+
+        $this->event($shell, 'ticket.updated', ['ticket_id' => $this->ticket->id, 'message_id' => null, 'type' => 'ticket.updated']);
+        $this->assertSame(['page-1'], $this->keys($shell));
+
+        $m = Message::factory()->for($this->ticket)->create(['body' => 'ultima;', 'sent_at' => now()]);
+        $this->event($shell, 'message.created', $this->payload($m));
+
+        $this->assertSame(['page-1-s', 'page-2'], $this->keys($shell));
+        $this->assertArrayHasKey('html', $shell->effects);
+        $this->assertSame([], $this->dispatched($shell));
+
+        // A viva antiga já tinha disparado a própria requisição pelo Echo: ela ainda responde sem erro.
+        $this->pageOf($oldLive)->call('refreshPage')->assertOk();
     }
 
     public function test_evento_de_outro_ticket_nao_avisa_ninguem(): void

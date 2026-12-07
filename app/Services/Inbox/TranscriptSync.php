@@ -25,12 +25,13 @@ final class TranscriptSync
      * @param  array<string, mixed>  $payload
      * @return array{state: State, notify: list<int>, render: bool}
      */
-    public function run(User $viewer, int $ticketId, array $state, array $payload, bool $all = false): array
+    public function run(User $viewer, int $ticketId, array $state, array $payload, bool $all = false, bool $liveListens = false): array
     {
         $ticket = $this->lookup->readable($viewer, $ticketId);
 
+        // O ticket sumiu ou o usuário perdeu o `read`: o casco esvazia e as páginas, que consultam pelo `range`, redesenham vazias.
         if ($ticket === null) {
-            return ['state' => $state, 'notify' => [], 'render' => false];
+            return ['state' => [...$state, 'empty' => true], 'notify' => array_column($state['pages'], 'id'), 'render' => true];
         }
 
         $status = $this->status($ticketId, $state, $payload);
@@ -40,6 +41,8 @@ final class TranscriptSync
         }
 
         // Antes da consulta: o que mudar depois deste instante o próximo delta encontra.
+        // shortcut: o delta compara `updated_at` por segundo; edição criada no mesmo segundo de `seenUpdates` e que chega só por `ticket.updated`
+        // é rejeitada como repetida (edição e reação passam por `status()`); migrar para `updated_at` com fração se isso aparecer.
         $now = now()->format(self::TS);
         $fetched = $this->delta($ticketId, $state);
         $plan = $this->plan($ticketId, $state, $fetched->reject(fn (Message $m): bool => $m->id <= $state['newestId'] && ($state['seenUpdates'][$m->id] ?? null) === $this->stamp($m)));
@@ -53,13 +56,16 @@ final class TranscriptSync
         $everyone = $all || $context['canReply'] !== $state['canReply'] || $context['day'] !== $state['day'];
         $notify = $everyone ? array_column($pages, 'id') : [...$plan['notify'], ...$this->changedNotes($state['pages'], $pages)];
 
+        // A viva que ouve o Echo já se redesenha com o `message.created`.
+        $skip = $liveListens ? [$pages[array_key_last($pages)]['id']] : [];
+
         return [
             'state' => [
                 'pages' => $pages, 'nextPage' => $plan['nextPage'], 'newestId' => $newestId, 'syncedAt' => $now, 'seenUpdates' => $this->seen($fetched, $now),
                 'empty' => $empty, ...$context,
             ],
             // Página remontada ou montada nesta resposta não recebe o aviso.
-            'notify' => array_values(array_diff(array_unique($notify), $plan['mounted'])),
+            'notify' => array_values(array_diff(array_unique($notify), $plan['mounted'], $skip)),
             'render' => $plan['mounted'] !== [] || $empty !== $state['empty'],
         ];
     }
