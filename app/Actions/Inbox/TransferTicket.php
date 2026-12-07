@@ -22,7 +22,11 @@ class TransferTicket
      */
     public function __invoke(Ticket $ticket, ?User $actor, Sector $to, ?string $note = null, bool $announce = true, bool $endBot = true): bool
     {
-        return DB::transaction(function () use ($ticket, $actor, $to, $note, $announce, $endBot): bool {
+        // Normalizada uma vez: só espaços vira nulo; `"0"` segue gravada (por isso não é `?:`).
+        $text = trim((string) $note);
+        $text = $text === '' ? null : $text;
+
+        return DB::transaction(function () use ($ticket, $actor, $to, $text, $announce, $endBot): bool {
             // Ordem de travas igual à da automação e do HandOverTicket (sessão, setor, ticket): outra ordem faz deadlock.
             if ($endBot) {
                 BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
@@ -55,7 +59,7 @@ class TransferTicket
                 ]) === 1;
 
             if ($moved) {
-                $this->record($ticket, $actor, $to, $locked, $note);
+                $this->record($ticket, $actor, $to, $locked, $text);
 
                 if ($endBot && $wasPending) {
                     BotSession::abandonByTeam($ticket->id);
@@ -86,7 +90,7 @@ class TransferTicket
                 'from_sector' => $locked?->sector_id,
                 'to_sector' => $to->id,
                 'from_user' => $locked?->assigned_user_id,
-                'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
+                'note' => $note,
             ], fn ($value) => $value !== null),
         ]);
     }

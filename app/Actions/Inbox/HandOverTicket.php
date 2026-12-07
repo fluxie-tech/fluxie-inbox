@@ -23,11 +23,15 @@ class HandOverTicket
     {
         $newSectorId = $to !== null && $to->id !== $ticket->sector_id ? $to->id : null;
 
+        // Normalizada uma vez: só espaços vira nulo; `"0"` segue gravada (por isso não é `?:`).
+        $text = trim((string) $note);
+        $text = $text === '' ? null : $text;
+
         if (! $this->canTake($person, $newSectorId)) {
             return false;
         }
 
-        return DB::transaction(function () use ($ticket, $actor, $newSectorId, $person, $note): bool {
+        return DB::transaction(function () use ($ticket, $actor, $newSectorId, $person, $text): bool {
             // Ordem de travas igual à da automação (sessão, setor, ticket): outra ordem faz deadlock quando as duas correm juntas.
             BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
 
@@ -47,7 +51,7 @@ class HandOverTicket
 
             $changed = $this->moveToPerson($ticket, $newSectorId, $person, $wasPending);
 
-            $this->recordChange($changed, $ticket, $actor, $locked, $newSectorId, $person, $note, $wasPending);
+            $this->recordChange($changed, $ticket, $actor, $locked, $newSectorId, $person, $text, $wasPending);
 
             $previousOwner = $locked?->assigned_user_id;
             $ticket->refresh();
@@ -122,7 +126,7 @@ class HandOverTicket
             'ticket_id' => $ticket->id,
             'type' => $newSectorId !== null ? 'transferred' : 'reassigned',
             'actor_user_id' => $actor->id,
-            'payload' => array_filter([...$payload, 'note' => $note !== null && trim($note) !== '' ? trim($note) : null], fn ($value) => $value !== null),
+            'payload' => array_filter([...$payload, 'note' => $note], fn ($value) => $value !== null),
         ]);
     }
 }
