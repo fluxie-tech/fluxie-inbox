@@ -206,6 +206,17 @@ class Queue extends Component
         $this->dispatch('queue-revealed', ticketId: $id);
     }
 
+    /** Etiqueta mudou em Configurações: só redesenha se algo que a Fila mostra (nome, cor, filtro) mudou. */
+    #[On('echo-private:inbox,.tags.changed')]
+    public function tagsChanged(): void
+    {
+        $this->forgetMissingTag();
+
+        if ($this->unchanged()) {
+            $this->skipRender();
+        }
+    }
+
     /** Ordem da Fila gravada na conta; valor que não é uma das ordens é ignorado. */
     public function setQueueSort(string $sort): void
     {

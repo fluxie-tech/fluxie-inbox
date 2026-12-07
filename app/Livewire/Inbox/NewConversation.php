@@ -64,7 +64,13 @@ class NewConversation extends Component
 
     /** Uma etiqueta foi renomeada ou apagada em Configurações: os contatos da busca se releem. */
     #[On('echo-private:inbox,.tags.changed')]
-    public function tagsChanged(): void {}
+    public function tagsChanged(): void
+    {
+        // Sem contato escolhido e com busca curta a janela não desenha contato algum, logo nenhuma etiqueta.
+        if ($this->contactId === null && mb_strlen(trim($this->search)) < 2) {
+            $this->skipRender();
+        }
+    }
 
     public function pick(int $id): void
     {

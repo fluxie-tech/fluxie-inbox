@@ -591,4 +591,25 @@ class QueueRenderCountTest extends TestCase
         $this->assertFalse($this->rendered($queue));
         $this->assertSame([], $queue->get('arriving'));
     }
+
+    private const TAGS = 'echo-private:inbox,.tags.changed';
+
+    public function test_tags_changed_sem_mudanca_visivel_nao_redesenha_a_fila(): void
+    {
+        $this->ticket()->tags()->attach(Tag::factory()->create(['name' => 'Urgente']));
+        $queue = $this->queue();
+
+        $this->assertFalse($this->rendered($queue->dispatch(self::TAGS)));
+    }
+
+    public function test_tags_changed_com_etiqueta_renomeada_redesenha_a_fila(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Antiga']);
+        $this->ticket()->tags()->attach($tag);
+        $queue = $this->queue()->assertSee('Antiga');
+        $tag->update(['name' => 'Renomeada']);
+
+        $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
+        $queue->assertSee('Renomeada')->assertDontSee('Antiga');
+    }
 }
