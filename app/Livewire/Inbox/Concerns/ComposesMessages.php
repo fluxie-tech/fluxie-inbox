@@ -260,7 +260,9 @@ trait ComposesMessages
             return;
         }
 
-        if ($on && ! app(AgentRateLimits::class)->allowPresence($this->user())) {
+        $limits = app(AgentRateLimits::class);
+
+        if (! ($on ? $limits->allowPresence($this->user()) : $limits->allowPresenceOff($this->user()))) {
             return;
         }
 
