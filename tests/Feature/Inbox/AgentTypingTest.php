@@ -10,6 +10,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\AgentRateLimits;
 use App\Services\Inbox\Presence;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
@@ -17,7 +18,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -121,8 +121,7 @@ class AgentTypingTest extends TestCase
 
     public function test_acima_do_limite_nao_gera(): void
     {
-        for ($i = 0; $i < 20; $i++) {
-            RateLimiter::hit('presence:'.$this->agent->id, 60);
+        while (app(AgentRateLimits::class)->allowPresence($this->agent)) {
         }
 
         $this->screen()->call('typing', true, $this->ticket->id);

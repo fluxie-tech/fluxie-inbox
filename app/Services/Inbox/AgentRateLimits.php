@@ -21,8 +21,8 @@ final class AgentRateLimits
             return false;
         }
 
-        for ($i = 0; $i < $count; $i++) {
-            RateLimiter::hit($key, 60);
+        if ($count > 0) {
+            RateLimiter::increment($key, 60, $count);
         }
 
         return true;

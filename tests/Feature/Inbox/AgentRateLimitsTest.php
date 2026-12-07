@@ -36,4 +36,13 @@ class AgentRateLimitsTest extends TestCase
         $this->assertFalse($limits->reserveSends($u, 6));
         $this->assertTrue($limits->canSend($u, 5));
     }
+
+    public function test_reservar_zero_nao_consome_nada(): void
+    {
+        $u = User::factory()->create();
+        $limits = app(AgentRateLimits::class);
+
+        $this->assertTrue($limits->reserveSends($u, 0));
+        $this->assertTrue($limits->canSend($u, 5));
+    }
 }
