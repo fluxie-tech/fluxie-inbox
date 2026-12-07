@@ -45,7 +45,7 @@ não se justifica hoje: fica de fora e anotado.
 Levantados por quatro leitores (envio e fila; notas e edição; presença e SLA; ações do ticket) e conferidos pelo controlador.
 `arquivo:linha` é do HEAD 69099d1e.
 
-### Correções aprovadas pelo dono (07/12): uma tarefa `fix:` cada, com RED
+### Correções aprovadas pelo dono (07/12): um commit `fix:` cada, com RED
 
 | ID | Sev. | arquivo:linha | Problema | Efeito concreto | Proposta |
 |---|---|---|---|---|---|

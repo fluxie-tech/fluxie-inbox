@@ -22,8 +22,8 @@ desenho e vai anotada no ledger.
   mantém a assinatura.
 - `InboxEvent`: só ids e tipo, `ShouldDispatchAfterCommit`, fila `realtime`. Comentários de porquê ficam; os que ficarem falsos
   são corrigidos. Os `shortcut:` de `SendOnce.php:25` e `ComposesMessages.php:328` ficam.
-- Commits em português, um por item: `fix:` por correção, `refactor:` (pode agrupar itens da mesma tarefa), `test:` para
-  caracterização. Terminam com a linha `Co-Authored-By` do modelo que escreveu.
+- Commits em português, um por item: um `fix:` por correção (com o RED no mesmo commit), `refactor:` (pode agrupar itens da mesma
+  tarefa), `test:` para caracterização. Uma tarefa pode ter mais de um commit. Terminam com a linha `Co-Authored-By` do modelo que escreveu.
 - Testes afetados de cada tarefa:
   `git status --porcelain | cut -c4- | codegraph affected --stdin -d 2 --quiet | grep 'Test\.php$' | xargs -r php artisan test`
   (Postgres `pg-test` na 5432, como no `CLAUDE.md`). Contar consultas com `DB::listen` dentro do teste. Expiração de cache:
@@ -133,7 +133,9 @@ desenho e vai anotada no ledger.
 - [ ] **Step 2:** rodar: FAIL nos dois.
 - [ ] **Step 3:** constante `TOKEN_GRACE_SECONDS = 600`; TTL `now()->addSeconds($delay + self::TOKEN_GRACE_SECONDS)` com
   `$delay = $delaySeconds ?? self::OFFLINE_AFTER_SECONDS`, o mesmo usado no `delay` do job. `GoOfflineJob` usa `Channel::query()->find`
-  e retorna quando nulo. Testes verdes. Commit `fix: o offline da sessão sai mesmo com a fila atrasada e não falha com canal apagado`.
+  e retorna quando nulo. Testes verdes. Dois commits: `fix: o token do offline dura mais que o atraso do job` e
+  `fix: o offline de canal apagado termina sem erro`. No teste do TTL, `Queue::fake()` antes do `Cache::spy()`, para o
+  `GoOfflineJob::dispatch` não tocar no cache espiado.
 - [ ] **Step 4 (C5):** `HandleClientPresence` com `if` no lugar do `&&`. Commit `refactor: presença do cliente com if explícito`.
 
 ### Task 6: SLA (C1)
@@ -171,9 +173,11 @@ desenho e vai anotada no ledger.
 - Test: `tests/Feature/Inbox/NoteMentionTest.php`
 
 - [ ] **Step 1 (B2, RED):** `test_nota_aparece_a_todos_mesmo_se_o_aviso_falhar`: `Event::fake([TicketUpdated::class])`, uma menção
-  válida, `Notification::shouldReceive('send')->andThrow(new RuntimeException('falhou'))`; `saveNote` dentro de `try/catch`; a nota
-  existe e `Event::assertDispatched(TicketUpdated::class)`. Rodar: FAIL.
-- [ ] **Step 2:** ordem `create` → `TicketUpdated::dispatch($ticket)` → `$mentions->notify($note)`. Sem transação nova. Verde. Commit `fix: a nota aparece a todos mesmo se o aviso de menção falhar`.
+  válida, `Notification::shouldReceive('send')->andThrow(new RuntimeException('falhou'))`; `saveNote` não lança, a nota existe,
+  `Event::assertDispatched(TicketUpdated::class)` e o `draft` fica vazio (o atendente não reenvia e não duplica). Rodar: FAIL.
+- [ ] **Step 2:** ordem `create` → `TicketUpdated::dispatch($ticket)` → aviso em melhor esforço:
+  `try { $mentions->notify($note); } catch (Throwable $e) { report($e); }` (mesmo espírito do `Presence::attempt`). Sem transação
+  nova. Verde. Commit `fix: a nota aparece a todos mesmo se o aviso de menção falhar`.
 - [ ] **Step 3 (B8, RED):** `test_desfazer_nao_recria_nota_em_ticket_encerrado`: apagar a nota, encerrar o ticket, `restore` devolve
   falso e a nota não volta. Rodar: FAIL.
 - [ ] **Step 4:** `restore` busca o ticket (`Ticket::query()->find($ticketId)`) e exige `$ticket !== null && $by->can('note', $ticket)`
@@ -217,6 +221,9 @@ desenho e vai anotada no ledger.
 - [ ] **Step 2:** rodar: FAIL nos dois.
 - [ ] **Step 3:** `isMineOrUnassigned` no `Ticket`; `MarkTicketSeenByAgent` usa; `OpenTicketForAgent` só despacha o job quando vale;
   `Transcript::handleEvent` só despacha quando vale, independente de `visible` (`AgentSeenTest:145-155` exige o job com a aba oculta).
+  Limite aceito (ruling do controlador): quem espia e depois assume ou toma não manda o visto na hora; ele sai na resposta
+  (`Presence::before`) ou na próxima mensagem do cliente. O `ticketUpdated` do Transcript não ganha despacho (sairia um job a cada
+  atualização do ticket).
   Conferir que `MarkTicketSeenTest:82,103` (admin, ticket da fábrica) segue verde: a fábrica deixa o dono nulo.
   Review Focus 2: `test_supervisor_que_abre_ticket_sem_dono_manda_visto` (ticket AGUARDANDO sem dono → `assertPushed`).
 - [ ] **Step 4:** testes afetados verdes. Commit `fix: quem só espia o ticket não manda visto ao cliente`.
@@ -250,7 +257,9 @@ desenho e vai anotada no ledger.
   de `TicketTimelineTest:178`. D12: em `HandOverTicket`, a checagem de fora fica `! $person->active || ($newSectorId !== null && ! $person->canHandleSector($newSectorId))`;
   a de dentro (setor da linha travada) continua.
 - [ ] **Step 5:** testes afetados verdes (inclui `ExpireSessionsTest`, `PendingStatusTest`, `HandOverTicketTest`, `TicketTimelineTest`,
-  `BotLockOrderTest`). Commit `fix: transferir ticket da triagem encerra o bot com evento próprio`.
+  `BotLockOrderTest`). Testes que documentam o desenho antigo: `ExpireSessionsTest:65-91` (sessão ativa depois do `TransferTicket`)
+  passa `endBot: false` para seguir exercitando a guarda da expiração; `PendingStatusTest::test_transfer_aceita_ator_nulo` segue como
+  está (afirma só o `transferred`). Commit `fix: transferir ticket da triagem encerra o bot com evento próprio`.
 
 ### Task 12: Ritmo da Nova conversa (D8)
 
