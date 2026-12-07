@@ -183,6 +183,21 @@ class AfterHoursReplyTest extends TestCase
         ]);
     }
 
+    /** @return list<string> SQL que tocou as tabelas de horário e de feriado */
+    private function scheduleQueries(Message $incoming): array
+    {
+        $sql = [];
+        DB::listen(function ($query) use (&$sql): void {
+            if (str_contains($query->sql, '"business_hours"') || str_contains($query->sql, '"holidays"')) {
+                $sql[] = $query->sql;
+            }
+        });
+
+        app(AfterHoursReply::class)($incoming);
+
+        return $sql;
+    }
+
     public function test_aviso_desligado_nao_consulta_o_horario(): void
     {
         Setting::put('after_hours_enabled', false, 'boolean');
@@ -196,6 +211,17 @@ class AfterHoursReplyTest extends TestCase
 
         $this->assertNull(app(AfterHoursReply::class)($incoming));
         $this->assertSame([], $sql);
+    }
+
+    public function test_aviso_le_faixas_e_feriados_uma_vez(): void
+    {
+        $sql = $this->scheduleQueries($this->incomingNow());
+
+        $this->assertSame(1, $this->botMessages());
+        $this->assertCount(1, array_filter($sql, fn (string $q) => str_contains($q, '"business_hours"')), implode('
+', $sql));
+        $this->assertCount(1, array_filter($sql, fn (string $q) => str_contains($q, '"holidays"')), implode('
+', $sql));
     }
 
     public function test_texto_configurado_substitui_o_padrao(): void
