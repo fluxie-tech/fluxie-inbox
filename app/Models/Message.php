@@ -135,7 +135,7 @@ class Message extends Model
     {
         $contact = $this->contact;
 
-        return $contact === null ? null : ($contact->wa_id ?? (string) $contact->lid);
+        return $contact?->chatId();
     }
 
     /** O disco onde ficam os anexos (`config/media.php`). */

@@ -40,9 +40,9 @@ class Presence
     /** `$typing` falso (áudio): o cliente já viu "gravando…", então "digitando…" antes da voz seria incoerente. */
     public function before(WahaClient $client, Ticket $ticket, Contact $contact, string $text, bool $typing = true, MessageOrigin $origin = MessageOrigin::PAINEL): void
     {
-        $chatId = $contact->wa_id ?? (string) $contact->lid;
+        $chatId = $contact->chatId();
         $bot = $origin === MessageOrigin::BOT;
-        $channel = $ticket->channel()->firstOrFail();
+        $channel = ($ticket->relationLoaded('channel') ? $ticket->channel : null) ?? $ticket->channel()->firstOrFail();
 
         $this->ensureOnline($client, $channel);
 
@@ -84,7 +84,7 @@ class Presence
         $this->attempt('visto', function () use ($ticket): void {
             $contact = $ticket->contact()->firstOrFail();
 
-            $this->markSeen(new WahaClient($ticket->channel()->firstOrFail()), $ticket, $contact->wa_id ?? (string) $contact->lid);
+            $this->markSeen(new WahaClient($ticket->channel()->firstOrFail()), $ticket, $contact->chatId());
         });
     }
 
@@ -98,7 +98,7 @@ class Presence
             return;
         }
 
-        $chatId = $contact->wa_id ?? (string) $contact->lid;
+        $chatId = $contact->chatId();
         $client = new WahaClient($channel);
         $recording ? $this->recording($client, $chatId, $on) : $this->typing($client, $channel, $chatId, $on);
 

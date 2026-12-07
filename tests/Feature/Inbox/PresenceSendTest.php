@@ -485,4 +485,20 @@ class PresenceSendTest extends TestCase
         $this->assertSame(Message::query()->orderBy('id')->pluck('id')->all(), $ids);
         $this->assertSame('outbound', Queue::pushed(SendTicketMessageJob::class)->first()->queue);
     }
+
+    public function test_envio_le_o_canal_uma_vez(): void
+    {
+        Queue::fake();
+        Http::fake(['*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'Segue o orcamento');
+
+        $channelQueries = 0;
+        DB::listen(function ($query) use (&$channelQueries): void {
+            $channelQueries += str_contains($query->sql, 'from "channels"') ? 1 : 0;
+        });
+
+        app(SendTicketMessage::class)->deliver($message);
+
+        $this->assertSame(1, $channelQueries);
+    }
 }
