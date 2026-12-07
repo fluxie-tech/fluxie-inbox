@@ -17,6 +17,8 @@ use Livewire\Component;
 /** A janela "Nova conversa": aberta pelo evento `start-conversation` (Fila, Contatos, ficha e cartão de contato recebido). */
 class NewConversation extends Component
 {
+    private const SEARCH_MAX = 100;
+
     public ?int $contactId = null;
 
     public string $search = '';
@@ -71,6 +73,12 @@ class NewConversation extends Component
         if ($this->contactId === null && mb_strlen(trim($this->search)) < 2) {
             $this->skipRender();
         }
+    }
+
+    /** Campo da busca com teto: texto colado além do limite é cortado no servidor. */
+    public function updatedSearch(): void
+    {
+        $this->search = mb_substr($this->search, 0, self::SEARCH_MAX);
     }
 
     public function pick(int $id): void

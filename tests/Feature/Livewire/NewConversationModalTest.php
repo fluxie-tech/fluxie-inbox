@@ -124,6 +124,16 @@ class NewConversationModalTest extends TestCase
             ->assertSee('Maria Souza');
     }
 
+    public function test_busca_corta_em_100_caracteres(): void
+    {
+        $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('search', str_repeat('a', 5000))
+            ->assertStatus(200);
+
+        $this->assertSame(100, mb_strlen($component->get('search')));
+    }
+
     public function test_inicia_pelo_contato_escolhido_e_vai_para_o_ticket(): void
     {
         $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)

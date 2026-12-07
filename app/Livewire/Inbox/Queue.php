@@ -34,6 +34,8 @@ class Queue extends Component
     use ForgetsMissingTag;
     use RefreshesOnContactUpdate;
 
+    private const SEARCH_MAX = 100;
+
     /** Vale só nesta requisição (propriedade privada não persiste): `messageArrived` a liga. */
     private bool $animate = false;
 
@@ -215,6 +217,12 @@ class Queue extends Component
         if ($this->unchanged()) {
             $this->skipRender();
         }
+    }
+
+    /** Campo da busca com teto: texto colado além do limite é cortado no servidor. */
+    public function updatedSearch(): void
+    {
+        $this->search = mb_substr($this->search, 0, self::SEARCH_MAX);
     }
 
     /** Ordem da Fila gravada na conta; valor que não é uma das ordens é ignorado. */

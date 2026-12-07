@@ -103,6 +103,13 @@ class QueueSearchTest extends TestCase
         $this->page()->set('search', '   ')->assertSee('Maria Souza')->assertSee('João Lima');
     }
 
+    public function test_busca_corta_em_100_caracteres(): void
+    {
+        $component = $this->page()->set('search', str_repeat('a', 5000))->assertStatus(200);
+
+        $this->assertSame(100, mb_strlen($component->get('search')));
+    }
+
     public function test_ticket_de_setor_que_o_usuario_nao_ve_nao_aparece_nem_digitando_o_nome_exato(): void
     {
         $vendas = Sector::factory()->create(['name' => 'Vendas']);
