@@ -85,8 +85,8 @@ class InboxQueryCountTest extends TestCase
     {
         $count = $this->queries(fn () => Livewire::actingAs($this->me)->withQueryParams(['ticket' => $this->ticket->id])->test(Inbox::class));
 
-        // Montagem da Inbox com ?ticket=: canSee, select, handoff e o primeiro desenho (as etiquetas montam sem o `mount` ler o ticket).
-        $this->assertSame(60, $count);
+        // Montagem da Inbox com ?ticket=: uma leitura `readable` (no lugar de canSee, findOrFail e authorize do select e findOrFail do handoff), a abertura e o primeiro desenho (as etiquetas montam sem o `mount` ler o ticket).
+        $this->assertSame(57, $count);
     }
 
     public function test_abrir_a_conversa_conta_consultas(): void
