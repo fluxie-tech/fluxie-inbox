@@ -286,7 +286,7 @@ flow-node { display: block; }
 /* Classes fixas do card (antes repetidas em cada botão). O hover fica em `(hover: hover)`, como o Tailwind gera: no toque o fundo não gruda. O destaque do aberto é o `aria-current` posto pelo navegador. */
 .queue-card { display: flex; width: 100%; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; text-align: start; }
 .queue-card--compact { padding-block: .5rem; }
-.queue-card:not([data-card="closed"]) { scroll-margin-top: calc(var(--spacing) * 9); }
+.queue-card:not([data-card="closed"]) { scroll-margin-top: 2.25rem; }
 @media (hover: hover) {
     .queue-card:hover { background-color: var(--color-muted); }
 }

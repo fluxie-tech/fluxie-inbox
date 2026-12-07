@@ -8,7 +8,7 @@
     x-on:click="$store.openTicket.set({{ $item->id }})"
     x-bind:aria-current="$store.openTicket.is({{ $item->id }})"
     wire:key="{{ $closedCard ? 'closed-' : 'ticket-' }}{{ $item->id }}"
-    {!! $closedCard ? 'data-card="closed"' : 'wire:transition="card-'.$item->id.'"' !!}
+    {{ new \Illuminate\View\ComponentAttributeBag($closedCard ? ['data-card' => 'closed'] : ['wire:transition' => 'card-'.$item->id]) }}
     class="queue-card{{ $compact ? ' queue-card--compact' : '' }}"
 >
     @if ($closedCard)

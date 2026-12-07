@@ -661,7 +661,16 @@ class InboxQueueCardTest extends TestCase
         foreach (['.queue-card[aria-current="true"]', '.queue-card--compact', '.queue-time'] as $selector) {
             $this->assertStringContainsString($selector, $css);
         }
-        $this->assertMatchesRegularExpression('/\.queue-card:not\(\[data-card="closed"\]\)\s*\{[^}]*scroll-margin-top/', $css);
+        $this->assertMatchesRegularExpression('/\.queue-card:not\(\[data-card="closed"\]\)\s*\{[^}]*scroll-margin-top: 2\.25rem/', $css);
+        $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\] \.queue-time\s*\{[^}]*var\(--color-ink-2\)/', $css);
+    }
+
+    public function test_card_nao_imprime_atributo_sem_escape(): void
+    {
+        // A tag de abertura do botão (o ícone do canal, dentro dele, é SVG fixo do enum e pode sair cru).
+        $blade = (string) file_get_contents(resource_path('views/livewire/inbox/queue-card.blade.php'));
+        $this->assertSame(1, preg_match('/<button\b.*?\n>/s', $blade, $tag));
+        $this->assertStringNotContainsString('{!!', $tag[0]);
     }
 
     public function test_card_nao_usa_o_avatar_do_flux(): void
