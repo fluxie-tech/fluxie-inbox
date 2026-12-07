@@ -253,7 +253,7 @@ class Queue extends Component
             'tab' => $this->tab,
             'tagId' => $this->tagId,
             'search' => $this->search,
-            'openTicketId' => $this->openTicketId,
+            'openInPending' => $data['pending']->contains('id', $this->openTicketId),
         ]);
     }
 

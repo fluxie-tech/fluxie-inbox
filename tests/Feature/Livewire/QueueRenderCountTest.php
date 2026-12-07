@@ -107,6 +107,22 @@ class QueueRenderCountTest extends TestCase
         $this->assertFalse($this->rendered($queue));
     }
 
+    /** Trocar a conversa aberta (sem redesenhar, como o Inbox faz) não muda nada visível: o próximo evento sem mudança não redesenha. */
+    public function test_trocar_de_conversa_sem_nao_lidas_nao_redesenha_no_proximo_evento(): void
+    {
+        $a = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+        $b = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+        $queue = $this->queue(['openTicketId' => $a->id]);
+
+        // Como o navegador: `$set(..., false)` não faz requisição, e a troca viaja junto com o próximo evento.
+        $queue->update(
+            calls: [['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $a->id]]], 'path' => '']],
+            updates: ['openTicketId' => $b->id],
+        );
+
+        $this->assertFalse($this->rendered($queue));
+    }
+
     public function test_ticket_novo_visivel_redesenha(): void
     {
         $queue = $this->queue();

@@ -30,7 +30,7 @@ class QueueDigestTest extends TestCase
     private Ticket $first;
 
     /** @var array<string, mixed> */
-    private array $view = ['compact' => false, 'sort' => 'urgente', 'tab' => 'todos', 'tagId' => null, 'search' => '', 'openTicketId' => null];
+    private array $view = ['compact' => false, 'sort' => 'urgente', 'tab' => 'todos', 'tagId' => null, 'search' => '', 'openInPending' => false];
 
     protected function setUp(): void
     {
