@@ -103,7 +103,7 @@ class InboxQueryCountTest extends TestCase
 
         $count = $this->queries(fn () => $t->call('loadOlder'));
 
-        // "Ver anteriores": cursor, existência de mais, assinatura das notas e o desenho da página nova.
+        // "Ver anteriores": cursor, existência de mais, assinatura das notas e o desenho da página nova, mais a releitura da página antiga na mesma resposta.
         $this->assertSame(22, $count);
     }
 
