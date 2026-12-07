@@ -31,7 +31,7 @@ final class NoteMentions
      */
     public function valid(Ticket $ticket, User $author, array $ids): array
     {
-        return $ids === [] ? [] : array_values($this->mentionableQuery($ticket, $author)->whereKey($ids)->get(['id'])->map(fn (User $u): int => $u->id)->all());
+        return $ids === [] ? [] : array_values($this->mentionableQuery($ticket, $author)->whereKey($ids)->orderBy('name')->get(['id'])->map(fn (User $u): int => $u->id)->all());
     }
 
     public function notify(TicketNote $note): void

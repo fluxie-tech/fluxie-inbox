@@ -91,6 +91,18 @@ class NoteMentionTest extends TestCase
         Notification::assertCount(1);
     }
 
+    public function test_a_nota_guarda_as_mencoes_em_ordem_de_nome(): void
+    {
+        Notification::fake();
+        $me = $this->writer();
+        $zeca = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Zeca']);
+        $ana = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Ana']);
+
+        $this->save($me, $this->ticket($me), 'nota', [$zeca->id, $ana->id]);
+
+        $this->assertSame([$ana->id, $zeca->id], TicketNote::query()->firstOrFail()->mentions);
+    }
+
     public function test_nota_sem_mencao_nao_guarda_nem_notifica(): void
     {
         Notification::fake();
