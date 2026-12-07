@@ -103,6 +103,19 @@ class NoteMentionTest extends TestCase
         $this->assertSame([$ana->id, $zeca->id], TicketNote::query()->firstOrFail()->mentions);
     }
 
+    public function test_desfazer_sem_token_salvo_nao_le_o_ticket(): void
+    {
+        $me = $this->writer();
+        $ticket = $this->ticket($me);
+        $tickets = 0;
+        \DB::listen(function ($q) use (&$tickets): void {
+            $tickets += str_contains($q->sql, 'from "tickets"') ? 1 : 0;
+        });
+
+        $this->assertFalse(app(TicketNoteTrash::class)->restore($me, $ticket->id, 'token-que-nao-existe'));
+        $this->assertSame(0, $tickets);
+    }
+
     public function test_nota_sem_mencao_nao_guarda_nem_notifica(): void
     {
         Notification::fake();
