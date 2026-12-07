@@ -11,6 +11,7 @@ use App\Livewire\Inbox\TicketTags;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
@@ -131,11 +132,14 @@ class RenderIfAnyCallRendersTest extends TestCase
 
     public function test_chamada_renderless_com_chamada_que_renderiza_redesenha(): void
     {
+        // O evento do próprio ticket só redesenha o casco quando a lista muda: aqui, a primeira mensagem de um ticket vazio (e a volta a vazio).
         $screen = Livewire::actingAs($this->user)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        $message = Message::factory()->for($this->ticket)->create();
 
         $screen->update(calls: [['method' => 'seen', 'params' => [], 'path' => ''], $this->event($this->ticket)]);
         $this->assertArrayHasKey('html', $screen->effects);
 
+        $message->delete();
         $screen->update(calls: [$this->event($this->ticket), ['method' => 'seen', 'params' => [], 'path' => '']]);
         $this->assertArrayHasKey('html', $screen->effects);
     }

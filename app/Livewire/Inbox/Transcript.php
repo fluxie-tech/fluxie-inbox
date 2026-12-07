@@ -2,15 +2,14 @@
 
 namespace App\Livewire\Inbox;
 
-use App\Actions\Inbox\ContactFromCard;
 use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Jobs\MarkTicketSeenJob;
 use App\Models\Message;
+use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
 use App\Services\Inbox\TranscriptQuery;
-use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -18,36 +17,95 @@ use Livewire\Attributes\Renderless;
 use Livewire\Component;
 
 /**
- * As mensagens do ticket aberto. Vive fora do `Inbox` para que só um evento de mensagem (ou o `transcript-refresh`
- * que o `Inbox` dispara depois de enviar) o renderize: digitar, abrir painéis e eventos da lista não o tocam.
+ * O casco da conversa do ticket aberto: guarda a lista de páginas (cada uma, um `TranscriptPage` com o seu intervalo) e só se redesenha
+ * quando a lista muda. Vive fora do `Inbox` para que digitar, abrir painéis e eventos da lista não o toquem; o evento de mensagem (ou o
+ * `transcript-refresh` do `Inbox`) apenas avisa as páginas. Os valores padrão são seguros: uma aba aberta antes do deploy pode mandar um
+ * snapshot sem as propriedades novas, e o casco então se reconstrói em vez de quebrar.
  */
 class Transcript extends Component
 {
+    private const TS = 'Y-m-d H:i:s';
+
     #[Locked]
     public int $ticketId;
 
     /** A aba está visível? O navegador atualiza (resources/js/transcript-visibility.js): em segundo plano a mensagem fica não lida. */
     public bool $visible = true;
 
-    /** Duração do destaque da nota nova (a animação leva 1,2 s) com folga. */
-    private const NEW_NOTE_SECONDS = 3;
-
-    /** O id da mensagem mais nova já mostrada: crescer a partir de um valor conhecido é o que anima a bolha. */
-    #[Locked]
-    public ?int $newestId = null;
-
-    /** Maior id de nota que já existia no primeiro render (fixo): só nota com id maior e criada há pouco ganha destaque. */
-    #[Locked]
-    public ?int $newestNoteId = null;
-
     /**
-     * A mensagem mais antiga mostrada, `(sent_at, id)`: fixada no primeiro render e recuada só por "Ver anteriores", de modo que mensagem
-     * nova só soma e a mais antiga não sai da tela.
+     * As páginas, da mais antiga à viva (a última, `to === null`); `notes` é a assinatura `"{quantidade}:{maior id}"` das notas dela.
      *
-     * @var array{sent_at: string, id: int}|null
+     * @var list<array{id: int, from: array{sent_at: string, id: int}|null, to: array{sent_at: string, id: int}|null, notes: string}>
      */
     #[Locked]
-    public ?array $from = null;
+    public array $pages = [];
+
+    #[Locked]
+    public int $nextPage = 1;
+
+    /** O maior id de mensagem já distribuído às páginas. */
+    #[Locked]
+    public int $newestId = 0;
+
+    #[Locked]
+    public string $syncedAt = '';
+
+    /** @var array<int, string> `id => updated_at` do último delta (as mensagens mexidas desde `syncedAt`) */
+    #[Locked]
+    public array $seenUpdates = [];
+
+    /** Maior id de nota ao abrir (fixo): só nota com id maior e criada há pouco ganha destaque. */
+    #[Locked]
+    public int $newestNoteId = 0;
+
+    #[Locked]
+    public bool $canReply = false;
+
+    /** O dia de hoje no fuso de exibição, para o separador de dia da viva virar à meia-noite. */
+    #[Locked]
+    public string $day = '';
+
+    /** Sem mensagem nem nota: a conversa mostra o estado vazio. */
+    #[Locked]
+    public bool $empty = true;
+
+    public function mount(int $ticketId, TranscriptQuery $query): void
+    {
+        $this->ticketId = $ticketId;
+        $this->open($query);
+    }
+
+    /** Monta o estado de quem abre a conversa agora; também reconstrói o casco quando o snapshot veio sem ele. */
+    private function open(TranscriptQuery $query): void
+    {
+        $user = auth()->user();
+        assert($user instanceof User);
+
+        // Antes de qualquer consulta: o que mudar depois deste instante o delta encontra.
+        $now = now()->format(self::TS);
+        $open = $query->opening($user, $this->ticketId);
+        $ticket = app(TicketLookup::class)->readable($user, $this->ticketId);
+
+        $this->nextPage = 1;
+        $pages = [['id' => $this->nextPage++, 'from' => $open['from'], 'to' => $open['live'], 'notes' => '0:0']];
+
+        if ($open['live'] !== null) {
+            $pages[] = ['id' => $this->nextPage++, 'from' => $open['live'], 'to' => null, 'notes' => '0:0'];
+        }
+
+        $signatures = $query->noteSignatures($user, $this->ticketId, $pages);
+        $this->pages = array_map(fn (array $page): array => [...$page, 'notes' => $signatures[$page['id']]], $pages);
+
+        $messages = Message::query()->where('ticket_id', $this->ticketId);
+        $this->newestId = $ticket === null ? 0 : (clone $messages)->latest('id')->first(['id'])->id ?? 0;
+        $this->seenUpdates = $ticket === null ? [] : $messages->where('updated_at', '>=', $now)->get()
+            ->mapWithKeys(fn (Message $message): array => [$message->id => (string) $message->updated_at?->format(self::TS)])->all();
+        $this->newestNoteId = $ticket === null ? 0 : TicketNote::query()->where('ticket_id', $this->ticketId)->latest('id')->first(['id'])->id ?? 0;
+        $this->canReply = $ticket !== null && $user->can('reply', $ticket);
+        $this->day = now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d');
+        $this->empty = $this->newestId === 0 && ! array_filter($signatures, fn (string $signature): bool => $signature !== '0:0');
+        $this->syncedAt = $now;
+    }
 
     /** @return array<string, string> */
     public function getListeners(): array
@@ -80,6 +138,8 @@ class Transcript extends Component
                 $this->markSeenByAgent();
             }
         }
+
+        $this->notifyPages();
     }
 
     /** A aba voltou a ficar visível: o que chegou em segundo plano conta como visto agora. */
@@ -110,35 +170,27 @@ class Transcript extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        if ($this->from !== null) {
-            $this->from = $query->older($user, $this->ticketId, $this->from) ?? $this->from;
+        $first = $this->pages[0] ?? null;
+        $cursor = $first === null || $first['from'] === null ? null : $query->older($user, $this->ticketId, $first['from']);
+
+        if ($first === null || $cursor === null) {
+            return;
         }
+
+        $more = $query->more($user, $this->ticketId, $cursor);
+        $page = ['id' => $this->nextPage++, 'from' => $more['hasMore'] || $more['capped'] ? $cursor : null, 'to' => $first['from'], 'notes' => '0:0'];
+        $page['notes'] = $query->noteSignatures($user, $this->ticketId, [$page])[$page['id']];
+
+        array_unshift($this->pages, $page);
+        // A que era a mais antiga passa a continuar o dia e o grupo da nova.
+        $this->dispatch($this->event($first['id']).'.lead');
     }
 
     #[On('transcript-refresh')]
     #[On('realtime-reconnected')]
-    public function refresh(): void {}
-
-    /**
-     * Só o autor apaga a própria nota; fica o rastro na auditoria do ticket. Sem confirmação: o aviso oferece "Desfazer" por 60 s
-     * (a nota fica guardada no cache do usuário sob um token aleatório).
-     */
-    public function deleteNote(int $noteId, TicketNoteTrash $trash): void
+    public function refresh(): void
     {
-        $note = $trash->find($this->ticketId, $noteId);
-
-        if ($note === null) {
-            return;
-        }
-
-        $this->authorize('delete', $note);
-
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        $token = $trash->delete($note, $user);
-
-        Flux::toast(text: 'Nota apagada.', duration: 8000, action: ['label' => 'Desfazer', 'event' => 'undo-note-delete', 'params' => ['token' => $token]]);
+        $this->notifyPages();
     }
 
     /** O "Desfazer" do aviso: recria a nota idêntica (mesmo autor, origem e horário), uma vez só, e só neste ticket. */
@@ -150,22 +202,36 @@ class Transcript extends Component
         if ($user instanceof User) {
             $trash->restore($user, $this->ticketId, $token);
         }
+
+        $this->notifyPages();
     }
 
-    /** "Adicionar aos contatos" no cartão de contato recebido: cria o contato (ou reaproveita o que já existe) sem duplicar. */
-    public function addContact(int $messageId, int $index, ContactFromCard $fromCard): void
+    private function event(int $pageId): string
     {
-        $fromCard($this->ticketId, $messageId, $index);
+        return 'transcript-page.'.$this->ticketId.'.'.$pageId;
     }
 
-    /** "Conversar" no cartão: garante o contato e abre a janela Nova conversa com ele. */
-    public function chatWith(int $messageId, int $index, ContactFromCard $fromCard): void
+    /**
+     * Provisório (a `TranscriptSync` da Tarefa 5 troca isto): avisa todas as páginas e só redesenha o casco se a conversa passou de vazia
+     * a com conteúdo (ou o contrário) ou se o snapshot veio sem as páginas (aí `render` reconstrói).
+     */
+    private function notifyPages(): void
     {
-        $contact = $fromCard($this->ticketId, $messageId, $index);
-
-        if ($contact !== null) {
-            $this->dispatch('start-conversation', contactId: $contact->id);
+        foreach ($this->pages as $page) {
+            $this->dispatch($this->event($page['id']));
         }
+
+        $user = auth()->user();
+        $ticket = $user instanceof User ? app(TicketLookup::class)->readable($user, $this->ticketId) : null;
+        $empty = $ticket === null || (! $ticket->messages()->exists() && ! TicketNote::query()->where('ticket_id', $ticket->id)->exists());
+
+        if ($this->pages !== [] && $empty === $this->empty) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->empty = $empty;
     }
 
     public function render(TranscriptQuery $query): View
@@ -173,24 +239,24 @@ class Transcript extends Component
         $user = auth()->user();
         assert($user instanceof User);
 
-        $data = $query->for($user, $this->ticketId, $this->from);
-        $this->from ??= $data['oldest'];
-        // A lista vem por `sent_at`: o maior id (0 na conversa vazia) é o que nunca regride.
-        $newest = $data['messages']->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
-
-        // Só a mensagem nova anima (entra a bolha); abrir a conversa e qualquer outro render pulam a transição.
-        if ($this->newestId === null || $newest <= $this->newestId) {
-            $this->skipTransition();
+        if ($this->pages === [] || $this->syncedAt === '') {
+            $this->open($query);
         }
 
-        $this->newestId = max($newest, (int) $this->newestId);
+        // O casco não tem bolha com nome de transição: quem anima a mensagem nova é a página viva.
+        $this->skipTransition();
 
-        // Nota nova de colega ganha um destaque breve; a do próprio autor e tudo que já estava na tela, não.
-        // A base é a do primeiro render e não anda: renders seguintes dentro da janela mantêm a marca e a animação não corta.
-        $this->newestNoteId ??= max([0, ...array_map('intval', $data['notes']->modelKeys())]);
-        $data['highlightNotesAfter'] = $this->newestNoteId;
-        $data['highlightNotesSince'] = now()->subSeconds(self::NEW_NOTE_SECONDS);
+        // O "Ver anteriores" e o teto olham a partir da página mais antiga carregada.
+        $more = $query->more($user, $this->ticketId, $this->pages[0]['from']);
 
-        return view('livewire.inbox.messages', $data);
+        return view('livewire.inbox.messages', [
+            'pages' => $this->pages,
+            'hasMore' => $more['hasMore'],
+            'capped' => $more['capped'],
+            'empty' => $this->empty,
+            'newestId' => $this->newestId,
+            'newestNoteId' => $this->newestNoteId,
+            'ticketId' => $this->ticketId,
+        ]);
     }
 }

@@ -112,6 +112,14 @@ class TranscriptPageTest extends TestCase
         $this->page($from, null, ['oldest' => false])->assertDontSeeHtml('msg-row--first')->assertSeeHtml('msg-row');
     }
 
+    public function test_sem_lead_a_primeira_linha_fica_sem_folga_mesmo_nao_sendo_a_mais_antiga(): void
+    {
+        $from = $this->msg(1);
+
+        // `oldest` falso e nada antes de `from` (o lead é nulo): o separador de dia é a primeira linha da conversa, sem a folga de cima.
+        $this->page($from, null, ['oldest' => false])->assertSeeHtml('day-separator')->assertDontSeeHtml('text-ink-2 mt-2');
+    }
+
     public function test_citada_fora_da_pagina_tem_ancora(): void
     {
         $original = $this->msg(1, ['wa_message_id' => 'ORIG']);
@@ -123,12 +131,15 @@ class TranscriptPageTest extends TestCase
     public function test_so_a_viva_anima_a_mensagem_nova(): void
     {
         $a = $this->msg(1);
-        $viva = $this->page($a, null, ['oldest' => true]);
-        $selada = $this->page($a, null, ['to' => TranscriptQuery::cursor($this->msg(5)), 'oldest' => true]);
+        $limite = $this->msg(5);
+        $selada = $this->page($a, $limite, ['oldest' => true]);
+        $viva = $this->page($limite, null, ['oldest' => false]);
 
+        // Uma mensagem cai dentro do intervalo da selada (id maior que tudo) e outra na viva: só a da viva anima.
+        $dentro = $this->msg(3);
         $nova = $this->msg(10);
+        $selada->dispatch('transcript-page.'.$this->ticket->id.'.1')->assertSee($dentro->body)->assertDontSeeHtml('wire:transition');
         $viva->dispatch('transcript-page.'.$this->ticket->id.'.1')->assertSeeHtml('wire:transition="message-'.$nova->id.'"');
-        $selada->dispatch('transcript-page.'.$this->ticket->id.'.1')->assertDontSeeHtml('wire:transition');
     }
 
     public function test_apagar_nota_adicionar_e_conversar_funcionam_na_pagina(): void

@@ -119,12 +119,15 @@ class TranscriptPage extends Component
         }
 
         $tz = config()->string('app.display_timezone');
+        // Só a página mais antiga carregada ignora o lead; sem item antes de `from`, a primeira linha também é a primeira da conversa.
+        $lead = $this->oldest ? null : $data['lead'];
 
         return view('livewire.inbox.transcript-page', [
             'live' => $live,
             'anchor' => max($newest, $this->anchorFloor) ?: '',
             'oldest' => $this->oldest,
-            'timeline' => app(TranscriptTimeline::class)->build($messages, $data['notes'], $tz, now(), $user, false, $this->oldest ? null : $data['lead']),
+            'timeline' => app(TranscriptTimeline::class)->build($messages, $data['notes'], $tz, now(), $user, false, $lead),
+            'hasLead' => $lead !== null,
             'quoted' => $data['quoted'],
             'recentIds' => $messages->take(-20)->pluck('id'),
             'tz' => $tz,

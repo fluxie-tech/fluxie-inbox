@@ -9,21 +9,21 @@
 
 @php
     $tz = config('app.display_timezone');
-    // Só as 20 últimas bolhas levam nome de transição, e só no Inbox (`$animate`): o Histórico não anima ao trocar de ticket.
-    // Cada nome é único na página e o morph custa por nome.
-    $recentIds = $messages->take(-20)->pluck('id');
-@endphp
 
-@php
-    // Só as mensagens que estão na página têm âncora; a citada que ficou para trás aparece sem rolar até ela.
-    $quoted = $messages->pluck('id', 'wa_message_id');
-@endphp
-
-@php
-    // Notas internas (só no Inbox; o Histórico não passa `$notes`) entram na conversa pelo horário, com separador de dia e grupos por autor.
-    $timeline = app(\App\Services\Inbox\TranscriptTimeline::class)->build($messages, $notes ?? collect(), $tz, now(), auth()->user(), $readonly);
-    // O menu de ações e a barra de reações são um só para a conversa inteira; só existem se alguma bolha tem menu (no Histórico, nenhuma).
-    $anyMenu = collect($timeline)->contains(fn ($row) => $row->view?->hasMenu);
+    if (isset($pages)) {
+        // O casco do Inbox: as bolhas vêm das páginas (`TranscriptPage`), cada uma com o seu intervalo; aqui só o que é da conversa inteira.
+        $timeline = [];
+        $isEmpty = $empty;
+    } else {
+        // Histórico: uma conversa só, sem páginas. Só as 20 últimas bolhas levam nome de transição, e só no Inbox (`$animate`).
+        // Cada nome é único na página e o morph custa por nome.
+        $recentIds = $messages->take(-20)->pluck('id');
+        // Só as mensagens que estão na página têm âncora; a citada que ficou para trás aparece sem rolar até ela.
+        $quoted = $messages->pluck('id', 'wa_message_id');
+        // Notas internas (só no Inbox; o Histórico não passa `$notes`) entram na conversa pelo horário, com separador de dia e grupos por autor.
+        $timeline = app(\App\Services\Inbox\TranscriptTimeline::class)->build($messages, $notes ?? collect(), $tz, now(), auth()->user(), $readonly);
+        $isEmpty = count($timeline) === 0;
+    }
 @endphp
 
 {{-- Um só componente para os menus da conversa (resources/js/conversation-context-menu.js): o menu de ações da mensagem e a barra de
@@ -31,7 +31,7 @@
      "Copiar" daqui. Link, imagem, vídeo, arquivo e campo ficam com o menu do navegador. Os menus são `fixed`: dentro da área rolável da
      conversa seriam cortados pelo `overflow` e passariam por baixo do campo de resposta. --}}
 <div
-    @class(['flex flex-1 flex-col justify-center' => count($timeline) === 0])
+    @class(['flex flex-1 flex-col justify-center' => $isEmpty])
     x-data="conversationContextMenu"
     x-on:contextmenu="onContextMenu($event)"
     x-on:contextmenu.window="outside($event)"
@@ -49,7 +49,7 @@
         <button type="button" role="menuitem" x-on:click="copySelection()" class="flex w-full items-center gap-2 rounded px-2 py-1 text-start hover:bg-canvas"><svg class="size-4 text-ink-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 3.5A1.5 1.5 0 0 1 8.5 2h6A1.5 1.5 0 0 1 16 3.5v8a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 7 11.5v-8Z"/><path d="M4 6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 17h6a1.5 1.5 0 0 0 1.5-1.5V15H8.5A3.5 3.5 0 0 1 5 11.5V6H4Z"/></svg>Copiar</button>
     </div>
 
-    @if ($anyMenu)
+    @if (! $readonly)
         {{-- Menu de ações da mensagem, único: os itens leem `target`, o `dataset` da bolha em foco. --}}
         <div wire:key="message-actions" data-message-actions x-ref="actions" x-cloak x-show="actionsOpen" x-bind:style="actionsStyle" x-bind:class="actionsPlaced ? 'opacity-100 scale-100' : 'opacity-0 scale-95'" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="outsideActions($event)" x-on:click="closeActions()" role="menu" class="fixed z-50 min-w-36 rounded-md border border-line bg-surface p-1 text-xs shadow-md transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]">
             <div x-show="target.react" class="flex gap-0.5 rounded-full border border-line bg-canvas px-1 py-0.5" role="group" aria-label="Reagir">
@@ -83,9 +83,32 @@
         <span wire:key="float-react" wire:ignore.self data-float="react" aria-hidden="true" x-cloak x-bind:style="floatReactStyle" class="float-btn float-btn--react"></span>
     @endif
 
-@if (count($timeline) === 0)
-    <x-empty-state compact icon="chat-bubble-left-right" title="Nenhuma mensagem neste atendimento ainda." />
-@endif
+@if (isset($pages))
+    {{-- Em invólucros permanentes com chave: os marcadores de morph seguem ligados e o bloco condicional não desloca as páginas. --}}
+    <div wire:key="load-older-slot" class="contents">
+        @if ($hasMore)
+            <div class="flex justify-center py-2" x-data="loadOlder">
+                <flux:button size="sm" variant="subtle" x-on:click="run()" data-testid="load-older">Ver anteriores</flux:button>
+            </div>
+        @elseif ($capped)
+            <flux:text size="sm" class="py-2 text-center" data-testid="load-older-capped">Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.</flux:text>
+        @endif
+    </div>
 
-@include('livewire.inbox.timeline', ['timeline' => $timeline, 'quoted' => $quoted, 'hasLead' => false])
+    <div wire:key="transcript-empty" class="contents">
+        @if ($empty)
+            <x-empty-state compact icon="chat-bubble-left-right" title="Nenhuma mensagem neste atendimento ainda." />
+        @endif
+    </div>
+
+    @foreach ($pages as $page)
+        <livewire:inbox.transcript-page :key="$page['to'] === null ? 'page-'.$page['id'] : 'page-'.$page['id'].'-s'" :ticket-id="$ticketId" :page-id="$page['id']" :from="$page['from']" :to="$page['to']" :highlight-notes-after="$newestNoteId" :oldest="$loop->first" :anchor-floor="$page['to'] === null ? $newestId : 0" />
+    @endforeach
+@else
+    @if (count($timeline) === 0)
+        <x-empty-state compact icon="chat-bubble-left-right" title="Nenhuma mensagem neste atendimento ainda." />
+    @endif
+
+    @include('livewire.inbox.timeline', ['timeline' => $timeline, 'quoted' => $quoted, 'hasLead' => false])
+@endif
 </div>

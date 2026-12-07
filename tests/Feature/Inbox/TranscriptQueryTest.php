@@ -38,12 +38,18 @@ class TranscriptQueryTest extends TestCase
     }
 
     /**
+     * O que a conversa mostra desde `$from` (sem ele, desde a abertura; `$tudo`: sem limite de baixo), pela abertura, o intervalo e o aviso.
+     *
      * @param  array{sent_at: string, id: int}|null  $from
      * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, hasMore: bool, capped: bool, oldest: array{sent_at: string, id: int}|null}
      */
-    private function pagina(?array $from = null, int $page = TranscriptQuery::PAGE): array
+    private function pagina(?array $from = null, bool $tudo = false): array
     {
-        return app(TranscriptQuery::class)->for($this->admin, $this->ticket->id, $from, $page);
+        $query = app(TranscriptQuery::class);
+        $from = $tudo ? null : ($from ?? $query->opening($this->admin, $this->ticket->id)['from']);
+        $range = $query->range($this->admin, $this->ticket->id, $from, null);
+
+        return [...$query->more($this->admin, $this->ticket->id, $from), 'messages' => $range['messages'], 'notes' => $range['notes'], 'oldest' => $from];
     }
 
     /** @return array{sent_at: string, id: int} o cursor da mensagem mais antiga do ticket */
@@ -65,7 +71,7 @@ class TranscriptQueryTest extends TestCase
         $this->assertSame('msg-55', $page['messages']->last()?->body);
         $this->assertTrue($page['hasMore']);
 
-        $all = $this->pagina(null, 100);
+        $all = $this->pagina(null, true);
         $this->assertCount(55, $all['messages']);
         $this->assertFalse($all['hasMore']);
     }
@@ -166,10 +172,12 @@ class TranscriptQueryTest extends TestCase
         $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
 
-        $page = app(TranscriptQuery::class)->for($outro, $this->ticket->id);
+        $query = app(TranscriptQuery::class);
+        $open = $query->opening($outro, $this->ticket->id);
+        $page = $query->range($outro, $this->ticket->id, $open['from'], null);
 
         $this->assertCount(0, $page['messages']);
-        $this->assertFalse($page['hasMore']);
+        $this->assertFalse($query->more($outro, $this->ticket->id, $open['from'])['hasMore']);
     }
 
     private function consulta(): TranscriptQuery
@@ -316,5 +324,28 @@ class TranscriptQueryTest extends TestCase
 
         $this->assertSame(['hasMore' => true, 'capped' => false], $this->consulta()->more($this->admin, $this->ticket->id, $this->cursorDe($segunda)));
         $this->assertSame(['hasMore' => false, 'capped' => false], $this->consulta()->more($this->admin, $this->ticket->id, null));
+    }
+
+    public function test_assinatura_das_notas_por_pagina(): void
+    {
+        $t = now()->startOfSecond();
+        $corte = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
+        $antes = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinute()]);
+        $noCursor = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t]);
+        $depois = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->addMinute()]);
+        $cursor = $this->cursorDe($corte);
+        $paginas = [['id' => 1, 'from' => null, 'to' => $cursor], ['id' => 2, 'from' => $cursor, 'to' => null]];
+
+        $this->assertSame([1 => '1:'.$antes->id, 2 => '2:'.$depois->id], $this->consulta()->noteSignatures($this->admin, $this->ticket->id, $paginas));
+        $this->assertGreaterThan($antes->id, $noCursor->id);
+        $this->assertSame([1 => '3:'.$depois->id], $this->consulta()->noteSignatures($this->admin, $this->ticket->id, [['id' => 1, 'from' => null, 'to' => null]]));
+
+        TicketNote::query()->where('ticket_id', $this->ticket->id)->delete();
+        $this->assertSame([1 => '0:0', 2 => '0:0'], $this->consulta()->noteSignatures($this->admin, $this->ticket->id, $paginas));
+
+        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
+        TicketNote::factory()->for($this->ticket)->create(['created_at' => $t]);
+        $this->assertSame([1 => '0:0', 2 => '0:0'], $this->consulta()->noteSignatures($agente, $this->ticket->id, $paginas));
     }
 }

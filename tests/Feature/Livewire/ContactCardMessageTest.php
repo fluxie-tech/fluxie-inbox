@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -12,11 +11,12 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
 class ContactCardMessageTest extends TestCase
 {
+    use MountsTranscriptPage;
     use RefreshDatabase;
 
     private const BODY = "Contato: Maria Souza (+55 16 99999-0001)\nContato: Beto (+55 11 90000-0002)\nContato: Sem Fone";
@@ -38,7 +38,7 @@ class ContactCardMessageTest extends TestCase
 
     private function screen(): Testable
     {
-        return Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        return $this->transcriptPage($this->me, $this->ticket);
     }
 
     public function test_cartao_tem_adicionar_e_conversar_no_lugar_do_link_wa_me(): void

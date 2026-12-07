@@ -12,10 +12,12 @@ use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
 class InboxNotesTranscriptTest extends TestCase
 {
+    use MountsTranscriptPage;
     use RefreshDatabase;
 
     /** @return array{0: User, 1: Ticket} */
@@ -45,9 +47,11 @@ class InboxNotesTranscriptTest extends TestCase
 
         Message::factory()->for($ticket)->create(['body' => 'chegou']);
 
-        $component->call('$refresh')
-            ->assertSee('chegou')
+        // O casco só tira o estado vazio; a bolha aparece na página, que ele avisa.
+        $component->dispatch('transcript-refresh')
+            ->assertDispatched('transcript-page.'.$ticket->id.'.1')
             ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
+        $this->transcriptPage($me, $ticket)->assertSee('chegou');
     }
 
     public function test_conversa_com_so_uma_nota_ou_com_mensagem_nao_mostra_o_estado_vazio(): void

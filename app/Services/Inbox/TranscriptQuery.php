@@ -8,6 +8,8 @@ use App\Models\TicketNote;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 /**
  * O que a conversa do ticket mostra: as últimas mensagens (ou tudo desde o cursor) e as notas internas do mesmo período (sem teto: nota
@@ -33,37 +35,6 @@ final class TranscriptQuery
     private const AT_OR_AFTER = '(messages.sent_at, messages.id) >= (?::timestamp, ?)';
 
     private const BEFORE = '(messages.sent_at, messages.id) < (?::timestamp, ?)';
-
-    /**
-     * Ticket que o usuário não pode ver (ou que sumiu) não devolve nada. Com `$from` traz tudo de `(sent_at, id) >= $from` até a mais
-     * nova; sem ele, as últimas `$page`. `capped`: há anteriores, mas a tela já tem `MAX`.
-     *
-     * @param  array{sent_at: string, id: int}|null  $from
-     * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, hasMore: bool, capped: bool, oldest: array{sent_at: string, id: int}|null}
-     */
-    public function for(User $user, int $ticketId, ?array $from = null, int $page = self::PAGE): array
-    {
-        // O filho não confia no pai: confere de novo se o usuário pode ver este ticket.
-        $ticket = Ticket::query()->readableBy($user)->find($ticketId);
-
-        if ($ticket === null) {
-            return ['messages' => new Collection, 'notes' => new Collection, 'hasMore' => false, 'capped' => false, 'oldest' => null];
-        }
-
-        [$messages, $more] = $this->window($ticket, $from, $page);
-
-        $capped = $more && $messages->count() >= self::MAX;
-
-        // Só as notas desde a mensagem mais antiga da página, para a conversa não ganhar notas soltas do passado; sem anteriores, sem limite.
-        $first = $messages->first();
-        $notes = TicketNote::query()->where('ticket_id', $ticket->id)->with('author')
-            ->when($more && $first !== null, fn ($query) => $query->where('created_at', '>=', $first?->sent_at))
-            ->orderBy('created_at')->orderBy('id')->get();
-
-        $this->mentionedNames($notes);
-
-        return ['messages' => $messages, 'notes' => $notes, 'hasMore' => $more && ! $capped, 'capped' => $capped, 'oldest' => $first === null ? null : self::cursor($first)];
-    }
 
     /**
      * Os nomes das @menções de todas as notas, numa consulta só (a nota os usa em NoteBody).
@@ -175,23 +146,36 @@ final class TranscriptQuery
     }
 
     /**
-     * @param  array{sent_at: string, id: int}|null  $from
-     * @return array{0: Collection<int, Message>, 1: bool} as mensagens da janela, da mais antiga à mais nova, e se há anteriores
+     * `pageId => "{quantidade}:{maior id}"` das notas de cada página (regra "Nota pertence à página"), numa agregação só; `"0:0"` sem nota
+     * ou com ticket ilegível. Mudou a assinatura, mudou o que a página mostra.
+     *
+     * @param  list<array{id: int, from: array{sent_at: string, id: int}|null, to: array{sent_at: string, id: int}|null}>  $pages
+     * @return array<int, string>
      */
-    private function window(Ticket $ticket, ?array $from, int $page): array
+    public function noteSignatures(User $user, int $ticketId, array $pages): array
     {
-        $query = $ticket->messages()->with(self::WITH);
+        $none = array_fill_keys(array_column($pages, 'id'), '0:0');
 
-        if ($from !== null) {
-            $before = $ticket->messages()->whereRaw(self::BEFORE, [$from['sent_at'], $from['id']])->exists();
-
-            return [$query->whereRaw(self::AT_OR_AFTER, [$from['sent_at'], $from['id']])->orderBy('sent_at')->orderBy('id')->get(), $before];
+        if ($pages === [] || Ticket::query()->readableBy($user)->find($ticketId) === null) {
+            return $none;
         }
 
-        // Uma a mais que o pedido: sobrou, então há anteriores (o mesmo padrão do HistoryTicketView).
-        $latest = $query->orderByDesc('sent_at')->orderByDesc('id')->limit($page + 1)->get();
+        // Uma linha por página, a partir de um JSON só: a consulta não cresce com o número de páginas.
+        $bounds = array_map(fn (array $page): array => ['id' => $page['id'], 'f' => $page['from']['sent_at'] ?? null, 't' => $page['to']['sent_at'] ?? null], $pages);
+        $rows = DB::select(
+            'select p.id, count(n.id) as total, coalesce(max(n.id), 0) as newest
+             from jsonb_to_recordset(?::jsonb) as p(id int, f timestamp, t timestamp)
+             left join ticket_notes n on n.ticket_id = ? and (p.f is null or n.created_at >= p.f) and (p.t is null or n.created_at < p.t)
+             group by p.id',
+            [json_encode($bounds), $ticketId],
+        );
 
-        return [$latest->take($page)->reverse()->values(), $latest->count() > $page];
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            $none[Arr::integer($row, 'id')] = Arr::integer($row, 'total').':'.Arr::integer($row, 'newest');
+        }
+
+        return $none;
     }
 
     /**

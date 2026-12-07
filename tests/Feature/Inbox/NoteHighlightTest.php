@@ -12,10 +12,12 @@ use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
 class NoteHighlightTest extends TestCase
 {
+    use MountsTranscriptPage;
     use RefreshDatabase;
 
     /** @return array{0: User, 1: Ticket} */
@@ -32,13 +34,14 @@ class NoteHighlightTest extends TestCase
         [$me, $ticket] = $this->mine();
         $old = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
 
-        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
+        // A base do destaque é a do casco ao abrir: o maior id de nota que já existia.
+        $component = $this->transcriptPage($me, $ticket, ['highlightNotesAfter' => $old->id])
             ->assertDontSeeHtml('data-new-note');
 
         $colleague = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
         $own = TicketNote::factory()->for($ticket)->create(['user_id' => $me->id]);
 
-        $component->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id])
+        $component->dispatch('transcript-page.'.$ticket->id.'.1')
             ->assertSeeHtml('data-new-note="'.$colleague->id.'"')
             ->assertDontSeeHtml('data-new-note="'.$own->id.'"')
             ->assertDontSeeHtml('data-new-note="'.$old->id.'"');
@@ -54,7 +57,7 @@ class NoteHighlightTest extends TestCase
     public function test_segunda_nota_de_colega_tambem_e_marcada(): void
     {
         [$me, $ticket] = $this->mine();
-        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $component = $this->transcriptPage($me, $ticket);
 
         $first = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
         $component->call('$refresh');
@@ -69,7 +72,7 @@ class NoteHighlightTest extends TestCase
     public function test_nota_sem_autor_tambem_chega_com_destaque(): void
     {
         [$me, $ticket] = $this->mine();
-        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $component = $this->transcriptPage($me, $ticket);
 
         $system = TicketNote::factory()->for($ticket)->create(['user_id' => null]);
 

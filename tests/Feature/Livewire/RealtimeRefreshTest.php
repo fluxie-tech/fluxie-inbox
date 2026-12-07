@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Notifications\ChannelUp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,7 @@ use Tests\TestCase;
  */
 class RealtimeRefreshTest extends TestCase
 {
+    use MountsTranscriptPage;
     use RefreshDatabase;
 
     private User $admin;
@@ -78,11 +80,14 @@ class RealtimeRefreshTest extends TestCase
     public function test_conversa_se_atualiza_quando_o_websocket_volta(): void
     {
         $ticket = $this->ticket();
-        $screen = Livewire::actingAs($this->admin)->test(Transcript::class, ['ticketId' => $ticket->id])->assertDontSee('mensagem que chegou na queda');
+        $screen = Livewire::actingAs($this->admin)->test(Transcript::class, ['ticketId' => $ticket->id]);
+        $pagina = $this->transcriptPage($this->admin, $ticket)->assertDontSee('mensagem que chegou na queda');
 
         Message::factory()->for($ticket)->create(['body' => 'mensagem que chegou na queda']);
 
-        $screen->dispatch('realtime-reconnected')->assertSee('mensagem que chegou na queda');
+        // O casco avisa a página viva; é ela que relê as mensagens.
+        $screen->dispatch('realtime-reconnected')->assertDispatched('transcript-page.'.$ticket->id.'.'.$screen->get('pages')[0]['id']);
+        $pagina->dispatch('transcript-page.'.$ticket->id.'.1')->assertSee('mensagem que chegou na queda');
     }
 
     public function test_fila_se_atualiza_quando_o_websocket_volta(): void
