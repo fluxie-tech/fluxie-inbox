@@ -137,3 +137,12 @@ e tratar o que aparecer.
   para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final).
 - 07/12, #201, revisão da Tarefa 3: um cartão que entra na lista num redesenho, com o cliente já digitando, só mostra
   "digitando…" no próximo evento pelo Echo. O seed da store só roda na carga. Antes da parte 4 já era assim.
+
+## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
+
+- 07/12, `app/Actions/Inbox/TransferTicket.php:32` e `app/Actions/Inbox/HandOverTicket.php:36`: o `FOR UPDATE` em `bot_sessions`
+  não trava a sessão que o `LiveSessions::start` ainda não gravou, o que inverte a ordem de travas com o `exclusive()` e dá um
+  deadlock raro, que o Postgres aborta, sem dado errado. **Ideia:** travar de novo depois do ticket, ou deixar o abandono da
+  sessão para o `exclusive()`.
+- 07/12, `TransferTicket`: o `FOR UPDATE` em `bot_sessions` fora do pendente custa uma consulta a mais.
+- 07/12, `TicketNoteTrash`: o `find` do ticket se repete entre o `restore` e o `touchTicket`.
