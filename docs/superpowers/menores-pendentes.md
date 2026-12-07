@@ -102,6 +102,8 @@ Branch `fix/arestas-inbox`.
     nos dois, e nenhum "Ack descartado" nos logs dos contêineres (só cobrem desde o reinício de 07/12; o worker não grava arquivo em
     `storage/logs`). Falta o caso do item: foto ou vídeo HD **enviado pelo celular**. Para confirmar: enviar um pelo celular do
     número de teste do staging e repetir a consulta (consulta descrita na spec da 1a, `docs/superpowers/specs/2026-12-07-simplificar-inbox-entrada-design.md`).
+  - 07/12, levantamento da 1c (production, só leitura, das 14:38 às 19:37 UTC): **21 "Ack descartado: mensagem nunca apareceu"**
+    no log do worker. A causa (filha HD ou outra) não foi conferida: cruzar os `wa_message_id` desses avisos com `waha_events`.
 
 ## Carga preguiçosa (N+1) que a suíte não alcança
 
@@ -146,3 +148,9 @@ e tratar o que aparecer.
   sessão para o `exclusive()`.
 - 07/12, `TransferTicket`: o `FOR UPDATE` em `bot_sessions` fora do pendente custa uma consulta a mais.
 - 07/12, `TicketNoteTrash`: o `find` do ticket se repete entre o `restore` e o `touchTicket`.
+
+## Achados adiados da simplificação da Inbox 1c (07/12/2026, refactor/simplificar-inbox)
+
+- 07/12, `app/Services/Inbox/NewConversationChoices.php:50` (`defaults`): contato com dois tickets abertos de mesmo `opened_at`
+  em canais diferentes; o `defaults()` pega um sem ordem fixa e o `openTicket()` pega o de maior `id`, então o canal
+  pré-escolhido pode ser o do ticket que a janela não abre. Suspeita sem prova; vira tarefa de bug com RED se reproduzir.
