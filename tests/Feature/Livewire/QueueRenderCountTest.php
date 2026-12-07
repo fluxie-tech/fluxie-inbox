@@ -123,6 +123,21 @@ class QueueRenderCountTest extends TestCase
         $this->assertFalse($this->rendered($queue));
     }
 
+    /** O aberto passa a ser um ticket na automação: a seção "Na automação" abre, então redesenha. */
+    public function test_trocar_para_ticket_na_automacao_redesenha_no_proximo_evento(): void
+    {
+        $a = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+        $b = $this->ticket(['status' => TicketStatus::PENDENTE]);
+        $queue = $this->queue(['openTicketId' => $a->id]);
+
+        $queue->update(
+            calls: [['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $a->id]]], 'path' => '']],
+            updates: ['openTicketId' => $b->id],
+        );
+
+        $this->assertTrue($this->rendered($queue));
+    }
+
     public function test_ticket_novo_visivel_redesenha(): void
     {
         $queue = $this->queue();

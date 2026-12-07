@@ -112,6 +112,11 @@ class QueueDigestTest extends TestCase
         $this->assertNotSame($this->digest(), $this->digest(view: ['compact' => true]));
     }
 
+    public function test_aberto_na_automacao_muda_o_digest(): void
+    {
+        $this->assertNotSame($this->digest(view: ['openInPending' => true]), $this->digest(view: ['openInPending' => false]));
+    }
+
     /**
      * Cada campo de risco do cartão: `[prepara, muda]`. O digest tirado depois de `prepara` tem de diferir do tirado depois de `muda`.
      *
