@@ -156,6 +156,22 @@ class RoutingActionsTest extends TestCase
         $this->assertSame(['to_sector' => $this->vendas->id], $ticket->events()->where('type', 'transferred')->sole()->payload);
     }
 
+    public function test_transferir_com_modelo_velho_grava_o_dono_e_o_setor_reais(): void
+    {
+        $loaded = $this->attendant($this->vendas);
+        $real = $this->attendant($this->financeiro);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $loaded);
+        Ticket::query()->whereKey($ticket->id)->update(['sector_id' => $this->financeiro->id, 'assigned_user_id' => $real->id]);
+        $destino = Sector::factory()->create(['name' => 'Suporte']);
+
+        $this->assertTrue((new TransferTicket)($ticket, $real, $destino));
+
+        $this->assertSame(
+            ['from_sector' => $this->financeiro->id, 'to_sector' => $destino->id, 'from_user' => $real->id],
+            $ticket->events()->where('type', 'transferred')->sole()->payload,
+        );
+    }
+
     public function test_tomar_passa_o_ticket_para_quem_tomou(): void
     {
         $colleague = $this->attendant($this->vendas);

@@ -26,7 +26,9 @@ class TransferTicket
                 return false;
             }
 
-            $wasPending = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'status'])?->status === TicketStatus::PENDENTE;
+            // Dono e setor de antes vêm da linha travada, não do modelo recebido (que pode estar velho).
+            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'status', 'sector_id', 'assigned_user_id']);
+            $wasPending = $locked?->status === TicketStatus::PENDENTE;
 
             $moved = Ticket::query()
                 ->whereKey($ticket->id)
@@ -51,9 +53,9 @@ class TransferTicket
                     'type' => 'transferred',
                     'actor_user_id' => $actor?->id,
                     'payload' => array_filter([
-                        'from_sector' => $ticket->sector_id,
+                        'from_sector' => $locked?->sector_id,
                         'to_sector' => $to->id,
-                        'from_user' => $ticket->assigned_user_id,
+                        'from_user' => $locked?->assigned_user_id,
                         'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
                     ], fn ($value) => $value !== null),
                 ]);
