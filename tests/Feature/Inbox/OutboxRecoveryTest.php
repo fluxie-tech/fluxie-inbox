@@ -75,4 +75,26 @@ class OutboxRecoveryTest extends TestCase
         $this->assertNull($withId->failure_code);
         Event::assertNotDispatched(MessageStatusChanged::class);
     }
+
+    public function test_recolher_mais_de_mil_presas_falha_todas_numa_passada(): void
+    {
+        $old = now()->subMinutes(OutboxRecovery::STUCK_AFTER_MINUTES + 1);
+        $rows = collect(range(1, 1001))->map(fn (int $i) => [
+            'ticket_id' => $this->ticket->id,
+            'channel_id' => $this->ticket->channel_id,
+            'contact_id' => $this->ticket->contact_id,
+            'direction' => 'out',
+            'type' => 'text',
+            'body' => "m{$i}",
+            'origin' => 'painel',
+            'sent_at' => $old,
+            'created_at' => $old,
+            'updated_at' => $old,
+        ])->all();
+        Message::insert($rows);
+
+        app(OutboxRecovery::class)->recoverStuck();
+
+        $this->assertSame(0, Message::query()->whereNull('delivery_status')->count());
+    }
 }

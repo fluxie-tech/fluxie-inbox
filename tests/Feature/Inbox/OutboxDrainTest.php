@@ -298,4 +298,27 @@ class OutboxDrainTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_expirar_mais_de_mil_vencidas_falha_todas_numa_passada(): void
+    {
+        $old = now()->subHours(DrainOutbox::EXPIRES_AFTER_HOURS + 1);
+        $rows = collect(range(1, 1001))->map(fn (int $i) => [
+            'ticket_id' => $this->ticket->id,
+            'channel_id' => $this->channel->id,
+            'contact_id' => $this->ticket->contact_id,
+            'direction' => 'out',
+            'type' => 'text',
+            'body' => "m{$i}",
+            'origin' => 'painel',
+            'delivery_status' => DeliveryStatus::QUEUED->value,
+            'sent_at' => $old,
+            'created_at' => $old,
+            'updated_at' => $old,
+        ])->all();
+        Message::insert($rows);
+
+        app(DrainOutbox::class)->expire();
+
+        $this->assertSame(0, Message::query()->where('delivery_status', DeliveryStatus::QUEUED->value)->count());
+    }
 }

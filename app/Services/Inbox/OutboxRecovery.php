@@ -24,7 +24,7 @@ class OutboxRecovery
      */
     public function markUnknown(Builder $query): void
     {
-        $query->whereNull('wa_message_id')->whereNull('delivery_status')->each(function (Message $message): void {
+        $query->whereNull('wa_message_id')->whereNull('delivery_status')->eachById(function (Message $message): void {
             $message->update([
                 'delivery_status' => DeliveryStatus::FAILED,
                 'failure_code' => SendFailure::UNKNOWN,

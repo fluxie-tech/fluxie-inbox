@@ -78,7 +78,7 @@ class DrainOutbox
             ->where('delivery_status', DeliveryStatus::QUEUED->value)
             ->where('created_at', '<', now()->subHours(self::EXPIRES_AFTER_HOURS))
             ->when($channel !== null, fn ($q) => $q->where('channel_id', $channel?->id))
-            ->each(function (Message $message): void {
+            ->eachById(function (Message $message): void {
                 $message->update([
                     'delivery_status' => DeliveryStatus::FAILED,
                     'failure_code' => SendFailure::EXPIRED,
