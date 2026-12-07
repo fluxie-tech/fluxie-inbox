@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\Inbox\InboundRow;
 use App\Services\Inbox\IncomingMessage;
 use App\Services\Inbox\LastInboundMark;
+use App\Services\Inbox\OfflineSchedule;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\SendTicketMessage;
@@ -500,5 +501,18 @@ class PresenceSendTest extends TestCase
         app(SendTicketMessage::class)->deliver($message);
 
         $this->assertSame(1, $channelQueries);
+    }
+
+    public function test_token_do_offline_dura_mais_que_o_atraso(): void
+    {
+        $this->freezeTime();
+        Queue::fake();
+        Cache::spy();
+
+        app(OfflineSchedule::class)->schedule($this->channel, 400);
+
+        Cache::shouldHaveReceived('put')->withArgs(
+            fn ($key, $value, $ttl): bool => $key === "presence-offline:{$this->channel->id}" && $ttl->getTimestamp() - now()->getTimestamp() >= 400 + 600,
+        )->once();
     }
 }

@@ -16,12 +16,17 @@ class OfflineSchedule
     /** Quanto tempo sem envios antes de voltar a "offline". */
     public const OFFLINE_AFTER_SECONDS = 45;
 
+    /** Folga do token além do atraso do job. */
+    private const TOKEN_GRACE_SECONDS = 600;
+
     public function schedule(Channel $channel, ?int $delaySeconds = null): void
     {
         $token = Str::random(16);
+        $delay = $delaySeconds ?? self::OFFLINE_AFTER_SECONDS;
 
-        Cache::put($this->key($channel->id), $token, now()->addMinutes(5));
-        GoOfflineJob::dispatch($channel->id, $token)->delay(now()->addSeconds($delaySeconds ?? self::OFFLINE_AFTER_SECONDS));
+        // O token precisa sobreviver ao atraso do job, senão o `offline` da janela do cliente nunca sai.
+        Cache::put($this->key($channel->id), $token, now()->addSeconds($delay + self::TOKEN_GRACE_SECONDS));
+        GoOfflineJob::dispatch($channel->id, $token)->delay(now()->addSeconds($delay));
     }
 
     /** O token gravado é este: nenhum agendamento mais novo tomou o lugar do job. */
