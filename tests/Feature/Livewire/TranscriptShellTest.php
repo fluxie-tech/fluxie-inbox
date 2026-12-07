@@ -75,6 +75,20 @@ class TranscriptShellTest extends TestCase
         $v->assertSee('Nenhuma mensagem neste atendimento ainda.')->assertSet('empty', true);
     }
 
+    public function test_ver_anteriores_sem_acesso_ao_ticket_nao_muda_as_paginas(): void
+    {
+        $this->mensagens(TranscriptQuery::PAGE * 2);
+        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->ticket->update(['assigned_user_id' => $agente->id]);
+        $t = Livewire::actingAs($agente)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        $antes = $t->get('pages');
+
+        $this->ticket->update(['assigned_user_id' => $this->me->id]);
+        $t->call('loadOlder')->assertHasNoErrors();
+
+        $this->assertSame($antes, $t->get('pages'));
+    }
+
     public function test_ver_anteriores_remonta_a_pagina_antiga_com_o_lead_na_mesma_resposta(): void
     {
         $this->mensagens(TranscriptQuery::PAGE * 2 + 20);
