@@ -51,6 +51,10 @@ class Queue extends Component
     #[Locked]
     public array $unreadIds = [];
 
+    /** @var list<int> Tickets cuja mensagem do cliente chegou e cujo `ticket.updated` ainda não veio (no máximo 10). */
+    #[Locked]
+    public array $arriving = [];
+
     public function mount(?int $openTicketId = null): void
     {
         $this->openTicketId = $openTicketId;
@@ -79,6 +83,12 @@ class Queue extends Component
     public function ticketUpdated(array $payload = []): void
     {
         $id = $this->ticketFrom($payload);
+
+        // A marca é consumida mesmo quando o render é pulado.
+        if ($id !== null && in_array($id, $this->arriving, true)) {
+            $this->arriving = array_values(array_diff($this->arriving, [$id]));
+            $this->animate = true;
+        }
 
         if ($id !== null && $this->ignores($id)) {
             $this->skipRender();
@@ -119,10 +129,35 @@ class Queue extends Component
             && ! Ticket::query()->open()->visibleTo($this->user())->whereKey($id)->exists();
     }
 
-    /** Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`. */
+    /**
+     * Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`.
+     *
+     * A de entrada espera o `ticket.updated` que o `AnnounceInbound` sempre despacha em seguida (`ticketUpdated` redesenha e anima).
+     * A de saída redesenha na hora: o `ticket.updated` do envio pelo painel (`OutboundStatus::sent`) só vem depois da resposta do
+     * WAHA, e não vem se o envio falhar ou ficar na caixa de saída. Efeito aceito: se o `ticket.updated` chegar antes do
+     * `message.created` (a fila `realtime` pode ter mais de um worker), o id fica em `$arriving` e o próximo `ticket.updated`
+     * daquele ticket anima sem mensagem nova; o limite de 10 contém o dano.
+     *
+     * @param  array{ticket_id?: int|string, direction?: string|null}  $payload
+     */
     #[On('echo-private:inbox,.message.created')]
-    public function messageArrived(): void
+    public function messageArrived(array $payload = []): void
     {
+        $id = $this->ticketFrom($payload);
+
+        if ($id !== null && $this->ignores($id)) {
+            $this->skipRender();
+
+            return;
+        }
+
+        if ($id !== null && ($payload['direction'] ?? null) === 'in') {
+            $this->arriving = array_slice(array_values(array_unique([...$this->arriving, $id])), -10);
+            $this->skipRender();
+
+            return;
+        }
+
         $this->animate = true;
     }
 

@@ -15,6 +15,8 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\OutboundStatus;
+use App\Services\Inbox\OutgoingMessages;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
@@ -29,6 +31,8 @@ class QueueRenderCountTest extends TestCase
     private const UPDATED = 'echo-private:inbox,.ticket.updated';
 
     private const SEEN = 'echo-private:inbox,.ticket.seen';
+
+    private const CREATED = 'echo-private:inbox,.message.created';
 
     private User $me;
 
@@ -208,5 +212,136 @@ class QueueRenderCountTest extends TestCase
         ]);
 
         $this->assertTrue($this->rendered($queue));
+    }
+
+    private function animated(Testable $t): bool
+    {
+        return ! (($t->effects['transition']['skip'] ?? false) === true);
+    }
+
+    private function created(Testable $t, int $ticketId, int $messageId, ?string $direction): Testable
+    {
+        return $t->dispatch(self::CREATED, ['ticket_id' => $ticketId, 'message_id' => $messageId, 'type' => 'message.created', 'direction' => $direction]);
+    }
+
+    private function inbound(Ticket $ticket): Message
+    {
+        return Message::factory()->for($ticket)->create(['direction' => MessageDirection::IN, 'sent_at' => now()]);
+    }
+
+    /** T aberto e meu, mais um outro ticket U visível. @return array{Testable, Ticket, Ticket} */
+    private function scene(): array
+    {
+        $t = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+        $u = $this->ticket();
+
+        return [$this->queue(['openTicketId' => $t->id]), $t, $u];
+    }
+
+    public function test_mensagem_do_cliente_com_visto_antes_da_leitura_redesenha_uma_vez(): void
+    {
+        [$queue, $t] = $this->scene();
+        $renders = 0;
+        $m = $this->inbound($t);
+
+        $renders += (int) $this->rendered($this->created($queue, $t->id, $m->id, 'in'));
+
+        app(MarkTicketSeenByAgent::class)($t->fresh(), $this->me, false);
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
+        $renders += (int) $this->rendered($queue);
+        $this->assertTrue($this->animated($queue));
+
+        $renders += (int) $this->rendered($queue->dispatch(self::SEEN, ['ticket_id' => $t->id]));
+
+        $this->assertSame(1, $renders);
+    }
+
+    public function test_mensagem_do_cliente_com_visto_depois_da_leitura_redesenha_duas_vezes(): void
+    {
+        // A Tarefa 2B, se o dono aprovar, faz este número cair para 1.
+        [$queue, $t] = $this->scene();
+        $renders = 0;
+        $m = $this->inbound($t);
+
+        $renders += (int) $this->rendered($this->created($queue, $t->id, $m->id, 'in'));
+
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
+        $renders += (int) $this->rendered($queue);
+        $queue->assertSeeHtml('card-unread');
+
+        app(MarkTicketSeenByAgent::class)($t->fresh(), $this->me, false);
+        $renders += (int) $this->rendered($queue->dispatch(self::SEEN, ['ticket_id' => $t->id]));
+
+        $this->assertSame(2, $renders);
+    }
+
+    public function test_mensagem_do_cliente_em_outro_ticket_redesenha_uma_vez_e_anima(): void
+    {
+        [$queue, , $u] = $this->scene();
+        $renders = 0;
+        $m = $this->inbound($u);
+
+        $renders += (int) $this->rendered($this->created($queue, $u->id, $m->id, 'in'));
+        $renders += (int) $this->rendered($queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]));
+
+        $this->assertSame(1, $renders);
+        $this->assertTrue($this->animated($queue));
+    }
+
+    public function test_envio_pelo_painel_redesenha_na_hora_e_no_sent(): void
+    {
+        [$queue, $t] = $this->scene();
+        $renders = 0;
+        $m = app(OutgoingMessages::class)->create($t, $this->me, 'ok');
+
+        $this->created($queue, $t->id, $m->id, 'out');
+        $renders += (int) $this->rendered($queue);
+        $this->assertTrue($this->animated($queue));
+
+        app(OutboundStatus::class)->sent($m, $t->fresh(), ['id' => 'x']);
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
+        $renders += (int) $this->rendered($queue);
+        $this->assertFalse($this->animated($queue));
+
+        $this->assertSame(2, $renders);
+    }
+
+    public function test_message_created_sem_payload_redesenha_e_anima(): void
+    {
+        [$queue] = $this->scene();
+
+        $queue->dispatch(self::CREATED);
+
+        $this->assertTrue($this->rendered($queue));
+        $this->assertTrue($this->animated($queue));
+    }
+
+    public function test_a_animacao_e_do_ticket_da_mensagem(): void
+    {
+        [$queue, $t, $u] = $this->scene();
+        $m = $this->inbound($u);
+
+        $this->created($queue, $u->id, $m->id, 'in');
+
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id]);
+        $this->assertFalse($this->animated($queue));
+
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]);
+        $this->assertTrue($this->animated($queue));
+
+        $queue->call('refresh');
+        $this->assertFalse($this->animated($queue));
+    }
+
+    public function test_mensagem_de_ticket_invisivel_nao_marca_animacao(): void
+    {
+        [$queue] = $this->scene();
+        $x = $this->invisible();
+        $m = $this->inbound($x);
+
+        $this->created($queue, $x->id, $m->id, 'in');
+
+        $this->assertFalse($this->rendered($queue));
+        $this->assertSame([], $queue->get('arriving'));
     }
 }
