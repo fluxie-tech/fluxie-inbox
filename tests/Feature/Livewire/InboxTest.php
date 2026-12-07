@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -131,8 +132,30 @@ class InboxTest extends TestCase
         $lento = Livewire::actingAs($b)->test(Inbox::class)->call('select', $ticket->id);
         Livewire::actingAs($a)->test(Inbox::class)->call('select', $ticket->id)->call('claim');
 
-        $lento->call('claim')->assertSee('Outra pessoa assumiu')->assertNotDispatched('queue-reveal');
+        $lento->call('claim')->assertSet('notice', Str::before($a->name, ' ').' assumiu esta conversa antes de você.')->assertNotDispatched('queue-reveal');
         $this->assertSame($a->id, $ticket->fresh()->assigned_user_id);
+    }
+
+    public function test_quem_perde_o_assumir_ve_o_nome_de_quem_ficou(): void
+    {
+        $maria = User::factory()->create(['name' => 'Maria Souza', 'role' => UserRole::ATENDENTE]);
+        $ticket = $this->ticket();
+
+        $lento = Livewire::actingAs($this->user())->test(Inbox::class)->call('select', $ticket->id);
+        Livewire::actingAs($maria)->test(Inbox::class)->call('select', $ticket->id)->call('claim');
+
+        $lento->call('claim')->assertSet('notice', 'Maria assumiu esta conversa antes de você.');
+    }
+
+    public function test_assumir_recusado_sem_responsavel_avisa_outra_pessoa(): void
+    {
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO);
+        $tela = Livewire::actingAs($this->user())->test(Inbox::class)->call('select', $ticket->id);
+
+        // Devolvido ao bot depois de a tela abrir: ninguém é o responsável e o assumir já não é permitido.
+        $ticket->update(['status' => TicketStatus::PENDENTE]);
+
+        $tela->call('claim')->assertSet('notice', 'Outra pessoa assumiu esta conversa antes de você.')->assertNotDispatched('queue-reveal');
     }
 
     /** Ao assumir, o card troca de seção (às vezes muito abaixo): a tela pede para a lista rolar até ele. */

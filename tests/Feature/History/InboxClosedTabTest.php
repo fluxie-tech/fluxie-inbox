@@ -18,6 +18,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -121,7 +122,7 @@ class InboxClosedTabTest extends TestCase
     {
         $ticket = $this->closed('Joaquim', ['assigned_user_id' => $this->agent->id, 'closed_at' => now()->subHour()]);
 
-        $component = $this->inbox()->call('select', $ticket->id)->call('claim')->assertSet('notice', 'Outra pessoa assumiu este ticket antes de você.');
+        $component = $this->inbox()->call('select', $ticket->id)->call('claim')->assertSet('notice', Str::before($this->agent->name, ' ').' assumiu esta conversa antes de você.');
         $component->set('draft', 'oi')->call('send')->assertForbidden();
 
         $fresh = $ticket->fresh();

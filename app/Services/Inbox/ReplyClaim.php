@@ -41,6 +41,12 @@ final class ReplyClaim
             return null;
         }
 
+        return $this->lost($ticket);
+    }
+
+    /** O aviso de quem perdeu a corrida: o primeiro nome de quem ficou com a conversa, ou "Outra pessoa" se ninguém ficou. */
+    public function lost(Ticket $ticket): string
+    {
         $name = $ticket->assignee?->name;
 
         return ($name === null ? 'Outra pessoa' : Str::before(trim($name), ' ')).' assumiu esta conversa antes de você.';

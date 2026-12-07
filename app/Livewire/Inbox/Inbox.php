@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Inbox;
 
-use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
@@ -10,6 +9,7 @@ use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketPanel;
@@ -122,9 +122,10 @@ class Inbox extends Component
         // Sem o filtro de visibilidade: quem perde a corrida ainda precisa receber o aviso, não um 404.
         $ticket = Ticket::findOrFail($this->ticketId);
 
-        if (! $this->user()->can('claim', $ticket) || ! (new ClaimTicket)($ticket, $this->user())) {
-            $this->notice = 'Outra pessoa assumiu este ticket antes de você.';
+        $replyClaim = app(ReplyClaim::class);
+        $this->notice = $this->user()->can('claim', $ticket) ? $replyClaim->claim($this->user(), $ticket) : $replyClaim->lost($ticket);
 
+        if ($this->notice !== null) {
             return;
         }
 
