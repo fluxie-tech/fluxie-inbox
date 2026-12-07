@@ -38,11 +38,11 @@ final class TicketQueueQuery
 
     /**
      * O que o componente da Fila desenha: a lista aberta (lida uma vez e reaproveitada pela presença e pelo setor), as abas, os
-     * encerrados recentes e as etiquetas. O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
+     * encerrados recentes e as etiquetas (`$withPresence` falso: sem ler a presença do cliente). O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
      *
      * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, pending: EloquentCollection<int, Ticket>, waiting: EloquentCollection<int, Ticket>, active: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{pendentes: int, aguardando: int, meus: int}, showSector: bool, showChannel: bool}
      */
-    public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort): array
+    public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort, bool $withPresence = true): array
     {
         $list = $this->open($user, $tab, $tagId, $search, $sort);
 
@@ -54,7 +54,8 @@ final class TicketQueueQuery
             'active' => $list->where('status', TicketStatus::EM_ATENDIMENTO),
             'closed' => $this->recentlyClosed($user, $tab, $search),
             // "Digitando…" do cliente guardado no Redis: quem abre a tela no meio da digitação já o vê (os avisos seguintes vêm pelo Reverb).
-            'clientPresence' => app(ClientPresence::class)->states(array_values(array_map(intval(...), $list->modelKeys()))),
+            // Só na carga da página: o `queuePresence.init()` lê o atributo uma vez, então num redesenho do Livewire ele vai vazio.
+            'clientPresence' => $withPresence ? app(ClientPresence::class)->states(array_values(array_map(intval(...), $list->modelKeys()))) : [],
             'tabCounts' => $this->counts($user),
             'showSector' => QueueOverview::showSector($list),
             // O selo do número só ajuda quando há mais de um número ativo.

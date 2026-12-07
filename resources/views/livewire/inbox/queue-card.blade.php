@@ -7,18 +7,13 @@
     wire:click="$parent.select({{ $item->id }})"
     x-on:click="$store.openTicket.set({{ $item->id }})"
     x-bind:aria-current="$store.openTicket.is({{ $item->id }})"
-    @if ($closedCard)
-        data-card="closed"
-        wire:key="closed-{{ $item->id }}"
-    @else
-        wire:key="ticket-{{ $item->id }}"
-        wire:transition="card-{{ $item->id }}"
-    @endif
-    class="queue-card {{ $compact ? 'queue-card--compact ' : '' }}group flex w-full {{ $closedCard ? '' : 'scroll-mt-9 ' }}items-start gap-3 px-4 {{ $compact ? 'py-2' : 'py-3' }} text-start hover:bg-muted aria-[current=true]:bg-muted"
+    wire:key="{{ $closedCard ? 'closed-' : 'ticket-' }}{{ $item->id }}"
+    {{ new \Illuminate\View\ComponentAttributeBag($closedCard ? ['data-card' => 'closed'] : ['wire:transition' => 'card-'.$item->id]) }}
+    class="queue-card{{ $compact ? ' queue-card--compact' : '' }}"
 >
     @if ($closedCard)
         <span class="shrink-0 self-center">
-            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
+            @include('livewire.inbox.queue-avatar')
         </span>
 
         <span class="min-w-0 flex-1">
@@ -45,10 +40,10 @@
             $showSectorChip = $showSector && $item->sector;
             $showAssignee = $item->assignee && $tab !== 'meus';
             // O tempo de espera é o único sinal de SLA no card (sem ponto no avatar): vermelho só para estourado, âmbar para perto (DESIGN.md).
-            $timeTone = match ($sla) { 'estourou' => 'font-semibold text-danger', 'perto' => 'font-medium text-warn', default => 'text-ink-3 group-aria-[current=true]:text-ink-2' };
+            $timeTone = match ($sla) { 'estourou' => 'font-semibold text-danger', 'perto' => 'font-medium text-warn', default => 'queue-time' };
         @endphp
         <span class="relative shrink-0 self-center">
-            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
+            @include('livewire.inbox.queue-avatar')
             <span data-testid="card-channel-icon" class="absolute -end-1 -bottom-1 grid size-4 place-items-center rounded-full bg-surface text-ink-2 ring-2 ring-surface">
                 <svg viewBox="0 0 24 24" class="size-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $item->channel->kind->icon() !!}</svg>
                 <span class="sr-only">{{ $item->channel->kind->label() }}</span>

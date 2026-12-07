@@ -433,9 +433,10 @@ class InboxQueueCardTest extends TestCase
         $this->assertSame(2, $times->length);
         foreach ($times as $time) {
             $tokens = preg_split('/\s+/', trim($time->getAttribute('class')));
-            $this->assertContains('text-ink-3', $tokens);
-            $this->assertContains('group-aria-[current=true]:text-ink-2', $tokens);
-            $this->assertNotContains('text-ink-2', $tokens);
+            $this->assertContains('queue-time', $tokens);
+            foreach (['text-ink-3', 'text-ink-2', 'group-aria-[current=true]:text-ink-2'] as $gone) {
+                $this->assertNotContains($gone, $tokens);
+            }
         }
     }
 
@@ -502,8 +503,6 @@ class InboxQueueCardTest extends TestCase
 
         // O destaque do card aberto é do navegador (store `openTicket`, `aria-current`): o servidor não põe `bg-muted` fixo em nenhum card.
         foreach ([$ticket, $other] as $t) {
-            $this->assertContains('group', $classes($t));
-            $this->assertContains('aria-[current=true]:bg-muted', $classes($t));
             $this->assertNotContains('bg-muted', $classes($t));
             $this->assertSame('$store.openTicket.is('.$t->id.')', $card($t)->getAttribute('x-bind:aria-current'));
         }
@@ -581,8 +580,8 @@ class InboxQueueCardTest extends TestCase
         $this->assertSame(0, $xpath->query($card.'//*[@data-testid="card-preview"]')->length);
         $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/following-sibling::*[@data-testid="card-unread"]')->length, 'selo na linha do nome, depois da hora');
         $this->assertStringContainsString('99+', $this->part($html, 'card-unread'));
-        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')), 'a foto não encolhe no Compacto');
-        $this->assertContains('py-2', $this->classes($this->node($html, $card)));
+        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-testid="card-avatar"]')), 'a foto não encolhe no Compacto');
+        $this->assertContains('queue-card--compact', $this->classes($this->node($html, $card)));
         $this->assertSame(1, $xpath->query($card.'//*[@data-testid="card-time"]/preceding-sibling::*[@data-testid="card-typing"]')->length, 'digitando no lugar da hora, na linha do nome');
         $this->assertStringContainsString('clientPresence.label('.$ticket->id.')', $this->node($html, $card.'//*[@data-testid="card-typing"]')->getAttribute('x-text'));
     }
@@ -594,7 +593,7 @@ class InboxQueueCardTest extends TestCase
         $html = Livewire::actingAs($this->compactUser())->test(Queue::class)->html();
         $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
 
-        $this->assertContains('[:where(&)]:text-base', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
+        $this->assertContains('queue-avatar', $this->classes($this->node($html, $card.'//*[@data-testid="card-avatar"]')));
         $badge = $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]'));
         $this->assertContains('size-4', $badge);
         $this->assertContains('ring-2', $badge);
@@ -607,7 +606,7 @@ class InboxQueueCardTest extends TestCase
         $html = $this->html();
         $card = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]';
 
-        $this->assertContains('[:where(&)]:text-base', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
+        $this->assertContains('queue-avatar', $this->classes($this->node($html, $card.'//*[@data-testid="card-avatar"]')));
         $this->assertContains('size-4', $this->classes($this->node($html, $card.'//*[@data-testid="card-channel-icon"]')));
     }
 
@@ -618,8 +617,8 @@ class InboxQueueCardTest extends TestCase
         $html = Livewire::actingAs($this->compactUser())->test(Queue::class, ['tab' => 'encerrados'])->html();
         $card = '//button[@*[name()="wire:key"]="closed-'.$ticket->id.'"]';
 
-        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')), 'a foto não encolhe no Compacto');
-        $this->assertContains('py-2', $this->classes($this->node($html, $card)));
+        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-testid="card-avatar"]')), 'a foto não encolhe no Compacto');
+        $this->assertContains('queue-card--compact', $this->classes($this->node($html, $card)));
     }
 
     public function test_confortavel_segue_com_previa_avatar_grande_e_py_3(): void
@@ -630,8 +629,90 @@ class InboxQueueCardTest extends TestCase
         $html = $this->html();
 
         $this->assertSame(1, $this->xpath($html)->query($card.'//*[@data-testid="card-preview"]')->length);
-        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-flux-avatar]')));
-        $this->assertContains('py-3', $this->classes($this->node($html, $card)));
+        $this->assertNotContains('size-7', $this->classes($this->node($html, $card.'//*[@data-testid="card-avatar"]')));
+        $this->assertNotContains('queue-card--compact', $this->classes($this->node($html, $card)));
+    }
+
+    public function test_raiz_do_card_so_tem_as_classes_nomeadas(): void
+    {
+        $open = $this->ticket();
+        $closed = $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
+        $openCard = '//button[@*[name()="wire:key"]="ticket-'.$open->id.'"]';
+        $closedCard = '//button[@*[name()="wire:key"]="closed-'.$closed->id.'"]';
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class)->html();
+        $this->assertSame(['queue-card'], $this->classes($this->node($html, $openCard)));
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class, ['tab' => 'encerrados'])->html();
+        $this->assertSame(['queue-card'], $this->classes($this->node($html, $closedCard)));
+
+        $html = Livewire::actingAs($this->compactUser())->test(Queue::class)->html();
+        $this->assertSame(['queue-card', 'queue-card--compact'], $this->classes($this->node($html, $openCard)));
+
+        $html = Livewire::actingAs($this->compactUser())->test(Queue::class, ['tab' => 'encerrados'])->html();
+        $this->assertSame(['queue-card', 'queue-card--compact'], $this->classes($this->node($html, $closedCard)));
+    }
+
+    public function test_css_do_card_cobre_o_que_saiu_do_html(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+
+        $this->assertMatchesRegularExpression('/@media \(hover: hover\)\s*\{\s*\.queue-card:hover/', $css);
+        foreach (['.queue-card[aria-current="true"]', '.queue-card--compact', '.queue-time'] as $selector) {
+            $this->assertStringContainsString($selector, $css);
+        }
+        $this->assertMatchesRegularExpression('/\.queue-card:not\(\[data-card="closed"\]\)\s*\{[^}]*scroll-margin-top: 2\.25rem/', $css);
+        $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\] \.queue-time\s*\{[^}]*var\(--color-ink-2\)/', $css);
+    }
+
+    public function test_card_nao_imprime_atributo_sem_escape(): void
+    {
+        // A tag de abertura do botão (o ícone do canal, dentro dele, é SVG fixo do enum e pode sair cru).
+        $blade = (string) file_get_contents(resource_path('views/livewire/inbox/queue-card.blade.php'));
+        $this->assertSame(1, preg_match('/<button\b.*?\n>/s', $blade, $tag));
+        $this->assertStringNotContainsString('{!!', $tag[0]);
+    }
+
+    public function test_card_nao_usa_o_avatar_do_flux(): void
+    {
+        $this->ticket();
+        $this->ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
+
+        foreach ([$this->html(), Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class, ['tab' => 'encerrados'])->html()] as $html) {
+            $this->assertStringNotContainsString('data-flux-avatar', $html);
+            $this->assertStringContainsString('data-testid="card-avatar"', $html);
+        }
+    }
+
+    public function test_avatar_com_foto_tem_fallback_e_sem_foto_nao_liga_o_alpine(): void
+    {
+        $com = $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Com Foto', 'avatar_url' => 'https://pps.whatsapp.net/a.jpg'])->id]);
+        $sem = $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Maria Souza', 'avatar_url' => null])->id]);
+        $html = $this->html();
+
+        $comAvatar = $this->node($html, '//button[@*[name()="wire:key"]="ticket-'.$com->id.'"]//*[@data-testid="card-avatar"]');
+        $this->assertTrue($comAvatar->hasAttribute('x-data'));
+        $this->assertSame(1, $this->xpath($html)->query('//button[@*[name()="wire:key"]="ticket-'.$com->id.'"]//*[@data-testid="card-avatar"]//img[@*[name()="x-on:error"]]')->length);
+
+        $semAvatar = $this->node($html, '//button[@*[name()="wire:key"]="ticket-'.$sem->id.'"]//*[@data-testid="card-avatar"]');
+        $this->assertFalse($semAvatar->hasAttribute('x-data'));
+        $this->assertSame('MS', trim($semAvatar->textContent));
+    }
+
+    /** Sem marcadores de morph, o avatar que ganha `x-data` depois de o Alpine ligar precisa ser trocado, não remendado. */
+    public function test_chave_do_avatar_muda_com_a_foto(): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Com Foto', 'avatar_url' => 'https://pps.whatsapp.net/a.jpg']);
+        $ticket = $this->ticket(['contact_id' => $contact->id]);
+        $xp = '//button[@*[name()="wire:key"]="ticket-'.$ticket->id.'"]//*[@data-testid="card-avatar"]';
+
+        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class);
+        $this->assertStringEndsWith('-f', $this->node($page->html(), $xp)->getAttribute('wire:key'));
+
+        $contact->forceFill(['avatar_url' => null])->save();
+        $page->call('refresh');
+
+        $this->assertStringEndsWith('-i', $this->node($page->html(), $xp)->getAttribute('wire:key'));
     }
 
     public function test_evento_de_densidade_re_renderiza_a_fila_no_modo_novo(): void

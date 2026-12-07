@@ -1,0 +1,174 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Enums\ChannelStatus;
+use App\Enums\TagScope;
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Models\Channel;
+use App\Models\Contact;
+use App\Models\Sector;
+use App\Models\Tag;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\Inbox\TicketQueueQuery;
+use App\Support\QueueDigest;
+use Closure;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/** O digest cobre tudo o que o cartão e o cabeçalho da Fila desenham, e nada além disso. */
+class QueueDigestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $me;
+
+    private Ticket $first;
+
+    /** @var array<string, mixed> */
+    private array $view = ['compact' => false, 'sort' => 'urgente', 'tab' => 'todos', 'tagId' => null, 'search' => '', 'openTicketId' => null];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Queue::fake();
+        $this->freezeTime();
+        $this->me = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $channel = Channel::factory()->create(['status' => ChannelStatus::WORKING]);
+        $sector = Sector::factory()->create();
+
+        foreach ([TicketStatus::AGUARDANDO, TicketStatus::EM_ATENDIMENTO] as $status) {
+            $ticket = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => Contact::factory()->create()->id, 'status' => $status, 'sector_id' => $sector->id]);
+            $this->first ??= $ticket;
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function data(): array
+    {
+        return app(TicketQueueQuery::class)->queue($this->me, 'todos', null, '', $this->me->queue_sort);
+    }
+
+    private function digest(?array $data = null, array $view = []): string
+    {
+        return QueueDigest::of($data ?? $this->data(), [...$this->view, ...$view]);
+    }
+
+    public function test_o_mesmo_dado_da_o_mesmo_digest(): void
+    {
+        $this->assertSame($this->digest(), $this->digest());
+    }
+
+    public function test_nao_lidas_mudam_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['waiting']->first()->setAttribute('unread', 3);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_previa_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['waiting']->first()->setAttribute('preview', 'Oi, tudo bem?');
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_etiqueta_do_ticket_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $this->first->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONVERSA]));
+
+        $this->assertNotSame($before, $this->digest());
+    }
+
+    public function test_setor_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $this->first->update(['sector_id' => Sector::factory()->create()->id]);
+
+        $this->assertNotSame($before, $this->digest());
+    }
+
+    public function test_contagem_das_abas_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['tabCounts']['meus']++;
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_densidade_muda_o_digest(): void
+    {
+        $this->assertNotSame($this->digest(), $this->digest(view: ['compact' => true]));
+    }
+
+    /**
+     * Cada campo de risco do cartão: `[prepara, muda]`. O digest tirado depois de `prepara` tem de diferir do tirado depois de `muda`.
+     *
+     * @return array<string, array{Closure(Ticket): mixed, Closure(Ticket): mixed}>
+     */
+    public static function camposDoCartao(): array
+    {
+        $none = fn (Ticket $t) => null;
+
+        return [
+            'espera (waiting_since)' => [fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(5)])->save(), fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(10)])->save()],
+            'estado do SLA' => [
+                fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(5), 'sla_warn_at' => now()->addMinutes(1), 'sla_due_at' => now()->addMinutes(5)])->save(),
+                fn (Ticket $t) => $t->forceFill(['sla_warn_at' => now()->subMinutes(2), 'sla_due_at' => now()->subMinute()])->save(),
+            ],
+            'responsável (nome)' => [
+                fn (Ticket $t) => $t->update(['assigned_user_id' => User::factory()->create(['name' => 'Ana'])->id]),
+                fn (Ticket $t) => $t->assignee->update(['name' => 'Bia']),
+            ],
+            'cadeado do encerramento' => [$none, fn (Ticket $t) => $t->forceFill(['auto_close_paused_at' => now()])->save()],
+            'alarme silenciado' => [
+                fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(5), 'sla_due_at' => now()->subMinute()])->save(),
+                fn (Ticket $t) => $t->forceFill(['sla_alarm_muted_at' => now()])->save(),
+            ],
+            'canal (nome)' => [$none, fn (Ticket $t) => $t->channel->update(['name' => 'Canal renomeado'])],
+            'contato (rótulo)' => [$none, fn (Ticket $t) => $t->contact->update(['name' => 'Outro Nome'])],
+            'contato (foto)' => [$none, fn (Ticket $t) => $t->contact->forceFill(['avatar_url' => 'https://exemplo.test/foto.jpg'])->save()],
+        ];
+    }
+
+    #[DataProvider('camposDoCartao')]
+    public function test_cada_campo_do_cartao_muda_o_digest(Closure $prepare, Closure $change): void
+    {
+        $prepare($this->first);
+        $before = $this->digest();
+
+        $change($this->first->fresh());
+
+        $this->assertNotSame($before, $this->digest());
+    }
+
+    /** Em memória, para as contagens das abas (que também mudariam num update real) não mascararem o campo. */
+    public function test_status_do_ticket_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['waiting']->first()->setAttribute('status', TicketStatus::PENDENTE);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_a_presenca_do_cliente_nao_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['clientPresence'] = [$this->first->id => 'typing'];
+
+        $this->assertSame($before, $this->digest($data));
+    }
+}

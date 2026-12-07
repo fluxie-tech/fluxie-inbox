@@ -96,9 +96,16 @@ class InboxMotionTest extends TestCase
 
     public function test_a_mensagem_que_chega_anima_a_fila(): void
     {
-        $t = $this->queue()->dispatch('echo-private:inbox,.message.created');
+        $this->assertFalse($this->pulou($this->entrada($this->queue())));
+    }
 
-        $this->assertFalse($this->pulou($t));
+    /** O fluxo real: o `message.created` de entrada não redesenha; o `ticket.updated` seguinte redesenha e anima. */
+    private function entrada(Testable $fila): Testable
+    {
+        $fila->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $this->ticket->id, 'message_id' => 1, 'type' => 'message.created', 'direction' => 'in']);
+        $this->assertArrayNotHasKey('html', $fila->effects);
+
+        return $fila->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id]);
     }
 
     public function test_abrir_ticket_trocar_aba_e_buscar_nao_animam(): void
@@ -204,7 +211,7 @@ class InboxMotionTest extends TestCase
     {
         $this->mensagens(1);
 
-        $this->assertFalse($this->pulou($this->queue()->dispatch('echo-private:inbox,.message.created')));
+        $this->assertFalse($this->pulou($this->entrada($this->queue())));
     }
 
     public function test_os_nomes_das_transicoes_sao_unicos_na_pagina(): void

@@ -40,12 +40,14 @@ class ContactPhotoViewTest extends TestCase
         $route = '/avatares/contacts/'.$contact->id;
 
         $list = Livewire::actingAs($me)->test(Queue::class)->assertSee($route, false)->html();
-        $html = $list.Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->html();
+        $header = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->html();
 
-        $this->assertGreaterThanOrEqual(2, substr_count($html, $route));
-        $this->assertStringNotContainsString('pps.whatsapp.net', $html);
-        // Card da Fila e cabeçalho do ticket: a foto do contato é grande (48 px), não o 32 px de antes.
-        $this->assertGreaterThanOrEqual(2, substr_count($html, 'data-size="lg"'));
+        $this->assertGreaterThanOrEqual(1, substr_count($list, $route));
+        $this->assertGreaterThanOrEqual(1, substr_count($header, $route));
+        $this->assertStringNotContainsString('pps.whatsapp.net', $list.$header);
+        // A Fila tem o avatar próprio do cartão; a foto grande (48 px, `lg`) do Flux fica no cabeçalho do ticket.
+        $this->assertStringContainsString('data-testid="card-avatar"', $list);
+        $this->assertGreaterThanOrEqual(1, substr_count($header, 'data-size="lg"'));
     }
 
     public function test_contato_sem_foto_fica_com_monograma(): void

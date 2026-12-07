@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Actions\Inbox\MarkTicketSeenByAgent;
+use App\Enums\MessageDirection;
 use App\Enums\QueueDensity;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
@@ -9,10 +11,13 @@ use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ClientPresence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -70,20 +75,30 @@ class InboxQueueComponentTest extends TestCase
     {
         $aberto = $this->ticket('Alice Aberta');
 
-        $this->queue(['openTicketId' => $aberto->id])
-            ->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $aberto->id])
+        $queue = $this->queue(['openTicketId' => $aberto->id]);
+        $novo = $this->ticket('Beto Novo');
+
+        // Um dado visível novo, para a Fila redesenhar (sem mudança o digest pula o render).
+        $queue->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $novo->id])
+            ->assertSee('Beto Novo')
             ->assertDontSeeHtml('data-hide-below-lg');
     }
 
     public function test_visto_e_mensagem_nova_redesenham_a_fila(): void
     {
         $ticket = $this->ticket('Alice Aberta');
+        // O visto só redesenha cartão desenhado com não lidas; a mensagem vem antes da montagem, que grava o `unreadIds`.
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::IN]);
         $queue = $this->queue();
 
+        app(MarkTicketSeenByAgent::class)($ticket->fresh(), $this->me, false);
         $seen = $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id]);
         $this->assertArrayHasKey('html', $seen->effects);
 
-        $created = $this->queue()->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => 1, 'type' => 'message.created', 'direction' => 'out']);
+        // Dados iguais não redesenham, nem para animar: a resposta precisa mudar a prévia do cartão.
+        $other = $this->queue();
+        $reply = Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'body' => 'Resposta nova', 'sent_at' => now()->addMinute()]);
+        $created = $other->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => $reply->id, 'type' => 'message.created', 'direction' => 'out']);
         $this->assertArrayHasKey('html', $created->effects);
     }
 
@@ -160,5 +175,18 @@ class InboxQueueComponentTest extends TestCase
             ->assertSeeHtml('x-data="queuePresence"')
             ->assertSeeHtml('data-client-presence=')
             ->assertSeeHtml('data-presence-ttl=');
+    }
+
+    public function test_redesenho_pelo_livewire_nao_le_a_presenca(): void
+    {
+        $ticket = $this->ticket('Alice Aberta');
+        Cache::put('client-presence:'.$ticket->id, 'digitando', 60);
+
+        $queue = $this->queue()->assertSeeHtml('digitando');
+
+        $this->mock(ClientPresence::class, fn ($m) => $m->shouldNotReceive('states'));
+
+        $this->ticket('Beto Novo');
+        $queue->call('refresh')->assertSee('Beto Novo')->assertSeeHtml('data-client-presence="[]"');
     }
 }
