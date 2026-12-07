@@ -20,8 +20,13 @@ document.addEventListener('alpine:init', () => {
                 list.style.overflowAnchor = 'none';
             }
 
+            // O .lead da página antiga chega em outro POST e pode tirar o separador de dia: a bolha sobe e a vista salta. Compensa uma vez.
+            const anchor = list?.querySelector('[id^="message-"]');
+            const topBefore = anchor?.getBoundingClientRect().top;
+
             try {
                 await this.$wire.loadOlder();
+                this.holdAnchor(list, anchor, topBefore);
             } finally {
                 // Um quadro depois do morph da resposta; antes disso o Chrome reancoraria e pularia a vista.
                 requestAnimationFrame(() => {
@@ -32,6 +37,29 @@ document.addEventListener('alpine:init', () => {
                     }
                 });
             }
+        },
+
+        holdAnchor(list, anchor, topBefore) {
+            if (!anchor) {
+                return;
+            }
+
+            let timer;
+            const observer = new MutationObserver(() => {
+                const delta = anchor.isConnected ? anchor.getBoundingClientRect().top - topBefore : 0;
+
+                if (!anchor.isConnected || delta !== 0) {
+                    list.scrollTop += delta;
+                    stop();
+                }
+            });
+            const stop = () => {
+                observer.disconnect();
+                clearTimeout(timer);
+            };
+
+            observer.observe(list, { childList: true, subtree: true });
+            timer = setTimeout(stop, 2000);
         },
     }));
 });

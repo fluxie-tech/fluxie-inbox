@@ -112,13 +112,6 @@ e tratar o que aparecer.
 
 ## Achados de 07/12 (navegador leve 2, parte 3)
 
-- 07/12, perf/navegador-leve-2-paginas (#200): `resources/views/livewire/inbox/transcript.blade.php:105` (laço de páginas) e
-  `app/Livewire/Inbox/TranscriptPage.php` (`.lead`).
-  - No staging rc.8, depois de "Ver anteriores", a bolha que abria a página antiga subiu 30 px (de 183 para 153).
-  - Provável causa: a página que era a mais antiga ganha o `lead` e perde o separador de dia e o nome do autor da primeira linha, no
-    POST `.lead`, que chega depois do `loadOlder`.
-  - Conferir se a rolagem pode compensar, ou se o `lead` deve vir no mesmo render.
-  - O "Ver anteriores" já pausava o áudio antes, o que a parte 3 resolveu.
 - 07/12, perf/navegador-leve-2-paginas (#200): na conferência local, um menu aberto numa bolha fecha quando outra bolha da mesma página é
   redesenhada (reação). O menu não pula para outra bolha. Antes acontecia o mesmo, porque a conversa inteira era redesenhada.
 

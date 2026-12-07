@@ -3,7 +3,7 @@ import test, { after } from 'node:test';
 
 const factories = {};
 let initHandler;
-const original = { document: globalThis.document, window: globalThis.window, raf: globalThis.requestAnimationFrame };
+const original = { document: globalThis.document, window: globalThis.window, raf: globalThis.requestAnimationFrame, observer: globalThis.MutationObserver };
 
 globalThis.document = { addEventListener: (event, handler) => { initHandler = handler; } };
 globalThis.window = { Alpine: { data: (name, factory) => { factories[name] = factory; } } };
@@ -13,21 +13,31 @@ await import('../../resources/js/load-older.js');
 initHandler();
 
 after(() => {
-    for (const [nome, valor] of [['document', original.document], ['window', original.window], ['requestAnimationFrame', original.raf]]) {
+    for (const [nome, valor] of [['document', original.document], ['window', original.window], ['requestAnimationFrame', original.raf], ['MutationObserver', original.observer]]) {
         if (valor === undefined) delete globalThis[nome];
         else globalThis[nome] = valor;
     }
 });
 
 const rig = (loadOlder, previous = '') => {
-    const list = { style: { overflowAnchor: previous } };
+    const anchor = { isConnected: true, top: 216, getBoundingClientRect() { return { top: this.top }; } };
+    const list = { style: { overflowAnchor: previous }, scrollTop: -2163, querySelector: () => anchor };
     const seen = [];
     const component = factories.loadOlder();
 
     component.$root = { closest: (selector) => (selector === '.vt-talk-list' ? list : null) };
     component.$wire = { loadOlder: () => { seen.push(list.style.overflowAnchor); return loadOlder(); } };
 
-    return { component, list, seen };
+    return { component, list, seen, anchor };
+};
+
+const observers = [];
+const fire = () => observers.filter((o) => o.live).forEach((o) => o.callback());
+
+globalThis.MutationObserver = class {
+    constructor(callback) { this.callback = callback; this.live = false; observers.push(this); }
+    observe() { this.live = true; }
+    disconnect() { this.live = false; }
 };
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -65,4 +75,39 @@ test('segundo clique antes da resposta não repete a carga nem deixa a ancoragem
 
     assert.equal(calls, 1);
     assert.equal(list.style.overflowAnchor, '');
+});
+
+test('o separador que sai no .lead não move a vista: a rolagem compensa a diferença uma vez', async () => {
+    const { component, list, anchor } = rig(async () => {});
+
+    await component.run();
+    anchor.top = 192;
+    list.scrollTop = -2139;
+    fire();
+    assert.equal(list.scrollTop, -2163);
+
+    anchor.top = 180;
+    fire();
+    assert.equal(list.scrollTop, -2163);
+});
+
+test('mutação sem mudança da âncora não mexe na rolagem', async () => {
+    const { component, list } = rig(async () => {});
+
+    await component.run();
+    fire();
+
+    assert.equal(list.scrollTop, -2163);
+});
+
+test('âncora que saiu do DOM: desconecta sem mexer na rolagem', async () => {
+    const { component, list, anchor } = rig(async () => {});
+
+    await component.run();
+    anchor.isConnected = false;
+    anchor.top = 100;
+    fire();
+
+    assert.equal(list.scrollTop, -2163);
+    assert.equal(observers.at(-1).live, false);
 });
