@@ -89,6 +89,26 @@ class TranscriptShellTest extends TestCase
         $this->assertSame($antes, $t->get('pages'));
     }
 
+    public function test_evento_do_ticket_sem_acesso_esvazia_a_conversa_e_avisa_cada_pagina(): void
+    {
+        $this->mensagens(TranscriptQuery::PAGE * 2);
+        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->ticket->update(['assigned_user_id' => $agente->id]);
+        $t = Livewire::actingAs($agente)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        $antes = $t->get('pages');
+
+        // Perdeu a leitura (outro responsável, sem setor em comum): a conversa esvazia, as páginas seguem as mesmas e cada uma é avisada para se limpar.
+        $this->ticket->update(['assigned_user_id' => $this->me->id]);
+        $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id])
+            ->assertOk()->assertSet('empty', true);
+
+        $this->assertSame($antes, $t->get('pages'));
+
+        foreach ($antes as $pagina) {
+            $t->assertDispatched('transcript-page.'.$this->ticket->id.'.'.$pagina['id']);
+        }
+    }
+
     public function test_ver_anteriores_remonta_a_pagina_antiga_com_o_lead_na_mesma_resposta(): void
     {
         $this->mensagens(TranscriptQuery::PAGE * 2 + 20);
