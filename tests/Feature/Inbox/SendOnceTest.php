@@ -230,4 +230,16 @@ class SendOnceTest extends TestCase
 
         $this->assertSame(1, $this->sent());
     }
+
+    public function test_enviar_em_aba_velha_sem_conversa_aberta_avisa_em_vez_de_404(): void
+    {
+        // Aba antiga depois do "Encerrar": o ticket saiu da tela, mas o campo ainda manda o texto.
+        Livewire::actingAs($this->me)->test(Inbox::class)
+            ->set('draft', 'oi')
+            ->call('send')
+            ->assertOk()
+            ->assertSet('notice', 'Esta conversa não está mais disponível para você.');
+
+        $this->assertSame(0, Message::query()->count());
+    }
 }
