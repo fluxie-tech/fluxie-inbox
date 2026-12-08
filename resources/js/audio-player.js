@@ -48,6 +48,7 @@ document.addEventListener('alpine:init', () => {
         pendingResume: false,
         blobUrl: '',
         knownWave: false,
+        gone: false, // destruído (fora da tela): o download em curso não cria blob nem decodifica
 
         // Declaradas aqui para ficarem no escopo deste player; sem isso o Alpine as grava no x-data mais externo e os players dividem.
         visibility: null,
@@ -154,6 +155,7 @@ document.addEventListener('alpine:init', () => {
 
         // O Alpine chama ao tirar o player da tela (troca de conversa): solta observers, listener global e o blob.
         destroy() {
+            this.gone = true;
             this.resizer?.disconnect();
             this.visibility?.disconnect();
             window.removeEventListener('audio-player:play', this.onOtherPlay);
@@ -206,6 +208,11 @@ document.addEventListener('alpine:init', () => {
                 }
 
                 const buffer = await response.arrayBuffer();
+
+                if (this.gone) {
+                    return;
+                }
+
                 this.blobUrl = URL.createObjectURL(new Blob([buffer], { type: response.headers.get('content-type') ?? 'audio/ogg' }));
                 audio.src = this.blobUrl;
 
@@ -328,10 +335,8 @@ document.addEventListener('alpine:init', () => {
 
                 // Como no seekTo: sem duração conhecida a tecla não mexe na posição nem na retomada.
                 if (Number.isFinite(this.duration) && this.duration > 0) {
-                    // Parte de `current` (sem `src` o `currentTime` do <audio> fica em 0) e fica entre 0 e a duração.
-                    this.current = Math.min(this.duration, Math.max(0, this.current + step));
-                    this.$refs.audio.currentTime = this.current;
-                    this.afterSeek();
+                    // Parte de `current` (sem `src` o `currentTime` do <audio> fica em 0); o `seekTo` limita entre 0 e a duração.
+                    this.seekTo((this.current + step) / this.duration);
                 }
             }
         },
