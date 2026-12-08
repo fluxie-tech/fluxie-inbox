@@ -175,7 +175,7 @@ class TicketTimelineTest extends TestCase
 
     public function test_todo_tipo_gravado_pelo_app_tem_rotulo(): void
     {
-        foreach (['opened', 'claimed', 'closed', 'transferred', 'reassigned', 'taken_over', 'merged', 'message_out', 'message_in', 'after_hours_reply', 'media_purged', 'sla_breached', 'bot_started', 'bot_abandoned', 'bot_handoff'] as $type) {
+        foreach (['opened', 'claimed', 'closed', 'transferred', 'reassigned', 'taken_over', 'merged', 'message_out', 'message_in', 'after_hours_reply', 'media_purged', 'sla_breached', 'bot_started', 'bot_abandoned', 'bot_ended_by_team', 'bot_handoff'] as $type) {
             $this->assertArrayHasKey($type, TicketEventText::TYPES);
         }
     }

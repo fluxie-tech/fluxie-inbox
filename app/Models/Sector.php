@@ -78,6 +78,6 @@ class Sector extends Model
      */
     public function scopeReceivingTickets(Builder $query): void
     {
-        $query->whereIn('status', [SectorStatus::ATIVO, SectorStatus::FORA_DO_MENU]);
+        $query->whereIn('status', SectorStatus::receiving());
     }
 }

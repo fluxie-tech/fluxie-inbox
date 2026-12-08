@@ -48,8 +48,11 @@
                 {{-- Coluna de leitura: a rolagem e a largura ficam na área da conversa, que acompanha a tela. --}}
                 <div data-testid="reading-column" class="flex flex-col-reverse w-full has-[[data-empty-state]]:min-h-full">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
-                    <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2" role="status" aria-live="polite">
-                        <div class="animate-pulse rounded-lg bg-surface px-2.5 py-1.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
+                    {{-- Região viva permanente (como a do composer): o leitor de tela só anuncia o texto que muda numa região que já estava no DOM; o `x-show` fica no filho. --}}
+                    <div role="status" aria-live="polite">
+                        <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2">
+                            <div class="animate-pulse rounded-lg bg-surface px-2.5 py-1.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
+                        </div>
                     </div>
                     <livewire:inbox.transcript :ticket-id="$ticket->id" :key="'transcript-'.$ticket->id" />
                 </div>

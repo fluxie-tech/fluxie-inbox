@@ -7,11 +7,13 @@ const stores = {};
 const initHandlers = [];
 const commitHooks = [];
 const seeded = [];
+const observers = [];
 
-const originals = { document: globalThis.document, window: globalThis.window };
+const originals = { document: globalThis.document, window: globalThis.window, MutationObserver: globalThis.MutationObserver };
 
 globalThis.document = { addEventListener: (event, handler) => { if (event === 'alpine:init') initHandlers.push(handler); } };
 globalThis.window = {
+    addEventListener: () => {},
     localStorage: { getItem: () => null },
     Livewire: { hook: (name, callback) => { if (name === 'commit') commitHooks.push(callback); } },
     Alpine: {
@@ -22,6 +24,11 @@ globalThis.window = {
         },
         data: (name, factory) => { factories[name] = factory; },
     },
+};
+globalThis.MutationObserver = class {
+    constructor(callback) { this.callback = callback; this.disconnects = 0; this.options = null; observers.push(this); }
+    observe(target, options) { this.target = target; this.options = options; }
+    disconnect() { this.disconnects += 1; }
 };
 stores.clientPresence = { seed: (...args) => seeded.push(args) };
 
@@ -106,4 +113,19 @@ test('abertura que falha devolve ao store o ticket do servidor, só no component
 
     commit('inbox.inbox', undefined)();
     assert.equal(stores.openTicket.id, null);
+});
+
+test('o atributo da presença mudando num redesenho semeia de novo, e o destroy desliga o observer', () => {
+    const { root } = queue();
+
+    root.init();
+    const observer = observers.at(-1);
+    assert.deepEqual(observer.options, { attributes: true, attributeFilter: ['data-client-presence'] });
+
+    root.$el.dataset.clientPresence = '{"9":"gravando"}';
+    observer.callback();
+    assert.deepEqual(seeded.at(-1), [{ 9: 'gravando' }, 9]);
+
+    root.destroy();
+    assert.equal(observer.disconnects, 1);
 });

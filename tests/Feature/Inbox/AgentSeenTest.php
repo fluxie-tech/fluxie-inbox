@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Inbox\OutgoingMessages;
 use App\Support\TicketQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -117,6 +118,57 @@ class AgentSeenTest extends TestCase
 
         $this->assertNull($this->ticket->fresh()?->agent_seen_at);
         $this->assertSame(1, $this->unread());
+    }
+
+    public function test_supervisor_que_espia_nao_manda_visto_ao_cliente(): void
+    {
+        $this->inbound();
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class)->call('select', $this->ticket->id);
+
+        Queue::assertNotPushed(MarkTicketSeenJob::class);
+    }
+
+    public function test_supervisor_com_a_conversa_aberta_nao_manda_visto_da_mensagem_nova(): void
+    {
+        $this->inbound();
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Transcript::class, ['ticketId' => $this->ticket->id])
+            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
+
+        Queue::assertNotPushed(MarkTicketSeenJob::class);
+    }
+
+    /** Leituras de `tickets` por chave que o evento `message.created` provoca com a conversa aberta pelo responsável. */
+    private function ticketReadsOnMessageCreated(array $payload): int
+    {
+        $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        $reads = 0;
+        DB::listen(function ($query) use (&$reads): void {
+            $reads += str_contains($query->sql, 'from "tickets"') && str_contains($query->sql, '"tickets"."id" = ?') ? 1 : 0;
+        });
+
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, ...$payload]);
+
+        return $reads;
+    }
+
+    /** O visto ao vivo reaproveita a leitura do ticket que o resto do evento (sync) faz: não soma nenhuma. */
+    public function test_mensagem_do_cliente_com_a_conversa_aberta_reaproveita_a_leitura_do_ticket(): void
+    {
+        $this->inbound();
+
+        $this->assertSame($this->ticketReadsOnMessageCreated([]), $this->ticketReadsOnMessageCreated(['direction' => 'in']));
+    }
+
+    public function test_supervisor_que_abre_ticket_sem_dono_manda_visto(): void
+    {
+        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO]);
+        $this->inbound();
+
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class)->call('select', $this->ticket->id);
+
+        Queue::assertPushed(MarkTicketSeenJob::class);
     }
 
     public function test_ticket_sem_responsavel_e_zerado_por_quem_abre(): void

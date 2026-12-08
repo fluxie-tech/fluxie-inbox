@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 class ClaimTicket
 {
     /**
-     * Atômico: dois atendentes assumindo ao mesmo tempo, só um vence.
+     * Atômico: dois atendentes assumindo ao mesmo tempo, só um vence. É o piso: não assume encerrado nem pendente, mas quem pode assumir é a `TicketPolicy`.
      */
     public function __invoke(Ticket $ticket, User $user): bool
     {

@@ -98,10 +98,6 @@ class TranscriptPageTest extends TestCase
 
         $continua = $this->page($from, null, ['oldest' => false])->assertSeeHtml('data-continues')->assertDontSeeHtml('day-separator');
         $this->assertStringNotContainsString('author-line', $continua->html());
-
-        $this->page($from, null, ['oldest' => true])
-            ->dispatch('transcript-page.'.$this->ticket->id.'.1.lead')
-            ->assertSeeHtml('data-continues')->assertDontSeeHtml('day-separator');
     }
 
     public function test_pagina_mais_antiga_nao_consulta_o_lead(): void
@@ -179,6 +175,22 @@ class TranscriptPageTest extends TestCase
         $contato = Contact::query()->where('wa_id', '5516999990001@c.us')->firstOrFail();
         $pagina->call('chatWith', $cartao->id, 0)->assertDispatched('start-conversation', contactId: $contato->id);
         $this->assertNotNull($from);
+    }
+
+    public function test_autor_que_nao_le_mais_o_ticket_nao_apaga_a_nota(): void
+    {
+        $setor = Sector::factory()->create();
+        $autor = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $autor->sectors()->attach($setor);
+        $this->ticket->update(['assigned_user_id' => $autor->id, 'sector_id' => $setor->id]);
+        $nota = TicketNote::factory()->for($this->ticket)->create(['user_id' => $autor->id]);
+
+        // Transferido para um setor que o autor não cobre e sem ele como responsável: ele já não lê o ticket.
+        $this->ticket->update(['assigned_user_id' => $this->me->id, 'sector_id' => Sector::factory()->create()->id]);
+
+        $this->page(null, null, ['oldest' => false], $autor)->call('deleteNote', $nota->id)->assertNotDispatched('toast-show');
+
+        $this->assertNotNull(TicketNote::query()->find($nota->id));
     }
 
     public function test_usuario_sem_permissao_recebe_pagina_vazia(): void

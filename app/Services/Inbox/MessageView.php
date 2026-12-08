@@ -8,6 +8,7 @@ use App\Enums\MessageOrigin;
 use App\Models\Message;
 use App\Models\User;
 use App\Policies\MessagePolicy;
+use App\Support\PhoneFormat;
 use Carbon\CarbonInterface;
 
 /**
@@ -25,6 +26,12 @@ final readonly class MessageView
     public array $tick;
 
     public bool $sticker;
+
+    /**
+     * Qual ramo de `media.blade.php` a bolha usa: `none`, `view_once`, `location`, `contact`, `expired` (sem arquivo e já
+     * apagado), `pending` (sem arquivo), `webp` (figurinha), `image`, `audio`, `video` ou `document`.
+     */
+    public string $mediaKind;
 
     /** `pill`, `inline`, `overlay`, `audio`, `card` ou `below`: onde a hora e os tiques ficam na bolha. */
     public string $timeMode;
@@ -44,12 +51,14 @@ final readonly class MessageView
 
     public bool $canRevoke;
 
-    public bool $canNote;
-
     /** `ResendTicketMessage::SAFE`, `CONFIRM` ou `NONE`. Não depende de poder responder ao ticket. */
     public string $resend;
 
-    public function __construct(Message $message, bool $continues, ?User $viewer, bool $replies, bool $readonly, CarbonInterface $now)
+    /** @var list<array{name: string, initials: string, phones: list<string>, waId: ?string, known: bool}> um por contato do cartão; vazia fora de `contact` */
+    public array $contacts;
+
+    /** @param  array<string, true>  $knownWaIds  ids de chat já cadastrados (`SpecialContent::knownWaIds`), lidos uma vez por página */
+    public function __construct(Message $message, bool $continues, ?User $viewer, bool $replies, bool $readonly, CarbonInterface $now, array $knownWaIds = [])
     {
         $on = ! $readonly && $replies;
 
@@ -57,16 +66,35 @@ final readonly class MessageView
         $this->outside = $message->origin === MessageOrigin::FORA_DO_PAINEL;
         $this->tick = self::tick($message->delivery_status);
         $this->sticker = self::sticker($message);
-        $this->timeMode = self::timeMode($message, $this->sticker);
+        $this->mediaKind = self::mediaKind($message);
+        $this->contacts = $this->mediaKind === 'contact' ? self::contacts($message->body, $knownWaIds) : [];
+        $this->timeMode = self::timeMode($message, $this->sticker, $this->mediaKind);
         $this->hasText = $message->body !== '' && ! in_array($message->type, ['location', 'contact'], true);
         $this->hasMenu = $on && $message->revoked_at === null;
-        $this->menuOverMedia = self::menuOverMedia($message, $this->outside);
+        $this->menuOverMedia = self::menuOverMedia($message, $this->outside, $this->mediaKind);
         $this->tail = ! $continues && ! $this->outside && ! $this->sticker;
         $this->canReact = MessagePolicy::reactable($message, $on);
         $this->canEdit = $viewer !== null && MessagePolicy::editable($viewer, $message, $on, $now)->allowed();
         $this->canRevoke = $viewer !== null && MessagePolicy::revocable($viewer, $message, $on, $now)->allowed();
-        $this->canNote = $this->hasMenu && $this->hasText;
         $this->resend = self::resend($message, $this->out, $viewer, $readonly);
+    }
+
+    /**
+     * Um cartão por contato; sem telefone (`waId` nulo) não há botões. "Conhecido" vale se algum dos ids (com ou sem o nono dígito) está cadastrado.
+     *
+     * @param  array<string, true>  $knownWaIds
+     * @return list<array{name: string, initials: string, phones: list<string>, waId: ?string, known: bool}>
+     */
+    private static function contacts(string $body, array $knownWaIds): array
+    {
+        return array_map(function (array $contact) use ($knownWaIds): array {
+            $waId = PhoneFormat::toWaId($contact['phones'][0] ?? '');
+
+            return $contact + [
+                'waId' => $waId,
+                'known' => $waId !== null && array_intersect_key(array_flip(PhoneFormat::variants($waId)), $knownWaIds) !== [],
+            ];
+        }, SpecialContent::contacts($body));
     }
 
     /** @return array{0: string, 1: string, 2: string} */
@@ -82,29 +110,30 @@ final readonly class MessageView
         };
     }
 
-    private static function hasFile(Message $message): bool
+    /** Mesma ordem de decisão do `media.blade.php`: tipo especial primeiro, depois o arquivo, depois o mime. */
+    private static function mediaKind(Message $message): string
     {
-        return $message->hasMedia() && ($message->media_ref !== null || $message->media_path !== null);
-    }
+        if (in_array($message->type, ['view_once', 'location', 'contact'], true)) {
+            return $message->type;
+        }
 
-    private static function visual(Message $message): bool
-    {
+        if (! $message->hasMedia()) {
+            return 'none';
+        }
+
+        if ($message->media_ref === null && $message->media_path === null) {
+            return $message->media_purged_at !== null ? 'expired' : 'pending';
+        }
+
         $mime = (string) $message->media_mime;
 
-        return self::hasFile($message)
-            && ((str_starts_with($mime, 'image/') && $mime !== 'image/webp') || str_starts_with($mime, 'video/'));
-    }
-
-    private static function audio(Message $message): bool
-    {
-        return self::hasFile($message) && str_starts_with((string) $message->media_mime, 'audio/');
-    }
-
-    private static function document(Message $message): bool
-    {
-        return self::hasFile($message)
-            && ! preg_match('#^(image|video|audio)/#', (string) $message->media_mime)
-            && ! in_array($message->type, ['view_once', 'location', 'contact'], true);
+        return match (true) {
+            $mime === 'image/webp' => 'webp',
+            str_starts_with($mime, 'image/') => 'image',
+            str_starts_with($mime, 'audio/') => 'audio',
+            str_starts_with($mime, 'video/') => 'video',
+            default => 'document',
+        };
     }
 
     /**
@@ -121,23 +150,23 @@ final readonly class MessageView
     }
 
     /** Hora e tiques sempre no canto inferior direito: no fim do texto, sobre foto/vídeo sem legenda, na linha do áudio, no cartão, em pílula ou na base. */
-    private static function timeMode(Message $message, bool $sticker): string
+    private static function timeMode(Message $message, bool $sticker, string $kind): string
     {
         return match (true) {
             $sticker => 'pill',
-            $message->body !== '' && ! in_array($message->type, ['location', 'contact', 'view_once'], true) => 'inline',
-            self::visual($message) && $message->body === '' => 'overlay',
-            self::audio($message) => 'audio',
-            self::document($message) => 'card',
+            $message->body !== '' && ! in_array($kind, ['location', 'contact', 'view_once'], true) => 'inline',
+            in_array($kind, ['image', 'video'], true) && $message->body === '' => 'overlay',
+            $kind === 'audio' => 'audio',
+            $kind === 'document' => 'card',
             default => 'below',
         };
     }
 
     /** Degradê só funciona sobre texto; com citação ou mídia no topo da bolha (sem rótulo antes) o botão vira um círculo flutuante. */
-    private static function menuOverMedia(Message $message, bool $outside): bool
+    private static function menuOverMedia(Message $message, bool $outside, string $kind): bool
     {
         return $message->origin !== MessageOrigin::BOT && ! $outside
-            && ($message->quoted_snapshot || $message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true));
+            && ($message->quoted_snapshot || $kind !== 'none');
     }
 
     /** `kind` só devolve algo diferente de `none` para mensagem que falhou: poupa o cálculo nas demais (até 200 por render). */

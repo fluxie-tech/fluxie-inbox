@@ -121,7 +121,7 @@ class InboxClosedTabTest extends TestCase
     {
         $ticket = $this->closed('Joaquim', ['assigned_user_id' => $this->agent->id, 'closed_at' => now()->subHour()]);
 
-        $component = $this->inbox()->call('select', $ticket->id)->call('claim')->assertSet('notice', 'Outra pessoa assumiu este ticket antes de você.');
+        $component = $this->inbox()->call('select', $ticket->id)->call('claim')->assertNotDispatched('queue-reveal');
         $component->set('draft', 'oi')->call('send')->assertForbidden();
 
         $fresh = $ticket->fresh();

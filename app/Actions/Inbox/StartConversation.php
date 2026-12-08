@@ -12,6 +12,7 @@ use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\ConversationPace;
 use App\Services\Inbox\WhatsAppNumber;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * O atendente começa uma conversa: a única porta em que o ticket nasce de uma mensagem nossa. Toda recusa acontece antes de
@@ -48,24 +49,36 @@ class StartConversation
         $this->number->assertExists((string) $contact->wa_id, $channel);
         $this->pace->reserve($contact, $channel);
 
-        $made = DB::transaction(function () use ($user, $contact, $channel, $sector, $text): array {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$contact->id.':'.$channel->id]);
+        try {
+            $made = DB::transaction(function () use ($user, $contact, $channel, $sector, $text): array {
+                DB::select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$contact->id.':'.$channel->id]);
 
-            $existing = $this->openTicket($contact, $channel);
+                $existing = $this->openTicket($contact, $channel);
 
-            if ($existing !== null) {
-                return ['ticket' => $existing, 'message' => null];
-            }
+                if ($existing !== null) {
+                    // Corrida: outro ticket abriu depois da leitura de fora. Nada será enviado, então o ritmo volta.
+                    $this->pace->release($contact, $channel);
 
-            // O setor veio do guard, antes da transação: pode ter sido apagado ou desativado desde então. Nada foi enviado, então o ritmo volta.
-            if (Sector::lockForReceiving($sector->id) === null) {
+                    return ['ticket' => $existing, 'message' => null];
+                }
+
+                // O setor veio do guard, antes da transação: pode ter sido apagado ou desativado desde então. Nada foi enviado, então o ritmo volta.
+                if (Sector::lockForReceiving($sector->id) === null) {
+                    $this->pace->release($contact, $channel);
+
+                    throw new ConversationNotStarted(self::SECTOR_REFUSED);
+                }
+
+                return ($this->open)($user, $contact, $channel, $sector, $text);
+            });
+        } catch (Throwable $e) {
+            // A recusa por setor já devolveu o ritmo; qualquer outra falha também não enviou nada.
+            if (! $e instanceof ConversationNotStarted) {
                 $this->pace->release($contact, $channel);
-
-                throw new ConversationNotStarted(self::SECTOR_REFUSED);
             }
 
-            return ($this->open)($user, $contact, $channel, $sector, $text);
-        });
+            throw $e;
+        }
 
         if ($made['message'] instanceof Message) {
             $this->open->announce($made['ticket'], $made['message'], $contact, $channel);

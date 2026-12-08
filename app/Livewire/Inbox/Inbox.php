@@ -2,14 +2,15 @@
 
 namespace App\Livewire\Inbox;
 
-use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
+use App\Livewire\Inbox\Concerns\TogglesTicketOptions;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketPanel;
@@ -32,6 +33,7 @@ class Inbox extends Component
     use ActsOnMessages;
     use ComposesMessages;
     use TakesNotes;
+    use TogglesTicketOptions;
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
 
@@ -43,7 +45,8 @@ class Inbox extends Component
 
     public ?string $notice = null;
 
-    /** Painel aberto sobre a conversa: `transfer`, `close` ou nenhum. */
+    /** Painel aberto sobre a conversa: `transfer`, `close` ou nenhum. Travado: só `openPanel`/`closePanel` o escrevem. */
+    #[Locked]
     public ?string $panel = null;
 
     public ?int $transferSectorId = null;
@@ -62,11 +65,13 @@ class Inbox extends Component
     {
         $id = request()->integer('ticket');
 
-        if ($id > 0 && $this->lookup()->canSee($this->user(), $id)) {
-            $this->select($id);
+        $ticket = $id > 0 ? $this->lookup()->readable($this->user(), $id) : null;
+
+        if ($ticket !== null) {
+            $this->open($ticket);
 
             // Vindo da janela "Nova conversa" com um ticket que já existia: o aviso e, se pode responder, o texto digitado.
-            $handoff = $this->lookup()->handoff($this->user(), $id);
+            $handoff = $this->lookup()->handoff($this->user(), $ticket);
             $this->notice = $handoff['notice'];
             $this->draft = $handoff['draft'] ?? $this->draft;
         }
@@ -77,9 +82,15 @@ class Inbox extends Component
         $ticket = Ticket::findOrFail($ticketId);
         $this->authorize('view', $ticket);
 
+        $this->open($ticket);
+    }
+
+    /** O corpo do `select`, para quem já leu o ticket e sabe que o usuário pode vê-lo. */
+    private function open(Ticket $ticket): void
+    {
         app(OpenTicketForAgent::class)($ticket, $this->user());
 
-        if ($this->ticketId !== $ticketId) {
+        if ($this->ticketId !== $ticket->id) {
             // Abrir um encerrado (do histórico ou de "Atendimentos anteriores") não pode fazer o atual sumir sem volta. Trocar de card na
             // fila é navegação comum: não deixa "Voltar ao ticket anterior" na tela.
             $this->previousTicketId = $ticket->isClosed() ? ($this->ticketId ?? $this->previousTicketId) : null;
@@ -87,7 +98,7 @@ class Inbox extends Component
             $this->reset('draft');
         }
 
-        $this->ticketId = $ticketId;
+        $this->ticketId = $ticket->id;
         $this->notice = null;
         $this->replyToId = null;
         $this->discardAttachments();
@@ -110,8 +121,10 @@ class Inbox extends Component
         $id = $this->previousTicketId;
         $this->previousTicketId = null;
 
-        if ($id !== null && $this->lookup()->canSee($this->user(), $id)) {
-            $this->select($id);
+        $ticket = $id !== null ? $this->lookup()->readable($this->user(), $id) : null;
+
+        if ($ticket !== null) {
+            $this->open($ticket);
             $this->previousTicketId = null;
         }
     }
@@ -121,8 +134,16 @@ class Inbox extends Component
         // Sem o filtro de visibilidade: quem perde a corrida ainda precisa receber o aviso, não um 404.
         $ticket = Ticket::findOrFail($this->ticketId);
 
-        if (! $this->user()->can('claim', $ticket) || ! (new ClaimTicket)($ticket, $this->user())) {
-            $this->notice = 'Outra pessoa assumiu este ticket antes de você.';
+        // Tela velha de ticket já encerrado: o aviso é o de encerrado, não o de "fulano assumiu antes".
+        if ($this->closedNotice($ticket)) {
+            return;
+        }
+
+        $replyClaim = app(ReplyClaim::class);
+        $notice = $this->user()->can('claim', $ticket) ? $replyClaim->claim($this->user(), $ticket) : $replyClaim->lost($this->user(), $ticket);
+
+        if ($notice !== null) {
+            $this->notice = $notice;
 
             return;
         }
@@ -163,39 +184,16 @@ class Inbox extends Component
         $this->resetErrorBag();
     }
 
-    /**
-     * Leva o "Não fecha sozinho" do ticket aberto ao estado que a tela mostrava ao clicar (`$paused`); só quem pode encerrar. Pedir o
-     * estado, e não inverter o do banco, impede uma tela velha de desmarcar o que outra pessoa acabou de marcar.
-     */
-    public function toggleAutoClosePause(bool $paused): void
+    /** Se o ticket já foi encerrado por outra pessoa, põe o aviso e devolve verdadeiro. */
+    private function closedNotice(Ticket $ticket): bool
     {
-        $ticket = $this->selected();
+        $closed = $this->ticketPanel()->alreadyClosed($ticket);
 
-        if ($this->ticketPanel()->alreadyClosed($ticket)) {
+        if ($closed) {
             $this->notice = self::ALREADY_CLOSED;
-
-            return;
         }
 
-        $this->authorize('close', $ticket);
-
-        $this->notice = $this->ticketPanel()->setAutoClosePause($ticket, $this->user(), $paused) ? null : 'Outra pessoa já tinha mudado esta opção.';
-    }
-
-    /** Silencia (ou religa) o alarme repetido do SLA estourado até a próxima resposta; mesma regra e mesmo cuidado do "Não fecha sozinho". */
-    public function toggleSlaAlarm(bool $muted): void
-    {
-        $ticket = $this->selected();
-
-        if ($this->ticketPanel()->alreadyClosed($ticket)) {
-            $this->notice = self::ALREADY_CLOSED;
-
-            return;
-        }
-
-        $this->authorize('close', $ticket);
-
-        $this->notice = $this->ticketPanel()->setSlaAlarmMuted($ticket, $this->user(), $muted) ? null : 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.';
+        return $closed;
     }
 
     /** A lista de pessoas é a do setor escolhido: trocar o setor desfaz a escolha. */
@@ -237,8 +235,7 @@ class Inbox extends Component
         $ticket = $this->selected();
 
         // Outra pessoa encerrou enquanto o painel estava aberto: aviso, não erro 403.
-        if ($this->ticketPanel()->alreadyClosed($ticket)) {
-            $this->notice = self::ALREADY_CLOSED;
+        if ($this->closedNotice($ticket)) {
             $this->closePanel();
 
             return;

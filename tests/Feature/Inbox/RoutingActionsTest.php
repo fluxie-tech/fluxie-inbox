@@ -9,6 +9,7 @@ use App\Enums\ClosedReason;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Models\BotSession;
 use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -73,6 +74,26 @@ class RoutingActionsTest extends TestCase
             'from_user' => $owner->id,
             'note' => 'cliente quer boleto',
         ], $event->payload);
+    }
+
+    public function test_nota_zero_segue_gravada_na_transferencia(): void
+    {
+        $owner = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, '0'));
+
+        $this->assertSame('0', $ticket->events()->where('type', 'transferred')->sole()->payload['note']);
+    }
+
+    public function test_nota_so_com_espacos_fica_fora_do_payload_da_transferencia(): void
+    {
+        $owner = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+
+        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, '   '));
+
+        $this->assertArrayNotHasKey('note', $ticket->events()->where('type', 'transferred')->sole()->payload);
     }
 
     public function test_transferir_para_setor_desativado_e_recusado(): void
@@ -154,6 +175,87 @@ class RoutingActionsTest extends TestCase
         $this->assertTrue((new TransferTicket)($ticket, User::factory()->create(), $this->vendas));
 
         $this->assertSame(['to_sector' => $this->vendas->id], $ticket->events()->where('type', 'transferred')->sole()->payload);
+    }
+
+    public function test_transferir_com_modelo_velho_grava_o_dono_e_o_setor_reais(): void
+    {
+        $loaded = $this->attendant($this->vendas);
+        $real = $this->attendant($this->financeiro);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $loaded);
+        Ticket::query()->whereKey($ticket->id)->update(['sector_id' => $this->financeiro->id, 'assigned_user_id' => $real->id]);
+        $destino = Sector::factory()->create(['name' => 'Suporte']);
+
+        $this->assertTrue((new TransferTicket)($ticket, $real, $destino));
+
+        $this->assertSame(
+            ['from_sector' => $this->financeiro->id, 'to_sector' => $destino->id, 'from_user' => $real->id],
+            $ticket->events()->where('type', 'transferred')->sole()->payload,
+        );
+    }
+
+    public function test_transferir_ticket_da_triagem_encerra_o_bot_com_evento_proprio(): void
+    {
+        $actor = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        $session = BotSession::factory()->create(['ticket_id' => $ticket->id, 'waiting' => 'menu', 'expires_at' => now()->addHour()]);
+
+        $this->assertTrue((new TransferTicket)($ticket, $actor, $this->financeiro));
+
+        $this->assertSame(BotSession::ABANDONED, $session->fresh()?->state);
+        $this->assertNull($session->fresh()?->waiting);
+        $this->assertNull($session->fresh()?->expires_at);
+        $this->assertSame(1, $ticket->events()->where('type', 'bot_ended_by_team')->count());
+    }
+
+    public function test_transferir_ticket_pendente_sem_sessao_nao_grava_evento_do_bot(): void
+    {
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+
+        $this->assertTrue((new TransferTicket)($ticket, $this->attendant($this->vendas), $this->financeiro));
+
+        $this->assertSame(0, $ticket->events()->where('type', 'bot_ended_by_team')->count());
+    }
+
+    public function test_trava_a_sessao_do_bot_antes_do_setor_e_do_ticket_na_mesma_ordem_da_automacao(): void
+    {
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        DB::enableQueryLog();
+        $this->assertTrue((new TransferTicket)($ticket, $this->attendant($this->vendas), $this->financeiro));
+
+        $locks = collect(DB::getQueryLog())->map(fn (array $q): string => strtolower($q['query']))
+            ->filter(fn (string $q): bool => str_contains($q, 'for update') || str_contains($q, 'for share'))
+            ->map(fn (string $q): string => match (true) {
+                str_contains($q, 'from "bot_sessions"') && str_contains($q, 'for update') => 'sessao',
+                str_contains($q, 'from "sectors"') && str_contains($q, 'for share') => 'setor',
+                str_contains($q, 'from "tickets"') && str_contains($q, 'for update') => 'ticket',
+                default => 'outro',
+            })->values()->all();
+
+        $this->assertSame(['sessao', 'setor', 'ticket'], array_slice($locks, 0, 3));
+    }
+
+    public function test_ticket_fora_do_pendente_nao_trava_a_sessao_do_bot(): void
+    {
+        $owner = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+        BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        DB::enableQueryLog();
+        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro));
+
+        $this->assertFalse(collect(DB::getQueryLog())->contains(fn (array $q): bool => str_contains(strtolower($q['query']), 'from "bot_sessions"') && str_contains(strtolower($q['query']), 'for update')));
+    }
+
+    public function test_bot_transferindo_nao_grava_evento_da_equipe(): void
+    {
+        $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);
+        BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        $this->assertTrue((new TransferTicket)($ticket, null, $this->financeiro, endBot: false));
+
+        $this->assertSame(0, $ticket->events()->where('type', 'bot_ended_by_team')->count());
     }
 
     public function test_tomar_passa_o_ticket_para_quem_tomou(): void

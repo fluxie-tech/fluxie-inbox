@@ -40,6 +40,7 @@ class SendTicketMessage
         $ticket = $message->ticket()->firstOrFail();
         $contact = $ticket->contact()->firstOrFail();
         $channel = $ticket->channel()->firstOrFail();
+        $ticket->setRelation('channel', $channel);
 
         if ($this->closedBeforeSending($message, $ticket)) {
             $this->status->cancel($message);
@@ -71,9 +72,10 @@ class SendTicketMessage
         // Bot e humano seguem o mesmo ritmo do WhatsApp (visto e "digitando"); o bot com teto menor e visto uma vez por rodada.
         $isVoice = $file !== null && AttachmentRules::kindOfStored((string) $message->media_mime) === 'audio';
         $this->presence->before($client, $ticket, $contact, $message->body, ! $isVoice, $message->origin);
+        $ticket->unsetRelation('channel'); // `recordOutbound` recarrega o chamado e, com a relação, o canal de novo
 
         try {
-            $response = $this->transmit($client, $message, $contact->wa_id ?? (string) $contact->lid, $file);
+            $response = $this->transmit($client, $message, $contact->chatId(), $file);
         } catch (Throwable $e) {
             $this->status->failed($message, $e);
 
@@ -113,7 +115,7 @@ class SendTicketMessage
             return null;
         }
 
-        return Message::query()->where('channel_id', $message->channel_id)->where('wa_message_id', $message->quoted_wa_message_id)->first()?->fullWaId();
+        return Message::query()->waMessage($message->channel_id, $message->quoted_wa_message_id)->first()?->fullWaId();
     }
 
     /** Os bytes do anexo na cópia local, ou `null` quando a cópia sumiu (apagada pela retenção ou pelo disco). */

@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\MessageDirection;
 use App\Enums\UserRole;
+use App\Events\MessageStatusChanged;
 use App\Jobs\HandleWahaEvent;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
@@ -17,6 +18,8 @@ use App\Models\WahaEvent;
 use App\Services\Inbox\ApplyMessageChange;
 use App\Services\Inbox\IngestMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -109,6 +112,26 @@ class MessageChangesTest extends TestCase
         $this->target->refresh();
         $this->assertSame('Texto corrigido', $this->target->body);
         $this->assertNotNull($this->target->edited_at);
+    }
+
+    public function test_edicao_le_a_mensagem_uma_vez(): void
+    {
+        Event::fake([MessageStatusChanged::class]);
+        $event = $this->edit('Texto corrigido');
+        $selects = [];
+        DB::listen(function ($query) use (&$selects): void {
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"messages"')) {
+                $selects[] = $query->sql;
+            }
+        });
+
+        $this->assertTrue(app(ApplyMessageChange::class)->edited($event));
+
+        $this->assertCount(1, $selects);
+        $this->assertStringContainsString('for update', $selects[0]);
+        $this->assertSame('Texto corrigido', $this->target->fresh()->body);
+        $this->assertTrue(MessageEdit::query()->sole()->edited_at->equalTo($this->target->fresh()->edited_at));
+        Event::assertDispatchedTimes(MessageStatusChanged::class, 1);
     }
 
     private function edit(string $body, string $suffix = 'ED'): WahaEvent

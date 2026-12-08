@@ -23,13 +23,20 @@ class HandOverTicket
     {
         $newSectorId = $to !== null && $to->id !== $ticket->sector_id ? $to->id : null;
 
-        if (! $person->active || ! $person->canHandleSector($newSectorId ?? $ticket->sector_id)) {
+        // Normalizada uma vez: só espaços vira nulo; `"0"` segue gravada (por isso não é `?:`).
+        $text = trim((string) $note);
+        $text = $text === '' ? null : $text;
+
+        if (! $this->canTake($person, $newSectorId)) {
             return false;
         }
 
-        return DB::transaction(function () use ($ticket, $actor, $newSectorId, $person, $note): bool {
+        // Lido antes da transação: na repetição após deadlock o refresh() já mexeu no modelo, e a trava da sessão não pode sumir.
+        $pending = $ticket->status === TicketStatus::PENDENTE;
+
+        return DB::transaction(function () use ($ticket, $actor, $newSectorId, $person, $text, $pending): bool {
             // Ordem de travas igual à da automação (sessão, setor, ticket): outra ordem faz deadlock quando as duas correm juntas.
-            BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
+            $this->lockBotSession($ticket, $pending);
 
             // O setor é relido com trava antes do ticket (mesma ordem do DeleteSector): o modelo recebido pode estar velho.
             if ($newSectorId !== null && Sector::lockForReceiving($newSectorId) === null) {
@@ -47,7 +54,7 @@ class HandOverTicket
 
             $changed = $this->moveToPerson($ticket, $newSectorId, $person, $wasPending);
 
-            $this->recordChange($changed, $ticket, $actor, $locked, $newSectorId, $person, $note, $wasPending);
+            $this->recordChange($changed, $ticket, $actor, $locked, $newSectorId, $person, $text, $wasPending);
 
             $previousOwner = $locked?->assigned_user_id;
             $ticket->refresh();
@@ -57,7 +64,23 @@ class HandOverTicket
             }
 
             return $changed;
-        });
+        }, attempts: 3); // A ordem de travas com o bot pode dar deadlock raro; o retry só age fora de transação.
+    }
+
+    /**
+     * Só o pendente tem bot vivo, e nada devolve um ticket a pendente. Quem criar uma reabertura para pendente revisa esta trava.
+     */
+    private function lockBotSession(Ticket $ticket, bool $pending): void
+    {
+        if ($pending) {
+            BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
+        }
+    }
+
+    /** Pessoa ativa que atende o setor de destino; sem troca de setor vale o da linha travada, conferido na transação. */
+    private function canTake(User $person, ?int $newSectorId): bool
+    {
+        return $person->active && ($newSectorId === null || $person->canHandleSector($newSectorId));
     }
 
     /** Grava o novo dono (e o setor, se mudou); falso quando nada mudaria ou o ticket está encerrado. */
@@ -103,8 +126,7 @@ class HandOverTicket
             return;
         }
 
-        BotSession::query()->where('ticket_id', $ticket->id)->active()->update(['state' => BotSession::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
-        TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_abandoned']);
+        BotSession::abandonByTeam($ticket->id);
     }
 
     private function record(Ticket $ticket, User $actor, ?Ticket $locked, ?int $newSectorId, User $person, ?string $note): void
@@ -117,7 +139,7 @@ class HandOverTicket
             'ticket_id' => $ticket->id,
             'type' => $newSectorId !== null ? 'transferred' : 'reassigned',
             'actor_user_id' => $actor->id,
-            'payload' => array_filter([...$payload, 'note' => $note !== null && trim($note) !== '' ? trim($note) : null], fn ($value) => $value !== null),
+            'payload' => array_filter([...$payload, 'note' => $note], fn ($value) => $value !== null),
         ]);
     }
 }

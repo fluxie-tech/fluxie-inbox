@@ -30,7 +30,7 @@ class QueueDigestTest extends TestCase
     private Ticket $first;
 
     /** @var array<string, mixed> */
-    private array $view = ['compact' => false, 'sort' => 'urgente', 'tab' => 'todos', 'tagId' => null, 'search' => '', 'openTicketId' => null];
+    private array $view = ['compact' => false, 'sort' => 'urgente', 'tab' => 'todos', 'tagId' => null, 'search' => '', 'openInPending' => false];
 
     protected function setUp(): void
     {
@@ -110,6 +110,11 @@ class QueueDigestTest extends TestCase
     public function test_densidade_muda_o_digest(): void
     {
         $this->assertNotSame($this->digest(), $this->digest(view: ['compact' => true]));
+    }
+
+    public function test_aberto_na_automacao_muda_o_digest(): void
+    {
+        $this->assertNotSame($this->digest(view: ['openInPending' => true]), $this->digest(view: ['openInPending' => false]));
     }
 
     /**

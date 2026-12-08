@@ -46,7 +46,7 @@ class QueueSearchTest extends TestCase
 
     public function test_a_fila_tem_a_lupa_e_o_campo_e_abre_o_campo_se_ja_ha_busca(): void
     {
-        $this->page()->assertSeeHtml('aria-label="Buscar na fila"')->assertSeeHtml('data-testid="queue-search-field"')->assertSeeHtml('data-open="0"');
+        $this->page()->assertSeeHtml('aria-label="Buscar na fila"')->assertSeeHtml('data-testid="queue-search-field"')->assertSeeHtml('maxlength="100"')->assertSeeHtml('data-open="0"');
         $this->page()->set('search', 'maria')->assertSeeHtml('data-open="1"');
     }
 
@@ -101,6 +101,27 @@ class QueueSearchTest extends TestCase
         $this->pair();
 
         $this->page()->set('search', '   ')->assertSee('Maria Souza')->assertSee('João Lima');
+    }
+
+    public function test_busca_corta_em_100_caracteres(): void
+    {
+        $component = $this->page()->set('search', str_repeat('a', 5000))->assertStatus(200);
+
+        $this->assertSame(100, mb_strlen($component->get('search')));
+    }
+
+    public function test_teto_conta_caracteres_e_nao_bytes(): void
+    {
+        $component = $this->page()->set('search', str_repeat('ã', 150));
+
+        $this->assertSame(100, mb_strlen($component->get('search')));
+    }
+
+    public function test_busca_de_exatos_100_caracteres_nao_muda(): void
+    {
+        $component = $this->page()->set('search', str_repeat('a', 100));
+
+        $this->assertSame(str_repeat('a', 100), $component->get('search'));
     }
 
     public function test_ticket_de_setor_que_o_usuario_nao_ve_nao_aparece_nem_digitando_o_nome_exato(): void

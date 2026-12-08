@@ -128,7 +128,7 @@ class HandOverTicketTest extends TestCase
         $this->assertSame(BotSession::ABANDONED, $session->fresh()?->state);
         $this->assertNull($session->fresh()?->waiting);
         $this->assertNull($session->fresh()?->expires_at);
-        $this->assertSame(1, $ticket->events()->where('type', 'bot_abandoned')->count());
+        $this->assertSame(1, $ticket->events()->where('type', 'bot_ended_by_team')->count());
         $this->assertFalse(BotSession::query()->active()->where('ticket_id', $ticket->id)->exists());
     }
 
@@ -192,6 +192,18 @@ class HandOverTicketTest extends TestCase
         $this->assertSame(['sessao', 'setor', 'ticket'], array_slice($locks, 0, 3));
     }
 
+    public function test_ticket_aguardando_nao_trava_a_sessao_do_bot(): void
+    {
+        $person = $this->attendant($this->financeiro);
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
+        BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        DB::enableQueryLog();
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, $this->financeiro, $person));
+
+        $this->assertFalse(collect(DB::getQueryLog())->contains(fn (array $q): bool => str_contains(strtolower($q['query']), 'from "bot_sessions"') && str_contains(strtolower($q['query']), 'for update')));
+    }
+
     public function test_modelo_velho_com_setor_que_a_pessoa_nao_atende_mais_e_recusado_no_caminho_que_mantem_o_setor(): void
     {
         $person = $this->attendant($this->vendas);
@@ -200,6 +212,17 @@ class HandOverTicketTest extends TestCase
 
         $this->assertFalse((new HandOverTicket)($ticket, $this->supervisor, null, $person));
         $this->assertSame(0, $ticket->events()->count());
+    }
+
+    public function test_modelo_velho_com_setor_que_a_pessoa_atende_agora_e_aceito_no_caminho_que_mantem_o_setor(): void
+    {
+        $person = $this->attendant($this->financeiro);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $this->attendant($this->vendas));
+        Ticket::query()->whereKey($ticket->id)->update(['sector_id' => $this->financeiro->id]);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $person));
+
+        $this->assertSame($person->id, $ticket->assigned_user_id);
     }
 
     public function test_modelo_velho_usa_o_responsavel_real_do_banco_no_evento(): void
@@ -237,6 +260,17 @@ class HandOverTicketTest extends TestCase
 
         $this->assertSame(0, $ticket->events()->count());
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
+    }
+
+    public function test_nota_zero_segue_gravada_na_entrega(): void
+    {
+        $before = $this->attendant($this->vendas);
+        $after = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $before);
+
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $after, '0'));
+
+        $this->assertSame('0', $ticket->events()->where('type', 'reassigned')->sole()->payload['note']);
     }
 
     public function test_nota_so_com_espacos_fica_fora_do_payload_do_reassigned(): void

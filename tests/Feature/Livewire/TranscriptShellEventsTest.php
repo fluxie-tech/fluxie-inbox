@@ -98,7 +98,7 @@ class TranscriptShellEventsTest extends TestCase
         $this->convo($this->ticket, TranscriptQuery::LIVE + 5);
         $shell = $this->open();
 
-        $this->assertSame(['page-1-s', 'page-2'], $this->keys($shell));
+        $this->assertSame(['page-1-s', 'page-2-l'], $this->keys($shell));
         $first = $shell->get('pages')[0];
 
         $page = Livewire::actingAs($this->me)->test(TranscriptPage::class, [
@@ -106,7 +106,7 @@ class TranscriptShellEventsTest extends TestCase
             'highlightNotesAfter' => 0, 'oldest' => true,
         ]);
 
-        $this->assertEqualsCanonicalizing([$this->ev(1), $this->ev(1).'.lead'], $page->effects['listeners']);
+        $this->assertEqualsCanonicalizing([$this->ev(1)], $page->effects['listeners']);
 
         $this->assertArrayHasKey('html', $page->dispatch($this->ev(1))->effects);
     }
@@ -154,13 +154,26 @@ class TranscriptShellEventsTest extends TestCase
         $this->event($shell, 'message.created', $this->payload($m));
 
         $this->assertArrayHasKey('html', $shell->effects);
-        $this->assertSame(['page-1-s', 'page-2'], $this->keys($shell));
+        $this->assertSame(['page-1-s', 'page-2-l'], $this->keys($shell));
 
         $pages = $shell->get('pages');
         $this->assertEquals($pages[0]['to'], $pages[1]['from']);
         $this->assertNull($pages[1]['to']);
         $this->assertSame(TranscriptQuery::SEAL + 1, preg_match_all('/id="message-(\d+)"/', $shell->effects['html'], $found));
         $this->assertSame($found[1], array_values(array_unique($found[1])));
+    }
+
+    public function test_ver_anteriores_zera_a_base_da_viva_para_ela_nao_animar_de_novo(): void
+    {
+        $this->convo($this->ticket, TranscriptQuery::PAGE + 20);
+        $shell = $this->open();
+        $m = Message::factory()->for($this->ticket)->create(['body' => 'nova;', 'sent_at' => now()]);
+        $this->event($shell, 'message.created', $this->payload($m));
+        $this->assertNotNull($shell->get('liveBase'));
+
+        $shell->call('loadOlder');
+
+        $this->assertNull($shell->get('liveBase'));
     }
 
     public function test_selar_anima_a_ultima(): void
@@ -173,7 +186,7 @@ class TranscriptShellEventsTest extends TestCase
         $this->event($shell, 'message.created', $this->payload($m));
 
         // A viva nova monta sabendo até onde o casco já conhecia: só o que passa disso anima.
-        $this->assertSame(['page-1-s', 'page-2'], $this->keys($shell));
+        $this->assertSame(['page-1-s', 'page-2-l'], $this->keys($shell));
         $this->assertSame($antes, $shell->get('liveBase'));
         $this->assertGreaterThan($antes, $shell->get('newestId'));
     }
@@ -318,7 +331,7 @@ class TranscriptShellEventsTest extends TestCase
 
         $this->event($shell, 'ticket.updated', ['ticket_id' => $this->ticket->id, 'message_id' => null, 'type' => 'ticket.updated']);
 
-        $this->assertSame(['page-1-s', 'page-2'], $this->keys($shell));
+        $this->assertSame(['page-1-s', 'page-2-l'], $this->keys($shell));
         $this->assertSame(3, $shell->get('nextPage'));
         $this->assertSame(2, app(TranscriptQuery::class)->range($this->me, $this->ticket->id, $shell->get('pages')[1]['from'], null)['messages']->count());
         $this->assertSame([], $this->dispatched($shell));
@@ -369,7 +382,7 @@ class TranscriptShellEventsTest extends TestCase
         $m = Message::factory()->for($this->ticket)->create(['body' => 'ultima;', 'sent_at' => now()]);
         $this->event($shell, 'message.created', $this->payload($m));
 
-        $this->assertSame(['page-1-s', 'page-2'], $this->keys($shell));
+        $this->assertSame(['page-1-s', 'page-2-l'], $this->keys($shell));
         $this->assertArrayHasKey('html', $shell->effects);
         $this->assertSame([], $this->dispatched($shell));
 
@@ -403,6 +416,6 @@ class TranscriptShellEventsTest extends TestCase
         // Uma no casco (`canReply`) e uma por página.
         $this->assertSame(3, $replyChecks);
         // Só a viva (a última página) pode levar nome de transição.
-        $this->assertStringNotContainsString('wire:transition="message-', substr($html, 0, strrpos($html, 'wire:key="page-2"') ?: 0));
+        $this->assertStringNotContainsString('wire:transition="message-', substr($html, 0, strrpos($html, 'wire:key="page-2-l"') ?: 0));
     }
 }

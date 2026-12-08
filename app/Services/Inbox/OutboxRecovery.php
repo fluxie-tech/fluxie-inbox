@@ -2,11 +2,10 @@
 
 namespace App\Services\Inbox;
 
-use App\Enums\DeliveryStatus;
-use App\Events\MessageStatusChanged;
+use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Models\Message;
 use Illuminate\Database\Eloquent\Builder;
-use RuntimeException;
 
 /**
  * Recolhe o envio que ficou "Enviando" sem ninguém cuidando dele (job que morreu ou sumiu da fila). Pode ter saído, então
@@ -17,6 +16,8 @@ class OutboxRecovery
     /** Um envio normal leva segundos; passado isto, ninguém mais está cuidando da linha. */
     public const STUCK_AFTER_MINUTES = 10;
 
+    public function __construct(private readonly OutboundStatus $status) {}
+
     /**
      * Marca como "sem resposta" as linhas do painel que ainda não têm id nem estado.
      *
@@ -24,21 +25,14 @@ class OutboxRecovery
      */
     public function markUnknown(Builder $query): void
     {
-        $query->whereNull('wa_message_id')->whereNull('delivery_status')->each(function (Message $message): void {
-            $message->update([
-                'delivery_status' => DeliveryStatus::FAILED,
-                'failure_code' => SendFailure::UNKNOWN,
-                'failure_reason' => SendFailure::reason(SendFailure::UNKNOWN, new RuntimeException),
-            ]);
-            MessageStatusChanged::dispatch($message);
-        });
+        $query->whereNull('wa_message_id')->whereNull('delivery_status')->eachById(fn (Message $message) => $this->status->fail($message, SendFailure::UNKNOWN));
     }
 
     public function recoverStuck(): void
     {
         $this->markUnknown(Message::query()
-            ->where('direction', 'out')
-            ->where('origin', 'painel')
+            ->where('direction', MessageDirection::OUT->value)
+            ->where('origin', MessageOrigin::PAINEL->value)
             ->where('updated_at', '<', now()->subMinutes(self::STUCK_AFTER_MINUTES)));
     }
 }

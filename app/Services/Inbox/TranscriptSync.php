@@ -3,6 +3,8 @@
 namespace App\Services\Inbox;
 
 use App\Models\Message;
+use App\Models\Ticket;
+use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -18,22 +20,62 @@ final class TranscriptSync
 {
     private const TS = 'Y-m-d H:i:s';
 
-    public function __construct(private readonly TicketLookup $lookup, private readonly TranscriptQuery $query) {}
+    public function __construct(private readonly TranscriptQuery $query) {}
+
+    /**
+     * O estado de quem abre a conversa agora (ticket nulo: ilegível, abre vazio) e o maior id de nota, fixo, para o destaque da nota nova.
+     *
+     * @return array{state: State, newestNoteId: int}
+     */
+    public function open(User $viewer, ?Ticket $ticket): array
+    {
+        // Antes de qualquer consulta: o que mudar depois deste instante o delta encontra.
+        $now = now()->format(self::TS);
+
+        if ($ticket === null) {
+            $state = ['pages' => [['id' => 1, 'from' => null, 'to' => null, 'notes' => '0:0']], 'nextPage' => 2, 'newestId' => 0, 'syncedAt' => $now, 'seenUpdates' => [],
+                'canReply' => false, 'day' => $this->today(), 'empty' => true];
+
+            return ['state' => $state, 'newestNoteId' => 0];
+        }
+
+        $open = $this->query->opening($ticket);
+        $pages = [['id' => 1, 'from' => $open['from'], 'to' => $open['live'], 'notes' => '0:0']];
+        $nextPage = 2;
+
+        if ($open['live'] !== null) {
+            $pages[] = ['id' => $nextPage++, 'from' => $open['live'], 'to' => null, 'notes' => '0:0'];
+        }
+
+        $signatures = $this->query->noteSignatures($ticket, $pages);
+        $pages = array_map(fn (array $page): array => [...$page, 'notes' => $signatures[$page['id']]], $pages);
+        $messages = Message::query()->where('ticket_id', $ticket->id);
+        $newestId = (clone $messages)->latest('id')->first(['id'])->id ?? 0;
+
+        return [
+            'state' => [
+                'pages' => $pages, 'nextPage' => $nextPage, 'newestId' => $newestId, 'syncedAt' => $now,
+                'seenUpdates' => $this->seen($messages->where('updated_at', '>=', $now)->get(['id', 'updated_at']), $now),
+                'canReply' => $viewer->can('reply', $ticket), 'day' => $this->today(),
+                'empty' => $newestId === 0 && ! array_filter($signatures, fn (string $signature): bool => $signature !== '0:0'),
+            ],
+            'newestNoteId' => TicketNote::query()->where('ticket_id', $ticket->id)->latest('id')->first(['id'])->id ?? 0,
+        ];
+    }
 
     /**
      * @param  State  $state
      * @param  array<string, mixed>  $payload
      * @return array{state: State, notify: list<int>, render: bool}
      */
-    public function run(User $viewer, int $ticketId, array $state, array $payload, bool $all = false, bool $liveListens = false): array
+    public function run(User $viewer, ?Ticket $ticket, array $state, array $payload, bool $all = false, bool $liveListens = false): array
     {
-        $ticket = $this->lookup->readable($viewer, $ticketId);
-
         // O ticket sumiu ou o usuário perdeu o `read`: o casco esvazia e as páginas, que consultam pelo `range`, redesenham vazias.
         if ($ticket === null) {
             return ['state' => [...$state, 'empty' => true], 'notify' => array_column($state['pages'], 'id'), 'render' => true];
         }
 
+        $ticketId = $ticket->id;
         $status = $this->status($ticketId, $state, $payload);
 
         if ($status !== null) {
@@ -47,9 +89,9 @@ final class TranscriptSync
         $fetched = $this->delta($ticketId, $state);
         $plan = $this->plan($ticketId, $state, $fetched->reject(fn (Message $m): bool => $m->id <= $state['newestId'] && ($state['seenUpdates'][$m->id] ?? null) === $this->stamp($m)));
 
-        $signatures = $this->query->noteSignatures($viewer, $ticketId, $plan['pages']);
+        $signatures = $this->query->noteSignatures($ticket, $plan['pages']);
         $pages = array_map(fn (array $page): array => [...$page, 'notes' => $signatures[$page['id']]], $plan['pages']);
-        $context = ['canReply' => $viewer->can('reply', $ticket), 'day' => now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d')];
+        $context = ['canReply' => $viewer->can('reply', $ticket), 'day' => $this->today()];
         $newestId = max([$state['newestId'], ...$fetched->map(fn (Message $m): int => $m->id)->all()]);
         $empty = $newestId === 0 && ! array_filter($signatures, fn (string $signature): bool => $signature !== '0:0');
 
@@ -85,7 +127,7 @@ final class TranscriptSync
             return null;
         }
 
-        $message = Message::query()->where('ticket_id', $ticketId)->find($id);
+        $message = Message::query()->select(['id', 'sent_at', 'updated_at'])->where('ticket_id', $ticketId)->find($id);
         $owner = $this->ownerOf($message, $state['pages']);
 
         // O delta seguinte não avisa de novo a página por esta mesma versão da mensagem.
@@ -145,6 +187,12 @@ final class TranscriptSync
     {
         return Message::query()->select(['id', 'sent_at', 'updated_at'])->where('ticket_id', $ticketId)
             ->where(fn ($q) => $q->where('id', '>', $state['newestId'])->orWhere('updated_at', '>=', $state['syncedAt']))->get();
+    }
+
+    /** O dia de hoje no fuso de exibição, para o separador de dia da viva virar à meia-noite. */
+    private function today(): string
+    {
+        return now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d');
     }
 
     private function stamp(Message $message): string

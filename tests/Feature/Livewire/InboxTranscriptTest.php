@@ -345,6 +345,19 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringNotContainsString('wire:click="loadOlder"', $html);
     }
 
+    public function test_o_bloco_do_ver_anteriores_fica_fora_da_ancoragem_de_rolagem(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 60) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertMatchesRegularExpression('/<div[^>]*class="[^"]*\[overflow-anchor:none\][^"]*"[^>]*x-data="loadOlder"/', $html);
+    }
+
     public function test_ver_anteriores_traz_mais_50_e_some_no_fim(): void
     {
         $ticket = $this->ticket();
@@ -758,7 +771,7 @@ class InboxTranscriptTest extends TestCase
         $this->assertSame(1, substr_count($html, 'bubble--menu'), 'só a bolha com menu reserva espaço, e só no toque');
 
         $this->actingAs($me);
-        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $readonly = $this->renderTranscript($ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), $ticket->id);
         $this->assertStringNotContainsString('data-menu-button', $readonly);
         $this->assertStringNotContainsString('bubble--menu', $readonly);
     }
@@ -830,7 +843,7 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'Ok')->update(['wa_message_id' => 'W2']);
         $this->actingAs($me);
-        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $readonly = $this->renderTranscript($ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), $ticket->id);
         $this->assertStringNotContainsString('data-menu-button', $readonly);
         $this->assertStringNotContainsString('data-float', $readonly);
 
@@ -856,7 +869,7 @@ class InboxTranscriptTest extends TestCase
         $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1']);
         $this->actingAs($me);
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $html = $this->renderTranscript($ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), $ticket->id);
 
         $this->assertStringNotContainsString('data-menu-button', $html);
     }
@@ -889,6 +902,24 @@ class InboxTranscriptTest extends TestCase
     private function menuHtml(User $me, Ticket $ticket): string
     {
         return Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+    }
+
+    public function test_menu_usa_os_icones_do_flux(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'Texto do menu')->update(['wa_message_id' => 'W1']);
+
+        $html = $this->menuHtml($me, $ticket);
+
+        // Os itens com ícone: Copiar (seleção), Copiar, Responder, Notas, Dados, Editar e Apagar. Os botões de reação não têm svg.
+        preg_match_all('/<button[^>]*role="menuitem"[^>]*>(.*?)<\/button>/s', $html, $items);
+        $comIcone = array_values(array_filter($items[1], fn (string $conteudo): bool => str_contains($conteudo, '<svg')));
+
+        $this->assertCount(7, $comIcone);
+        foreach ($comIcone as $item) {
+            $this->assertStringContainsString('data-flux-icon', $item);
+            $this->assertDoesNotMatchRegularExpression('/<svg(?![^>]*data-flux-icon)/', $item);
+        }
     }
 
     public function test_copiar_so_aparece_com_texto(): void
@@ -1000,7 +1031,7 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'ok')->update(['wa_message_id' => 'W3']);
         $this->actingAs($me);
-        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $readonly = $this->renderTranscript($ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), $ticket->id);
 
         $this->assertStringNotContainsString('data-float', $readonly);
     }

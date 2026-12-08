@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\TicketUpdated;
 use App\Livewire\Alerts\Bell;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
+use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketNote;
@@ -17,8 +20,10 @@ use App\Services\Inbox\TicketNoteTrash;
 use App\Services\Inbox\TranscriptQuery;
 use App\Support\NoteBody;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class NoteMentionTest extends TestCase
@@ -88,6 +93,48 @@ class NoteMentionTest extends TestCase
         Notification::assertCount(1);
     }
 
+    public function test_a_nota_guarda_as_mencoes_em_ordem_de_nome(): void
+    {
+        Notification::fake();
+        $me = $this->writer();
+        $zeca = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Zeca']);
+        $ana = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Ana']);
+
+        $this->save($me, $this->ticket($me), 'nota', [$zeca->id, $ana->id]);
+
+        $this->assertSame([$ana->id, $zeca->id], TicketNote::query()->firstOrFail()->mentions);
+    }
+
+    public function test_desfazer_sem_token_salvo_nao_le_o_ticket(): void
+    {
+        $me = $this->writer();
+        $ticket = $this->ticket($me);
+        $tickets = 0;
+        \DB::listen(function ($q) use (&$tickets): void {
+            $tickets += str_contains($q->sql, 'from "tickets"') ? 1 : 0;
+        });
+
+        $this->assertFalse(app(TicketNoteTrash::class)->restore($me, $ticket->id, 'token-que-nao-existe'));
+        $this->assertSame(0, $tickets);
+    }
+
+    public function test_desfazer_le_o_ticket_uma_vez(): void
+    {
+        $me = $this->writer();
+        $ticket = $this->ticket($me);
+        $note = TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id]);
+        $service = app(TicketNoteTrash::class);
+        $token = $service->delete($note, $me);
+        $tickets = 0;
+        // Conta só a carga do ticket: o `exists` da policy `note` é a checagem de acesso, não a leitura.
+        \DB::listen(function ($q) use (&$tickets): void {
+            $tickets += str_starts_with($q->sql, 'select * from "tickets"') ? 1 : 0;
+        });
+
+        $this->assertTrue($service->restore($me, $ticket->id, $token));
+        $this->assertSame(1, $tickets);
+    }
+
     public function test_nota_sem_mencao_nao_guarda_nem_notifica(): void
     {
         Notification::fake();
@@ -132,18 +179,24 @@ class NoteMentionTest extends TestCase
     {
         $me = $this->writer();
         $ticket = $this->ticket($me);
-        foreach (range(1, 6) as $i) {
-            User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        }
+        User::factory()->count(6)->create(['role' => UserRole::SUPERVISOR]);
 
         $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
         $this->assertArrayNotHasKey('html', $component->call('mentionable')->effects, 'o primeiro @ não redesenha o Inbox');
-        \DB::flushQueryLog();
-        \DB::enableQueryLog();
-        $list = $component->instance()->mentionable();
-        $queries = count(\DB::getQueryLog());
+        $count = function () use ($component): int {
+            \DB::flushQueryLog();
+            \DB::enableQueryLog();
+            $component->instance()->mentionable();
 
-        $this->assertLessThanOrEqual(6, $queries);
+            return count(\DB::getQueryLog());
+        };
+
+        $with6 = $count();
+        User::factory()->count(6)->create(['role' => UserRole::SUPERVISOR]);
+        $with12 = $count();
+        $list = $component->instance()->mentionable();
+
+        $this->assertSame($with6, $with12, 'o número de consultas não cresce com as pessoas');
         $this->assertNotEmpty($list);
         $this->assertSame(['id', 'name'], array_keys($list[0]));
     }
@@ -214,14 +267,56 @@ class NoteMentionTest extends TestCase
         foreach (range(1, 5) as $i) {
             TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id, 'body' => "@Maria @João {$i}", 'mentions' => [$maria->id, $joao->id]]);
         }
+        // Mensagens com atendente na conversa: o carregamento do remetente também consulta `users`.
+        foreach (range(1, 3) as $i) {
+            Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'author_user_id' => $me->id, 'sent_at' => now()->subMinutes(10 - $i)]);
+        }
 
         \DB::enableQueryLog();
-        $notes = app(TranscriptQuery::class)->range($me, $ticket->id, null, null)['notes'];
+        $range = app(TranscriptQuery::class)->range($me, $ticket->id, null, null);
+        $notes = $range['notes'];
+        // Lê o autor como a timeline faz: sem `author` no eager load, cada leitura vira uma consulta.
+        $range['messages']->each(fn (Message $m): ?string => $m->author?->name);
+        $notes->each(fn (TicketNote $n): ?string => $n->author?->name);
         $html = $notes->map(fn (TicketNote $n): string => (string) NoteBody::html($n))->implode('');
-        $users = collect(\DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "users"'))->count();
+        // Só a consulta de nomes do NoteMentions (`pluck` de name e id); o remetente das mensagens também lê `users`.
+        $log = collect(\DB::getQueryLog());
+        $names = $log->filter(fn (array $q): bool => str_starts_with($q['query'], 'select "name", "id" from "users"'))->count();
+        // Trava contra N+1: nomes das menções, autor das notas e autor das mensagens, uma consulta cada por render.
+        $users = $log->filter(fn (array $q): bool => str_contains($q['query'], 'from "users"'))->count();
 
         $this->assertSame(10, substr_count($html, 'data-mention'));
-        $this->assertLessThanOrEqual(2, $users);
+        $this->assertSame(1, $names);
+        $this->assertLessThanOrEqual(3, $users);
+    }
+
+    public function test_nota_aparece_a_todos_mesmo_se_o_aviso_falhar(): void
+    {
+        Event::fake([TicketUpdated::class]);
+        Notification::shouldReceive('send')->andThrow(new RuntimeException('falhou'));
+        $me = $this->writer();
+        $maria = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Maria']);
+        $ticket = $this->ticket($me);
+
+        $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->set('draft', 'Oi @Maria')->call('saveNote', [$maria->id]);
+
+        $component->assertHasNoErrors()->assertSet('draft', '');
+        $this->assertSame(1, TicketNote::query()->where('ticket_id', $ticket->id)->count());
+        Event::assertDispatched(TicketUpdated::class);
+    }
+
+    public function test_desfazer_nao_recria_nota_em_ticket_encerrado(): void
+    {
+        $me = $this->writer();
+        $ticket = $this->ticket($me);
+        $note = TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id]);
+        $service = app(TicketNoteTrash::class);
+
+        $token = $service->delete($note, $me);
+        $ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        $this->assertFalse($service->restore($me, $ticket->id, $token));
+        $this->assertSame(0, TicketNote::query()->where('ticket_id', $ticket->id)->count());
     }
 
     public function test_mentionable_e_negado_em_conversa_encerrada(): void

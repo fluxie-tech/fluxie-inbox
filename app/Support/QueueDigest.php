@@ -17,7 +17,7 @@ final class QueueDigest
 {
     /**
      * @param  QueueData  $data  o retorno de `TicketQueueQuery::queue`
-     * @param  array{compact: bool, sort: string, tab: string, tagId: ?int, search: string, openTicketId: ?int}  $view
+     * @param  array{compact: bool, sort: string, tab: string, tagId: ?int, search: string, openInPending: bool}  $view
      */
     public static function of(array $data, array $view): string
     {

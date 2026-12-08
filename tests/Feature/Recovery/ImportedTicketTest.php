@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ImportHistory;
 use App\Services\Inbox\IngestMode;
+use App\Services\Inbox\LastInboundMark;
 use App\Services\Inbox\RecoverMessages;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,6 +103,19 @@ class ImportedTicketTest extends TestCase
 
         $ticket = Ticket::query()->sole();
         $this->assertLessThan(999999, (int) Cache::get('presence-last-in:'.$ticket->id), 'a marca velha do ticket que ficou foi apagada na fusão');
+    }
+
+    public function test_importar_sem_fusao_mantem_a_marca_do_visto(): void
+    {
+        $t = $this->base();
+        $this->import([$this->in('1', $t)]);
+        $ticket = Ticket::query()->sole();
+        LastInboundMark::note($ticket->id, 999_999_999);
+
+        $this->import([$this->in('2', $t->addHour())]);
+
+        $this->assertSame($ticket->id, Ticket::query()->sole()->id);
+        $this->assertSame(999_999_999, (int) Cache::get('presence-last-in:'.$ticket->id));
     }
 
     public function test_reimportar_nao_cria_tickets(): void

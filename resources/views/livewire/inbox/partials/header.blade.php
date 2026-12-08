@@ -17,18 +17,21 @@
         </div>
         {{-- SLA no começo da linha de baixo (Pencil). Coluna estreita: o protocolo desce de linha (min-w-24) em vez de sumir; o SLA quebra o texto em vez de estourar a largura. --}}
         <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO && $ticket->waiting_since !== null && $ticket->sla_due_at !== null)
-                @php
-                    $slaState = $ticket->slaState();
-                @endphp
-                <span data-testid="header-sla" class="min-w-0 text-xs font-medium {{ $slaState === 'estourou' ? 'text-danger' : ($slaState === 'perto' ? 'text-warn' : 'text-ink') }}" role="status">
-                    @if ($slaState === 'estourou')
-                        SLA estourado: venceu {{ app(\App\Services\Inbox\BusinessHours::class)->whenLabel($ticket->sla_due_at, now()) }}
-                    @else
-                        Responder até {{ app(\App\Services\Inbox\BusinessHours::class)->whenLabel($ticket->sla_due_at, now()) }}
-                    @endif
-                </span>
-            @endif
+            {{-- A região viva fica sempre no DOM, com chave por conversa: o leitor de tela só anuncia o texto que muda numa região que já existia, e a troca de conversa não pode ser anunciada como mudança de SLA. --}}
+            <div wire:key="header-sla-{{ $ticket->id }}" role="status" aria-live="polite" class="contents">
+                @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO && $ticket->waiting_since !== null && $ticket->sla_due_at !== null)
+                    @php
+                        $slaState = $ticket->slaState();
+                    @endphp
+                    <span data-testid="header-sla" class="min-w-0 text-xs font-medium {{ $slaState === 'estourou' ? 'text-danger' : ($slaState === 'perto' ? 'text-warn' : 'text-ink') }}">
+                        @if ($slaState === 'estourou')
+                            SLA estourado: venceu {{ app(\App\Services\Inbox\BusinessHours::class)->whenLabel($ticket->sla_due_at, now()) }}
+                        @else
+                            Responder até {{ app(\App\Services\Inbox\BusinessHours::class)->whenLabel($ticket->sla_due_at, now()) }}
+                        @endif
+                    </span>
+                @endif
+            </div>
             <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" />
         </div>
         @if ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
@@ -45,12 +48,15 @@
 
     {{-- Iniciais de quem mais está vendo esta conversa (resources/js/ticket-presence.js); o key refaz o componente ao trocar de conversa. --}}
     @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
-        <div wire:key="presence-viewers-{{ $ticket->id }}" data-presence-viewers="{{ $ticket->id }}" x-data="ticketViewers({{ $ticket->id }})" x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
-            <template x-for="viewer in shown" x-bind:key="viewer.id">
-                <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-xs font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
-            </template>
-            <span class="ps-2.5 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
-            <span class="sr-only" role="status" x-text="description"></span>
+        {{-- O invólucro (`contents`) e a região viva ficam sempre no DOM: o leitor de tela só anuncia o texto que muda numa região que já existia; o `x-show` fica no grupo visível. --}}
+        <div wire:key="presence-viewers-{{ $ticket->id }}" data-presence-viewers="{{ $ticket->id }}" x-data="ticketViewers({{ $ticket->id }})" class="contents">
+            <div x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
+                <template x-for="viewer in shown" x-bind:key="viewer.id">
+                    <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-xs font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
+                </template>
+                <span class="ps-2.5 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
+            </div>
+            <div class="sr-only" role="status" aria-live="polite"><span x-text="description"></span></div>
         </div>
     @endif
 
@@ -65,7 +71,7 @@
         @endif
 
         @if ($canClaim)
-            <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:loading.attr="disabled">Assumir</flux:button>
+            <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:target="claim" wire:loading.attr="disabled">Assumir</flux:button>
         @endif
 
         @if ($canTakeover)

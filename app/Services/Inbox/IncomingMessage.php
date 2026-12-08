@@ -51,10 +51,20 @@ final readonly class IncomingMessage
     public static function fromEvent(WahaEvent $event): ?self
     {
         $data = self::relevantPayload($event);
-        $peer = $data === null ? null : self::peer($data, $event);
-        $content = $peer === null ? null : self::content($data, $event);
 
-        if ($data === null || $peer === null || $content === null) {
+        if ($data === null) {
+            return null;
+        }
+
+        $peer = self::peer($data, $event);
+
+        if ($peer === null) {
+            return null;
+        }
+
+        $content = self::content($data, $event);
+
+        if ($content === null) {
             return null;
         }
 

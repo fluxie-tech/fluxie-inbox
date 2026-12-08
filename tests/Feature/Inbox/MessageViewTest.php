@@ -17,6 +17,7 @@ use App\Services\Inbox\SendFailure;
 use App\Services\Inbox\TranscriptTimeline;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** O que a bolha precisa para se desenhar, calculado fora do Blade. */
@@ -67,6 +68,176 @@ class MessageViewTest extends TestCase
         }
 
         $this->assertSame('below', $this->viewOf(['type' => 'view_once', 'body' => 'x', 'media_mime' => 'image/jpeg', 'media_ref' => 'ref'])->timeMode);
+    }
+
+    /** Caracterização do `timeMode` (tipo | mime | com arquivo | com corpo), fixada antes de o tipo da mídia virar `mediaKind`. */
+    public function test_matriz_do_modo_da_hora_por_tipo_mime_arquivo_e_corpo(): void
+    {
+        $expected = [
+            'text|-|1|0' => 'below',
+            'text|-|1|1' => 'inline',
+            'text|-|0|0' => 'below',
+            'text|-|0|1' => 'inline',
+            'text|image/jpeg|1|0' => 'below',
+            'text|image/jpeg|1|1' => 'inline',
+            'text|image/jpeg|0|0' => 'below',
+            'text|image/jpeg|0|1' => 'inline',
+            'text|image/webp|1|0' => 'pill',
+            'text|image/webp|1|1' => 'inline',
+            'text|image/webp|0|0' => 'below',
+            'text|image/webp|0|1' => 'inline',
+            'text|video/mp4|1|0' => 'below',
+            'text|video/mp4|1|1' => 'inline',
+            'text|video/mp4|0|0' => 'below',
+            'text|video/mp4|0|1' => 'inline',
+            'text|audio/ogg|1|0' => 'below',
+            'text|audio/ogg|1|1' => 'inline',
+            'text|audio/ogg|0|0' => 'below',
+            'text|audio/ogg|0|1' => 'inline',
+            'text|application/pdf|1|0' => 'below',
+            'text|application/pdf|1|1' => 'inline',
+            'text|application/pdf|0|0' => 'below',
+            'text|application/pdf|0|1' => 'inline',
+            'media|-|1|0' => 'card',
+            'media|-|1|1' => 'inline',
+            'media|-|0|0' => 'below',
+            'media|-|0|1' => 'inline',
+            'media|image/jpeg|1|0' => 'overlay',
+            'media|image/jpeg|1|1' => 'inline',
+            'media|image/jpeg|0|0' => 'below',
+            'media|image/jpeg|0|1' => 'inline',
+            'media|image/webp|1|0' => 'pill',
+            'media|image/webp|1|1' => 'inline',
+            'media|image/webp|0|0' => 'below',
+            'media|image/webp|0|1' => 'inline',
+            'media|video/mp4|1|0' => 'overlay',
+            'media|video/mp4|1|1' => 'inline',
+            'media|video/mp4|0|0' => 'below',
+            'media|video/mp4|0|1' => 'inline',
+            'media|audio/ogg|1|0' => 'audio',
+            'media|audio/ogg|1|1' => 'inline',
+            'media|audio/ogg|0|0' => 'below',
+            'media|audio/ogg|0|1' => 'inline',
+            'media|application/pdf|1|0' => 'card',
+            'media|application/pdf|1|1' => 'inline',
+            'media|application/pdf|0|0' => 'below',
+            'media|application/pdf|0|1' => 'inline',
+            'view_once|-|1|0' => 'below',
+            'view_once|-|1|1' => 'below',
+            'view_once|-|0|0' => 'below',
+            'view_once|-|0|1' => 'below',
+            'view_once|image/jpeg|1|0' => 'below',
+            'view_once|image/jpeg|1|1' => 'below',
+            'view_once|image/jpeg|0|0' => 'below',
+            'view_once|image/jpeg|0|1' => 'below',
+            'view_once|image/webp|1|0' => 'pill',
+            'view_once|image/webp|1|1' => 'below',
+            'view_once|image/webp|0|0' => 'below',
+            'view_once|image/webp|0|1' => 'below',
+            'view_once|video/mp4|1|0' => 'below',
+            'view_once|video/mp4|1|1' => 'below',
+            'view_once|video/mp4|0|0' => 'below',
+            'view_once|video/mp4|0|1' => 'below',
+            'view_once|audio/ogg|1|0' => 'below',
+            'view_once|audio/ogg|1|1' => 'below',
+            'view_once|audio/ogg|0|0' => 'below',
+            'view_once|audio/ogg|0|1' => 'below',
+            'view_once|application/pdf|1|0' => 'below',
+            'view_once|application/pdf|1|1' => 'below',
+            'view_once|application/pdf|0|0' => 'below',
+            'view_once|application/pdf|0|1' => 'below',
+            'location|-|1|0' => 'below',
+            'location|-|1|1' => 'below',
+            'location|-|0|0' => 'below',
+            'location|-|0|1' => 'below',
+            'location|image/jpeg|1|0' => 'below',
+            'location|image/jpeg|1|1' => 'below',
+            'location|image/jpeg|0|0' => 'below',
+            'location|image/jpeg|0|1' => 'below',
+            'location|image/webp|1|0' => 'pill',
+            'location|image/webp|1|1' => 'below',
+            'location|image/webp|0|0' => 'below',
+            'location|image/webp|0|1' => 'below',
+            'location|video/mp4|1|0' => 'below',
+            'location|video/mp4|1|1' => 'below',
+            'location|video/mp4|0|0' => 'below',
+            'location|video/mp4|0|1' => 'below',
+            'location|audio/ogg|1|0' => 'below',
+            'location|audio/ogg|1|1' => 'below',
+            'location|audio/ogg|0|0' => 'below',
+            'location|audio/ogg|0|1' => 'below',
+            'location|application/pdf|1|0' => 'below',
+            'location|application/pdf|1|1' => 'below',
+            'location|application/pdf|0|0' => 'below',
+            'location|application/pdf|0|1' => 'below',
+            'contact|-|1|0' => 'below',
+            'contact|-|1|1' => 'below',
+            'contact|-|0|0' => 'below',
+            'contact|-|0|1' => 'below',
+            'contact|image/jpeg|1|0' => 'below',
+            'contact|image/jpeg|1|1' => 'below',
+            'contact|image/jpeg|0|0' => 'below',
+            'contact|image/jpeg|0|1' => 'below',
+            'contact|image/webp|1|0' => 'pill',
+            'contact|image/webp|1|1' => 'below',
+            'contact|image/webp|0|0' => 'below',
+            'contact|image/webp|0|1' => 'below',
+            'contact|video/mp4|1|0' => 'below',
+            'contact|video/mp4|1|1' => 'below',
+            'contact|video/mp4|0|0' => 'below',
+            'contact|video/mp4|0|1' => 'below',
+            'contact|audio/ogg|1|0' => 'below',
+            'contact|audio/ogg|1|1' => 'below',
+            'contact|audio/ogg|0|0' => 'below',
+            'contact|audio/ogg|0|1' => 'below',
+            'contact|application/pdf|1|0' => 'below',
+            'contact|application/pdf|1|1' => 'below',
+            'contact|application/pdf|0|0' => 'below',
+            'contact|application/pdf|0|1' => 'below',
+        ];
+
+        foreach ($expected as $key => $mode) {
+            [$type, $mime, $file, $body] = explode('|', $key);
+            $view = $this->viewOf([
+                'type' => $type,
+                'body' => $body === '1' ? 'x' : '',
+                'media_mime' => $mime === '-' ? null : $mime,
+                'media_ref' => $file === '1' ? 'ref' : null,
+                'media_path' => null,
+            ]);
+
+            $this->assertSame($mode, $view->timeMode, $key);
+        }
+    }
+
+    /** @return array<string, array{0: array<string, mixed>, 1: string}> */
+    public static function mediaKinds(): array
+    {
+        $media = fn (string $mime, array $extra = []) => ['type' => 'media', 'body' => '', 'media_mime' => $mime, 'media_ref' => 'ref', ...$extra];
+        $none = ['media_ref' => null, 'media_path' => null];
+
+        return [
+            'texto' => [['type' => 'text', 'body' => 'Oi'], 'none'],
+            'visualização única' => [['type' => 'view_once', 'body' => '', 'media_mime' => 'image/jpeg'], 'view_once'],
+            'localização' => [['type' => 'location', 'body' => 'x'], 'location'],
+            'contato' => [['type' => 'contact', 'body' => 'x'], 'contact'],
+            'expirada' => [$media('image/jpeg', $none + ['media_purged_at' => now()]), 'expired'],
+            'carregando' => [$media('image/jpeg', $none), 'pending'],
+            'figurinha' => [$media('image/webp'), 'webp'],
+            'figurinha sem arquivo' => [$media('image/webp', $none), 'pending'],
+            'figurinha expirada' => [$media('image/webp', $none + ['media_purged_at' => now()]), 'expired'],
+            'foto' => [$media('image/jpeg'), 'image'],
+            'áudio' => [$media('audio/ogg'), 'audio'],
+            'vídeo' => [$media('video/mp4'), 'video'],
+            'documento' => [$media('application/pdf'), 'document'],
+        ];
+    }
+
+    /** @param array<string, mixed> $attributes */
+    #[DataProvider('mediaKinds')]
+    public function test_o_tipo_da_midia_e_decidido_uma_vez(array $attributes, string $kind): void
+    {
+        $this->assertSame($kind, $this->viewOf($attributes)->mediaKind);
     }
 
     public function test_foto_e_video_sem_legenda_tem_hora_sobre_a_midia(): void
@@ -139,18 +310,18 @@ class MessageViewTest extends TestCase
     {
         $on = $this->viewOf(replies: true);
         $this->assertTrue($on->hasMenu);
-        $this->assertTrue($on->canNote);
+        $this->assertTrue($on->hasText);
 
         $this->assertFalse($this->viewOf(['revoked_at' => now()], replies: true)->hasMenu);
         $this->assertFalse($this->viewOf(replies: false)->hasMenu);
 
         $readonly = $this->viewOf(replies: true, readonly: true);
-        foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke', 'canNote'] as $field) {
+        foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke'] as $field) {
             $this->assertFalse($readonly->$field, $field);
         }
 
-        $this->assertFalse($this->viewOf(['body' => ''], replies: true)->canNote);
-        $this->assertFalse($this->viewOf(['type' => 'location'], replies: true)->canNote);
+        $this->assertFalse($this->viewOf(['body' => ''], replies: true)->hasText);
+        $this->assertFalse($this->viewOf(['type' => 'location'], replies: true)->hasText);
     }
 
     public function test_reenviar_segue_a_regra_do_servico_e_nao_depende_de_responder(): void

@@ -46,8 +46,8 @@ final class NewConversationChoices
      */
     public function defaults(User $user, ?Contact $contact): array
     {
-        $active = Channel::query()->where('active', true)->get();
-        $latest = $contact === null ? null : Ticket::query()->where('contact_id', $contact->id)->latest('opened_at')->first()?->channel_id;
+        $active = Channel::query()->where('active', true)->get(['id']);
+        $latest = $contact === null ? null : Ticket::query()->where('contact_id', $contact->id)->latest('opened_at')->latest('id')->first(['channel_id'])?->channel_id;
         $sectors = $this->sectorsFor($user);
 
         return [

@@ -108,6 +108,13 @@ final class SlaClock
             ->limit(self::BATCH)
             ->get(['id', 'waiting_since']);
 
+        if ($tickets->isEmpty()) {
+            return 0;
+        }
+
+        // Lido só depois de saber que há o que agendar: a rodada do minuto quase sempre vem vazia.
+        $hours = $this->hours->snapshot();
+
         foreach ($tickets as $ticket) {
             $since = $ticket->waiting_since;
 
@@ -117,8 +124,8 @@ final class SlaClock
 
             // A espera tem de ser a mesma de quando o vencimento foi calculado: se acabou ou recomeçou no meio, não grava.
             $scheduled += $this->open()->whereKey($ticket->id)->where('waiting_since', $since)->whereNull('sla_due_at')->update([
-                'sla_warn_at' => $this->hours->addBusinessSeconds($since, (int) round($seconds * self::WARN_RATIO)),
-                'sla_due_at' => $this->hours->addBusinessSeconds($since, $seconds),
+                'sla_warn_at' => $hours->addBusinessSeconds($since, (int) round($seconds * self::WARN_RATIO)),
+                'sla_due_at' => $hours->addBusinessSeconds($since, $seconds),
             ]);
         }
 

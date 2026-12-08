@@ -2,16 +2,21 @@
 
 namespace Tests\Feature\History;
 
+use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Audit\Index as AuditIndex;
 use App\Livewire\History\Index;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Services\Inbox\HistoryTicketView;
+use App\Support\TicketTimeline;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -106,6 +111,45 @@ class HistoryTimelineTest extends TestCase
         Livewire::actingAs($this->agent)->withQueryParams(['ticketId' => $ticket->id])->test(Index::class)
             ->assertSet('ticketId', $ticket->id)
             ->assertSee('Cliente Da Url');
+    }
+
+    /** @return array{0: Ticket, 1: Message, 2: Message} */
+    private function conversation(): array
+    {
+        $ticket = $this->closed('Joaquim');
+        $first = Message::factory()->create(['ticket_id' => $ticket->id, 'body' => 'Bom dia, preciso de ajuda', 'sent_at' => now()->subDay()]);
+        $second = Message::factory()->create([
+            'ticket_id' => $ticket->id,
+            'direction' => MessageDirection::OUT,
+            'origin' => MessageOrigin::PAINEL,
+            'author_user_id' => $this->agent->id,
+            'body' => 'Claro, o que houve?',
+            'sent_at' => now()->subMinute(),
+            'quoted_wa_message_id' => $first->wa_message_id,
+            'quoted_snapshot' => ['author' => 'Joaquim', 'excerpt' => 'Bom dia, preciso de ajuda'],
+        ]);
+
+        return [$ticket, $first, $second];
+    }
+
+    public function test_conversa_do_historico_desenha_dias_bolhas_e_citacao_ancorada(): void
+    {
+        [$ticket, $first] = $this->conversation();
+
+        Livewire::actingAs($this->agent)->test(Index::class)->call('select', $ticket->id)
+            ->assertSeeInOrder(['Ontem', 'Bom dia, preciso de ajuda', 'Hoje', 'Claro, o que houve?'], false)
+            ->assertSeeHtml('data-quote-target="'.$first->id.'"');
+    }
+
+    public function test_for_devolve_a_conversa_montada_e_as_ancoras_das_citadas(): void
+    {
+        [$ticket, $first, $second] = $this->conversation();
+
+        $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
+
+        $this->assertSame(['day', 'message', 'day', 'message'], array_map(fn ($row) => $row->kind, $view['conversation']));
+        $this->assertSame([$first->wa_message_id => $first->id, $second->wa_message_id => $second->id], $view['quoted']);
+        $this->assertInstanceOf(TicketTimeline::class, $view['timeline']);
     }
 
     public function test_ticket_pela_url_de_outro_setor_nao_abre(): void

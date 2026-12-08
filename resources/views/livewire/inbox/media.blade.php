@@ -9,7 +9,7 @@
     };
 @endphp
 
-@if ($message->type === 'view_once')
+@if ($v->mediaKind === 'view_once')
     <div class="flex items-start gap-2 px-1.5 py-[3px] text-ink-2">
         <flux:icon.eye-slash class="mt-0.5 size-4 shrink-0" />
         <p>
@@ -17,19 +17,19 @@
             O WhatsApp não entrega esse conteúdo ao atendimento: abra no celular ou peça ao cliente que reenvie como foto ou vídeo normal.
         </p>
     </div>
-@elseif ($message->type === 'location')
+@elseif ($v->mediaKind === 'location')
     <div class="px-1.5 py-[3px]">@include('livewire.inbox.location', ['message' => $message])</div>
-@elseif ($message->type === 'contact')
+@elseif ($v->mediaKind === 'contact')
     <div class="px-1.5 py-[3px]">@include('livewire.inbox.contact', ['message' => $message])</div>
-@elseif ($url === null && $message->media_purged_at !== null)
+@elseif ($v->mediaKind === 'expired')
     <p class="px-1.5 py-[3px] text-ink-2 italic">Arquivo expirado (os anexos são guardados por 90 dias).</p>
-@elseif ($url === null)
+@elseif ($v->mediaKind === 'pending')
     <p class="px-1.5 py-[3px] text-ink-2 italic">{{ $message->created_at?->gt(now()->subMinutes(2)) ? 'Carregando mídia…' : 'Mídia indisponível' }}</p>
-@elseif (str_starts_with($mime, 'image/'))
-    @if ($mime === 'image/webp')
+@elseif (in_array($v->mediaKind, ['webp', 'image'], true))
+    @if ($v->mediaKind === 'webp')
         {{-- Figurinha (webp): caixa fixa de 160 px, com ou sem medida, para a conversa não pular ao carregar. --}}
         <div class="relative">
-            <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="size-40 rounded-lg object-contain"></a>
+            <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="{{ $v->out ? 'Figurinha enviada' : 'Figurinha recebida' }}" loading="lazy" class="size-40 rounded-lg object-contain"></a>
             @if ($message->reactions->isNotEmpty() && $v->sticker)
                 @include('livewire.inbox.reactions')
             @endif
@@ -39,12 +39,12 @@
         @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp
         {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. A imagem grande só nasce aberta (x-if), senão toda foto baixava ao abrir a conversa. --}}
         <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
-            <button type="button" data-photo-box x-on:click="open = true" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="size-full object-cover"></button>
+            <button type="button" data-photo-box x-ref="opener" x-on:click="show" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" loading="lazy" class="size-full object-cover"></button>
             <template x-teleport="body">
-                <div data-photo-preview x-show="open" x-cloak x-on:click="open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-                    <button type="button" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
+                <div data-photo-preview role="dialog" aria-modal="true" aria-label="Imagem" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
+                    <button type="button" x-ref="closer" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
                     <template x-if="open">
-                        <img src="{{ $url }}" alt="Imagem recebida" class="max-h-full max-w-full object-contain">
+                        <img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" class="max-h-full max-w-full object-contain">
                     </template>
                 </div>
             </template>
@@ -53,7 +53,7 @@
             @endif
         </div>
     @endif
-@elseif (str_starts_with($mime, 'audio/'))
+@elseif ($v->mediaKind === 'audio')
     {{-- A hora e os tiques ficam na linha da duração, dentro desta caixa e fora do `wire:ignore` do player. --}}
     <div data-testid="audio-bubble" class="relative w-72 max-w-full px-1.5 py-[3px]">
         @include('livewire.inbox.audio-player', ['url' => $url, 'messageId' => $message->id, 'inbound' => $message->direction === \App\Enums\MessageDirection::IN, 'wave' => $message->media_waveform, 'seconds' => $message->media_seconds])
@@ -61,7 +61,7 @@
             @include('livewire.inbox.message-time', ['mode' => 'audio'])
         @endif
     </div>
-@elseif (str_starts_with($mime, 'video/'))
+@elseif ($v->mediaKind === 'video')
     <div class="relative w-fit max-w-full">
         <video controls preload="metadata" src="{{ $url }}" class="{{ $message->media_height > $message->media_width ? 'aspect-[9/16] w-44' : 'aspect-video w-72' }} max-w-full rounded-md bg-black object-contain"></video>
         {{-- No vídeo a hora sobe acima da barra de controles nativa. --}}

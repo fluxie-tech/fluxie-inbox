@@ -49,7 +49,7 @@ class TranscriptShellTest extends TestCase
         $this->mensagens(TranscriptQuery::PAGE);
         $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
 
-        $this->assertSame(['page-1-s', 'page-2'], array_keys($t->snapshot['memo']['children']));
+        $this->assertSame(['page-1-s', 'page-2-l'], array_keys($t->snapshot['memo']['children']));
         $this->assertSame([TranscriptQuery::PAGE - TranscriptQuery::LIVE, TranscriptQuery::LIVE], array_map(fn (array $p): int => $this->contar($p), $t->get('pages')));
         $t->assertSee('msg-1;')->assertSee('msg-'.TranscriptQuery::PAGE.';')->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
     }
@@ -75,16 +75,64 @@ class TranscriptShellTest extends TestCase
         $v->assertSee('Nenhuma mensagem neste atendimento ainda.')->assertSet('empty', true);
     }
 
-    public function test_ver_anteriores_monta_a_pagina_nova_e_avisa_a_antiga(): void
+    public function test_ver_anteriores_sem_acesso_ao_ticket_nao_muda_as_paginas(): void
     {
-        $this->mensagens(TranscriptQuery::PAGE + 20);
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->assertSeeHtml('data-testid="load-older"')->assertDontSee('msg-1;');
+        $this->mensagens(TranscriptQuery::PAGE * 2);
+        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->ticket->update(['assigned_user_id' => $agente->id]);
+        $t = Livewire::actingAs($agente)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        $antes = $t->get('pages');
+
+        $this->ticket->update(['assigned_user_id' => $this->me->id]);
+        $t->call('loadOlder')->assertHasNoErrors();
+
+        $this->assertSame($antes, $t->get('pages'));
+    }
+
+    public function test_evento_do_ticket_sem_acesso_esvazia_a_conversa_e_avisa_cada_pagina(): void
+    {
+        $this->mensagens(TranscriptQuery::PAGE * 2);
+        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->ticket->update(['assigned_user_id' => $agente->id]);
+        $t = Livewire::actingAs($agente)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        $antes = $t->get('pages');
+
+        // Perdeu a leitura (outro responsável, sem setor em comum): a conversa esvazia, as páginas seguem as mesmas e cada uma é avisada para se limpar.
+        $this->ticket->update(['assigned_user_id' => $this->me->id]);
+        $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id])
+            ->assertOk()->assertSet('empty', true);
+
+        $this->assertSame($antes, $t->get('pages'));
+
+        foreach ($antes as $pagina) {
+            $t->assertDispatched('transcript-page.'.$this->ticket->id.'.'.$pagina['id']);
+        }
+    }
+
+    public function test_ver_anteriores_remonta_a_pagina_antiga_com_o_lead_na_mesma_resposta(): void
+    {
+        $this->mensagens(TranscriptQuery::PAGE * 2 + 20);
+        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->assertSeeHtml('data-testid="load-older"');
         $antiga = $t->get('pages')[0]['id'];
+        $chaves = fn (): array => array_keys($t->snapshot['memo']['children']);
 
-        $t->call('loadOlder')->assertDispatched('transcript-page.'.$this->ticket->id.'.'.$antiga.'.lead')->assertSee('msg-1;');
+        $t->call('loadOlder')->assertNotDispatched('transcript-page.'.$this->ticket->id.'.'.$antiga.'.lead');
 
-        $this->assertCount(3, $t->get('pages'));
+        $this->assertSame(['page-3-s', 'page-1-s-l', 'page-2-l'], $chaves());
         $this->assertSame($antiga, $t->get('pages')[1]['id']);
+
+        // A antiga remontada já continua o dia e o grupo: sem separador de dia na primeira linha dela.
+        $html = $t->html();
+        $inicio = strpos($html, 'wire:key="page-1-s-l"');
+        $this->assertNotFalse($inicio);
+        $pagina = substr($html, $inicio, strpos($html, 'wire:key="page-2-l"') - $inicio);
+        $this->assertStringContainsString('data-continues', $pagina);
+        $this->assertStringNotContainsString('day-separator', $pagina);
+
+        // O segundo clique só remonta a página do primeiro: a do 1º clique vira a que ganha o lead.
+        $t->call('loadOlder');
+
+        $this->assertSame(['page-4-s', 'page-3-s-l', 'page-1-s-l', 'page-2-l'], $chaves());
         $this->assertNull($t->get('pages')[0]['from']);
         $t->assertDontSeeHtml('data-testid="load-older"');
     }

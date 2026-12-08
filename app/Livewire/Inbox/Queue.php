@@ -14,7 +14,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use Livewire\Livewire;
 
 /**
  * A Fila (cabeçalho, abas, lista e cards), filha do `Inbox`: clicar num card, enviar ou abrir painel não a redesenha; ela só
@@ -24,7 +23,7 @@ use Livewire\Livewire;
  * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
  * `ticket.seen` de cartão sem selo não a redesenham. Canal, `contact-saved`, `tags-changed` do painel, reconexão e densidade caem em
  * `refresh()` (com digest); `contact.updated` vai ao trait `RefreshesOnContactUpdate` (sem digest: só relê se a Fila mostra o contato) e
- * `.tags.changed` ao `ForgetsMissingTag::tagsChanged`, que sempre redesenha.
+ * `.tags.changed` ao `tagsChanged()` daqui, que esquece a etiqueta do filtro apagada e só redesenha se o digest mudou.
  * Antes de redesenhar, compara o digest dos dados visíveis (`QueueDigest`) com o do último desenho.
  *
  * @phpstan-import-type QueueData from QueueDigest
@@ -33,6 +32,8 @@ class Queue extends Component
 {
     use ForgetsMissingTag;
     use RefreshesOnContactUpdate;
+
+    private const SEARCH_MAX = 100;
 
     /** Vale só nesta requisição (propriedade privada não persiste): `messageArrived` a liga. */
     private bool $animate = false;
@@ -206,6 +207,23 @@ class Queue extends Component
         $this->dispatch('queue-revealed', ticketId: $id);
     }
 
+    /** Etiqueta mudou em Configurações: só redesenha se algo que a Fila mostra (nome, cor, filtro) mudou. */
+    #[On('echo-private:inbox,.tags.changed')]
+    public function tagsChanged(): void
+    {
+        $this->forgetMissingTag();
+
+        if ($this->unchanged()) {
+            $this->skipRender();
+        }
+    }
+
+    /** Campo da busca com teto: texto colado além do limite é cortado no servidor. */
+    public function updatedSearch(): void
+    {
+        $this->search = mb_substr($this->search, 0, self::SEARCH_MAX);
+    }
+
     /** Ordem da Fila gravada na conta; valor que não é uma das ordens é ignorado. */
     public function setQueueSort(string $sort): void
     {
@@ -253,7 +271,7 @@ class Queue extends Component
             'tab' => $this->tab,
             'tagId' => $this->tagId,
             'search' => $this->search,
-            'openTicketId' => $this->openTicketId,
+            'openInPending' => $data['pending']->contains('id', $this->openTicketId),
         ]);
     }
 
@@ -272,7 +290,7 @@ class Queue extends Component
             return $this->data;
         }
 
-        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort, withPresence: ! Livewire::isLivewireRequest());
+        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort);
 
         // O responsável (ou qualquer um, sem responsável) está com a conversa aberta: o visto zera o selo em instantes, e desenhá-lo
         // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.

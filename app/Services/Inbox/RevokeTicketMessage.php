@@ -5,7 +5,6 @@ namespace App\Services\Inbox;
 use App\Models\Message;
 use App\Models\TicketEvent;
 use App\Models\User;
-use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMessageActions;
 
 /**
@@ -22,8 +21,7 @@ class RevokeTicketMessage
             throw new MessageActionFailed('Só a sua própria mensagem, já enviada, pode ser apagada para todos.');
         }
 
-        (new WahaMessageActions(new WahaClient($message->channel()->firstOrFail())))
-            ->revoke((string) $message->chatId(), (string) $message->fullWaId());
+        WahaMessageActions::for($message)->revoke((string) $message->chatId(), (string) $message->fullWaId());
 
         TicketEvent::create([
             'ticket_id' => $message->ticket_id,

@@ -7,7 +7,6 @@ use App\Models\Channel;
 use App\Models\WahaEvent;
 use App\Services\Inbox\ApplyAck;
 use App\Services\Inbox\ApplyMessageChange;
-use App\Services\Inbox\CallReplyEcho;
 use App\Services\Inbox\IngestMessage;
 use App\Services\Waha\ChannelPhone;
 use App\Services\Waha\WahaClient;
@@ -27,8 +26,6 @@ class HandleWahaEvent implements ShouldQueue
 
     /** @var array<int, int> */
     public array $backoff = [2, 5, 10, 30];
-
-    private const ACK_MAX_ATTEMPTS = 6;
 
     private const ACK_RETRY_SECONDS = 5;
 
@@ -50,7 +47,9 @@ class HandleWahaEvent implements ShouldQueue
             return;
         }
 
-        if ($event->channel === null && ! $this->channelFor($event)) {
+        $channel = $event->channel ?? $this->channelFor($event);
+
+        if ($channel === null) {
             // Uma sessão antiga ou de teste do WAHA manda evento sem parar: um aviso por sessão a cada hora basta para ver o problema.
             if (Cache::add('waha:sessao-sem-canal:'.$event->session, true, 3600)) {
                 Log::warning('Evento do WAHA sem canal: descartado', ['waha_event_id' => $event->id, 'session' => $event->session]);
@@ -60,8 +59,8 @@ class HandleWahaEvent implements ShouldQueue
         }
 
         match ($event->event) {
-            'session.status' => $this->applyStatus($event),
-            'message', 'message.any', 'message.waiting' => CallReplyEcho::matches($event) ? null : app(IngestMessage::class)($event),
+            'session.status' => $this->applyStatus($event, $channel),
+            'message', 'message.any', 'message.waiting' => app(IngestMessage::class)($event),
             'message.ack' => $this->retryUnlessDone(app(ApplyAck::class)($event), $event, 'Ack descartado: mensagem nunca apareceu'),
             'message.reaction' => $this->retryUnlessDone(app(ApplyMessageChange::class)->reaction($event), $event, 'Reação descartada: mensagem nunca apareceu'),
             'message.edited' => $this->retryUnlessDone(app(ApplyMessageChange::class)->edited($event), $event, 'Edição descartada: mensagem nunca apareceu'),
@@ -71,18 +70,18 @@ class HandleWahaEvent implements ShouldQueue
     }
 
     /** O canal pode ter sido criado depois da chegada do webhook: tenta de novo pela sessão e grava no evento. */
-    private function channelFor(WahaEvent $event): bool
+    private function channelFor(WahaEvent $event): ?Channel
     {
-        $id = $event->session === null ? null : Channel::query()->where('waha_session', $event->session)->value('id');
+        $channel = $event->session === null ? null : Channel::query()->where('waha_session', $event->session)->first();
 
-        if (! is_int($id)) {
-            return false;
+        if ($channel === null) {
+            return null;
         }
 
-        $event->update(['channel_id' => $id]);
+        $event->update(['channel_id' => $channel->id]);
         $event->unsetRelation('channel');
 
-        return true;
+        return $channel;
     }
 
     /** Ack, reação, edição e apagamento podem chegar antes da mensagem ser gravada: tenta de novo e, esgotadas as tentativas, descarta. */
@@ -92,7 +91,7 @@ class HandleWahaEvent implements ShouldQueue
             return;
         }
 
-        if ($this->attempts() >= self::ACK_MAX_ATTEMPTS) {
+        if ($this->attempts() >= $this->tries) {
             Log::warning($discardMessage, ['event' => $event->waha_event_id]);
 
             return;
@@ -116,19 +115,13 @@ class HandleWahaEvent implements ShouldQueue
         return $at >= $receivedMs - self::STATUS_TS_MAX_AGE_MS && $at <= $receivedMs + self::STATUS_TS_MAX_AHEAD_MS ? $at : null;
     }
 
-    private function applyStatus(WahaEvent $event): void
+    private function applyStatus(WahaEvent $event, Channel $channel): void
     {
         $raw = data_get($event->payload, 'payload.status');
 
         $status = is_string($raw) ? ChannelStatus::tryFrom($raw) : null;
 
         if ($status === null) {
-            return;
-        }
-
-        $channel = $event->channel;
-
-        if ($channel === null) {
             return;
         }
 

@@ -32,6 +32,7 @@ final class TicketEventText
         'opened_by_agent' => 'Conversa iniciada pela equipe',
         'bot_started' => 'Automação iniciou o atendimento',
         'bot_abandoned' => 'Equipe respondeu pelo celular; a triagem da Automação acabou',
+        'bot_ended_by_team' => 'A equipe encaminhou durante a triagem; a Automação encerrou',
         'bot_handoff' => 'Automação encaminhou',
         'auto_close_warned' => 'Automação avisou o cliente do encerramento por inatividade',
         'auto_close_paused' => 'Marcado para não fechar sozinho',

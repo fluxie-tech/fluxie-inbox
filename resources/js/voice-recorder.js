@@ -2,16 +2,18 @@
 //
 // Fluxo: gravar -> ouvir -> regravar, descartar ou enviar. Enquanto grava, avisa o servidor a cada poucos segundos para o
 // cliente ver "gravando áudio…"; ao parar ou descartar, avisa que parou. O arquivo sobe como `voice` e o servidor o envia
-// como mensagem de voz. O WebM/Opus do Chrome vira OGG/Opus no navegador (sem recodificar, ver voice-config.js e webm-to-ogg.js);
-// o que não puder virar segue como veio e o WAHA converte.
+// como mensagem de voz. O WebM/Opus do Chrome vira OGG/Opus no navegador (sem recodificar, ver voice-config.js e
+// webm-to-ogg.js); o que não puder virar é descartado e o atendente vê "Não foi possível preparar a gravação. Grave de novo."
+// (o WebM não vai ao servidor).
 
 import { askConfirm } from './confirm-dialog.js';
-import { anchorFor, visibleMax } from './draft-store.js';
+import { anchorFor, newSendKey, visibleMax } from './draft-store.js';
 import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, voiceFile } from './voice-config.js';
 
 const MAX_SECONDS = 300;
 const MIN_SECONDS = 1;
 const HEARTBEAT_MS = 4000;
+const SEND_ERROR = 'Não foi possível enviar o áudio. Tente de novo.';
 const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
 
 document.addEventListener('alpine:init', () => {
@@ -28,9 +30,14 @@ document.addEventListener('alpine:init', () => {
         mime: '',
         timer: null,
         beat: null,
+        starting: false,
+        destroyed: false,
 
         // O maior id de mensagem na tela quando começou a gravar (ver `anchorFor`): se alguém respondeu depois, o servidor pergunta.
         anchor: null,
+
+        // O código da gravação na prévia: o "Tente de novo" repete o mesmo e o servidor não envia duas vezes; regravar gera outro.
+        voiceKey: null,
 
         get clock() {
             const minutes = Math.floor(this.seconds / 60);
@@ -46,7 +53,7 @@ document.addEventListener('alpine:init', () => {
         async start() {
             this.error = '';
 
-            if (this.phase !== 'idle') {
+            if (this.phase !== 'idle' || this.starting) {
                 return;
             }
 
@@ -56,10 +63,21 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
+            this.starting = true;
+
             try {
                 this.stream = await navigator.mediaDevices.getUserMedia(VOICE_CONSTRAINTS);
             } catch {
                 this.error = 'Permita o microfone no navegador para gravar.';
+
+                return;
+            } finally {
+                this.starting = false;
+            }
+
+            // Saiu da tela ou já começou outra gravação enquanto o navegador pedia permissão: devolve o microfone e não avisa.
+            if (this.destroyed || this.phase !== 'idle') {
+                this.releaseStream();
 
                 return;
             }
@@ -134,6 +152,7 @@ document.addEventListener('alpine:init', () => {
             this.blob = file.blob;
             this.mime = file.mime;
             this.url = URL.createObjectURL(this.blob);
+            this.voiceKey = newSendKey();
             this.setPhase('preview');
             $wire.recording(false, ticketId);
         },
@@ -159,6 +178,7 @@ document.addEventListener('alpine:init', () => {
             this.chunks = [];
             this.sending = false;
             this.anchor = null;
+            this.voiceKey = null;
             this.setPhase('idle');
 
             if (wasRecording) {
@@ -176,37 +196,66 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.sending = true;
             this.error = '';
 
+            // Sem rede o upload ficaria preso até o tempo limite: avisa já, e a prévia fica para tentar de novo.
+            if (navigator.onLine === false) {
+                this.error = SEND_ERROR;
+
+                return;
+            }
+
+            this.sending = true;
+
             const file = new File([this.blob], 'audio.ogg', { type: this.mime });
+            const give = () => {
+                this.sending = false;
+                this.error = SEND_ERROR;
+            };
 
             $wire.$upload(
                 'voice',
                 file,
                 async () => {
-                    await $wire.sendVoice(ticketId, this.anchor, false);
+                    try {
+                        let sent = await $wire.sendVoice(ticketId, this.anchor, false, this.voiceKey);
 
-                    // Alguém respondeu enquanto gravava: a gravação já subida fica no servidor; "Enviar" reenvia a mesma, "Cancelar" mantém a prévia.
-                    if ($wire.confirmSendQuestion) {
-                        if (await askConfirm($wire.confirmSendQuestion, 'Enviar')) {
-                            await $wire.sendVoice(ticketId, this.anchor, true);
-                        } else {
-                            await $wire.dismissSendQuestion();
+                        // Alguém respondeu enquanto gravava: a gravação já subida fica no servidor; "Enviar" reenvia a mesma, "Cancelar" mantém a prévia.
+                        if ($wire.confirmSendQuestion) {
+                            if (!(await askConfirm($wire.confirmSendQuestion, 'Enviar'))) {
+                                await $wire.dismissSendQuestion();
+                                this.sending = false;
+
+                                return;
+                            }
+
+                            sent = await $wire.sendVoice(ticketId, this.anchor, true, this.voiceKey);
+                        }
+
+                        // Recusado pelo servidor (erro, assumir perdido): a prévia fica para tentar de novo.
+                        if (sent === false) {
                             this.sending = false;
 
                             return;
                         }
-                    }
 
-                    this.discard();
+                        this.discard();
+                    } catch {
+                        this.sending = false;
+                        this.error = SEND_ERROR;
+                    }
                 },
-                () => {
-                    this.sending = false;
-                    this.error = 'Não foi possível enviar o áudio. Tente de novo.';
-                },
+                give,
                 () => {},
+                give,
             );
+        },
+
+        // A rede caiu: solta o upload preso (o voiceKey fica, o "Tente de novo" repete o mesmo envio).
+        dropUploads() {
+            if (this.sending) {
+                $wire.$cancelUpload('voice');
+            }
         },
 
         clearTimers() {
@@ -223,6 +272,7 @@ document.addEventListener('alpine:init', () => {
 
         // O elemento saiu da tela (outro ticket, navegação): libera o microfone e avisa que parou de gravar.
         destroy() {
+            this.destroyed = true;
             this.discard();
         },
     }));

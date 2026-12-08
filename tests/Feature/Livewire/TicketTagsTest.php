@@ -66,6 +66,26 @@ class TicketTagsTest extends TestCase
         $this->assertArrayNotHasKey('html', $screen->effects);
     }
 
+    public function test_ticket_updated_sem_mudanca_nas_etiquetas_nao_redesenha(): void
+    {
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Fixa']));
+
+        $screen = $this->block()->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertArrayNotHasKey('html', $screen->effects);
+    }
+
+    public function test_ticket_updated_com_etiqueta_nova_redesenha(): void
+    {
+        $screen = $this->block();
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chegou agora']));
+
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertSee('Chegou agora');
+    }
+
     public function test_atualizacao_do_proprio_ticket_redesenha(): void
     {
         $screen = $this->block();
@@ -106,6 +126,30 @@ class TicketTagsTest extends TestCase
         $tag->update(['name' => 'Renomeada']);
 
         $screen->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
+        $this->assertArrayHasKey('html', $screen->effects);
+    }
+
+    public function test_ticket_encerrado_por_fora_sem_mudar_etiquetas_redesenha_sem_o_seletor(): void
+    {
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Fixa']));
+        $screen = $this->block();
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertArrayHasKey('html', $screen->effects);
+        $screen->assertDontSeeHtml('Remover etiqueta');
+    }
+
+    public function test_cor_trocada_por_fora_redesenha_com_o_evento(): void
+    {
+        $tag = Tag::factory()->create(['color' => 'azul']);
+        $this->ticket->tags()->attach($tag);
+        $screen = $this->block();
+        $tag->update(['color' => 'rosa']);
+
+        $screen->dispatch('echo-private:inbox,.tags.changed');
+
         $this->assertArrayHasKey('html', $screen->effects);
     }
 

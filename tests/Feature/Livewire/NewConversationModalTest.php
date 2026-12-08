@@ -74,6 +74,18 @@ class NewConversationModalTest extends TestCase
             ->assertSet('channelId', $other->id);
     }
 
+    public function test_empate_de_abertura_pre_escolhe_o_canal_do_ticket_mais_novo(): void
+    {
+        $canalB = Channel::factory()->connected()->create(['waha_session' => 'outro']);
+        $abertura = now()->startOfSecond();
+        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO, 'opened_at' => $abertura]);
+        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $canalB->id, 'status' => TicketStatus::AGUARDANDO, 'opened_at' => $abertura]);
+
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->call('pick', $this->contact->id)
+            ->assertSet('channelId', $canalB->id);
+    }
+
     public function test_atendente_com_dois_setores_escolhe_e_nao_forja_outro(): void
     {
         $second = Sector::factory()->create(['name' => 'Financeiro']);
@@ -121,7 +133,49 @@ class NewConversationModalTest extends TestCase
         Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->dispatch('start-conversation')
             ->set('search', 'Maria')
-            ->assertSee('Maria Souza');
+            ->assertSee('Maria Souza')
+            ->assertSeeHtml('maxlength="100"');
+    }
+
+    /** Os itens são botões em `li`: um `listbox` sem `option` prometeria navegação por setas que não existe. */
+    public function test_lista_de_contatos_tem_rotulo_e_nao_finge_ser_listbox(): void
+    {
+        $html = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('search', 'Maria')
+            ->html();
+
+        $this->assertStringContainsString('aria-label="Contatos"', $html);
+        $this->assertStringNotContainsString('role="listbox"', $html);
+        $this->assertStringNotContainsString('role="option"', $html);
+    }
+
+    public function test_busca_corta_em_100_caracteres(): void
+    {
+        $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('search', str_repeat('a', 5000))
+            ->assertStatus(200);
+
+        $this->assertSame(100, mb_strlen($component->get('search')));
+    }
+
+    public function test_teto_conta_caracteres_e_nao_bytes(): void
+    {
+        $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('search', str_repeat('ã', 150));
+
+        $this->assertSame(100, mb_strlen($component->get('search')));
+    }
+
+    public function test_busca_de_exatos_100_caracteres_nao_muda(): void
+    {
+        $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('search', str_repeat('a', 100));
+
+        $this->assertSame(str_repeat('a', 100), $component->get('search'));
     }
 
     public function test_inicia_pelo_contato_escolhido_e_vai_para_o_ticket(): void

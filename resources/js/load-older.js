@@ -15,6 +15,7 @@ document.addEventListener('alpine:init', () => {
             this.loading = true;
             const list = this.$root.closest('.vt-talk-list');
             const previous = list?.style.overflowAnchor ?? '';
+            const kept = list?.scrollTop;
 
             if (list) {
                 list.style.overflowAnchor = 'none';
@@ -22,8 +23,17 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 await this.$wire.loadOlder();
+
+                // O rAF abaixo roda antes do primeiro layout pós-morph, então o Chrome reancoraria e pularia a vista. Gravar o
+                // scrollTop força esse layout agora, ainda com `none`, e repõe a leitura onde estava. Isto só cobre o primeiro layout:
+                // os seguintes (onda do áudio) são cobertos pela classe [overflow-anchor:none] no bloco do botão (transcript.blade.php),
+                // que o tira da ancoragem; as duas peças andam juntas.
+                // shortcut: rolar ou chegar mensagem durante a requisição puxa a vista de volta ao ponto guardado; aceitar até haver queixa.
+                if (list) {
+                    list.scrollTop = kept;
+                }
             } finally {
-                // Um quadro depois do morph da resposta; antes disso o Chrome reancoraria e pularia a vista.
+                // Religa só no quadro seguinte, com o layout do morph já feito sob `none`.
                 requestAnimationFrame(() => {
                     this.loading = false;
 

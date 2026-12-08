@@ -107,6 +107,37 @@ class QueueRenderCountTest extends TestCase
         $this->assertFalse($this->rendered($queue));
     }
 
+    /** Trocar a conversa aberta (sem redesenhar, como o Inbox faz) não muda nada visível: o próximo evento sem mudança não redesenha. */
+    public function test_trocar_de_conversa_sem_nao_lidas_nao_redesenha_no_proximo_evento(): void
+    {
+        $a = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+        $b = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+        $queue = $this->queue(['openTicketId' => $a->id]);
+
+        // Como o navegador: `$set(..., false)` não faz requisição, e a troca viaja junto com o próximo evento.
+        $queue->update(
+            calls: [['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $a->id]]], 'path' => '']],
+            updates: ['openTicketId' => $b->id],
+        );
+
+        $this->assertFalse($this->rendered($queue));
+    }
+
+    /** O aberto passa a ser um ticket na automação: a seção "Na automação" abre, então redesenha. */
+    public function test_trocar_para_ticket_na_automacao_redesenha_no_proximo_evento(): void
+    {
+        $a = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
+        $b = $this->ticket(['status' => TicketStatus::PENDENTE]);
+        $queue = $this->queue(['openTicketId' => $a->id]);
+
+        $queue->update(
+            calls: [['method' => '__dispatch', 'params' => [self::UPDATED, [['ticket_id' => $a->id]]], 'path' => '']],
+            updates: ['openTicketId' => $b->id],
+        );
+
+        $this->assertTrue($this->rendered($queue));
+    }
+
     public function test_ticket_novo_visivel_redesenha(): void
     {
         $queue = $this->queue();
@@ -559,5 +590,57 @@ class QueueRenderCountTest extends TestCase
 
         $this->assertFalse($this->rendered($queue));
         $this->assertSame([], $queue->get('arriving'));
+    }
+
+    private const TAGS = 'echo-private:inbox,.tags.changed';
+
+    public function test_tags_changed_sem_mudanca_visivel_nao_redesenha_a_fila(): void
+    {
+        $this->ticket()->tags()->attach(Tag::factory()->create(['name' => 'Urgente']));
+        $queue = $this->queue();
+
+        $this->assertFalse($this->rendered($queue->dispatch(self::TAGS)));
+    }
+
+    public function test_tags_changed_com_etiqueta_renomeada_redesenha_a_fila(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Antiga']);
+        $this->ticket()->tags()->attach($tag);
+        $queue = $this->queue()->assertSee('Antiga');
+        $tag->update(['name' => 'Renomeada']);
+
+        $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
+        $queue->assertSee('Renomeada')->assertDontSee('Antiga');
+    }
+
+    public function test_tags_changed_com_etiqueta_do_filtro_apagada_redesenha_e_limpa_o_filtro(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Some']);
+        $this->ticket()->tags()->attach($tag);
+        $queue = $this->queue(['tagId' => $tag->id]);
+        $tag->delete();
+
+        $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
+        $queue->assertSet('tagId', null);
+    }
+
+    public function test_tags_changed_com_so_a_cor_mudada_redesenha_a_fila(): void
+    {
+        $tag = Tag::factory()->create(['color' => 'azul']);
+        $this->ticket()->tags()->attach($tag);
+        $queue = $this->queue();
+        $tag->update(['color' => 'violeta']);
+
+        $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
+    }
+
+    public function test_tags_changed_com_etiqueta_fora_dos_cartoes_apagada_redesenha_a_lista_do_filtro(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Solta']);
+        $this->ticket();
+        $queue = $this->queue();
+        $tag->delete();
+
+        $this->assertTrue($this->rendered($queue->dispatch(self::TAGS)));
     }
 }

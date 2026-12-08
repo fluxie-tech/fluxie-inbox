@@ -20,9 +20,7 @@ final class NoteMentions
     /** @return Collection<int, User> */
     public function candidates(Ticket $ticket, User $author): Collection
     {
-        return User::query()->where('active', true)->whereKeyNot($author->id)
-            ->where(fn (Builder $q) => $this->canView($q, $ticket))
-            ->orderBy('name')->get(['id', 'name']);
+        return $this->mentionableQuery($ticket, $author)->orderBy('name')->get(['id', 'name']);
     }
 
     /**
@@ -33,7 +31,7 @@ final class NoteMentions
      */
     public function valid(Ticket $ticket, User $author, array $ids): array
     {
-        return $ids === [] ? [] : array_values($this->candidates($ticket, $author)->whereIn('id', $ids)->modelKeys());
+        return $ids === [] ? [] : array_values($this->mentionableQuery($ticket, $author)->whereKey($ids)->orderBy('name')->get(['id'])->map(fn (User $u): int => $u->id)->all());
     }
 
     public function notify(TicketNote $note): void
@@ -43,6 +41,13 @@ final class NoteMentions
         foreach ($users as $user) {
             $user->notify(new NoteMention($note));
         }
+    }
+
+    /** @return Builder<User> */
+    private function mentionableQuery(Ticket $ticket, User $author): Builder
+    {
+        return User::query()->where('active', true)->whereKeyNot($author->id)
+            ->where(fn (Builder $q) => $this->canView($q, $ticket));
     }
 
     /** @param  Builder<User>  $q */

@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\MessageFactory;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -98,6 +99,16 @@ class Message extends Model
         return Str::afterLast($waId, '_');
     }
 
+    /**
+     * A mensagem do canal com esse id do WhatsApp (`$waKey` já passou por `waKey`).
+     *
+     * @param  Builder<Message>  $query
+     */
+    public function scopeWaMessage(Builder $query, int $channelId, string $waKey): void
+    {
+        $query->where('channel_id', $channelId)->where('wa_message_id', $waKey);
+    }
+
     /** Janela em que o WhatsApp deixa editar uma mensagem enviada. */
     public const EDIT_WINDOW_MINUTES = 15;
 
@@ -124,7 +135,7 @@ class Message extends Model
     {
         $contact = $this->contact;
 
-        return $contact === null ? null : ($contact->wa_id ?? (string) $contact->lid);
+        return $contact?->chatId();
     }
 
     /** O disco onde ficam os anexos (`config/media.php`). */

@@ -50,6 +50,16 @@ class BotSession extends Model
         $query->where('state', self::ACTIVE);
     }
 
+    /** A equipe tirou o ticket da triagem: as sessões ativas dele acabam e a trilha ganha o `bot_ended_by_team` (só se havia sessão). */
+    public static function abandonByTeam(int $ticketId): void
+    {
+        $ended = self::query()->where('ticket_id', $ticketId)->active()->update(['state' => self::ABANDONED, 'waiting' => null, 'expires_at' => null, 'updated_at' => now()]);
+
+        if ($ended > 0) {
+            TicketEvent::create(['ticket_id' => $ticketId, 'type' => 'bot_ended_by_team']);
+        }
+    }
+
     /** @return BelongsTo<Ticket, $this> */
     public function ticket(): BelongsTo
     {

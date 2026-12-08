@@ -78,9 +78,7 @@ corrigido em `feat/fora-do-horario-e-ordem-da-fila` (erro permanente por item vi
 
 Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar pelo símbolo.
 
-- T2, `tests/Feature/Inbox/AgentTypingTest.php`: o teste de limite usa a chave do rate limit escrita à mão (`presence:{id}`); se a chave mudar, o teste passa sem provar nada.
-- T9, `app/Services/Inbox/NoteMentions.php:39` e `app/Support/NoteBody.php`: homônimos escolhidos e depois trocados notificam os dois; dois homônimos em `@` diferentes (o segundo perde o id); o teste de consultas depende de não haver mensagens; nome com `*`, `_` ou `~` perde o destaque (WhatsAppText); `notify` depois do create (mesmo padrão do `TicketAssigned`).
-- Revisão final M-4, `resources/js/voice-recorder.js` ~188-201: a gravação de voz é descartada no JS quando outro assume antes.
+- T9, `resources/js/mention-search.js:49` e `app/Support/NoteBody.php:33`: (a) apagar o 2º `@Nome` de um par de homônimos ainda notifica o último escolhido; (b) nome com `*`, `_` ou `~` nas pontas perde o destaque (WhatsAppText). Ambos com `shortcut:` no código.
 
 ## Menores adiados da revisão final de "foco e congelamento" (03/12/2026)
 
@@ -89,15 +87,6 @@ Branch `fix/foco-e-congelamento`.
 F1 (envio repetido saindo em dobro após resposta cortada) corrigido em `fix/envio-repetido` (03/12): código por envio, conferido no servidor.
 
 
-## Menores adiados da revisão final de "arestas da inbox" (03/12/2026)
-
-Branch `fix/arestas-inbox`.
-
-- M2, `app/Jobs/HandleWahaEvent.php` (tentativas do ack) com `app/Services/Inbox/IncomingMessage.php` (filha HD ignorada): se o WAHA
-  mandar `message.ack` com o id da filha HD enviada pelo celular, o ack não acha linha, tenta 6 vezes e grava um `Log::warning`
-  ("Ack descartado"). Até 3 avisos por foto ou vídeo HD. Não confirmado se o ack vem com o id da filha. Saída: guardar o id da filha
-  num cache curto e tratar o ack como feito.
-
 ## Carga preguiçosa (N+1) que a suíte não alcança
 
 2026-12-06, branch `perf/navegador-leve-2-menores`. O aviso `Carga preguiçosa (N+1)` só dispara com mais de um modelo na coleção (o Laravel
@@ -105,30 +94,29 @@ ignora modelo único), e só onde a suíte passa. A suíte inteira deu 4 relaç�
 Daqui em diante, ler o log de uma sessão real (`grep -o '"model":"[^"]*","relation":"[^"]*"' storage/logs/laravel.log | sort | uniq -c`)
 e tratar o que aparecer.
 
+## Achados adiados da simplificação da Inbox 1e/1f (08/12/2026, refactor/simplificar-inbox)
+
+- M2, `app/Jobs/HandleWahaEvent.php` (tentativas do ack) com `app/Services/Inbox/IncomingMessage.php` (filha HD ignorada): se o
+  WAHA mandar `message.ack` com o id da filha HD enviada pelo celular, o ack não acha linha, tenta 6 vezes e grava um
+  `Log::warning` ("Ack descartado"). Quadro de 08/12:
+  - staging: sem filha HD e sem "Ack descartado" com a foto HD enviada pelo celular.
+  - production: 46 avisos em 32 ids, nenhuma filha HD, 7 reações, 6 mensagens ignoradas na entrada (5 enviadas pela API com
+    110 caracteres sem linha em `messages`, 1 mídia do app) e 19 nunca vistas.
+  - Pergunta aberta: os ticks das 5 mensagens enviadas pela API.
+  - Decisão: dono.
+- Upload cancelado, `vendor/livewire/livewire/dist/livewire.csp.esm.js` (~12199), 08/12: depois do cancelamento por rede caída,
+  se a resposta atrasada do `_startUpload` do Livewire chegar quando a rede voltar, o `handleSignedUrl` lê uma fila vazia e
+  lança `TypeError` no console. Se o atendente já tiver começado outro upload com o mesmo nome, esse upload pode subir duas
+  vezes. É raro e é limite do Livewire; resolve-se observando no console. Decisão: dono.
+- Offline que a spec deixou de fora, 08/12: com "wifi sem internet" ou servidor fora e `navigator.onLine === true`, nenhum
+  evento `offline` dispara, então a bandeja e o gravador continuam presos. O mesmo vale para o gravador quando a rede cai durante
+  o `sendVoice` (`$cancelUpload('voice')` não acha nada na fila).
+  - Ideia: tempo-limite de inatividade (opção B da spec, que o dono não quis por ora).
+  - Mais um caso: o reenvio de voz depois de uma falha de fila. O `SendTicketMedia` grava a linha e lança no dispatch; a chave da
+    voz é liberada; então um "Tente de novo" imediato grava outra linha.
+  - Decisão: dono.
+
 ## Pendências maiores já combinadas (não são menores de revisão)
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
 - Futuro app/parte mobile separado (auditoria em `docs/ux-audit/2026-11-15-ux-audit-mobile.md`, branch local `docs/ux-audit-mobile`).
-
-## Achados de 07/12 (navegador leve 2, parte 3)
-
-- 07/12, perf/navegador-leve-2-paginas (#200): `resources/views/livewire/inbox/transcript.blade.php:105` (laço de páginas) e
-  `app/Livewire/Inbox/TranscriptPage.php` (`.lead`).
-  - No staging rc.8, depois de "Ver anteriores", a bolha que abria a página antiga subiu 30 px (de 183 para 153).
-  - Provável causa: a página que era a mais antiga ganha o `lead` e perde o separador de dia e o nome do autor da primeira linha, no
-    POST `.lead`, que chega depois do `loadOlder`.
-  - Conferir se a rolagem pode compensar, ou se o `lead` deve vir no mesmo render.
-  - 07/12, `fix/navegador-leve-2-menores` (medidas em `.superpowers/sdd/2026-12-07-navegador-leve-2-menores/task-5-visual.md`):
-    duas rodadas de compensação no JS (posição da bolha relativa à janela e depois a uma bolha da página de cima) não fecharam:
-    rolagem do usuário logo após o clique saía 24 px fora, dois cliques seguidos 43 px, e uma corrida saltou a altura da página
-    nova. Revertido. Com `overflow-anchor: none` até o `.lead`, a rolagem do usuário e o 2º clique ficam parados, mas o 1º
-    clique ainda desce 19 px (o separador sai e o layout encolhe 49 px). Saída provável: o `lead` vir no mesmo render do
-    `loadOlder` (servidor), não compensação no navegador. **Decisão:** advisor/dono, numa fatia própria.
-  - O "Ver anteriores" já pausava o áudio antes, o que a parte 3 resolveu.
-
-## Achados de 07/12 (navegador leve 2, parte 4)
-
-- 07/12, #201, staging rc.9: o hover e o cartão aberto têm a mesma cor (`--color-muted`), então com o mouse sobre um cartão não dá
-  para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final).
-- 07/12, #201, revisão da Tarefa 3: um cartão que entra na lista num redesenho, com o cliente já digitando, só mostra
-  "digitando…" no próximo evento pelo Echo. O seed da store só roda na carga. Antes da parte 4 já era assim.

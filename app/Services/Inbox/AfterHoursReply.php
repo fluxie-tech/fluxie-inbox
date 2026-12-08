@@ -40,20 +40,22 @@ class AfterHoursReply
     /** `$freshAt` é o que conta como "recente" (a hora em que a mensagem chegou, se ao vivo); sem ele, a hora de envio. */
     public function __invoke(Message $incoming, ?CarbonInterface $freshAt = null): ?Message
     {
-        if (! $this->applies($incoming, $freshAt)) {
+        $hours = $this->applies($incoming, $freshAt);
+
+        if ($hours === null) {
             return null;
         }
 
-        $reply = DB::transaction(function () use ($incoming): ?Message {
+        $reply = DB::transaction(function () use ($incoming, $hours): ?Message {
             $ticket = Ticket::query()->lockForUpdate()->find($incoming->ticket_id);
 
-            if ($ticket === null || ! $this->eligible($ticket, $incoming->sent_at)) {
+            if ($ticket === null || ! $this->eligible($ticket, $incoming->sent_at, $hours)) {
                 return null;
             }
 
             TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'after_hours_reply']);
 
-            return $this->messages->create($ticket, null, $this->text($incoming), MessageOrigin::BOT, autoReply: true);
+            return $this->messages->create($ticket, null, $this->text($incoming, $hours), MessageOrigin::BOT, autoReply: true);
         });
 
         if ($reply !== null) {
@@ -63,28 +65,34 @@ class AfterHoursReply
         return $reply;
     }
 
-    private function applies(Message $incoming, ?CarbonInterface $freshAt): bool
+    /** Os guardas baratos primeiro; só então lê o horário, uma vez, e o devolve (já lido) quando está fechado. */
+    private function applies(Message $incoming, ?CarbonInterface $freshAt): ?BusinessHours
     {
-        return $incoming->direction === MessageDirection::IN
-            && $incoming->origin === MessageOrigin::CONTATO
-            && (bool) Setting::get('after_hours_enabled', true)
-            && abs(now()->diffInSeconds($freshAt ?? $incoming->sent_at)) <= self::FRESH_SECONDS
-            && ! $this->hours->isOpen($incoming->sent_at);
+        if ($incoming->direction !== MessageDirection::IN
+            || $incoming->origin !== MessageOrigin::CONTATO
+            || ! (bool) Setting::get('after_hours_enabled', true)
+            || abs(now()->diffInSeconds($freshAt ?? $incoming->sent_at)) > self::FRESH_SECONDS) {
+            return null;
+        }
+
+        $hours = $this->hours->snapshot();
+
+        return $hours->isOpen($incoming->sent_at) ? null : $hours;
     }
 
-    private function eligible(Ticket $ticket, CarbonInterface $at): bool
+    private function eligible(Ticket $ticket, CarbonInterface $at, BusinessHours $hours): bool
     {
         return $ticket->status !== TicketStatus::ENCERRADO
             && $ticket->status !== TicketStatus::PENDENTE
-            && ! $this->sameClosure($this->lastWarningAt($ticket), $at)
-            && ! $this->sameClosure($this->lastFlowMessageAt($ticket), $at)
+            && ! $this->sameClosure($this->lastWarningAt($ticket), $at, $hours)
+            && ! $this->sameClosure($this->lastFlowMessageAt($ticket), $at, $hours)
             && ! $this->humanRepliedRecently($ticket, $at);
     }
 
     /** `$x` e `$at` caem no mesmo período fechado quando não há tempo de expediente entre eles. */
-    private function sameClosure(?CarbonInterface $x, CarbonInterface $at): bool
+    private function sameClosure(?CarbonInterface $x, CarbonInterface $at, BusinessHours $hours): bool
     {
-        return $x !== null && $this->hours->businessSecondsBetween($x, $at) === 0;
+        return $x !== null && $hours->businessSecondsBetween($x, $at) === 0;
     }
 
     private function lastWarningAt(Ticket $ticket): ?CarbonInterface
@@ -113,21 +121,26 @@ class AfterHoursReply
             ->exists();
     }
 
-    private function text(Message $incoming): string
+    private function text(Message $incoming, BusinessHours $hours): string
     {
         $template = Setting::get('after_hours_message');
 
-        return $this->render(is_string($template) ? $template : null, $incoming->sent_at);
+        return $this->fill(is_string($template) ? $template : null, $incoming->sent_at, $hours);
     }
 
     /** O texto com as variáveis preenchidas; o padrão vale quando o modelo está vazio. Usado também na prévia da tela. */
     public function render(?string $template, CarbonInterface $at): string
     {
+        return $this->fill($template, $at, $this->hours);
+    }
+
+    private function fill(?string $template, CarbonInterface $at, BusinessHours $hours): string
+    {
         $template = $template !== null && trim($template) !== '' ? $template : self::DEFAULT_MESSAGE;
 
         return str_replace(
             ['{{horario}}', '{{proximo_horario}}'],
-            [$this->hours->summary(), $this->hours->nextOpeningLabel($at)],
+            [$hours->summary(), $hours->nextOpeningLabel($at)],
             $template,
         );
     }

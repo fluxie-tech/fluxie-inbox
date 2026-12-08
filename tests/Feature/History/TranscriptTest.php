@@ -18,7 +18,7 @@ class TranscriptTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function render(bool $readonly): string
+    private function render(): string
     {
         $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
         $this->actingAs($user);
@@ -35,12 +35,12 @@ class TranscriptTest extends TestCase
             'failure_reason' => 'Expirou',
         ]);
 
-        return view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => $readonly, 'ticketId' => $ticket->id])->render();
+        return $this->renderTranscript($ticket->messages()->get(), $ticket->id);
     }
 
     public function test_modo_leitura_mostra_a_mensagem_mas_nao_o_reenviar(): void
     {
-        $readonly = $this->render(true);
+        $readonly = $this->render();
 
         $this->assertStringContainsString('Segue a cotacao', $readonly);
         $this->assertStringNotContainsString('Reenviar', $readonly);
@@ -51,7 +51,7 @@ class TranscriptTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
         $ticket = Ticket::factory()->create();
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
 
         $this->assertStringContainsString('Nenhuma mensagem neste atendimento ainda.', $html);
     }
@@ -61,7 +61,7 @@ class TranscriptTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
         $ticket = Ticket::factory()->create();
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
 
         // O estado vazio vive num contêiner que cresce (`flex-1`) e centraliza na vertical; a coluna de leitura é quem dá a altura.
         $this->assertMatchesRegularExpression('/<div\s+class="[^"]*(?<![\w-])flex-1(?![\w-])[^"]*(?<![\w-])justify-center(?![\w-])[^"]*"\s+x-data="conversationContextMenu"/', $html);
@@ -69,14 +69,9 @@ class TranscriptTest extends TestCase
 
     public function test_com_mensagens_o_contenedor_da_conversa_nao_centraliza(): void
     {
-        $html = $this->render(true);
+        $html = $this->render();
 
         $this->assertDoesNotMatchRegularExpression('/justify-center[^>]*x-data="conversationContextMenu"/', $html);
-    }
-
-    public function test_modo_normal_continua_oferecendo_o_reenviar(): void
-    {
-        $this->assertStringContainsString('Reenviar', $this->render(false));
     }
 
     public function test_event_text_rotula_o_encerramento(): void

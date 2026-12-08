@@ -35,6 +35,7 @@ use Illuminate\Notifications\Events\BroadcastNotificationCreated;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Once;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -289,14 +290,27 @@ class AmbienteDeTesteSeederTest extends TestCase
         $this->assertGreaterThanOrEqual(500, mb_strlen($alvo->body));
     }
 
-    public function test_rodar_duas_vezes_nao_duplica_usuarios_nem_canal(): void
+    public function test_cobre_cartoes_com_canal_mais_etiquetas_e_sino_mudo(): void
+    {
+        $this->seed(AmbienteDeTesteSeeder::class);
+
+        Once::flush();
+        $this->assertTrue(Channel::showsNumberInHeader());
+
+        $abertos = Ticket::query()->where('status', '!=', TicketStatus::ENCERRADO)->with(['contact.tags', 'tags'])->get();
+        $this->assertTrue($abertos->contains(fn (Ticket $t) => $t->contact->tags->count() + $t->tags->count() >= 7));
+        $this->assertTrue($abertos->contains(fn (Ticket $t) => $t->isSlaAlarmMuted()));
+    }
+
+    public function test_rodar_duas_vezes_nao_duplica_usuarios_nem_canais_nem_o_cartao_com_detalhes(): void
     {
         $this->seed(AmbienteDeTesteSeeder::class);
         $this->seed(AmbienteDeTesteSeeder::class);
 
         $this->assertSame(1, User::query()->where('email', AmbienteDeTesteSeeder::ADMIN_EMAIL)->count());
         $this->assertSame(1, User::query()->where('email', AmbienteDeTesteSeeder::ATENDENTE_EMAIL)->count());
-        $this->assertSame(1, Channel::query()->count());
+        $this->assertSame(2, Channel::query()->count());
+        $this->assertSame(1, Ticket::query()->whereNotNull('sla_alarm_muted_at')->count());
     }
 
     public function test_recusa_rodar_em_producao(): void

@@ -4,6 +4,8 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -15,10 +17,12 @@ use App\Services\Inbox\TimelineRow;
 use App\Services\Inbox\TranscriptTimeline;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use LogicException;
 use Tests\TestCase;
 
 class TranscriptTimelineTest extends TestCase
@@ -223,11 +227,28 @@ class TranscriptTimelineTest extends TestCase
         $this->assertSame([], $calls);
         $this->assertSame([], $queries);
         foreach ($this->items($rows) as $row) {
-            foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke', 'canNote'] as $field) {
+            foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke'] as $field) {
                 $this->assertFalse($row->view->$field, $field);
             }
             $this->assertSame('none', $row->view->resend);
         }
+    }
+
+    public function test_usa_o_ticket_da_pagina_sem_carga_preguicosa(): void
+    {
+        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
+        $this->ticket->channel()->update(['active' => true]);
+        $ticket = Ticket::query()->with('channel')->findOrFail($this->ticket->id);
+        $this->msg('2026-11-30 10:00', ['wa_message_id' => 'W1']);
+        $messages = Message::query()->where('ticket_id', $ticket->id)->get()->each(fn (Message $m) => $m->load(['contact', 'author']));
+
+        Model::preventLazyLoading();
+        Model::handleLazyLoadingViolationUsing(fn (Model $model, string $relation) => throw new LogicException('Carga preguiçosa: '.$model::class.'::'.$relation));
+
+        $rows = (new TranscriptTimeline)->build($messages, new Collection, self::TZ, $this->now, $me, false, null, $ticket);
+
+        $this->assertTrue($this->items($rows)[0]->view->canReact);
     }
 
     public function test_lead_continua_o_grupo_e_o_dia(): void

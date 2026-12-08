@@ -16,8 +16,13 @@ final class HistoryTicketView
     /** O Inbox abre com 50 e tem "Ver anteriores"; aqui ficam as últimas 200, com aviso. */
     public const MESSAGE_LIMIT = 200;
 
+    public function __construct(private readonly TranscriptTimeline $transcript) {}
+
     /**
-     * @return array{ticket: ?Ticket, messages: Collection<int, Message>, hasMore: bool, events: SupportCollection<int, TicketEvent>, timeline: TicketTimeline, closer: ?string, limit: int}
+     * `conversation` é a conversa montada (somente leitura, no fuso de exibição); `quoted` dá a âncora de cada citada que está na página
+     * (a que ficou para trás aparece sem rolar até ela); `timeline` é o `TicketTimeline` dos eventos.
+     *
+     * @return array{ticket: ?Ticket, hasMore: bool, events: SupportCollection<int, TicketEvent>, timeline: TicketTimeline, closer: ?string, limit: int, conversation: list<TimelineRow>, quoted: array<string, int>}
      */
     public function for(User $user, ?int $ticketId): array
     {
@@ -40,12 +45,13 @@ final class HistoryTicketView
 
         return [
             'ticket' => $ticket,
-            'messages' => $messages,
             'hasMore' => $hasMore,
             'events' => TicketTimeline::changes($events),
             'timeline' => new TicketTimeline($events),
             'closer' => $closer,
             'limit' => self::MESSAGE_LIMIT,
+            'conversation' => $this->transcript->build($messages, new SupportCollection, config()->string('app.display_timezone'), now(), $user, true),
+            'quoted' => $messages->mapWithKeys(fn (Message $message): array => [$message->wa_message_id => $message->id])->all(),
         ];
     }
 }

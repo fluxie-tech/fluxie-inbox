@@ -122,6 +122,23 @@ class IngestMessageTest extends TestCase
         $this->assertSame(['opened', 'message_in'], $ticket->events()->orderBy('id')->pluck('type')->all());
     }
 
+    public function test_mensagem_ao_vivo_nao_rele_o_ticket_para_o_evento(): void
+    {
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+
+        $this->ingest($this->event($this->fromPhone()));
+
+        $insert = collect($queries)->search(fn (string $sql) => str_starts_with($sql, 'insert into "messages"'));
+        $this->assertNotFalse($insert);
+
+        $releituras = collect($queries)->slice($insert + 1)
+            ->filter(fn (string $sql) => str_starts_with($sql, 'select') && str_contains($sql, 'from "tickets"') && str_contains($sql, '"tickets"."id" = ?'));
+        $this->assertCount(0, $releituras);
+    }
+
     public function test_reenvio_do_mesmo_webhook_nao_duplica(): void
     {
         $this->ingest($this->event($this->inbound(), 'message', 'evt_a'));

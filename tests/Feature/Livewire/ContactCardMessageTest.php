@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
@@ -67,6 +68,21 @@ class ContactCardMessageTest extends TestCase
 
         $screen->call('addContact', $this->card->id, 0)->assertSee('Já está nos contatos');
         $this->assertSame(1, Contact::query()->where('wa_id', '5516999990001@c.us')->count());
+    }
+
+    public function test_cartoes_de_contato_da_pagina_fazem_uma_consulta(): void
+    {
+        Message::factory()->for($this->ticket)->create(['type' => 'contact', 'body' => 'Contato: Ana (+55 21 98888-0003)', 'wa_message_id' => 'W4']);
+        Message::factory()->for($this->ticket)->create(['type' => 'contact', 'body' => 'Contato: Caio (+55 31 97777-0004)', 'wa_message_id' => 'W5']);
+        Contact::factory()->create(['wa_id' => '5521988880003@c.us']);
+
+        DB::enableQueryLog();
+        $html = $this->screen()->html();
+        $lookups = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], '"contacts"') && str_contains($q['query'], '"wa_id"'));
+
+        $this->assertCount(1, $lookups);
+        $this->assertSame(1, substr_count($html, 'Já está nos contatos'));
+        $this->assertSame(3, substr_count($html, 'Adicionar aos contatos'));
     }
 
     public function test_numero_com_e_sem_nono_digito_e_o_mesmo_contato(): void

@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 
 class WaitLabelTest extends TestCase
 {
-    /** O texto do servidor é o mesmo que o navegador escreve depois (`relativeTime(..., 'narrow')`), para o card não piscar ao carregar. */
+    /** O texto do servidor é o mesmo que o navegador escreve depois (`relativeTime(iso)`), para o card não piscar ao carregar. */
     public function test_o_texto_do_servidor_e_o_do_navegador(): void
     {
         $now = CarbonImmutable::parse('2026-11-07 12:00:00');

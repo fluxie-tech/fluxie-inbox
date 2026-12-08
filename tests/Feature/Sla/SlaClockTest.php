@@ -319,4 +319,39 @@ class SlaClockTest extends TestCase
         $this->assertNull($ticket->fresh()?->sla_breached_at);
         $this->assertSame(0, $this->breaches($ticket), 'nenhum evento falso na auditoria');
     }
+
+    public function test_agendar_o_sla_le_faixas_e_feriados_uma_vez_por_rodada(): void
+    {
+        $this->at('2026-10-30 10:00');
+        $this->ticket(['waiting_since' => $this->sp('2026-10-30 10:00')]);
+        $this->ticket(['waiting_since' => $this->sp('2026-10-30 10:00')]);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $result = $this->tick();
+
+        $log = DB::getQueryLog();
+        DB::disableQueryLog();
+        $reads = fn (string $table): int => count(array_filter($log, fn (array $q): bool => str_contains($q['query'], 'from "'.$table.'"')));
+
+        $this->assertSame(2, $result['scheduled']);
+        $this->assertSame(1, $reads('business_hours'), 'as faixas são lidas uma vez por rodada, não uma por ticket');
+        $this->assertSame(1, $reads('holidays'), 'os feriados são lidos uma vez por rodada, não uma por ticket');
+    }
+
+    public function test_rodada_sem_ticket_a_agendar_nao_le_o_expediente(): void
+    {
+        $this->at('2026-10-30 10:00');
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->tick();
+
+        $log = DB::getQueryLog();
+        DB::disableQueryLog();
+        $reads = fn (string $table): int => count(array_filter($log, fn (array $q): bool => str_contains($q['query'], 'from "'.$table.'"')));
+
+        $this->assertSame(0, $reads('business_hours'), 'rodada sem ticket não deve ler as faixas');
+        $this->assertSame(0, $reads('holidays'), 'rodada sem ticket não deve ler os feriados');
+    }
 }

@@ -3,9 +3,7 @@
 namespace App\Livewire\Inbox;
 
 use App\Actions\Inbox\MarkTicketSeenByAgent;
-use App\Jobs\MarkTicketSeenJob;
-use App\Models\Message;
-use App\Models\TicketNote;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
@@ -22,11 +20,11 @@ use Livewire\Component;
  * quando a lista muda. Vive fora do `Inbox` para que digitar, abrir painéis e eventos da lista não o toquem; o evento de mensagem (ou o
  * `transcript-refresh` do `Inbox`) apenas avisa as páginas. Os valores padrão são seguros: uma aba aberta antes do deploy pode mandar um
  * snapshot sem as propriedades novas, e o casco então se reconstrói em vez de quebrar.
+ *
+ * @phpstan-import-type State from TranscriptSync
  */
 class Transcript extends Component
 {
-    private const TS = 'Y-m-d H:i:s';
-
     #[Locked]
     public int $ticketId;
 
@@ -74,42 +72,40 @@ class Transcript extends Component
     #[Locked]
     public bool $empty = true;
 
-    public function mount(int $ticketId, TranscriptQuery $query): void
+    /** Só nesta requisição (propriedade privada não vai ao snapshot): o ticket legível, lido uma vez. */
+    private ?Ticket $ticket = null;
+
+    /** @var array{hasMore: bool, capped: bool}|null O `more` que o `loadOlder` já calculou, para o `render` da mesma requisição. */
+    private ?array $more = null;
+
+    public function mount(int $ticketId): void
     {
         $this->ticketId = $ticketId;
-        $this->open($query);
+        $this->open();
     }
 
     /** Monta o estado de quem abre a conversa agora; também reconstrói o casco quando o snapshot veio sem ele. */
-    private function open(TranscriptQuery $query): void
+    private function open(): void
+    {
+        $opened = app(TranscriptSync::class)->open($this->user(), $this->readable());
+
+        $this->apply($opened['state']);
+        $this->newestNoteId = $opened['newestNoteId'];
+    }
+
+    private function user(): User
     {
         $user = auth()->user();
         assert($user instanceof User);
 
-        // Antes de qualquer consulta: o que mudar depois deste instante o delta encontra.
-        $now = now()->format(self::TS);
-        $open = $query->opening($user, $this->ticketId);
-        $ticket = app(TicketLookup::class)->readable($user, $this->ticketId);
+        return $user;
+    }
 
-        $this->nextPage = 1;
-        $pages = [['id' => $this->nextPage++, 'from' => $open['from'], 'to' => $open['live'], 'notes' => '0:0']];
+    private function readable(): ?Ticket
+    {
+        $user = auth()->user();
 
-        if ($open['live'] !== null) {
-            $pages[] = ['id' => $this->nextPage++, 'from' => $open['live'], 'to' => null, 'notes' => '0:0'];
-        }
-
-        $signatures = $query->noteSignatures($user, $this->ticketId, $pages);
-        $this->pages = array_map(fn (array $page): array => [...$page, 'notes' => $signatures[$page['id']]], $pages);
-
-        $messages = Message::query()->where('ticket_id', $this->ticketId);
-        $this->newestId = $ticket === null ? 0 : (clone $messages)->latest('id')->first(['id'])->id ?? 0;
-        $this->seenUpdates = $ticket === null ? [] : $messages->where('updated_at', '>=', $now)->get()
-            ->mapWithKeys(fn (Message $message): array => [$message->id => (string) $message->updated_at?->format(self::TS)])->all();
-        $this->newestNoteId = $ticket === null ? 0 : TicketNote::query()->where('ticket_id', $this->ticketId)->latest('id')->first(['id'])->id ?? 0;
-        $this->canReply = $ticket !== null && $user->can('reply', $ticket);
-        $this->day = now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d');
-        $this->empty = $this->newestId === 0 && ! array_filter($signatures, fn (string $signature): bool => $signature !== '0:0');
-        $this->syncedAt = $now;
+        return $user instanceof User ? $this->ticket ??= app(TicketLookup::class)->readable($user, $this->ticketId) : null;
     }
 
     /** @return array<string, string> */
@@ -169,10 +165,16 @@ class Transcript extends Component
 
         // Só `message.created` traz `direction`. Mensagem do cliente no ticket que está na tela: o atendente a vê, o cliente recebe o "visto".
         if (($payload['direction'] ?? null) === 'in') {
-            MarkTicketSeenJob::dispatch($this->ticketId);
+            $user = auth()->user();
+            $ticket = $this->readable();
 
-            if ($this->visible) {
-                $this->markSeenByAgent();
+            if ($ticket !== null) {
+                assert($user instanceof User); // `readable()` só devolve ticket com usuário logado
+                app(MarkTicketSeenByAgent::class)->tellClient($ticket, $user);
+
+                if ($this->visible) {
+                    $this->markSeenByAgent();
+                }
             }
         }
 
@@ -195,7 +197,7 @@ class Transcript extends Component
             return;
         }
 
-        $ticket = app(TicketLookup::class)->readable($user, $this->ticketId);
+        $ticket = $this->readable();
 
         if ($ticket !== null) {
             app(MarkTicketSeenByAgent::class)($ticket, $user);
@@ -204,23 +206,22 @@ class Transcript extends Component
 
     public function loadOlder(TranscriptQuery $query): void
     {
-        $user = auth()->user();
-        assert($user instanceof User);
+        $ticket = $this->readable();
+        $from = $this->pages[0]['from'] ?? null;
+        $cursor = $ticket === null || $from === null ? null : $query->older($ticket, $from);
 
-        $first = $this->pages[0] ?? null;
-        $cursor = $first === null || $first['from'] === null ? null : $query->older($user, $this->ticketId, $first['from']);
-
-        if ($first === null || $cursor === null) {
+        if ($ticket === null || $cursor === null) {
             return;
         }
 
-        $more = $query->more($user, $this->ticketId, $cursor);
-        $page = ['id' => $this->nextPage++, 'from' => $more['hasMore'] || $more['capped'] ? $cursor : null, 'to' => $first['from'], 'notes' => '0:0'];
-        $page['notes'] = $query->noteSignatures($user, $this->ticketId, [$page])[$page['id']];
+        $this->more = $query->more($ticket, $cursor);
+        $page = ['id' => $this->nextPage++, 'from' => $this->more['hasMore'] || $this->more['capped'] ? $cursor : null, 'to' => $from, 'notes' => '0:0'];
+        $page['notes'] = $query->noteSignatures($ticket, [$page])[$page['id']];
 
         array_unshift($this->pages, $page);
-        // A que era a mais antiga passa a continuar o dia e o grupo da nova.
-        $this->dispatch($this->event($first['id']).'.lead');
+        // A que era a mais antiga deixa de ser a primeira: a chave do laço muda e ela remonta aqui, já com o lead (`oldest=false`).
+        // A viva remontada não pode animar de novo a última bolha.
+        $this->liveBase = null;
     }
 
     #[On('transcript-refresh')]
@@ -269,19 +270,17 @@ class Transcript extends Component
             return;
         }
 
-        if ($this->pages === [] || $this->syncedAt === '') {
+        $state = $this->state();
+
+        if ($state === null) {
             return;
         }
 
         $this->liveBase = $this->newestId;
 
-        $result = app(TranscriptSync::class)->run($user, $this->ticketId, [
-            'pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
-            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty,
-        ], $payload, $all, $liveListens);
+        $result = app(TranscriptSync::class)->run($user, $this->readable(), $state, $payload, $all, $liveListens);
 
-        ['pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
-            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty] = $result['state'];
+        $this->apply($result['state']);
 
         foreach ($result['notify'] as $pageId) {
             $this->dispatch($this->event($pageId));
@@ -292,20 +291,42 @@ class Transcript extends Component
         }
     }
 
+    /**
+     * O estado de agora; nulo no snapshot de antes do deploy (sem as páginas), que o `render` reconstrói.
+     *
+     * @return State|null
+     */
+    private function state(): ?array
+    {
+        if ($this->pages === [] || $this->syncedAt === '') {
+            return null;
+        }
+
+        return [
+            'pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
+            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty,
+        ];
+    }
+
+    /** @param  State  $state */
+    private function apply(array $state): void
+    {
+        ['pages' => $this->pages, 'nextPage' => $this->nextPage, 'newestId' => $this->newestId, 'syncedAt' => $this->syncedAt,
+            'seenUpdates' => $this->seenUpdates, 'canReply' => $this->canReply, 'day' => $this->day, 'empty' => $this->empty] = $state;
+    }
+
     public function render(TranscriptQuery $query): View
     {
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        if ($this->pages === [] || $this->syncedAt === '') {
-            $this->open($query);
+        if ($this->state() === null) {
+            $this->open();
         }
 
         // O casco não tem bolha com nome de transição: quem anima a mensagem nova é a página viva.
         $this->skipTransition();
 
         // O "Ver anteriores" e o teto olham a partir da página mais antiga carregada.
-        $more = $query->more($user, $this->ticketId, $this->pages[0]['from']);
+        $ticket = $this->readable();
+        $more = $this->more ?? ($ticket === null ? ['hasMore' => false, 'capped' => false] : $query->more($ticket, $this->pages[0]['from']));
 
         return view('livewire.inbox.messages', [
             'pages' => $this->pages,

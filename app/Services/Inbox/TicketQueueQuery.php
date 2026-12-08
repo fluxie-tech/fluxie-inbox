@@ -4,6 +4,7 @@ namespace App\Services\Inbox;
 
 use App\Enums\ClosedReason;
 use App\Enums\QueueSort;
+use App\Enums\TagScope;
 use App\Enums\TicketStatus;
 use App\Models\Channel;
 use App\Models\Message;
@@ -38,24 +39,25 @@ final class TicketQueueQuery
 
     /**
      * O que o componente da Fila desenha: a lista aberta (lida uma vez e reaproveitada pela presença e pelo setor), as abas, os
-     * encerrados recentes e as etiquetas (`$withPresence` falso: sem ler a presença do cliente). O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
+     * encerrados recentes, as etiquetas e o "digitando…" do cliente. O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
      *
      * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, pending: EloquentCollection<int, Ticket>, waiting: EloquentCollection<int, Ticket>, active: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{pendentes: int, aguardando: int, meus: int}, showSector: bool, showChannel: bool}
      */
-    public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort, bool $withPresence = true): array
+    public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort): array
     {
         $list = $this->open($user, $tab, $tagId, $search, $sort);
+        $tags = Tag::query()->get();
 
         return [
-            'contactTags' => Tag::sortedByName(Tag::query()->ofContact()->get()),
-            'ticketTags' => Tag::sortedByName(Tag::query()->ofTicket()->get()),
+            'contactTags' => Tag::sortedByName($tags->where('scope', TagScope::CONTATO)),
+            'ticketTags' => Tag::sortedByName($tags->where('scope', TagScope::CONVERSA)),
             'pending' => $list->where('status', TicketStatus::PENDENTE),
             'waiting' => $list->where('status', TicketStatus::AGUARDANDO),
             'active' => $list->where('status', TicketStatus::EM_ATENDIMENTO),
             'closed' => $this->recentlyClosed($user, $tab, $search),
-            // "Digitando…" do cliente guardado no Redis: quem abre a tela no meio da digitação já o vê (os avisos seguintes vêm pelo Reverb).
-            // Só na carga da página: o `queuePresence.init()` lê o atributo uma vez, então num redesenho do Livewire ele vai vazio.
-            'clientPresence' => $withPresence ? app(ClientPresence::class)->states(array_values(array_map(intval(...), $list->modelKeys()))) : [],
+            // "Digitando…" do cliente guardado no Redis: quem abre a tela, ou ganha um cartão num redesenho, no meio da digitação já o vê
+            // (o `queuePresence` semeia de novo quando o atributo muda; os avisos seguintes vêm pelo Reverb).
+            'clientPresence' => app(ClientPresence::class)->states(array_values(array_map(intval(...), $list->modelKeys()))),
             'tabCounts' => $this->counts($user),
             'showSector' => QueueOverview::showSector($list),
             // O selo do número só ajuda quando há mais de um número ativo.

@@ -5,7 +5,6 @@ namespace App\Services\Inbox;
 use App\Models\Message;
 use App\Models\TicketEvent;
 use App\Models\User;
-use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMessageActions;
 
 /**
@@ -37,8 +36,7 @@ class EditTicketMessage
             throw new MessageActionFailed($problem);
         }
 
-        $actions = new WahaMessageActions(new WahaClient($message->channel()->firstOrFail()));
-        $actions->edit((string) $message->chatId(), (string) $message->fullWaId(), $text);
+        WahaMessageActions::for($message)->edit((string) $message->chatId(), (string) $message->fullWaId(), $text);
 
         TicketEvent::create([
             'ticket_id' => $message->ticket_id,

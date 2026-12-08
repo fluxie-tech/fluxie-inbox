@@ -39,6 +39,7 @@ class AnnounceInbound
 
         // Recuperada não toca o som de "mensagem nova" nem manda "visto" ao cliente por mensagem antiga: só a lista e o ticket se atualizam.
         if ($mode === IngestMode::LIVE) {
+            $message->setRelation('ticket', $ticket); // o evento lê o ticket: evita a releitura
             MessageCreated::dispatch($message);
             // O cliente acabou de escrever: abre a janela curta em que a presença dele (digitando, gravando) é assinada.
             SubscribeClientPresenceJob::whenClientWrote($ticket->id, $incoming->fromMe);

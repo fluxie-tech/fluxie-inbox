@@ -51,7 +51,10 @@ class CloseTicket
             return $closed;
         });
 
-        $ticket->refresh();
+        // Quando fechou, o refresh de dentro da transação já deixou o ticket atualizado.
+        if (! $closed) {
+            $ticket->refresh();
+        }
 
         return $closed;
     }

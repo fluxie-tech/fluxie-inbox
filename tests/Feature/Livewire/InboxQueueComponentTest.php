@@ -15,7 +15,6 @@ use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Inbox\ClientPresence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
@@ -108,7 +107,7 @@ class InboxQueueComponentTest extends TestCase
 
         $this->queue()
             ->assertSeeHtml('wire:click="$parent.select(')
-            ->assertSeeHtml('x-on:click="$store.openTicket.set(')
+            ->assertSeeHtml('x-on:click="$store.openTicket.open(')
             ->assertSeeHtml('x-bind:aria-current="$store.openTicket.is(');
     }
 
@@ -177,16 +176,14 @@ class InboxQueueComponentTest extends TestCase
             ->assertSeeHtml('data-presence-ttl=');
     }
 
-    public function test_redesenho_pelo_livewire_nao_le_a_presenca(): void
+    public function test_redesenho_pelo_livewire_le_a_presenca(): void
     {
-        $ticket = $this->ticket('Alice Aberta');
-        Cache::put('client-presence:'.$ticket->id, 'digitando', 60);
+        $this->ticket('Alice Aberta');
+        $queue = $this->queue();
 
-        $queue = $this->queue()->assertSeeHtml('digitando');
+        $beto = $this->ticket('Beto Novo');
+        Cache::put('client-presence:'.$beto->id, 'digitando', 60);
 
-        $this->mock(ClientPresence::class, fn ($m) => $m->shouldNotReceive('states'));
-
-        $this->ticket('Beto Novo');
-        $queue->call('refresh')->assertSee('Beto Novo')->assertSeeHtml('data-client-presence="[]"');
+        $queue->call('refresh')->assertSee('Beto Novo')->assertSeeHtml('&quot;'.$beto->id.'&quot;:&quot;digitando&quot;');
     }
 }

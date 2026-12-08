@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\Inbox\InboundRow;
 use App\Services\Inbox\IncomingMessage;
 use App\Services\Inbox\LastInboundMark;
+use App\Services\Inbox\OfflineSchedule;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\SendTicketMessage;
@@ -484,5 +485,41 @@ class PresenceSendTest extends TestCase
         $ids = Queue::pushed(SendTicketMessageJob::class)->map(fn ($job) => $job->messageId)->values()->all();
         $this->assertSame(Message::query()->orderBy('id')->pluck('id')->all(), $ids);
         $this->assertSame('outbound', Queue::pushed(SendTicketMessageJob::class)->first()->queue);
+    }
+
+    public function test_envio_le_o_canal_uma_vez(): void
+    {
+        Queue::fake();
+        Http::fake(['*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'Segue o orcamento');
+
+        $channelQueries = 0;
+        DB::listen(function ($query) use (&$channelQueries): void {
+            $channelQueries += str_contains($query->sql, 'from "channels"') ? 1 : 0;
+        });
+
+        app(SendTicketMessage::class)->deliver($message);
+
+        $this->assertSame(1, $channelQueries);
+    }
+
+    public function test_token_do_offline_dura_mais_que_o_atraso(): void
+    {
+        $this->freezeTime();
+        Queue::fake();
+        Cache::spy();
+
+        app(OfflineSchedule::class)->schedule($this->channel, 400);
+
+        Cache::shouldHaveReceived('put')->withArgs(
+            fn ($key, $value, $ttl): bool => $key === "presence-offline:{$this->channel->id}" && $ttl->getTimestamp() - now()->getTimestamp() >= 400 + 600,
+        )->once();
+    }
+
+    public function test_offline_de_canal_apagado_termina_sem_erro(): void
+    {
+        (new GoOfflineJob(999999, 'x'))->handle(app(Presence::class));
+
+        $this->addToAssertionCount(1);
     }
 }

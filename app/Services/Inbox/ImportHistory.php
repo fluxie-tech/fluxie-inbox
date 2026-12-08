@@ -69,11 +69,15 @@ class ImportHistory
                 if ($message?->wasRecentlyCreated === true) {
                     $messages++;
                     $tickets[$message->ticket_id] = true;
-                    $open && $openTickets[$message->ticket_id] = true;
+                    if ($open) {
+                        $openTickets[$message->ticket_id] = true;
+                    }
                 }
             }
 
-            str_ends_with($peer, '@lid') && ($this->resolveLid)($channel, $peer);
+            if (str_ends_with($peer, '@lid')) {
+                ($this->resolveLid)($channel, $peer);
+            }
         }
 
         $this->complete = true;
@@ -126,6 +130,7 @@ class ImportHistory
         foreach ($chats as &$items) {
             usort($items, fn (array $a, array $b): int => $a[1]->sentAt <=> $b[1]->sentAt);
         }
+        unset($items);
 
         return $chats;
     }

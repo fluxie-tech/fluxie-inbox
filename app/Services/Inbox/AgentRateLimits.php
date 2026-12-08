@@ -11,6 +11,9 @@ final class AgentRateLimits
     /** "Gravando áudio…" chega a cada poucos segundos; limite próprio, mais folgado que o de envio. */
     private const PRESENCE_PER_MINUTE = 20;
 
+    /** O "parou de digitar" tem teto próprio, separado do "digitando", para não gastar o dele. */
+    private const PRESENCE_OFF_PER_MINUTE = 60;
+
     /** Freio contra conta comprometida ou laço no navegador: reserva `$count` envios, ou nenhum se não cabem. */
     public function reserveSends(User $user, int $count): bool
     {
@@ -21,8 +24,8 @@ final class AgentRateLimits
             return false;
         }
 
-        for ($i = 0; $i < $count; $i++) {
-            RateLimiter::hit($key, 60);
+        if ($count > 0) {
+            RateLimiter::increment($key, 60, $count);
         }
 
         return true;
@@ -37,5 +40,10 @@ final class AgentRateLimits
     public function allowPresence(User $user): bool
     {
         return RateLimiter::attempt('presence:'.$user->id, self::PRESENCE_PER_MINUTE, fn (): bool => true, 60) === true;
+    }
+
+    public function allowPresenceOff(User $user): bool
+    {
+        return RateLimiter::attempt('presence-off:'.$user->id, self::PRESENCE_OFF_PER_MINUTE, fn (): bool => true, 60) === true;
     }
 }

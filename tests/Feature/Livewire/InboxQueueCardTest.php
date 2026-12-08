@@ -349,6 +349,44 @@ class InboxQueueCardTest extends TestCase
         $this->assertStringNotContainsString('font-mono opacity-70', $html);
     }
 
+    private function unreadTicket(array $override = []): Ticket
+    {
+        $ticket = $this->ticket($override);
+        Message::factory()->for($ticket)->count(2)->create(['direction' => MessageDirection::IN, 'sent_at' => now()->subMinutes(3)]);
+
+        return $ticket;
+    }
+
+    public function test_cartao_com_nao_lidas_do_usuario_marca_o_selo_que_o_visto_zera(): void
+    {
+        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->unreadTicket(['assigned_user_id' => $me->id]);
+        $this->unreadTicket(['assigned_user_id' => null]);
+
+        $html = Livewire::actingAs($me)->test(Queue::class)->html();
+
+        $this->assertSame(2, substr_count($html, 'data-seen-on-open=""'));
+        // O "lido" é posto à mão no clique: um `x-bind` seria apagado pelo redesenho junto com o que o servidor manda.
+        $this->assertStringContainsString('$store.openTicket.open(', $html);
+        $this->assertStringNotContainsString('x-bind:data-read', $html);
+        $this->assertStringNotContainsString(':data-read', $html);
+    }
+
+    public function test_cartao_de_outro_atendente_nao_marca_o_selo(): void
+    {
+        $this->unreadTicket(['assigned_user_id' => User::factory()->create()->id]);
+
+        $this->assertStringContainsString('data-testid="card-unread"', $this->html());
+        $this->assertStringNotContainsString('data-seen-on-open=""', $this->html());
+    }
+
+    public function test_cartao_sem_nao_lidas_nao_marca_o_selo(): void
+    {
+        $this->ticket();
+
+        $this->assertStringNotContainsString('data-seen-on-open=""', $this->html());
+    }
+
     public function test_icone_do_canal_aparece_sobre_o_avatar(): void
     {
         $this->ticket();
@@ -665,6 +703,26 @@ class InboxQueueCardTest extends TestCase
         $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\] \.queue-time\s*\{[^}]*var\(--color-ink-2\)/', $css);
     }
 
+    public function test_selo_de_nao_lidas_leva_data_unread_badge_alem_do_testid(): void
+    {
+        $this->unreadTicket();
+
+        $this->assertMatchesRegularExpression('/<span data-testid="card-unread"[^>]*data-unread-badge|<span data-unread-badge[^>]*data-testid="card-unread"/', $this->html());
+    }
+
+    /** O cartão aberto ganha barra de destaque; o texto cinza (hora, meta, "+N", protocolo) sobe para `ink-2` no hover e no aberto, onde o fundo `muted` tira o contraste do `ink-3`. */
+    public function test_css_do_card_aberto_tem_barra_e_texto_cinza_passa_a_ink_2(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+
+        $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\]\s*\{[^}]*box-shadow:\s*inset [^;}]*var\(--color-accent\)/', $css);
+        $this->assertMatchesRegularExpression('/@media \(hover: hover\)\s*\{(?:(?!\r?\n\}).)*\.queue-card:hover \.text-ink-3[^{]*\{[^}]*var\(--color-ink-2\)/s', $css);
+        $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\] \.text-ink-3[^{]*\{[^}]*var\(--color-ink-2\)/', $css);
+        $this->assertMatchesRegularExpression('/@media \(hover: hover\)\s*\{(?:(?!\r?\n\}).)*\.queue-card:hover \.queue-time[^{]*\{[^}]*var\(--color-ink-2\)/s', $css);
+        $this->assertMatchesRegularExpression('/\[data-unread-badge\]\s*\{\s*display: none/', $css);
+        $this->assertStringNotContainsString('[data-testid="card-unread"]', $css);
+    }
+
     public function test_card_nao_imprime_atributo_sem_escape(): void
     {
         // A tag de abertura do botão (o ícone do canal, dentro dele, é SVG fixo do enum e pode sair cru).
@@ -769,6 +827,42 @@ class InboxQueueCardTest extends TestCase
                 $this->assertSame(1, $first->length);
                 $this->assertStringContainsString('self-center', $first->item(0)->getAttribute('class'));
             }
+        }
+    }
+
+    /** A linha do título guarda a ordem dos sinais: compacto `digitando, cadeado, alarme, SLA, hora, não lidas`; confortável o mesmo sem "digitando" e sem as não lidas (que ficam na prévia). */
+    public function test_linha_do_titulo_do_cartao_tem_a_mesma_ordem_de_sinais_nos_dois_modos(): void
+    {
+        $this->travelTo(now()->startOfMinute());
+        $ticket = $this->ticket([
+            'auto_close_paused_at' => now(),
+            'waiting_since' => now()->subMinutes(30),
+            'sla_warn_at' => now()->subMinutes(20),
+            'sla_due_at' => now()->subMinutes(10),
+            'sla_alarm_muted_at' => now(),
+        ]);
+        Message::factory()->for($ticket)->count(2)->create(['direction' => MessageDirection::IN, 'sent_at' => now()->subMinutes(3)]);
+        $quiet = $this->ticket(['contact_id' => Contact::factory()->create()->id]);
+        $rowOf = fn (Ticket $t): string => '//*[@data-testid="card-time"][@*[name()="wire:key"]="card-time-'.$t->id.'"]/parent::*';
+        $row = $rowOf($ticket);
+        $order = fn (string $html, string $row): array => array_map(
+            fn (\DOMElement $n): string => $n->getAttribute('data-testid'),
+            iterator_to_array($this->xpath($html)->query($row.'/*[@data-testid]')),
+        );
+
+        $compact = Livewire::actingAs($this->compactUser())->test(Queue::class)->html();
+        $comfortable = $this->html();
+
+        $this->assertSame(['card-typing', 'keep-open-lock', 'sla-alarm-muted', 'card-sla', 'card-time', 'card-unread'], $order($compact, $row));
+        $this->assertSame(['keep-open-lock', 'sla-alarm-muted', 'card-sla', 'card-time'], $order($comfortable, $row));
+        $this->assertSame(1, $this->xpath($comfortable)->query('//*[@data-testid="card-preview"]/*[@data-testid="card-unread"]')->length);
+        $this->assertSame(1, $this->xpath($compact)->query($row.'/*[@x-show][@data-testid="card-time"]')->length, 'só o compacto esconde a hora enquanto digita');
+        $this->assertSame(0, $this->xpath($comfortable)->query($row.'/*[@x-show][@data-testid="card-time"]')->length);
+
+        // Sem sinal nenhum: só a hora (no compacto, com o `digitando` que sempre existe), e sem `title`.
+        foreach ([[$compact, ['card-typing', 'card-time']], [$comfortable, ['card-time']]] as [$html, $expected]) {
+            $this->assertSame($expected, $order($html, $rowOf($quiet)));
+            $this->assertFalse($this->xpath($html)->query($rowOf($quiet).'/*[@data-testid="card-time"]')->item(0)->hasAttribute('title'));
         }
     }
 }

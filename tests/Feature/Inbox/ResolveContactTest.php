@@ -349,4 +349,20 @@ class ResolveContactTest extends TestCase
 
         $this->assertSame('Maria da chapa', $contact->fresh()?->nickname);
     }
+
+    public function test_contato_novo_de_lid_consulta_o_lid_uma_vez(): void
+    {
+        $lidSelects = 0;
+        DB::listen(function ($query) use (&$lidSelects): void {
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"contacts"') && str_contains($query->sql, '"lid" = ?')) {
+                $lidSelects++;
+            }
+        });
+
+        $contact = $this->resolve('123456789@lid');
+
+        $this->assertSame(1, $lidSelects);
+        $this->assertSame('123456789@lid', $contact->fresh()?->lid);
+        $this->assertNull($contact->fresh()?->wa_id);
+    }
 }

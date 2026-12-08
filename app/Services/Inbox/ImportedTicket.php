@@ -34,7 +34,7 @@ class ImportedTicket
             ->orderBy('opened_at')
             ->get();
 
-        $ticket = $near->shift();
+        $ticket = $near->first();
 
         if ($ticket === null) {
             return Ticket::create([
@@ -47,11 +47,14 @@ class ImportedTicket
             ]);
         }
 
-        foreach ($near as $other) {
+        foreach ($near->skip(1) as $other) {
             Message::query()->where('ticket_id', $other->id)->update(['ticket_id' => $ticket->id]);
-            LastInboundMark::forget($ticket->id);
             $ticket->closed_at = $ticket->closed_at?->max($other->closed_at);
             $other->delete();
+        }
+
+        if ($near->count() > 1) {
+            LastInboundMark::forget($ticket->id);
         }
 
         $ticket->opened_at = $ticket->opened_at->min($sentAt);

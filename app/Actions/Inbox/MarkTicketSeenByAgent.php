@@ -5,6 +5,7 @@ namespace App\Actions\Inbox;
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Events\TicketSeen;
+use App\Jobs\MarkTicketSeenJob;
 use App\Models\Ticket;
 use App\Models\User;
 
@@ -14,11 +15,17 @@ use App\Models\User;
  */
 class MarkTicketSeenByAgent
 {
+    /** O cliente recebe o "visto" só se o usuário atende o ticket (ou ele está sem dono): quem só espia não o manda. */
+    public function tellClient(Ticket $ticket, User $by): void
+    {
+        if ($ticket->isMineOrUnassigned($by)) {
+            MarkTicketSeenJob::dispatch($ticket->id);
+        }
+    }
+
     public function __invoke(Ticket $ticket, User $by, bool $announce = true): void
     {
-        $mine = $ticket->assigned_user_id === null || $ticket->assigned_user_id === $by->id;
-
-        if (! $mine || $ticket->status === TicketStatus::ENCERRADO) {
+        if (! $ticket->isMineOrUnassigned($by) || $ticket->status === TicketStatus::ENCERRADO) {
             return;
         }
 
