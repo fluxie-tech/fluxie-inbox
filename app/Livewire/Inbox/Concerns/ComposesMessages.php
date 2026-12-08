@@ -14,6 +14,7 @@ use App\Services\Inbox\QuickReplyLookup;
 use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\SendOnce;
 use App\Services\Inbox\SendTicketMedia;
+use Illuminate\Support\MessageBag;
 use InvalidArgumentException;
 use Livewire\Attributes\Renderless;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -278,8 +279,11 @@ trait ComposesMessages
         $this->voice?->delete();
     }
 
-    /** Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. */
-    public function sendVoice(int $ticketId, ?int $anchorId = null, bool $confirmed = false): void
+    /**
+     * Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. Verdadeiro = nada mais a fazer
+     * (saiu, ou não há o que enviar); falso = a gravação ficou à espera (pergunta, assumir perdido ou erro em `voice`) e a prévia deve ficar.
+     */
+    public function sendVoice(int $ticketId, ?int $anchorId = null, bool $confirmed = false): bool
     {
         $ticket = $this->readableTicket();
 
@@ -288,7 +292,7 @@ trait ComposesMessages
             $this->voice?->delete();
             $this->voice = null;
 
-            return;
+            return true;
         }
 
         $claims = $this->authorizeCompose($ticket);
@@ -298,7 +302,7 @@ trait ComposesMessages
         $file = $this->voice;
 
         if ($file === null) {
-            return;
+            return true;
         }
 
         // A gravação nasceu em outra conversa (o atendente trocou de ticket no meio): nunca vai para a que está na tela.
@@ -306,20 +310,25 @@ trait ComposesMessages
             $this->voice = null;
             $file->delete();
 
-            return;
+            return true;
         }
 
         // A gravação já subida fica à espera da resposta do diálogo: o "Enviar" reenvia a mesma.
         if ($this->mustConfirmSend($ticket, $anchorId, $confirmed)) {
-            return;
+            return false;
         }
 
         if (! $this->claimedVoice($ticket, $file, $claims)) {
-            return;
+            return false;
         }
 
         $file->delete();
         $this->dispatch('transcript-refresh');
+
+        /** @var MessageBag $errors */
+        $errors = $this->getErrorBag();
+
+        return ! $errors->has('voice');
     }
 
     /**

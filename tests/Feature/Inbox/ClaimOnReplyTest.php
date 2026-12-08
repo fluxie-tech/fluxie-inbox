@@ -117,7 +117,7 @@ class ClaimOnReplyTest extends TestCase
     {
         $voice = UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64));
 
-        $this->inbox()->set('voice', $voice)->call('sendVoice', $this->ticket->id);
+        $this->inbox()->set('voice', $voice)->call('sendVoice', $this->ticket->id)->assertReturned(true);
 
         $this->assertSame($this->me->id, $this->ticket->refresh()->assigned_user_id);
         $this->assertSame(1, $this->mine());
@@ -154,6 +154,7 @@ class ClaimOnReplyTest extends TestCase
         $this->maria($this->ticket);
 
         $component->call('sendVoice', $this->ticket->id)
+            ->assertReturned(fn ($retorno) => $retorno === false)
             ->assertSet('notice', 'Maria assumiu esta conversa antes de você.')
             ->assertNotSet('voice', null);
 
@@ -271,6 +272,7 @@ class ClaimOnReplyTest extends TestCase
     public function test_voz_invalida_nao_assume(): void
     {
         $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', 'isto nao e ogg'))->call('sendVoice', $this->ticket->id)
+            ->assertReturned(fn ($retorno) => $retorno === false)
             ->assertHasErrors('voice');
 
         $this->assertNull($this->ticket->refresh()->assigned_user_id);
@@ -282,7 +284,7 @@ class ClaimOnReplyTest extends TestCase
         RateLimiter::hit('send-message:'.$this->me->id, 60);
         $voice = UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat(' ', 64));
 
-        $this->inbox()->set('voice', $voice)->call('sendVoice', $this->ticket->id)->assertHasErrors('voice');
+        $this->inbox()->set('voice', $voice)->call('sendVoice', $this->ticket->id)->assertReturned(fn ($retorno) => $retorno === false)->assertHasErrors('voice');
 
         $this->assertNull($this->ticket->refresh()->assigned_user_id);
         $this->assertSame(0, $this->mine());

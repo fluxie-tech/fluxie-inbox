@@ -185,21 +185,33 @@ document.addEventListener('alpine:init', () => {
                 'voice',
                 file,
                 async () => {
-                    await $wire.sendVoice(ticketId, this.anchor, false);
+                    try {
+                        let sent = await $wire.sendVoice(ticketId, this.anchor, false);
 
-                    // Alguém respondeu enquanto gravava: a gravação já subida fica no servidor; "Enviar" reenvia a mesma, "Cancelar" mantém a prévia.
-                    if ($wire.confirmSendQuestion) {
-                        if (await askConfirm($wire.confirmSendQuestion, 'Enviar')) {
-                            await $wire.sendVoice(ticketId, this.anchor, true);
-                        } else {
-                            await $wire.dismissSendQuestion();
+                        // Alguém respondeu enquanto gravava: a gravação já subida fica no servidor; "Enviar" reenvia a mesma, "Cancelar" mantém a prévia.
+                        if ($wire.confirmSendQuestion) {
+                            if (!(await askConfirm($wire.confirmSendQuestion, 'Enviar'))) {
+                                await $wire.dismissSendQuestion();
+                                this.sending = false;
+
+                                return;
+                            }
+
+                            sent = await $wire.sendVoice(ticketId, this.anchor, true);
+                        }
+
+                        // Recusado pelo servidor (erro, assumir perdido): a prévia fica para tentar de novo.
+                        if (sent === false) {
                             this.sending = false;
 
                             return;
                         }
-                    }
 
-                    this.discard();
+                        this.discard();
+                    } catch {
+                        this.sending = false;
+                        this.error = 'Não foi possível enviar o áudio. Tente de novo.';
+                    }
                 },
                 () => {
                     this.sending = false;
