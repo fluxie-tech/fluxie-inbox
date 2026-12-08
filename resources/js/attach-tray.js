@@ -43,6 +43,8 @@ document.addEventListener('alpine:init', () => {
                             resolve();
                         }, () => {});
                     });
+                } catch {
+                    this.notice = `Não foi possível enviar ${file.name}.`;
                 } finally {
                     this.uploading -= 1;
                 }

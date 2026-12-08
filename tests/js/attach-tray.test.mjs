@@ -21,11 +21,11 @@ after(() => {
     }
 });
 
-function novo({ mode = 'reply', upload = (name, file, ok) => ok() } = {}) {
+function novo({ mode = 'reply', upload = (name, file, ok) => ok(), commit = () => {} } = {}) {
     const chamadas = [];
     const $wire = {
         $upload: (...args) => { chamadas.push(['$upload', args[1].name]); upload(...args); },
-        commitUpload: (id) => { chamadas.push(['commitUpload', id]); },
+        commitUpload: (id) => { chamadas.push(['commitUpload', id]); return commit(id); },
     };
     const bandeja = factories.attachTray($wire, 7);
     bandeja.mode = mode;
@@ -60,6 +60,23 @@ test('falha no upload avisa o nome do arquivo', async () => {
     await bandeja.addFiles([arquivo('foto.png')]);
 
     assert.equal(bandeja.notice, 'Não foi possível enviar foto.png.');
+    assert.equal(bandeja.uploading, 0);
+});
+
+test('commitUpload que rejeita avisa e segue para o próximo arquivo', async () => {
+    let commits = 0;
+    const { bandeja, chamadas } = novo({
+        commit: () => (++commits === 1 ? Promise.reject(new Error('recusado')) : undefined),
+    });
+
+    await bandeja.addFiles([arquivo('a.png'), arquivo('b.png')]);
+
+    assert.equal(bandeja.notice, 'Não foi possível enviar a.png.');
+    assert.deepEqual(chamadas, [
+        ['$upload', 'a.png'], ['commitUpload', 7],
+        ['$upload', 'b.png'], ['commitUpload', 7],
+        ['$dispatch', 'attachments-changed'],
+    ]);
     assert.equal(bandeja.uploading, 0);
 });
 

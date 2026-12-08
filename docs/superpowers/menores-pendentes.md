@@ -135,9 +135,6 @@ e tratar o que aparecer.
   falha de resultado incerto (a conexão cai depois que o servidor já enfileirou, ou um 500 depois do `storeVoice`). A voz não tem
   `SendOnce` (`app/Services/Inbox/SendOnce.php`), então o reenvio pode mandar o áudio duas vezes. Raro. Ideia: código por envio também
   na voz. Decisão: dono.
-- 08/12, `resources/js/attach-tray.js:41`: se o `commitUpload` rejeitar (rede caída depois do upload), a rejeição sobe pelo `await`: o
-  laço para nos arquivos seguintes, o `attachments-changed` não sai e não aparece aviso. Já existia antes. Ideia: `try/catch` no
-  `commitUpload` com o mesmo aviso do C-1. Decisão: dono.
 
 ## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
 
