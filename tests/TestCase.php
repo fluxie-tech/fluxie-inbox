@@ -3,10 +3,12 @@
 namespace Tests;
 
 use App\Models\Setting;
+use App\Services\Inbox\TranscriptTimeline;
 use App\Services\Setup\SetupState;
 use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
@@ -75,5 +77,14 @@ abstract class TestCase extends BaseTestCase
         ));
 
         $this->assertSame([], $classes, 'Jobs na fila além do broadcast: '.implode(', ', $classes));
+    }
+
+    /** A conversa do Histórico como o `HistoryTicketView` a entrega ao Blade: já montada, com o fuso e as âncoras. */
+    protected function renderTranscript(Collection $messages, int $ticketId, bool $readonly = true): string
+    {
+        $tz = config()->string('app.display_timezone');
+        $conversation = app(TranscriptTimeline::class)->build($messages, new Collection, $tz, now(), auth()->user(), $readonly);
+
+        return view('livewire.inbox.transcript', ['conversation' => $conversation, 'quoted' => $messages->pluck('id', 'wa_message_id')->all(), 'tz' => $tz, 'readonly' => $readonly, 'ticketId' => $ticketId])->render();
     }
 }

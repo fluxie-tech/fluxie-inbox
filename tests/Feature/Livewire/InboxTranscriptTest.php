@@ -771,7 +771,7 @@ class InboxTranscriptTest extends TestCase
         $this->assertSame(1, substr_count($html, 'bubble--menu'), 'só a bolha com menu reserva espaço, e só no toque');
 
         $this->actingAs($me);
-        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $readonly = $this->renderTranscript($ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), $ticket->id);
         $this->assertStringNotContainsString('data-menu-button', $readonly);
         $this->assertStringNotContainsString('bubble--menu', $readonly);
     }
@@ -843,7 +843,7 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'Ok')->update(['wa_message_id' => 'W2']);
         $this->actingAs($me);
-        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $readonly = $this->renderTranscript($ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), $ticket->id);
         $this->assertStringNotContainsString('data-menu-button', $readonly);
         $this->assertStringNotContainsString('data-float', $readonly);
 
@@ -869,7 +869,7 @@ class InboxTranscriptTest extends TestCase
         $this->say($ticket, 'Oi')->update(['wa_message_id' => 'W1']);
         $this->actingAs($me);
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $html = $this->renderTranscript($ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), $ticket->id);
 
         $this->assertStringNotContainsString('data-menu-button', $html);
     }
@@ -1013,7 +1013,7 @@ class InboxTranscriptTest extends TestCase
 
         $this->say($ticket, 'ok')->update(['wa_message_id' => 'W3']);
         $this->actingAs($me);
-        $readonly = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $readonly = $this->renderTranscript($ticket->messages()->with(['reactions', 'edits', 'ticket.channel', 'author'])->get(), $ticket->id);
 
         $this->assertStringNotContainsString('data-float', $readonly);
     }

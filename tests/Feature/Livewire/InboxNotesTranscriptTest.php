@@ -122,7 +122,7 @@ class InboxNotesTranscriptTest extends TestCase
         [$me, $ticket] = $this->mine();
         $message = Message::factory()->for($ticket)->create();
 
-        $html = view('livewire.inbox.transcript', ['messages' => collect([$message->load(['reactions', 'edits', 'ticket.channel', 'contact'])]), 'readonly' => true, 'ticketId' => $message->ticket_id])->render();
+        $html = $this->renderTranscript(collect([$message->load(['reactions', 'edits', 'ticket.channel', 'contact'])]), $message->ticket_id);
 
         $this->assertStringNotContainsString('note-card', $html);
     }

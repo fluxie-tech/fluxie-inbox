@@ -8,20 +8,13 @@
 <span wire:key="ticket-channel-{{ $ticketId }}" x-data="ticketChannel({{ $ticketId }})" hidden aria-hidden="true"></span>
 
 @php
-    $tz = config('app.display_timezone');
-
     if (isset($pages)) {
         // O casco do Inbox: as bolhas vêm das páginas (`TranscriptPage`), cada uma com o seu intervalo; aqui só o que é da conversa inteira.
         $timeline = [];
         $isEmpty = $empty;
     } else {
-        // Histórico: uma conversa só, sem páginas. Só as 20 últimas bolhas levam nome de transição, e só no Inbox (`$animate`).
-        // Cada nome é único na página e o morph custa por nome.
-        $recentIds = $messages->take(-20)->pluck('id');
-        // Só as mensagens que estão na página têm âncora; a citada que ficou para trás aparece sem rolar até ela.
-        $quoted = $messages->pluck('id', 'wa_message_id');
-        // Notas internas (só no Inbox; o Histórico não passa `$notes`) entram na conversa pelo horário, com separador de dia e grupos por autor.
-        $timeline = app(\App\Services\Inbox\TranscriptTimeline::class)->build($messages, $notes ?? collect(), $tz, now(), auth()->user(), $readonly);
+        // Histórico: uma conversa só, sem páginas, já montada em `HistoryTicketView` (`$conversation`, `$quoted` e `$tz` vêm de quem inclui).
+        $timeline = $conversation;
         $isEmpty = count($timeline) === 0;
     }
 @endphp

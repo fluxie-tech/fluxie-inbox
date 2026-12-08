@@ -35,7 +35,7 @@ class TranscriptTest extends TestCase
             'failure_reason' => 'Expirou',
         ]);
 
-        return view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => $readonly, 'ticketId' => $ticket->id])->render();
+        return $this->renderTranscript($ticket->messages()->get(), $ticket->id, $readonly);
     }
 
     public function test_modo_leitura_mostra_a_mensagem_mas_nao_o_reenviar(): void
@@ -51,7 +51,7 @@ class TranscriptTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
         $ticket = Ticket::factory()->create();
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
 
         $this->assertStringContainsString('Nenhuma mensagem neste atendimento ainda.', $html);
     }
@@ -61,7 +61,7 @@ class TranscriptTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
         $ticket = Ticket::factory()->create();
 
-        $html = view('livewire.inbox.transcript', ['messages' => $ticket->messages()->get(), 'readonly' => true, 'ticketId' => $ticket->id])->render();
+        $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
 
         // O estado vazio vive num contêiner que cresce (`flex-1`) e centraliza na vertical; a coluna de leitura é quem dá a altura.
         $this->assertMatchesRegularExpression('/<div\s+class="[^"]*(?<![\w-])flex-1(?![\w-])[^"]*(?<![\w-])justify-center(?![\w-])[^"]*"\s+x-data="conversationContextMenu"/', $html);
