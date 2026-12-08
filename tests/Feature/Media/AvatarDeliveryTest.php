@@ -213,6 +213,19 @@ class AvatarDeliveryTest extends TestCase
         $this->actingAs($viewer)->get($big->avatarUrl())->assertNotFound();
     }
 
+    public function test_foto_de_contato_so_e_buscada_no_cdn_do_whatsapp(): void
+    {
+        Http::fake();
+        $viewer = User::factory()->create();
+
+        foreach (['https://169.254.169.254/latest', 'https://redis.interno/x.jpg', 'https://pps.whatsapp.net.atacante.com/x.jpg', 'https://whatsapp.net@10.0.0.1/x.jpg'] as $url) {
+            $contact = Contact::factory()->create(['avatar_url' => $url]);
+            $this->actingAs($viewer)->get($contact->avatarUrl())->assertNotFound();
+        }
+
+        Http::assertNothingSent();
+    }
+
     public function test_304_sai_antes_de_abrir_o_objeto_no_disco(): void
     {
         $viewer = User::factory()->create();
