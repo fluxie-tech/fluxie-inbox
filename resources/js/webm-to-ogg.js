@@ -1,6 +1,7 @@
 // Remux de uma gravação WebM/Opus (o que o Chrome grava) para OGG/Opus, sem recodificar: os pacotes Opus são os mesmos, só o
 // contêiner muda. O WhatsApp aceita voz em OGG/Opus mono, então o WAHA não precisa converter o arquivo (e o gerador de onda dele
-// recebe um OGG com assinatura reconhecível). Qualquer coisa fora do esperado devolve `null`: quem chama descarta a gravação (o atendente vê "Não foi possível preparar a gravação. Grave de novo.") e o WebM não vai ao servidor.
+// recebe um OGG com assinatura reconhecível). Qualquer coisa fora do esperado devolve `null`: quem chama descarta a
+// gravação (o atendente vê "Não foi possível preparar a gravação. Grave de novo.") e o WebM não vai ao servidor.
 
 const OPUS_RATE_SAMPLES_PER_MS = 48;
 const MAX_PACKETS_PER_PAGE = 50;

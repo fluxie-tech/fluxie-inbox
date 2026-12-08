@@ -2,8 +2,9 @@
 //
 // Fluxo: gravar -> ouvir -> regravar, descartar ou enviar. Enquanto grava, avisa o servidor a cada poucos segundos para o
 // cliente ver "gravando áudio…"; ao parar ou descartar, avisa que parou. O arquivo sobe como `voice` e o servidor o envia
-// como mensagem de voz. O WebM/Opus do Chrome vira OGG/Opus no navegador (sem recodificar, ver voice-config.js e webm-to-ogg.js);
-// o que não puder virar é descartado e o atendente vê "Não foi possível preparar a gravação. Grave de novo." (o WebM não vai ao servidor).
+// como mensagem de voz. O WebM/Opus do Chrome vira OGG/Opus no navegador (sem recodificar, ver voice-config.js e
+// webm-to-ogg.js); o que não puder virar é descartado e o atendente vê "Não foi possível preparar a gravação. Grave de novo."
+// (o WebM não vai ao servidor).
 
 import { askConfirm } from './confirm-dialog.js';
 import { anchorFor, visibleMax } from './draft-store.js';
