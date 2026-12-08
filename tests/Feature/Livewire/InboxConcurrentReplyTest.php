@@ -117,6 +117,7 @@ class InboxConcurrentReplyTest extends TestCase
         $this->assertNotEmpty((new ReflectionMethod(Inbox::class, 'dismissSendQuestion'))->getAttributes(Renderless::class));
 
         $this->inbox()->set('draft', 'Olá')->call('send', $this->anchor)
+            ->assertSet('confirmSendQuestion', self::QUESTION)
             ->call('dismissSendQuestion')->assertSet('confirmSendQuestion', null);
     }
 
