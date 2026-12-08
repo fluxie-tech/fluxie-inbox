@@ -33,12 +33,12 @@ Não se cortam testes de: permissões, webhook e entrada do WAHA, backup e resta
 
 ## Etapas
 
-1. **Checagem de segurança** (só gera relatório, sem mudar código): autorização das ações dos componentes Livewire (21 sem `authorize`/`Gate`/`can`, por exemplo `Inbox/TicketTags`, `Inbox/Transcript`, `Inbox/NewConversation`, `Contacts/ContactCard`, `Settings/ChannelCard`, `Setup/Install`); rotas públicas `/restauracao` e `/restauracao/estado`; `/instalar` depois da configuração. Correção só de achado real, com aprovação. **Ainda não começada: aguarda o dono.**
+1. **Checagem de segurança** (só gera relatório, sem mudar código): autorização das ações dos componentes Livewire (21 sem `authorize`/`Gate`/`can`, por exemplo `Inbox/TicketTags`, `Inbox/Transcript`, `Inbox/NewConversation`, `Contacts/ContactCard`, `Settings/ChannelCard`, `Setup/Install`); rotas públicas `/restauracao` e `/restauracao/estado`; `/instalar` depois da configuração. Correção só de achado real, com aprovação. **Feita em 08/12: nada crítico ou alto; 3 achados baixos aguardam decisão (relatório só local, fora do git, por o repositório ser público).**
 2. **Limpeza mecânica dos testes** (sem precisar entender o código): marcação, estilo, seeder, render-count reduzido.
    - Decisão do dono: o que fazer com `--min=80`.
    - Regra para testes novos no `AGENTS.md`/`CLAUDE.md` (sem `assertSeeHtml` de classe/`wire:`; um teste por comportamento).
    - Medir antes e depois: número de testes, tempo do CI, cobertura dos módulos críticos.
-3. **Revisão de código por módulo** (Inbox, Bot, Backup, Settings…), unindo/trocando os testes do módulo no mesmo PR. Inclui as duplicatas Inbox × Livewire. Achados iniciais a conferir: `CreateNewUser` possivelmente morto (registro desligado no Fortify); `firstOrCreate` no webhook pode dar 500 em entrega dupla simultânea (`createOrFirst`); `MessageMediaController` sem teste ligado segundo o CodeGraph.
+3. **Revisão de código por módulo** (Inbox, Bot, Backup, Settings…), unindo/trocando os testes do módulo no mesmo PR. Inclui as duplicatas Inbox × Livewire. Achados iniciais a conferir: `CreateNewUser` possivelmente morto (registro desligado no Fortify); `MessageMediaController` sem teste ligado segundo o CodeGraph. (O `firstOrCreate` do webhook foi conferido na etapa 1 e é seguro.)
 4. **Desempenho e acessibilidade** (precisam do app rodando).
 
 ## Funções do Claude Code para a revisão
@@ -48,7 +48,12 @@ Já ligadas em 08/12 (`~/.claude/settings.json`, bloco `env`):
 - `CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL=claude-sonnet-5-5`: modelo dos agentes de workflow. Não está documentada; existe no changelog (2.1.296) e no binário 2.1.339.
 - Também ligados, experimentais: Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`) e equipes de agentes (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`).
 
-Possivelmente vamos ligar (decisão do dono):
+Ligadas em 08/12 no `.claude/settings.json` do projeto e no `REVIEW.md` da raiz:
+- `permissions.blockWritesOutsideWorkingDirectories`: vale para Write/Edit/NotebookEdit, não para shell nem MCP. Também impede o Claude de editar os próprios arquivos de settings; a memória continua gravável.
+- Hooks `TaskCompleted` e `TeammateIdle` → `.claude/hooks/quality-gate.php`: com PHP alterado, Pint (`--dirty`) e PHPStan têm de passar (~1 min). Bloqueia por JSON; `onFailure` não vale para esses eventos.
+- `REVIEW.md` na **raiz** com as regras de teste. O `/code-review` lê o da branch padrão (`main`), então só vale depois do merge; `REVIEW.md` dentro de `tests/` seria ignorado.
+
+Ainda em aberto (decisão do dono):
 
 | Função | Versão | Uso no plano |
 |---|---|---|
@@ -64,3 +69,17 @@ Possivelmente vamos ligar (decisão do dono):
 
 - O que mais atrasa: esperar o CI, rodar a suíte localmente ou consertar testes quebrados? (aposta: consertar)
 - Limite de cobertura: baixar ou trocar por "módulos críticos com teste obrigatório".
+
+## Andamento da etapa 2 (branch `test/limpeza-mecanica`, 08/12)
+
+| | Antes | Depois |
+|---|---|---|
+| Testes (com cenários) | 4.659 | 4.629 |
+| Suíte local (`--parallel`) | 3 min 33 s | 2 min 18 s |
+| Cobertura (CI) | 97,3 % | a medir no CI do PR |
+
+- `ThemeTokensTest`: 41 → 26. Saíram os que procuram classes nas views ou fixam CSS exato; ficam contraste, foco, movimento reduzido e `text-white` sobre `bg-accent` (acessibilidade).
+- `AmbienteDeTesteSeederTest`: 24 → 9. Ficam fumaça, setores, recusa em produção, disco de mídia, sem broadcast e idempotência.
+- `QueueRenderCountTest`: proposta de unir 44 → 16 com cenários, sem perder ramo; aguarda o dono.
+- Regra para testes novos no `CLAUDE.md`.
+- `--min`: decisão do dono (08/12) é baixar para o valor medido depois da limpeza.

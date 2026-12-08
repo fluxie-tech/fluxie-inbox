@@ -10,3 +10,10 @@ In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the re
 
 If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
 <!-- CODEGRAPH_END -->
+
+## Testes novos
+
+- Um teste por comportamento; variações do mesmo caso viram cenários (data provider), não testes separados.
+- Confira estado, banco ou evento, não marcação: nada de `assertSeeHtml`/regex com classe CSS, `wire:` ou `data-`.
+- Não teste detalhe interno (quantas vezes renderiza, método privado), estilo (`app.css`) nem ferramenta de dev (seeders).
+- Não escreva teste só para subir a cobertura.
