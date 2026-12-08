@@ -329,7 +329,8 @@ não é alvo.
   `text-ink-2` ("Maria está digitando…" ou "está gravando áudio…", `aria-live="polite"`) enquanto um colega digita; nota interna não
   gera o aviso e a linha some sozinha em 8 s sem sinal. As regiões vivas (`role="status" aria-live="polite"`) dos presentes,
   deste aviso e do "digitando…" do cliente ficam sempre no DOM, com o `x-show` num filho: o leitor de tela só anuncia o texto que
-  muda numa região que já existia. Estado em `resources/js/ticket-presence.js` (store `ticketPresence`).
+  muda numa região que já existia. O SLA do cabeçalho segue o mesmo padrão, com chave por conversa, para trocar de conversa não
+  virar anúncio. Estado em `resources/js/ticket-presence.js` (store `ticketPresence`).
   Transferir: a lista de pessoas marca com " · online" no fim do texto da opção quem está no canal `team` (`<option>` nativo não
   aceita cor nem ícone; store `teamPresence` em `resources/js/team-presence.js`).
   Confirmação no envio: se um colega do painel ou o celular respondeu ao cliente depois de o atendente começar a escrever (ou gravar), o
