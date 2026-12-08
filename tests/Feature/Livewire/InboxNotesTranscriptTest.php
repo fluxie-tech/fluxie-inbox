@@ -54,6 +54,27 @@ class InboxNotesTranscriptTest extends TestCase
         $this->transcriptPage($me, $ticket)->assertSee('chegou');
     }
 
+    public function test_o_vazio_se_centra_so_na_raiz_do_transcript_e_o_involucro_nao_repete(): void
+    {
+        [$me, $ticket] = $this->mine();
+
+        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
+            ->assertSeeHtml('flex flex-1 flex-col justify-center');
+
+        // O invólucro do componente só some do caminho (`contents`): quem centra e ocupa a altura é a raiz do transcript.
+        $html = $component->html();
+        $this->assertSame(1, substr_count($html, 'flex-1 flex-col'));
+        $this->assertStringNotContainsString('has-[[data-empty-state]]', $html);
+
+        Message::factory()->for($ticket)->create(['body' => 'chegou']);
+
+        // Com a primeira mensagem o casco redesenha a raiz e não sobra classe de centro nem de invólucro.
+        $component->dispatch('transcript-refresh');
+        $html = $component->html();
+        $this->assertStringNotContainsString('flex-1 flex-col justify-center', $html);
+        $this->assertStringNotContainsString('flex-1 flex-col', $html);
+    }
+
     public function test_conversa_com_so_uma_nota_ou_com_mensagem_nao_mostra_o_estado_vazio(): void
     {
         [$me, $ticket] = $this->mine();
