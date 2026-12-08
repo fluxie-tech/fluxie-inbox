@@ -129,4 +129,35 @@ class TransferDeadlockRetryTest extends TestCase
         $this->assertSame(1, TicketEvent::query()->where('ticket_id', $ticket->id)->where('type', 'bot_ended_by_team')->count());
         Notification::assertSentToTimes($person, TicketAssigned::class, 1);
     }
+
+    public function test_entregar_trava_a_sessao_do_bot_de_novo_quando_o_deadlock_vem_depois_do_refresh(): void
+    {
+        $sector = Sector::factory()->create();
+        $actor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $person = User::factory()->create();
+        $person->sectors()->attach($sector);
+        $ticket = $this->pendingTicket($sector);
+        $thrown = false;
+        $locks = 0;
+
+        DB::beforeExecuting(function (string $query, array $bindings) use (&$thrown, &$locks): void {
+            if (str_contains($query, 'from "bot_sessions"') && str_contains($query, 'for update')) {
+                $locks++;
+            }
+
+            // O aviso de atribuição grava a notificação depois do refresh() do ticket.
+            if (! $thrown && str_starts_with($query, 'insert into "notifications"')) {
+                $thrown = true;
+
+                throw new QueryException('pgsql', $query, $bindings, new PDOException('SQLSTATE[40P01]: Deadlock detected: 7 ERROR:  deadlock detected'));
+            }
+        });
+
+        $changed = (new HandOverTicket)($ticket, $actor, null, $person);
+
+        $this->assertTrue($thrown);
+        $this->assertTrue($changed);
+        $this->assertSame(2, $locks);
+        $this->assertSame(1, $person->notifications()->where('type', TicketAssigned::class)->count());
+    }
 }
