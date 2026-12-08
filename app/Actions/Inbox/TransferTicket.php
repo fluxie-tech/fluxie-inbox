@@ -26,9 +26,12 @@ class TransferTicket
         $text = trim((string) $note);
         $text = $text === '' ? null : $text;
 
-        return DB::transaction(function () use ($ticket, $actor, $to, $text, $announce, $endBot): bool {
+        // Lido antes da transação: na repetição após deadlock o refresh() já mexeu no modelo, e a trava da sessão não pode sumir.
+        $pending = $ticket->status === TicketStatus::PENDENTE;
+
+        return DB::transaction(function () use ($ticket, $actor, $to, $text, $announce, $endBot, $pending): bool {
             // Ordem de travas igual à da automação e do HandOverTicket (sessão, setor, ticket): outra ordem faz deadlock.
-            $this->lockBotSession($ticket, $endBot);
+            $this->lockBotSession($ticket, $endBot && $pending);
 
             // O setor é relido com trava antes do ticket (mesma ordem do DeleteSector): o modelo recebido pode estar velho.
             if (Sector::lockForReceiving($to->id) === null) {
@@ -81,9 +84,9 @@ class TransferTicket
     /**
      * Só o pendente tem bot vivo, e nada devolve um ticket a pendente. Quem criar uma reabertura para pendente revisa esta trava.
      */
-    private function lockBotSession(Ticket $ticket, bool $endBot): void
+    private function lockBotSession(Ticket $ticket, bool $lock): void
     {
-        if ($endBot && $ticket->status === TicketStatus::PENDENTE) {
+        if ($lock) {
             BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
         }
     }

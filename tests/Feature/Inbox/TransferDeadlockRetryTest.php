@@ -82,6 +82,36 @@ class TransferDeadlockRetryTest extends TestCase
         Event::assertDispatchedTimes(TicketQueued::class, 1);
     }
 
+    public function test_transferir_trava_a_sessao_do_bot_de_novo_quando_o_deadlock_vem_depois_do_refresh(): void
+    {
+        Event::fake([TicketQueued::class]);
+        $sector = Sector::factory()->create();
+        $target = Sector::factory()->create();
+        User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ticket = $this->pendingTicket($sector);
+        $thrown = false;
+        $locks = 0;
+
+        DB::beforeExecuting(function (string $query, array $bindings) use (&$thrown, &$locks): void {
+            if (str_contains($query, 'from "bot_sessions"') && str_contains($query, 'for update')) {
+                $locks++;
+            }
+
+            // A consulta dos destinatários do alerta de fila roda depois do refresh() do ticket.
+            if (! $thrown && str_contains($query, 'from "users"')) {
+                $thrown = true;
+
+                throw new QueryException('pgsql', $query, $bindings, new PDOException('SQLSTATE[40P01]: Deadlock detected: 7 ERROR:  deadlock detected'));
+            }
+        });
+
+        $moved = (new TransferTicket)($ticket, null, $target);
+
+        $this->assertTrue($thrown);
+        $this->assertTrue($moved);
+        $this->assertSame(2, $locks);
+    }
+
     public function test_entregar_repete_a_transacao_no_deadlock(): void
     {
         Notification::fake();
