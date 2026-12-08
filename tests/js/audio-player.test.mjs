@@ -23,12 +23,10 @@ await import('../../resources/js/audio-player.js');
 initHandler();
 
 after(() => {
-    for (const [nome, original] of [['document', originalDocument], ['window', originalWindow]]) {
+    for (const [nome, original] of [['document', originalDocument], ['window', originalWindow], ['IntersectionObserver', originalObserver], ['ResizeObserver', originalResize]]) {
         if (original === undefined) delete globalThis[nome];
         else globalThis[nome] = original;
     }
-    globalThis.IntersectionObserver = originalObserver;
-    globalThis.ResizeObserver = originalResize;
 });
 
 test('o objeto de dados declara visibility, resizer e onOtherPlay', () => {

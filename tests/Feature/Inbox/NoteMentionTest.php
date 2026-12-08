@@ -273,7 +273,11 @@ class NoteMentionTest extends TestCase
         }
 
         \DB::enableQueryLog();
-        $notes = app(TranscriptQuery::class)->range($me, $ticket->id, null, null)['notes'];
+        $range = app(TranscriptQuery::class)->range($me, $ticket->id, null, null);
+        $notes = $range['notes'];
+        // Lê o autor como a timeline faz: sem `author` no eager load, cada leitura vira uma consulta.
+        $range['messages']->each(fn (Message $m): ?string => $m->author?->name);
+        $notes->each(fn (TicketNote $n): ?string => $n->author?->name);
         $html = $notes->map(fn (TicketNote $n): string => (string) NoteBody::html($n))->implode('');
         // Só a consulta de nomes do NoteMentions (`pluck` de name e id); o remetente das mensagens também lê `users`.
         $log = collect(\DB::getQueryLog());
