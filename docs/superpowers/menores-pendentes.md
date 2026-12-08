@@ -87,28 +87,27 @@ Branch `fix/foco-e-congelamento`.
 F1 (envio repetido saindo em dobro após resposta cortada) corrigido em `fix/envio-repetido` (03/12): código por envio, conferido no servidor.
 
 
-## Menores adiados da revisão final de "arestas da inbox" (03/12/2026)
-
-Branch `fix/arestas-inbox`.
-
-- M2, `app/Jobs/HandleWahaEvent.php` (tentativas do ack) com `app/Services/Inbox/IncomingMessage.php` (filha HD ignorada): se o WAHA
-  mandar `message.ack` com o id da filha HD enviada pelo celular, o ack não acha linha, tenta 6 vezes e grava um `Log::warning`
-  ("Ack descartado"). Até 3 avisos por foto ou vídeo HD. Não confirmado se o ack vem com o id da filha. Saída: guardar o id da filha
-  num cache curto e tratar o ack como feito.
-  - 07/12, `refactor/simplificar-inbox-entrada` (com OK do dono, só leitura): em `waha_events` desde 30/11, o staging tem 3 eventos de
-    filha HD (todas recebidas, `fromMe` falso), cada uma com ack e com linha gravada; a production tem 1, sem ack. Nenhum ack sem linha
-    nos dois, e nenhum "Ack descartado" nos logs dos contêineres (só cobrem desde o reinício de 07/12; o worker não grava arquivo em
-    `storage/logs`). Falta o caso do item: foto ou vídeo HD **enviado pelo celular**. Para confirmar: enviar um pelo celular do
-    número de teste do staging e repetir a consulta (consulta descrita na spec da 1a, `docs/superpowers/specs/2026-12-07-simplificar-inbox-entrada-design.md`).
-  - 07/12, levantamento da 1c (production, só leitura, das 14:38 às 19:37 UTC): **21 "Ack descartado: mensagem nunca apareceu"**
-    no log do worker. A causa (filha HD ou outra) não foi conferida: cruzar os `wa_message_id` desses avisos com `waha_events`.
-
 ## Carga preguiçosa (N+1) que a suíte não alcança
 
 2026-12-06, branch `perf/navegador-leve-2-menores`. O aviso `Carga preguiçosa (N+1)` só dispara com mais de um modelo na coleção (o Laravel
 ignora modelo único), e só onde a suíte passa. A suíte inteira deu 4 relações e todas foram corrigidas na tarefa 9; nada passou do teto.
 Daqui em diante, ler o log de uma sessão real (`grep -o '"model":"[^"]*","relation":"[^"]*"' storage/logs/laravel.log | sort | uniq -c`)
 e tratar o que aparecer.
+
+## Achados adiados da simplificação da Inbox 1e/1f (08/12/2026, refactor/simplificar-inbox)
+
+- M2, `app/Jobs/HandleWahaEvent.php` (tentativas do ack) com `app/Services/Inbox/IncomingMessage.php` (filha HD ignorada): se o
+  WAHA mandar `message.ack` com o id da filha HD enviada pelo celular, o ack não acha linha, tenta 6 vezes e grava um
+  `Log::warning` ("Ack descartado"). Quadro de 08/12:
+  - staging: sem filha HD e sem "Ack descartado" com a foto HD enviada pelo celular.
+  - production: 46 avisos em 32 ids, nenhuma filha HD, 7 reações, 6 mensagens ignoradas na entrada (5 enviadas pela API com
+    110 caracteres sem linha em `messages`, 1 mídia do app) e 19 nunca vistas.
+  - Pergunta aberta: os ticks das 5 mensagens enviadas pela API.
+  - Decisão: dono.
+- Upload cancelado, `vendor/livewire/livewire/dist/livewire.csp.esm.js` (~12199), 08/12: depois do cancelamento por rede caída,
+  se a resposta atrasada do `_startUpload` do Livewire chegar quando a rede voltar, o `handleSignedUrl` lê uma fila vazia e
+  lança `TypeError` no console. Se o atendente já tiver começado outro upload com o mesmo nome, esse upload pode subir duas
+  vezes. É raro e é limite do Livewire; resolve-se observando no console. Decisão: dono.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 
