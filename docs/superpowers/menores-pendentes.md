@@ -129,9 +129,3 @@ e tratar o que aparecer.
   deadlock raro, que o Postgres aborta, sem dado errado. **Ideia:** travar de novo depois do ticket, ou deixar o abandono da
   sessão para o `exclusive()`.
 - 07/12, `TransferTicket`: o `FOR UPDATE` em `bot_sessions` fora do pendente custa uma consulta a mais.
-
-## Achados adiados da simplificação da Inbox 1c (07/12/2026, refactor/simplificar-inbox)
-
-- 07/12, `app/Services/Inbox/NewConversationChoices.php:50` (`defaults`): contato com dois tickets abertos de mesmo `opened_at`
-  em canais diferentes; o `defaults()` pega um sem ordem fixa e o `openTicket()` pega o de maior `id`, então o canal
-  pré-escolhido pode ser o do ticket que a janela não abre. Suspeita sem prova; vira tarefa de bug com RED se reproduzir.

@@ -74,6 +74,18 @@ class NewConversationModalTest extends TestCase
             ->assertSet('channelId', $other->id);
     }
 
+    public function test_empate_de_abertura_pre_escolhe_o_canal_do_ticket_mais_novo(): void
+    {
+        $canalB = Channel::factory()->connected()->create(['waha_session' => 'outro']);
+        $abertura = now()->startOfSecond();
+        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO, 'opened_at' => $abertura]);
+        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $canalB->id, 'status' => TicketStatus::AGUARDANDO, 'opened_at' => $abertura]);
+
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->call('pick', $this->contact->id)
+            ->assertSet('channelId', $canalB->id);
+    }
+
     public function test_atendente_com_dois_setores_escolhe_e_nao_forja_outro(): void
     {
         $second = Sector::factory()->create(['name' => 'Financeiro']);
