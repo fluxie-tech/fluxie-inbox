@@ -364,6 +364,7 @@ trait ComposesMessages
     }
 
     /** "Cancelar" do diálogo: fecha a pergunta; o texto (ou a gravação) continua onde estava. */
+    #[Renderless]
     public function dismissSendQuestion(): void
     {
         $this->confirmSendQuestion = null;
