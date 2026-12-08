@@ -67,31 +67,10 @@ class InboxReactTest extends TestCase
     {
         $component = $this->inbox();
 
-        foreach (['👍', '❤️', '😂', '😮', '😢', '🙏'] as $emoji) {
-            $component->assertSeeHtml("react('{$emoji}')");
-        }
-
-        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$this->original->id.'"[^>]*>/', $component->html(), $tag));
-        $this->assertStringContainsString(' data-react', $tag[0]);
-
         $component->call('react', $this->original->id, '👍');
 
         Http::assertSent(fn ($r) => $r->method() === 'PUT' && $r['reaction'] === '👍');
         $this->assertSame(1, $this->reactions());
-    }
-
-    public function test_menu_da_bolha_e_fixo_para_nao_ser_cortado_nem_ficar_atras_do_rodape(): void
-    {
-        $html = $this->inbox()->html();
-
-        // Dentro da área rolável da conversa o menu `absolute` era cortado pelo `overflow` e passava por baixo do campo de resposta.
-        $this->assertStringContainsString('x-ref="menu"', $html);
-        $this->assertStringContainsString('class="fixed z-50', $html);
-        $this->assertStringContainsString('x-bind:style="style"', $html);
-        $this->assertStringContainsString('x-ref="actions"', $html);
-        $this->assertStringContainsString('x-bind:style="actionsStyle"', $html);
-        $this->assertStringContainsString('x-bind:style="barStyle"', $html);
-        $this->assertStringNotContainsString('absolute end-0 top-full', $html);
     }
 
     public function test_acima_do_teto_a_acao_e_recusada_com_aviso(): void

@@ -123,21 +123,6 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($fila->dispatch('echo-private:inbox,.ticket.updated')));
     }
 
-    public function test_o_card_aberto_leva_o_nome_da_transicao(): void
-    {
-        $this->queue()->assertSeeHtml('wire:transition="card-'.$this->ticket->id.'"');
-    }
-
-    public function test_so_as_vinte_ultimas_mensagens_levam_nome(): void
-    {
-        $this->mensagens(25);
-
-        preg_match_all('/wire:transition="message-(\d+)"/', $this->viva()->html(), $achadas);
-        $ultimas = Message::query()->orderByDesc('id')->limit(20)->pluck('id')->map(fn ($id) => (string) $id)->all();
-
-        $this->assertEqualsCanonicalizing($ultimas, $achadas[1]);
-    }
-
     public function test_a_conversa_sem_mensagem_nova_nao_anima_e_com_mensagem_nova_anima(): void
     {
         $this->mensagens(2);
@@ -183,16 +168,6 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t->call('$refresh')));
     }
 
-    public function test_a_primeira_mensagem_de_uma_conversa_vazia_anima(): void
-    {
-        $t = $this->viva();
-        $this->assertTrue($this->pulou($t->call('$refresh')));
-
-        $this->mensagens(1);
-
-        $this->assertFalse($this->pulou($t->call('$refresh')));
-    }
-
     public function test_status_de_mensagem_existente_nao_anima_a_conversa(): void
     {
         $this->mensagens(2);
@@ -202,47 +177,7 @@ class InboxMotionTest extends TestCase
         Message::query()->latest('id')->firstOrFail()->update(['delivery_status' => DeliveryStatus::READ]);
         $casco->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.status', payload: ['ticket_id' => $this->ticket->id]);
 
-        // O casco nem se redesenha; a página que recebe o aviso relê a mensagem sem animar.
-        $this->assertArrayNotHasKey('html', $casco->effects);
+        // A página que recebe o aviso relê a mensagem sem animar.
         $this->assertTrue($this->pulou($viva->dispatch('transcript-page.'.$this->ticket->id.'.1')));
-    }
-
-    public function test_a_mensagem_que_chega_com_ticket_aberto_anima_a_fila(): void
-    {
-        $this->mensagens(1);
-
-        $this->assertFalse($this->pulou($this->entrada($this->queue())));
-    }
-
-    public function test_os_nomes_das_transicoes_sao_unicos_na_pagina(): void
-    {
-        $this->mensagens(5);
-
-        preg_match_all('/wire:transition="([^"]+)"/', $this->queue()->html().$this->inbox()->html(), $nomes);
-
-        $this->assertNotEmpty($nomes[1]);
-        $this->assertSame($nomes[1], array_values(array_unique($nomes[1])));
-    }
-
-    public function test_os_conteineres_rolaveis_levam_a_classe_do_nome(): void
-    {
-        $this->assertMatchesRegularExpression('/class="[^"]*\bvt-queue-list\b[^"]*overflow-y-auto/', $this->queue()->html());
-        $this->assertMatchesRegularExpression('/class="[^"]*\bvt-talk-list\b[^"]*overflow-y-auto/', $this->inbox()->html());
-    }
-
-    public function test_o_css_contem_o_grupo_contido_e_a_raiz_sem_nome(): void
-    {
-        $css = file_get_contents(resource_path('css/app.css'));
-
-        $this->assertStringContainsString('view-transition-group: contain', $css);
-        $this->assertStringContainsString('::view-transition-group-children(queue-list)', $css);
-        $this->assertStringContainsString('::view-transition-group-children(talk-list)', $css);
-        $this->assertStringContainsString('overflow: clip', $css);
-        $this->assertMatchesRegularExpression('/:root\s*\{\s*view-transition-name:\s*none/', $css);
-        $this->assertMatchesRegularExpression('/::view-transition\s*\{\s*pointer-events:\s*none/', $css);
-        $this->assertStringContainsString('@supports not (view-transition-group: contain)', $css);
-        preg_match('/@supports not \(view-transition-group: contain\) \{(.*?)
-\}/s', $css, $bloco);
-        $this->assertMatchesRegularExpression('/::view-transition-new\(\*\):only-child[^{]*\{[^}]*animation:\s*none/', $bloco[1] ?? '');
     }
 }

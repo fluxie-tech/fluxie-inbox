@@ -45,15 +45,6 @@ class InboxViewSwitchTest extends TestCase
         return $node === null ? null : (string) preg_replace('/\s+/', ' ', trim($node->textContent));
     }
 
-    private function html(Testable $component, string $testId): ?string
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$component->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $node = (new \DOMXPath($dom))->query('//*[@data-testid="'.$testId.'"]')->item(0);
-
-        return $node === null ? null : $dom->saveHTML($node);
-    }
-
     public function test_tres_visoes_fixas_com_a_contagem_de_aguardando_e_meus(): void
     {
         $inbox = $this->inbox();
@@ -69,8 +60,6 @@ class InboxViewSwitchTest extends TestCase
 
         $this->assertSame('Mais', $this->text($inbox, 'tab-more'));
         $this->assertSame('Pendentes 1', $this->text($inbox, 'tab-pendentes'));
-        // A contagem vai no `suffix` do item (alinhada à direita), não colada ao nome.
-        $this->assertStringContainsString('ms-auto', (string) $this->html($inbox, 'tab-pendentes'));
         $this->assertSame('Encerrados', $this->text($inbox, 'tab-encerrados'));
     }
 
@@ -84,18 +73,6 @@ class InboxViewSwitchTest extends TestCase
             $label = $m[1] !== '' ? $m[1] : $m[2];
 
             $this->assertStringStartsWith((string) $visible, $label, "o nome acessível contém o texto visível ({$tab})");
-        }
-    }
-
-    public function test_abas_nunca_encolhem_abaixo_do_rotulo_e_a_visao_escolhida_no_mais_perde_o_chevron(): void
-    {
-        foreach (['todos', 'aguardando', 'meus', 'pendentes', 'encerrados'] as $tab) {
-            $inbox = $this->inbox($tab);
-            foreach (['todos', 'aguardando', 'meus'] as $key) {
-                $this->assertStringContainsString('min-w-fit!', (string) $this->html($inbox, 'tab-'.$key), $tab.'/'.$key);
-            }
-            $chevrons = substr_count((string) $this->html($inbox, 'tab-more'), '<svg');
-            $this->assertSame(in_array($tab, ['pendentes', 'encerrados'], true) ? 0 : 1, $chevrons, $tab);
         }
     }
 

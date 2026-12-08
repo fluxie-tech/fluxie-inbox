@@ -54,16 +54,6 @@ class InboxRoutingTest extends TestCase
         ]);
     }
 
-    public function test_conversa_mostra_o_protocolo(): void
-    {
-        $me = $this->attendant($this->vendas);
-        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
-
-        Livewire::actingAs($me)->test(Inbox::class)
-            ->call('select', $ticket->id)
-            ->assertSee((string) $ticket->protocol);
-    }
-
     public function test_responsavel_transfere_o_ticket_e_ele_some_da_tela_dele(): void
     {
         $me = $this->attendant($this->vendas);

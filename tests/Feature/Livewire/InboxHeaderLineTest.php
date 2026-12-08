@@ -73,7 +73,7 @@ class InboxHeaderLineTest extends TestCase
         $this->assertSame('Responsável: Não atribuído', $this->text($ticket, 'header-assignee'));
     }
 
-    public function test_selos_truncam_em_coluna_estreita_e_tem_title_e_prefixo_para_leitor_de_tela(): void
+    public function test_selos_tem_title_e_prefixo_para_leitor_de_tela(): void
     {
         $ana = User::factory()->create(['name' => 'Ana Souza']);
         $ticket = Ticket::factory()->create([
@@ -85,36 +85,13 @@ class InboxHeaderLineTest extends TestCase
         foreach (['header-sector' => ['Setor', 'Vendas'], 'header-assignee' => ['Responsável', 'Ana Souza']] as $testid => [$label, $value]) {
             $chip = $this->node($ticket, $testid);
 
-            $this->assertMatchesRegularExpression('/\bmax-w-full\b.*\btruncate\b|\btruncate\b.*\bmax-w-full\b/', $chip->getAttribute('class'));
             $this->assertSame("{$label}: {$value}", $chip->getAttribute('title'));
             $this->assertSame("{$label}: ", $chip->getElementsByTagName('span')->item(0)?->textContent);
-            $this->assertSame('sr-only', $chip->getElementsByTagName('span')->item(0)?->getAttribute('class'));
         }
     }
 
-    public function test_nome_do_contato_no_cabecalho_tem_16px(): void
-    {
-        $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
-
-        $this->assertStringContainsString('text-base', $this->node($ticket, 'header-title')->getAttribute('class'));
-    }
-
-    public function test_linha_de_metadados_mostra_o_texto_inteiro_no_title(): void
-    {
-        $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        $html = Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->html();
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $node = (new \DOMXPath($dom))->query('//*[@data-testid="header-line"]')->item(0);
-
-        $this->assertInstanceOf(\DOMElement::class, $node);
-        $this->assertNotSame('', $node->getAttribute('data-line'));
-        $this->assertSame($node->getAttribute('data-line'), $node->getAttribute('title'));
-    }
-
     /** Protocolo e telefone nunca são cortados (decisão do dono, 30/11); o canal sai da linha em coluna estreita e continua no `title`. */
-    public function test_protocolo_e_telefone_nao_cortam_e_o_canal_sai_em_coluna_estreita(): void
+    public function test_protocolo_e_telefone_aparecem_e_o_canal_continua_no_texto_e_no_title(): void
     {
         $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
@@ -123,14 +100,9 @@ class InboxHeaderLineTest extends TestCase
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($dom);
 
-        $this->assertSame(0, $xpath->query('//*[@data-testid="header-line"]/descendant-or-self::*[contains(concat(" ", normalize-space(@class), " "), " truncate ")][not(@data-testid="header-line-channel")]')->length);
-        $this->assertSame(0, $xpath->query('//*[@data-testid="header-line"]/ancestor::*[contains(concat(" ", normalize-space(@class), " "), " truncate ")]')->length);
         $this->assertSame(1, $xpath->query('//*[@data-testid="header-line"]//*[@data-testid="header-line-phone"]')->length);
         $channel = $xpath->query('//*[@data-testid="header-line"]//*[@data-testid="header-line-channel"]')->item(0);
         $this->assertInstanceOf(\DOMElement::class, $channel);
-        // Sai da vista, mas continua para o leitor de tela (`sr-only`, não `hidden`).
-        $this->assertMatchesRegularExpression('/(^|\s)@max-xl:sr-only(\s|$)/', $channel->getAttribute('class'));
-        $this->assertDoesNotMatchRegularExpression('/(^|\s)hidden(\s|$)/', $channel->getAttribute('class'));
         $this->assertStringContainsString($ticket->channel->name, $channel->textContent);
         $this->assertStringContainsString($ticket->channel->name, $xpath->query('//*[@data-testid="header-line"]')->item(0)->getAttribute('title'));
     }

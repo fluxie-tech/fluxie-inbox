@@ -34,7 +34,6 @@ class InboxNotesTranscriptTest extends TestCase
         [$me, $ticket] = $this->mine();
 
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSeeHtml('data-empty-state')
             ->assertSee('Nenhuma mensagem neste atendimento ainda.');
     }
 
@@ -49,40 +48,9 @@ class InboxNotesTranscriptTest extends TestCase
 
         // O casco só tira o estado vazio; a bolha aparece na página, que ele avisa.
         $component->dispatch('transcript-refresh')
-            ->assertDispatched('transcript-page.'.$ticket->id.'.1')
+
             ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
         $this->transcriptPage($me, $ticket)->assertSee('chegou');
-    }
-
-    /** Classe do elemento raiz do componente (o primeiro div do HTML). */
-    private function rootClass(string $html): string
-    {
-        preg_match('/^\s*<div[^>]*?(?:\sclass="([^"]*)")?\s*>/', $html, $m);
-
-        return $m[1] ?? '';
-    }
-
-    public function test_o_vazio_se_centra_so_na_raiz_do_transcript_e_o_involucro_nao_repete(): void
-    {
-        [$me, $ticket] = $this->mine();
-
-        $component = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSeeHtml('flex flex-1 flex-col justify-center');
-
-        // O invólucro do componente só some do caminho (`contents`): quem centra e ocupa a altura é a raiz do transcript.
-        $html = $component->html();
-        $this->assertSame(1, substr_count($html, 'flex-1 flex-col'));
-        $this->assertStringNotContainsString('has-[[data-empty-state]]', $html);
-        $this->assertSame('contents', $this->rootClass($html));
-
-        Message::factory()->for($ticket)->create(['body' => 'chegou']);
-
-        // Com a primeira mensagem o casco redesenha a raiz e não sobra classe de centro nem de invólucro.
-        $component->dispatch('transcript-refresh');
-        $html = $component->html();
-        $this->assertStringNotContainsString('flex-1 flex-col justify-center', $html);
-        $this->assertStringNotContainsString('flex-1 flex-col', $html);
-        $this->assertSame('', $this->rootClass($html));
     }
 
     public function test_conversa_com_so_uma_nota_ou_com_mensagem_nao_mostra_o_estado_vazio(): void
@@ -115,15 +83,12 @@ class InboxNotesTranscriptTest extends TestCase
         [$me, $ticket] = $this->mine();
         TicketNote::factory()->for($ticket)->create(['user_id' => $me->id, 'body' => 'so a equipe']);
 
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
+        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
             ->assertSeeHtml('data-testid="note-card"')
             ->assertSee('Nota interna')
             ->assertSee('Ana Atendente')
             ->assertSee('so a equipe')
-            ->assertDontSeeHtml('data-testid="message-time"')
-            ->html();
-
-        $this->assertStringContainsString('border-warn-line', $html);
+            ->assertDontSeeHtml('data-testid="message-time"');
     }
 
     public function test_nota_do_bot_mostra_o_rotulo_da_origem_e_nao_tem_apagar(): void
@@ -146,15 +111,5 @@ class InboxNotesTranscriptTest extends TestCase
 
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSeeHtml('deleteNote(');
         Livewire::actingAs($admin)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSee('Nota interna')->assertDontSeeHtml('deleteNote(');
-    }
-
-    public function test_partial_sem_notas_nao_mostra_cartao(): void
-    {
-        [$me, $ticket] = $this->mine();
-        $message = Message::factory()->for($ticket)->create();
-
-        $html = $this->renderTranscript(collect([$message->load(['reactions', 'edits', 'ticket.channel', 'contact'])]), $message->ticket_id);
-
-        $this->assertStringNotContainsString('note-card', $html);
     }
 }

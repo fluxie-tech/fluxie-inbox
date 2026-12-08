@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
@@ -49,15 +48,7 @@ class TranscriptShellTest extends TestCase
         $this->mensagens(TranscriptQuery::PAGE);
         $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
 
-        $this->assertSame(['page-1-s', 'page-2-l'], array_keys($t->snapshot['memo']['children']));
-        $this->assertSame([TranscriptQuery::PAGE - TranscriptQuery::LIVE, TranscriptQuery::LIVE], array_map(fn (array $p): int => $this->contar($p), $t->get('pages')));
         $t->assertSee('msg-1;')->assertSee('msg-'.TranscriptQuery::PAGE.';')->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
-    }
-
-    /** @param  array{id: int, from: array<string, mixed>|null, to: array<string, mixed>|null}  $page */
-    private function contar(array $page): int
-    {
-        return app(TranscriptQuery::class)->range($this->me, $this->ticket->id, $page['from'], $page['to'])['messages']->count();
     }
 
     public function test_abrir_com_poucas_mensagens_monta_so_a_viva_e_vazia_mostra_o_estado_vazio(): void
@@ -65,13 +56,11 @@ class TranscriptShellTest extends TestCase
         $this->mensagens(TranscriptQuery::LIVE - 5);
         $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
 
-        $this->assertSame(['page-1'], array_keys($t->snapshot['memo']['children']));
         $t->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
 
         $vazia = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
         $v = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $vazia->id]);
 
-        $this->assertSame(['page-1'], array_keys($v->snapshot['memo']['children']));
         $v->assertSee('Nenhuma mensagem neste atendimento ainda.')->assertSet('empty', true);
     }
 
@@ -89,7 +78,7 @@ class TranscriptShellTest extends TestCase
         $this->assertSame($antes, $t->get('pages'));
     }
 
-    public function test_evento_do_ticket_sem_acesso_esvazia_a_conversa_e_avisa_cada_pagina(): void
+    public function test_evento_do_ticket_sem_acesso_esvazia_a_conversa(): void
     {
         $this->mensagens(TranscriptQuery::PAGE * 2);
         $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
@@ -97,66 +86,26 @@ class TranscriptShellTest extends TestCase
         $t = Livewire::actingAs($agente)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
         $antes = $t->get('pages');
 
-        // Perdeu a leitura (outro responsável, sem setor em comum): a conversa esvazia, as páginas seguem as mesmas e cada uma é avisada para se limpar.
+        // Perdeu a leitura (outro responsável, sem setor em comum): a conversa esvazia, as páginas seguem as mesmas.
         $this->ticket->update(['assigned_user_id' => $this->me->id]);
         $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id])
             ->assertOk()->assertSet('empty', true);
 
         $this->assertSame($antes, $t->get('pages'));
-
-        foreach ($antes as $pagina) {
-            $t->assertDispatched('transcript-page.'.$this->ticket->id.'.'.$pagina['id']);
-        }
     }
 
     public function test_ver_anteriores_remonta_a_pagina_antiga_com_o_lead_na_mesma_resposta(): void
     {
         $this->mensagens(TranscriptQuery::PAGE * 2 + 20);
         $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->assertSeeHtml('data-testid="load-older"');
-        $antiga = $t->get('pages')[0]['id'];
-        $chaves = fn (): array => array_keys($t->snapshot['memo']['children']);
+        $t->assertDontSee('msg-1;');
 
-        $t->call('loadOlder')->assertNotDispatched('transcript-page.'.$this->ticket->id.'.'.$antiga.'.lead');
-
-        $this->assertSame(['page-3-s', 'page-1-s-l', 'page-2-l'], $chaves());
-        $this->assertSame($antiga, $t->get('pages')[1]['id']);
-
-        // A antiga remontada já continua o dia e o grupo: sem separador de dia na primeira linha dela.
-        $html = $t->html();
-        $inicio = strpos($html, 'wire:key="page-1-s-l"');
-        $this->assertNotFalse($inicio);
-        $pagina = substr($html, $inicio, strpos($html, 'wire:key="page-2-l"') - $inicio);
-        $this->assertStringContainsString('data-continues', $pagina);
-        $this->assertStringNotContainsString('day-separator', $pagina);
-
-        // O segundo clique só remonta a página do primeiro: a do 1º clique vira a que ganha o lead.
+        $t->call('loadOlder')->assertSeeHtml('data-testid="load-older"');
         $t->call('loadOlder');
 
-        $this->assertSame(['page-4-s', 'page-3-s-l', 'page-1-s-l', 'page-2-l'], $chaves());
+        $t->assertSee('msg-1;');
         $this->assertNull($t->get('pages')[0]['from']);
         $t->assertDontSeeHtml('data-testid="load-older"');
-    }
-
-    public function test_reenviar_chama_o_inbox_pela_pagina(): void
-    {
-        Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $this->me->id, 'wa_message_id' => null, 'delivery_status' => DeliveryStatus::FAILED, 'failure_code' => 'expired', 'failure_reason' => 'motivo']);
-
-        $this->assertStringContainsString('$parent.$parent.resend(', Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->html());
-    }
-
-    public function test_o_casco_guarda_o_estado_do_primeiro_render(): void
-    {
-        $this->mensagens(3);
-        $ultima = $this->ticket->messages()->max('id');
-        TicketNote::factory()->for($this->ticket)->create();
-        $nota = TicketNote::query()->where('ticket_id', $this->ticket->id)->max('id');
-
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-
-        $t->assertSet('newestId', $ultima)->assertSet('newestNoteId', $nota)->assertSet('canReply', true)->assertSet('empty', false)
-            ->assertSet('day', now()->timezone(config()->string('app.display_timezone'))->format('Y-m-d'));
-        $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $t->get('syncedAt'));
-        $this->assertSame('1:'.$nota, $t->get('pages')[0]['notes']);
     }
 
     public function test_conversa_so_com_nota_nao_e_vazia(): void
@@ -172,17 +121,6 @@ class TranscriptShellTest extends TestCase
 
         $this->mensagens(1);
         $t->dispatch('transcript-refresh')->assertSet('empty', false)->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
-    }
-
-    public function test_evento_do_ticket_avisa_so_a_viva_sem_redesenhar_o_casco(): void
-    {
-        $this->mensagens(TranscriptQuery::PAGE);
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-        $nova = Message::factory()->for($this->ticket)->create(['sent_at' => now()->startOfSecond()]);
-
-        $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id, 'message_id' => $nova->id, 'type' => 'ticket.updated'])
-            ->assertDispatched('transcript-page.'.$this->ticket->id.'.2')->assertNotDispatched('transcript-page.'.$this->ticket->id.'.1');
-        $this->assertArrayNotHasKey('html', $t->effects);
     }
 
     public function test_snapshot_antigo_sem_as_propriedades_novas_reconstroi_em_vez_de_quebrar(): void

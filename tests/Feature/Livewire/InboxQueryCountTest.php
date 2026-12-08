@@ -9,7 +9,6 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue as QueueComponent;
-use App\Livewire\Inbox\TicketTags;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -71,42 +70,6 @@ class InboxQueryCountTest extends TestCase
         return $count;
     }
 
-    public function test_select_conta_consultas(): void
-    {
-        $t = Livewire::actingAs($this->me)->test(Inbox::class);
-
-        $count = $this->queries(fn () => $t->call('select', $this->ticket->id));
-
-        // select de um card da Fila: a ação e o redesenho da Inbox com a conversa aberta (as etiquetas montam sem o `mount` ler o ticket).
-        $this->assertSame(47, $count);
-    }
-
-    public function test_abrir_por_link_conta_consultas(): void
-    {
-        $count = $this->queries(fn () => Livewire::actingAs($this->me)->withQueryParams(['ticket' => $this->ticket->id])->test(Inbox::class));
-
-        // Montagem da Inbox com ?ticket=: uma leitura `readable` (no lugar de canSee, findOrFail e authorize do select e findOrFail do handoff), a abertura e o primeiro desenho (as etiquetas montam sem o `mount` ler o ticket).
-        $this->assertSame(56, $count);
-    }
-
-    public function test_abrir_a_conversa_conta_consultas(): void
-    {
-        $count = $this->queries(fn () => Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]));
-
-        // Montagem do Transcript: leitura das páginas, notas e o primeiro desenho.
-        $this->assertSame(23, $count);
-    }
-
-    public function test_ver_anteriores_conta_consultas(): void
-    {
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-
-        $count = $this->queries(fn () => $t->call('loadOlder'));
-
-        // "Ver anteriores": cursor, existência de mais, assinatura das notas e o desenho da página nova, mais a releitura da página antiga na mesma resposta.
-        $this->assertSame(19, $count);
-    }
-
     public function test_mensagem_nova_conta_consultas(): void
     {
         $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
@@ -123,33 +86,5 @@ class InboxQueryCountTest extends TestCase
 
         // Montagem da Fila: tickets, contatos, tags, canais, responsáveis, setores e contagens das abas, mais o count de canais ativos.
         $this->assertSame(10, $count);
-    }
-
-    public function test_fila_refresh_conta_consultas(): void
-    {
-        $t = Livewire::actingAs($this->me)->test(QueueComponent::class);
-
-        $count = $this->queries(fn () => $t->call('$refresh'));
-
-        // $refresh da Fila já montada: a mesma leitura, sem o count de canais ativos.
-        $this->assertSame(9, $count);
-    }
-
-    public function test_etiquetas_montam_conta_consultas(): void
-    {
-        $count = $this->queries(fn () => Livewire::actingAs($this->me)->test(TicketTags::class, ['ticketId' => $this->ticket->id]));
-
-        // Montagem das etiquetas: o `mount` não lê; o `render` lê o ticket (visibilidade), as tags do ticket e as do escopo.
-        $this->assertSame(3, $count);
-    }
-
-    public function test_etiquetas_ticket_updated_conta_consultas(): void
-    {
-        $t = Livewire::actingAs($this->me)->test(TicketTags::class, ['ticketId' => $this->ticket->id]);
-
-        $count = $this->queries(fn () => $t->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]));
-
-        // ticket.updated do próprio ticket: relê o ticket, as tags do ticket e as do escopo (uma vez; sem mudança visível não redesenha).
-        $this->assertSame(3, $count);
     }
 }

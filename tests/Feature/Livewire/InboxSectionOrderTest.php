@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** Na aba Todos: Aguardando, Em atendimento e, recolhida no fim, Na automação. */
+/** Na aba Todos: Aguardando, Em atendimento e, no fim, Na automação (recolhida: QueueBotSectionTest). */
 class InboxSectionOrderTest extends TestCase
 {
     use RefreshDatabase;
@@ -35,9 +35,5 @@ class InboxSectionOrderTest extends TestCase
         $ordenadas = $posicoes;
         sort($ordenadas);
         $this->assertSame($ordenadas, $posicoes, 'seções fora de ordem');
-
-        preg_match('/<details[^>]*data-testid="queue-bot-section"[^>]*>/', $html, $m);
-        $this->assertNotEmpty($m, 'seção "Na automação" ausente');
-        $this->assertDoesNotMatchRegularExpression('/\sopen[\s>]/', $m[0], 'a seção da automação deveria vir recolhida');
     }
 }

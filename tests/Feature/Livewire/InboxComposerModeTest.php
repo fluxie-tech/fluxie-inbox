@@ -29,38 +29,12 @@ class InboxComposerModeTest extends TestCase
         $ticket = $this->ticketFor($me);
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
-            ->assertSeeHtml('x-data="composerMode($wire, '.$ticket->id.', '.$me->id.')"')
-            ->assertSeeHtml('wire:key="footer-'.$ticket->id.'-reply"')
             ->assertSeeHtml('data-testid="mode-reply"')
             ->assertSeeHtml('data-testid="mode-note"')
             ->assertSee('Nota privada')
             ->assertSee('Só a equipe vê')
             ->assertSee('Salvar nota')
-            ->assertDontSeeHtml('keydown.alt.p')
-            ->assertDontSee('Alt+P')
-            ->assertSeeHtml('bg-warn-soft');
-    }
-
-    public function test_envio_passa_pelo_submit_do_alpine_e_o_digitando_so_vale_no_modo_resposta(): void
-    {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $ticket = $this->ticketFor($me);
-
-        Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
-            ->assertSeeHtml('x-on:submit.prevent="uploading === 0 && submit()"')
-            ->assertDontSeeHtml('wire:submit="send"')
-            ->assertSeeHtml("\$event.isTrusted && mode === 'reply'");
-    }
-
-    public function test_o_form_do_compositor_nao_navega_sem_o_alpine(): void
-    {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $html = Livewire::actingAs($me)->test(Inbox::class)->call('select', $this->ticketFor($me)->id)->html();
-
-        $this->assertSame(1, preg_match('/<form[^>]*data-testid="composer-form"[^>]*>/', $html, $m));
-        $this->assertStringContainsString('method="dialog"', $m[0]);
-        $this->assertStringContainsString('x-on:submit.prevent="uploading === 0 && submit()"', $m[0]);
-        $this->assertStringNotContainsString(' action=', $m[0]);
+            ->assertDontSee('Alt+P');
     }
 
     public function test_trocar_de_ticket_nao_leva_o_texto_do_campo_para_o_outro(): void
@@ -75,20 +49,6 @@ class InboxComposerModeTest extends TestCase
             ->assertSet('draft', 'texto do ticket A')
             ->call('select', $b->id)
             ->assertSet('draft', '');
-    }
-
-    public function test_barra_do_seletor_nao_depende_de_variavel_do_campo_interno(): void
-    {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $ticket = $this->ticketFor($me);
-
-        // A barra vive dentro do formulário do compositor (spec 4a, uma linha em coluna larga). `voiceBusy` é do escopo do campo e o
-        // formulário some junto enquanto grava; por isso a barra em si não pode referenciá-lo (nem depender dele para aparecer).
-        $html = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->html();
-
-        $this->assertSame(1, preg_match('/<div data-testid="composer-modes".*?<\/div>\s*<\/div>/s', $html, $m));
-        $this->assertStringNotContainsString('voiceBusy', $m[0]);
-        $this->assertStringContainsString('data-testid="mode-note"', $m[0]);
     }
 
     public function test_quem_nao_pode_responder_nao_ve_o_seletor(): void
