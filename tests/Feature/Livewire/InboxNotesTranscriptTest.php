@@ -54,6 +54,14 @@ class InboxNotesTranscriptTest extends TestCase
         $this->transcriptPage($me, $ticket)->assertSee('chegou');
     }
 
+    /** Classe do elemento raiz do componente (o primeiro div do HTML). */
+    private function rootClass(string $html): string
+    {
+        preg_match('/^\s*<div[^>]*?(?:\sclass="([^"]*)")?\s*>/', $html, $m);
+
+        return $m[1] ?? '';
+    }
+
     public function test_o_vazio_se_centra_so_na_raiz_do_transcript_e_o_involucro_nao_repete(): void
     {
         [$me, $ticket] = $this->mine();
@@ -65,6 +73,7 @@ class InboxNotesTranscriptTest extends TestCase
         $html = $component->html();
         $this->assertSame(1, substr_count($html, 'flex-1 flex-col'));
         $this->assertStringNotContainsString('has-[[data-empty-state]]', $html);
+        $this->assertSame('contents', $this->rootClass($html));
 
         Message::factory()->for($ticket)->create(['body' => 'chegou']);
 
@@ -73,6 +82,7 @@ class InboxNotesTranscriptTest extends TestCase
         $html = $component->html();
         $this->assertStringNotContainsString('flex-1 flex-col justify-center', $html);
         $this->assertStringNotContainsString('flex-1 flex-col', $html);
+        $this->assertSame('', $this->rootClass($html));
     }
 
     public function test_conversa_com_so_uma_nota_ou_com_mensagem_nao_mostra_o_estado_vazio(): void
