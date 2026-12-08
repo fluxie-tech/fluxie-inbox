@@ -13,6 +13,7 @@ import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, voiceFile } from './voice-con
 const MAX_SECONDS = 300;
 const MIN_SECONDS = 1;
 const HEARTBEAT_MS = 4000;
+const SEND_ERROR = 'Não foi possível enviar o áudio. Tente de novo.';
 const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
 
 document.addEventListener('alpine:init', () => {
@@ -195,10 +196,22 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.sending = true;
             this.error = '';
 
+            // Sem rede o upload ficaria preso até o tempo limite: avisa já, e a prévia fica para tentar de novo.
+            if (navigator.onLine === false) {
+                this.error = SEND_ERROR;
+
+                return;
+            }
+
+            this.sending = true;
+
             const file = new File([this.blob], 'audio.ogg', { type: this.mime });
+            const give = () => {
+                this.sending = false;
+                this.error = SEND_ERROR;
+            };
 
             $wire.$upload(
                 'voice',
@@ -229,15 +242,20 @@ document.addEventListener('alpine:init', () => {
                         this.discard();
                     } catch {
                         this.sending = false;
-                        this.error = 'Não foi possível enviar o áudio. Tente de novo.';
+                        this.error = SEND_ERROR;
                     }
                 },
-                () => {
-                    this.sending = false;
-                    this.error = 'Não foi possível enviar o áudio. Tente de novo.';
-                },
+                give,
                 () => {},
+                give,
             );
+        },
+
+        // A rede caiu: solta o upload preso (o voiceKey fica, o "Tente de novo" repete o mesmo envio).
+        dropUploads() {
+            if (this.sending) {
+                $wire.$cancelUpload('voice');
+            }
         },
 
         clearTimers() {

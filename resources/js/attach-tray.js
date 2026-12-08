@@ -6,6 +6,8 @@
 
 const MAX_BYTES = 16 * 1024 * 1024;
 
+const failed = (file) => `Não foi possível enviar ${file.name}.`;
+
 document.addEventListener('alpine:init', () => {
     // Bloco que o servidor insere já pronto (ex.: a bandeja): nasce fechado e abre no quadro seguinte, para o `x-collapse` animar a entrada.
     window.Alpine.data('revealOnInsert', () => ({
@@ -34,17 +36,26 @@ document.addEventListener('alpine:init', () => {
                     continue;
                 }
 
+                // Sem rede o upload ficaria preso até o tempo limite: avisa já.
+                if (navigator.onLine === false) {
+                    this.notice = failed(file);
+
+                    continue;
+                }
+
                 this.uploading += 1;
 
                 try {
                     await new Promise((resolve) => {
-                        $wire.$upload('upload', file, () => resolve($wire.commitUpload(ticketId)), () => {
-                            this.notice = `Não foi possível enviar ${file.name}.`;
+                        const give = () => {
+                            this.notice = failed(file);
                             resolve();
-                        }, () => {});
+                        };
+
+                        $wire.$upload('upload', file, () => resolve($wire.commitUpload(ticketId)), give, () => {}, give);
                     });
                 } catch {
-                    this.notice = `Não foi possível enviar ${file.name}.`;
+                    this.notice = failed(file);
                 } finally {
                     this.uploading -= 1;
                 }
@@ -52,6 +63,13 @@ document.addEventListener('alpine:init', () => {
 
             // A bandeja pode ter ganhado arquivo: o envio só de anexo também precisa de âncora (ver composer-mode.js).
             this.$dispatch('attachments-changed');
+        },
+
+        // A rede caiu: o Livewire cancela um upload por chamada (o mais antigo da fila), então uma por envio em andamento.
+        dropUploads() {
+            for (let n = this.uploading; n > 0; n--) {
+                $wire.$cancelUpload('upload');
+            }
         },
 
         // Seletor de arquivos: sobe o que foi escolhido e limpa o campo, para escolher o mesmo arquivo de novo.

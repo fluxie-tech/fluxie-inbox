@@ -48,6 +48,7 @@
                 x-on:dragleave.prevent="dragging = false"
                 x-on:drop.prevent="drop($event)"
                 x-on:paste="paste($event)"
+                x-on:offline.window="dropUploads()"
                 x-on:voice-phase.window="voiceBusy = $event.detail !== 'idle'"
                 x-bind:class="dragging ? 'rounded-md ring-2 ring-accent' : ''"
             >
@@ -74,7 +75,7 @@
                 @enderror
 
                 {{-- Gravador de voz: o estado vive no Alpine (wire:ignore); ver resources/js/voice-recorder.js --}}
-                <div wire:ignore x-data="voiceRecorder($wire, {{ $ticket->id }})" x-on:voice-start.window="start()">
+                <div wire:ignore x-data="voiceRecorder($wire, {{ $ticket->id }})" x-on:voice-start.window="start()" x-on:offline.window="dropUploads()">
                     <p x-show="error" x-cloak x-text="error" class="mb-2 text-xs text-danger" role="alert"></p>
 
                     <div x-show="phase === 'recording'" x-cloak x-collapse.duration.200ms>

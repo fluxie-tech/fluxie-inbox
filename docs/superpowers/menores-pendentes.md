@@ -123,15 +123,6 @@ e tratar o que aparecer.
 - 07/12, `database/seeders/Cenarios/`: o seed não tem cartão com `card-meta` (canal), "+N" nem sino mudo (`sla-alarm-muted`), então
   a cor `ink-2` desses três no hover e no aberto não foi medida no navegador (a regra `.queue-card .text-ink-3` cobre os três).
 
-## Achados adiados da simplificação da Inbox 1e (08/12/2026, refactor/simplificar-inbox)
-
-- 08/12, `resources/js/attach-tray.js`: com a rede toda offline, o upload da bandeja não mostra o aviso de falha e "Enviando arquivo…"
-  fica preso até a rede voltar. Causa: no erro, o Livewire chama `$wire.call('_uploadErrored')` e só a resposta do servidor dispara o
-  callback de erro (`vendor/livewire/livewire/dist/livewire.csp.esm.js`, ~12243-12267); com a rede toda offline, essa chamada também
-  falha. Ideia: um tempo-limite próprio na bandeja. Decisão: dono. O mesmo vale para o gravador (`resources/js/voice-recorder.js`,
-  ~198, `$upload('voice')`): com a rede toda fora, o callback de erro não roda, `sending` fica `true` e os botões da prévia ficam
-  desabilitados até a rede voltar.
-
 ## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
 
 - 07/12, `TransferTicket`: o `FOR UPDATE` em `bot_sessions` fora do pendente custa uma consulta a mais.

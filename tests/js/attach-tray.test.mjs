@@ -6,7 +6,7 @@ import { after, test } from 'node:test';
 const factories = {};
 const handlers = {};
 
-const originals = Object.fromEntries(['document', 'window'].map((n) => [n, globalThis[n]]));
+const originals = Object.fromEntries(['document', 'window', 'navigator'].map((n) => [n, globalThis[n]]));
 
 globalThis.document = { addEventListener: (event, handler) => { handlers[event] = handler; } };
 globalThis.window = { Alpine: { data: (name, factory) => { factories[name] = factory; } } };
@@ -31,7 +31,7 @@ function novo({ mode = 'reply', upload = (name, file, ok) => ok(), commit = () =
     bandeja.mode = mode;
     bandeja.$dispatch = (nome) => chamadas.push(['$dispatch', nome]);
 
-    return { bandeja, chamadas };
+    return { bandeja, chamadas, $wire };
 }
 
 const arquivo = (name, size = 10) => ({ name, size });
@@ -107,4 +107,48 @@ test('no modo Nota colar texto segue normal', () => {
     bandeja.paste({ clipboardData: { files: [] }, preventDefault: () => { prevenido = true; } });
 
     assert.equal(prevenido, false);
+});
+
+// Upload mudo: guarda o 6º callback; o `$cancelUpload` falso solta o mais antigo da fila, como o Livewire.
+function novoMudo() {
+    const fila = [];
+    const cancelados = [];
+    const feito = novo({ upload: (name, file, ok, erro, progresso, cancelado) => { fila.push(cancelado); } });
+    feito.$wire.$cancelUpload = (nome) => { cancelados.push(nome); fila.shift()?.(); };
+    return { ...feito, cancelados };
+}
+
+test('offline cancela o upload preso e avisa', async () => {
+    const { bandeja, chamadas, cancelados } = novoMudo();
+
+    const envio = bandeja.addFiles([arquivo('a.png')]);
+    bandeja.dropUploads();
+    await envio;
+
+    assert.equal(bandeja.uploading, 0);
+    assert.equal(bandeja.notice, 'Não foi possível enviar a.png.');
+    assert.deepEqual(cancelados, ['upload']);
+    assert.ok(chamadas.some(([nome]) => nome === '$dispatch'));
+});
+
+test('offline com dois uploads na fila solta os dois', async () => {
+    const { bandeja, cancelados } = novoMudo();
+
+    const envios = [bandeja.addFiles([arquivo('a.png')]), bandeja.addFiles([arquivo('b.png')])];
+    bandeja.dropUploads();
+    await Promise.all(envios);
+
+    assert.deepEqual(cancelados, ['upload', 'upload']);
+    assert.equal(bandeja.uploading, 0);
+});
+
+test('sem rede nem chama o upload', async () => {
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+    const { bandeja, chamadas } = novo();
+
+    await bandeja.addFiles([arquivo('a.png')]);
+
+    assert.equal(bandeja.notice, 'Não foi possível enviar a.png.');
+    assert.equal(uploads(chamadas).length, 0);
+    assert.equal(bandeja.uploading, 0);
 });

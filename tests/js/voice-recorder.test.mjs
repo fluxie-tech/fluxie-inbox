@@ -53,18 +53,19 @@ function novo({ wire = {} } = {}) {
     };
     const gravador = factories.voiceRecorder($wire, 7);
 
-    return { gravador, chamadas };
+    return { gravador, chamadas, $wire };
 }
 
 function emPrevia(opcoes) {
     globalThis.File = class { constructor(parts, name, init) { this.name = name; this.type = init?.type; } };
     globalThis.URL = { createObjectURL: () => 'blob:x', revokeObjectURL() {} };
-    const { gravador, chamadas } = novo(opcoes);
+    const { gravador, chamadas, $wire } = novo(opcoes);
     gravador.blob = { size: 1 };
     gravador.url = 'blob:x';
     gravador.phase = 'preview';
+    gravador.voiceKey = 'chave-1';
 
-    return { gravador, chamadas };
+    return { gravador, chamadas, $wire };
 }
 
 test('start sem getUserMedia avisa que o navegador não grava', async () => {
@@ -272,4 +273,34 @@ test('envio anterior ainda não terminou: a prévia e o código ficam e o próxi
     await new Promise((r) => setImmediate(r));
 
     assert.deepEqual(codigos, ['k-9', 'k-9']);
+});
+
+test('offline solta o envio preso, avisa e mantém a prévia e a chave', () => {
+    let cancelado = null;
+    const cancelados = [];
+    const { gravador, $wire } = emPrevia({ wire: { $upload: (n, f, ok, erro, prog, cancel) => { cancelado = cancel; } } });
+    $wire.$cancelUpload = (nome) => { cancelados.push(nome); cancelado(); };
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+
+    gravador.send();
+    assert.equal(gravador.sending, true);
+    gravador.dropUploads();
+
+    assert.equal(gravador.sending, false);
+    assert.equal(gravador.error, 'Não foi possível enviar o áudio. Tente de novo.');
+    assert.equal(gravador.phase, 'preview');
+    assert.deepEqual(cancelados, ['voice']);
+    assert.equal(gravador.voiceKey, 'chave-1');
+});
+
+test('sem rede o envio do áudio avisa sem chamar o upload', () => {
+    let subiu = false;
+    const { gravador } = emPrevia({ wire: { $upload: () => { subiu = true; } } });
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+
+    gravador.send();
+
+    assert.equal(subiu, false);
+    assert.equal(gravador.sending, false);
+    assert.equal(gravador.error, 'Não foi possível enviar o áudio. Tente de novo.');
 });
