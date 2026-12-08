@@ -276,10 +276,14 @@ class NoteMentionTest extends TestCase
         $notes = app(TranscriptQuery::class)->range($me, $ticket->id, null, null)['notes'];
         $html = $notes->map(fn (TicketNote $n): string => (string) NoteBody::html($n))->implode('');
         // Só a consulta de nomes do NoteMentions (`pluck` de name e id); o remetente das mensagens também lê `users`.
-        $names = collect(\DB::getQueryLog())->filter(fn (array $q): bool => str_starts_with($q['query'], 'select "name", "id" from "users"'))->count();
+        $log = collect(\DB::getQueryLog());
+        $names = $log->filter(fn (array $q): bool => str_starts_with($q['query'], 'select "name", "id" from "users"'))->count();
+        // Trava contra N+1: nomes das menções, autor das notas e autor das mensagens, uma consulta cada por render.
+        $users = $log->filter(fn (array $q): bool => str_contains($q['query'], 'from "users"'))->count();
 
         $this->assertSame(10, substr_count($html, 'data-mention'));
         $this->assertSame(1, $names);
+        $this->assertLessThanOrEqual(3, $users);
     }
 
     public function test_nota_aparece_a_todos_mesmo_se_o_aviso_falhar(): void
