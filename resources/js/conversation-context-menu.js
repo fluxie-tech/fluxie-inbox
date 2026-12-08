@@ -147,7 +147,7 @@ document.addEventListener('alpine:init', () => {
                 bubble: rect,
                 out: 'out' in bubble.dataset,
                 round: 'overMedia' in bubble.dataset,
-                area: this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null,
+                area: this.scrollArea(),
                 viewportWidth: window.innerWidth,
             });
 
@@ -158,6 +158,11 @@ document.addEventListener('alpine:init', () => {
             this.floatReact = react.visible && 'react' in bubble.dataset;
             this.menuPos = `top:${menu.top}px;left:${menu.left}px;--bubble-bg:${getComputedStyle(bubble).getPropertyValue('--bubble-bg')}`;
             this.reactPos = `top:${react.top}px;left:${react.left}px`;
+        },
+
+        // Retângulo da área rolável da conversa (null fora dela).
+        scrollArea() {
+            return this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null;
         },
 
         untrack() {
@@ -323,6 +328,11 @@ document.addEventListener('alpine:init', () => {
             this.actionsStyle = 'top:0;left:0;visibility:hidden';
             // Os itens mostram ou escondem pelo alvo: só depois do tick o tamanho do menu é o certo.
             await this.$nextTick();
+            // Fechado (ou outra abertura) antes do tick: abrir agora deixaria o menu aberto e invisível.
+            if (seq !== this.openSeq) {
+                return;
+            }
+
             this.actionsOpen = true;
             await this.$nextTick();
 
@@ -340,7 +350,7 @@ document.addEventListener('alpine:init', () => {
                 button: point ? pointRect(point.x, point.y, menu.offsetWidth) : this.anchor.getBoundingClientRect(),
                 menuWidth: menu.offsetWidth,
                 menuHeight: menu.offsetHeight,
-                area: this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null,
+                area: this.scrollArea(),
                 viewportWidth: window.innerWidth,
                 viewportHeight: window.innerHeight,
             });
@@ -562,7 +572,7 @@ document.addEventListener('alpine:init', () => {
                     button: pointRect(x, y, menu.offsetWidth),
                     menuWidth: menu.offsetWidth,
                     menuHeight: menu.offsetHeight,
-                    area: this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null,
+                    area: this.scrollArea(),
                     viewportWidth: window.innerWidth,
                     viewportHeight: window.innerHeight,
                 });

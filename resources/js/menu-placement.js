@@ -3,20 +3,22 @@
 
 const MARGIN = 8;
 const GAP = 4;
+const SIZE = 24;
+const INSET = 4;
 
 /**
  * @param {{ button: {top: number, bottom: number, right: number}, menuWidth: number, menuHeight: number, area: {top: number, bottom: number} | null, viewportWidth: number, viewportHeight: number }} input
  * @returns {{ top: number, left: number, above: boolean }}
  */
-export function placeMenu({ button, menuWidth, menuHeight, area, viewportWidth, viewportHeight }, margin = MARGIN, gap = GAP) {
+export function placeMenu({ button, menuWidth, menuHeight, area, viewportWidth, viewportHeight }) {
     // O limite é a área da conversa (acima do campo de resposta), não a tela inteira.
-    const floor = Math.min(area?.bottom ?? viewportHeight, viewportHeight) - margin;
-    const ceiling = Math.max(area?.top ?? 0, 0) + margin;
-    const below = button.bottom + gap;
-    const wanted = below + menuHeight > floor ? button.top - menuHeight - gap : below;
+    const floor = Math.min(area?.bottom ?? viewportHeight, viewportHeight) - MARGIN;
+    const ceiling = Math.max(area?.top ?? 0, 0) + MARGIN;
+    const below = button.bottom + GAP;
+    const wanted = below + menuHeight > floor ? button.top - menuHeight - GAP : below;
     const top = Math.max(Math.min(wanted, floor - menuHeight), ceiling);
     // O máximo vem de dentro do mínimo: menu mais largo que a tela fica na margem esquerda.
-    const left = Math.max(Math.min(button.right - menuWidth, viewportWidth - menuWidth - margin), margin);
+    const left = Math.max(Math.min(button.right - menuWidth, viewportWidth - menuWidth - MARGIN), MARGIN);
 
     return { top, left, above: wanted !== below };
 }
@@ -27,9 +29,9 @@ export function placeMenu({ button, menuWidth, menuHeight, area, viewportWidth, 
  * @param {{ button: {top: number, bottom: number, left: number, right: number}, barWidth: number, barHeight: number, out: boolean, viewportWidth: number }} input
  * @returns {{ top: number, left: number, origin: string }}
  */
-export function placeBar({ button, barWidth, barHeight, out, viewportWidth }, margin = MARGIN) {
+export function placeBar({ button, barWidth, barHeight, out, viewportWidth }) {
     const top = button.top + (button.bottom - button.top - barHeight) / 2;
-    const left = Math.min(Math.max(out ? button.right - barWidth : button.left, margin), viewportWidth - barWidth - margin);
+    const left = Math.min(Math.max(out ? button.right - barWidth : button.left, MARGIN), viewportWidth - barWidth - MARGIN);
 
     return { top, left, origin: out ? 'right' : 'left' };
 }
@@ -41,14 +43,14 @@ export function placeBar({ button, barWidth, barHeight, out, viewportWidth }, ma
  * @param {{ bubble: {top: number, bottom: number, left: number, right: number}, out: boolean, round: boolean, area: {top: number, bottom: number} | null, viewportWidth: number }} input
  * @returns {{ menu: { top: number, left: number, visible: boolean }, react: { top: number, left: number, visible: boolean } }}
  */
-export function placeFloaters({ bubble, out, round, area, viewportWidth }, size = 24, inset = 4, gap = GAP, margin = MARGIN) {
-    const fits = (top) => area === null || (top >= area.top && top + size <= area.bottom);
-    const menuTop = bubble.top + inset;
-    const reactTop = bubble.top + (bubble.bottom - bubble.top - size) / 2;
-    const reactLeft = out ? bubble.left - gap - size : bubble.right + gap;
+export function placeFloaters({ bubble, out, round, area, viewportWidth }) {
+    const fits = (top) => area === null || (top >= area.top && top + SIZE <= area.bottom);
+    const menuTop = bubble.top + INSET;
+    const reactTop = bubble.top + (bubble.bottom - bubble.top - SIZE) / 2;
+    const reactLeft = out ? bubble.left - GAP - SIZE : bubble.right + GAP;
 
     return {
-        menu: { top: menuTop, left: bubble.right - inset - (round ? 24 : 32), visible: fits(menuTop) },
-        react: { top: reactTop, left: Math.min(Math.max(reactLeft, margin), viewportWidth - size - margin), visible: fits(reactTop) },
+        menu: { top: menuTop, left: bubble.right - INSET - (round ? 24 : 32), visible: fits(menuTop) },
+        react: { top: reactTop, left: Math.min(Math.max(reactLeft, MARGIN), viewportWidth - SIZE - MARGIN), visible: fits(reactTop) },
     };
 }
