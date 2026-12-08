@@ -52,3 +52,14 @@ test('bolha que já tinha rounded-xl não o perde no fim do destaque', () => {
 
     assert.deepEqual([...bolha.set].sort(), ['p-2', 'rounded-xl']);
 });
+
+test('dois cliques na mesma bolha antes do fim do destaque a devolvem às classes originais', () => {
+    bolha = bolhaCom(['p-2']);
+    timeouts = [];
+
+    onClick({ target: { closest: () => ({ dataset: { quoteTarget: '9' } }) } });
+    onClick({ target: { closest: () => ({ dataset: { quoteTarget: '9' } }) } });
+    timeouts.forEach((callback) => callback());
+
+    assert.deepEqual([...bolha.set].sort(), ['p-2']);
+});
