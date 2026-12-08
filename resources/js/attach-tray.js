@@ -38,7 +38,10 @@ document.addEventListener('alpine:init', () => {
 
                 try {
                     await new Promise((resolve) => {
-                        $wire.$upload('upload', file, () => resolve($wire.commitUpload(ticketId)), () => resolve(), () => {});
+                        $wire.$upload('upload', file, () => resolve($wire.commitUpload(ticketId)), () => {
+                            this.notice = `Não foi possível enviar ${file.name}.`;
+                            resolve();
+                        }, () => {});
                     });
                 } finally {
                     this.uploading -= 1;
@@ -55,7 +58,12 @@ document.addEventListener('alpine:init', () => {
             event.target.value = '';
         },
 
+        // A nota interna não leva anexo: colar e arrastar ficam de fora nesse modo (o clipe nem aparece).
         paste(event) {
+            if (this.mode === 'note') {
+                return;
+            }
+
             const files = event.clipboardData?.files;
 
             if (files && files.length > 0) {
@@ -66,6 +74,11 @@ document.addEventListener('alpine:init', () => {
 
         drop(event) {
             this.dragging = false;
+
+            if (this.mode === 'note') {
+                return;
+            }
+
             this.addFiles(event.dataTransfer?.files);
         },
     }));
