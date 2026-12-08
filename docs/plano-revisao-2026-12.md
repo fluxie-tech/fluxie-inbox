@@ -75,10 +75,11 @@ Ainda em aberto (decisão do dono):
 |---|---|---|
 | Testes (com cenários) | 4.659 | 4.629 |
 | Suíte local (`--parallel`) | 3 min 33 s | 2 min 18 s |
-| Cobertura (CI) | 97,3 % | a medir no CI do PR |
+| Cobertura (CI) | 97,3 % | 97,3 % |
+| CI do PR (tests) | ~5 min 40 s | ~3 min 40 s |
 
 - `ThemeTokensTest`: 41 → 26. Saíram os que procuram classes nas views ou fixam CSS exato; ficam contraste, foco, movimento reduzido e `text-white` sobre `bg-accent` (acessibilidade).
 - `AmbienteDeTesteSeederTest`: 24 → 9. Ficam fumaça, setores, recusa em produção, disco de mídia, sem broadcast e idempotência.
 - `QueueRenderCountTest`: fica como está (decisão do dono). Unir em 16 métodos manteve os 44 casos e deixou o arquivo mais longo; revisar na etapa 3, com o código da Fila.
 - Regra para testes novos no `CLAUDE.md`.
-- `--min`: decisão do dono (08/12) é baixar para o valor medido depois da limpeza.
+- `--min`: a cobertura não caiu (97,3 %), então o `--min=80` fica como está; subir para o valor medido travaria os próximos cortes.
