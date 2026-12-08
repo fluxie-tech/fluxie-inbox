@@ -120,5 +120,3 @@ e tratar o que aparecer.
 - 07/12, `resources/js/client-presence.js` (`seed`): um redesenho da Fila lido antes do `clear` e respondido depois do `parou` repõe
   o "digitando…" por até um TTL (25 s). Desde a Tarefa 14 esse aviso velho também é anunciado ao leitor de tela (região viva). Raro;
   há `shortcut:` no código.
-- 07/12, `database/seeders/Cenarios/`: o seed não tem cartão com `card-meta` (canal), "+N" nem sino mudo (`sla-alarm-muted`), então
-  a cor `ink-2` desses três no hover e no aberto não foi medida no navegador (a regra `.queue-card .text-ink-3` cobre os três).

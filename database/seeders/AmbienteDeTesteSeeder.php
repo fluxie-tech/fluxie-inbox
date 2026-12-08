@@ -8,6 +8,7 @@ use Database\Seeders\Cenarios\AudiosDaConversa;
 use Database\Seeders\Cenarios\BolhasComoWhatsapp;
 use Database\Seeders\Cenarios\BolhasDeTamanhosVariados;
 use Database\Seeders\Cenarios\CanalConectado;
+use Database\Seeders\Cenarios\CartoesComDetalhes;
 use Database\Seeders\Cenarios\ConversaDaAutomacao;
 use Database\Seeders\Cenarios\ConversaDeDoisDias;
 use Database\Seeders\Cenarios\EncerradosComMotivo;
@@ -54,6 +55,7 @@ class AmbienteDeTesteSeeder extends Seeder
             ConversaDeDoisDias::class,
             AlertasDoSino::class,
             TicketsComSla::class,
+            CartoesComDetalhes::class,
             EncerradosComMotivo::class,
             AudiosDaConversa::class,
             MidiasDaConversa::class,
