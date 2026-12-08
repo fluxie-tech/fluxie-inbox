@@ -45,12 +45,15 @@
 
     {{-- Iniciais de quem mais está vendo esta conversa (resources/js/ticket-presence.js); o key refaz o componente ao trocar de conversa. --}}
     @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
-        <div wire:key="presence-viewers-{{ $ticket->id }}" data-presence-viewers="{{ $ticket->id }}" x-data="ticketViewers({{ $ticket->id }})" x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
-            <template x-for="viewer in shown" x-bind:key="viewer.id">
-                <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-xs font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
-            </template>
-            <span class="ps-2.5 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
-            <span class="sr-only" role="status" x-text="description"></span>
+        {{-- O invólucro (`contents`) e a região viva ficam sempre no DOM: o leitor de tela só anuncia o texto que muda numa região que já existia; o `x-show` fica no grupo visível. --}}
+        <div wire:key="presence-viewers-{{ $ticket->id }}" data-presence-viewers="{{ $ticket->id }}" x-data="ticketViewers({{ $ticket->id }})" class="contents">
+            <div x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
+                <template x-for="viewer in shown" x-bind:key="viewer.id">
+                    <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-xs font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
+                </template>
+                <span class="ps-2.5 text-xs font-medium text-ink-2" x-text="extraLabel"></span>
+            </div>
+            <div class="sr-only" role="status" aria-live="polite"><span x-text="description"></span></div>
         </div>
     @endif
 
@@ -65,7 +68,7 @@
         @endif
 
         @if ($canClaim)
-            <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:loading.attr="disabled">Assumir</flux:button>
+            <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:target="claim" wire:loading.attr="disabled">Assumir</flux:button>
         @endif
 
         @if ($canTakeover)

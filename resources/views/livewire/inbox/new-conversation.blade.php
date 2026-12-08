@@ -23,7 +23,7 @@
                 <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="Buscar contato por nome, telefone ou e-mail" maxlength="100" />
 
                 @if ($matches->isNotEmpty())
-                    <ul class="divide-y divide-line overflow-hidden rounded-lg border border-line" role="listbox" aria-label="Contatos">
+                    <ul class="divide-y divide-line overflow-hidden rounded-lg border border-line" aria-label="Contatos">
                         @foreach ($matches as $match)
                             <li wire:key="match-{{ $match->id }}">
                                 <button type="button" wire:click="pick({{ $match->id }})" class="flex w-full items-center gap-2 px-3 py-2 text-start hover:bg-canvas">

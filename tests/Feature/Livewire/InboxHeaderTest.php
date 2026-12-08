@@ -41,6 +41,36 @@ class InboxHeaderTest extends TestCase
         return new \DOMXPath($dom);
     }
 
+    /** O Assumir só reage ao próprio `claim`: sem o alvo, qualquer requisição do componente desabilitava o botão e ele piscava. */
+    public function test_os_dois_assumir_so_reagem_ao_claim(): void
+    {
+        $xpath = $this->xpath();
+        $buttons = $xpath->query('//button[@*[name()="wire:click"]="claim"]');
+
+        $this->assertSame(2, $buttons->length, 'cabeçalho e convite do campo');
+
+        foreach ($buttons as $button) {
+            $this->assertSame('claim', $button->getAttribute('wire:target'));
+            $this->assertSame('disabled', $button->getAttribute('wire:loading.attr'));
+        }
+    }
+
+    /** O leitor de tela só anuncia o que muda numa região que já estava no DOM: o invólucro é permanente e o `x-show` fica no filho. */
+    public function test_avisos_ao_vivo_ficam_em_involucro_permanente(): void
+    {
+        $xpath = $this->xpath(TicketStatus::EM_ATENDIMENTO, ['assigned_user_id' => User::factory()->create()->id]);
+
+        $client = $xpath->query('//*[@data-testid="reading-column"]/*[@role="status" and @aria-live="polite"]')->item(0);
+        $this->assertNotNull($client, 'digitando do cliente');
+        $this->assertFalse($client->hasAttribute('x-show'));
+        $this->assertSame(1, $xpath->query('./*[@x-show]//*[contains(@x-text, "clientPresence")]', $client)->length);
+
+        $viewers = $xpath->query('//*[@data-presence-viewers]/*[@role="status" and @aria-live="polite"]')->item(0);
+        $this->assertNotNull($viewers, 'presentes');
+        $this->assertFalse($viewers->hasAttribute('x-show'));
+        $this->assertSame(1, $xpath->query('.//*[@x-text="description"]', $viewers)->length);
+    }
+
     public function test_coluna_da_conversa_e_container(): void
     {
         $column = $this->xpath()->query('//*[@data-testid="conversation-column"]')->item(0);

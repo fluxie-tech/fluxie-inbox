@@ -137,6 +137,19 @@ class NewConversationModalTest extends TestCase
             ->assertSeeHtml('maxlength="100"');
     }
 
+    /** Os itens são botões em `li`: um `listbox` sem `option` prometeria navegação por setas que não existe. */
+    public function test_lista_de_contatos_tem_rotulo_e_nao_finge_ser_listbox(): void
+    {
+        $html = Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('search', 'Maria')
+            ->html();
+
+        $this->assertStringContainsString('aria-label="Contatos"', $html);
+        $this->assertStringNotContainsString('role="listbox"', $html);
+        $this->assertStringNotContainsString('role="option"', $html);
+    }
+
     public function test_busca_corta_em_100_caracteres(): void
     {
         $component = Livewire::actingAs($this->agent)->test(NewConversation::class)
