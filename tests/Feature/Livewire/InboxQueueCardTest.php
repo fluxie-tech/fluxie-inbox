@@ -718,7 +718,7 @@ class InboxQueueCardTest extends TestCase
         $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\]\s*\{[^}]*box-shadow:\s*inset [^;}]*var\(--color-accent\)/', $css);
         $this->assertMatchesRegularExpression('/@media \(hover: hover\)\s*\{(?:(?!\r?\n\}).)*\.queue-card:hover \.text-ink-3[^{]*\{[^}]*var\(--color-ink-2\)/s', $css);
         $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\] \.text-ink-3[^{]*\{[^}]*var\(--color-ink-2\)/', $css);
-        $this->assertMatchesRegularExpression('/\.queue-card:hover \.queue-time/', $css);
+        $this->assertMatchesRegularExpression('/@media \(hover: hover\)\s*\{(?:(?!\r?\n\}).)*\.queue-card:hover \.queue-time[^{]*\{[^}]*var\(--color-ink-2\)/s', $css);
         $this->assertMatchesRegularExpression('/\[data-unread-badge\]\s*\{\s*display: none/', $css);
         $this->assertStringNotContainsString('[data-testid="card-unread"]', $css);
     }
