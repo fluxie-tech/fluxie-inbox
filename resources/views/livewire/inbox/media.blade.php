@@ -29,7 +29,7 @@
     @if ($v->mediaKind === 'webp')
         {{-- Figurinha (webp): caixa fixa de 160 px, com ou sem medida, para a conversa não pular ao carregar. --}}
         <div class="relative">
-            <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Figurinha recebida" loading="lazy" class="size-40 rounded-lg object-contain"></a>
+            <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="{{ $v->out ? 'Figurinha enviada' : 'Figurinha recebida' }}" loading="lazy" class="size-40 rounded-lg object-contain"></a>
             @if ($message->reactions->isNotEmpty() && $v->sticker)
                 @include('livewire.inbox.reactions')
             @endif
@@ -39,12 +39,12 @@
         @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp
         {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. A imagem grande só nasce aberta (x-if), senão toda foto baixava ao abrir a conversa. --}}
         <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
-            <button type="button" data-photo-box x-on:click="open = true" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="Imagem recebida" loading="lazy" class="size-full object-cover"></button>
+            <button type="button" data-photo-box x-ref="opener" x-on:click="show()" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" loading="lazy" class="size-full object-cover"></button>
             <template x-teleport="body">
-                <div data-photo-preview x-show="open" x-cloak x-on:click="open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-                    <button type="button" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
+                <div data-photo-preview role="dialog" aria-modal="true" aria-label="Imagem" x-show="open" x-cloak x-on:click="close()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
+                    <button type="button" x-ref="closer" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
                     <template x-if="open">
-                        <img src="{{ $url }}" alt="Imagem recebida" class="max-h-full max-w-full object-contain">
+                        <img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" class="max-h-full max-w-full object-contain">
                     </template>
                 </div>
             </template>

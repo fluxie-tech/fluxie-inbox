@@ -248,9 +248,29 @@ class InboxMediaTest extends TestCase
 
         // A grande só existe dentro do `template x-if` do véu, senão toda foto baixaria ao abrir a conversa.
         $this->assertMatchesRegularExpression('/<div data-photo-preview[^>]*x-show="open".*?<template x-if="open">\s*<img[^>]*src="'.$url.'"[^>]*object-contain/s', $html);
-        $this->assertMatchesRegularExpression('/<button[^>]*data-photo-box[^>]*x-on:click="open = true"[^>]*><img src="'.$url.'"[^>]*loading="lazy"/', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*data-photo-box[^>]*x-ref="opener"[^>]*x-on:click="show\(\)"[^>]*><img src="'.$url.'"[^>]*loading="lazy"/', $html);
+        // A prévia é uma janela como a do PDF: o `data-photo-preview` logo após `<div` e o X leva o foco ao abrir.
+        $this->assertMatchesRegularExpression('/<div data-photo-preview[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="Imagem"[^>]*x-on:click="close\(\)"/s', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*x-ref="closer"[^>]*aria-label="Fechar"/', $html);
         $this->assertStringContainsString('x-data="photoPreview" x-on:keydown.escape.window.capture="escape"', $html);
         $this->assertStringContainsString('x-teleport="body"', $html);
+    }
+
+    public function test_alt_da_foto_e_da_figurinha_segue_a_direcao_da_mensagem(): void
+    {
+        $base = ['type' => 'media', 'body' => '', 'media_ref' => 'a.bin'];
+        Message::factory()->for($this->ticket)->create($base + ['direction' => 'out', 'media_mime' => 'image/jpeg']);
+        Message::factory()->for($this->ticket)->create($base + ['direction' => 'out', 'media_mime' => 'image/webp']);
+        Message::factory()->for($this->ticket)->create($base + ['direction' => 'in', 'media_mime' => 'image/jpeg']);
+        Message::factory()->for($this->ticket)->create($base + ['direction' => 'in', 'media_mime' => 'image/webp']);
+
+        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->html();
+
+        // A foto aparece na bolha e na prévia: 2 por mensagem.
+        $this->assertSame(2, substr_count($html, 'alt="Imagem enviada"'));
+        $this->assertSame(1, substr_count($html, 'alt="Figurinha enviada"'));
+        $this->assertSame(2, substr_count($html, 'alt="Imagem recebida"'));
+        $this->assertSame(1, substr_count($html, 'alt="Figurinha recebida"'));
     }
 
     public function test_pdf_expirado_nao_tem_botao_de_abrir(): void
