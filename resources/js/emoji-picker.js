@@ -32,7 +32,18 @@ document.addEventListener('alpine:init', () => {
             this.loading ??= this.load();
 
             if (this.picker === null) {
-                const { Picker, i18n } = await this.loading;
+                let carga;
+
+                try {
+                    carga = await this.loading;
+                } catch (erro) {
+                    // Sem isso a rejeição fica em cache e nenhum clique seguinte tenta a carga de novo.
+                    this.loading = null;
+
+                    throw erro;
+                }
+
+                const { Picker, i18n } = carga;
 
                 if (this.picker === null) {
                     this.picker = new Picker({ dataSource: '/vendor/emoji/pt.json', locale: 'pt', i18n });

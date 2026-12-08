@@ -91,3 +91,22 @@ test('dois show() durante a carga criam um seletor só', async () => {
     assert.equal(PickerFalso.criados.length, 1);
     assert.equal(filhos.length, 1);
 });
+
+test('carga que falha deixa o próximo show() tentar de novo', async () => {
+    const { objeto, filhos } = novo();
+    let cargas = 0;
+    objeto.load = () => {
+        cargas += 1;
+
+        return cargas === 1 ? Promise.reject(new Error('rede')) : Promise.resolve({ Picker: PickerFalso, i18n: {} });
+    };
+    objeto.picker = null;
+    objeto.$refs = { panel: { getClientRects: () => [1], appendChild: (el) => filhos.push(el) } };
+
+    await assert.rejects(objeto.show(), /rede/);
+    await objeto.show();
+
+    assert.equal(cargas, 2);
+    assert.equal(PickerFalso.criados.length, 1);
+    assert.equal(filhos.length, 1);
+});
