@@ -829,4 +829,32 @@ class InboxQueueCardTest extends TestCase
             }
         }
     }
+
+    /** A linha do título guarda a ordem dos sinais: compacto `digitando, cadeado, alarme, SLA, hora, não lidas`; confortável o mesmo sem "digitando" e sem as não lidas (que ficam na prévia). */
+    public function test_linha_do_titulo_do_cartao_tem_a_mesma_ordem_de_sinais_nos_dois_modos(): void
+    {
+        $this->travelTo(now()->startOfMinute());
+        $ticket = $this->ticket([
+            'auto_close_paused_at' => now(),
+            'waiting_since' => now()->subMinutes(30),
+            'sla_warn_at' => now()->subMinutes(20),
+            'sla_due_at' => now()->subMinutes(10),
+            'sla_alarm_muted_at' => now(),
+        ]);
+        Message::factory()->for($ticket)->count(2)->create(['direction' => MessageDirection::IN, 'sent_at' => now()->subMinutes(3)]);
+        $row = '//*[@data-testid="card-time"]/parent::*';
+        $order = fn (string $html): array => array_map(
+            fn (\DOMElement $n): string => $n->getAttribute('data-testid'),
+            iterator_to_array($this->xpath($html)->query($row.'/*[@data-testid]')),
+        );
+
+        $compact = Livewire::actingAs($this->compactUser())->test(Queue::class)->html();
+        $comfortable = $this->html();
+
+        $this->assertSame(['card-typing', 'keep-open-lock', 'sla-alarm-muted', 'card-sla', 'card-time', 'card-unread'], $order($compact));
+        $this->assertSame(['keep-open-lock', 'sla-alarm-muted', 'card-sla', 'card-time'], $order($comfortable));
+        $this->assertSame(1, $this->xpath($comfortable)->query('//*[@data-testid="card-preview"]/*[@data-testid="card-unread"]')->length);
+        $this->assertSame(1, $this->xpath($compact)->query($row.'/*[@x-show][@data-testid="card-time"]')->length, 'só o compacto esconde a hora enquanto digita');
+        $this->assertSame(0, $this->xpath($comfortable)->query($row.'/*[@x-show][@data-testid="card-time"]')->length);
+    }
 }

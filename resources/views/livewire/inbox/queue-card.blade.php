@@ -36,7 +36,6 @@
             $maxChips = 6;
             $chipsShown = $chips->take($maxChips);
             $chipsRest = $chips->slice($maxChips);
-            $hasMeta = $showChannel;
             $at = $item->waiting_since ?? $item->last_inbound_at ?? $item->opened_at;
             $unread = (int) $item->getAttribute('unread');
             $showSectorChip = $showSector && $item->sector;
@@ -55,29 +54,20 @@
         <span class="min-w-0 flex-1">
             <span class="flex items-baseline justify-between gap-2">
                 <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title="{{ $item->contact->label() }}">{{ $item->contact->label() }}</span>
+                {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). No confortável as não lidas ficam na linha da prévia. --}}
                 @if ($compact)
-                    {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). --}}
                     <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>
-                    @if ($item->auto_close_paused_at)
-                        <x-keep-open-lock class="self-center" />
-                    @endif
-                    @if ($item->isSlaAlarmMuted())
-                        <x-sla-alarm-muted class="self-center" />
-                    @endif
-                    @if ($sla)<span data-testid="card-sla" class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span>@endif
-                    <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($sla) title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" @endif x-show="! $store.clientPresence.label({{ $item->id }})" x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
-                    @if ($unread > 0)
-                        <x-unread-badge :count="$unread" />
-                    @endif
-                @else
-                    @if ($item->auto_close_paused_at)
-                        <x-keep-open-lock class="self-center" />
-                    @endif
-                    @if ($item->isSlaAlarmMuted())
-                        <x-sla-alarm-muted class="self-center" />
-                    @endif
-                    @if ($sla)<span data-testid="card-sla" class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span>@endif
-                    <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($sla) title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" @endif x-data="relativeTime('{{ $at->toIso8601String() }}', 'narrow')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                @endif
+                @if ($item->auto_close_paused_at)
+                    <x-keep-open-lock class="self-center" />
+                @endif
+                @if ($item->isSlaAlarmMuted())
+                    <x-sla-alarm-muted class="self-center" />
+                @endif
+                @if ($sla)<span data-testid="card-sla" class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span>@endif
+                <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($sla) title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" @endif @if ($compact) x-show="! $store.clientPresence.label({{ $item->id }})" @endif x-data="relativeTime('{{ $at->toIso8601String() }}')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                @if ($compact && $unread > 0)
+                    <x-unread-badge :count="$unread" />
                 @endif
             </span>
             @if ($chips->isNotEmpty() || $showSectorChip)
@@ -104,11 +94,9 @@
                     @endif
                 </span>
             @endunless
-            @if ($hasMeta)
+            @if ($showChannel)
                 <span data-testid="card-meta" class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-ink-3">
-                    @if ($showChannel)
-                        <span class="truncate text-xs"><span>{{ $item->channel->name }}</span> · <span class="tabular-nums">{{ $item->channel->phoneLabel() ?? 'sem número' }}</span></span>
-                    @endif
+                    <span class="truncate text-xs"><span>{{ $item->channel->name }}</span> · <span class="tabular-nums">{{ $item->channel->phoneLabel() ?? 'sem número' }}</span></span>
                 </span>
             @endif
             {{-- O estado já está no rótulo fixo da seção: aqui fica só para o leitor de tela, que lê o card como um botão só. --}}

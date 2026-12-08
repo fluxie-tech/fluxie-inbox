@@ -1,6 +1,5 @@
 // "há 3 minutos" que continua certo: o servidor desenha o texto uma vez e ele congelaria; aqui o navegador recalcula a partir
-// do instante gravado (ISO 8601), a cada 30 s. Usado no card da Fila
-// (estilo `narrow`: "há 3 min").
+// do instante gravado (ISO 8601), a cada 30 s. Usado no card da Fila ("há 3 min").
 
 const UNITS = [
     ['day', 86400],
@@ -9,17 +8,15 @@ const UNITS = [
     ['second', 1],
 ];
 
-const formatters = {
-    narrow: new Intl.RelativeTimeFormat('pt-BR', { numeric: 'always', style: 'narrow' }),
-};
+const formatter = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'always', style: 'narrow' });
 
 /** O texto relativo de `iso` agora (ou em `now`, para teste). Tem o mesmo formato de App\Support\WaitLabel::narrow no servidor. */
-export function label(iso, style, now = Date.now()) {
+export function label(iso, now = Date.now()) {
     const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
 
     for (const [unit, size] of UNITS) {
         if (seconds >= size || unit === 'second') {
-            return formatters[style].format(-Math.floor(seconds / size), unit);
+            return formatter.format(-Math.floor(seconds / size), unit);
         }
     }
 
@@ -69,12 +66,12 @@ if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => onVisibility(document.visibilityState, clock));
 
     document.addEventListener('alpine:init', () => {
-        window.Alpine.data('relativeTime', (iso, style = 'narrow') => ({
-            label: label(iso, style),
+        window.Alpine.data('relativeTime', (iso) => ({
+            label: label(iso),
             off: null,
 
             init() {
-                this.off = clock.add(() => (this.label = label(iso, style)));
+                this.off = clock.add(() => (this.label = label(iso)));
             },
 
             destroy() {
