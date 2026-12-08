@@ -24,12 +24,17 @@ class ChatButtonsTest extends TestCase
         $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
     }
 
+    private function dispatchHtml(Contact $contact): string
+    {
+        return "\$dispatch('start-conversation', { contactId: {$contact->id} })";
+    }
+
     public function test_lista_de_contatos_tem_conversar_e_a_janela(): void
     {
         $contact = Contact::factory()->create(['wa_id' => '5516999999999@c.us']);
 
         Livewire::actingAs($this->me)->test(Index::class)
-            ->assertSee('Conversar')
+            ->assertSeeHtml($this->dispatchHtml($contact))
             ->assertSeeLivewire('inbox.new-conversation');
     }
 
@@ -38,7 +43,8 @@ class ChatButtonsTest extends TestCase
         $contact = Contact::factory()->create(['wa_id' => null, 'lid' => '12345@lid']);
 
         Livewire::actingAs($this->me)->test(Index::class)
-            ->assertSee('Sem telefone');
+            ->assertDontSeeHtml($this->dispatchHtml($contact))
+            ->assertSeeHtml('data-testid="chat-disabled"');
     }
 
     public function test_ficha_compacta_completa_e_do_historico_tem_conversar(): void
@@ -46,14 +52,14 @@ class ChatButtonsTest extends TestCase
         $contact = Contact::factory()->create(['wa_id' => '5516999999999@c.us']);
 
         Livewire::actingAs($this->me)->test(ContactCard::class, ['contactId' => $contact->id, 'compact' => true])
-            ->assertSee('Conversar');
+            ->assertSeeHtml($this->dispatchHtml($contact));
 
         Livewire::actingAs($this->me)->test(ContactCard::class, ['contactId' => $contact->id])
-            ->assertSee('Conversar');
+            ->assertSeeHtml($this->dispatchHtml($contact));
 
         // O Histórico (somente leitura) também conversa com o contato; só não edita.
         Livewire::actingAs($this->me)->test(ContactCard::class, ['contactId' => $contact->id, 'compact' => true, 'readonly' => true])
-            ->assertSee('Conversar')
+            ->assertSeeHtml($this->dispatchHtml($contact))
             ->assertDontSee('Editar contato');
     }
 }

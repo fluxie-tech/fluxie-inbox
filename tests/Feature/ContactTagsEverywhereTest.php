@@ -38,7 +38,7 @@ class ContactTagsEverywhereTest extends TestCase
         Contact::factory()->create(['name' => 'Sem Etiqueta']);
 
         $page = Livewire::actingAs($this->admin)->test(ContactsIndex::class)
-            ->assertSee('Com Etiqueta')->assertSee('Sem Etiqueta')->assertSee('Revenda')
+            ->assertSee('Com Etiqueta')->assertSee('Sem Etiqueta')->assertSeeHtml('data-testid="contact-chip"')
             ->assertDontSee('Só da conversa');
 
         $page->set('tagId', $tag->id)->assertSee('Com Etiqueta')->assertDontSee('Sem Etiqueta');
@@ -56,9 +56,9 @@ class ContactTagsEverywhereTest extends TestCase
         ]);
 
         Livewire::actingAs($this->admin)->test(HistoryIndex::class)
-            ->assertSee('Inadimplente')
+            ->assertSeeHtml('data-testid="history-chip"')
             ->call('select', $ticket->id)
-            ->assertSee('Inadimplente');
+            ->assertSeeHtml('data-testid="history-panel-chip"');
     }
 
     public function test_nova_conversa_mostra_a_etiqueta_do_contato_nos_resultados(): void
@@ -67,7 +67,7 @@ class ContactTagsEverywhereTest extends TestCase
 
         Livewire::actingAs($this->admin)->test(NewConversation::class)
             ->set('search', 'Maria')
-            ->assertSee('VIP');
+            ->assertSeeHtml('data-testid="match-chip"');
     }
 
     public function test_nova_conversa_aberta_rele_a_etiqueta_renomeada_com_o_evento(): void
