@@ -520,7 +520,7 @@ document.addEventListener('alpine:init', () => {
             this.field()?.focus();
         },
 
-        // "Adicionar texto às notas" (menu da bolha): leva o texto da mensagem ao campo, no modo nota, sem gravar.
+        // "Adicionar texto às notas" (menu da bolha): leva o texto da mensagem ao campo, no modo nota e grava o rascunho da nota.
         addToNote(text) {
             this.toggle('note');
 
