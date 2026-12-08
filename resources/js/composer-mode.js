@@ -74,20 +74,17 @@ document.addEventListener('alpine:init', () => {
         mentionItems: [],
         mentionOpen: false,
         mentionActive: 0,
-        mentionActiveId: null,
         mentionStatus: '',
         found: null,
 
         // Respostas rápidas: a lista vem do servidor uma vez por página (`quickCache`) e de novo depois de um aviso; o resto filtra aqui.
         // `quickStatus` é próprio: o `onMention` zera o `mentionStatus` a cada tecla sem `@`.
         quickReplies: null,
-        quickSlash: false,
         quickToken: 0,
         quickMenuOpen: false,
         quickItems: [],
         quickOpen: false,
         quickActive: 0,
-        quickActiveId: null,
         quickStatus: '',
 
         get quickList() {
@@ -101,6 +98,14 @@ document.addEventListener('alpine:init', () => {
 
         get listControls() {
             return this.quickOpen ? 'quick-reply-list' : (this.mode === 'note' ? 'mention-list' : null);
+        },
+
+        get quickActiveId() {
+            return this.quickOpen ? (this.quickItems[this.quickActive]?.domId ?? null) : null;
+        },
+
+        get mentionActiveId() {
+            return this.mentionOpen ? (this.mentionItems[this.mentionActive]?.domId ?? null) : null;
         },
 
         get listActiveId() {
@@ -218,6 +223,29 @@ document.addEventListener('alpine:init', () => {
             this.sync();
         },
 
+        // Escreve no campo pelo código: evento sintético, rascunho do modo atual e botão; com `caret`, cursor e foco ali.
+        write(value, caret = null) {
+            const field = this.field();
+
+            if (field === null) {
+                return;
+            }
+
+            field.value = value;
+
+            if (caret !== null) {
+                field.setSelectionRange(caret, caret);
+            }
+
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            this.save(this.mode, value);
+            this.sync();
+
+            if (caret !== null) {
+                field.focus();
+            }
+        },
+
         // Emoji e respostas rápidas entram no cursor, sem apagar o que já está escrito; o rascunho do modo atual é guardado.
         insert(text) {
             const field = this.field();
@@ -228,13 +256,8 @@ document.addEventListener('alpine:init', () => {
 
             const at = insertAt(field.value, field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length, text);
 
-            field.value = at.value;
-            field.setSelectionRange(at.caret, at.caret);
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            this.save(this.mode, at.value);
-            this.sync();
+            this.write(at.value, at.caret);
             this.reanchor('typing');
-            field.focus();
         },
 
         // Digitar no formulário: guarda o rascunho e atualiza se há texto (o mic vira Enviar).
@@ -304,7 +327,6 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.quickSlash = true;
             this.loadQuickReplies().then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
         },
 
@@ -314,18 +336,14 @@ document.addEventListener('alpine:init', () => {
             this.quickItems = items;
             this.quickOpen = items.length > 0;
             this.quickActive = 0;
-            this.quickActiveId = this.quickOpen ? items[0].domId : null;
             this.quickStatus = this.quickOpen ? `${items.length} ${items.length === 1 ? 'resposta' : 'respostas'}. Use as setas e Enter para escolher.` : '';
         },
 
         closeQuickList(event = null) {
             const was = this.quickOpen;
 
-            // Escolher, enviar, sair do campo e Esc fecham a abertura do `/`.
-            this.quickSlash = false;
             this.quickOpen = false;
             this.quickItems = [];
-            this.quickActiveId = null;
             this.quickStatus = '';
 
             if (event !== null && was) {
@@ -341,15 +359,9 @@ document.addEventListener('alpine:init', () => {
 
         // O campo inteiro era `/prefixo`: troca tudo pelo texto, editável; o rascunho grava (`set()` sozinho não grava).
         pickQuickReply(reply) {
-            this.set(reply.body);
-            this.save(this.mode, reply.body);
+            this.write(reply.body, reply.body.length);
             this.reanchor('typing');
             this.closeQuickList();
-
-            const field = this.field();
-
-            field?.setSelectionRange(reply.body.length, reply.body.length);
-            field?.focus();
         },
 
         // Com a lista aberta, o cursor andou sem digitar (clique, Home, End, setas laterais): recalcula o trecho ou fecha.
@@ -377,7 +389,6 @@ document.addEventListener('alpine:init', () => {
             this.mentionItems = items;
             this.mentionOpen = items.length > 0;
             this.mentionActive = 0;
-            this.mentionActiveId = this.mentionOpen ? items[0].domId : null;
             this.mentionStatus = this.mentionOpen ? `${items.length} pessoas. Use as setas e Enter para escolher.` : '';
         },
 
@@ -386,7 +397,6 @@ document.addEventListener('alpine:init', () => {
 
             this.mentionOpen = false;
             this.mentionItems = [];
-            this.mentionActiveId = null;
             this.mentionStatus = '';
 
             if (event !== null && was) {
@@ -401,7 +411,6 @@ document.addEventListener('alpine:init', () => {
             if (this.quickOpen && step !== undefined) {
                 event.preventDefault();
                 this.quickActive = (this.quickActive + step + this.quickItems.length) % this.quickItems.length;
-                this.quickActiveId = this.quickItems[this.quickActive].domId;
 
                 return;
             }
@@ -412,7 +421,6 @@ document.addEventListener('alpine:init', () => {
 
             event.preventDefault();
             this.mentionActive = (this.mentionActive + step + this.mentionItems.length) % this.mentionItems.length;
-            this.mentionActiveId = this.mentionItems[this.mentionActive].domId;
         },
 
         pickMention(person) {
@@ -428,18 +436,13 @@ document.addEventListener('alpine:init', () => {
 
             const next = applyMention(field.value, field.selectionStart, found, person);
 
-            field.value = next.value;
-            field.setSelectionRange(next.caret, next.caret);
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            this.save(this.mode, next.value);
-            this.sync();
+            this.write(next.value, next.caret);
 
             if (!this.chosen.some((p) => p.id === person.id)) {
                 this.chosen.push({ id: person.id, name: person.name });
             }
 
             this.closeMention();
-            field.focus();
         },
 
         focusField() {
@@ -523,8 +526,7 @@ document.addEventListener('alpine:init', () => {
 
             const current = this.field()?.value ?? '';
 
-            this.set(current.trim() === '' ? text : `${current}\n${text}`);
-            this.save('note', this.field()?.value ?? '');
+            this.write(current.trim() === '' ? text : `${current}\n${text}`);
         },
 
         // O rascunho sai do storage antes do envio: se a resposta do Enviar fizer a página recarregar (versão nova), o texto que já
