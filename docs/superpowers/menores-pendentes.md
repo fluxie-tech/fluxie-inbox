@@ -120,7 +120,7 @@ e tratar o que aparecer.
 ## Achados de 07/12 (navegador leve 2, parte 4)
 
 - 07/12, #201, staging rc.9: o hover e o cartão aberto têm a mesma cor (`--color-muted`), então com o mouse sobre um cartão não dá
-  para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final).
+  para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final). Resolvido na simplificação da Inbox 1d, Tarefa 5: o aberto ganha a barra `accent` e o texto cinza sobe para `ink-2` no hover e no aberto (cor computada medida na Tarefa 15).
 
 ## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
 

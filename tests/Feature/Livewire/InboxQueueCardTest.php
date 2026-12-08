@@ -703,6 +703,26 @@ class InboxQueueCardTest extends TestCase
         $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\] \.queue-time\s*\{[^}]*var\(--color-ink-2\)/', $css);
     }
 
+    public function test_selo_de_nao_lidas_leva_data_unread_badge_alem_do_testid(): void
+    {
+        $this->unreadTicket();
+
+        $this->assertMatchesRegularExpression('/<span data-testid="card-unread"[^>]*data-unread-badge|<span data-unread-badge[^>]*data-testid="card-unread"/', $this->html());
+    }
+
+    /** O cartão aberto ganha barra de destaque; o texto cinza (hora, meta, "+N", protocolo) sobe para `ink-2` no hover e no aberto, onde o fundo `muted` tira o contraste do `ink-3`. */
+    public function test_css_do_card_aberto_tem_barra_e_texto_cinza_passa_a_ink_2(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+
+        $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\]\s*\{[^}]*box-shadow:\s*inset [^;}]*var\(--color-accent\)/', $css);
+        $this->assertMatchesRegularExpression('/@media \(hover: hover\)\s*\{(?:(?!\r?\n\}).)*\.queue-card:hover \.text-ink-3[^{]*\{[^}]*var\(--color-ink-2\)/s', $css);
+        $this->assertMatchesRegularExpression('/\.queue-card\[aria-current="true"\] \.text-ink-3[^{]*\{[^}]*var\(--color-ink-2\)/', $css);
+        $this->assertMatchesRegularExpression('/\.queue-card:hover \.queue-time/', $css);
+        $this->assertMatchesRegularExpression('/\[data-unread-badge\]\s*\{\s*display: none/', $css);
+        $this->assertStringNotContainsString('[data-testid="card-unread"]', $css);
+    }
+
     public function test_card_nao_imprime_atributo_sem_escape(): void
     {
         // A tag de abertura do botão (o ícone do canal, dentro dele, é SVG fixo do enum e pode sair cru).
