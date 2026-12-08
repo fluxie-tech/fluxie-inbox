@@ -2,6 +2,8 @@
 
 namespace App\Services\Inbox;
 
+use App\Models\Contact;
+use App\Support\PhoneFormat;
 use Illuminate\Support\Str;
 
 /**
@@ -135,6 +137,40 @@ final class SpecialContent
         }
 
         return $contacts;
+    }
+
+    /**
+     * Quais dos primeiros telefones dos cartões já são contato cadastrado: uma consulta para a página inteira (a view fazia uma por cartão).
+     * A chave é o id do chat como está em `contacts`, com e sem o nono dígito.
+     *
+     * @param  iterable<string>  $bodies  corpos de mensagens `contact`
+     * @return array<string, true>
+     */
+    public static function knownWaIds(iterable $bodies): array
+    {
+        $candidates = [];
+
+        foreach ($bodies as $body) {
+            foreach (self::contacts($body) as $contact) {
+                $waId = PhoneFormat::toWaId($contact['phones'][0] ?? '');
+
+                if ($waId !== null) {
+                    array_push($candidates, ...PhoneFormat::variants($waId));
+                }
+            }
+        }
+
+        if ($candidates === []) {
+            return [];
+        }
+
+        $known = [];
+
+        foreach (Contact::query()->whereIn('wa_id', array_values(array_unique($candidates)))->get(['wa_id']) as $contact) {
+            $known[$contact->wa_id] = true;
+        }
+
+        return $known;
     }
 
     private static function initials(string $name): string

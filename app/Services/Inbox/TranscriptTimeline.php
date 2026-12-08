@@ -31,6 +31,7 @@ final class TranscriptTimeline
     public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false, ?array $lead = null, ?Ticket $ticket = null): array
     {
         $replies = $this->replies($messages, $viewer, $readonly, $ticket);
+        $known = $this->knownContacts($messages, $readonly);
         $items = [];
 
         foreach ([...$messages, ...$notes] as $item) {
@@ -69,7 +70,7 @@ final class TranscriptTimeline
                 && $this->groupKey($previous) === $this->groupKey($item)
                 && $item->sent_at->getTimestamp() - $previous->sent_at->getTimestamp() <= self::GROUP_SECONDS;
 
-            $rows[] = new TimelineRow('message', $item, continues: $continues, author: $continues ? null : $this->author($item, $viewer), view: new MessageView($item, $continues, $viewer, $replies, $readonly, $now));
+            $rows[] = new TimelineRow('message', $item, continues: $continues, author: $continues ? null : $this->author($item, $viewer), view: new MessageView($item, $continues, $viewer, $replies, $readonly, $now, $known));
             $previous = $item;
         }
 
@@ -106,6 +107,18 @@ final class TranscriptTimeline
         $ticket = $readonly || $viewer === null ? null : $ticket ?? $messages->first()?->ticket;
 
         return $ticket !== null && $viewer->can('reply', $ticket);
+    }
+
+    /**
+     * Quais cartões de contato da página já são cadastrados, numa consulta só. Somente leitura (Histórico) mostra só o link do
+     * WhatsApp, sem "já está nos contatos": nem consulta.
+     *
+     * @param  Collection<int, Message>  $messages
+     * @return array<string, true>
+     */
+    private function knownContacts(Collection $messages, bool $readonly): array
+    {
+        return $readonly ? [] : SpecialContent::knownWaIds($messages->where('type', 'contact')->map(fn (Message $message): string => $message->body)->values()->all());
     }
 
     private function author(Message $message, ?User $viewer): ?string

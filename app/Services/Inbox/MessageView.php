@@ -8,6 +8,7 @@ use App\Enums\MessageOrigin;
 use App\Models\Message;
 use App\Models\User;
 use App\Policies\MessagePolicy;
+use App\Support\PhoneFormat;
 use Carbon\CarbonInterface;
 
 /**
@@ -50,12 +51,14 @@ final readonly class MessageView
 
     public bool $canRevoke;
 
-    public bool $canNote;
-
     /** `ResendTicketMessage::SAFE`, `CONFIRM` ou `NONE`. Não depende de poder responder ao ticket. */
     public string $resend;
 
-    public function __construct(Message $message, bool $continues, ?User $viewer, bool $replies, bool $readonly, CarbonInterface $now)
+    /** @var list<array{name: string, initials: string, phones: list<string>, waId: ?string, known: bool}> um por contato do cartão; vazia fora de `contact` */
+    public array $contacts;
+
+    /** @param  array<string, true>  $knownWaIds  ids de chat já cadastrados (`SpecialContent::knownWaIds`), lidos uma vez por página */
+    public function __construct(Message $message, bool $continues, ?User $viewer, bool $replies, bool $readonly, CarbonInterface $now, array $knownWaIds = [])
     {
         $on = ! $readonly && $replies;
 
@@ -64,6 +67,7 @@ final readonly class MessageView
         $this->tick = self::tick($message->delivery_status);
         $this->sticker = self::sticker($message);
         $this->mediaKind = self::mediaKind($message);
+        $this->contacts = $this->mediaKind === 'contact' ? self::contacts($message->body, $knownWaIds) : [];
         $this->timeMode = self::timeMode($message, $this->sticker, $this->mediaKind);
         $this->hasText = $message->body !== '' && ! in_array($message->type, ['location', 'contact'], true);
         $this->hasMenu = $on && $message->revoked_at === null;
@@ -72,8 +76,25 @@ final readonly class MessageView
         $this->canReact = MessagePolicy::reactable($message, $on);
         $this->canEdit = $viewer !== null && MessagePolicy::editable($viewer, $message, $on, $now)->allowed();
         $this->canRevoke = $viewer !== null && MessagePolicy::revocable($viewer, $message, $on, $now)->allowed();
-        $this->canNote = $this->hasMenu && $this->hasText;
         $this->resend = self::resend($message, $this->out, $viewer, $readonly);
+    }
+
+    /**
+     * Um cartão por contato; sem telefone (`waId` nulo) não há botões. "Conhecido" vale se algum dos ids (com ou sem o nono dígito) está cadastrado.
+     *
+     * @param  array<string, true>  $knownWaIds
+     * @return list<array{name: string, initials: string, phones: list<string>, waId: ?string, known: bool}>
+     */
+    private static function contacts(string $body, array $knownWaIds): array
+    {
+        return array_map(function (array $contact) use ($knownWaIds): array {
+            $waId = PhoneFormat::toWaId($contact['phones'][0] ?? '');
+
+            return $contact + [
+                'waId' => $waId,
+                'known' => $waId !== null && array_intersect_key(array_flip(PhoneFormat::variants($waId)), $knownWaIds) !== [],
+            ];
+        }, SpecialContent::contacts($body));
     }
 
     /** @return array{0: string, 1: string, 2: string} */

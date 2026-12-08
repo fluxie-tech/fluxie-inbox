@@ -227,7 +227,7 @@ class TranscriptTimelineTest extends TestCase
         $this->assertSame([], $calls);
         $this->assertSame([], $queries);
         foreach ($this->items($rows) as $row) {
-            foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke', 'canNote'] as $field) {
+            foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke'] as $field) {
                 $this->assertFalse($row->view->$field, $field);
             }
             $this->assertSame('none', $row->view->resend);

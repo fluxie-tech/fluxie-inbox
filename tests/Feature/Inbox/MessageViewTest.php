@@ -310,18 +310,18 @@ class MessageViewTest extends TestCase
     {
         $on = $this->viewOf(replies: true);
         $this->assertTrue($on->hasMenu);
-        $this->assertTrue($on->canNote);
+        $this->assertTrue($on->hasText);
 
         $this->assertFalse($this->viewOf(['revoked_at' => now()], replies: true)->hasMenu);
         $this->assertFalse($this->viewOf(replies: false)->hasMenu);
 
         $readonly = $this->viewOf(replies: true, readonly: true);
-        foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke', 'canNote'] as $field) {
+        foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke'] as $field) {
             $this->assertFalse($readonly->$field, $field);
         }
 
-        $this->assertFalse($this->viewOf(['body' => ''], replies: true)->canNote);
-        $this->assertFalse($this->viewOf(['type' => 'location'], replies: true)->canNote);
+        $this->assertFalse($this->viewOf(['body' => ''], replies: true)->hasText);
+        $this->assertFalse($this->viewOf(['type' => 'location'], replies: true)->hasText);
     }
 
     public function test_reenviar_segue_a_regra_do_servico_e_nao_depende_de_responder(): void
