@@ -346,7 +346,8 @@ não é alvo.
   acima dele; a regra do servidor e a corrida do assumir seguem protegendo. Enviar texto,
   anexo ou voz nesse campo assume a conversa e envia, nesta ordem: validação (inclusive limite com assinatura, arquivo e teto de envios), pergunta de resposta concorrente, assumir, envio;
   quem ficou com a conversa antes recebe o aviso "Maria assumiu esta conversa antes de você." e o rascunho, os anexos e a gravação
-  ficam como estavam. Quem só pode assumir não gera "digitando…" nem "gravando áudio…". Pendente (triagem do bot) segue sem campo.
+  ficam como estavam. O botão Assumir numa tela velha avisa o que houve: "Este ticket já foi encerrado por outra pessoa." se o ticket já encerrou,
+  "Você já assumiu esta conversa." se o responsável é quem clicou (a mesma pessoa em outra aba), ou o aviso de quem ficou com a conversa. Quem só pode assumir não gera "digitando…" nem "gravando áudio…". Pendente (triagem do bot) segue sem campo.
 - **Páginas de configuração e listas:** cabeçalho de página (`x-page-header`: título, subtítulo, ações à direita, abas assentadas
   na borda de baixo) e conteúdo centralizado com `max-w-4xl`. A barra de rolagem tem espaço reservado (`scrollbar-gutter: stable`)
   para o bloco centralizado não pular entre páginas.

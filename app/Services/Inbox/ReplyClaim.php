@@ -41,12 +41,19 @@ final class ReplyClaim
             return null;
         }
 
-        return $this->lost($ticket);
+        return $this->lost($user, $ticket);
     }
 
-    /** O aviso de quem perdeu a corrida: o primeiro nome de quem ficou com a conversa, ou "Outra pessoa" se ninguém ficou. */
-    public function lost(Ticket $ticket): string
+    /**
+     * O aviso de quem não conseguiu assumir: "Você já assumiu" se a conversa é do próprio usuário (a mesma pessoa em outra aba),
+     * senão o primeiro nome de quem ficou com ela, ou "Outra pessoa" se ninguém ficou.
+     */
+    public function lost(User $user, Ticket $ticket): string
     {
+        if ($ticket->assigned_user_id === $user->id) {
+            return 'Você já assumiu esta conversa.';
+        }
+
         $name = $ticket->assignee?->name;
 
         return ($name === null ? 'Outra pessoa' : Str::before(trim($name), ' ')).' assumiu esta conversa antes de você.';

@@ -145,6 +145,8 @@ class InboxTest extends TestCase
         $lento = Livewire::actingAs($b)->test(Inbox::class)->call('select', $ticket->id);
         Livewire::actingAs($a)->test(Inbox::class)->call('select', $ticket->id)->call('claim');
 
+        // O ator do teste é global: volta a ser quem tem a tela velha.
+        $this->actingAs($b);
         $lento->call('claim')->assertSet('notice', Str::before($a->name, ' ').' assumiu esta conversa antes de você.')->assertNotDispatched('queue-reveal');
         $this->assertSame($a->id, $ticket->fresh()->assigned_user_id);
     }
@@ -154,9 +156,11 @@ class InboxTest extends TestCase
         $maria = User::factory()->create(['name' => 'Maria Souza', 'role' => UserRole::ATENDENTE]);
         $ticket = $this->ticket();
 
-        $lento = Livewire::actingAs($this->user())->test(Inbox::class)->call('select', $ticket->id);
+        $perdedor = $this->user();
+        $lento = Livewire::actingAs($perdedor)->test(Inbox::class)->call('select', $ticket->id);
         Livewire::actingAs($maria)->test(Inbox::class)->call('select', $ticket->id)->call('claim');
 
+        $this->actingAs($perdedor);
         $lento->call('claim')->assertSet('notice', 'Maria assumiu esta conversa antes de você.');
     }
 
@@ -169,6 +173,28 @@ class InboxTest extends TestCase
         $ticket->update(['status' => TicketStatus::PENDENTE]);
 
         $tela->call('claim')->assertSet('notice', 'Outra pessoa assumiu esta conversa antes de você.')->assertNotDispatched('queue-reveal');
+    }
+
+    public function test_assumir_em_ticket_ja_encerrado_mostra_o_aviso_de_encerrado(): void
+    {
+        $ticket = $this->ticket();
+        $tela = Livewire::actingAs($this->user())->test(Inbox::class)->call('select', $ticket->id);
+
+        $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+
+        $tela->call('claim')->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')->assertNotDispatched('queue-reveal');
+    }
+
+    public function test_assumir_em_ticket_que_ja_e_seu_mostra_que_voce_ja_assumiu(): void
+    {
+        $me = $this->user();
+        $ticket = $this->ticket();
+        $tela = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
+
+        // A mesma pessoa assumiu em outra aba depois de esta tela abrir.
+        $ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
+
+        $tela->call('claim')->assertSet('notice', 'Você já assumiu esta conversa.')->assertNotDispatched('queue-reveal');
     }
 
     /** Ao assumir, o card troca de seção (às vezes muito abaixo): a tela pede para a lista rolar até ele. */

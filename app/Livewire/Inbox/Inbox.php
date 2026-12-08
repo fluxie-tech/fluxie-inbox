@@ -134,8 +134,13 @@ class Inbox extends Component
         // Sem o filtro de visibilidade: quem perde a corrida ainda precisa receber o aviso, não um 404.
         $ticket = Ticket::findOrFail($this->ticketId);
 
+        // Tela velha de ticket já encerrado: o aviso é o de encerrado, não o de "fulano assumiu antes".
+        if ($this->closedNotice($ticket)) {
+            return;
+        }
+
         $replyClaim = app(ReplyClaim::class);
-        $notice = $this->user()->can('claim', $ticket) ? $replyClaim->claim($this->user(), $ticket) : $replyClaim->lost($ticket);
+        $notice = $this->user()->can('claim', $ticket) ? $replyClaim->claim($this->user(), $ticket) : $replyClaim->lost($this->user(), $ticket);
 
         if ($notice !== null) {
             $this->notice = $notice;
