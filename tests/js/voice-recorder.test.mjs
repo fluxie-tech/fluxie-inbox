@@ -7,7 +7,7 @@ const factories = {};
 const handlers = {};
 let dialogAnswer = 'cancel';
 
-const originals = Object.fromEntries(['document', 'window', 'navigator', 'File', 'URL'].map((n) => [n, globalThis[n]]));
+const originals = Object.fromEntries(['document', 'window', 'navigator', 'File', 'URL', 'MediaRecorder'].map((n) => [n, globalThis[n]]));
 
 const dialog = {
     returnValue: '',
@@ -19,6 +19,7 @@ const dialog = {
 
 globalThis.document = {
     addEventListener: (event, handler) => { handlers[event] = handler; },
+    querySelector: () => null,
     getElementById: (id) => (id === 'confirm-dialog' ? dialog : null),
 };
 globalThis.window = {
@@ -83,6 +84,74 @@ test('envio aceito descarta a prévia', async () => {
 
     assert.equal(gravador.phase, 'idle');
     assert.equal(gravador.blob, null);
+});
+
+// Pedido de microfone que o teste resolve à mão; conta os pedidos e as gravações criadas.
+function microfoneManual() {
+    const pendentes = [];
+    const pedidos = { total: 0, gravacoes: 0 };
+    const faixas = [];
+    Object.defineProperty(globalThis, 'navigator', {
+        value: { mediaDevices: { getUserMedia: () => { pedidos.total++; return new Promise((r) => pendentes.push(r)); } } },
+        configurable: true,
+    });
+    globalThis.MediaRecorder = class {
+        static isTypeSupported() { return true; }
+        constructor() { pedidos.gravacoes++; this.state = 'inactive'; }
+        start() {}
+        stop() {}
+    };
+    const stream = { getTracks: () => [{ stop() { faixas.push('stop'); } }] };
+    // Intervalos órfãos seguram o processo: o `limpar` os derruba mesmo quando o código sob teste deixa algum vivo.
+    const intervalos = [];
+    const intervaloReal = globalThis.setInterval;
+    globalThis.setInterval = (...args) => { const h = intervaloReal(...args); intervalos.push(h); return h; };
+
+    return {
+        pedidos,
+        faixas,
+        resolver: () => pendentes.forEach((r) => r(stream)),
+        limpar: () => { globalThis.setInterval = intervaloReal; intervalos.forEach((h) => clearInterval(h)); },
+    };
+}
+
+test('dois cliques no microfone abrem um só stream', async () => {
+    const microfone = microfoneManual();
+    const { gravador } = novo();
+
+    try {
+        const primeiro = gravador.start();
+        const segundo = gravador.start();
+        microfone.resolver();
+        await Promise.all([primeiro, segundo]);
+
+        assert.equal(microfone.pedidos.total, 1);
+        assert.equal(microfone.pedidos.gravacoes, 1);
+    } finally {
+        microfone.limpar();
+        gravador.destroy();
+    }
+});
+
+test('destruído durante o pedido de permissão não grava nem avisa', async () => {
+    const microfone = microfoneManual();
+    const { gravador, chamadas } = novo();
+
+    try {
+        const iniciando = gravador.start();
+        gravador.destroy();
+        microfone.resolver();
+        await iniciando;
+
+        assert.deepEqual(microfone.faixas, ['stop']);
+        assert.equal(microfone.pedidos.gravacoes, 0);
+        assert.equal(chamadas.some((c) => Array.isArray(c) && c[1] === true), false);
+        assert.equal(gravador.timer, null);
+        assert.equal(gravador.beat, null);
+    } finally {
+        microfone.limpar();
+        gravador.destroy();
+    }
 });
 
 test('destroy em idle não avisa o servidor', () => {

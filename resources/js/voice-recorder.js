@@ -28,6 +28,8 @@ document.addEventListener('alpine:init', () => {
         mime: '',
         timer: null,
         beat: null,
+        starting: false,
+        destroyed: false,
 
         // O maior id de mensagem na tela quando começou a gravar (ver `anchorFor`): se alguém respondeu depois, o servidor pergunta.
         anchor: null,
@@ -46,7 +48,7 @@ document.addEventListener('alpine:init', () => {
         async start() {
             this.error = '';
 
-            if (this.phase !== 'idle') {
+            if (this.phase !== 'idle' || this.starting) {
                 return;
             }
 
@@ -56,10 +58,21 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
+            this.starting = true;
+
             try {
                 this.stream = await navigator.mediaDevices.getUserMedia(VOICE_CONSTRAINTS);
             } catch {
                 this.error = 'Permita o microfone no navegador para gravar.';
+
+                return;
+            } finally {
+                this.starting = false;
+            }
+
+            // Saiu da tela ou já começou outra gravação enquanto o navegador pedia permissão: devolve o microfone e não avisa.
+            if (this.destroyed || this.phase !== 'idle') {
+                this.releaseStream();
 
                 return;
             }
@@ -235,6 +248,7 @@ document.addEventListener('alpine:init', () => {
 
         // O elemento saiu da tela (outro ticket, navegação): libera o microfone e avisa que parou de gravar.
         destroy() {
+            this.destroyed = true;
             this.discard();
         },
     }));
