@@ -236,7 +236,7 @@ class RoutingActionsTest extends TestCase
         $this->assertSame(['sessao', 'setor', 'ticket'], array_slice($locks, 0, 3));
     }
 
-    public function test_ticket_aguardando_nao_trava_a_sessao_do_bot(): void
+    public function test_ticket_fora_do_pendente_nao_trava_a_sessao_do_bot(): void
     {
         $owner = $this->attendant($this->vendas);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);

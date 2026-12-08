@@ -78,7 +78,9 @@ class TransferTicket
         }, attempts: 3); // A ordem de travas com o bot pode dar deadlock raro; o retry só age fora de transação.
     }
 
-    /** Só a triagem tem sessão a encerrar: nada devolve um ticket a pendente, então fora dela não há o que travar. */
+    /**
+     * Só o pendente tem bot vivo, e nada devolve um ticket a pendente. Quem criar uma reabertura para pendente revisa esta trava.
+     */
     private function lockBotSession(Ticket $ticket, bool $endBot): void
     {
         if ($endBot && $ticket->status === TicketStatus::PENDENTE) {
