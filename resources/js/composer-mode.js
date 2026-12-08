@@ -339,6 +339,7 @@ document.addEventListener('alpine:init', () => {
             this.quickStatus = this.quickOpen ? `${items.length} ${items.length === 1 ? 'resposta' : 'respostas'}. Use as setas e Enter para escolher.` : '';
         },
 
+        // Escolher, enviar, sair do campo e Esc fecham a lista do `/`.
         closeQuickList(event = null) {
             const was = this.quickOpen;
 
@@ -357,7 +358,7 @@ document.addEventListener('alpine:init', () => {
             this.closeQuickList();
         },
 
-        // O campo inteiro era `/prefixo`: troca tudo pelo texto, editável; o rascunho grava (`set()` sozinho não grava).
+        // O campo inteiro era `/prefixo`: troca tudo pelo texto, editável; `write()` grava o rascunho.
         pickQuickReply(reply) {
             this.write(reply.body, reply.body.length);
             this.reanchor('typing');
