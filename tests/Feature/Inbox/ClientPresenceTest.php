@@ -11,7 +11,10 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WahaEvent;
 use App\Services\Inbox\ClientPresence;
+use App\Services\Inbox\InboundRow;
+use App\Services\Inbox\IncomingMessage;
 use App\Services\Inbox\IngestMessage;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -195,7 +198,8 @@ class ClientPresenceTest extends TestCase
         app(IngestMessage::class)($event);
 
         $this->assertNull(Cache::get('client-presence:'.$ticket->id));
-        Event::assertDispatched(ClientPresenceChanged::class, fn (ClientPresenceChanged $e): bool => $e->ticketId === $ticket->id && $e->state === 'parou');
+        // O aviso some pelo `message.created` no navegador; a ingestão só apaga a chave, sem transmitir.
+        Event::assertNotDispatched(ClientPresenceChanged::class);
     }
 
     public function test_evento_leva_so_ids_e_estado_no_canal_inbox_pela_fila_realtime(): void
@@ -216,5 +220,18 @@ class ClientPresenceTest extends TestCase
 
         $this->assertSame(0, WahaEvent::count());
         $this->assertSame([], array_values(array_filter(Schema::getTableListing(), fn (string $table): bool => str_contains($table, 'presence'))));
+    }
+
+    public function test_mensagem_do_cliente_apaga_a_presenca_guardada(): void
+    {
+        $ticket = $this->ticketFor();
+        Cache::put('client-presence:'.$ticket->id, 'digitando', 60);
+
+        app(InboundRow::class)->create($ticket, $ticket->contact()->firstOrFail(), new IncomingMessage(
+            waId: 'IN1', fromMe: false, peer: self::PEER, type: 'text', body: 'oi', sentAt: CarbonImmutable::now(), alternateJid: null, pushName: null,
+        ));
+
+        $this->assertNull(Cache::get('client-presence:'.$ticket->id));
+        Event::assertNotDispatched(ClientPresenceChanged::class);
     }
 }

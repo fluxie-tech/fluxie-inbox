@@ -291,7 +291,7 @@ class Queue extends Component
             return $this->data;
         }
 
-        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort, withPresence: ! Livewire::isLivewireRequest());
+        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort);
 
         // O responsável (ou qualquer um, sem responsável) está com a conversa aberta: o visto zera o selo em instantes, e desenhá-lo
         // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.

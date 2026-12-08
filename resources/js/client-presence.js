@@ -14,11 +14,14 @@ document.addEventListener('alpine:init', () => {
         timers: {},
         ttlMs: 25000,
 
-        // Estado guardado no servidor (Redis) no momento em que a tela foi montada; quem abre no meio da digitação o vê.
+        // Estado guardado no servidor (Redis) na montagem e a cada redesenho: quem abre no meio da digitação, ou ganha um cartão, o vê.
+        // O que o store já sabe vale mais (veio do Reverb, mais novo que o atributo): só entra o id ausente.
         seed(states, ttlSeconds) {
             this.ttlMs = ttlSeconds * 1000;
 
-            Object.entries(states ?? {}).forEach(([id, state]) => this.set(Number(id), state));
+            Object.entries(states ?? {}).forEach(([id, state]) => {
+                if (!(Number(id) in this.states)) this.set(Number(id), state);
+            });
         },
 
         set(ticketId, state) {

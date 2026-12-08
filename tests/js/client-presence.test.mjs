@@ -33,3 +33,19 @@ test('set muta o objeto de estados sem reatribuí-lo', () => {
     assert.equal(store.states, states);
     assert.equal(store.label(1), '');
 });
+
+test('seed não sobrescreve o estado que o store já tem', () => {
+    store.set(1, 'digitando');
+    store.seed({ 1: 'gravando', 2: 'digitando' }, 25);
+
+    assert.equal(store.label(1), 'digitando…');
+    assert.equal(store.label(2), 'digitando…');
+});
+
+test('seed depois de parou só traz o que o servidor mandou', () => {
+    store.set(1, 'digitando');
+    store.set(1, 'parou');
+    store.seed({}, 25);
+
+    assert.equal(store.label(1), '');
+});

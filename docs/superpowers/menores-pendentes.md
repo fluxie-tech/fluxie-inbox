@@ -121,8 +121,6 @@ e tratar o que aparecer.
 
 - 07/12, #201, staging rc.9: o hover e o cartão aberto têm a mesma cor (`--color-muted`), então com o mouse sobre um cartão não dá
   para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final).
-- 07/12, #201, revisão da Tarefa 3: um cartão que entra na lista num redesenho, com o cliente já digitando, só mostra
-  "digitando…" no próximo evento pelo Echo. O seed da store só roda na carga. Antes da parte 4 já era assim.
 
 ## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
 

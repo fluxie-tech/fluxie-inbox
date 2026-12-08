@@ -36,8 +36,13 @@ class InboundRow
             ...$incoming->quoteColumns(),
         ]);
 
-        if (! $incoming->fromMe && $incoming->waId !== '') {
-            LastInboundMark::note($ticket->id, $message->id);
+        if (! $incoming->fromMe) {
+            // Ticket novo na Fila já nasce com o aviso de digitando no Redis: com a mensagem gravada, ele acabou.
+            app(ClientPresence::class)->forget($ticket->id);
+
+            if ($incoming->waId !== '') {
+                LastInboundMark::note($ticket->id, $message->id);
+            }
         }
 
         return $message;
