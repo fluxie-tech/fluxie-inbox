@@ -131,10 +131,6 @@ e tratar o que aparecer.
   falha. Ideia: um tempo-limite próprio na bandeja. Decisão: dono. O mesmo vale para o gravador (`resources/js/voice-recorder.js`,
   ~198, `$upload('voice')`): com a rede toda fora, o callback de erro não roda, `sending` fica `true` e os botões da prévia ficam
   desabilitados até a rede voltar.
-- 08/12, `resources/js/voice-recorder.js`: áudio em dobro no "Tente de novo". O catch da Tarefa 1 deixa tentar de novo depois de uma
-  falha de resultado incerto (a conexão cai depois que o servidor já enfileirou, ou um 500 depois do `storeVoice`). A voz não tem
-  `SendOnce` (`app/Services/Inbox/SendOnce.php`), então o reenvio pode mandar o áudio duas vezes. Raro. Ideia: código por envio também
-  na voz. Decisão: dono.
 
 ## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
 

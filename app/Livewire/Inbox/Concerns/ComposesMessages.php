@@ -283,7 +283,7 @@ trait ComposesMessages
      * Envia a gravação que o navegador acabou de subir (`voice`) como mensagem de voz do WhatsApp. Verdadeiro = nada mais a fazer
      * (saiu, ou não há o que enviar); falso = a gravação ficou à espera (pergunta, assumir perdido ou erro em `voice`) e a prévia deve ficar.
      */
-    public function sendVoice(int $ticketId, ?int $anchorId = null, bool $confirmed = false): bool
+    public function sendVoice(int $ticketId, ?int $anchorId = null, bool $confirmed = false, ?string $sendKey = null): bool
     {
         $ticket = $this->readableTicket();
 
@@ -318,17 +318,62 @@ trait ComposesMessages
             return false;
         }
 
-        if (! $this->claimedVoice($ticket, $file, $claims)) {
+        // O "Tente de novo" depois de uma resposta cortada sobe outra cópia da mesma gravação: o mesmo código é repetição, não vale enviar outra vez.
+        // A chave vem antes do assumir, para a repetição não assumir de novo nem gastar o teto de envios.
+        if (! app(SendOnce::class)->first($this->user(), $sendKey)) {
+            return $this->repeatedVoice($file, $sendKey);
+        }
+
+        if (! $this->claimedAndStoredVoice($ticket, $file, $claims, $sendKey)) {
             return false;
         }
 
         $file->delete();
         $this->dispatch('transcript-refresh');
 
+        return true;
+    }
+
+    /** Assume e grava a gravação com a chave consumida: libera a chave se nada saiu (ou se lançou), confirma se saiu. Falso = a gravação fica à espera. */
+    private function claimedAndStoredVoice(Ticket $ticket, TemporaryUploadedFile $file, bool $claims, ?string $sendKey): bool
+    {
+        try {
+            $claimed = $this->claimedVoice($ticket, $file, $claims);
+        } catch (Throwable $e) {
+            app(SendOnce::class)->release($this->user(), $sendKey);
+
+            throw $e;
+        }
+
         /** @var MessageBag $errors */
         $errors = $this->getErrorBag();
 
-        return ! $errors->has('voice');
+        if (! $claimed || $errors->has('voice')) {
+            app(SendOnce::class)->release($this->user(), $sendKey);
+
+            return false;
+        }
+
+        app(SendOnce::class)->confirm($this->user(), $sendKey);
+
+        return true;
+    }
+
+    /** Código já anotado: se o envio terminou, a gravação some (nada a fazer); se não, ela fica e o atendente tenta de novo. */
+    private function repeatedVoice(TemporaryUploadedFile $file, ?string $sendKey): bool
+    {
+        if (! app(SendOnce::class)->wasSent($this->user(), $sendKey)) {
+            $this->addError('voice', 'O envio anterior ainda não terminou. Tente de novo em instantes.');
+
+            return false;
+        }
+
+        $file->delete();
+        $this->voice = null;
+        $this->notice = 'Essa mensagem já tinha saído.';
+        $this->dispatch('transcript-refresh');
+
+        return true;
     }
 
     /**

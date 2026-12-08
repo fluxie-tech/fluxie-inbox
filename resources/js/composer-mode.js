@@ -10,7 +10,7 @@ import { consumeEscape } from './escape-consumer.js';
 import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from './mention-search.js';
 import { createQuickReplyCache, filterQuickReplies, quickReplyQuery } from './quick-reply-search.js';
 import { isReloadingForVersion } from './reload-marker.js';
-import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
+import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, newSendKey, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -571,7 +571,7 @@ document.addEventListener('alpine:init', () => {
 
         sendReply(text, confirmed) {
             // O código depende do texto e da citação: trocar a citação depois de uma falha é outro envio.
-            this.sendKey = nextSendKey(this.sendKey, `${$wire.replyToId ?? ''}:${text}`, () => globalThis.crypto?.randomUUID?.() ?? `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`);
+            this.sendKey = nextSendKey(this.sendKey, `${$wire.replyToId ?? ''}:${text}`, newSendKey);
 
             return $wire.send(this.anchor, confirmed, this.sendKey.key);
         },

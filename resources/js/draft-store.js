@@ -83,6 +83,11 @@ export function anchorFor({ anchor, visibleMax, event }) {
     return event === 'typing' && anchor !== null && anchor !== undefined ? anchor : (visibleMax ?? null);
 }
 
+/** Um código novo de envio (UUID; sem `crypto.randomUUID`, aleatório + hora): cabe na regra do servidor, `^[A-Za-z0-9-]{1,64}$`. */
+export function newSendKey() {
+    return globalThis.crypto?.randomUUID?.() ?? `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+}
+
 /** O código do envio: o mesmo enquanto o texto não muda (repetição após falha), novo quando muda. `previous` é `{ key, text }` ou null. */
 export function nextSendKey(previous, text, makeKey) {
     return previous?.text === text ? previous : { key: makeKey(), text };

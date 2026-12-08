@@ -220,3 +220,39 @@ test('o Enviar da pergunta reenvia a gravação e descarta a prévia', async () 
     assert.equal(gravador.phase, 'idle');
     assert.equal(gravador.blob, null);
 });
+
+test('o Tente de novo repete o código da gravação; regravar e descartar o trocam', async () => {
+    const codigos = [];
+    let falhar = true;
+    const { gravador } = emPrevia({ wire: { sendVoice: async (...args) => { codigos.push(args[3]); if (falhar) { falhar = false; throw new Error('rede'); } return true; } } });
+    gravador.voiceKey = 'k-1';
+
+    gravador.send();
+    await new Promise((r) => setImmediate(r));
+    gravador.send();
+    await new Promise((r) => setImmediate(r));
+
+    assert.deepEqual(codigos, ['k-1', 'k-1']);
+
+    gravador.voiceKey = 'k-1';
+    gravador.discard();
+    assert.equal(gravador.voiceKey, null);
+});
+
+test('a prévia nova nasce com código novo', async () => {
+    const { gravador } = emPrevia();
+    gravador.seconds = 3;
+    gravador.phase = 'recording';
+    gravador.mime = 'audio/ogg';
+    const cabecalho = new Uint8Array(38);
+    cabecalho.set([0x4f, 0x67, 0x67, 0x53]);
+    cabecalho.set([...'OpusHead'].map((c) => c.charCodeAt(0)), 28);
+    cabecalho[37] = 1;
+    gravador.chunks = [cabecalho];
+    const antes = gravador.voiceKey;
+
+    await gravador.finish();
+
+    assert.match(gravador.voiceKey ?? '', /^[A-Za-z0-9-]{1,64}$/);
+    assert.notEqual(gravador.voiceKey, antes);
+});

@@ -7,7 +7,7 @@
 // (o WebM não vai ao servidor).
 
 import { askConfirm } from './confirm-dialog.js';
-import { anchorFor, visibleMax } from './draft-store.js';
+import { anchorFor, newSendKey, visibleMax } from './draft-store.js';
 import { VOICE_BITS_PER_SECOND, VOICE_CONSTRAINTS, voiceFile } from './voice-config.js';
 
 const MAX_SECONDS = 300;
@@ -34,6 +34,9 @@ document.addEventListener('alpine:init', () => {
 
         // O maior id de mensagem na tela quando começou a gravar (ver `anchorFor`): se alguém respondeu depois, o servidor pergunta.
         anchor: null,
+
+        // O código da gravação na prévia: o "Tente de novo" repete o mesmo e o servidor não envia duas vezes; regravar gera outro.
+        voiceKey: null,
 
         get clock() {
             const minutes = Math.floor(this.seconds / 60);
@@ -148,6 +151,7 @@ document.addEventListener('alpine:init', () => {
             this.blob = file.blob;
             this.mime = file.mime;
             this.url = URL.createObjectURL(this.blob);
+            this.voiceKey = newSendKey();
             this.setPhase('preview');
             $wire.recording(false, ticketId);
         },
@@ -173,6 +177,7 @@ document.addEventListener('alpine:init', () => {
             this.chunks = [];
             this.sending = false;
             this.anchor = null;
+            this.voiceKey = null;
             this.setPhase('idle');
 
             if (wasRecording) {
@@ -200,7 +205,7 @@ document.addEventListener('alpine:init', () => {
                 file,
                 async () => {
                     try {
-                        let sent = await $wire.sendVoice(ticketId, this.anchor, false);
+                        let sent = await $wire.sendVoice(ticketId, this.anchor, false, this.voiceKey);
 
                         // Alguém respondeu enquanto gravava: a gravação já subida fica no servidor; "Enviar" reenvia a mesma, "Cancelar" mantém a prévia.
                         if ($wire.confirmSendQuestion) {
@@ -211,7 +216,7 @@ document.addEventListener('alpine:init', () => {
                                 return;
                             }
 
-                            sent = await $wire.sendVoice(ticketId, this.anchor, true);
+                            sent = await $wire.sendVoice(ticketId, this.anchor, true, this.voiceKey);
                         }
 
                         // Recusado pelo servidor (erro, assumir perdido): a prévia fica para tentar de novo.

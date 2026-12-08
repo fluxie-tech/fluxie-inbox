@@ -14,6 +14,7 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\SendOnce;
 use App\Services\Inbox\SendTicketMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -253,6 +254,75 @@ class InboxVoiceTest extends TestCase
         $component->call('sendVoice', $this->ticket->id)
             ->assertReturned(fn ($retorno) => $retorno === true)
             ->assertSet('voice', null);
+    }
+
+    private function ogg(): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64));
+    }
+
+    private function sentVoices(): int
+    {
+        return Message::query()->where('direction', MessageDirection::OUT->value)->count();
+    }
+
+    public function test_voz_com_a_mesma_chave_sai_uma_vez(): void
+    {
+        Http::fake(['*' => Http::response([], 201)]);
+
+        $component = $this->inbox()->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k1')
+            ->assertReturned(fn ($retorno) => $retorno === true);
+        $component->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k1')
+            ->assertReturned(fn ($retorno) => $retorno === true)
+            ->assertSet('voice', null)
+            ->assertSet('notice', 'Essa mensagem já tinha saído.');
+
+        $this->assertSame(1, $this->sentVoices());
+    }
+
+    public function test_voz_com_chave_em_andamento_espera(): void
+    {
+        app(SendOnce::class)->first($this->me, 'k1');
+
+        $this->inbox()->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k1')
+            ->assertReturned(fn ($retorno) => $retorno === false)
+            ->assertHasErrors(['voice' => 'O envio anterior ainda não terminou. Tente de novo em instantes.'])
+            ->assertNotSet('voice', null);
+
+        $this->assertSame(0, $this->sentVoices());
+    }
+
+    public function test_voz_que_falha_libera_a_chave(): void
+    {
+        Http::fake(['*' => Http::response([], 201)]);
+
+        $component = $this->inbox()->set('voice', UploadedFile::fake()->createWithContent('audio.webm', self::WEBM))
+            ->call('sendVoice', $this->ticket->id, null, false, 'k2')
+            ->assertReturned(fn ($retorno) => $retorno === false)
+            ->assertHasErrors('voice');
+        $this->assertSame(0, $this->sentVoices());
+
+        $component->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k2')
+            ->assertReturned(fn ($retorno) => $retorno === true)
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, $this->sentVoices());
+    }
+
+    public function test_pergunta_concorrente_nao_gasta_a_chave(): void
+    {
+        Http::fake(['*' => Http::response([], 201)]);
+        $anchor = Message::factory()->create(['ticket_id' => $this->ticket->id, 'direction' => MessageDirection::IN])->id;
+        Message::factory()->create(['ticket_id' => $this->ticket->id, 'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL]);
+        $before = $this->sentVoices();
+
+        $component = $this->inbox()->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, $anchor, false, 'k3')
+            ->assertReturned(fn ($retorno) => $retorno === false)
+            ->assertNotSet('confirmSendQuestion', null);
+        $component->call('sendVoice', $this->ticket->id, $anchor, true, 'k3')
+            ->assertReturned(fn ($retorno) => $retorno === true);
+
+        $this->assertSame($before + 1, $this->sentVoices());
     }
 
     public function test_aviso_de_que_parou_de_gravar_chega_ao_cliente_da_conversa_de_origem(): void
