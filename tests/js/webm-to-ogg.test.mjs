@@ -82,7 +82,7 @@ const ascii = (text) => [...text].map((c) => c.charCodeAt(0));
 
 function synthWebm({ channels = 1, codec = 'A_OPUS', lacing = 0, truncate = false } = {}) {
     const head = [...ascii('OpusHead'), 1, channels, 0x38, 0x01, 0x80, 0xbb, 0, 0, 0, 0, 0];
-    const track = element(0xae, [...element(0xd7, [1]), ...element(0x86, ascii(codec)), ...element(0x63a2, head), ...element(0x9f, [channels])]);
+    const track = element(0xae, [...element(0xd7, [1]), ...element(0x86, ascii(codec)), ...element(0x63a2, head)]);
     const block = (n) => element(0xa3, [0x81, 0x00, n * 20, 0x80 | lacing, 0xf8, n, n]);
     const cluster = element(0x1f43b675, [...element(0xe7, [0]), ...block(0), ...block(1), ...block(2)], true);
     const bytes = [...element(0x1a45dfa3, element(0x4282, ascii('webm'))), ...element(0x18538067, [...element(0x1654ae6b, track), ...cluster], true)];

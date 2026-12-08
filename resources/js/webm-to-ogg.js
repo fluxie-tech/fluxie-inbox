@@ -1,6 +1,6 @@
 // Remux de uma gravação WebM/Opus (o que o Chrome grava) para OGG/Opus, sem recodificar: os pacotes Opus são os mesmos, só o
 // contêiner muda. O WhatsApp aceita voz em OGG/Opus mono, então o WAHA não precisa converter o arquivo (e o gerador de onda dele
-// recebe um OGG com assinatura reconhecível). Qualquer coisa fora do esperado devolve `null`: quem chama segue com o WebM original.
+// recebe um OGG com assinatura reconhecível). Qualquer coisa fora do esperado devolve `null`: quem chama descarta a gravação (o atendente vê "Não foi possível preparar a gravação. Grave de novo.") e o WebM não vai ao servidor.
 
 const OPUS_RATE_SAMPLES_PER_MS = 48;
 const MAX_PACKETS_PER_PAGE = 50;
@@ -9,7 +9,7 @@ const MAX_SEGMENTS_PER_PAGE = 255;
 // Elementos EBML: os "contêineres" são atravessados sem olhar o tamanho (o Segment e o Cluster de uma gravação ao vivo vêm
 // com tamanho desconhecido); os demais são pulados pelo tamanho.
 const CONTAINERS = new Set([0x18538067, 0x1654ae6b, 0xae, 0x1f43b675, 0xa0]);
-const ID = { trackNumber: 0xd7, codecId: 0x86, codecPrivate: 0x63a2, channels: 0x9f, trackEntry: 0xae, simpleBlock: 0xa3, block: 0xa1 };
+const ID = { trackNumber: 0xd7, codecId: 0x86, codecPrivate: 0x63a2, trackEntry: 0xae, simpleBlock: 0xa3, block: 0xa1 };
 
 /** Lê um número de tamanho variável. Com `keepMarker` o bit de marcação fica (é assim que os IDs são escritos). */
 function readVint(bytes, at, keepMarker) {
@@ -88,8 +88,6 @@ export function parseWebmOpus(bytes) {
             track.codec = text(bytes.slice(start, end));
         } else if (track && id.value === ID.codecPrivate) {
             track.head = bytes.slice(start, end);
-        } else if (track && id.value === ID.channels) {
-            track.channels = bytes[start];
         } else if (id.value === ID.simpleBlock || id.value === ID.block) {
             if (end > bytes.length) {
                 break;
@@ -120,7 +118,7 @@ export function parseWebmOpus(bytes) {
     const [track] = opus;
     const head = track.head;
 
-    if (!head || head.length < 19 || text(head.slice(0, 8)) !== 'OpusHead' || head[9] !== 1 || (track.channels ?? 1) !== 1) {
+    if (!head || head.length < 19 || text(head.slice(0, 8)) !== 'OpusHead' || head[9] !== 1) {
         return null;
     }
 
