@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Actions\Inbox\ClaimTicket;
 use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
@@ -12,6 +13,7 @@ use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\SendOnce;
@@ -272,11 +274,14 @@ class InboxVoiceTest extends TestCase
 
         $component = $this->inbox()->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k1')
             ->assertReturned(fn ($retorno) => $retorno === true);
-        $component->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k1')
+        $component->set('voice', $this->ogg());
+        $repeated = $component->get('voice');
+        $component->call('sendVoice', $this->ticket->id, null, false, 'k1')
             ->assertReturned(fn ($retorno) => $retorno === true)
             ->assertSet('voice', null)
             ->assertSet('notice', 'Essa mensagem já tinha saído.');
 
+        $this->assertFalse($repeated->exists());
         $this->assertSame(1, $this->sentVoices());
     }
 
@@ -307,6 +312,24 @@ class InboxVoiceTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame(1, $this->sentVoices());
+    }
+
+    public function test_voz_que_perde_o_assumir_libera_a_chave(): void
+    {
+        $sector = Sector::factory()->create();
+        $this->me->sectors()->attach($sector);
+        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
+        $component = $this->inbox()->set('voice', $this->ogg());
+        $maria = User::factory()->create(['name' => 'Maria Souza', 'role' => UserRole::ATENDENTE]);
+        // assert() some com zend.assertions=-1 (CI): a corrida precisa acontecer de fato.
+        $this->assertTrue((new ClaimTicket)($this->ticket, $maria));
+
+        $component->call('sendVoice', $this->ticket->id, null, false, 'k4')
+            ->assertReturned(fn ($retorno) => $retorno === false)
+            ->assertSet('notice', 'Maria assumiu esta conversa antes de você.');
+
+        $this->assertSame(0, $this->sentVoices());
+        $this->assertTrue(app(SendOnce::class)->first($this->me, 'k4'));
     }
 
     public function test_pergunta_concorrente_nao_gasta_a_chave(): void

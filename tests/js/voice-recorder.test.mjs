@@ -256,3 +256,20 @@ test('a prévia nova nasce com código novo', async () => {
     assert.match(gravador.voiceKey ?? '', /^[A-Za-z0-9-]{1,64}$/);
     assert.notEqual(gravador.voiceKey, antes);
 });
+
+test('envio anterior ainda não terminou: a prévia e o código ficam e o próximo envio repete o código', async () => {
+    const codigos = [];
+    const { gravador } = emPrevia({ wire: { sendVoice: async (...args) => { codigos.push(args[3]); return false; } } });
+    gravador.voiceKey = 'k-9';
+
+    gravador.send();
+    await new Promise((r) => setImmediate(r));
+
+    assert.equal(gravador.phase, 'preview');
+    assert.equal(gravador.voiceKey, 'k-9');
+
+    gravador.send();
+    await new Promise((r) => setImmediate(r));
+
+    assert.deepEqual(codigos, ['k-9', 'k-9']);
+});
