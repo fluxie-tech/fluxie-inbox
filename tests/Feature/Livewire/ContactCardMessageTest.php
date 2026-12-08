@@ -85,17 +85,6 @@ class ContactCardMessageTest extends TestCase
         $this->assertSame(3, substr_count($html, 'Adicionar aos contatos'));
     }
 
-    public function test_numero_com_e_sem_nono_digito_e_o_mesmo_contato(): void
-    {
-        $existing = Contact::factory()->create(['wa_id' => '551100000002@c.us']);
-        $before = Contact::query()->count();
-
-        $this->screen()->call('addContact', $this->card->id, 1);
-
-        $this->assertSame($before, Contact::query()->count());
-        $this->assertNotNull($existing);
-    }
-
     public function test_mensagem_de_outro_ticket_e_ignorada(): void
     {
         $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);

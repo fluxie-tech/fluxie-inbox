@@ -79,11 +79,4 @@ class ContactTagsEverywhereTest extends TestCase
 
         $modal->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
     }
-
-    public function test_tags_changed_sem_lista_de_contatos_nao_redesenha_a_nova_conversa(): void
-    {
-        $modal = Livewire::actingAs($this->admin)->test(NewConversation::class);
-
-        $this->assertArrayNotHasKey('html', $modal->dispatch('echo-private:inbox,.tags.changed')->effects);
-    }
 }

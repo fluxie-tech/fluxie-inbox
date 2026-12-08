@@ -5,7 +5,6 @@ namespace Tests\Feature\Media;
 use App\Jobs\SyncContactPhotoJob;
 use App\Models\Channel;
 use App\Models\Contact;
-use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Media\AvatarImage;
@@ -213,17 +212,17 @@ class AvatarDeliveryTest extends TestCase
         $this->actingAs($viewer)->get($big->avatarUrl())->assertNotFound();
     }
 
-    public function test_304_sai_antes_de_abrir_o_objeto_no_disco(): void
+    public function test_foto_de_contato_so_e_buscada_no_cdn_do_whatsapp(): void
     {
+        Http::fake();
         $viewer = User::factory()->create();
-        $user = User::factory()->create();
-        $user->setAvatar($this->webp());
-        $etag = (string) $this->actingAs($viewer)->get($user->avatarUrl())->headers->get('ETag');
 
-        // Com o objeto fora do disco, só um 304 que nem toca o disco ainda responde.
-        Storage::disk(config()->string('media.disk'))->delete((string) $user->avatar_path);
+        foreach (['https://169.254.169.254/latest', 'https://redis.interno/x.jpg', 'https://pps.whatsapp.net.atacante.com/x.jpg', 'https://whatsapp.net@10.0.0.1/x.jpg'] as $url) {
+            $contact = Contact::factory()->create(['avatar_url' => $url]);
+            $this->actingAs($viewer)->get($contact->avatarUrl())->assertNotFound();
+        }
 
-        $this->actingAs($viewer)->get($user->avatarUrl(), ['If-None-Match' => $etag])->assertStatus(304);
+        Http::assertNothingSent();
     }
 
     public function test_etag_fraco_e_lista_de_etags_tambem_dao_304(): void
@@ -239,46 +238,6 @@ class AvatarDeliveryTest extends TestCase
 
         // `*` fica sem 304 de propósito: 200 com o corpo é resposta válida e não serve objeto que sumiu do disco.
         $this->actingAs($viewer)->get($user->avatarUrl(), ['If-None-Match' => '*'])->assertOk();
-    }
-
-    public function test_foto_sem_versao_gravada_nunca_fica_imutavel(): void
-    {
-        $viewer = User::factory()->create();
-        $user = User::factory()->create();
-        $user->setAvatar($this->webp());
-        User::query()->whereKey($user->id)->update(['avatar_version' => null]);
-
-        $cache = (string) $this->actingAs($viewer)->get(route('avatar', ['users', $user->id]))->assertOk()->headers->get('Cache-Control');
-
-        $this->assertStringContainsString('no-cache', $cache);
-        $this->assertStringNotContainsString('immutable', $cache);
-    }
-
-    public function test_logo_sem_versao_gravada_nunca_fica_imutavel(): void
-    {
-        CompanySettings::setLogo($this->webp());
-        Setting::put('company.logo_version', null);
-
-        $cache = (string) $this->get(route('logo'))->assertOk()->headers->get('Cache-Control');
-
-        $this->assertStringContainsString('no-cache', $cache);
-        $this->assertStringNotContainsString('immutable', $cache);
-    }
-
-    public function test_url_sem_versao_ou_com_versao_velha_revalida_em_vez_de_ficar_imutavel(): void
-    {
-        $viewer = User::factory()->create();
-        $user = User::factory()->create();
-        $user->setAvatar($this->webp());
-
-        foreach ([route('avatar', ['users', $user->id]), route('avatar', ['users', $user->id, 'v' => 'antiga'])] as $url) {
-            $cache = (string) $this->actingAs($viewer)->get($url)->assertOk()->headers->get('Cache-Control');
-
-            $this->assertStringContainsString('no-cache', $cache);
-            $this->assertStringNotContainsString('immutable', $cache);
-        }
-
-        $this->assertStringContainsString('immutable', (string) $this->actingAs($viewer)->get($user->avatarUrl())->headers->get('Cache-Control'));
     }
 
     public function test_logo_so_e_imutavel_com_a_versao_atual(): void

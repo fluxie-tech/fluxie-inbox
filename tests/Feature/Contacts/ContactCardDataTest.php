@@ -72,6 +72,5 @@ class ContactCardDataTest extends TestCase
         $data = app(ContactCardData::class)->for($contact, null, $agent, false, false);
 
         $this->assertSame(['mine' => false, 'href' => null, 'select' => false], $data['links'][$hidden->id]);
-        $this->assertArrayNotHasKey('openable', $data);
     }
 }

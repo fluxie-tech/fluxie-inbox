@@ -82,4 +82,12 @@ Ainda em aberto (decisão do dono):
 - `AmbienteDeTesteSeederTest`: 24 → 9. Ficam fumaça, setores, recusa em produção, disco de mídia, sem broadcast e idempotência.
 - `QueueRenderCountTest`: fica como está (decisão do dono). Unir em 16 métodos manteve os 44 casos e deixou o arquivo mais longo; revisar na etapa 3, com o código da Fila.
 - Regra para testes novos no `CLAUDE.md`.
+## Etapa 3: Contatos + Mídia (branch `review/contatos-midia`, 08/12)
+
+- SSRF da foto do contato corrigido (só `*.whatsapp.net`), com teste.
+- Ficha do contato mostrando atendimentos de outros setores: mantido, é de propósito (decisão do dono).
+- Código morto removido: `CreateNewUser` e o trait `ProfileValidationRules` (regras inline na tela de perfil).
+- Testes: apagados os de classe CSS, HTML, duplicata e detalhe interno; marcação trocada por texto ou estado. Sem unir. 4.629 → 4.587.
+- Onde a troca por texto enfraquecia o teste (botão Conversar, chips de etiqueta), ficou o `data-testid`.
+
 - `--min`: a cobertura não caiu (97,3 %), então o `--min=80` fica como está; subir para o valor medido travaria os próximos cortes.
