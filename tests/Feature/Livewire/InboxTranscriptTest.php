@@ -267,18 +267,6 @@ class InboxTranscriptTest extends TestCase
             ->assertDontSee('segredo;');
     }
 
-    public function test_conversa_ouve_o_canal_do_proprio_ticket(): void
-    {
-        $ticket = $this->ticket();
-        $me = User::factory()->create(['role' => UserRole::ADMIN]);
-        $screen = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id]);
-
-        // O casco avisa a página; é ela que consulta e mostra a mensagem. (A viva ouve o `message.created` sozinha.)
-        $this->say($ticket, 'nova;');
-        $screen->dispatch('echo-private:ticket.'.$ticket->id.',.ticket.updated', ['ticket_id' => $ticket->id]);
-        $this->transcriptPage($me, $ticket)->dispatch('transcript-page.'.$ticket->id.'.1')->assertSee('nova;');
-    }
-
     public function test_ticket_updated_do_ticket_aberto_atualiza(): void
     {
         // Eco do celular casando com a linha pendente e fusão de contatos mexem em mensagens e disparam só `ticket.updated`.
@@ -326,7 +314,8 @@ class InboxTranscriptTest extends TestCase
     public function test_bloco_citado_de_foto_mostra_a_miniatura_e_o_rotulo(): void
     {
         $ticket = $this->ticket();
-        $photo = Message::factory()->for($ticket)->create(['type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'foto.jpg', 'media_ref' => 'files/foto.jpg']);
+        // A foto fica noutro ticket: a rota dela só pode vir da miniatura da citação, não da bolha da própria foto.
+        $photo = Message::factory()->for($this->ticket())->create(['type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'foto.jpg', 'media_ref' => 'files/foto.jpg']);
 
         $html = $this->quotedReply($ticket, ['author' => 'Maria', 'type' => 'media', 'excerpt' => 'Foto', 'media' => ['message_id' => $photo->id, 'kind' => 'image', 'name' => 'foto.jpg']]);
 

@@ -254,12 +254,14 @@ class InboxHeaderTest extends TestCase
 
         $component = Livewire::actingAs($agent)->test(Inbox::class)->call('select', $ticket->id);
         $xpath = $this->domOf($component->html());
-        $this->assertSame(1, $xpath->query($item)->length);
+        // O item manda o estado pretendido, não "inverter": duas abas abertas não desfazem o que a outra fez.
+        $this->assertSame(1, $xpath->query($item.'[@*[name()="wire:click"]="toggleAutoClosePause(true)"]')->length);
         $this->assertSame(0, $xpath->query($item.$state)->length, 'desligado: nada a dizer');
         $this->assertSame(0, $xpath->query($item.'[@aria-checked]')->length, 'aria-checked é inválido em menuitem');
 
         $component->call('toggleAutoClosePause', true);
         $xpath = $this->domOf($component->html());
+        $this->assertSame(1, $xpath->query($item.'[@*[name()="wire:click"]="toggleAutoClosePause(false)"]')->length);
         $this->assertSame(1, $xpath->query($item.$state)->length, 'ligado: o leitor de tela ouve "(ligado)"');
         $this->assertSame(0, $xpath->query($item.'[@aria-checked]')->length);
     }

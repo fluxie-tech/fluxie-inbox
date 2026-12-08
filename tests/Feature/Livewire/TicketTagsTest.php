@@ -152,7 +152,7 @@ class TicketTagsTest extends TestCase
         Event::fake([TicketUpdated::class]);
         $tag = Tag::factory()->create(['name' => 'Orçamento']);
 
-        $this->block()->call('addTag', $tag->id)->assertSee('Orçamento');
+        $this->block()->call('addTag', $tag->id)->assertSee('Orçamento')->assertDispatched('tags-changed');
 
         $this->assertSame([$tag->id], $this->ticket->tags()->pluck('tags.id')->all());
         $event = TicketEvent::query()->where('ticket_id', $this->ticket->id)->where('type', 'tag_added')->firstOrFail();

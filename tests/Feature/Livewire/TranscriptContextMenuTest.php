@@ -61,6 +61,7 @@ class TranscriptContextMenuTest extends TestCase
         $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
 
         $this->assertStringNotContainsString('data-testid="quick-react-bar"', $html);
+        $this->assertStringNotContainsString('data-message-menu=', $html, 'histórico é só leitura: bolha sem menu, editar, apagar nem reagir');
         $this->assertStringContainsString('Bom dia', $html);
     }
 }
