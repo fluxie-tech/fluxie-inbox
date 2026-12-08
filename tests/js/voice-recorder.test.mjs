@@ -7,7 +7,7 @@ const factories = {};
 const handlers = {};
 let dialogAnswer = 'cancel';
 
-const originals = Object.fromEntries(['document', 'window'].map((n) => [n, globalThis[n]]));
+const originals = Object.fromEntries(['document', 'window', 'navigator', 'File', 'URL'].map((n) => [n, globalThis[n]]));
 
 const dialog = {
     returnValue: '',
@@ -36,7 +36,7 @@ handlers['alpine:init']();
 after(() => {
     for (const [nome, original] of Object.entries(originals)) {
         if (original === undefined) delete globalThis[nome];
-        else globalThis[nome] = original;
+        else Object.defineProperty(globalThis, nome, { value: original, configurable: true, writable: true });
     }
 });
 
@@ -128,11 +128,26 @@ test('com a pergunta pendente o retorno falso não pula o diálogo', async () =>
 });
 
 test('destroy depois de um envio que deu certo é inofensivo', async () => {
-    const { gravador } = emPrevia();
+    const { gravador, chamadas } = emPrevia();
 
     gravador.send();
     await new Promise((r) => setImmediate(r));
+    chamadas.length = 0;
     gravador.destroy();
 
     assert.equal(gravador.phase, 'idle');
+    assert.deepEqual(chamadas, []);
+});
+
+test('o Enviar da pergunta reenvia a gravação e descarta a prévia', async () => {
+    dialogAnswer = 'ok';
+    const respostas = [false, true];
+    const { gravador } = emPrevia({ wire: { confirmSendQuestion: 'Colega respondeu. Enviar?', sendVoice: async () => respostas.shift() } });
+
+    gravador.send();
+    await new Promise((r) => setImmediate(r));
+
+    assert.deepEqual(respostas, []);
+    assert.equal(gravador.phase, 'idle');
+    assert.equal(gravador.blob, null);
 });

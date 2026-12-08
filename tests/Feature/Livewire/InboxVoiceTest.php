@@ -230,10 +230,29 @@ class InboxVoiceTest extends TestCase
         // A gravação nasceu na conversa de $other; o atendente já está na conversa de $this->ticket.
         $this->inbox()
             ->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64)))
-            ->call('sendVoice', $other->id);
+            ->call('sendVoice', $other->id)
+            ->assertReturned(fn ($retorno) => $retorno === true);
 
         $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
         Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
+    public function test_voz_sem_arquivo_subido_nao_tem_o_que_enviar(): void
+    {
+        $this->inbox()->call('sendVoice', $this->ticket->id)->assertReturned(fn ($retorno) => $retorno === true);
+
+        $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
+    }
+
+    public function test_voz_em_ticket_que_saiu_da_visao_descarta_a_gravacao(): void
+    {
+        $component = $this->inbox()
+            ->set('voice', UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat(' ', 64)));
+        $this->ticket->update(['sector_id' => null]);
+
+        $component->call('sendVoice', $this->ticket->id)
+            ->assertReturned(fn ($retorno) => $retorno === true)
+            ->assertSet('voice', null);
     }
 
     public function test_aviso_de_que_parou_de_gravar_chega_ao_cliente_da_conversa_de_origem(): void
