@@ -90,4 +90,11 @@ Ainda em aberto (decisão do dono):
 - Testes: apagados os de classe CSS, HTML, duplicata e detalhe interno; marcação trocada por texto ou estado. Sem unir. 4.629 → 4.587.
 - Onde a troca por texto enfraquecia o teste (botão Conversar, chips de etiqueta), ficou o `data-testid`.
 
+## Etapa 3: Inbox, parte 1, a tela (branch `review/inbox`, 08/12)
+
+- Correções: enviar numa aba velha depois de encerrar dava 404; o aviso de assumir dizia "Outra pessoa assumiu" quando ninguém assumiu. Cada uma com teste que falhou antes.
+- Testes de `tests/Feature/Livewire` da Inbox: 596 → ~350 (proposta inteira, decisão do dono, incluindo tempo real e contagem de consultas). Suíte 4.587 → 4.340.
+- Sem prova automática depois do corte: foco do painel, Esc nas respostas rápidas, opção "Fila geral (atual)" do select, regra de não redesenhar ticket ilegível.
+- Próximo: parte 2, serviços e ações da Inbox e `tests/Feature/Inbox` (798 testes), e o `QueueRenderCountTest`.
+
 - `--min`: a cobertura não caiu (97,3 %), então o `--min=80` fica como está; subir para o valor medido travaria os próximos cortes.
