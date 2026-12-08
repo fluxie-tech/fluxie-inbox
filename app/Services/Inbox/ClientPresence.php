@@ -7,8 +7,6 @@ use App\Models\Channel;
 use App\Models\Ticket;
 use App\Services\Waha\WahaChat;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * Presença do cliente (`presence.update` do WAHA): o estado atual vive no cache com TTL, o aviso vai pelo Reverb e nada
@@ -72,19 +70,6 @@ class ClientPresence
     {
         if (Cache::pull($this->key($ticketId)) !== null) {
             ClientPresenceChanged::dispatch($ticketId, 'parou');
-        }
-    }
-
-    /**
-     * A mensagem do cliente chegou: apaga o aviso guardado sem transmitir (o navegador já o apaga pelo `message.created`).
-     * Melhor esforço, como a marca do visto: roda dentro da transação da ingestão e o cache fora do ar não a desfaz.
-     */
-    public function forget(int $ticketId): void
-    {
-        try {
-            Cache::forget($this->key($ticketId));
-        } catch (Throwable $e) {
-            Log::warning('Presença (aviso do cliente) falhou e foi ignorada', ['erro' => $e->getMessage()]);
         }
     }
 
