@@ -22,7 +22,7 @@ final class HistoryTicketView
      * `conversation` é a conversa montada (somente leitura, no fuso de exibição); `quoted` dá a âncora de cada citada que está na página
      * (a que ficou para trás aparece sem rolar até ela); `timeline` é o `TicketTimeline` dos eventos.
      *
-     * @return array{ticket: ?Ticket, messages: Collection<int, Message>, hasMore: bool, events: SupportCollection<int, TicketEvent>, timeline: TicketTimeline, closer: ?string, limit: int, conversation: list<TimelineRow>, quoted: array<string, int>}
+     * @return array{ticket: ?Ticket, hasMore: bool, events: SupportCollection<int, TicketEvent>, timeline: TicketTimeline, closer: ?string, limit: int, conversation: list<TimelineRow>, quoted: array<string, int>}
      */
     public function for(User $user, ?int $ticketId): array
     {
@@ -45,7 +45,6 @@ final class HistoryTicketView
 
         return [
             'ticket' => $ticket,
-            'messages' => $messages,
             'hasMore' => $hasMore,
             'events' => TicketTimeline::changes($events),
             'timeline' => new TicketTimeline($events),
