@@ -248,9 +248,9 @@ class InboxMediaTest extends TestCase
 
         // A grande só existe dentro do `template x-if` do véu, senão toda foto baixaria ao abrir a conversa.
         $this->assertMatchesRegularExpression('/<div data-photo-preview[^>]*x-show="open".*?<template x-if="open">\s*<img[^>]*src="'.$url.'"[^>]*object-contain/s', $html);
-        $this->assertMatchesRegularExpression('/<button[^>]*data-photo-box[^>]*x-ref="opener"[^>]*x-on:click="show\(\)"[^>]*><img src="'.$url.'"[^>]*loading="lazy"/', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*data-photo-box[^>]*x-ref="opener"[^>]*x-on:click="show"[^>]*><img src="'.$url.'"[^>]*loading="lazy"/', $html);
         // A prévia é uma janela como a do PDF: o `data-photo-preview` logo após `<div` e o X leva o foco ao abrir.
-        $this->assertMatchesRegularExpression('/<div data-photo-preview[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="Imagem"[^>]*x-on:click="close\(\)"/s', $html);
+        $this->assertMatchesRegularExpression('/<div data-photo-preview[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-label="Imagem"[^>]*x-on:click="close"/s', $html);
         $this->assertMatchesRegularExpression('/<button[^>]*x-ref="closer"[^>]*aria-label="Fechar"/', $html);
         $this->assertStringContainsString('x-data="photoPreview" x-on:keydown.escape.window.capture="escape"', $html);
         $this->assertStringContainsString('x-teleport="body"', $html);

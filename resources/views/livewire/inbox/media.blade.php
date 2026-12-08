@@ -39,9 +39,9 @@
         @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp
         {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. A imagem grande só nasce aberta (x-if), senão toda foto baixava ao abrir a conversa. --}}
         <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
-            <button type="button" data-photo-box x-ref="opener" x-on:click="show()" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" loading="lazy" class="size-full object-cover"></button>
+            <button type="button" data-photo-box x-ref="opener" x-on:click="show" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" loading="lazy" class="size-full object-cover"></button>
             <template x-teleport="body">
-                <div data-photo-preview role="dialog" aria-modal="true" aria-label="Imagem" x-show="open" x-cloak x-on:click="close()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
+                <div data-photo-preview role="dialog" aria-modal="true" aria-label="Imagem" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
                     <button type="button" x-ref="closer" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
                     <template x-if="open">
                         <img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" class="max-h-full max-w-full object-contain">
