@@ -11,6 +11,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('emojiPicker', () => ({
         open: false,
         picker: null,
+        loading: null,
 
         async toggle() {
             if (this.open) {
@@ -22,13 +23,22 @@ document.addEventListener('alpine:init', () => {
             await this.show();
         },
 
-        async show() {
-            if (this.picker === null) {
-                const [{ Picker }, { default: i18n }] = await Promise.all([import('emoji-picker-element'), import('emoji-picker-element/i18n/pt_BR')]);
+        load() {
+            return Promise.all([import('emoji-picker-element'), import('emoji-picker-element/i18n/pt_BR')]).then(([{ Picker }, { default: i18n }]) => ({ Picker, i18n }));
+        },
 
-                this.picker = new Picker({ dataSource: '/vendor/emoji/pt.json', locale: 'pt', i18n });
-                this.picker.addEventListener('emoji-click', (event) => this.pick(event.detail.unicode ?? ''));
-                this.$refs.panel.appendChild(this.picker);
+        async show() {
+            // Duas aberturas durante a carga (clique duplo) compartilham a mesma promessa: só um Picker é criado.
+            this.loading ??= this.load();
+
+            if (this.picker === null) {
+                const { Picker, i18n } = await this.loading;
+
+                if (this.picker === null) {
+                    this.picker = new Picker({ dataSource: '/vendor/emoji/pt.json', locale: 'pt', i18n });
+                    this.picker.addEventListener('emoji-click', (event) => this.pick(event.detail.unicode ?? ''));
+                    this.$refs.panel.appendChild(this.picker);
+                }
             }
 
             // O tema pode ter mudado desde a última abertura.
