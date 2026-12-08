@@ -842,8 +842,10 @@ class InboxQueueCardTest extends TestCase
             'sla_alarm_muted_at' => now(),
         ]);
         Message::factory()->for($ticket)->count(2)->create(['direction' => MessageDirection::IN, 'sent_at' => now()->subMinutes(3)]);
-        $row = '//*[@data-testid="card-time"]/parent::*';
-        $order = fn (string $html): array => array_map(
+        $quiet = $this->ticket(['contact_id' => Contact::factory()->create()->id]);
+        $rowOf = fn (Ticket $t): string => '//*[@data-testid="card-time"][@*[name()="wire:key"]="card-time-'.$t->id.'"]/parent::*';
+        $row = $rowOf($ticket);
+        $order = fn (string $html, string $row): array => array_map(
             fn (\DOMElement $n): string => $n->getAttribute('data-testid'),
             iterator_to_array($this->xpath($html)->query($row.'/*[@data-testid]')),
         );
@@ -851,10 +853,16 @@ class InboxQueueCardTest extends TestCase
         $compact = Livewire::actingAs($this->compactUser())->test(Queue::class)->html();
         $comfortable = $this->html();
 
-        $this->assertSame(['card-typing', 'keep-open-lock', 'sla-alarm-muted', 'card-sla', 'card-time', 'card-unread'], $order($compact));
-        $this->assertSame(['keep-open-lock', 'sla-alarm-muted', 'card-sla', 'card-time'], $order($comfortable));
+        $this->assertSame(['card-typing', 'keep-open-lock', 'sla-alarm-muted', 'card-sla', 'card-time', 'card-unread'], $order($compact, $row));
+        $this->assertSame(['keep-open-lock', 'sla-alarm-muted', 'card-sla', 'card-time'], $order($comfortable, $row));
         $this->assertSame(1, $this->xpath($comfortable)->query('//*[@data-testid="card-preview"]/*[@data-testid="card-unread"]')->length);
         $this->assertSame(1, $this->xpath($compact)->query($row.'/*[@x-show][@data-testid="card-time"]')->length, 'só o compacto esconde a hora enquanto digita');
         $this->assertSame(0, $this->xpath($comfortable)->query($row.'/*[@x-show][@data-testid="card-time"]')->length);
+
+        // Sem sinal nenhum: só a hora (no compacto, com o `digitando` que sempre existe), e sem `title`.
+        foreach ([[$compact, ['card-typing', 'card-time']], [$comfortable, ['card-time']]] as [$html, $expected]) {
+            $this->assertSame($expected, $order($html, $rowOf($quiet)));
+            $this->assertFalse($this->xpath($html)->query($rowOf($quiet).'/*[@data-testid="card-time"]')->item(0)->hasAttribute('title'));
+        }
     }
 }
