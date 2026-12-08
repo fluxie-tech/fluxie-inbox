@@ -42,7 +42,8 @@ document.addEventListener('alpine:init', () => {
 
             delete this.stoppedAt[ticketId];
             this.states[ticketId] = state;
-            this.timers[ticketId] = setTimeout(() => this.set(ticketId, 'parou'), this.ttlMs);
+            // Vencer o TTL só apaga: não é um "parou" de verdade, então não grava `stoppedAt` (o seed pode repor o digitando).
+            this.timers[ticketId] = setTimeout(() => delete this.states[ticketId], this.ttlMs);
         },
 
         label(ticketId) {

@@ -79,3 +79,14 @@ test('digitando ao vivo depois do parou aparece', () => {
     assert.equal(store.label(1), 'digitando…');
     store.set(1, 'parou');
 });
+
+test('vencer o TTL local não bloqueia o seed', (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+
+    store.set(1, 'digitando');
+    t.mock.timers.tick(26000);
+    store.seed({ 1: 'digitando' }, 25);
+
+    assert.equal(store.label(1), 'digitando…');
+    store.set(1, 'parou');
+});
