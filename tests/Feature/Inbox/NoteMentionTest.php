@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\TicketUpdated;
 use App\Livewire\Alerts\Bell;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
+use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketNote;
@@ -265,14 +267,19 @@ class NoteMentionTest extends TestCase
         foreach (range(1, 5) as $i) {
             TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id, 'body' => "@Maria @João {$i}", 'mentions' => [$maria->id, $joao->id]]);
         }
+        // Mensagens com atendente na conversa: o carregamento do remetente também consulta `users`.
+        foreach (range(1, 3) as $i) {
+            Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'author_user_id' => $me->id, 'sent_at' => now()->subMinutes(10 - $i)]);
+        }
 
         \DB::enableQueryLog();
         $notes = app(TranscriptQuery::class)->range($me, $ticket->id, null, null)['notes'];
         $html = $notes->map(fn (TicketNote $n): string => (string) NoteBody::html($n))->implode('');
-        $users = collect(\DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "users"'))->count();
+        // Só a consulta de nomes do NoteMentions (`pluck` de name e id); o remetente das mensagens também lê `users`.
+        $names = collect(\DB::getQueryLog())->filter(fn (array $q): bool => str_starts_with($q['query'], 'select "name", "id" from "users"'))->count();
 
         $this->assertSame(10, substr_count($html, 'data-mention'));
-        $this->assertLessThanOrEqual(2, $users);
+        $this->assertSame(1, $names);
     }
 
     public function test_nota_aparece_a_todos_mesmo_se_o_aviso_falhar(): void

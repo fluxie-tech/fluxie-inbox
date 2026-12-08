@@ -78,8 +78,7 @@ corrigido em `feat/fora-do-horario-e-ordem-da-fila` (erro permanente por item vi
 
 Branch `feat/presenca-equipe`. Linhas aproximadas onde não indicadas; localizar pelo símbolo.
 
-- T2, `tests/Feature/Inbox/AgentTypingTest.php`: o teste de limite usa a chave do rate limit escrita à mão (`presence:{id}`); se a chave mudar, o teste passa sem provar nada.
-- T9, `app/Services/Inbox/NoteMentions.php:39` e `app/Support/NoteBody.php`: homônimos escolhidos e depois trocados notificam os dois; dois homônimos em `@` diferentes (o segundo perde o id); o teste de consultas depende de não haver mensagens; nome com `*`, `_` ou `~` perde o destaque (WhatsAppText); `notify` depois do create (mesmo padrão do `TicketAssigned`).
+- T9, `resources/js/mention-search.js:49` e `app/Support/NoteBody.php:33`: (a) apagar o 2º `@Nome` de um par de homônimos ainda notifica o último escolhido; (b) nome com `*`, `_` ou `~` nas pontas perde o destaque (WhatsAppText). Ambos com `shortcut:` no código.
 
 ## Menores adiados da revisão final de "foco e congelamento" (03/12/2026)
 
