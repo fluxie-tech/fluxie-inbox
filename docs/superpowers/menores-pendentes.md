@@ -117,10 +117,17 @@ e tratar o que aparecer.
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
 - Futuro app/parte mobile separado (auditoria em `docs/ux-audit/2026-11-15-ux-audit-mobile.md`, branch local `docs/ux-audit-mobile`).
 
-## Achados de 07/12 (navegador leve 2, parte 4)
+## Achados adiados da simplificação da Inbox 1d (07/12/2026, refactor/simplificar-inbox)
 
-- 07/12, #201, staging rc.9: o hover e o cartão aberto têm a mesma cor (`--color-muted`), então com o mouse sobre um cartão não dá
-  para distinguir o aberto. É igual à main. **Decisão:** dono (escolha de design, vai ao relatório final). Resolvido na simplificação da Inbox 1d, Tarefa 5: o aberto ganha a barra `accent` e o texto cinza sobe para `ink-2` no hover e no aberto (cor computada medida na Tarefa 15).
+- 07/12, `resources/views/livewire/inbox/partials/header.blade.php`: o SLA do cabeçalho tem `role="status"` sem `aria-live` e nasce
+  junto com o texto, então o leitor de tela pode não anunciar a mudança. Fora do escopo da 1d (Ruling da Tarefa 14). Candidato à 1e.
+- 07/12, áudio da conversa: a cada "Ver anteriores" o morph tira as 54 barras da onda dos players que já estavam na tela e o JS as
+  redesenha (trabalho jogado fora, medido na Tarefa 1). Candidato à 1e (JS do áudio).
+- 07/12, `resources/js/client-presence.js` (`seed`): um redesenho da Fila lido antes do `clear` e respondido depois do `parou` repõe
+  o "digitando…" por até um TTL (25 s). Desde a Tarefa 14 esse aviso velho também é anunciado ao leitor de tela (região viva). Raro;
+  há `shortcut:` no código.
+- 07/12, `database/seeders/Cenarios/`: o seed não tem cartão com `card-meta` (canal), "+N" nem sino mudo (`sla-alarm-muted`), então
+  a cor `ink-2` desses três no hover e no aberto não foi medida no navegador (a regra `.queue-card .text-ink-3` cobre os três).
 
 ## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
 
