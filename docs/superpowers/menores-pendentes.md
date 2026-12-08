@@ -108,6 +108,13 @@ e tratar o que aparecer.
   se a resposta atrasada do `_startUpload` do Livewire chegar quando a rede voltar, o `handleSignedUrl` lê uma fila vazia e
   lança `TypeError` no console. Se o atendente já tiver começado outro upload com o mesmo nome, esse upload pode subir duas
   vezes. É raro e é limite do Livewire; resolve-se observando no console. Decisão: dono.
+- Offline que a spec deixou de fora, 08/12: com "wifi sem internet" ou servidor fora e `navigator.onLine === true`, nenhum
+  evento `offline` dispara, então a bandeja e o gravador continuam presos. O mesmo vale para o gravador quando a rede cai durante
+  o `sendVoice` (`$cancelUpload('voice')` não acha nada na fila).
+  - Ideia: tempo-limite de inatividade (opção B da spec, que o dono não quis por ora).
+  - Mais um caso: o reenvio de voz depois de uma falha de fila. O `SendTicketMedia` grava a linha e lança no dispatch; a chave da
+    voz é liberada; então um "Tente de novo" imediato grava outra linha.
+  - Decisão: dono.
 
 ## Pendências maiores já combinadas (não são menores de revisão)
 
