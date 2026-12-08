@@ -16,6 +16,7 @@ document.addEventListener('alpine:init', () => {
 
         // Estado guardado no servidor (Redis) na montagem e a cada redesenho: quem abre no meio da digitação, ou ganha um cartão, o vê.
         // O que o store já sabe vale mais (veio do Reverb, mais novo que o atributo): só entra o id ausente.
+        // shortcut: cada seed reinicia o TTL cheio, e um redesenho lido antes do `clear` pode manter o "digitando…" até um TTL a mais, trocar se houver queixa.
         seed(states, ttlSeconds) {
             this.ttlMs = ttlSeconds * 1000;
 
