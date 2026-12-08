@@ -61,7 +61,7 @@ class HandOverTicket
             }
 
             return $changed;
-        });
+        }, attempts: 3); // A ordem de travas com o bot pode dar deadlock raro; o retry só age fora de transação.
     }
 
     /** Pessoa ativa que atende o setor de destino; sem troca de setor vale o da linha travada, conferido na transação. */

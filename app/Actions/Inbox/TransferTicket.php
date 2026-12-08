@@ -77,7 +77,7 @@ class TransferTicket
             }
 
             return $moved;
-        });
+        }, attempts: 3); // A ordem de travas com o bot pode dar deadlock raro; o retry só age fora de transação.
     }
 
     private function record(Ticket $ticket, ?User $actor, Sector $to, ?Ticket $locked, ?string $note): void

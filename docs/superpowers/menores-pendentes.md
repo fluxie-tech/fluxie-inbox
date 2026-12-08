@@ -130,8 +130,4 @@ e tratar o que aparecer.
 
 ## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
 
-- 07/12, `app/Actions/Inbox/TransferTicket.php:32` e `app/Actions/Inbox/HandOverTicket.php:36`: o `FOR UPDATE` em `bot_sessions`
-  não trava a sessão que o `LiveSessions::start` ainda não gravou, o que inverte a ordem de travas com o `exclusive()` e dá um
-  deadlock raro, que o Postgres aborta, sem dado errado. **Ideia:** travar de novo depois do ticket, ou deixar o abandono da
-  sessão para o `exclusive()`.
 - 07/12, `TransferTicket`: o `FOR UPDATE` em `bot_sessions` fora do pendente custa uma consulta a mais.
