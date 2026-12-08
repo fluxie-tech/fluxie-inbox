@@ -9,34 +9,6 @@ class ThemeTokensTest extends TestCase
 {
     private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground'];
 
-    public function test_todo_token_tem_algum_uso(): void
-    {
-        $root = dirname(__DIR__, 2);
-        $sources = '';
-
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/resources/views', \FilesystemIterator::SKIP_DOTS)) as $file) {
-            $sources .= (string) file_get_contents($file->getPathname());
-        }
-
-        $css = (string) file_get_contents($root.'/resources/css/app.css');
-        $unused = array_values(array_filter(self::TOKENS, function (string $token) use ($sources, $css): bool {
-            $usage = '/(?:bg|text|border|ring|fill|stroke|from|to|via|outline|divide|placeholder|decoration|shadow|accent|caret)-'.preg_quote($token, '/').'(?![a-z0-9-])/';
-            $used = preg_match($usage, $sources) === 1 || preg_match($usage, $css) === 1 || str_contains($css, 'var(--color-'.$token.')') || str_contains($sources, 'var(--color-'.$token.')');
-
-            return ! $used;
-        }));
-
-        $this->assertSame([], $unused, 'token definido e nunca usado: remova do CSS e da lista');
-    }
-
-    public function test_corpo_ativa_as_variantes_cv05_e_cv08_da_inter(): void
-    {
-        $css = $this->css();
-
-        $this->assertMatchesRegularExpression('/body\s*\{[^}]*font-feature-settings:\s*"cv05",\s*"cv08";/', $css);
-        $this->assertMatchesRegularExpression('/\.font-mono,\s*code,\s*kbd,\s*samp,\s*pre\s*\{[^}]*font-feature-settings:\s*normal;/', $css);
-    }
-
     private function css(): string
     {
         return (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css');
@@ -90,38 +62,6 @@ class ThemeTokensTest extends TestCase
         }
     }
 
-    public function test_a_marca_e_neutra_e_o_aviso_e_ambar(): void
-    {
-        $themes = $this->themes();
-
-        $this->assertSame('#27272a', $themes['light']['accent'] ?? null);
-        $this->assertSame('#27272a', $themes['light']['accent-content'] ?? null);
-        $this->assertSame('#ffffff', $themes['light']['accent-foreground'] ?? null);
-        $this->assertSame('#ffffff', $themes['dark']['accent'] ?? null);
-        $this->assertSame('#ffffff', $themes['dark']['accent-content'] ?? null);
-        $this->assertSame('#27272a', $themes['dark']['accent-foreground'] ?? null);
-        $this->assertSame('#92400e', $themes['light']['warn'] ?? null);
-        $this->assertSame('#fbbf24', $themes['dark']['warn'] ?? null);
-        $this->assertStringNotContainsString('#facc15', strtolower($this->css()));
-        $this->assertStringNotContainsString('#12705a', strtolower($this->css()));
-    }
-
-    /** Texto, fundo e linhas são da mesma família (zinc, a do Flux): sem o verde da marca antiga nem o stone quente. */
-    public function test_os_neutros_sao_todos_zinc_nos_dois_temas(): void
-    {
-        $themes = $this->themes();
-        $zinc = [
-            'light' => ['ink' => '#18181b', 'ink-2' => '#52525b', 'ink-3' => '#71717a', 'line' => '#e4e4e7', 'canvas' => '#fafafa', 'surface' => '#ffffff', 'accent-soft' => '#e4e4e7'],
-            'dark' => ['ink' => '#fafafa', 'ink-2' => '#d4d4d8', 'ink-3' => '#a1a1aa', 'line' => '#3f3f46', 'canvas' => '#18181b', 'surface' => '#27272a', 'accent-soft' => '#3f3f46'],
-        ];
-
-        foreach ($zinc as $theme => $tokens) {
-            foreach ($tokens as $token => $hex) {
-                $this->assertSame($hex, $themes[$theme][$token] ?? null, "{$theme}: {$token}");
-            }
-        }
-    }
-
     /** Aviso e nota interna têm fundo amarelo próprio (`warn-soft`): texto, rótulo e cadeado legíveis sobre ele e contorno visível. */
     public function test_aviso_e_nota_tem_fundo_amarelo_proprio_e_texto_legivel_nos_dois_temas(): void
     {
@@ -146,17 +86,6 @@ class ThemeTokensTest extends TestCase
         foreach ($themes as $theme => $t) {
             $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink'], $t['bubble-out']), "{$theme}: ink sobre bubble-out");
         }
-    }
-
-    /** A cauda da primeira bolha do grupo é o `::before` da bolha, na cor dela (`--bubble-bg`), com 8 x 13 px. */
-    public function test_cauda_da_bolha_e_um_pseudo_elemento_de_8_por_13_na_cor_da_bolha(): void
-    {
-        $css = file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css');
-
-        $this->assertSame(1, preg_match('/\.bubble--tail::before \{([^}]*)\}/', $css, $m), '.bubble--tail::before ausente');
-        $this->assertStringContainsString('width: 8px', $m[1]);
-        $this->assertStringContainsString('height: 13px', $m[1]);
-        $this->assertStringContainsString('background: var(--bubble-bg)', $m[1]);
     }
 
     /** O único link com cor própria dentro da bolha é o "Conversar" do contato (`text-accent-content`); os demais herdam `ink`, coberto acima. Teste de caracterização. */
@@ -292,41 +221,6 @@ class ThemeTokensTest extends TestCase
         $this->assertSame(2, $checked);
     }
 
-    /** O âmbar de aviso a 10% sobre claro vira um salmão rosado: o fundo de aviso e de nota é o token `warn-soft`. */
-    public function test_nenhuma_view_pinta_aviso_com_warn_translucido(): void
-    {
-        $offenders = [];
-
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2).'/resources/views')) as $file) {
-            if (! str_ends_with((string) $file, '.blade.php')) {
-                continue;
-            }
-
-            foreach (file((string) $file) ?: [] as $n => $line) {
-                if (preg_match('/(?:bg|border)-warn\/(?:10|20|30)/', $line, $m) === 1) {
-                    $offenders[] = basename((string) $file).':'.($n + 1).' '.$m[0];
-                }
-            }
-        }
-
-        $this->assertSame([], $offenders, 'use bg-warn-soft e border-warn-line');
-    }
-
-    /** O minimapa do editor (rete) traz o retângulo de visão em amarelo fixo, dentro do shadow DOM: ele fica em tons de cinza. */
-    public function test_minimapa_do_editor_nao_traz_o_amarelo_padrao_da_biblioteca(): void
-    {
-        $this->assertMatchesRegularExpression('/rete-minimap\s*\{[^}]*filter:\s*grayscale\(1\)/', $this->css());
-    }
-
-    public function test_bloco_do_editor_tem_cabecalho_neutro_e_a_categoria_so_no_icone(): void
-    {
-        preg_match('/\.flow-head\s*\{([^}]*)\}/', $this->css(), $head);
-
-        $this->assertStringContainsString('background: var(--color-canvas)', $head[1] ?? '');
-        $this->assertStringNotContainsString('--flow-cat', $head[1] ?? '');
-        $this->assertMatchesRegularExpression('/\.flow-head svg\s*\{[^}]*color:\s*var\(--flow-cat\)/', $this->css());
-    }
-
     public function test_icone_de_cada_categoria_tem_contraste_sobre_o_canvas_nos_dois_temas(): void
     {
         preg_match('/^\.flow-canvas\s*\{([^}]*)\}/m', $this->css(), $light);
@@ -340,11 +234,6 @@ class ThemeTokensTest extends TestCase
                 $this->assertGreaterThanOrEqual(3.0, $this->ratio($hex, $this->themes()[$theme]['canvas']), "{$theme}: {$cat}");
             }
         }
-    }
-
-    public function test_o_flux_enxerga_o_zinc_de_verdade_sem_remapear_para_stone(): void
-    {
-        $this->assertDoesNotMatchRegularExpression('/--color-zinc-\d+:\s*var\(--color-stone/', $this->css());
     }
 
     public function test_contraste_minimo_de_texto_nos_dois_temas(): void
@@ -461,16 +350,6 @@ class ThemeTokensTest extends TestCase
         }
     }
 
-    /** O único tom de cinza das etiquetas é zinc, como o resto dos neutros (não o stone quente de antes). */
-    public function test_tom_pedra_das_etiquetas_e_zinc(): void
-    {
-        $pedra = $this->tagTones()['pedra'];
-
-        $this->assertSame(['bg' => '#f4f4f5', 'fg' => '#27272a', 'line' => '#71717a'], $pedra['light']);
-        $this->assertSame(['bg' => '#3f3f46', 'fg' => '#e4e4e7', 'line' => '#a1a1aa'], $pedra['dark']);
-        $this->assertSame('#71717a', TagColor::PEDRA->swatch());
-    }
-
     public function test_o_swatch_do_tom_e_o_contorno_do_tema_claro(): void
     {
         foreach ($this->tagTones() as $tone => $themes) {
@@ -484,46 +363,6 @@ class ThemeTokensTest extends TestCase
         $b = array_map('hexdec', str_split(ltrim($bottom, '#'), 2));
 
         return '#'.implode('', array_map(fn (int $i): string => sprintf('%02x', (int) round($a[$i] * $alpha + $b[$i] * (1 - $alpha))), [0, 1, 2]));
-    }
-
-    /** Cor de estado vem dos tokens (`ok`, `warn`, `danger`), não de paleta crua; e o stone quente não existe mais (os neutros são zinc). */
-    public function test_nenhuma_view_usa_paleta_crua_de_estado_nem_stone(): void
-    {
-        // Ilustrações e ícones decorativos (mapa, tipos de arquivo) ficam de fora de propósito.
-        $decorative = ['location.blade.php', 'media.blade.php', 'welcome.blade.php'];
-        $offenders = [];
-
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2).'/resources/views')) as $file) {
-            if (! str_ends_with((string) $file, '.blade.php') || in_array(basename((string) $file), $decorative, true)) {
-                continue;
-            }
-
-            foreach (file((string) $file) ?: [] as $n => $line) {
-                $line = str_replace('dark:text-red-200!', '', $line); // exceção: vermelho do menu do canal no escuro (ver teste do menu)
-                if (preg_match('/(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration)-(?:red|green|emerald|amber|yellow|orange|stone|sky|blue|cyan|teal|indigo|violet|purple|fuchsia|pink|rose|lime)-\d{2,3}/', $line, $m) === 1) {
-                    $offenders[] = basename((string) $file).':'.($n + 1).' '.$m[0];
-                }
-            }
-        }
-
-        $this->assertSame([], $offenders);
-    }
-
-    public function test_bg_accent_content_nao_e_usado_porque_accent_content_e_cor_de_texto(): void
-    {
-        $offenders = [];
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2).'/resources/views')) as $file) {
-            if (! str_ends_with((string) $file, '.blade.php')) {
-                continue;
-            }
-            foreach (file((string) $file) ?: [] as $n => $line) {
-                if (str_contains($line, 'bg-accent-content')) {
-                    $offenders[] = basename((string) $file).':'.($n + 1);
-                }
-            }
-        }
-
-        $this->assertSame([], $offenders);
     }
 
     public function test_botao_perigo_do_flux_tem_texto_branco_legivel_nos_dois_temas(): void
@@ -565,49 +404,5 @@ class ThemeTokensTest extends TestCase
                 $this->assertGreaterThanOrEqual(3.0, $this->ratio($t['accent-content'], $t[$ground]), "{$theme}: anel de foco sobre {$ground}");
             }
         }
-    }
-
-    public function test_views_nao_usam_amber_cru_o_aviso_e_o_token_warn(): void
-    {
-        $offenders = [];
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2).'/resources/views')) as $file) {
-            if (! str_ends_with((string) $file, '.blade.php')) {
-                continue;
-            }
-            foreach (file((string) $file) ?: [] as $n => $line) {
-                if (preg_match('/(?<![\w-])(?:bg|text|border|ring|fill)-amber-\d/', $line)) {
-                    $offenders[] = basename((string) $file).':'.($n + 1);
-                }
-            }
-        }
-
-        $this->assertSame([], $offenders, 'amber-* não acompanha o tema escuro: use bg-warn/10, border-warn/30, text-warn');
-    }
-
-    public function test_layout_de_pagina_reserva_a_barra_de_rolagem(): void
-    {
-        $css = (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css');
-
-        $this->assertMatchesRegularExpression('/html:has\(\[data-page-layout\]\)[^{]*\{[^}]*scrollbar-gutter\s*:\s*stable/', $css);
-    }
-
-    /** Layouts de entrada (`layouts/auth/`) ficam de fora: entram na fatia 6 do redesenho, com fundo e cartão próprios. */
-    public function test_layouts_nao_usam_zinc_nem_branco_cru(): void
-    {
-        $layouts = dirname(__DIR__, 2).'/resources/views/layouts';
-        $fixed = [$layouts.'/app.blade.php', $layouts.'/inbox.blade.php', $layouts.'/setup.blade.php'];
-        $app = glob($layouts.'/app/*.blade.php') ?: [];
-        $this->assertNotEmpty($app, 'layouts/app/ sem arquivos: o glob não achou nada');
-        $offenders = [];
-        foreach ([...$fixed, ...$app] as $file) {
-            $this->assertFileExists($file);
-            foreach (file($file) ?: [] as $n => $line) {
-                if (preg_match('/bg-white|dark:bg-zinc-|border-zinc-|var\(--color-zinc-/', $line, $m) === 1) {
-                    $offenders[] = basename($file).':'.($n + 1).' '.$m[0];
-                }
-            }
-        }
-
-        $this->assertSame([], $offenders, 'use bg-surface, bg-canvas e border-line');
     }
 }

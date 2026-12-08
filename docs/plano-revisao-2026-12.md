@@ -1,0 +1,85 @@
+# Plano de revisão: código e testes (dez/2026)
+
+Começado em 08/12/2026. Substitui planos anteriores. Pesquisa no código pelo CodeGraph; skills do agent-skills.
+
+## Ponto de partida
+
+- `app/`: 473 arquivos, ~36 mil linhas PHP. `tests/`: 523 arquivos, ~71 mil linhas, **4.182 testes** (2 linhas de teste por linha de app).
+- Maiores pastas: `Feature/Livewire` (1.264 testes), `Feature/Inbox` (800).
+- CI de PR ~6 min (paralelo + cobertura `--min=80`). A suíte não roda no pre-push.
+- Base já boa: PHPStan nível max, phpat, auditoria de dependências, HMAC do webhook com `hash_equals`, mídia autorizada pelo ticket.
+
+## Problema principal
+
+Os testes quebram a cada mudança de tela sem que nada tenha dado errado. Isso é o que mais atrasa o desenvolvimento.
+
+- ~1.370 `assertSee`/`assertDontSee`, 677 `assertStringContainsString`, 174 regex; **134 conferem marcação** (classe, `wire:`, `data-`).
+- Detalhe interno: `QueueRenderCountTest` (44 testes sobre quando a Fila redesenha).
+- Linter disfarçado de teste: `ThemeTokensTest` (613 linhas de regex no `app.css`).
+- Ferramenta interna: `AmbienteDeTesteSeederTest` (568 linhas).
+- Provável duplicação entre `Feature/Inbox` (serviço) e `Feature/Livewire` (tela), a confirmar.
+- A exigência de 80% de cobertura incentiva testar linha em vez de comportamento.
+
+## Critério para cada teste
+
+| Decisão | Quando |
+|---|---|
+| Manter | prova comportamento ou regra de negócio |
+| Unir | variações do mesmo caso: um teste com vários cenários |
+| Trocar | checa HTML/marcação: passa a checar estado ou efeito |
+| Apagar | detalhe interno, estilo, ferramenta de dev, duplicata |
+
+Não se cortam testes de: permissões, webhook e entrada do WAHA, backup e restauração, motor do Bot e validação de fluxo, SLA e não lidas, envio/edição/apagamento de mensagem.
+
+## Etapas
+
+1. **Checagem de segurança** (só gera relatório, sem mudar código): autorização das ações dos componentes Livewire (21 sem `authorize`/`Gate`/`can`, por exemplo `Inbox/TicketTags`, `Inbox/Transcript`, `Inbox/NewConversation`, `Contacts/ContactCard`, `Settings/ChannelCard`, `Setup/Install`); rotas públicas `/restauracao` e `/restauracao/estado`; `/instalar` depois da configuração. Correção só de achado real, com aprovação. **Feita em 08/12: nada crítico ou alto; 3 achados baixos aguardam decisão (relatório só local, fora do git, por o repositório ser público).**
+2. **Limpeza mecânica dos testes** (sem precisar entender o código): marcação, estilo, seeder, render-count reduzido.
+   - Decisão do dono: o que fazer com `--min=80`.
+   - Regra para testes novos no `AGENTS.md`/`CLAUDE.md` (sem `assertSeeHtml` de classe/`wire:`; um teste por comportamento).
+   - Medir antes e depois: número de testes, tempo do CI, cobertura dos módulos críticos.
+3. **Revisão de código por módulo** (Inbox, Bot, Backup, Settings…), unindo/trocando os testes do módulo no mesmo PR. Inclui as duplicatas Inbox × Livewire. Achados iniciais a conferir: `CreateNewUser` possivelmente morto (registro desligado no Fortify); `MessageMediaController` sem teste ligado segundo o CodeGraph. (O `firstOrCreate` do webhook foi conferido na etapa 1 e é seguro.)
+4. **Desempenho e acessibilidade** (precisam do app rodando).
+
+## Funções do Claude Code para a revisão
+
+Já ligadas em 08/12 (`~/.claude/settings.json`, bloco `env`):
+- `CLAUDE_CODE_SUBAGENT_EFFORT=medium`: esforço padrão de subagentes e agentes de workflow. Não vale para forks nem colegas de equipe.
+- `CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL=claude-sonnet-5-5`: modelo dos agentes de workflow. Não está documentada; existe no changelog (2.1.296) e no binário 2.1.339.
+- Também ligados, experimentais: Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`) e equipes de agentes (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`).
+
+Ligadas em 08/12 no `.claude/settings.json` do projeto e no `REVIEW.md` da raiz:
+- Hooks `TaskCompleted` e `TeammateIdle` → `.claude/hooks/quality-gate.php`: com PHP alterado, Pint (nos arquivos alterados) e PHPStan têm de passar (~1 min). Bloqueia por JSON; `onFailure` não vale para esses eventos.
+- `REVIEW.md` na **raiz** com as regras de teste. O `/code-review` lê o da branch padrão (`main`), então só vale depois do merge; `REVIEW.md` dentro de `tests/` seria ignorado.
+
+Ainda em aberto (decisão do dono):
+
+| Função | Versão | Uso no plano |
+|---|---|---|
+| `/code-review` lê `REVIEW.md` (raiz e por pasta) | 2.1.333–334 | `tests/REVIEW.md` com as regras novas de teste; toda revisão cobra (etapa 2) |
+| Hooks `TaskCreated`, `TaskCompleted`, `TeammateIdle` | equipes | Barram tarefa de equipe que termine com PHPStan/Pint falhando |
+| `onFailure: "block"` nos hooks | 2.1.295 | Hook que falha ou estoura o tempo bloqueia em vez de deixar passar |
+| Parâmetro `effort` do Agent | 2.1.292 | Esforço maior só na chamada que precisar |
+| `permissions.blockWritesOutsideWorkingDirectories` | 2.1.314 | Nenhum agente escreve fora do projeto (modo automático + equipes) |
+| `/doctor prompt-audit` | 2.1.283 | Auditar `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` antes da etapa 2 |
+| `/auto-mode-setup` | 2.1.304 | Revisar as regras do modo automático, já que o Code Mode avalia trechos de código |
+
+## Em aberto
+
+- O que mais atrasa: esperar o CI, rodar a suíte localmente ou consertar testes quebrados? (aposta: consertar)
+- Limite de cobertura: baixar ou trocar por "módulos críticos com teste obrigatório".
+
+## Andamento da etapa 2 (branch `test/limpeza-mecanica`, 08/12)
+
+| | Antes | Depois |
+|---|---|---|
+| Testes (com cenários) | 4.659 | 4.629 |
+| Suíte local (`--parallel`) | 3 min 33 s | 2 min 18 s |
+| Cobertura (CI) | 97,3 % | 97,3 % |
+| CI do PR (tests) | ~5 min 40 s | ~3 min 40 s |
+
+- `ThemeTokensTest`: 41 → 26. Saíram os que procuram classes nas views ou fixam CSS exato; ficam contraste, foco, movimento reduzido e `text-white` sobre `bg-accent` (acessibilidade).
+- `AmbienteDeTesteSeederTest`: 24 → 9. Ficam fumaça, setores, recusa em produção, disco de mídia, sem broadcast e idempotência.
+- `QueueRenderCountTest`: fica como está (decisão do dono). Unir em 16 métodos manteve os 44 casos e deixou o arquivo mais longo; revisar na etapa 3, com o código da Fila.
+- Regra para testes novos no `CLAUDE.md`.
+- `--min`: a cobertura não caiu (97,3 %), então o `--min=80` fica como está; subir para o valor medido travaria os próximos cortes.
