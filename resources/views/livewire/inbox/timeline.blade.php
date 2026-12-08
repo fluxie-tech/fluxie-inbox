@@ -64,7 +64,7 @@
                 </div>
             @endif
 
-            @if ($message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true))
+            @if ($v->mediaKind !== 'none')
                 <div wire:key="media-{{ $message->id }}" class="contents">
                     @include('livewire.inbox.media', ['message' => $message])
                 </div>
