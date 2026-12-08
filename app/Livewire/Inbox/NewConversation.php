@@ -48,7 +48,7 @@ class NewConversation extends Component
 
             // Já há conversa aberta que o usuário vê: não faz sentido pedir canal, setor e mensagem; leva direto a ela.
             if ($open !== null) {
-                ConversationHandoff::flashExisting($this->user(), $open, Contact::query()->findOrFail($contactId), $this->text);
+                ConversationHandoff::flashExisting($this->user(), $open, Contact::query()->findOrFail($contactId), '');
                 $this->redirectRoute('inbox', ['ticket' => $open->id]);
 
                 return;
