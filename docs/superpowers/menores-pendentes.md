@@ -117,13 +117,18 @@ e tratar o que aparecer.
 
 ## Achados adiados da simplificação da Inbox 1d (07/12/2026, refactor/simplificar-inbox)
 
-- 07/12, áudio da conversa: a cada "Ver anteriores" o morph tira as 54 barras da onda dos players que já estavam na tela e o JS as
-  redesenha (trabalho jogado fora, medido na Tarefa 1). Candidato à 1e (JS do áudio).
 - 07/12, `resources/js/client-presence.js` (`seed`): um redesenho da Fila lido antes do `clear` e respondido depois do `parou` repõe
   o "digitando…" por até um TTL (25 s). Desde a Tarefa 14 esse aviso velho também é anunciado ao leitor de tela (região viva). Raro;
   há `shortcut:` no código.
 - 07/12, `database/seeders/Cenarios/`: o seed não tem cartão com `card-meta` (canal), "+N" nem sino mudo (`sla-alarm-muted`), então
   a cor `ink-2` desses três no hover e no aberto não foi medida no navegador (a regra `.queue-card .text-ink-3` cobre os três).
+
+## Achados adiados da simplificação da Inbox 1e (08/12/2026, refactor/simplificar-inbox)
+
+- 08/12, `resources/js/attach-tray.js`: com a rede toda offline, o upload da bandeja não mostra o aviso de falha e "Enviando arquivo…"
+  fica preso até a rede voltar. Causa: no erro, o Livewire chama `$wire.call('_uploadErrored')` e só a resposta do servidor dispara o
+  callback de erro (`vendor/livewire/livewire/dist/livewire.csp.esm.js`, ~12243-12267); com a rede toda offline, essa chamada também
+  falha. Ideia: um tempo-limite próprio na bandeja. Decisão: dono.
 
 ## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
 
