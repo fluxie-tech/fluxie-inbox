@@ -114,9 +114,3 @@ e tratar o que aparecer.
 
 - Modernizar o `phpmd.xml` com o PHPMD mais recente.
 - Futuro app/parte mobile separado (auditoria em `docs/ux-audit/2026-11-15-ux-audit-mobile.md`, branch local `docs/ux-audit-mobile`).
-
-## Achados adiados da simplificação da Inbox 1d (07/12/2026, refactor/simplificar-inbox)
-
-- 07/12, `resources/js/client-presence.js` (`seed`): um redesenho da Fila lido antes do `clear` e respondido depois do `parou` repõe
-  o "digitando…" por até um TTL (25 s). Desde a Tarefa 14 esse aviso velho também é anunciado ao leitor de tela (região viva). Raro;
-  há `shortcut:` no código.
