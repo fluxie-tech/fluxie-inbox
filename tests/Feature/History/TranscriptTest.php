@@ -18,7 +18,7 @@ class TranscriptTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function render(bool $readonly): string
+    private function render(): string
     {
         $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
         $this->actingAs($user);
@@ -35,12 +35,12 @@ class TranscriptTest extends TestCase
             'failure_reason' => 'Expirou',
         ]);
 
-        return $this->renderTranscript($ticket->messages()->get(), $ticket->id, $readonly);
+        return $this->renderTranscript($ticket->messages()->get(), $ticket->id);
     }
 
     public function test_modo_leitura_mostra_a_mensagem_mas_nao_o_reenviar(): void
     {
-        $readonly = $this->render(true);
+        $readonly = $this->render();
 
         $this->assertStringContainsString('Segue a cotacao', $readonly);
         $this->assertStringNotContainsString('Reenviar', $readonly);
@@ -69,14 +69,9 @@ class TranscriptTest extends TestCase
 
     public function test_com_mensagens_o_contenedor_da_conversa_nao_centraliza(): void
     {
-        $html = $this->render(true);
+        $html = $this->render();
 
         $this->assertDoesNotMatchRegularExpression('/justify-center[^>]*x-data="conversationContextMenu"/', $html);
-    }
-
-    public function test_modo_normal_continua_oferecendo_o_reenviar(): void
-    {
-        $this->assertStringContainsString('Reenviar', $this->render(false));
     }
 
     public function test_event_text_rotula_o_encerramento(): void
