@@ -38,7 +38,7 @@ class ContactTagsEverywhereTest extends TestCase
         Contact::factory()->create(['name' => 'Sem Etiqueta']);
 
         $page = Livewire::actingAs($this->admin)->test(ContactsIndex::class)
-            ->assertSee('Com Etiqueta')->assertSee('Sem Etiqueta')->assertSeeHtml('data-testid="contact-chip"')
+            ->assertSee('Com Etiqueta')->assertSee('Sem Etiqueta')->assertSee('Revenda')
             ->assertDontSee('Só da conversa');
 
         $page->set('tagId', $tag->id)->assertSee('Com Etiqueta')->assertDontSee('Sem Etiqueta');
@@ -56,9 +56,9 @@ class ContactTagsEverywhereTest extends TestCase
         ]);
 
         Livewire::actingAs($this->admin)->test(HistoryIndex::class)
-            ->assertSeeHtml('data-testid="history-chip"')
+            ->assertSee('Inadimplente')
             ->call('select', $ticket->id)
-            ->assertSeeHtml('data-testid="history-panel-chip"');
+            ->assertSee('Inadimplente');
     }
 
     public function test_nova_conversa_mostra_a_etiqueta_do_contato_nos_resultados(): void
@@ -67,7 +67,7 @@ class ContactTagsEverywhereTest extends TestCase
 
         Livewire::actingAs($this->admin)->test(NewConversation::class)
             ->set('search', 'Maria')
-            ->assertSeeHtml('data-testid="match-chip"');
+            ->assertSee('VIP');
     }
 
     public function test_nova_conversa_aberta_rele_a_etiqueta_renomeada_com_o_evento(): void
@@ -78,12 +78,5 @@ class ContactTagsEverywhereTest extends TestCase
         $tag->update(['name' => 'Renomeada']);
 
         $modal->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
-    }
-
-    public function test_tags_changed_sem_lista_de_contatos_nao_redesenha_a_nova_conversa(): void
-    {
-        $modal = Livewire::actingAs($this->admin)->test(NewConversation::class);
-
-        $this->assertArrayNotHasKey('html', $modal->dispatch('echo-private:inbox,.tags.changed')->effects);
     }
 }

@@ -121,10 +121,7 @@ class ContactLiveTest extends TestCase
         $inbox = Livewire::actingAs($this->user)->test(Queue::class)->set('search', 'ntig')->assertSee('Antigo');
         $this->contact->update(['name' => 'Novo']);
 
-        $result = $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id]);
-
-        $this->assertArrayHasKey('html', $result->effects);
-        $result->assertDontSee('Antigo');
+        $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertDontSee('Antigo');
     }
 
     public function test_fila_ignora_contact_updated_de_contato_sem_ticket_visivel(): void

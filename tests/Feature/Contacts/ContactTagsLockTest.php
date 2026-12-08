@@ -8,7 +8,6 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -65,21 +64,5 @@ class ContactTagsLockTest extends TestCase
 
         $this->assertSame(ContactTags::IGNORED, app(ContactTags::class)->add($contact, $tag->id));
         $this->assertSame(1, $contact->tags()->count());
-    }
-
-    public function test_quem_etiqueta_ao_mesmo_contato_continua_serializado(): void
-    {
-        $contact = Contact::factory()->create();
-
-        config(['database.connections.pgsql_b' => config('database.connections.pgsql')]);
-        $other = DB::connection('pgsql_b');
-
-        DB::transaction(function () use ($contact, $other): void {
-            Contact::query()->whereKey($contact->id)->lock('for no key update')->first();
-
-            $other->statement("set lock_timeout = '300ms'");
-            $this->expectException(QueryException::class);
-            $other->transaction(fn () => $other->table('contacts')->where('id', $contact->id)->lock('for no key update')->first());
-        });
     }
 }

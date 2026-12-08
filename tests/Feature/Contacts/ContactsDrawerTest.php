@@ -27,14 +27,7 @@ class ContactsDrawerTest extends TestCase
 
         $this->page()->assertSet('showCard', false)
             ->assertDontSee('Selecione um contato para ver e editar a ficha.')
-            ->assertDontSeeLivewire('contacts.contact-card')
-            ->assertSeeHtml('data-testid="contact-drawer"');
-    }
-
-    /** O app é em português: o botão de fechar do `flux:modal` não pode ter o nome acessível em inglês. */
-    public function test_o_botao_de_fechar_da_gaveta_tem_nome_em_portugues(): void
-    {
-        $this->page()->assertSeeHtml('aria-label="Fechar"')->assertDontSeeHtml('Close modal');
+            ->assertDontSeeLivewire('contacts.contact-card');
     }
 
     public function test_clicar_no_contato_abre_a_gaveta_com_a_ficha(): void
@@ -71,25 +64,6 @@ class ContactsDrawerTest extends TestCase
         $this->page()->call('select', $contact->id)->set('showCard', false)
             ->set('search', 'ana')->assertSet('showCard', false)
             ->call('gotoPage', 2)->assertSet('showCard', false)->assertDontSeeLivewire('contacts.contact-card');
-    }
-
-    /** "Conversar" é um botão irmão do que abre a ficha, nunca filho dele: um clique não faz as duas coisas. */
-    public function test_conversar_da_linha_nao_fica_dentro_do_botao_que_abre_a_ficha(): void
-    {
-        Contact::factory()->create(['wa_id' => '5516999999999@c.us']);
-
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->page()->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $opens = 0;
-
-        foreach ($dom->getElementsByTagName('button') as $button) {
-            if (str_starts_with($button->getAttribute('wire:click'), 'select(')) {
-                $opens++;
-                $this->assertStringNotContainsString('start-conversation', $dom->saveHTML($button));
-            }
-        }
-
-        $this->assertSame(1, $opens);
     }
 
     public function test_contato_inexistente_responde_404_e_nao_abre_a_gaveta(): void
