@@ -85,13 +85,17 @@ o banco já não está pendente, a trava a mais é inofensiva; o contrário não
 contato e 3 de conversa, das `DefaultTags`) e o sino mudo (`sla_due_at` no passado, `sla_alarm_muted_at = now()`). Efeito
 colateral aceito: com 2 canais ativos, todos os cartões do `dimetal_local` mostram o canal (docblock da classe diz isso).
 `AmbienteDeTesteSeederTest`: o teste de idempotência passa a esperar 2 canais; teste novo dos três detalhes.
+O dono confirmou (08/12) que o cenário entra no seed padrão sabendo do alcance: a linha do canal aparece em todos os cartões,
+no cabeçalho da conversa e no Histórico do `dimetal_local`. A conferência visual final mede a altura dos cartões com 2 canais.
 
 **5. "Digitando…" (`resources/js/client-presence.js`).** O `set(id, 'parou')` guarda `stoppedAt[id] = Date.now()`; o `seed` não
 repõe "digitando"/"gravando" de um id cujo `stoppedAt` é mais novo que o TTL do servidor (25 s). O evento ao vivo ("digitando"
 novo) segue valendo sempre.
 
 **6. Offline.** `x-on:offline.window` no `attachTray` e no `voiceRecorder` (Blade do composer) chama um método novo que faz
-`$wire.$cancelUpload('upload')` / `('voice')` (sem item na fila do Livewire, não faz nada). O 6º argumento dos dois `$upload`
+`$wire.$cancelUpload('upload')` / `('voice')` (sem item na fila do Livewire, não faz nada). Na bandeja, uma chamada por
+upload em curso (`uploading` vezes): o `$cancelUpload` do Livewire 4.4 tira só o primeiro da fila e não inicia o próximo, e colar
+durante um seletor deixa dois na fila (decisão do controlador, do builder check). O gravador só tem um upload. O 6º argumento dos dois `$upload`
 (hoje ausente) solta o estado: na bandeja `notice` com o texto do C-1 e `resolve()`; no gravador `sending = false`,
 `error = 'Não foi possível enviar o áudio. Tente de novo.'` e a prévia fica (a `voiceKey` não muda: o upload não chegou ao
 servidor). Antes de subir, `navigator.onLine === false` dá o mesmo aviso e nem chama `$upload`.
@@ -119,8 +123,10 @@ dois Copiar), `arrow-uturn-left` (Responder), `chat-bubble-bottom-center-text` (
 - 5: `client-presence` em `node --test` — `set('digitando')`, `set('parou')`, `seed({id:'digitando'})` ⇒ vazio; depois do TTL
   (relógio falso) o `seed` volta a valer.
 - 6: `attach-tray.test.mjs` e `voice-recorder.test.mjs` com `$upload` mudo e o evento offline ⇒ estado solto, aviso,
-  `$cancelUpload` chamado; `navigator.onLine === false` nem chama `$upload`.
-- 8: teste de Blade que o menu tem os `data-flux-icon` esperados e nenhum `<svg>` à mão; conferência visual nas cinco resoluções.
+  `$cancelUpload` chamado; `navigator.onLine === false` nem chama `$upload`. Dois `addFiles` concorrentes e offline ⇒ `uploading === 0`.
+- 8: o teste confere a ausência da marcação antiga (`viewBox="0 0 20 20" fill="currentColor"` no menu), não a de `<svg>`
+  (o ícone do Flux também é `<svg>`).
+- 8: conferência visual nas cinco resoluções.
 
 ## Para o builder
 
