@@ -25,7 +25,9 @@ document.addEventListener('alpine:init', () => {
                 await this.$wire.loadOlder();
 
                 // O rAF abaixo roda antes do primeiro layout pós-morph, então o Chrome reancoraria e pularia a vista. Gravar o
-                // scrollTop força esse layout agora, ainda com `none`, e repõe a leitura onde estava.
+                // scrollTop força esse layout agora, ainda com `none`, e repõe a leitura onde estava. Isto só cobre o primeiro layout:
+                // os seguintes (onda do áudio) são cobertos pela classe [overflow-anchor:none] no bloco do botão (transcript.blade.php),
+                // que o tira da ancoragem; as duas peças andam juntas.
                 // shortcut: rolar ou chegar mensagem durante a requisição puxa a vista de volta ao ponto guardado; aceitar até haver queixa.
                 if (list) {
                     list.scrollTop = kept;

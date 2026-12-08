@@ -87,7 +87,8 @@
     {{-- Em invólucros permanentes com chave: os marcadores de morph seguem ligados e o bloco condicional não desloca as páginas. --}}
     <div wire:key="load-older-slot" class="contents">
         @if ($hasMore)
-            <div class="flex justify-center py-2" x-data="loadOlder">
+            {{-- Fora da ancoragem: o bloco no topo da lista não pode ser a âncora, senão o redesenho tardio (onda do áudio) depois que a ancoragem volta leva a vista até ele. --}}
+            <div class="flex justify-center py-2 [overflow-anchor:none]" x-data="loadOlder">
                 <flux:button size="sm" variant="subtle" x-on:click="run()" data-testid="load-older">Ver anteriores</flux:button>
             </div>
         @elseif ($capped)

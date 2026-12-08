@@ -345,6 +345,19 @@ class InboxTranscriptTest extends TestCase
         $this->assertStringNotContainsString('wire:click="loadOlder"', $html);
     }
 
+    public function test_o_bloco_do_ver_anteriores_fica_fora_da_ancoragem_de_rolagem(): void
+    {
+        $ticket = $this->ticket();
+
+        foreach (range(1, 60) as $n) {
+            $this->say($ticket, "msg-{$n};");
+        }
+
+        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertMatchesRegularExpression('/<div[^>]*class="[^"]*\[overflow-anchor:none\][^"]*"[^>]*x-data="loadOlder"/', $html);
+    }
+
     public function test_ver_anteriores_traz_mais_50_e_some_no_fim(): void
     {
         $ticket = $this->ticket();
