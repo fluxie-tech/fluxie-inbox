@@ -236,6 +236,18 @@ class RoutingActionsTest extends TestCase
         $this->assertSame(['sessao', 'setor', 'ticket'], array_slice($locks, 0, 3));
     }
 
+    public function test_ticket_aguardando_nao_trava_a_sessao_do_bot(): void
+    {
+        $owner = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
+        BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        DB::enableQueryLog();
+        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro));
+
+        $this->assertFalse(collect(DB::getQueryLog())->contains(fn (array $q): bool => str_contains(strtolower($q['query']), 'from "bot_sessions"') && str_contains(strtolower($q['query']), 'for update')));
+    }
+
     public function test_bot_transferindo_nao_grava_evento_da_equipe(): void
     {
         $ticket = $this->ticket(TicketStatus::PENDENTE, $this->vendas);

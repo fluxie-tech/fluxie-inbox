@@ -28,9 +28,7 @@ class TransferTicket
 
         return DB::transaction(function () use ($ticket, $actor, $to, $text, $announce, $endBot): bool {
             // Ordem de travas igual à da automação e do HandOverTicket (sessão, setor, ticket): outra ordem faz deadlock.
-            if ($endBot) {
-                BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
-            }
+            $this->lockBotSession($ticket, $endBot);
 
             // O setor é relido com trava antes do ticket (mesma ordem do DeleteSector): o modelo recebido pode estar velho.
             if (Sector::lockForReceiving($to->id) === null) {
@@ -78,6 +76,14 @@ class TransferTicket
 
             return $moved;
         }, attempts: 3); // A ordem de travas com o bot pode dar deadlock raro; o retry só age fora de transação.
+    }
+
+    /** Só a triagem tem sessão a encerrar: nada devolve um ticket a pendente, então fora dela não há o que travar. */
+    private function lockBotSession(Ticket $ticket, bool $endBot): void
+    {
+        if ($endBot && $ticket->status === TicketStatus::PENDENTE) {
+            BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
+        }
     }
 
     private function record(Ticket $ticket, ?User $actor, Sector $to, ?Ticket $locked, ?string $note): void

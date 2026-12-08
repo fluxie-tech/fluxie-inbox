@@ -122,7 +122,3 @@ e tratar o que aparecer.
   há `shortcut:` no código.
 - 07/12, `database/seeders/Cenarios/`: o seed não tem cartão com `card-meta` (canal), "+N" nem sino mudo (`sla-alarm-muted`), então
   a cor `ink-2` desses três no hover e no aberto não foi medida no navegador (a regra `.queue-card .text-ink-3` cobre os três).
-
-## Menores adiados da simplificação da Inbox 1b (07/12/2026, refactor/simplificar-inbox)
-
-- 07/12, `TransferTicket`: o `FOR UPDATE` em `bot_sessions` fora do pendente custa uma consulta a mais.

@@ -192,6 +192,18 @@ class HandOverTicketTest extends TestCase
         $this->assertSame(['sessao', 'setor', 'ticket'], array_slice($locks, 0, 3));
     }
 
+    public function test_ticket_aguardando_nao_trava_a_sessao_do_bot(): void
+    {
+        $person = $this->attendant($this->financeiro);
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
+        BotSession::factory()->create(['ticket_id' => $ticket->id]);
+
+        DB::enableQueryLog();
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, $this->financeiro, $person));
+
+        $this->assertFalse(collect(DB::getQueryLog())->contains(fn (array $q): bool => str_contains(strtolower($q['query']), 'from "bot_sessions"') && str_contains(strtolower($q['query']), 'for update')));
+    }
+
     public function test_modelo_velho_com_setor_que_a_pessoa_nao_atende_mais_e_recusado_no_caminho_que_mantem_o_setor(): void
     {
         $person = $this->attendant($this->vendas);
