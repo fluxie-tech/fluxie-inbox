@@ -904,6 +904,24 @@ class InboxTranscriptTest extends TestCase
         return Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
     }
 
+    public function test_menu_usa_os_icones_do_flux(): void
+    {
+        [$me, $ticket] = $this->mine();
+        $this->say($ticket, 'Texto do menu')->update(['wa_message_id' => 'W1']);
+
+        $html = $this->menuHtml($me, $ticket);
+
+        // Os itens com ícone: Copiar (seleção), Copiar, Responder, Notas, Dados, Editar e Apagar. Os botões de reação não têm svg.
+        preg_match_all('/<button[^>]*role="menuitem"[^>]*>(.*?)<\/button>/s', $html, $items);
+        $comIcone = array_values(array_filter($items[1], fn (string $conteudo): bool => str_contains($conteudo, '<svg')));
+
+        $this->assertCount(7, $comIcone);
+        foreach ($comIcone as $item) {
+            $this->assertStringContainsString('data-flux-icon', $item);
+            $this->assertDoesNotMatchRegularExpression('/<svg(?![^>]*data-flux-icon)/', $item);
+        }
+    }
+
     public function test_copiar_so_aparece_com_texto(): void
     {
         [$me, $ticket] = $this->mine();
