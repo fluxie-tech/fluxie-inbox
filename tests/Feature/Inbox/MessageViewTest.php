@@ -224,6 +224,8 @@ class MessageViewTest extends TestCase
             'expirada' => [$media('image/jpeg', $none + ['media_purged_at' => now()]), 'expired'],
             'carregando' => [$media('image/jpeg', $none), 'pending'],
             'figurinha' => [$media('image/webp'), 'webp'],
+            'figurinha sem arquivo' => [$media('image/webp', $none), 'pending'],
+            'figurinha expirada' => [$media('image/webp', $none + ['media_purged_at' => now()]), 'expired'],
             'foto' => [$media('image/jpeg'), 'image'],
             'áudio' => [$media('audio/ogg'), 'audio'],
             'vídeo' => [$media('video/mp4'), 'video'],
