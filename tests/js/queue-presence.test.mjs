@@ -13,6 +13,7 @@ const originals = { document: globalThis.document, window: globalThis.window, Mu
 
 globalThis.document = { addEventListener: (event, handler) => { if (event === 'alpine:init') initHandlers.push(handler); } };
 globalThis.window = {
+    addEventListener: () => {},
     localStorage: { getItem: () => null },
     Livewire: { hook: (name, callback) => { if (name === 'commit') commitHooks.push(callback); } },
     Alpine: {
