@@ -118,8 +118,6 @@ e tratar o que aparecer.
 
 ## Achados adiados da simplificação da Inbox 1d (07/12/2026, refactor/simplificar-inbox)
 
-- 07/12, `resources/views/livewire/inbox/partials/header.blade.php`: o SLA do cabeçalho tem `role="status"` sem `aria-live` e nasce
-  junto com o texto, então o leitor de tela pode não anunciar a mudança. Fora do escopo da 1d (Ruling da Tarefa 14). Candidato à 1e.
 - 07/12, áudio da conversa: a cada "Ver anteriores" o morph tira as 54 barras da onda dos players que já estavam na tela e o JS as
   redesenha (trabalho jogado fora, medido na Tarefa 1). Candidato à 1e (JS do áudio).
 - 07/12, `resources/js/client-presence.js` (`seed`): um redesenho da Fila lido antes do `clear` e respondido depois do `parou` repõe

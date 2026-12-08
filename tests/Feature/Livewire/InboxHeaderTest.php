@@ -190,11 +190,35 @@ class InboxHeaderTest extends TestCase
         $xpath = $this->xpath();
 
         $this->assertSame(0, $xpath->query('//*[@data-testid="header-title"]//*[@data-testid="header-sla"]')->length);
-        $sla = $xpath->query('//*[@data-testid="header-line"]/preceding-sibling::*[@data-testid="header-sla"]')->item(0);
+        $sla = $xpath->query('//*[@data-testid="header-line"]/preceding-sibling::*[@role="status"]/*[@data-testid="header-sla"]')->item(0);
 
         $this->assertNotNull($sla);
         $this->assertStringContainsString('SLA estourado: venceu', trim(preg_replace('/\s+/', ' ', $sla->textContent)));
-        $this->assertSame('status', $sla->getAttribute('role'));
+        $this->assertSame(0, $xpath->query('//*[@data-testid="header-sla"][@role]')->length, 'o papel de status fica no invólucro');
+    }
+
+    /** O SLA mora numa região viva com chave da conversa: a região fica no DOM e só o texto dentro dela muda. */
+    public function test_sla_fica_numa_regiao_viva_com_chave_da_conversa(): void
+    {
+        $xpath = $this->xpath();
+        $region = $xpath->query('//*[@data-testid="header-line"]/preceding-sibling::*[@role="status"]')->item(0);
+
+        $this->assertNotNull($region, 'região viva do SLA');
+        $this->assertSame('polite', $region->getAttribute('aria-live'));
+        $this->assertSame('header-sla-'.Ticket::query()->latest('id')->value('id'), $region->getAttribute('wire:key'));
+        $this->assertNotNull($xpath->query('./*[@data-testid="header-sla"]', $region)->item(0));
+    }
+
+    /** Sem SLA (ticket sem prazo ou encerrado) a região continua no DOM, vazia: a primeira mensagem de SLA aparece dentro dela. */
+    public function test_regiao_do_sla_existe_sem_sla(): void
+    {
+        foreach ([$this->xpath(TicketStatus::AGUARDANDO, ['sla_due_at' => null]), $this->xpath(TicketStatus::ENCERRADO)] as $xpath) {
+            $region = $xpath->query('//*[@data-testid="header-line"]/preceding-sibling::*[@role="status"][@aria-live="polite"]')->item(0);
+
+            $this->assertNotNull($region);
+            $this->assertSame(0, $xpath->query('./*[@data-testid="header-sla"]', $region)->length);
+            $this->assertSame('', trim($region->textContent));
+        }
     }
 
     /** SLA longo em coluna estreita: o protocolo desce de linha em vez de encolher até sumir, e o SLA não estoura a largura. */
