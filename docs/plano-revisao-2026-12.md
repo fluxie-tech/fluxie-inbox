@@ -49,8 +49,7 @@ Já ligadas em 08/12 (`~/.claude/settings.json`, bloco `env`):
 - Também ligados, experimentais: Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`) e equipes de agentes (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`).
 
 Ligadas em 08/12 no `.claude/settings.json` do projeto e no `REVIEW.md` da raiz:
-- `permissions.blockWritesOutsideWorkingDirectories`: vale para Write/Edit/NotebookEdit, não para shell nem MCP. Também impede o Claude de editar os próprios arquivos de settings; a memória continua gravável.
-- Hooks `TaskCompleted` e `TeammateIdle` → `.claude/hooks/quality-gate.php`: com PHP alterado, Pint (`--dirty`) e PHPStan têm de passar (~1 min). Bloqueia por JSON; `onFailure` não vale para esses eventos.
+- Hooks `TaskCompleted` e `TeammateIdle` → `.claude/hooks/quality-gate.php`: com PHP alterado, Pint (nos arquivos alterados) e PHPStan têm de passar (~1 min). Bloqueia por JSON; `onFailure` não vale para esses eventos.
 - `REVIEW.md` na **raiz** com as regras de teste. O `/code-review` lê o da branch padrão (`main`), então só vale depois do merge; `REVIEW.md` dentro de `tests/` seria ignorado.
 
 Ainda em aberto (decisão do dono):
@@ -80,6 +79,6 @@ Ainda em aberto (decisão do dono):
 
 - `ThemeTokensTest`: 41 → 26. Saíram os que procuram classes nas views ou fixam CSS exato; ficam contraste, foco, movimento reduzido e `text-white` sobre `bg-accent` (acessibilidade).
 - `AmbienteDeTesteSeederTest`: 24 → 9. Ficam fumaça, setores, recusa em produção, disco de mídia, sem broadcast e idempotência.
-- `QueueRenderCountTest`: proposta de unir 44 → 16 com cenários, sem perder ramo; aguarda o dono.
+- `QueueRenderCountTest`: fica como está (decisão do dono). Unir em 16 métodos manteve os 44 casos e deixou o arquivo mais longo; revisar na etapa 3, com o código da Fila.
 - Regra para testes novos no `CLAUDE.md`.
 - `--min`: decisão do dono (08/12) é baixar para o valor medido depois da limpeza.
