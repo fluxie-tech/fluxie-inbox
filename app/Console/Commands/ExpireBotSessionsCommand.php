@@ -6,6 +6,7 @@ use App\Models\BotSession;
 use App\Services\Bot\BotEngine;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 class ExpireBotSessionsCommand extends Command
 {
@@ -17,7 +18,8 @@ class ExpireBotSessionsCommand extends Command
     {
         $done = 0;
 
-        BotSession::query()->active()->where('expires_at', '<=', now())->orderBy('id')->limit(200)->each(function (BotSession $session) use ($engine, &$done): void {
+        // Por id (e não por página): cada sessão tratada sai do filtro, e a paginação por deslocamento pularia as seguintes.
+        BotSession::query()->active()->where('expires_at', '<=', now())->lazyById(100)->each(function (BotSession $session) use ($engine, &$done): void {
             // Não corre contra uma resposta que o job do bot está processando agora.
             $lock = Cache::lock('bot-ticket-'.$session->ticket_id, 120);
 
@@ -28,6 +30,9 @@ class ExpireBotSessionsCommand extends Command
             try {
                 $engine->handoff($session, 'timeout');
                 $done++;
+            } catch (Throwable $exception) {
+                // Uma sessão quebrada não segura as seguintes; ela volta na próxima rodada.
+                report($exception);
             } finally {
                 $lock->release();
             }

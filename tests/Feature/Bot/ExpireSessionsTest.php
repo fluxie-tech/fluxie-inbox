@@ -14,6 +14,8 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Models\WorkflowVersion;
+use App\Services\Bot\BotEngine;
+use App\Services\Bot\LiveSessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -59,6 +61,32 @@ class ExpireSessionsTest extends TestCase
         $this->assertSame('timeout', TicketEvent::query()->where('ticket_id', $expired->ticket_id)->where('type', 'bot_handoff')->firstOrFail()->payload['reason']);
         $this->assertSame(BotSession::ACTIVE, $fresh->fresh()?->state);
         $this->assertSame(TicketStatus::PENDENTE, $fresh->ticket()->first()?->status);
+    }
+
+    /** A primeira execução morreu antes de o bot chegar a um bloco que espera (job estourou o tempo): o cliente não fica preso no Início. */
+    public function test_sessao_que_parou_antes_de_esperar_tambem_vence(): void
+    {
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::PENDENTE, 'channel_id' => $this->channel->id]);
+        $session = app(LiveSessions::class)->start(app(BotEngine::class), $ticket, WorkflowVersion::factory()->create())?->session;
+
+        $this->travel(11)->minutes();
+        $this->artisan('app:expire-bot-sessions')->assertSuccessful();
+
+        $this->assertSame(BotSession::TRANSFERRED, $session?->fresh()?->state);
+        $this->assertSame(TicketStatus::AGUARDANDO, $ticket->fresh()?->status);
+    }
+
+    /** Uma sessão que falha ao ir para a fila (registro sumido, erro de banco) não segura as outras a cada minuto. */
+    public function test_falha_numa_sessao_nao_trava_as_seguintes(): void
+    {
+        $primeira = $this->botSession('-2 minutes');
+        $segunda = $this->botSession('-1 minute');
+        $this->mock(BotEngine::class, function ($mock) use ($primeira, $segunda): void {
+            $mock->shouldReceive('handoff')->once()->withArgs(fn (BotSession $s): bool => $s->id === $primeira->id)->andThrow(new \RuntimeException('falhou'));
+            $mock->shouldReceive('handoff')->once()->withArgs(fn (BotSession $s): bool => $s->id === $segunda->id);
+        });
+
+        $this->artisan('app:expire-bot-sessions')->assertSuccessful();
     }
 
     /** Ticket 31: assumido pelo painel antes de o cliente escolher o setor; o prazo do menu não pode tirá-lo de quem assumiu. */
