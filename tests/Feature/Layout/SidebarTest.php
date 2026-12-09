@@ -59,7 +59,7 @@ class SidebarTest extends TestCase
         $button = $xpath->query('//*[@data-palette-open]')->item(0);
 
         $this->assertInstanceOf(\DOMElement::class, $button);
-        $this->assertSame('Buscar', $button->getAttribute('aria-label'));
+        $this->assertSame('Buscar Ctrl K', $button->getAttribute('aria-label'));
         $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:hidden', $xpath->query('.//span[@aria-hidden="true"]', $button)->item(0)?->getAttribute('class') ?? '');
     }
 

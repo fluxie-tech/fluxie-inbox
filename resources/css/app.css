@@ -136,6 +136,13 @@ select:focus[data-flux-control] {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+
+    /* As View Transitions animam pseudo-elementos que o `*` acima não pega. */
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
 }
 
 /* Movimento da fila e da conversa (View Transitions do Livewire, só quando chega mensagem). A raiz não tem nome e o overlay não

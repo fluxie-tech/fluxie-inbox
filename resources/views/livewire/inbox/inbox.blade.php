@@ -15,12 +15,17 @@
     {{-- Limpeza dos rascunhos vencidos ou de ticket encerrado, uma vez por carga (resources/js/composer-mode.js) --}}
     <div class="hidden" x-data="draftCleanup($wire, {{ auth()->id() }})"></div>
 
+    {{-- Com conversa aberta, o Tab não precisa atravessar todos os cards da Fila (um por ticket aberto). --}}
+    @if ($ticket)
+        <a href="#conversa" wire:key="skip-to-conversation" class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent">Pular para a conversa</a>
+    @endif
+
     {{-- Lista: componente próprio (inbox.queue); o destaque do card aberto é do navegador (store openTicket). --}}
     <livewire:inbox.queue :open-ticket-id="$ticketId" wire:key="queue" />
 
     {{-- Conversa --}}
     {{-- `@container`: o cabeçalho e o compositor mudam pela largura desta coluna (muda com a sidebar aberta ou fechada e com o painel de detalhes), não pela da janela. --}}
-    <section data-testid="conversation-column" class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
+    <section id="conversa" tabindex="-1" aria-label="Conversa" data-testid="conversation-column" class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
         @if ($ticket)
             @include('livewire.inbox.partials.header')
 
@@ -54,6 +59,8 @@
                             <div class="animate-pulse rounded-lg bg-surface px-2.5 py-1.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
                         </div>
                     </div>
+                    {{-- Mensagem nova do cliente anunciada ao leitor de tela (resources/js/arrival-announcer.js); `sr-only`, fora do fluxo. --}}
+                    <div wire:key="arrival-{{ $ticket->id }}" x-data="arrivalAnnouncer({{ $ticket->id }})" role="status" aria-live="polite" class="sr-only" x-text="text"></div>
                     <livewire:inbox.transcript :ticket-id="$ticket->id" :key="'transcript-'.$ticket->id" />
                 </div>
             </div>

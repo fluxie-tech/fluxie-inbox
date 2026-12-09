@@ -9,7 +9,8 @@ document.addEventListener('click', (event) => {
         return;
     }
 
-    original.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    original.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
     // Só o que a bolha ainda não tem entra e sai: o `rounded-xl` que ela já trazia não pode sumir no fim do destaque.
     const added = ['rounded-xl', 'ring-2', 'ring-accent'].filter((name) => !original.classList.contains(name));
     original.classList.add(...added);
