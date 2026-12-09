@@ -134,6 +134,7 @@ Decisões tomadas com o advisor, a pedido do dono.
 - Testes: só os das telas (Automação e Backup) foram cortados; motor, validação de fluxo, backup e restauração ficaram. Ficaram também, por decisão, duplicatas de permissão e quatro testes de backup de confiança média.
 - Fica para depois:
   - Bot: CEP/telefone que juntam dígitos de palavras separadas; mensagem perdida quando o lock do ticket fica ocupado por mais de 15 s (com um worker só não acontece); edição simultânea do rascunho; teto para a soma dos Esperar.
-  - Backup: passos antes da troca podem passar dos 840 s do job em banco grande; restauração despachada durante o backup diário apaga o envio; cache por id sobrevive à troca de banco; conferência do dump dentro da requisição; "Digite RESTAURAR" consulta o servidor a cada tecla.
+  - Bot: o bloco Enviar mídia lê o disco local do worker, que no compose não monta o volume do app (e nada grava em `bot/`): decidir entre montar o volume no worker ou levar a mídia do bot ao disco de mídia. Pergunta com variável de nome reservado deixa de publicar até ser renomeada (a mensagem diz o motivo).
+  - Backup: cópia do bucket cortada no meio vira "não parece um backup" (comparar com o tamanho do arquivo); passos antes da troca podem passar dos 840 s do job em banco grande; restauração despachada durante o backup diário apaga o envio; cache por id sobrevive à troca de banco; conferência do dump dentro da requisição; "Digite RESTAURAR" consulta o servidor a cada tecla.
 
 - `--min`: a cobertura não caiu (97,3 %), então o `--min=80` fica como está; subir para o valor medido travaria os próximos cortes.
