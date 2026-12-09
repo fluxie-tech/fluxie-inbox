@@ -44,6 +44,13 @@ class AnswersTest extends TestCase
             'cep com número de casa na frase' => ['cep', 'rua x 123 cep 01310100', '01310-100'],
             'duas linhas valem a primeira que vale' => ['cnpj', "11.222.333/0001-81\n11.222.333/0001-80", '11.222.333/0001-81'],
             'frase sem valor válido' => ['cnpj', 'não sei o cnpj agora', null],
+            'email com assinatura do cliente na linha de cima' => ['email', "*#Ana:*\nana@exemplo.com", 'ana@exemplo.com'],
+            'email dentro de uma frase' => ['email', 'meu email é ana@exemplo.com', 'ana@exemplo.com'],
+            'email incompleto' => ['email', 'ana@', null],
+            'numero com assinatura do cliente na linha de cima' => ['numero', "*#Ana:*\n42", '42'],
+            'numero com letra' => ['numero', '4a', null],
+            // Número solto numa frase é ambíguo ("são 2 notas, a 123"): o bot pergunta de novo em vez de guardar o primeiro.
+            'numero dentro de uma frase' => ['numero', 'são 2 notas, a 123', null],
             'tipo desconhecido devolve o texto' => ['qualquer', '  oi  ', 'oi'],
         ];
     }

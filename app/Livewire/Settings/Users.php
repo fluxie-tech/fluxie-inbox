@@ -154,7 +154,8 @@ class Users extends Component
             $this->authorize('deactivate', $target);
             $target->forceFill(['active' => false])->save();
 
-            // O login já recusa quem está inativo; apagar as sessões derruba quem estava logado agora.
+            // O login já recusa quem está inativo; apagar as sessões derruba quem estava logado agora (com o driver `database`;
+            // com qualquer driver, o LogoutInactiveUser tira a pessoa na próxima requisição).
             DB::table('sessions')->where('user_id', $target->id)->delete();
             Auditor::record(AuditAction::UserDeactivated, $this->user(), $target->name);
 

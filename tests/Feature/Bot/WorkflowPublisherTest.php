@@ -12,6 +12,7 @@ use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\Flow\FlowValidator;
 use App\Services\Bot\InvalidFlowException;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
@@ -60,7 +61,7 @@ class WorkflowPublisherTest extends TestCase
 
     public function test_criar_do_modelo_copia_o_fluxo_padrao_para_o_rascunho(): void
     {
-        $workflow = $this->publisher->create('Atendimento padrão', $this->user, template: true);
+        $workflow = $this->publisher->create('Atendimento padrão', $this->user, template: WorkflowTemplates::STANDARD);
 
         $this->assertSame(DefaultWorkflow::graph(), $workflow->draft);
         $this->assertSame($this->user->id, $workflow->updated_by);
@@ -181,5 +182,17 @@ class WorkflowPublisherTest extends TestCase
         $this->assertSame($workflow->name.' (cópia)', $copy->name);
         $this->assertSame($workflow->draft, $copy->draft);
         $this->assertSame(0, $copy->versions()->count());
+    }
+
+    /** A coluna tem 120 caracteres: o sufixo não pode estourar o banco com nome longo (nem a cópia da cópia). */
+    public function test_duplicar_nome_longo_cabe_na_coluna(): void
+    {
+        $workflow = $this->workflow('v1');
+        $workflow->update(['name' => str_repeat('a', 120)]);
+
+        $copy = $this->publisher->duplicate($this->publisher->duplicate($workflow, $this->user), $this->user);
+
+        $this->assertSame(120, mb_strlen($copy->name));
+        $this->assertStringEndsWith(' (cópia)', $copy->name);
     }
 }

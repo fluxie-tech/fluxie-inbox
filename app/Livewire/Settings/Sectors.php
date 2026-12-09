@@ -5,6 +5,7 @@ namespace App\Livewire\Settings;
 use App\Actions\Sectors\DeleteSector;
 use App\Actions\Sectors\SectorInUse;
 use App\Enums\SectorStatus;
+use App\Livewire\Concerns\MovesRows;
 use App\Models\Sector;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -21,7 +22,9 @@ use Livewire\Component;
 #[Title('Setores')]
 class Sectors extends Component
 {
-    public const NAME_LIMIT = 60;
+    use MovesRows;
+
+    private const NAME_LIMIT = 60;
 
     private const DUPLICATE_MESSAGE = 'Já existe um setor com esse nome.';
 
@@ -132,28 +135,7 @@ class Sectors extends Component
     {
         $this->authorize('admin');
 
-        DB::transaction(function () use ($id, $direction): void {
-            $ordered = Sector::query()->orderBy('menu_order')->orderBy('id')->lockForUpdate()->get()->values();
-            $index = $ordered->search(fn (Sector $sector): bool => $sector->id === $id);
-
-            if ($index === false) {
-                return;
-            }
-
-            $target = $direction === 'up' ? $index - 1 : $index + 1;
-
-            if ($target < 0 || $target >= $ordered->count()) {
-                return;
-            }
-
-            $ids = $ordered->map(fn (Sector $sector): int => $sector->id)->all();
-            [$ids[$index], $ids[$target]] = [$ids[$target], $ids[$index]];
-
-            // Renumera de 1 a n: a sequência fica contínua mesmo que tenha nascido com saltos.
-            foreach ($ids as $position => $sectorId) {
-                Sector::query()->whereKey($sectorId)->update(['menu_order' => $position + 1]);
-            }
-        });
+        $this->moveRow(Sector::query()->orderBy('menu_order')->orderBy('id'), 'menu_order', $id, $direction);
     }
 
     /** Mensagem de erro do nome (vazio, longo ou repetido entre os setores não apagados) ou `null`. */

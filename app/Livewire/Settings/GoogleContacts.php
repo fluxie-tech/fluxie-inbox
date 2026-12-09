@@ -45,14 +45,23 @@ class GoogleContacts extends Component
 
     public function render(GoogleAccount $account): View
     {
+        // Uma consulta só; "pendente" é editado e ainda não enviado (ou alterado depois do último envio).
+        $counts = collect((array) Contact::query()->toBase()
+            ->selectRaw("count(*) filter (where google_synced_at is not null) as synced,
+                count(*) filter (where google_auto_at is not null and google_resource_name is not null) as auto_created,
+                count(*) filter (where google_pulled_at is not null and name_source = 'google') as pulled,
+                count(*) filter (where google_error is not null) as failed")
+            ->selectSub(Contact::query()->pendingGoogle()->selectRaw('count(*)'), 'pending')
+            ->first())
+            ->map(fn (mixed $value): int => is_numeric($value) ? (int) $value : 0);
+
         return view('livewire.settings.google-contacts', [
             'connection' => $account->current(),
-            'synced' => Contact::query()->whereNotNull('google_synced_at')->count(),
-            // Editado e ainda não enviado (ou alterado depois do último envio).
-            'pending' => Contact::query()->pendingGoogle()->count(),
-            'autoCreated' => Contact::query()->whereNotNull('google_auto_at')->whereNotNull('google_resource_name')->count(),
-            'pulled' => Contact::query()->whereNotNull('google_pulled_at')->where('name_source', 'google')->count(),
-            'failed' => Contact::query()->whereNotNull('google_error')->count(),
+            'synced' => $counts->get('synced', 0),
+            'pending' => $counts->get('pending', 0),
+            'autoCreated' => $counts->get('auto_created', 0),
+            'pulled' => $counts->get('pulled', 0),
+            'failed' => $counts->get('failed', 0),
         ]);
     }
 }

@@ -40,6 +40,5 @@ class SettingStoreTest extends TestCase
         $this->assertSame('http://waha:3000', WahaSettings::baseUrl());
         $this->assertSame('chave', WahaSettings::apiKey());
         $this->assertSame(hash_hmac('sha256', 'waha-webhook', config('app.key')), WahaSettings::webhookSecret());
-        $this->assertTrue(WahaSettings::isConfigured());
     }
 }

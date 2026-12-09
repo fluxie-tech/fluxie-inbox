@@ -33,7 +33,7 @@ class BotEntry
     /** Um ticket novo nasce `pendente` quando o canal tem workflow e o cliente escreveu agora. */
     public function shouldStart(Channel $channel, CarbonInterface $freshAt, CarbonInterface $arrivedAt): bool
     {
-        return $this->isFresh($freshAt, $arrivedAt) && $this->versionFor($channel) !== null;
+        return $this->isFresh($freshAt, $arrivedAt) && $channel->workflow()->whereHas('versions')->exists();
     }
 
     /** Mede contra a chegada do webhook, não contra o relógio do job: fila `inbound` represada não derruba o bot. */

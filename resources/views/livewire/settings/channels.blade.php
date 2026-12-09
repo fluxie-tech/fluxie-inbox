@@ -30,7 +30,7 @@
 
                 <p class="mt-2 text-xs leading-relaxed text-ink-3">
                     Cada número tem sua sessão no WAHA. Depois de adicionar, use Conectar no cartão do número.
-                    Para voltar um número que você excluiu, use o mesmo nome de sessão: o canal e os tickets dele são reaproveitados.
+                    Para voltar um número cuja sessão você excluiu, use Conectar no cartão dele: o canal e os tickets continuam lá.
                     Outro nome cria um canal novo, sem o histórico.
                 </p>
             </div>
@@ -38,10 +38,10 @@
 
         <x-panel title="Ligações">
             <form wire:submit="saveCalls" class="space-y-4 p-4">
-                <flux:switch wire:model.live="rejectCalls" label="Recusar ligações" />
+                <flux:switch wire:model="rejectCalls" label="Recusar ligações" />
 
                 <div>
-                    <flux:textarea wire:model="callMessage" label="Mensagem enviada a quem ligar" rows="3" :disabled="! $rejectCalls" />
+                    <flux:textarea wire:model="callMessage" label="Mensagem enviada a quem ligar" rows="3" x-bind:disabled="! $wire.rejectCalls" />
                     @error('callMessage')
                         <p class="mt-2 text-xs text-danger">{{ $message }}</p>
                     @enderror

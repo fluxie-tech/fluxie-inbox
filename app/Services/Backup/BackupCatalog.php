@@ -72,11 +72,6 @@ class BackupCatalog
         return null;
     }
 
-    public function totalBytes(): int
-    {
-        return array_sum(array_map(fn (BackupFile $file): int => $file->size, $this->all()));
-    }
-
     /** Apaga o que passa da retenção de cada tipo (`config('backup.keep')`) e devolve quantos apagou. */
     public function prune(): int
     {
@@ -87,8 +82,8 @@ class BackupCatalog
             $seen[$file->kind->value] = ($seen[$file->kind->value] ?? 0) + 1;
 
             if ($seen[$file->kind->value] > $this->keep($file->kind)) {
-                $this->disk()->delete($file->name);
-                $deleted++;
+                // O disco não lança (throw=false): só conta o que de fato saiu.
+                $this->disk()->delete($file->name) && $deleted++;
             }
         }
 

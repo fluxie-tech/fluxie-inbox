@@ -192,6 +192,29 @@ class FlowValidatorTest extends TestCase
         $this->assertHasError((new FlowValidator)->validate($graph), 'm: escolha o arquivo');
     }
 
+    /** O bot preenche estas sozinho e sobrescreveria a resposta: {{nome}} nunca mostraria o que o cliente respondeu. */
+    public function test_pergunta_nao_guarda_em_variavel_do_sistema(): void
+    {
+        $graph = $this->graph(
+            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => 'nome', 'validacao' => 'texto']], ['t', 'transferir', []]],
+            [['i', 'out', 'p'], ['p', 'out', 't']],
+        );
+
+        $this->assertHasError((new FlowValidator)->validate($graph), 'p: "nome" já é uma variável do sistema');
+    }
+
+    public function test_midia_so_da_pasta_bot(): void
+    {
+        foreach (['.env', 'backups/fluxie.dump', 'bot/../segredo.txt'] as $path) {
+            $graph = $this->graph(
+                [['i', 'inicio', []], ['m', 'midia', ['path' => $path]], ['t', 'transferir', []]],
+                [['i', 'out', 'm'], ['m', 'out', 't']],
+            );
+
+            $this->assertHasError((new FlowValidator)->validate($graph), 'm: o arquivo precisa estar na pasta bot/');
+        }
+    }
+
     public function test_flow_graph_navega_pelas_ligacoes(): void
     {
         $flow = FlowGraph::fromArray($this->minimal());

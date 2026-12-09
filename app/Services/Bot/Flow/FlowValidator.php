@@ -2,6 +2,8 @@
 
 namespace App\Services\Bot\Flow;
 
+use App\Services\Bot\Vars;
+
 /**
  * Confere se um grafo pode ser publicado. Devolve as mensagens de erro (vazio = publicável), cada uma começando pelo id
  * do bloco, para o editor destacá-lo.
@@ -98,11 +100,17 @@ final class FlowValidator
             ...match ($type) {
                 NodeType::Menu => $this->validOptions($data->list('opcoes')) ? [] : ["{$id}: o menu precisa de ao menos uma opção, todas com texto."],
                 NodeType::Nota => mb_strlen($data->string('texto')) > NodeType::NOTE_MAX_LENGTH ? ["{$id}: a nota passa de ".NodeType::NOTE_MAX_LENGTH.' caracteres.'] : [],
-                NodeType::Midia => $data->filled('path') ? [] : ["{$id}: escolha o arquivo."],
+                NodeType::Midia => match (true) {
+                    ! $data->filled('path') => ["{$id}: escolha o arquivo."],
+                    ! NodeType::isBotMediaPath(trim($data->string('path'))) => ["{$id}: o arquivo precisa estar na pasta bot/."],
+                    default => [],
+                },
                 NodeType::Pergunta => match (true) {
                     ! $data->filled('variavel') => ["{$id}: informe o nome da variável que guarda a resposta."],
                     // O bot só troca `{{[a-z0-9_]+}}` (minúsculas) e descarta o que começa por `_`: outro nome guardaria uma resposta que ninguém usa.
                     preg_match('/^[a-z0-9][a-z0-9_]*$/', $data->string('variavel')) !== 1 => ["{$id}: o nome da variável usa só letras minúsculas, números e _ (e não começa por _)."],
+                    // O bot preenche estas sozinho e sobrescreveria a resposta do cliente.
+                    array_key_exists($data->string('variavel'), Vars::BUILTIN) => ["{$id}: \"{$data->string('variavel')}\" já é uma variável do sistema; escolha outro nome."],
                     default => [],
                 },
                 default => [],

@@ -24,11 +24,14 @@ class RestoreSource
         $id = Str::lower((string) Str::ulid());
         $stream = fopen($localPath, 'rb');
 
-        if ($stream === false || ! $this->catalog->disk()->writeStream($this->uploadKey($id), $stream)) {
-            throw new InvalidDump('Não foi possível guardar o arquivo enviado.');
+        try {
+            if ($stream === false || ! $this->catalog->disk()->writeStream($this->uploadKey($id), $stream)) {
+                throw new InvalidDump('Não foi possível guardar o arquivo enviado.');
+            }
+        } finally {
+            // No S3 o SDK já fecha o stream ao terminar o envio.
+            is_resource($stream) && fclose($stream);
         }
-
-        fclose($stream);
 
         return 'upload:'.$id;
     }
@@ -57,9 +60,19 @@ class RestoreSource
             throw new InvalidDump('Não foi possível preparar o arquivo temporário.');
         }
 
-        stream_copy_to_stream($stream, $target);
-        fclose($target);
-        fclose($stream);
+        try {
+            $copied = stream_copy_to_stream($stream, $target);
+        } finally {
+            fclose($target);
+            is_resource($stream) && fclose($stream);
+        }
+
+        // Cópia interrompida viraria "não parece um backup" na conferência: o erro certo é a leitura.
+        if ($copied === false) {
+            File::delete($path);
+
+            throw new InvalidDump('Não foi possível ler o arquivo no bucket.');
+        }
 
         return ['path' => $path, 'name' => $name];
     }

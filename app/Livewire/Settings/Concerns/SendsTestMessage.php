@@ -7,7 +7,7 @@ use Throwable;
 
 /**
  * O texto de teste do cartão do canal: o telefone e a mensagem que o dono digita, e o envio pelo WAHA.
- * Usa `channel`, `fail()` e `onlyDigits()` do componente.
+ * Usa `channel`, `fail()` e `validPhone()` do componente.
  */
 trait SendsTestMessage
 {
@@ -26,11 +26,9 @@ trait SendsTestMessage
             'testText' => ['required', 'string', 'max:4096'],
         ]);
 
-        $phone = $this->onlyDigits($this->testPhone);
+        $phone = $this->validPhone('testPhone', $this->testPhone);
 
-        if (! preg_match('/^\d{12,13}$/', $phone)) {
-            $this->addError('testPhone', 'Informe o telefone com DDI e DDD, só números.');
-
+        if ($phone === null) {
             return;
         }
 

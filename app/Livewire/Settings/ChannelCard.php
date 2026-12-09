@@ -70,6 +70,11 @@ class ChannelCard extends Component
     {
         $this->reset('errorMessage', 'sentMessage');
 
+        // Desativado só volta por Reativar; uma aba antiga ainda pode mostrar o botão de conectar.
+        if (! $this->channel->active) {
+            return;
+        }
+
         $this->validate([
             'backfillDays' => $this->backfill
                 ? ['required', 'integer', 'min:1', 'max:30']
@@ -144,7 +149,7 @@ class ChannelCard extends Component
         }
     }
 
-    /** Remove a sessão no WAHA. O canal e os tickets ficam; readicionar a mesma sessão os reaproveita. */
+    /** Remove a sessão no WAHA. O canal e os tickets ficam; Conectar no cartão cria a sessão de novo. */
     public function deleteSession(ChannelLink $link): void
     {
         $this->reset('errorMessage', 'qr', 'qrValue', 'pairingCode', 'confirming');
@@ -214,11 +219,13 @@ class ChannelCard extends Component
     {
         $this->reset('errorMessage', 'pairingCode');
 
-        $phone = $this->onlyDigits($this->pairingPhone);
+        if (! $this->channel->active) {
+            return;
+        }
 
-        if (! preg_match('/^\d{12,13}$/', $phone)) {
-            $this->addError('pairingPhone', 'Informe o telefone com DDI e DDD, só números.');
+        $phone = $this->validPhone('pairingPhone', $this->pairingPhone);
 
+        if ($phone === null) {
             return;
         }
 
@@ -292,8 +299,17 @@ class ChannelCard extends Component
         };
     }
 
-    private function onlyDigits(string $value): string
+    /** Só os dígitos do campo, se formam telefone com DDI e DDD; senão põe o erro no campo e devolve `null`. */
+    private function validPhone(string $field, string $value): ?string
     {
-        return preg_replace('/\D/', '', $value) ?? '';
+        $phone = preg_replace('/\D/', '', $value) ?? '';
+
+        if (! preg_match('/^\d{12,13}$/', $phone)) {
+            $this->addError($field, 'Informe o telefone com DDI e DDD, só números.');
+
+            return null;
+        }
+
+        return $phone;
     }
 }

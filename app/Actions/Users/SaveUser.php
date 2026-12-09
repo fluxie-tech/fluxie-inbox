@@ -20,7 +20,7 @@ class SaveUser
         'email.email' => 'E-mail inválido.',
         'email.unique' => 'Já existe um usuário com esse e-mail.',
         'password.required' => 'Defina uma senha.',
-        'password.min' => 'A senha precisa ter ao menos 8 caracteres.',
+        'password.min' => 'A senha precisa ter ao menos :min caracteres.',
     ];
 
     /**

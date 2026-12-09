@@ -112,7 +112,7 @@
 
                             <div class="ms-auto flex flex-wrap items-center gap-2 2xl:ms-0">
                                 @can('update', $user)
-                                    <flux:button size="xs" icon="pencil-square" wire:click="edit({{ $user->id }})">Editar</flux:button>
+                                    <flux:button size="xs" icon="pencil-square" wire:click="edit({{ $user->id }})" data-testid="user-edit-{{ $user->id }}">Editar</flux:button>
 
                                     @if ($user->active)
                                         @can('deactivate', $user)

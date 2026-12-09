@@ -25,16 +25,11 @@
         <flux:button type="submit" size="sm">Adicionar</flux:button>
     </form>
 
-    @php
-        // O feriado é uma data de calendário (sem hora): o dia da semana vem direto dela, sem fuso.
-        $weekdays = [0 => 'dom', 1 => 'seg', 2 => 'ter', 3 => 'qua', 4 => 'qui', 5 => 'sex', 6 => 'sáb'];
-    @endphp
-
     <ul class="text-sm">
         @forelse ($holidays as $holiday)
             <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 last:border-b-0" wire:key="holiday-{{ $holiday->id }}">
                 <span class="min-w-0 flex-1">
-                    <span class="tabular-nums text-xs text-ink-3">{{ $holiday->date->format('d/m/Y') }} {{ $weekdays[$holiday->date->dayOfWeek] }}</span> · {{ $holiday->name }}
+                    <span class="tabular-nums text-xs text-ink-3">{{ $holiday->date->format('d/m/Y') }} {{-- Data de calendário, sem fuso: o dia da semana vem direto dela. --}}{{ \App\Livewire\Settings\Holidays::WEEKDAYS[$holiday->date->dayOfWeek] }}</span> · {{ $holiday->name }}
                 </span>
                 <flux:select size="sm" class="w-36" wire:change="setKind({{ $holiday->id }}, $event.target.value)" aria-label="Tipo do feriado {{ $holiday->name }} em {{ $holiday->date->format('d/m/Y') }}">
                     @foreach (\App\Enums\HolidayKind::cases() as $kind)

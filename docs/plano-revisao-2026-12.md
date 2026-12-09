@@ -101,4 +101,40 @@ Ainda em aberto (decisão do dono):
 - Testes de `tests/Feature/Inbox`: 823 → ~782; `QueueRenderCountTest` 44 → 9. Suíte 4.340 → ~4.267.
 - Fica para depois (achados menores): trava da fusão de lid (MergeLidContact) sem a chave de ticket; lista da Fila sem limite; reserva do limite de envios não atômica.
 
+## Etapa 3: Configurações (branch `review/configuracoes`, 09/12)
+
+Escopo: telas de `/configuracoes/*` (menos Backups, que vai com o módulo Backup), Equipe e as páginas pessoais (perfil, aparência, alertas, segurança).
+
+- Correções, cada uma com teste que falhou antes:
+  - Desativar usuário e trocar senha agora derrubam os outros aparelhos, inclusive o "lembrar de mim", com o Redis de produção: `AuthenticateSession` e `LogoutInactiveUser` (antes do `auth`) no grupo web. A primeira versão apagava a tabela `sessions`, que a produção não usa; a revisão Opus pegou.
+  - Aba desatualizada não religa canal desativado (`connect`/`requestPairingCode`).
+  - Saiu "Excluir conta" do Perfil: apagava sem as travas da Policy (o único admin podia se apagar; nota em ticket dava 500).
+  - Pequenos: mensagem de senha cita o mínimo de produção (12), URL do Coolify só https, "Salvo." da Empresa some ao editar, texto de ajuda de Canais corrigido.
+- Código morto e simplificação: verificação de e-mail do perfil, `WahaSettings::isConfigured`, `move()` de Setores/Encerramento num trait, contagens de Retenção/Google numa consulta, volume dos alertas sem ida ao servidor.
+- Testes: 379 revisados; apagados os de marcação/duplicata, trocadas asserções de HTML por estado. Ficaram, por decisão do dono, a trava FOR UPDATE dos setores, as duplicatas de permissão e o "botão pede confirmação" da importação. Suíte 4.266 → 4.193.
+- Fica para depois: lista da Equipe sem limite (decisão de produto); `CompanyLogoTest` ainda lê o `x-data` do QR (única fonte da URL da logo); leve sobreposição entre `ImportNowCardTest` e `ChannelsScreenTest` na gravação dos dias de importação.
+
+## Etapa 3: Bot e Backup (mesma branch, 09/12)
+
+Decisões tomadas com o advisor, a pedido do dono.
+
+- Bot, correções com teste que falhou antes:
+  - A conversa do bot ganhou fila e worker próprios (`bot`). O bloco Esperar dorme dentro do job, e na fila `inbound` (um worker só) atrasava o recebimento de todos os canais.
+  - A sessão nasce com prazo de 10 min: se a primeira execução morre antes de esperar, a expiração leva o cliente à fila. O comando de expiração anda por id e não para quando uma sessão falha.
+  - O editor só diz "Rascunho salvo." quando o servidor gravou.
+  - O bloco Enviar mídia só lê a pasta `bot/` do disco local.
+  - Pergunta de e-mail ou número aceita a resposta com a assinatura do cliente.
+  - Duplicar um workflow de nome longo não dá 500.
+  - Pergunta não guarda em variável do sistema (`nome`, `empresa`...).
+- Backup, correções com teste:
+  - Enviar arquivo para restaurar não quebra quando o S3 fecha o stream.
+  - Restaurar não dispara aviso falso de "backup atrasado": vale o arquivo mais novo no bucket.
+  - Falha ao gravar no bucket deixa a causa no log.
+- Código morto: `NodeData::raw`, modelo por bool, `RestoreRun::$committed`, `BackupCatalog::totalBytes`. A tela Automação deixou de carregar o grafo de todas as versões.
+- Testes: só os das telas (Automação e Backup) foram cortados; motor, validação de fluxo, backup e restauração ficaram. Ficaram também, por decisão, duplicatas de permissão e quatro testes de backup de confiança média.
+- Fica para depois:
+  - Bot: CEP/telefone que juntam dígitos de palavras separadas; mensagem perdida quando o lock do ticket fica ocupado por mais de 15 s (com um worker só não acontece); edição simultânea do rascunho; teto para a soma dos Esperar.
+  - Bot: o bloco Enviar mídia saiu da paleta (decisão do dono, 09/12): lia o disco local do worker, que no compose não monta o volume do app, e nada grava em `bot/`. Volta quando houver envio do arquivo pela tela (disco de mídia, prefixo `bot/`), num PR próprio. Pergunta com variável de nome reservado deixa de publicar até ser renomeada (a mensagem diz o motivo).
+  - Backup (PR próprio de restauração, decisão do dono, 09/12): cópia do bucket cortada no meio vira "não parece um backup" (comparar com o tamanho do arquivo); passos antes da troca podem passar dos 840 s do job em banco grande; restauração despachada durante o backup diário apaga o envio; cache por id sobrevive à troca de banco; conferência do dump dentro da requisição; "Digite RESTAURAR" consulta o servidor a cada tecla.
+
 - `--min`: a cobertura não caiu (97,3 %), então o `--min=80` fica como está; subir para o valor medido travaria os próximos cortes.

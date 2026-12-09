@@ -21,7 +21,7 @@ class Holidays extends Component
 {
     use WithFileUploads;
 
-    private const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    public const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
     public string $holidayDate = '';
 

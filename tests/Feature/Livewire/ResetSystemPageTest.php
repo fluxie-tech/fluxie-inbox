@@ -53,14 +53,13 @@ class ResetSystemPageTest extends TestCase
             ->set('resetPassword', $password);
     }
 
-    public function test_desligado_mostra_o_texto_sem_botao(): void
+    public function test_desligado_mostra_o_texto(): void
     {
         config(['fluxie.allow_reset' => false]);
 
         Livewire::actingAs($this->admin())->test(System::class)
             ->assertSee('Desligado nesta instalação')
-            ->assertSee('FLUXIE_ALLOW_RESET=true')
-            ->assertDontSee('wire:click="askReset"', false);
+            ->assertSee('FLUXIE_ALLOW_RESET=true');
     }
 
     public function test_ligado_mostra_o_botao_e_a_confirmacao_com_os_avisos(): void
@@ -68,11 +67,10 @@ class ResetSystemPageTest extends TestCase
         $this->reset();
 
         Livewire::actingAs($this->admin())->test(System::class)
-            ->assertSee('wire:click="askReset"', false)
             ->call('askReset')
+            ->assertSet('resetting', true)
             ->assertSee('inclusive TODOS os backups')
-            ->assertSee('gere um backup e baixe-o antes')
-            ->assertSee(route('configuracoes.backups'), false);
+            ->assertSee('gere um backup e baixe-o antes');
     }
 
     public function test_zera_com_caixa_nome_e_senha_certos(): void

@@ -17,7 +17,7 @@ class Maintenance
 
     /** Conexão → filas que o `docker/worker.sh` consome. */
     public const QUEUES = [
-        'redis' => ['outbound', 'inbound', 'realtime', 'default', 'google', 'media'],
+        'redis' => ['outbound', 'inbound', 'realtime', 'default', 'google', 'media', 'bot'],
         'redis_history' => ['history'],
     ];
 

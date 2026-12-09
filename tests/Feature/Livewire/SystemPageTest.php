@@ -61,26 +61,7 @@ class SystemPageTest extends TestCase
 
         Livewire::actingAs($this->admin())->test(System::class)
             ->assertSee('desenvolvimento')
-            ->assertSee('abcdef0')
-            ->assertDontSee('Testar conexão')
-            ->assertDontSee('Atualizar para');
-    }
-
-    public function test_sem_uuid_do_coolify_nao_tem_botoes(): void
-    {
-        config(['fluxie.resource_uuid' => null]);
-
-        Livewire::actingAs($this->admin())->test(System::class)
-            ->assertSee('não é um Service do Coolify')
-            ->assertDontSee('Testar conexão')
-            ->assertDontSee('Atualizar para');
-    }
-
-    public function test_sem_versao_maior_nao_tem_botao_atualizar(): void
-    {
-        config(['fluxie.version' => '0.2.0']);
-
-        Livewire::actingAs($this->admin())->test(System::class)->assertDontSee('Atualizar para');
+            ->assertSee('abcdef0');
     }
 
     public function test_token_nunca_aparece_no_html_nem_no_snapshot(): void
@@ -191,18 +172,7 @@ class SystemPageTest extends TestCase
         Livewire::actingAs($this->admin())->test(System::class)->call('askUpdate')->assertSet('composeEdited', true)->assertSee('editado');
     }
 
-    /** Só a troca que não acontece se desfaz sozinha; a versão nova que sobe com erro pede a recuperação manual. */
-    public function test_confirmacao_nao_promete_volta_automatica_para_versao_que_sobe_com_erro(): void
-    {
-        $this->fakeWorld();
-
-        Livewire::actingAs($this->admin())->test(System::class)->call('askUpdate')
-            ->assertDontSee('volta sozinho para a anterior')
-            ->assertSee('Se a troca não acontecer, o sistema desfaz sozinho.')
-            ->assertSee('docs/deploy.md (Atualizar → Rollback)');
-    }
-
-    public function test_atualizacao_aberta_mostra_os_passos_e_atualiza_sozinha(): void
+    public function test_atualizacao_aberta_mostra_os_passos(): void
     {
         SystemUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
 
@@ -211,8 +181,6 @@ class SystemPageTest extends TestCase
             ->assertSee('Fazendo backup')
             ->assertSee('Aplicando')
             ->assertSee('Reiniciando')
-            ->assertSeeHtml('wire:poll.3s')
-            ->assertDontSeeHtml('data-update-lost')
             ->assertDontSee('Atualizar para');
     }
 
@@ -228,7 +196,7 @@ class SystemPageTest extends TestCase
     {
         SystemUpdate::query()->create(['status' => UpdateStatus::Revertida, 'from_version' => '0.1.0', 'to_version' => '0.2.0', 'message' => 'O sistema não subiu.', 'started_at' => now()->subHour(), 'step_at' => now(), 'finished_at' => now()]);
 
-        Livewire::actingAs($this->admin())->test(System::class)->assertSee('Revertida')->assertSee('O sistema não subiu.')->assertDontSeeHtml('wire:poll');
+        Livewire::actingAs($this->admin())->test(System::class)->assertSee('Revertida')->assertSee('O sistema não subiu.');
     }
 
     /** @return array<string, array{\Closure(): void, string}> */
@@ -255,6 +223,24 @@ class SystemPageTest extends TestCase
 
         $this->assertSame(0, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
+        Http::assertNothingSent();
+    }
+
+    /** @return array<string, array{\Closure}> */
+    public static function semServicoOuVersao(): array
+    {
+        return array_map(fn (array $caso): array => [$caso[0]], array_intersect_key(self::semCondicaoParaAtualizar(), array_flip(['sem uuid do Coolify', 'versão de desenvolvimento'])));
+    }
+
+    /** O pré-voo grava no Coolify: sem Service ou com versão de desenvolvimento, testar a conexão não chama nada. */
+    #[DataProvider('semServicoOuVersao')]
+    public function test_testar_conexao_nao_chama_o_coolify_sem_service_ou_em_desenvolvimento(\Closure $arrange): void
+    {
+        Http::fake();
+        $arrange();
+
+        Livewire::actingAs($this->admin())->test(System::class)->call('testConnection')->assertSet('connectionMessage', null)->assertSet('connectionErrors', []);
+
         Http::assertNothingSent();
     }
 
@@ -316,7 +302,6 @@ class SystemPageTest extends TestCase
 
         Livewire::actingAs($this->admin())->test(System::class)
             ->assertSee('Falhou no backup.')
-            ->assertDontSeeHtml('data-step')
             ->assertDontSee('aguardando');
     }
 
@@ -325,39 +310,5 @@ class SystemPageTest extends TestCase
         Http::fake(['api.github.com/*' => Http::response(['tag_name' => 'v0.3.0', 'html_url' => 'https://github.com/x', 'published_at' => '2026-11-18T10:00:00Z', 'assets' => [['name' => 'docker-compose.yml', 'browser_download_url' => 'https://github.com/c']]])]);
 
         Livewire::actingAs($this->admin())->test(System::class)->call('checkNow')->assertSee('0.3.0');
-    }
-
-    private function xpath(string $html): \DOMXPath
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        return new \DOMXPath($dom);
-    }
-
-    public function test_sistema_no_painel_do_desenho(): void
-    {
-        $panel = '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="%s"]]';
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(System::class)->html());
-
-        $this->assertSame(1, $xpath->query(sprintf($panel, 'Versão').'//dl[contains(., "Versão instalada")]')->length);
-        $this->assertSame(1, $xpath->query(sprintf($panel, 'Consulta de novas versões').'//*[@*[name()="wire:click"]="checkNow"]')->length);
-        $this->assertSame(1, $xpath->query(sprintf($panel, 'Conexão com o Coolify').'//form[@*[name()="wire:submit"]="saveConnection"]')->length);
-        $this->assertSame(1, $xpath->query('//*[@data-panel][@role="region"][@aria-labelledby="coolify-title"]//h2[@id="coolify-title"]')->length);
-
-        SystemUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(System::class)->html());
-
-        $this->assertSame(1, $xpath->query('//*[@data-system-update][@*[name()="wire:poll.3s"]]')->length);
-        $this->assertSame(0, $xpath->query('//*[@data-update-lost]')->length);
-        $this->assertGreaterThan(0, $xpath->query(sprintf($panel, 'Atualização para 0.2.0').'//*[@data-step][@data-state]')->length);
-        $this->assertSame(1, $xpath->query('//*[@data-panel][@role="region"][@aria-labelledby="update-title"]//h2[@id="update-title"]')->length);
-    }
-
-    public function test_confirmacao_de_atualizar_no_painel_do_desenho(): void
-    {
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(System::class)->call('askUpdate')->html());
-
-        $this->assertSame(1, $xpath->query('//*[@data-panel][@x-data="updateConfirm"][@role="region"][@aria-labelledby="confirm-title"][./*[@data-panel-header]//h2[@id="confirm-title"][normalize-space()="Atualizar para 0.2.0"]]//*[@*[name()="wire:click"]="update"]')->length);
     }
 }

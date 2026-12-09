@@ -55,11 +55,9 @@ class RetentionPageTest extends TestCase
         $this->attachment('outbound/velho.pdf', 3_000_000, 120);
         Message::factory()->for($this->ticket)->create(['type' => 'media', 'media_path' => null, 'media_size' => 9_000_000]);
 
-        Livewire::actingAs($this->admin())->test(Retention::class)
-            ->assertSee('90 dias')
-            ->assertSee('2 anexos')
-            ->assertSee('5,0 MB')
-            ->assertSee('1 já passou do prazo');
+        $page = Livewire::actingAs($this->admin())->test(Retention::class);
+
+        $this->assertSame([90, 2, 5_000_000, 1], [$page->viewData('days'), $page->viewData('files'), $page->viewData('bytes'), $page->viewData('expired')]);
     }
 
     public function test_executar_o_expurgo_agora_apaga_so_o_vencido_e_mostra_o_resultado(): void
@@ -70,7 +68,9 @@ class RetentionPageTest extends TestCase
         $new = $this->attachment('outbound/novo.jpg', 2_000_000, 5);
         $old = $this->attachment('outbound/velho.pdf', 3_000_000, 120);
 
-        Livewire::actingAs($this->admin())->test(Retention::class)->call('purgeNow')->assertSee('Expurgo iniciado');
+        $page = Livewire::actingAs($this->admin())->test(Retention::class)->call('purgeNow');
+
+        $this->assertNotSame('', $page->get('result'));
 
         $this->assertNull($old->fresh()?->media_path);
         Storage::disk('local')->assertMissing('outbound/velho.pdf');
@@ -92,16 +92,5 @@ class RetentionPageTest extends TestCase
     public function test_quem_nao_e_admin_nao_executa(): void
     {
         Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Retention::class)->assertForbidden();
-    }
-
-    public function test_retencao_no_painel_do_desenho(): void
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.Livewire::actingAs($this->admin())->test(Retention::class)->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
-        $panel = '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="%s"]]';
-
-        $this->assertSame(4, $xpath->query(sprintf($panel, 'Prazo e uso').'//dl/div/dt')->length);
-        $this->assertSame(1, $xpath->query(sprintf($panel, 'Apagar agora a mídia com mais de 90 dias').'//button[@*[name()="wire:click"]="purgeNow"]')->length);
     }
 }

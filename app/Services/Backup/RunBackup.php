@@ -43,6 +43,8 @@ class RunBackup
 
             return $file;
         } catch (Throwable $e) {
+            // A tela mostra só o resumo; a causa (bucket cheio, 5xx, banco fora) fica no log.
+            $e instanceof DumpFailed || report($e);
             $failure = $e instanceof DumpFailed ? $e : new DumpFailed('Falha ao gravar o backup no bucket ('.class_basename($e).').', 0, $e);
             $this->reportFailure($failure);
 

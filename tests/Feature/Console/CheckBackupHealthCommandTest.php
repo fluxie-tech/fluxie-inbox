@@ -8,6 +8,7 @@ use App\Notifications\BackupStale;
 use App\Settings\BackupStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CheckBackupHealthCommandTest extends TestCase
@@ -21,6 +22,7 @@ class CheckBackupHealthCommandTest extends TestCase
         parent::setUp();
 
         Notification::fake();
+        Storage::fake(config()->string('backup.disk'));
         $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
         $this->travelTo('2026-11-13 12:00:00');
     }
@@ -35,6 +37,19 @@ class CheckBackupHealthCommandTest extends TestCase
 
         Notification::assertSentTo($this->admin, BackupStale::class);
         $this->assertNotNull(BackupStatus::staleAlertedAt());
+    }
+
+    /** O banco restaurado lembra o "último backup bom" de antes do próprio dump: o arquivo mais novo no bucket é o que vale. */
+    public function test_depois_de_restaurar_vale_o_backup_mais_novo_do_bucket(): void
+    {
+        $this->travelTo('2026-11-11 02:15:00');
+        BackupStatus::recordSuccess();
+        Storage::disk(config()->string('backup.disk'))->put('fluxie-2026-11-13-0215-diario.dump', 'x');
+        $this->travelTo('2026-11-13 12:00:00');
+
+        $this->artisan('app:check-backup-health')->assertSuccessful();
+
+        Notification::assertNothingSent();
     }
 
     public function test_nao_avisa_com_backup_recente(): void

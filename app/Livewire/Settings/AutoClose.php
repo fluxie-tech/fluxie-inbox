@@ -61,8 +61,8 @@ class AutoClose extends Component
             'idleMinutes.required' => 'O tempo vai de 15 minutos a 30 dias.',
             'afterWarnMinutes.required' => 'A espera vai de 15 minutos a 7 dias.',
             'required' => 'Escreva o texto.',
-            'warnMessage.max' => 'O texto passa de 500 caracteres.',
-            'farewellMessage.max' => 'O texto passa de 500 caracteres.',
+            'warnMessage.max' => 'O texto passa de '.AutoCloseSettings::MAX_MESSAGE.' caracteres.',
+            'farewellMessage.max' => 'O texto passa de '.AutoCloseSettings::MAX_MESSAGE.' caracteres.',
         ]);
 
         AutoCloseSettings::save([

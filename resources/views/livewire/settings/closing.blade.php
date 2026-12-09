@@ -19,7 +19,7 @@
                                 <flux:button size="xs" variant="subtle" icon="chevron-down" wire:click="move({{ $reason->id }}, 'down')" :disabled="$loop->last" aria-label="Descer {{ $reason->name }}" />
                             </div>
 
-                            <div class="min-w-36 flex-1" x-data="sectorRow(@js($reason->name))">
+                            <div class="min-w-36 flex-1" x-data="inlineRename(@js($reason->name))">
                                 <p x-show="! editing" class="flex items-center gap-1 text-sm font-semibold text-ink">
                                     <span class="me-1 tabular-nums text-xs text-ink-3">{{ $loop->iteration }}</span>
                                     <span class="truncate">{{ $reason->name }}</span>

@@ -69,6 +69,8 @@ o tamanho do banco: confira o disco da VPS.
 - Se o sistema ficar preso em manutenção (o desfazer da troca falhou, ou o processo morreu entre entrar e sair): confira qual banco está
   ativo, `php artisan up` em qualquer container do app libera a manutenção e, se o banco ativo tiver ficado com as conexões bloqueadas,
   `ALTER DATABASE <db> WITH ALLOW_CONNECTIONS true;` no banco `postgres`.
+- O banco guardado (`<db>_antes_...`) fica com as conexões bloqueadas: "voltar para este" as libera. Para abri-lo no `psql` antes disso,
+  `ALTER DATABASE "<db>_antes_..." WITH ALLOW_CONNECTIONS true;` no banco `postgres`.
 - A troca só começa até ~11 minutos depois do início (`backup.restore.cutover_deadline`); depois disso a restauração é cancelada com o banco
   atual intacto. Para bancos que não cabem nisso use o plano B abaixo.
 - Não dá para fazer backup (manual ou agendado) durante uma restauração: ele espera.

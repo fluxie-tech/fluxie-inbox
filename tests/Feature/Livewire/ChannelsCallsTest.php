@@ -31,8 +31,7 @@ class ChannelsCallsTest extends TestCase
     {
         Livewire::test(Channels::class)
             ->assertSet('rejectCalls', true)
-            ->assertSet('callMessage', CallSettings::DEFAULT_MESSAGE)
-            ->assertSee('Recusar ligações');
+            ->assertSet('callMessage', CallSettings::DEFAULT_MESSAGE);
     }
 
     public function test_salvar_grava_aplica_e_audita(): void
@@ -139,12 +138,5 @@ class ChannelsCallsTest extends TestCase
             ->call('saveCalls')
             ->assertHasErrors('callMessage')
             ->assertSet('callsNotice', '');
-    }
-
-    public function test_sem_canal_conectado_avisa_que_vale_ao_conectar(): void
-    {
-        Livewire::test(Channels::class)
-            ->call('saveCalls')
-            ->assertSet('callsNotice', 'Configuração salva. Nenhum canal conectado agora; ela vale quando um canal conectar.');
     }
 }

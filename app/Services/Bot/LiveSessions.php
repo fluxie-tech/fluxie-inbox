@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\DB;
 /** Monta a execução de produção do bot: abre a sessão de um ticket, retoma a que já existe e libera o ticket sem workflow. */
 final class LiveSessions
 {
+    /** Prazo da sessão até o primeiro bloco que espera: se a execução morrer antes (job estourou o tempo), a expiração a leva à fila. */
+    private const START_MINUTES = 10;
+
     /** Nulo se o ticket já não está na triagem (a fusão de contatos o encerrou entre a leitura do job e aqui): sem sessão, sem fluxo. */
     public function start(BotEngine $engine, Ticket $ticket, WorkflowVersion $version): ?BotRun
     {
@@ -34,6 +37,7 @@ final class LiveSessions
                 'node_id' => $flow->start(),
                 'vars' => [],
                 'state' => BotSession::ACTIVE,
+                'expires_at' => now()->addMinutes(self::START_MINUTES),
             ]);
             TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'bot_started', 'payload' => ['workflow_version_id' => $version->id]]);
 

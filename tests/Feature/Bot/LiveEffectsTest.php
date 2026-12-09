@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
@@ -62,6 +63,22 @@ class LiveEffectsTest extends TestCase
         $this->assertSame(MessageOrigin::BOT, $messages->first()->origin);
         $this->assertSame('Oi', $messages->first()->body);
         Queue::assertPushed(SendTicketMessageJob::class, 1);
+    }
+
+    /** O caminho vem do grafo: só a pasta `bot/` do disco local sai para o cliente; o resto do storage (backups, segredos) nunca. */
+    public function test_midia_so_envia_arquivo_da_pasta_bot(): void
+    {
+        Storage::fake('local');
+        Storage::fake('media');
+        Storage::disk('local')->put('bot/catalogo.pdf', 'pdf');
+        Storage::disk('local')->put('segredo.txt', 'x');
+
+        $this->fx->media('segredo.txt', '');
+        $this->fx->media('bot/../segredo.txt', '');
+        $this->assertSame(0, Message::query()->where('ticket_id', $this->ticket->id)->count());
+
+        $this->fx->media(' bot/catalogo.pdf ', '');
+        $this->assertSame(1, Message::query()->where('ticket_id', $this->ticket->id)->count());
     }
 
     public function test_tag_note_close_e_save_contact_field_fazem_o_que_os_blocos_faziam(): void

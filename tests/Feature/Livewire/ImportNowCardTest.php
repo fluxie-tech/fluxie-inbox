@@ -9,6 +9,7 @@ use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -53,21 +54,25 @@ class ImportNowCardTest extends TestCase
         Queue::assertNotPushed(ImportHistoryJob::class);
     }
 
-    public function test_campo_de_dias_da_conexao_so_habilita_com_a_caixa_marcada(): void
+    public function test_dias_da_conexao_so_valem_com_a_caixa_marcada(): void
     {
-        $card = $this->card(Channel::factory()->connected()->create());
-        // O atributo `disabled`, não a classe `disabled:shadow-none` do Flux.
-        $isDisabled = fn (string $html): bool => preg_match('/<input[^>]*wire:model="backfillDays"[^>]*\sdisabled[\s=>]/', $html) === 1;
+        Http::fake(['*/api/sessions*' => Http::response(['status' => 'STARTING'], 200), '*/api/apps*' => Http::response([], 200)]);
+        config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'k']);
+        $channel = Channel::factory()->connected()->create();
+        $card = $this->card($channel)->set('backfillDays', 15);
 
-        $this->assertTrue($isDisabled($card->html()));
-        $this->assertFalse($isDisabled($card->set('backfill', true)->html()));
+        $card->call('connect');
+        $this->assertSame(0, $channel->fresh()->backfill_days);
+
+        $card->set('backfill', true)->call('connect');
+        $this->assertSame(15, $channel->fresh()->backfill_days);
     }
 
     public function test_canal_desconectado_nao_mostra_o_botao_nem_despacha(): void
     {
         $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
 
-        $this->card($channel)->assertDontSee('Importar agora')->call('importNow');
+        $this->card($channel)->call('importNow');
 
         Queue::assertNotPushed(ImportHistoryJob::class);
     }

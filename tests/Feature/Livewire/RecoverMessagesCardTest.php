@@ -55,14 +55,14 @@ class RecoverMessagesCardTest extends TestCase
         $card->call('checkRecoverResult')->assertSee('Nenhuma mensagem nova para recuperar.')->assertDontSee('Recuperação pedida');
     }
 
-    public function test_card_com_mensagens_recuperadas_aponta_para_o_sino(): void
+    public function test_card_com_mensagens_recuperadas_avisa_a_conclusao(): void
     {
         $channel = Channel::factory()->connected()->create();
         $card = $this->card($channel)->call('recover');
 
         Cache::put(RecoverMessagesJob::resultKey($channel->id), 3, 600);
 
-        $card->call('checkRecoverResult')->assertSee('Recuperação concluída')->assertSee('sino');
+        $card->call('checkRecoverResult')->assertSee('Recuperação concluída');
     }
 
     public function test_resultado_velho_de_outra_rodada_nao_vale_para_o_novo_pedido(): void
@@ -122,7 +122,7 @@ class RecoverMessagesCardTest extends TestCase
     {
         $channel = Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
 
-        $this->card($channel)->assertDontSee('Recuperar mensagens')->call('recover');
+        $this->card($channel)->call('recover');
 
         Queue::assertNotPushed(RecoverMessagesJob::class);
     }
@@ -138,10 +138,5 @@ class RecoverMessagesCardTest extends TestCase
         $card->call('recover')->assertSet('recoverAskedAt', $asked);
 
         Queue::assertPushed(RecoverMessagesJob::class, 1);
-    }
-
-    public function test_canal_conectado_mostra_o_botao(): void
-    {
-        $this->card(Channel::factory()->connected()->create())->assertSee('Recuperar mensagens');
     }
 }

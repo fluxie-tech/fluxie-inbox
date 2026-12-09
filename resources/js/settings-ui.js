@@ -49,8 +49,8 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    // Renomear setor na própria linha (resources/views/livewire/settings/sectors.blade.php).
-    window.Alpine.data('sectorRow', (name) => ({
+    // Renomear na própria linha (setores e motivos de encerramento: resources/views/livewire/settings/sectors.blade.php e closing.blade.php).
+    window.Alpine.data('inlineRename', (name) => ({
         editing: false,
         name,
 

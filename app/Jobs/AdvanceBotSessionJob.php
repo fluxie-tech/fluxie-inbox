@@ -7,7 +7,10 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 
-/** Avança a conversa do bot com a mensagem do cliente. Uma execução por ticket por vez (lock), na fila de entrada. */
+/**
+ * Avança a conversa do bot com a mensagem do cliente. Uma execução por ticket por vez (lock), na fila `bot`: o bloco Esperar dorme
+ * dentro do job, e na fila de entrada seguraria o recebimento de todos os canais.
+ */
 class AdvanceBotSessionJob implements ShouldQueue
 {
     use Queueable;
@@ -19,7 +22,7 @@ class AdvanceBotSessionJob implements ShouldQueue
 
     public function __construct(public readonly int $ticketId, public readonly int $messageId)
     {
-        $this->onQueue('inbound');
+        $this->onQueue('bot');
     }
 
     public function handle(BotEntry $entry): void

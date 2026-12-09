@@ -8,8 +8,10 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\DefaultWorkflow;
+use App\Services\Bot\EditorConfig;
 use App\Services\Bot\Vars;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,15 +30,7 @@ class AutomationEditorTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: true);
-    }
-
-    public function test_pagina_do_editor_carrega_o_js_do_editor(): void
-    {
-        $script = '#<script[^>]+src="[^"]*/flow-editor[^"]*\.js"#';
-
-        $this->assertMatchesRegularExpression($script, $this->actingAs($this->user)->get('/automacao/'.$this->workflow->id)->assertOk()->getContent());
-        $this->assertDoesNotMatchRegularExpression($script, $this->actingAs($this->user)->get('/inbox')->assertOk()->getContent());
+        $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: WorkflowTemplates::STANDARD);
     }
 
     public function test_so_supervisor_e_admin_abrem_o_editor(): void
@@ -49,23 +43,17 @@ class AutomationEditorTest extends TestCase
 
     public function test_editor_entrega_as_variaveis_embutidas_para_o_botao_inserir_variavel(): void
     {
-        $html = html_entity_decode(Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])->html());
-
-        foreach (array_keys(Vars::BUILTIN) as $key) {
-            $this->assertStringContainsString('"key":"'.$key.'"', $html);
-        }
-
-        $this->assertStringContainsString('Inserir variável', $html);
+        $this->assertSame(array_keys(Vars::BUILTIN), array_column(app(EditorConfig::class)->for($this->workflow)['variables'], 'key'));
     }
 
     public function test_editor_entrega_so_as_pessoas_ativas_para_atribuir(): void
     {
         $inactive = User::factory()->create(['active' => false, 'name' => 'Zé Inativo']);
 
-        $html = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])->html();
+        $names = array_column(app(EditorConfig::class)->for($this->workflow)['users'], 'name');
 
-        $this->assertStringContainsString($this->user->name, html_entity_decode($html));
-        $this->assertStringNotContainsString($inactive->name, html_entity_decode($html));
+        $this->assertContains($this->user->name, $names);
+        $this->assertNotContains($inactive->name, $names);
     }
 
     public function test_editor_entrega_as_etiquetas_com_o_escopo(): void
@@ -73,10 +61,10 @@ class AutomationEditorTest extends TestCase
         Tag::factory()->contato()->create(['name' => 'Revenda']);
         Tag::factory()->create(['name' => 'Orçamento']);
 
-        $html = html_entity_decode(Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])->html());
+        $tags = collect(app(EditorConfig::class)->for($this->workflow)['tags'])->pluck('scope', 'name')->all();
 
-        $this->assertStringContainsString('"name":"Revenda","scope":"contato"', $html);
-        $this->assertStringContainsString('"name":"Orçamento","scope":"conversa"', str_replace('ç', 'ç', str_replace('ã', 'ã', $html)));
+        $this->assertSame('contato', $tags['Revenda']);
+        $this->assertSame('conversa', $tags['Orçamento']);
     }
 
     public function test_publicar_recusa_atribuir_a_pessoa_inativa(): void
@@ -212,48 +200,7 @@ class AutomationEditorTest extends TestCase
         $this->assertSame('Da versão', $page->get('result')['graph']['settings']['mensagens']['opcao_invalida']);
     }
 
-    public function test_pagina_do_editor_traz_o_painel_de_mensagens(): void
-    {
-        Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
-            ->assertSee('Mensagens da Automação')
-            ->assertSee('encaminhamento_setor')
-            ->assertSee('rodape_sair');
-    }
-
-    public function test_editor_com_cabecalho_do_desenho(): void
-    {
-        $html = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])->html();
-
-        $this->assertMatchesRegularExpression('/<header[^>]*data-editor-header[^>]*>(.*?)<\/header>/s', $html);
-        preg_match('/<header[^>]*data-editor-header[^>]*>(.*?)<\/header>/s', $html, $header);
-
-        $this->assertStringContainsString('href="'.route('automacao').'"', $header[1]);
-        $this->assertMatchesRegularExpression('/<h1[^>]*>\s*Triagem\s*<\/h1>/', $header[1]);
-
-        foreach (['Salvar rascunho', 'Validar', 'Testar', 'Publicar'] as $action) {
-            $this->assertStringContainsString($action, $header[1]);
-        }
-    }
-
-    /** Ferramenta de tela cheia: o layout sem margem (o da Fila) dá a altura; os avisos do topo não fazem a página rolar. */
-    public function test_editor_ocupa_a_altura_da_tela_sem_rolar_a_pagina(): void
-    {
-        $html = $this->actingAs($this->user)->get('/automacao/'.$this->workflow->id)->assertOk()->getContent();
-
-        $this->assertStringContainsString('flex h-[calc(100dvh-3.5rem)] flex-col !p-0 lg:h-dvh', $html);
-        $this->assertStringNotContainsString('h-[calc(100dvh-4rem)]', $html);
-    }
-
-    /** Com a altura fixa, a lista de erros longa não pode espremer o canvas até sumir. */
-    public function test_lista_de_erros_tem_teto_e_o_canvas_tem_altura_minima(): void
-    {
-        $html = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])->html();
-
-        $this->assertMatchesRegularExpression('/<div x-show="errors.length (?:>|&gt;) 0"[^>]*class="[^"]*max-h-32[^"]*overflow-y-auto/', $html);
-        $this->assertStringContainsString('<div class="flex min-h-64 flex-1">', $html);
-    }
-
-    public function test_atendente_nao_chama_as_acoes(): void
+    public function test_atendente_nao_abre_o_editor(): void
     {
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))
             ->test(Editor::class, ['workflow' => $this->workflow])

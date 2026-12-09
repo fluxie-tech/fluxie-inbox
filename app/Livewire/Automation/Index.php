@@ -154,7 +154,7 @@ class Index extends Component
 
     public function render(): View
     {
-        $workflows = Workflow::query()->withCount('versions')->with(['versions' => fn ($q) => $q->with('publisher')->orderByDesc('number')])->orderBy('name')->get();
+        $workflows = Workflow::query()->withCount('versions')->with(['versions' => fn ($q) => $q->select(['id', 'workflow_id', 'number', 'published_by', 'published_at'])->with('publisher')->orderByDesc('number')])->orderBy('name')->get();
 
         $menuIds = Sector::query()->visibleInMenu()->pluck('id');
         $existingIds = Sector::query()->pluck('id');

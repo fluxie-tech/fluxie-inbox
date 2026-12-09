@@ -1,11 +1,12 @@
 #!/bin/bash
-# Seis processos de fila no mesmo container, um por tipo de trabalho, para um lento não segurar os outros:
+# Sete processos de fila no mesmo container, um por tipo de trabalho, para um lento não segurar os outros:
 #   outbound  envio ao cliente. UM só: as mensagens de cada conversa saem na ordem, e o envio humanizado espera segundos.
 #   inbound   ingestão do webhook do WAHA e download de mídia (um download demorado não atrasa o envio nem a tela).
 #   realtime  avisos de tela (Reverb) e, por rede de segurança, a fila `default`, onde cai o que não escolheu fila.
 #   google    contatos para o Google: o People API pede escrita sequencial e pode demorar ou limitar (429).
 #   history   recuperação de mensagens após queda e importação inicial: trabalhos longos, longe da fila ao vivo.
 #   media     download da mídia das mensagens recuperadas/importadas: não atrasa a recuperação nem o recebimento ao vivo.
+#   bot       conversa do bot: o bloco Esperar dorme dentro do job. UM só: as execuções de cada ticket saem em ordem.
 # Se um processo morrer, os outros são encerrados e o container sai, para o Coolify reiniciar todos juntos.
 artisan=/var/www/html/artisan
 pids=()
@@ -21,6 +22,7 @@ start --queue=realtime,default --tries=3
 start --queue=google --tries=1
 TIMEOUT=900 start redis_history --queue=history --tries=1
 start --queue=media --tries=3
+start --queue=bot --tries=6
 
 trap 'kill -TERM "${pids[@]}" 2>/dev/null' TERM INT
 

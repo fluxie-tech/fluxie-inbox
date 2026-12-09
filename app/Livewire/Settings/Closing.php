@@ -4,9 +4,9 @@ namespace App\Livewire\Settings;
 
 use App\Actions\CloseReasons\CloseReasonRejected;
 use App\Actions\CloseReasons\SaveCloseReason;
+use App\Livewire\Concerns\MovesRows;
 use App\Models\CloseReason;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -14,6 +14,8 @@ use Livewire\Component;
 #[Title('Encerramento')]
 class Closing extends Component
 {
+    use MovesRows;
+
     public string $newName = '';
 
     /** Sobe a cada recusa: troca a chave dos interruptores para o navegador redesenhá-los com o estado do servidor. */
@@ -74,27 +76,7 @@ class Closing extends Component
     {
         $this->authorize('admin');
 
-        DB::transaction(function () use ($id, $direction): void {
-            $ids = CloseReason::query()->ordered()->lockForUpdate()->pluck('id')->values()->all();
-            $index = array_search($id, $ids, true);
-
-            if ($index === false) {
-                return;
-            }
-
-            $target = $direction === 'up' ? $index - 1 : $index + 1;
-
-            if (! isset($ids[$target])) {
-                return;
-            }
-
-            [$ids[$index], $ids[$target]] = [$ids[$target], $ids[$index]];
-
-            // Renumera de 1 a n: a sequência fica contínua mesmo que tenha nascido com saltos.
-            foreach ($ids as $position => $reasonId) {
-                CloseReason::query()->whereKey($reasonId)->update(['position' => $position + 1]);
-            }
-        });
+        $this->moveRow(CloseReason::query()->ordered(), 'position', $id, $direction);
     }
 
     private function attempt(string $errorKey, callable $action): bool

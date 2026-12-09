@@ -334,16 +334,20 @@ whenAlpineInit(() => {
                 }
             },
 
+            // Só some o aviso de alterações não salvas quando o servidor gravou (grafo recusado volta com `saved` falso e os erros).
             async save() {
-                await this.run((graph) => $wire.saveDraft(graph));
-                this.dirty = false;
-                this.status = 'Rascunho salvo.';
+                const result = await this.run((graph) => $wire.saveDraft(graph));
+
+                this.dirty = !result.saved;
+                this.errors = result.errors ?? [];
+                this.markErrors();
+                this.status = result.saved ? 'Rascunho salvo.' : '';
             },
 
             async validate() {
                 const result = await this.run((graph) => $wire.validateDraft(graph));
 
-                this.dirty = false;
+                this.dirty = !result.saved;
                 this.errors = result.errors ?? [];
                 this.markErrors();
                 this.status = this.errors.length === 0 ? 'Tudo certo: o workflow pode ser publicado.' : '';
@@ -352,7 +356,7 @@ whenAlpineInit(() => {
             async publish() {
                 const result = await this.run((graph) => $wire.publish(graph));
 
-                this.dirty = false;
+                this.dirty = !result.saved;
                 this.errors = result.errors ?? [];
                 this.markErrors();
                 this.status = result.ok ? `Versão ${result.version} publicada.` : '';
