@@ -186,6 +186,25 @@ class IngestIntegrationTest extends TestCase
         $this->assertSame(['Olá!', "Escolha\n\n1 - Vendas\n2 - Suporte\n\nPara falar com um atendente digite #sair"], $this->botTexts());
     }
 
+    /** Erro de verdade falha na terceira vez, mesmo com tentativas de sobra para o lock ocupado. */
+    public function test_job_que_erra_tres_vezes_vai_para_failed_jobs(): void
+    {
+        $this->activate();
+        $this->ingest('false_A1');
+        $job = Queue::pushed(AdvanceBotSessionJob::class)->firstOrFail();
+        $this->mock(BotEntry::class)->shouldReceive('advance')->andThrow(new \RuntimeException('falhou'));
+
+        $queue = Queue::getFacadeRoot()->queue;
+        Queue::swap($queue);
+        $queue->connection('database')->pushOn('bot', $job);
+
+        foreach (range(1, 3) as $ignored) {
+            $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'bot', '--once' => true, '--tries' => 6, '--sleep' => 0]);
+        }
+
+        $this->assertSame(1, DB::table('failed_jobs')->count());
+    }
+
     public function test_webhook_repetido_nao_reexecuta_o_bot(): void
     {
         $this->activate();

@@ -16,13 +16,15 @@ start() {
     pids+=($!)
 }
 
-start --queue=outbound --tries=1
-start --queue=inbound --tries=3
-start --queue=realtime,default --tries=3
-start --queue=google --tries=1
+# --sleep=0: a conexão `redis` já espera o job no BLPOP (`block_for`); sem ele o worker ainda dormiria 3 s depois de cada espera vazia.
+# A `redis_history` não bloqueia, então fica com o sleep padrão (senão giraria sem pausa).
+start --queue=outbound --tries=1 --sleep=0
+start --queue=inbound --tries=3 --sleep=0
+start --queue=realtime,default --tries=3 --sleep=0
+start --queue=google --tries=1 --sleep=0
 TIMEOUT=900 start redis_history --queue=history --tries=1
-start --queue=media --tries=3
-start --queue=bot --tries=6
+start --queue=media --tries=3 --sleep=0
+start --queue=bot --tries=6 --sleep=0
 
 trap 'kill -TERM "${pids[@]}" 2>/dev/null' TERM INT
 

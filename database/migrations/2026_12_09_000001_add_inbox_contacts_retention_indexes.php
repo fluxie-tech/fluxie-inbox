@@ -11,6 +11,9 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Um CONCURRENTLY que cai no meio deixa o índice inválido, e o `if not exists` o pularia no deploy seguinte: recria do zero.
+        $this->down();
+
         // Última mensagem do ticket (abrir a conversa, marca de visto): sem ele o Postgres varre a pkey para trás (45–84 ms).
         DB::statement('create index concurrently if not exists messages_ticket_id_id_index on messages (ticket_id, id)');
         // Lista de Contatos em ordem de nome (48 ms → 0,2 ms na primeira página).

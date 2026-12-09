@@ -16,10 +16,11 @@ class AdvanceBotSessionJob implements ShouldQueue
     use Queueable;
 
     /**
-     * Sem limite de tentativas: cada `release` por lock ocupado conta uma, e o lock de um job morto dura até 120 s (com 6 a
-     * mensagem ia para failed_jobs em ~18 s). Erro de verdade falha na terceira; o tempo é contado de cada execução, não da fila.
+     * Cada `release(3)` por lock ocupado gasta uma tentativa, e o lock de um job morto dura até 120 s: 50 cobrem a espera (com 6 a
+     * mensagem ia para failed_jobs em ~18 s). Finito porque um worker morto (memória, kill) não conta como exceção e o job voltaria
+     * sempre. Erro de verdade falha na terceira (`maxExceptions`). Não é `retryUntil`: ele conta o tempo desde a entrada na fila.
      */
-    public int $tries = 0;
+    public int $tries = 50;
 
     public int $maxExceptions = 3;
 
