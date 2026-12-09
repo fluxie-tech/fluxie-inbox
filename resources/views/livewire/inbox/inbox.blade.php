@@ -14,6 +14,8 @@
 >
     {{-- Limpeza dos rascunhos vencidos ou de ticket encerrado, uma vez por carga (resources/js/composer-mode.js) --}}
     <div class="hidden" x-data="draftCleanup($wire, {{ auth()->id() }})"></div>
+    {{-- Websocket: só o evento do ticket aberto (ou do contato dele) relê o Inbox (resources/js/inbox-events.js) --}}
+    <div class="hidden" x-data="inboxEvents" data-contact-id="{{ $ticket?->contact_id }}"></div>
 
     {{-- Com conversa aberta, o Tab não precisa atravessar todos os cards da Fila (um por ticket aberto). --}}
     @if ($ticket)

@@ -106,7 +106,7 @@ class ContactLiveTest extends TestCase
         $queue = $this->queue($ticket);
         $this->contact->update(['name' => 'Novo']);
 
-        $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertDontSee('Antigo');
+        $inbox->call('$refresh')->assertSee('Novo')->assertDontSee('Antigo'); // o filtro do evento é do navegador (inbox-events.js)
         $queue->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertDontSee('Antigo');
     }
 
