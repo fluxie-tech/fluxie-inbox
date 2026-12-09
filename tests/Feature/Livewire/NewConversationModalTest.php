@@ -19,6 +19,7 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class NewConversationModalTest extends TestCase
@@ -223,6 +224,32 @@ class NewConversationModalTest extends TestCase
 
         $this->assertSame($before, Contact::query()->count());
         $this->assertSame(0, Ticket::query()->count());
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function camposLongos(): array
+    {
+        return [
+            'nome acima das 120 letras da coluna' => ['name', str_repeat('ã', 121)],
+            'telefone acima de 32 caracteres' => ['phone', str_repeat(' ', 20).'(16) 98888-7777'],
+        ];
+    }
+
+    #[DataProvider('camposLongos')]
+    public function test_campo_longo_demais_vira_erro_sem_cadastrar(string $field, string $value): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('phone', '(16) 98888-7777')
+            ->set($field, $value)
+            ->set('channelId', $this->channel->id)
+            ->set('sectorId', $this->sector->id)
+            ->set('text', 'Olá!')
+            ->call('submit')
+            ->assertHasErrors($field);
+
+        $this->assertSame(0, Ticket::query()->count());
+        $this->assertFalse(Contact::query()->where('wa_id', '5516988887777@c.us')->exists());
     }
 
     public function test_telefone_invalido_mostra_erro_no_campo(): void

@@ -13,6 +13,9 @@ document.addEventListener('alpine:init', () => {
         details: remembered() !== '0',
         sheet: false,
 
+        // Busca Ctrl+K ou confirmação (<dialog> modal) aberta por cima: o trap da folha brigaria com o foco do diálogo e o Tab não andaria.
+        modal: false,
+
         init() {
             const presence = this.$el.dataset.clientPresence;
 
@@ -24,6 +27,15 @@ document.addEventListener('alpine:init', () => {
         // O ticket aberto é do servidor (`x-effect` da raiz do Inbox): o store `openTicket` destaca o card da Fila sem redesenhá-la.
         syncOpenTicket() {
             window.Alpine.store('openTicket').set(this.$wire.ticketId ?? null);
+        },
+
+        get trapped() {
+            return this.sheet && !this.modal;
+        },
+
+        // O `close` do <dialog> não borbulha: chega pela captura da janela.
+        modalClosed() {
+            this.modal = document.querySelector('dialog[open]') !== null;
         },
 
         // Folha aberta por cima da conversa: Esc fecha só ela (o `x-trap` devolve o foco ao botão Detalhes).

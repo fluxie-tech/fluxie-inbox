@@ -39,10 +39,10 @@
         @php $photoBox = $message->media_width && $message->media_height ? 'min-h-20 max-h-80' : 'h-80'; @endphp
         {{-- Clique abre a prévia por cima do app (sem nova aba); Esc, clique fora ou no X fecham. A imagem grande só nasce aberta (x-if), senão toda foto baixava ao abrir a conversa. --}}
         <div x-data="photoPreview" x-on:keydown.escape.window.capture="escape" class="relative w-fit max-w-full">
-            <button type="button" data-photo-box x-ref="opener" x-on:click="show" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" loading="lazy" class="size-full object-cover"></button>
+            <button type="button" data-photo-box x-ref="opener" aria-haspopup="dialog" aria-label="{{ $v->out ? 'Ampliar imagem enviada' : 'Ampliar imagem recebida' }}" x-on:click="show" class="block w-72 {{ $photoBox }} max-w-full cursor-zoom-in overflow-hidden rounded-md" @if ($message->media_width && $message->media_height) style="aspect-ratio: {{ (int) $message->media_width }} / {{ (int) $message->media_height }}" @endif><img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" loading="lazy" class="size-full object-cover"></button>
             <template x-teleport="body">
-                <div data-photo-preview role="dialog" aria-modal="true" aria-label="Imagem" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-                    <button type="button" x-ref="closer" aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
+                <div data-photo-preview role="dialog" aria-modal="true" aria-label="Imagem" x-trap.inert="open" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
+                    <button type="button" x-ref="closer" autofocus aria-label="Fechar" class="absolute end-4 top-4 rounded-full bg-black/50 px-3 py-1 text-xl text-white">&times;</button>
                     <template x-if="open">
                         <img src="{{ $url }}" alt="{{ $v->out ? 'Imagem enviada' : 'Imagem recebida' }}" class="max-h-full max-w-full object-contain">
                     </template>
@@ -104,11 +104,11 @@
             @if ($isPdf)
                 <button type="button" data-pdf-open x-ref="opener" x-on:click="show" class="block w-full rounded-md py-1.5 hover:bg-black/6 dark:hover:bg-black/22">Abrir</button>
                 <template x-teleport="body">
-                    <div data-pdf-preview role="dialog" aria-modal="true" aria-label="{{ $message->media_name ?? 'PDF' }}" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex flex-col gap-2 bg-black/85 p-4">
+                    <div data-pdf-preview role="dialog" aria-modal="true" aria-label="{{ $message->media_name ?? 'PDF' }}" x-trap.inert="open" x-show="open" x-cloak x-on:click="close" class="fixed inset-0 z-50 flex flex-col gap-2 bg-black/85 p-4">
                         <div class="flex items-center gap-3 text-white">
                             <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ $message->media_name ?? 'Arquivo' }}</span>
                             <a href="{{ $url }}" download="{{ $message->media_name ?? 'arquivo' }}" x-on:click.stop class="rounded-full bg-black/50 px-3 py-1 text-sm">Baixar</a>
-                            <button type="button" x-ref="closer" aria-label="Fechar" class="rounded-full bg-black/50 px-3 py-1 text-xl">&times;</button>
+                            <button type="button" x-ref="closer" autofocus aria-label="Fechar" class="rounded-full bg-black/50 px-3 py-1 text-xl">&times;</button>
                         </div>
                         <template x-if="open">
                             <iframe src="{{ $url }}" title="{{ $message->media_name ?? 'PDF' }}" x-on:click.stop class="min-h-0 w-full flex-1 rounded-lg bg-white"></iframe>

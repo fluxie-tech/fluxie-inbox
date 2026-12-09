@@ -51,7 +51,7 @@ class StartConversation
 
         try {
             $made = DB::transaction(function () use ($user, $contact, $channel, $sector, $text): array {
-                DB::select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$contact->id.':'.$channel->id]);
+                Ticket::lockOpening($contact->id, $channel->id);
 
                 $existing = $this->openTicket($contact, $channel);
 

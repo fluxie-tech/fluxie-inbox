@@ -45,7 +45,10 @@ Route::redirect('/', '/inbox')->name('home');
 Route::get('instalar', Install::class)->name('instalar');
 Route::get('primeiros-passos', FirstSteps::class)->middleware(['auth', 'can:admin'])->name('primeiros-passos');
 
-Route::post('webhooks/waha', WahaWebhookController::class)->middleware('throttle:webhook')->name('webhooks.waha');
+// O WAHA não guarda cookie: com sessão, cada evento criaria uma sessão órfã no Redis. HMAC e limite não dependem dela.
+Route::post('webhooks/waha', WahaWebhookController::class)->middleware('throttle:webhook')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class])
+    ->name('webhooks.waha');
 // Coletor das violações da CSP: o navegador envia sem cookie e fora de qualquer tela, então não abre sessão nem passa pelo assistente.
 Route::post('csp-report', CspReportController::class)->middleware('throttle:csp-report')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class, RedirectToSetup::class])

@@ -35,6 +35,11 @@ class PaletteTest extends TestCase
         $this->assertStringContainsString('id="palette-input"', $html);
     }
 
+    public function test_busca_longa_e_cortada_em_100_caracteres(): void
+    {
+        $this->assertSame(100, mb_strlen($this->palette($this->atendente(), str_repeat('ã', 5000))->get('q')));
+    }
+
     private function atendente(?Sector $sector = null): User
     {
         $user = User::factory()->create(['role' => UserRole::ATENDENTE]);

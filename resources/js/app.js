@@ -36,6 +36,7 @@ import './conversation-context-menu';
 import './load-older';
 import './settings-ui';
 import './auth-ui';
+import './navigate-focus';
 import './relative-time';
 import './transcript-visibility';
 import './channel-qr';

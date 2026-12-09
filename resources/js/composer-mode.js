@@ -521,6 +521,19 @@ document.addEventListener('alpine:init', () => {
             this.field()?.focus();
         },
 
+        // Abas Responder/Nota (padrão WAI-ARIA Tabs): com duas abas, setas/Home/End levam à de um lado ou à do outro e o foco vai para a aba, não para o campo.
+        tabKeys(event) {
+            const to = { ArrowLeft: 'reply', ArrowUp: 'reply', Home: 'reply', ArrowRight: 'note', ArrowDown: 'note', End: 'note' }[event.key];
+
+            if (to === undefined) {
+                return;
+            }
+
+            event.preventDefault();
+            this.toggle(to);
+            event.currentTarget.querySelector(`[data-testid="mode-${to}"]`).focus();
+        },
+
         // "Adicionar texto às notas" (menu da bolha): leva o texto da mensagem ao campo, no modo nota e grava o rascunho da nota.
         addToNote(text) {
             this.toggle('note');

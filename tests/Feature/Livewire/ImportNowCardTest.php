@@ -59,7 +59,8 @@ class ImportNowCardTest extends TestCase
         Http::fake(['*/api/sessions*' => Http::response(['status' => 'STARTING'], 200), '*/api/apps*' => Http::response([], 200)]);
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'k']);
         $channel = Channel::factory()->connected()->create();
-        $card = $this->card($channel)->set('backfillDays', 15);
+        // A caixa vem desmarcada, com 5 dias de sugestão.
+        $card = $this->card($channel)->assertSet('backfill', false)->assertSet('backfillDays', 5)->set('backfillDays', 15);
 
         $card->call('connect');
         $this->assertSame(0, $channel->fresh()->backfill_days);

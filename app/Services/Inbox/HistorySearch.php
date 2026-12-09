@@ -68,7 +68,7 @@ final class HistorySearch
     {
         return [
             'sectors' => Sector::withTrashed()
-                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', Ticket::query()->select('sector_id')->whereNotNull('sector_id')))
+                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereExists(fn (QueryBuilder $tickets) => $tickets->selectRaw('1')->from('tickets')->whereColumn('tickets.sector_id', 'sectors.id')))
                 ->orderBy('name')->get(['id', 'name', 'deleted_at']),
             'outcomes' => CloseReason::query()->ordered()->get(),
         ];

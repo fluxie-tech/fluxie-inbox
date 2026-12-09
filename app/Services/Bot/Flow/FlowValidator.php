@@ -84,10 +84,11 @@ final class FlowValidator
         }
 
         if ($this->hasLoopWithoutWaiting($flow, array_keys($reachable))) {
-            $errors[] = 'Há um ciclo sem bloco que espere o cliente (Menu, Menu de setores ou Pergunta): a Automação ficaria em laço.';
+            return [...$errors, 'Há um ciclo sem bloco que espere o cliente (Menu, Menu de setores ou Pergunta): a Automação ficaria em laço.'];
         }
 
-        return $errors;
+        // Só sem laço sem espera: o caminho pelos blocos que não esperam é acíclico.
+        return [...$errors, ...WaitBudget::check($flow, array_keys($reachable))];
     }
 
     /** @return list<string> */

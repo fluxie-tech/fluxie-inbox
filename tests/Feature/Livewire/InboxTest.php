@@ -246,6 +246,7 @@ class InboxTest extends TestCase
             ->call('openPanel', 'close')
             ->set('closeReasonId', (string) CloseReason::query()->where('name', 'Resolvido')->value('id'))
             ->call('close')
+            ->assertDispatched('ticket-moved')
             ->assertSet('ticketId', null)
             ->assertSeeHtml('data-testid="queue-summary"')
             ->assertDontSee('Escreva uma resposta');

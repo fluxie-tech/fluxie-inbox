@@ -51,7 +51,8 @@
 
         <flux:icon.chevron-up-down variant="micro" class="pointer-events-none absolute end-2 top-2.5 text-ink-3" />
 
-        <ul id="{{ $listId }}" role="listbox" aria-label="{{ $label }}" x-show="open" x-cloak x-on:mousedown.prevent class="absolute inset-x-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg">
+        {{-- tabindex -1: o foco fica no campo (combobox); com rolagem, o Chrome faria da lista uma parada de Tab. --}}
+        <ul id="{{ $listId }}" role="listbox" tabindex="-1" aria-label="{{ $label }}" x-show="open" x-cloak x-on:mousedown.prevent class="absolute inset-x-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg">
             <template x-for="item in items" x-bind:key="item.key">
                 <li role="presentation">
                     <p x-show="item.header" aria-hidden="true" class="px-2 pt-2 pb-1 text-xs font-semibold text-ink-3" x-text="item.group"></p>

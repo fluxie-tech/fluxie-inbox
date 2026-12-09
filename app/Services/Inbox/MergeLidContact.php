@@ -29,6 +29,7 @@ class MergeLidContact
 
     public function __invoke(Contact $phone, Contact $lid): void
     {
+        $this->lockTicketOpening($phone, $lid);
         $this->lockBotSessions($phone, $lid);
         $this->lockContacts($phone, $lid);
         // Lidos antes das travas: o perfil mesclado parte do que o banco tem agora.
@@ -49,6 +50,20 @@ class MergeLidContact
 
         // As listas que ainda mostram o lid (Contatos, Histórico) se releem; o aviso sai depois do commit da fusão.
         ContactUpdated::dispatch($lid->id);
+    }
+
+    /**
+     * A chave de abertura de ticket (`InboundTicket`, `StartConversation`) do telefone em cada canal em que o lid tem ticket aberto:
+     * um ticket do telefone que nascesse ali durante a fusão bateria no índice único de um aberto por contato e canal.
+     * Antes de qualquer outra trava, como lá; em ordem de canal.
+     */
+    private function lockTicketOpening(Contact $phone, Contact $lid): void
+    {
+        $tickets = Ticket::query()->where('contact_id', $lid->id)->where('status', '<>', TicketStatus::ENCERRADO->value)->distinct()->orderBy('channel_id')->get(['channel_id']);
+
+        foreach ($tickets as $ticket) {
+            Ticket::lockOpening($phone->id, $ticket->channel_id);
+        }
     }
 
     /** A ordem do bot (`LiveEffects::exclusive`): sessão, contato, ticket. O `mergeTickets` abandona a sessão do ticket perdedor, então ela é travada antes de qualquer contato. */

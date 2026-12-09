@@ -38,15 +38,25 @@ test('show abre a prévia e foca o X no nextTick', () => {
     assert.deepEqual(focused, ['closer']);
 });
 
-test('close fecha a prévia e devolve o foco ao botão da foto', () => {
-    const { component, focused } = mount();
+// O foco volta só depois que o x-trap solta: focado antes, o trap o puxava de volta ao X, que some, e o foco caía no body.
+for (const name of ['photoPreview', 'pdfPreview']) {
+    test(`${name}: close fecha a prévia e devolve o foco ao botão depois do nextTick`, () => {
+        const focused = [];
+        const pending = [];
+        const component = components[name]();
+        component.$refs = { closer: { focus: () => focused.push('closer') }, opener: { focus: () => focused.push('opener') } };
+        component.$nextTick = (callback) => pending.push(callback);
 
-    component.show();
-    component.close();
+        component.show();
+        pending.shift()();
+        component.close();
 
-    assert.equal(component.open, false);
-    assert.deepEqual(focused, ['closer', 'opener']);
-});
+        assert.equal(component.open, false);
+        assert.deepEqual(focused, ['closer']);
+        pending.shift()();
+        assert.deepEqual(focused, ['closer', 'opener']);
+    });
+}
 
 test('Esc com a prévia aberta fecha e devolve o foco; fechada, deixa passar', () => {
     const { component, focused } = mount();

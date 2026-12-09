@@ -95,6 +95,8 @@ class Queue extends Component
     #[On('tags-changed')]
     // A densidade da fila mudou no menu do usuário: o card se redesenha no modo novo.
     #[On('queue-density-changed')]
+    // Quem encerrou ou transferiu vê o card mudar na hora; o `ticket.updated` do websocket passa pela fila `realtime` e chega depois.
+    #[On('ticket-moved')]
     public function refresh(): void
     {
         if ($this->unchanged()) {

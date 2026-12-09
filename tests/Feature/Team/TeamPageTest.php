@@ -59,12 +59,14 @@ class TeamPageTest extends TestCase
         $atendendo = $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create());
         $pendente = $this->ticket(TicketStatus::PENDENTE);
         $encerrado = $this->ticket(TicketStatus::ENCERRADO);
+        $atendendo->contact->update(['name' => null]);
 
         $tickets = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->viewData('openTickets')->all();
 
         $this->assertEqualsCanonicalizing([$aguardando->id, $atendendo->id], array_keys($tickets));
         $this->assertSame($aguardando->protocol, $tickets[$aguardando->id]['protocol']);
         $this->assertSame($aguardando->contact->label(), $tickets[$aguardando->id]['contact']);
+        $this->assertSame($atendendo->contact->fresh()?->label(), $tickets[$atendendo->id]['contact']);
         $this->assertArrayNotHasKey($pendente->id, $tickets);
         $this->assertArrayNotHasKey($encerrado->id, $tickets);
     }

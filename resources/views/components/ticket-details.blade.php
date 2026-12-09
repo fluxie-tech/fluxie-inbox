@@ -9,7 +9,9 @@
     aria-label="Detalhes do ticket"
     class="overflow-y-auto border-s border-line bg-surface p-4"
     x-bind:class="sheet ? 'flex flex-col fixed inset-0 z-40' : (details ? 'hidden 2xl:flex 2xl:flex-col' : 'hidden')"
-    x-trap="sheet"
+    x-trap="trapped"
+    x-on:modal-open.window="modal = true"
+    x-on:close.window.capture="modalClosed"
     x-on:keydown.escape="closeSheet($event)"
 >
     <flux:button size="sm" variant="subtle" icon="arrow-left" class="mb-3 self-start 2xl:hidden" x-on:click="sheet = false">Voltar à conversa</flux:button>

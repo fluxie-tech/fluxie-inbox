@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
  */
 class WahaClient
 {
-    private const TIMEOUT_SECONDS = 15;
+    public const TIMEOUT_SECONDS = 15;
 
     public function __construct(private readonly Channel $channel, private readonly int $timeoutSeconds = self::TIMEOUT_SECONDS) {}
 

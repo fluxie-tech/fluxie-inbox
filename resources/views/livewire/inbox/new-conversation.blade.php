@@ -37,8 +37,8 @@
                 @endif
 
                 <div class="grid grid-cols-2 gap-3">
-                    <flux:input wire:model="phone" label="Ou um telefone novo" placeholder="(16) 99999-9999" />
-                    <flux:input wire:model="name" label="Nome (opcional)" />
+                    <flux:input wire:model="phone" label="Ou um telefone novo" placeholder="(16) 99999-9999" maxlength="32" />
+                    <flux:input wire:model="name" label="Nome (opcional)" maxlength="120" />
                 </div>
             @endif
 

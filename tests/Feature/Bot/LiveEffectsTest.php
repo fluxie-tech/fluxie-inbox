@@ -131,6 +131,21 @@ class LiveEffectsTest extends TestCase
         Sleep::assertSlept(fn ($duration): bool => $duration->totalSeconds === 3.0);
     }
 
+    /** As esperas somam até 60 s num job de 120 s: o "digitando" não pode gastar 15 s por chamada com o WAHA lento. */
+    public function test_wait_nao_espera_o_waha_mais_de_3_segundos(): void
+    {
+        $timeouts = [];
+        Http::fake(function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'] ?? null;
+
+            return Http::response([], 200);
+        });
+
+        $this->fx->wait(1);
+
+        $this->assertSame([3, 3], $timeouts);
+    }
+
     public function test_wait_nao_quebra_se_o_waha_falhar(): void
     {
         Http::fake(['*' => Http::response('erro', 500)]);
