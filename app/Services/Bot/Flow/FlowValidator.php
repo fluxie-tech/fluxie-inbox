@@ -98,7 +98,11 @@ final class FlowValidator
             ...match ($type) {
                 NodeType::Menu => $this->validOptions($data->list('opcoes')) ? [] : ["{$id}: o menu precisa de ao menos uma opção, todas com texto."],
                 NodeType::Nota => mb_strlen($data->string('texto')) > NodeType::NOTE_MAX_LENGTH ? ["{$id}: a nota passa de ".NodeType::NOTE_MAX_LENGTH.' caracteres.'] : [],
-                NodeType::Midia => $data->filled('path') ? [] : ["{$id}: escolha o arquivo."],
+                NodeType::Midia => match (true) {
+                    ! $data->filled('path') => ["{$id}: escolha o arquivo."],
+                    ! NodeType::isBotMediaPath(trim($data->string('path'))) => ["{$id}: o arquivo precisa estar na pasta bot/."],
+                    default => [],
+                },
                 NodeType::Pergunta => match (true) {
                     ! $data->filled('variavel') => ["{$id}: informe o nome da variável que guarda a resposta."],
                     // O bot só troca `{{[a-z0-9_]+}}` (minúsculas) e descarta o que começa por `_`: outro nome guardaria uma resposta que ninguém usa.

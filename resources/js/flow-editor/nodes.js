@@ -73,7 +73,7 @@ export const BLOCKS = {
         palette: true,
         data: { path: '', legenda: '' },
         fields: [
-            { key: 'path', label: 'Caminho do arquivo no armazenamento', kind: 'text' },
+            { key: 'path', label: 'Caminho do arquivo (na pasta bot/ do armazenamento)', kind: 'text' },
             { key: 'legenda', label: 'Legenda (opcional)', kind: 'textarea' },
         ],
     },

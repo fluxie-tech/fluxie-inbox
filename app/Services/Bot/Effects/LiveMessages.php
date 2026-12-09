@@ -6,6 +6,7 @@ use App\Enums\MessageOrigin;
 use App\Jobs\SendTicketMessageJob;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Services\Bot\Flow\NodeType;
 use App\Services\Inbox\AttachmentRules;
 use App\Services\Inbox\OutgoingMessages;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -34,8 +35,8 @@ final class LiveMessages
     {
         $disk = Storage::disk('local');
 
-        // O caminho vem do grafo (dado não confiável): só vale dentro do storage, sem subir de diretório.
-        if ($path === '' || str_contains($path, '..') || ! $disk->exists($path)) {
+        // O caminho vem do grafo (dado não confiável): só a pasta `bot/`, sem subir de diretório.
+        if (! NodeType::isBotMediaPath($path) || ! $disk->exists($path)) {
             Log::warning('Bot: arquivo do bloco Enviar mídia não encontrado', ['ticket' => $this->ticket->id, 'path' => $path]);
 
             return;

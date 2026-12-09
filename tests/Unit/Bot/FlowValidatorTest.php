@@ -192,6 +192,18 @@ class FlowValidatorTest extends TestCase
         $this->assertHasError((new FlowValidator)->validate($graph), 'm: escolha o arquivo');
     }
 
+    public function test_midia_so_da_pasta_bot(): void
+    {
+        foreach (['.env', 'backups/fluxie.dump', 'bot/../segredo.txt'] as $path) {
+            $graph = $this->graph(
+                [['i', 'inicio', []], ['m', 'midia', ['path' => $path]], ['t', 'transferir', []]],
+                [['i', 'out', 'm'], ['m', 'out', 't']],
+            );
+
+            $this->assertHasError((new FlowValidator)->validate($graph), 'm: o arquivo precisa estar na pasta bot/');
+        }
+    }
+
     public function test_flow_graph_navega_pelas_ligacoes(): void
     {
         $flow = FlowGraph::fromArray($this->minimal());

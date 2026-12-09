@@ -8,6 +8,12 @@ enum NodeType: string
     /** O texto do bloco Nota para a equipe passa de quantos caracteres é recusado ao publicar. */
     public const NOTE_MAX_LENGTH = 1000;
 
+    /** Arquivo do bloco Enviar mídia: só da pasta `bot/` do disco local, sem subir de diretório (o resto do storage nunca vai ao cliente). */
+    public static function isBotMediaPath(string $path): bool
+    {
+        return str_starts_with($path, 'bot/') && ! str_contains($path, '..');
+    }
+
     case Inicio = 'inicio';
     case Mensagem = 'mensagem';
     case MenuSetores = 'menu_setores';
