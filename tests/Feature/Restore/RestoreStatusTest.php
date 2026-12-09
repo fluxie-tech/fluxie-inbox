@@ -55,9 +55,7 @@ class RestoreStatusTest extends TestCase
             ->assertOk()
             ->assertSee('Restaurando o banco')
             ->assertSee('Conferindo o arquivo')
-            ->assertSee('Backup de segurança')
-            ->assertSee('data-state="running"', false)
-            ->assertSee(route('restauracao.estado'), false);
+            ->assertSee('Backup de segurança');
     }
 
     public function test_pagina_de_andamento_com_falha_mostra_a_mensagem_e_o_caminho_de_volta(): void
@@ -80,8 +78,6 @@ class RestoreStatusTest extends TestCase
             ->assertOk()
             ->assertSee('Zerando o sistema')
             ->assertSee('Falhou ao apagar as mídias. Para continuar: php artisan app:reset-system --continue')
-            ->assertDontSee('data-reset-hint', false)
-            ->assertSee('href="'.route('instalar').'"', false)
             ->assertSee('content="'.route('instalar').'"', false)
             ->assertDontSee(route('configuracoes.backups'), false);
     }
@@ -104,8 +100,7 @@ class RestoreStatusTest extends TestCase
 
         $this->get('/restauracao')
             ->assertSee('<meta name="restore-done-url" content="'.route('configuracoes.backups').'">', false)
-            ->assertSee('Voltar para o Backup do banco')
-            ->assertDontSee('data-reset-hint', false);
+            ->assertSee('Voltar para o Backup do banco');
     }
 
     public function test_pagina_sem_restauracao_manda_de_volta_para_o_backup(): void

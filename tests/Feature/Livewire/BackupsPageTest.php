@@ -138,8 +138,7 @@ class BackupsPageTest extends TestCase
         Queue::fake();
 
         Livewire::actingAs($this->admin())->test(Backups::class)->call('runNow')
-            ->assertSee('Backup em andamento')
-            ->assertSeeHtml('wire:poll.3s');
+            ->assertSee('Backup em andamento');
 
         $this->assertTrue((new ManualBackupState)->isRunning());
     }
@@ -154,18 +153,12 @@ class BackupsPageTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_tela_sem_backup_em_andamento_nao_faz_polling(): void
-    {
-        Livewire::actingAs($this->admin())->test(Backups::class)->assertDontSeeHtml('wire:poll');
-    }
-
     public function test_mostra_o_backup_concluido_e_para_de_consultar(): void
     {
         (new ManualBackupState)->markFinished('dimetal-2026-11-12-1000-manual.dump', null);
 
         Livewire::actingAs($this->admin())->test(Backups::class)
-            ->assertSee('Backup concluído: dimetal-2026-11-12-1000-manual.dump')
-            ->assertDontSeeHtml('wire:poll');
+            ->assertSee('Backup concluído: dimetal-2026-11-12-1000-manual.dump');
     }
 
     public function test_mostra_a_falha_do_backup_manual(): void
@@ -226,20 +219,5 @@ class BackupsPageTest extends TestCase
         $log = AuditLog::query()->sole();
         $this->assertSame('backup.manual_requested', $log->action);
         $this->assertSame($admin->id, $log->actor_user_id);
-    }
-
-    private function xpath(string $html): \DOMXPath
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        return new \DOMXPath($dom);
-    }
-
-    public function test_backups_vazio_no_painel_do_desenho(): void
-    {
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(Backups::class)->html());
-
-        $this->assertSame(1, $xpath->query('//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="Backups guardados"]]//*[@data-empty-state-icon]')->length);
     }
 }

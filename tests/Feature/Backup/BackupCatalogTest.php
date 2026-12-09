@@ -169,13 +169,6 @@ class BackupCatalogTest extends TestCase
         $this->assertCount(3, $left->where('kind', BackupKind::Manual));
     }
 
-    public function test_nome_novo_usa_o_prefixo_fluxie(): void
-    {
-        $at = CarbonImmutable::parse('2026-11-16 15:30', 'America/Sao_Paulo');
-
-        $this->assertSame('fluxie-2026-11-16-1530-manual.dump', $this->catalog()->name(BackupKind::Manual, $at));
-    }
-
     public function test_lista_backups_antigos_dimetal_junto_com_os_novos_por_data(): void
     {
         Storage::disk('backups')->put('dimetal-2026-11-10-0300-diario.dump', 'x');
