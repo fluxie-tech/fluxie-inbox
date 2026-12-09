@@ -3,6 +3,7 @@
 namespace App\Services\Inbox;
 
 use App\Models\Contact;
+use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -48,7 +49,8 @@ class ResolveContact
 
     private function findExisting(?string $waId, ?string $lid): ?Contact
     {
-        $byPhone = $waId === null ? null : Contact::query()->where('wa_id', $waId)->first();
+        // Com e sem o nono dígito é o mesmo celular (ver `PhoneFormat::variants`); o id exato tem preferência.
+        $byPhone = $waId === null ? null : Contact::query()->whereIn('wa_id', PhoneFormat::variants($waId))->orderByRaw('wa_id = ? desc', [$waId])->first();
 
         return $byPhone ?? ($lid === null ? null : Contact::query()->where('lid', $lid)->first());
     }
@@ -94,7 +96,8 @@ class ResolveContact
      */
     private function lockIdentities(string $from, ?string $waId): void
     {
-        $keys = array_unique(array_filter(['contact:'.$from, $waId === null ? null : 'contact:'.$waId]));
+        $phones = $waId === null ? [] : array_map(fn (string $id): string => 'contact:'.$id, PhoneFormat::variants($waId));
+        $keys = array_unique(['contact:'.$from, ...$phones]);
         sort($keys);
 
         foreach ($keys as $key) {
