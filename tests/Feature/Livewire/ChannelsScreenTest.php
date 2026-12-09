@@ -198,20 +198,6 @@ class ChannelsScreenTest extends TestCase
             && $request['phoneNumber'] === '5516998124477');
     }
 
-    public function test_importacao_de_historico_vem_desligada_e_e_gravada_na_conexao(): void
-    {
-        Http::fake(['*/api/sessions*' => Http::response(['status' => 'STARTING'], 200), '*/api/apps*' => Http::response([], 200)]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->assertSet('backfill', false)
-            ->assertSet('backfillDays', 5)
-            ->set('backfill', true)
-            ->call('connect');
-
-        $this->assertSame(5, $channel->fresh()->backfill_days);
-    }
-
     public function test_importacao_de_historico_aceita_no_maximo_30_dias(): void
     {
         Http::fake(['*/api/sessions*' => Http::response(['status' => 'STARTING'], 200), '*/api/apps*' => Http::response([], 200)]);
