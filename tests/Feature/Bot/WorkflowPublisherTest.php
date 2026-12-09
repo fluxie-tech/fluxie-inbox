@@ -12,6 +12,7 @@ use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\Flow\FlowValidator;
 use App\Services\Bot\InvalidFlowException;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
@@ -60,7 +61,7 @@ class WorkflowPublisherTest extends TestCase
 
     public function test_criar_do_modelo_copia_o_fluxo_padrao_para_o_rascunho(): void
     {
-        $workflow = $this->publisher->create('Atendimento padrão', $this->user, template: true);
+        $workflow = $this->publisher->create('Atendimento padrão', $this->user, template: WorkflowTemplates::STANDARD);
 
         $this->assertSame(DefaultWorkflow::graph(), $workflow->draft);
         $this->assertSame($this->user->id, $workflow->updated_by);

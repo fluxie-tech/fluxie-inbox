@@ -11,6 +11,7 @@ use App\Models\TicketNote;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
@@ -33,7 +34,7 @@ class AutomationSimulatorTest extends TestCase
 
         $this->vendas = Sector::factory()->create(['name' => 'Vendas', 'menu_order' => 1]);
         $this->user = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Sílvia Supervisora']);
-        $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: true);
+        $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: WorkflowTemplates::STANDARD);
     }
 
     /** @return array<string, mixed> Início → Mensagem → Menu(Vendas) → Transferir */

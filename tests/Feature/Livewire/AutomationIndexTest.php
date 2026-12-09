@@ -10,6 +10,7 @@ use App\Models\Sector;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -36,7 +37,7 @@ class AutomationIndexTest extends TestCase
     private function published(string $name = 'Fluxo A'): Workflow
     {
         $publisher = app(WorkflowPublisher::class);
-        $workflow = $publisher->create($name, $this->user, template: true);
+        $workflow = $publisher->create($name, $this->user, template: WorkflowTemplates::STANDARD);
         $publisher->publish($workflow, $this->user);
 
         return $workflow;

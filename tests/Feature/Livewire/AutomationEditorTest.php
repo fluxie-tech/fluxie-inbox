@@ -11,6 +11,7 @@ use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\EditorConfig;
 use App\Services\Bot\Vars;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,7 +30,7 @@ class AutomationEditorTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: true);
+        $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: WorkflowTemplates::STANDARD);
     }
 
     public function test_so_supervisor_e_admin_abrem_o_editor(): void

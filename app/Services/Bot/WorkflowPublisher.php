@@ -19,18 +19,12 @@ class WorkflowPublisher
 {
     public function __construct(private readonly FlowValidator $validator) {}
 
-    /** `$template`: a chave de um modelo (`WorkflowTemplates`); `true` é o Atendimento padrão e `false`, o em branco. */
-    public function create(string $name, User $by, bool|string $template = false): Workflow
+    /** `$template`: a chave de um modelo (`WorkflowTemplates`). */
+    public function create(string $name, User $by, string $template = WorkflowTemplates::BLANK): Workflow
     {
-        $key = match ($template) {
-            true => WorkflowTemplates::STANDARD,
-            false => WorkflowTemplates::BLANK,
-            default => $template,
-        };
-
         return Workflow::create([
             'name' => $name,
-            'draft' => WorkflowTemplates::graph($key),
+            'draft' => WorkflowTemplates::graph($template),
             'updated_by' => $by->id,
         ]);
     }
