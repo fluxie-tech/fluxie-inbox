@@ -182,4 +182,16 @@ class WorkflowPublisherTest extends TestCase
         $this->assertSame($workflow->draft, $copy->draft);
         $this->assertSame(0, $copy->versions()->count());
     }
+
+    /** A coluna tem 120 caracteres: o sufixo não pode estourar o banco com nome longo (nem a cópia da cópia). */
+    public function test_duplicar_nome_longo_cabe_na_coluna(): void
+    {
+        $workflow = $this->workflow('v1');
+        $workflow->update(['name' => str_repeat('a', 120)]);
+
+        $copy = $this->publisher->duplicate($this->publisher->duplicate($workflow, $this->user), $this->user);
+
+        $this->assertSame(120, mb_strlen($copy->name));
+        $this->assertStringEndsWith(' (cópia)', $copy->name);
+    }
 }
