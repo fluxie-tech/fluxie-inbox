@@ -2,6 +2,8 @@
 // celular. No Inbox também semeia o estado de "digitando…" do cliente que o servidor guardou (resources/js/client-presence.js).
 // Fica aqui, e não num `x-data` inline, porque o build CSP do Alpine não aceita método dentro do atributo.
 
+import { consumeOwnEscape } from './escape-consumer.js';
+
 const KEY = 'ticketDetailsOpen';
 
 const remembered = () => { try { return window.localStorage.getItem(KEY); } catch { return null; } };
@@ -22,6 +24,13 @@ document.addEventListener('alpine:init', () => {
         // O ticket aberto é do servidor (`x-effect` da raiz do Inbox): o store `openTicket` destaca o card da Fila sem redesenhá-la.
         syncOpenTicket() {
             window.Alpine.store('openTicket').set(this.$wire.ticketId ?? null);
+        },
+
+        // Folha aberta por cima da conversa: Esc fecha só ela (o `x-trap` devolve o foco ao botão Detalhes).
+        closeSheet(event) {
+            if (consumeOwnEscape(this.sheet, event)) {
+                this.sheet = false;
+            }
         },
 
         toggle() {

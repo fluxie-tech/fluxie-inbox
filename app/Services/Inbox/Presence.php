@@ -30,7 +30,7 @@ class Presence
     private const HUMAN_ACTIVE_SECONDS = 10;
 
     /** Quanto tempo vale "a sessão já está online": o `offline` fecha a janela antes; isto é só a rede de segurança. */
-    private const ONLINE_WINDOW_SECONDS = 300;
+    public const ONLINE_WINDOW_SECONDS = 300;
 
     /** Um WAHA lento não pode segurar a fila por causa de um visto. */
     private const BOT_SEEN_TIMEOUT_SECONDS = 3;
@@ -88,44 +88,10 @@ class Presence
         });
     }
 
-    /** O atendente grava ou digita: o cliente vê o aviso. Autorização e limite de chamadas ficam em quem chama. */
-    public function announce(Ticket $ticket, bool $on, bool $recording): void
-    {
-        $channel = $ticket->channel()->firstOrFail();
-        $contact = $ticket->contact()->firstOrFail();
-
-        if (! $channel->isConnected()) {
-            return;
-        }
-
-        $chatId = $contact->chatId();
-        $client = new WahaClient($channel);
-        $recording ? $this->recording($client, $chatId, $on) : $this->typing($client, $channel, $chatId, $on);
-
-        // Gravando ou digitando: a conversa fica marcada e o `offline` pendente (de um envio do bot, por exemplo) perde a vez.
-        $on ? $this->humanActive($channel, $chatId) : $this->scheduleOffline($channel);
-    }
-
-    /** "Gravando áudio…" para o cliente enquanto o atendente grava; melhor esforço, como o resto da presença. */
-    public function recording(WahaClient $client, string $chatId, bool $on): void
-    {
-        $this->attempt($on ? 'gravando' : 'parou de gravar', fn () => $client->setPresence($on ? 'recording' : 'paused', $chatId));
-    }
-
     /** O bloco Esperar já mostrou o "digitando…": a próxima mensagem do bot não o repete. */
     public function botTyped(Ticket $ticket): void
     {
         Cache::put('presence-typed:'.$ticket->id, 1, now()->addSeconds(self::BOT_TYPED_SECONDS));
-    }
-
-    /** "Digitando…" para o cliente enquanto o atendente escreve no campo; `online` antes, como na sequência do WAHA. */
-    public function typing(WahaClient $client, Channel $channel, string $chatId, bool $on): void
-    {
-        if ($on) {
-            $this->ensureOnline($client, $channel);
-        }
-
-        $this->attempt($on ? 'digitando (campo)' : 'parou de digitar (campo)', fn () => $client->setPresence($on ? 'typing' : 'paused', $chatId));
     }
 
     /**
@@ -247,7 +213,8 @@ class Presence
         }
     }
 
-    private function onlineKey(int $channelId): string
+    /** A janela "sessão online" do canal, compartilhada com o aviso do painel ({@see PanelPresence}). */
+    public function onlineKey(int $channelId): string
     {
         return "presence-online:{$channelId}";
     }

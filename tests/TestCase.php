@@ -57,7 +57,7 @@ abstract class TestCase extends BaseTestCase
     /** Banco novo: sem a marca de instalação concluída (o `concluded()` guarda `true` no cache para sempre). */
     protected function startFreshInstall(): void
     {
-        Setting::query()->where('key', SetupState::CONCLUDED)->delete();
+        Setting::forget(SetupState::CONCLUDED);
         Cache::forget(SetupState::CONCLUDED);
     }
 

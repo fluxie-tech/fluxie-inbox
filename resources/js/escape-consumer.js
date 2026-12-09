@@ -10,3 +10,13 @@ export function consumeEscape(open, event) {
 
     return true;
 }
+
+// Para um painel que contém outros que fecham com Esc: o Esc que alguém já consumiu, ou que vem de um `<dialog>` aberto dentro
+// dele (o navegador fecha o diálogo sozinho), não é deste painel.
+export function consumeOwnEscape(open, event) {
+    if (event.defaultPrevented || event.target?.closest?.('dialog')) {
+        return false;
+    }
+
+    return consumeEscape(open, event);
+}

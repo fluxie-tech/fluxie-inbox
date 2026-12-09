@@ -138,3 +138,13 @@ Decisões tomadas com o advisor, a pedido do dono.
   - Backup (PR próprio de restauração, decisão do dono, 09/12): cópia do bucket cortada no meio vira "não parece um backup" (comparar com o tamanho do arquivo); passos antes da troca podem passar dos 840 s do job em banco grande; restauração despachada durante o backup diário apaga o envio; cache por id sobrevive à troca de banco; conferência do dump dentro da requisição; "Digite RESTAURAR" consulta o servidor a cada tecla.
 
 - `--min`: a cobertura não caiu (97,3 %), então o `--min=80` fica como está; subir para o valor medido travaria os próximos cortes.
+
+## Etapa 4: desempenho e acessibilidade (branch `review/etapa-4`, 09/12)
+
+Relatório em `docs/relatorio-etapa-4-2026-12.md`. Medido localmente com o seeder e com uma carga de 20 mil tickets e 498 mil mensagens.
+
+- Corrigido: troca de conversa congelava atrás do aviso de "digitando" ao WAHA (síncrono, 15 s), que também prendia workers do PHP-FPM (pool de 20). O aviso roda depois da resposta (`defer`), com timeout de 3 s. `#[Async]` foi descartado: trazia o estado antigo do componente.
+- Nenhuma consulta de tela passou de 70 ms com a carga. Lighthouse de acessibilidade dá 100 em todas as telas.
+- Decidido pelo dono (09/12): subir um WAHA com o Swagger ligado e revisar todas as requisições do app ao WAHA contra o Swagger real (rota, corpo, ids, códigos de resposta, tempos). Inclui medir a latência real do `/presence` para confirmar o timeout de 3 s.
+- Entraram também (decisão do dono, 09/12): cache do `Setting::get` por requisição/job, índices (contato, etiquetas, Auditoria, trigram da busca de contato), "pular para o conteúdo/conversa", foco e Esc na folha de detalhes, movimento reduzido, aviso de mensagem nova ao leitor de tela.
+- Fica para depois: limite da Fila, editor do Bot por teclado, pool do PHP-FPM (medir antes), prévia de foto sem foco preso.

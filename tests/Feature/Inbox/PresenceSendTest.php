@@ -245,6 +245,7 @@ class PresenceSendTest extends TestCase
 
     public function test_gravacao_do_atendente_pelo_livewire_segura_o_digitando_do_bot(): void
     {
+        $this->withoutDefer(); // o aviso da gravação ao WAHA roda depois da resposta
         Queue::fake();
         Http::fake(['*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
 

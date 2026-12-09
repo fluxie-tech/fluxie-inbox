@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SettingsMemo;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -25,11 +26,19 @@ class Setting extends Model
             : json_encode($value);
 
         static::updateOrCreate(['key' => $key], ['value' => $stored, 'type' => $type]);
+        app(SettingsMemo::class)->forget($key);
+    }
+
+    /** Apaga as chaves: a leitura seguinte volta ao padrão. */
+    public static function forget(string ...$keys): void
+    {
+        static::query()->whereIn('key', $keys)->delete();
+        app(SettingsMemo::class)->forget(...$keys);
     }
 
     public static function get(string $key, mixed $default = null): mixed
     {
-        $setting = static::query()->where('key', $key)->first();
+        $setting = app(SettingsMemo::class)->remember($key, fn (): ?self => static::query()->where('key', $key)->first());
 
         if ($setting === null) {
             return $default;

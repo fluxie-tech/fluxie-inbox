@@ -4,6 +4,8 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-surface">
+        {{-- Primeiro foco da página: pula a barra lateral (WCAG 2.4.1). --}}
+        <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent">Pular para o conteúdo</a>
         {{-- --sidebar-bg: fundo da sidebar, também usado no anel do ponto da Fila (uma só fonte para as duas cores). --}}
         <flux:sidebar sticky collapsible class="border-e border-line bg-(--sidebar-bg) [--sidebar-bg:var(--color-canvas)]">
             <flux:sidebar.header class="in-data-flux-sidebar-collapsed-desktop:flex-col in-data-flux-sidebar-collapsed-desktop:items-center in-data-flux-sidebar-collapsed-desktop:gap-3">
@@ -22,7 +24,7 @@
 
             <flux:sidebar.nav>
                 {{-- Busca Ctrl+K (resources/js/command-palette.js): o atalho abre o mesmo modal. --}}
-                <flux:sidebar.item icon="magnifying-glass" as="button" type="button" data-palette-open aria-label="Buscar" aria-keyshortcuts="Control+K Meta+K" data-test="palette-open">
+                <flux:sidebar.item icon="magnifying-glass" as="button" type="button" data-palette-open aria-label="Buscar Ctrl K" aria-keyshortcuts="Control+K Meta+K" data-test="palette-open">
                     Buscar
                     <x-slot:icon-trailing><span data-palette-hint aria-hidden="true" class="font-mono text-xs text-ink-3 in-data-flux-sidebar-collapsed-desktop:hidden">Ctrl K</span></x-slot:icon-trailing>
                 </flux:sidebar.item>

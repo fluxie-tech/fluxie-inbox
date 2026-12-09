@@ -104,7 +104,7 @@ final class UpdateSettings
     public static function setToken(?string $token): void
     {
         if ($token === null || $token === '') {
-            Setting::query()->whereIn('key', ['update.token', 'update.token_saved_at'])->delete();
+            Setting::forget('update.token', 'update.token_saved_at');
 
             return;
         }

@@ -17,6 +17,7 @@ import './open-ticket';
 import './ticket-presence';
 import './team-presence';
 import './quote-jump';
+import './arrival-announcer';
 import './asset-version';
 import './alerts';
 import './alert-ui';

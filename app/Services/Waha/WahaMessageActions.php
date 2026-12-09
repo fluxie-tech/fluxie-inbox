@@ -14,12 +14,15 @@ use Illuminate\Http\Client\Response;
  */
 class WahaMessageActions
 {
+    /** Roda dentro da ação da Inbox, a mesma fila do Livewire da troca de conversa: um WAHA lento não pode segurá-la por 15 s. */
+    private const TIMEOUT_SECONDS = 5;
+
     public function __construct(private readonly WahaClient $client) {}
 
     /** O cliente do canal da mensagem. */
     public static function for(Message $message): self
     {
-        return new self(new WahaClient($message->channel()->firstOrFail()));
+        return new self(new WahaClient($message->channel()->firstOrFail(), self::TIMEOUT_SECONDS));
     }
 
     /** Emoji vazio remove a reação. */
