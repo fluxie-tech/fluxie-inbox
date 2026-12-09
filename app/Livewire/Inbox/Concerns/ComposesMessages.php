@@ -21,8 +21,6 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Throwable;
 
-use function Illuminate\Support\defer;
-
 /**
  * A barra de envio do inbox: texto, bandeja de arquivos e gravador de voz. O componente que usa precisa oferecer
  * `selected()` (o ticket na tela, já filtrado pela visibilidade), `user()` e `lookup()`.
@@ -272,8 +270,7 @@ trait ComposesMessages
 
         // O "digitando" do painel não espera o WAHA: se o aviso ao cliente falhar, o colega ainda vê.
         AgentTyping::dispatch($ticket->id, $this->user()->id, $on, $recording);
-        // Depois da resposta: o Livewire enfileira as ações do componente, e a troca de conversa esperava o WAHA voltar.
-        defer(fn () => app(Presence::class)->announce($ticket, $on, $recording));
+        app(Presence::class)->announce($ticket, $on, $recording);
     }
 
     /** Uma gravação nova que chega apaga o temporário da anterior que esperava o diálogo (o "Cancelar" mantém a prévia e o "Enviar" sobe outra cópia). */

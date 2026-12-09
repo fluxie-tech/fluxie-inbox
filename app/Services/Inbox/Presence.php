@@ -7,10 +7,13 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Services\Waha\WahaClient;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Throwable;
+
+use function Illuminate\Support\defer;
 
 /**
  * Presença humana ao responder: visto, digitando e, depois de um tempo sem envios, offline.
@@ -32,8 +35,11 @@ class Presence
     /** Quanto tempo vale "a sessão já está online": o `offline` fecha a janela antes; isto é só a rede de segurança. */
     private const ONLINE_WINDOW_SECONDS = 300;
 
-    /** O aviso do painel roda dentro da requisição do atendente: um WAHA lento não pode prender o worker do PHP por 15 s. */
+    /** O aviso do painel roda depois da resposta, mas ainda num worker do PHP-FPM: um WAHA lento não pode prendê-lo por 15 s. */
     private const PANEL_PRESENCE_TIMEOUT_SECONDS = 3;
+
+    /** Quanto tempo os avisos do painel ficam de fora depois de o WAHA não responder a tempo. */
+    private const PANEL_SLOW_PAUSE_SECONDS = 30;
 
     /** Um WAHA lento não pode segurar a fila por causa de um visto. */
     private const BOT_SEEN_TIMEOUT_SECONDS = 3;
@@ -91,7 +97,10 @@ class Presence
         });
     }
 
-    /** O atendente grava ou digita: o cliente vê o aviso. Autorização e limite de chamadas ficam em quem chama. */
+    /**
+     * O atendente grava ou digita: marca a conversa já, na requisição, e o aviso ao WAHA sai depois da resposta (o Livewire
+     * enfileira as ações do componente, e a troca de conversa esperava o WAHA voltar). Autorização e limite ficam em quem chama.
+     */
     public function announce(Ticket $ticket, bool $on, bool $recording): void
     {
         $channel = $ticket->channel()->firstOrFail();
@@ -102,17 +111,22 @@ class Presence
         }
 
         $chatId = $contact->chatId();
-        $client = new WahaClient($channel, self::PANEL_PRESENCE_TIMEOUT_SECONDS);
-        $recording ? $this->recording($client, $chatId, $on) : $this->typing($client, $channel, $chatId, $on);
 
-        // Gravando ou digitando: a conversa fica marcada e o `offline` pendente (de um envio do bot, por exemplo) perde a vez.
+        // Antes do WAHA: o envio do próprio atendente, logo atrás na fila, já acha a conversa humana; o `offline` pendente perde a vez.
         $on ? $this->humanActive($channel, $chatId) : $this->scheduleOffline($channel);
-    }
 
-    /** "Gravando áudio…" para o cliente enquanto o atendente grava; melhor esforço, como o resto da presença. */
-    public function recording(WahaClient $client, string $chatId, bool $on): void
-    {
-        $this->attempt($on ? 'gravando' : 'parou de gravar', fn () => $client->setPresence($on ? 'recording' : 'paused', $chatId));
+        // Só o aviso mais novo da conversa vai ao WAHA: um "digitando" atrasado não chega depois do "parou".
+        $sequence = $this->panelSequenceKey($ticket->id);
+        Cache::add($sequence, 0, now()->addDay());
+        $mine = Cache::increment($sequence);
+
+        defer(function () use ($channel, $chatId, $on, $recording, $sequence, $mine): void {
+            $latest = Cache::get($sequence); // o Redis devolve o inteiro como texto
+
+            if (is_numeric($latest) && (int) $latest === $mine) {
+                $this->sendPanelPresence($channel, $chatId, $on, $recording);
+            }
+        });
     }
 
     /** O bloco Esperar já mostrou o "digitando…": a próxima mensagem do bot não o repete. */
@@ -121,14 +135,35 @@ class Presence
         Cache::put('presence-typed:'.$ticket->id, 1, now()->addSeconds(self::BOT_TYPED_SECONDS));
     }
 
-    /** "Digitando…" para o cliente enquanto o atendente escreve no campo; `online` antes, como na sequência do WAHA. */
-    public function typing(WahaClient $client, Channel $channel, string $chatId, bool $on): void
+    /** "Digitando…" (com `online` antes, como na sequência do WAHA) ou "gravando áudio…"; melhor esforço, como o resto da presença. */
+    private function sendPanelPresence(Channel $channel, string $chatId, bool $on, bool $recording): void
     {
-        if ($on) {
-            $this->ensureOnline($client, $channel);
+        // WAHA lento há pouco: o aviso do painel fica de fora, senão cada atendente digitando prende workers do PHP-FPM.
+        if (Cache::has($this->panelSlowKey($channel->id))) {
+            return;
         }
 
-        $this->attempt($on ? 'digitando (campo)' : 'parou de digitar (campo)', fn () => $client->setPresence($on ? 'typing' : 'paused', $chatId));
+        $client = new WahaClient($channel, self::PANEL_PRESENCE_TIMEOUT_SECONDS);
+        $online = $this->onlineKey($channel->id);
+        $goOnline = $on && ! $recording && Cache::add($online, 1, self::ONLINE_WINDOW_SECONDS);
+
+        try {
+            if ($goOnline) {
+                $client->setPresence('online');
+            }
+
+            $client->setPresence($on ? ($recording ? 'recording' : 'typing') : 'paused', $chatId);
+        } catch (ConnectionException $e) {
+            // Sem resposta a tempo: o WAHA costuma aplicar mesmo assim, então o `online` fica marcado.
+            Cache::put($this->panelSlowKey($channel->id), 1, now()->addSeconds(self::PANEL_SLOW_PAUSE_SECONDS));
+            Log::warning('Presença do painel sem resposta do WAHA; avisos pausados', ['canal' => $channel->id, 'erro' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            if ($goOnline) {
+                Cache::forget($online); // não deu certo: o próximo aviso tenta de novo
+            }
+
+            Log::warning('Presença do painel falhou e foi ignorada', ['erro' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -253,6 +288,16 @@ class Presence
     private function onlineKey(int $channelId): string
     {
         return "presence-online:{$channelId}";
+    }
+
+    private function panelSequenceKey(int $ticketId): string
+    {
+        return "presence-panel-seq:{$ticketId}";
+    }
+
+    private function panelSlowKey(int $channelId): string
+    {
+        return "presence-panel-slow:{$channelId}";
     }
 
     private function seenKey(int $ticketId): string

@@ -3,6 +3,8 @@
 namespace Tests\Feature\Services;
 
 use App\Models\Channel;
+use App\Models\Message;
+use App\Models\Ticket;
 use App\Services\Inbox\MessageActionFailed;
 use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaMessageActions;
@@ -29,6 +31,22 @@ class WahaMessageActionsTest extends TestCase
 
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
         $this->actions = new WahaMessageActions(new WahaClient(Channel::factory()->create(['waha_session' => 'main'])));
+    }
+
+    /** A ação roda na fila do Livewire da Inbox, a mesma da troca de conversa: um WAHA lento não pode segurá-la por 15 s. */
+    public function test_acao_da_tela_nao_espera_o_waha_mais_de_5_segundos(): void
+    {
+        $timeouts = [];
+        Http::fake(function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'] ?? null;
+
+            return Http::response([], 200);
+        });
+        $message = Message::factory()->for(Ticket::factory()->for(Channel::query()->where('waha_session', 'main')->firstOrFail()))->create();
+
+        WahaMessageActions::for($message)->react(self::ID, '👍');
+
+        $this->assertSame([5], $timeouts);
     }
 
     public function test_reagir_manda_put_reaction_com_o_id_completo(): void
