@@ -13,9 +13,9 @@ final class ChannelSession
 {
     private readonly WahaClient $client;
 
-    public function __construct(private readonly Channel $channel)
+    public function __construct(private readonly Channel $channel, int $timeoutSeconds = WahaClient::TIMEOUT_SECONDS)
     {
-        $this->client = new WahaClient($channel);
+        $this->client = new WahaClient($channel, $timeoutSeconds);
     }
 
     public function start(): void

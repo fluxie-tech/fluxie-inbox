@@ -149,6 +149,23 @@ class ChannelsScreenTest extends TestCase
         Exceptions::assertReportedCount(1);
     }
 
+    /** O poll repete a cada 5 s e prende um worker do FPM enquanto espera: status e QR não esperam o WAHA mais de 5 s. */
+    public function test_poll_nao_espera_o_waha_mais_de_5_segundos(): void
+    {
+        $timeouts = [];
+        Http::fake(function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'] ?? null;
+
+            return str_contains($request->url(), '/auth/qr') ? Http::response(['value' => 'qr-cru'], 200) : Http::response(['status' => 'SCAN_QR_CODE'], 200);
+        });
+        $channel = Channel::factory()->create(['waha_session' => 'main']);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->call('refreshStatus')->assertSet('qrValue', 'qr-cru');
+
+        $this->assertNotEmpty($timeouts);
+        $this->assertSame([5], array_values(array_unique($timeouts)));
+    }
+
     public function test_erro_desconhecido_nao_mostra_o_texto_tecnico(): void
     {
         Http::fake(fn () => throw new \InvalidArgumentException('URI must include a scheme and host'));

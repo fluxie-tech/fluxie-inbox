@@ -11,9 +11,9 @@ class WahaQr
 {
     public function __construct(private readonly WahaClient $client) {}
 
-    public static function forChannel(Channel $channel): self
+    public static function forChannel(Channel $channel, int $timeoutSeconds = WahaClient::TIMEOUT_SECONDS): self
     {
-        return new self(new WahaClient($channel));
+        return new self(new WahaClient($channel, $timeoutSeconds));
     }
 
     /** O texto do QR, ou `null` se o WAHA não entregar. */
