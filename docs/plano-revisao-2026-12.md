@@ -101,4 +101,17 @@ Ainda em aberto (decisão do dono):
 - Testes de `tests/Feature/Inbox`: 823 → ~782; `QueueRenderCountTest` 44 → 9. Suíte 4.340 → ~4.267.
 - Fica para depois (achados menores): trava da fusão de lid (MergeLidContact) sem a chave de ticket; lista da Fila sem limite; reserva do limite de envios não atômica.
 
+## Etapa 3: Configurações (branch `review/configuracoes`, 09/12)
+
+Escopo: telas de `/configuracoes/*` (menos Backups, que vai com o módulo Backup), Equipe e as páginas pessoais (perfil, aparência, alertas, segurança).
+
+- Correções, cada uma com teste que falhou antes:
+  - Desativar usuário e trocar senha agora derrubam os outros aparelhos, inclusive o "lembrar de mim", com o Redis de produção: `AuthenticateSession` e `LogoutInactiveUser` (antes do `auth`) no grupo web. A primeira versão apagava a tabela `sessions`, que a produção não usa; a revisão Opus pegou.
+  - Aba desatualizada não religa canal desativado (`connect`/`requestPairingCode`).
+  - Saiu "Excluir conta" do Perfil: apagava sem as travas da Policy (o único admin podia se apagar; nota em ticket dava 500).
+  - Pequenos: mensagem de senha cita o mínimo de produção (12), URL do Coolify só https, "Salvo." da Empresa some ao editar, texto de ajuda de Canais corrigido.
+- Código morto e simplificação: verificação de e-mail do perfil, `WahaSettings::isConfigured`, `move()` de Setores/Encerramento num trait, contagens de Retenção/Google numa consulta, volume dos alertas sem ida ao servidor.
+- Testes: 379 revisados; apagados os de marcação/duplicata, trocadas asserções de HTML por estado. Ficaram, por decisão do dono, a trava FOR UPDATE dos setores, as duplicatas de permissão e o "botão pede confirmação" da importação. Suíte 4.266 → 4.193.
+- Fica para depois: lista da Equipe sem limite (decisão de produto); `CompanyLogoTest` ainda lê o `x-data` do QR (única fonte da URL da logo); leve sobreposição entre `ImportNowCardTest` e `ChannelsScreenTest` na gravação dos dias de importação.
+
 - `--min`: a cobertura não caiu (97,3 %), então o `--min=80` fica como está; subir para o valor medido travaria os próximos cortes.
