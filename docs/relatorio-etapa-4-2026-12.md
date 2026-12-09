@@ -75,6 +75,46 @@ Limites da carga: textos vêm de ~30 frases (favorece a busca do Histórico); n�
 
 - Da auditoria de 14/11, texto de 10–11 px, alvos pequenos e `wire:confirm` nativo já foram resolvidos.
 
-## Pendências para decidir
+## 5. O que entrou nesta branch
 
-Ver o resumo levado ao dono; nada além do item 1 foi corrigido.
+- **Congelamento ao trocar de conversa:** item 1.
+- **Configurações:** `Setting::get` lembra a linha na requisição ou no job (`SettingsMemo`, `scoped`). Por página, as consultas ficaram assim:
+
+  | Página | Antes | Depois |
+  |---|---|---|
+  | Inbox | 32 | 24 |
+  | Empresa | 27 | 15 |
+  | Sistema | 29 | 18 |
+  | Perfil | 18 | 10 |
+
+- **Índices** (`CONCURRENTLY`):
+
+  | Índice | Consulta | Antes | Depois |
+  |---|---|---|---|
+  | `tickets(contact_id, opened_at)` | ficha do contato | 5 ms | 0,2 ms |
+  | `ticket_events(created_at, id)` | Auditoria | 15 ms | 0,1 ms |
+  | `tag_id` nas tabelas pivô | contagem das etiquetas | 8 ms | 1,6 ms |
+  | trigram em nome, apelido, e-mail, empresa e `wa_id` de contacts | busca de contato | 15 ms | 0,3–1,6 ms |
+  | (os mesmos trigram) | Histórico com busca | 75 ms | 57 ms |
+
+- **Testado e descartado:** trocar o EXISTS da busca do Histórico por subconsulta. O Postgres 18 já usava o trigram de `messages`, e o ganho foi nulo.
+- **Acessibilidade:**
+  - "Pular para o conteúdo" e, na Inbox, "Pular para a conversa";
+  - nome do botão Buscar corrigido (o Lighthouse ficou sem falhas);
+  - a folha de detalhes prende o foco, e o Esc a fecha devolvendo o foco;
+  - movimento reduzido nas View Transitions e na rolagem até a citação;
+  - aviso de mensagem nova do cliente para leitor de tela.
+
+  Tudo conferido no navegador.
+
+## Fica para depois
+
+- Limite da Fila (decisão de produto): HTML de 1,5 MB e ~250 cards.
+- Editor de fluxo do Bot operável por teclado.
+- `PHP_FPM_PM_MAX_CHILDREN` na production: medir a RAM e o status do FPM antes.
+- Revisão das requisições ao WAHA contra o Swagger real.
+- Prévia de foto/PDF sem foco preso.
+- Abas Responder/Nota sem setas.
+- Alternância do 2FA num `span`.
+- Auditoria medida com o volume real de eventos.
+- Com a folha de detalhes aberta, o Tab não anda dentro da busca Ctrl+K (o `x-trap` da folha); a folha ainda sem `role="dialog"`/`aria-modal`.
