@@ -182,3 +182,11 @@ Grupos escolhidos pelo dono: todos, na ordem A → B → E → C → D, com um P
 
   Medidos e mantidos: Relatórios, o ticket do Histórico a cada render (M13), o EditorConfig (M14), a presença (M12), as 48 consultas de abrir ticket (revalidação de acesso proposital), `/broadcasting/auth` (2 canais por troca), Auditoria (0,05 ms com 560 mil eventos) e o Sino.
 - **Relato do dono, encerrar demora a tirar o card da Fila:** o worker da fila `realtime` dormia 3 s com a fila vazia (`block_for` nulo), e a espera medida ia de 39 a 2.533 ms. Com `block_for` = 5 caiu para 2–45 ms. Quem encerra recebe também o evento `ticket-closed`, e a Fila relê na hora.
+- **Revisão independente (Opus):**
+  - `--sleep=0` no `worker.sh` para as filas da conexão `redis`: o sleep de 3 s depois de cada espera vazia ainda atrasava os avisos. Medido: até 2,1 s antes, até 48 ms depois.
+  - O job do bot ficou com 50 tentativas: com 0, um worker morto faria o job voltar sempre.
+  - "Digitando" do Esperar com timeout de 3 s.
+  - CEP e telefone aceitam de novo espaços repetidos e barra.
+  - A migration de índices recria do zero, para não ficar com índice inválido gravado como feito.
+  - Conferido no navegador: prévia (com o foco devolvido, corrigido depois da primeira conferência), abas, folha + Ctrl+K e foco após navegar. O 2FA não foi conferido (nenhum usuário com 2FA no banco de carga).
+  - Fica para depois: transferir para um setor que o atendente não vê ainda espera o websocket para tirar o card. Desde o `block_for`, isso leva milissegundos, não segundos.
