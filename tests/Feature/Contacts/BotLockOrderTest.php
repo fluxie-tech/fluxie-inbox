@@ -60,6 +60,31 @@ class BotLockOrderTest extends TestCase
         }
     }
 
+    /** O ticket do lid vai para o telefone: a fusão espera quem está abrindo ticket do telefone no mesmo canal (ingestão, Nova conversa). */
+    public function test_a_fusao_espera_a_abertura_de_ticket_do_telefone_no_canal(): void
+    {
+        $phone = Contact::factory()->create();
+        $lid = Contact::factory()->create(['wa_id' => null, 'lid' => '123@lid']);
+        $ticket = Ticket::factory()->for(Channel::factory())->create(['contact_id' => $lid->id]);
+
+        config(['database.connections.pgsql_b' => config('database.connections.pgsql')]);
+        $other = DB::connection('pgsql_b');
+        $other->beginTransaction();
+        $other->select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$phone->id.':'.$ticket->channel_id]);
+
+        try {
+            DB::transaction(function () use ($phone, $lid): void {
+                DB::statement("set local lock_timeout = '300ms'");
+                (new MergeLidContact)($phone, $lid);
+            });
+            $this->fail('A fusão devia esperar a abertura do ticket.');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('pg_advisory_xact_lock', $e->getMessage());
+        } finally {
+            $other->rollBack();
+        }
+    }
+
     /** Ordem do bot: sessão antes do ticket. Com a sessão e o ticket presos, o encerramento espera na sessão. */
     public function test_encerrar_espera_a_sessao_do_bot_antes_do_ticket(): void
     {
