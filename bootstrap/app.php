@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Middleware\AddAssetVersionHeader;
+use App\Http\Middleware\LogoutInactiveUser;
 use App\Http\Middleware\RedirectToSetup;
 use App\Http\Middleware\SecurityHeaders;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -26,7 +29,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Global (não só `web`): as respostas de erro e as rotas fora do grupo `web` também levam os cabeçalhos.
         $middleware->append(SecurityHeaders::class);
 
-        $middleware->web(append: [RedirectToSetup::class, AddAssetVersionHeader::class]);
+        // AuthenticateSession: trocar a senha derruba as sessões dos outros aparelhos (vale para qualquer driver, inclusive o Redis).
+        // No grupo `web` (e não por rota) para valer também no /livewire/update.
+        $middleware->web(append: [RedirectToSetup::class, AddAssetVersionHeader::class, AuthenticateSession::class, LogoutInactiveUser::class]);
+        // Antes do `auth`: o desativado já chega a ele como visitante (login na tela, 403 no broadcast).
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: LogoutInactiveUser::class);
 
         $middleware->validateCsrfTokens(except: [
             'webhooks/waha',

@@ -78,10 +78,6 @@ class SaveUser
             QuickRepliesChanged::dispatch();
         }
 
-        if (! $creating && in_array('password', $dirty, true)) {
-            $user->endOtherSessions();
-        }
-
         $this->audit($actor, $user, $creating, $dirty, $oldRole, $sectorsChanged);
     }
 

@@ -13,6 +13,7 @@ use App\Services\Audit\Auditor;
 use App\Services\Media\AvatarImage;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -152,7 +153,10 @@ class Users extends Component
         if ($target->active) {
             $this->authorize('deactivate', $target);
             $target->forceFill(['active' => false])->save();
-            $target->endOtherSessions();
+
+            // O login já recusa quem está inativo; apagar as sessões derruba quem estava logado agora (com o driver `database`;
+            // com qualquer driver, o LogoutInactiveUser tira a pessoa na próxima requisição).
+            DB::table('sessions')->where('user_id', $target->id)->delete();
             Auditor::record(AuditAction::UserDeactivated, $this->user(), $target->name);
 
             return;

@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
@@ -108,19 +107,6 @@ class User extends Authenticatable implements PasskeyUser
     public function sectors(): BelongsToMany
     {
         return $this->belongsToMany(Sector::class);
-    }
-
-    /**
-     * Derruba as sessões em outros aparelhos e invalida o "lembrar de mim" (o cookie entra sem passar pelo login).
-     * A sessão de quem está usando a tela agora, se for a própria pessoa, fica.
-     */
-    public function endOtherSessions(): void
-    {
-        DB::table('sessions')->where('user_id', $this->id)
-            ->when(auth()->id() === $this->id, fn ($query) => $query->where('id', '<>', session()->getId()))
-            ->delete();
-
-        $this->forceFill(['remember_token' => Str::random(60)])->save();
     }
 
     public function isAdmin(): bool
