@@ -32,6 +32,9 @@ class Presence
     /** Quanto tempo vale "a sessão já está online": o `offline` fecha a janela antes; isto é só a rede de segurança. */
     private const ONLINE_WINDOW_SECONDS = 300;
 
+    /** O aviso do painel roda dentro da requisição do atendente: um WAHA lento não pode prender o worker do PHP por 15 s. */
+    private const PANEL_PRESENCE_TIMEOUT_SECONDS = 3;
+
     /** Um WAHA lento não pode segurar a fila por causa de um visto. */
     private const BOT_SEEN_TIMEOUT_SECONDS = 3;
 
@@ -99,7 +102,7 @@ class Presence
         }
 
         $chatId = $contact->chatId();
-        $client = new WahaClient($channel);
+        $client = new WahaClient($channel, self::PANEL_PRESENCE_TIMEOUT_SECONDS);
         $recording ? $this->recording($client, $chatId, $on) : $this->typing($client, $channel, $chatId, $on);
 
         // Gravando ou digitando: a conversa fica marcada e o `offline` pendente (de um envio do bot, por exemplo) perde a vez.

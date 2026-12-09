@@ -47,6 +47,7 @@ class InboxVoiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutDefer(); // o aviso da gravação ao WAHA roda depois da resposta
 
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
         Queue::fake();

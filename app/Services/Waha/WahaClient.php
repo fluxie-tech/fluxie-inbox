@@ -17,7 +17,7 @@ class WahaClient
 {
     private const TIMEOUT_SECONDS = 15;
 
-    public function __construct(private readonly Channel $channel) {}
+    public function __construct(private readonly Channel $channel, private readonly int $timeoutSeconds = self::TIMEOUT_SECONDS) {}
 
     /**
      * @return array<string, mixed>
@@ -184,7 +184,7 @@ class WahaClient
         return Http::baseUrl(WahaSettings::baseUrl())
             ->withHeaders(['X-Api-Key' => WahaSettings::apiKey()])
             ->acceptJson()
-            ->timeout(self::TIMEOUT_SECONDS);
+            ->timeout($this->timeoutSeconds);
     }
 
     private function sessionPath(string $suffix, bool $management = false): string

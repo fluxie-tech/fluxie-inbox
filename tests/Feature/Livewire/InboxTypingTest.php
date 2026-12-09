@@ -33,6 +33,7 @@ class InboxTypingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutDefer(); // o aviso ao WAHA roda depois da resposta
 
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
         Http::fake(['*' => Http::response([], 201)]);
