@@ -6,6 +6,7 @@ use App\Livewire\Hooks\RenderIfAnyCallRenders;
 use App\Models\User;
 use App\Services\Waha\WebhookSignature;
 use App\Support\LazyLoadingWatch;
+use App\Support\SettingsMemo;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -27,6 +28,8 @@ class AppServiceProvider extends ServiceProvider
         // No `register` e não no `boot`: o Livewire só liga os ganchos no boot dele, e este precisa vir antes do SupportEvents,
         // que roda o listener de `__dispatch` dentro do `call`.
         Livewire::componentHook(RenderIfAnyCallRenders::class);
+
+        $this->app->scoped(SettingsMemo::class);
     }
 
     /**
