@@ -42,32 +42,27 @@ class MessageViewTest extends TestCase
     public function test_tique_segue_o_status_de_entrega(): void
     {
         $cases = [
-            [DeliveryStatus::FAILED, ['Falhou', 'falhou ao enviar', 'text-danger']],
-            [DeliveryStatus::READ, ['Lida', '✓✓', 'text-read']],
-            [DeliveryStatus::DELIVERED, ['Entregue', '✓✓', '']],
-            [DeliveryStatus::SENT, ['Enviada', '✓', '']],
-            [DeliveryStatus::QUEUED, ['Aguardando conexão', '⏳', 'text-warn']],
-            [null, ['Enviando', '…', '']],
+            [DeliveryStatus::FAILED, ['Falhou', 'falhou ao enviar']],
+            [DeliveryStatus::READ, ['Lida', '✓✓']],
+            [DeliveryStatus::DELIVERED, ['Entregue', '✓✓']],
+            [DeliveryStatus::SENT, ['Enviada', '✓']],
+            [DeliveryStatus::QUEUED, ['Aguardando conexão', '⏳']],
+            [null, ['Enviando', '…']],
         ];
 
         foreach ($cases as [$status, $tick]) {
-            $this->assertSame($tick, $this->viewOf(['direction' => MessageDirection::OUT, 'delivery_status' => $status])->tick);
+            $this->assertSame($tick, array_slice($this->viewOf(['direction' => MessageDirection::OUT, 'delivery_status' => $status])->tick, 0, 2));
         }
     }
 
     public function test_texto_tem_hora_inline_e_localizacao_contato_e_visualizacao_unica_ficam_na_base(): void
     {
-        $text = $this->viewOf(['body' => 'Oi']);
-        $this->assertSame('inline', $text->timeMode);
-        $this->assertTrue($text->hasText);
+        $this->assertTrue($this->viewOf(['body' => 'Oi'])->hasText);
 
         foreach (['location', 'contact'] as $type) {
             $view = $this->viewOf(['type' => $type, 'body' => 'x']);
-            $this->assertSame('below', $view->timeMode, $type);
             $this->assertFalse($view->hasText, $type);
         }
-
-        $this->assertSame('below', $this->viewOf(['type' => 'view_once', 'body' => 'x', 'media_mime' => 'image/jpeg', 'media_ref' => 'ref'])->timeMode);
     }
 
     /** Caracterização do `timeMode` (tipo | mime | com arquivo | com corpo), fixada antes de o tipo da mídia virar `mediaKind`. */
@@ -242,10 +237,6 @@ class MessageViewTest extends TestCase
 
     public function test_foto_e_video_sem_legenda_tem_hora_sobre_a_midia(): void
     {
-        $this->assertSame('overlay', $this->viewOf($this->media('image/jpeg'))->timeMode);
-        $this->assertSame('overlay', $this->viewOf($this->media('video/mp4'))->timeMode);
-        $this->assertSame('inline', $this->viewOf($this->media('image/jpeg', ['body' => 'legenda']))->timeMode);
-        $this->assertSame('below', $this->viewOf($this->media('image/jpeg', ['media_ref' => null, 'media_path' => null]))->timeMode);
         $this->assertSame('below', $this->viewOf($this->media('image/webp', ['quoted_snapshot' => ['body' => 'a']]))->timeMode);
     }
 

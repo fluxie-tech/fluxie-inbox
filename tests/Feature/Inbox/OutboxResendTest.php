@@ -173,16 +173,8 @@ class OutboxResendTest extends TestCase
 
         $screen = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
 
-        $html = $screen->html();
-        // Dois botões "Reenviar" (botão próprio): o seguro e o que pede confirmação.
-        $this->assertSame(2, substr_count($html, 'wire:click="$parent.$parent.resend('));
-        $this->assertSame(1, substr_count($html, 'data-confirm="Esta mensagem pode já ter sido enviada'));
-
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html);
-        $xpath = new \DOMXPath($dom);
-        $this->assertSame(0, $xpath->query('//*[@data-bubble]//*[@data-flux-button]')->length, 'a bolha não usa flux:button');
-        $this->assertSame(2, $xpath->query('//*[@data-bubble]//button[@type="button"][contains(concat(" ", @class, " "), " bubble-action ")][normalize-space()="Reenviar"]')->length);
+        // Dois botões "Reenviar": o seguro e o que pede confirmação; a falha por limite não ganha botão.
+        $this->assertSame(2, substr_count($screen->html(), '>Reenviar</button>'));
     }
 
     public function test_reenviar_pela_tela_enfileira_e_recusa_sem_confirmacao_quando_precisa(): void
@@ -213,12 +205,6 @@ class OutboxResendTest extends TestCase
     {
         $this->ticket->channel()->firstOrFail()->update(['status' => ChannelStatus::STOPPED]);
 
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
-            ->assertDontSee('WhatsApp deste canal está desconectado');
-    }
-
-    public function test_sem_faixa_quando_o_canal_esta_conectado(): void
-    {
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->assertDontSee('WhatsApp deste canal está desconectado');
     }

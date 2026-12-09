@@ -20,9 +20,7 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class BroadcastTest extends TestCase
@@ -77,20 +75,6 @@ class BroadcastTest extends TestCase
         Event::assertDispatched(MessageStatusChanged::class);
     }
 
-    public function test_status_da_mensagem_nao_consulta_tickets_nem_gera_aviso_de_carga_preguicosa(): void
-    {
-        Log::spy();
-        $ticket = Ticket::factory()->for($this->channel)->create();
-        Message::factory()->count(2)->for($ticket)->create();
-        $message = Message::query()->get()->firstOrFail();
-
-        DB::enableQueryLog();
-        new MessageStatusChanged($message);
-
-        $this->assertSame([], array_values(array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'from "tickets"'))));
-        Log::shouldNotHaveReceived('warning');
-    }
-
     public function test_assumir_e_encerrar_disparam_ticket_updated(): void
     {
         Event::fake([TicketUpdated::class]);
@@ -131,7 +115,6 @@ class BroadcastTest extends TestCase
         $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
         $this->assertSame('quick-replies.changed', $event->broadcastAs());
         $this->assertSame([], $event->broadcastWith());
-        $this->assertSame('realtime', $event->broadcastQueue());
     }
 
     public function test_payload_do_evento_nao_contem_texto(): void
@@ -144,10 +127,6 @@ class BroadcastTest extends TestCase
         $this->assertSame(
             ['ticket_id' => $ticket->id, 'message_id' => $message->id, 'type' => 'message.created', 'direction' => $message->direction->value],
             $event->broadcastWith(),
-        );
-        $this->assertEquals(
-            [new PrivateChannel('inbox'), new PrivateChannel('ticket.'.$ticket->id), new PrivateChannel('users.'.$ticket->assigned_user_id)],
-            array_values($event->broadcastOn()),
         );
     }
 

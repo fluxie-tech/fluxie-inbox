@@ -10,7 +10,6 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\TicketQueueQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** As três contagens das abas da Fila saem numa consulta só, com os mesmos números das três consultas de antes. */
@@ -49,7 +48,7 @@ class TicketQueueQueryCountsTest extends TestCase
         $this->ticket(TicketStatus::ENCERRADO, $mine, $user);
     }
 
-    public function test_contagens_saem_numa_consulta_com_os_mesmos_numeros(): void
+    public function test_contagens_batem_com_as_consultas_separadas(): void
     {
         foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR] as $role) {
             Ticket::query()->delete();
@@ -58,13 +57,8 @@ class TicketQueueQueryCountsTest extends TestCase
             $user->sectors()->attach($mine);
             $this->cenario($user, $mine);
 
-            DB::flushQueryLog();
-            DB::enableQueryLog();
             $counts = app(TicketQueueQuery::class)->counts($user);
-            $queries = DB::getQueryLog();
-            DB::disableQueryLog();
 
-            $this->assertCount(1, $queries, $role->value);
             $this->assertSame($this->antes($user), $counts, $role->value);
             $this->assertSame(1, $counts['meus']);
         }

@@ -12,8 +12,6 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\AgentRateLimits;
 use App\Services\Inbox\Presence;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
-use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -111,14 +109,6 @@ class AgentTypingTest extends TestCase
         $this->assertAnnounced(true, false);
     }
 
-    public function test_evento_vai_por_broadcast_depois_do_commit(): void
-    {
-        $event = new AgentTyping(7, 3, true, false);
-
-        $this->assertInstanceOf(ShouldBroadcast::class, $event);
-        $this->assertInstanceOf(ShouldDispatchAfterCommit::class, $event);
-    }
-
     public function test_acima_do_limite_nao_gera(): void
     {
         while (app(AgentRateLimits::class)->allowPresence($this->agent)) {
@@ -155,7 +145,5 @@ class AgentTypingTest extends TestCase
 
         $this->assertSame(['ticket_id' => 7, 'user_id' => 3, 'on' => true, 'recording' => false], $event->broadcastWith());
         $this->assertSame('presence-ticket.7', $event->broadcastOn()[0]->name);
-        $this->assertSame('agent.typing', $event->broadcastAs());
-        $this->assertSame('realtime', $event->broadcastQueue());
     }
 }

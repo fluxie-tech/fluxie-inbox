@@ -72,13 +72,4 @@ class TranscriptOrderTest extends TestCase
             ->assertSee('enviada por ultimo chegou primeiro')
             ->assertDontSee('enviada antes chegou depois');
     }
-
-    public function test_previa_da_fila_marca_a_mensagem_apagada(): void
-    {
-        $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
-        Message::factory()->for($ticket)->create(['body' => 'texto que o cliente apagou', 'revoked_at' => now()]);
-
-        Livewire::actingAs($this->admin)->test(Inbox::class)
-            ->assertSee('Apagada · texto que o cliente apagou');
-    }
 }

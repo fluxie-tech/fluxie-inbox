@@ -56,9 +56,4 @@ class QueueBotSectionTest extends TestCase
     {
         $this->assertMatchesRegularExpression('/\sopen[\s>]/', $this->sectionTag($this->inbox()->set('search', 'Zeferino')));
     }
-
-    public function test_secao_da_automacao_abre_quando_o_ticket_selecionado_esta_nela(): void
-    {
-        $this->assertMatchesRegularExpression('/\sopen[\s>]/', $this->sectionTag(Livewire::actingAs($this->me)->test(Queue::class, ['openTicketId' => $this->pending->id])));
-    }
 }

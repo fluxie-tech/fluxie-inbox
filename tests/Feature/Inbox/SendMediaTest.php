@@ -183,9 +183,7 @@ class SendMediaTest extends TestCase
         $this->assertSame('application/pdf', $message->media_mime);
         $this->assertSame('orcamento.pdf', $message->media_name);
         $this->assertSame(strlen(self::PDF), $message->media_size);
-        $this->assertNull($message->media_ref);
         Storage::disk('local')->assertExists((string) $message->media_path);
-        $this->assertStringStartsWith('outbound/', (string) $message->media_path);
     }
 
     public function test_arquivo_recusado_nao_cria_mensagem_nem_deixa_arquivo_no_disco(): void

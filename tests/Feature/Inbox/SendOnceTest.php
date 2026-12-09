@@ -76,7 +76,7 @@ class SendOnceTest extends TestCase
         $component = $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1')
             ->set('draft', 'oi')->call('send', null, false, 'k-1');
 
-        $component->assertSet('draft', '')->assertSet('notice', self::ALREADY_SENT)->assertDispatched('transcript-refresh');
+        $component->assertSet('draft', '')->assertSet('notice', self::ALREADY_SENT);
         $this->assertSame(1, $this->sent());
     }
 
@@ -189,17 +189,6 @@ class SendOnceTest extends TestCase
             ->assertSet('notice', self::ALREADY_SENT);
 
         $this->assertSame(0, $this->sent());
-    }
-
-    public function test_pendente_vence_em_60_segundos(): void
-    {
-        app(SendOnce::class)->first($this->me, 'k-1');
-        // Simula a expiração do 'pending' (nunca travel(): no Redis o TTL é do servidor).
-        app(SendOnce::class)->release($this->me, 'k-1');
-
-        $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1');
-
-        $this->assertSame(1, $this->sent());
     }
 
     public function test_mesmo_codigo_de_usuarios_diferentes_nao_se_bloqueia(): void

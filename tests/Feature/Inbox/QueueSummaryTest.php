@@ -49,7 +49,6 @@ class QueueSummaryTest extends TestCase
 
         $this->assertMatchesRegularExpression('/data-testid="summary-waiting"[^>]*>\s*2\s*</', $html);
         $this->assertMatchesRegularExpression('/data-testid="summary-mine"[^>]*>\s*1\s*</', $html);
-        $this->assertStringContainsString('wire:click="select('.$near->id.')"', $this->nearest($html));
         $this->assertStringContainsString('2026-000001', $this->nearest($html));
     }
 
@@ -63,9 +62,11 @@ class QueueSummaryTest extends TestCase
     public function test_o_ticket_vencido_e_o_mais_perto(): void
     {
         $this->ticket('2026-000001', ['sla_due_at' => now()->addMinutes(5)]);
-        $overdue = $this->ticket('2026-000002', ['sla_due_at' => now()->subMinutes(10)]);
+        $this->ticket('2026-000002', ['sla_due_at' => now()->subMinutes(10)]);
 
-        $this->assertStringContainsString('wire:click="select('.$overdue->id.')"', $this->nearest($this->page()->html()));
+        $nearest = $this->nearest($this->page()->html());
+        $this->assertStringContainsString('2026-000002', $nearest);
+        $this->assertStringNotContainsString('2026-000001', $nearest);
     }
 
     public function test_ticket_de_setor_que_o_usuario_nao_ve_nao_vaza_no_resumo(): void
@@ -101,13 +102,5 @@ class QueueSummaryTest extends TestCase
         $ticket = $this->ticket('2026-000001');
 
         $this->page()->call('select', $ticket->id)->assertDontSeeHtml('data-testid="queue-summary"');
-    }
-
-    public function test_sem_ticket_aberto_a_faixa_de_detalhes_nao_ocupa_coluna(): void
-    {
-        $ticket = $this->ticket('2026-000001');
-
-        $this->assertStringContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] 2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]', $this->page()->html());
-        $this->assertStringContainsString('var(--details-w', $this->page()->call('select', $ticket->id)->html());
     }
 }

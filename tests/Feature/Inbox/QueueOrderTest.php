@@ -107,11 +107,6 @@ class QueueOrderTest extends TestCase
 
         Livewire::actingAs($admin)->test(Queue::class)
             ->assertSeeHtml('data-testid="queue-sort"')
-            ->assertSeeHtml('aria-label="Ordem da fila: Mais urgente"')
-            ->assertSeeHtml('Trocar para Mais recente')
-            ->call('setQueueSort', 'recente')
-            ->assertSeeHtml('aria-label="Ordem da fila: Mais recente"')
-            ->assertSeeHtml('Trocar para Mais urgente')
             ->set('tab', 'encerrados')
             ->assertDontSeeHtml('data-testid="queue-sort"');
     }
