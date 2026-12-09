@@ -6,6 +6,7 @@ use App\Models\Channel;
 use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaContacts;
 use App\Services\Waha\WahaRequestException;
+use Illuminate\Http\Client\ConnectionException;
 
 class WhatsAppNumber
 {
@@ -18,7 +19,7 @@ class WhatsAppNumber
     {
         try {
             $exists = (new WahaContacts(new WahaClient($channel)))->numberExists($waId);
-        } catch (WahaRequestException) {
+        } catch (WahaRequestException|ConnectionException) {
             throw new ConversationNotStarted('Não foi possível confirmar o número agora. Tente de novo em instantes.');
         }
 
