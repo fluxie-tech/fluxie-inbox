@@ -18,6 +18,12 @@ class Palette extends Component
 
     public string $q = '';
 
+    /** Texto colado além do limite é cortado no servidor: o termo vai num ILIKE. */
+    public function updatedQ(): void
+    {
+        $this->q = mb_substr($this->q, 0, 100);
+    }
+
     /** @return array{screens: list<array{label: string, url: string}>, contacts: list<array{label: string, detail: string, url: string}>, tickets: list<array{label: string, detail: string, url: string}>} */
     public function results(): array
     {
