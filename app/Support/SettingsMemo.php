@@ -4,11 +4,13 @@ namespace App\Support;
 
 use App\Models\Setting;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * As configurações já lidas nesta requisição ou job: a mesma chave era consultada até 19 vezes por página. Registrada como
  * `scoped`, então o worker da fila começa cada job limpo. Fica na memória, não no Redis: um restore troca o banco por baixo.
  */
+#[Scoped]
 final class SettingsMemo
 {
     /** @var array<string, Setting|null> */

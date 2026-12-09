@@ -11,7 +11,7 @@ use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\AgentRateLimits;
-use App\Services\Inbox\Presence;
+use App\Services\Inbox\PanelPresence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Event;
@@ -101,7 +101,7 @@ class AgentTypingTest extends TestCase
 
     public function test_falha_no_aviso_ao_whatsapp_nao_segura_o_digitando_do_painel(): void
     {
-        $this->mock(Presence::class)->shouldReceive('announce')->andThrow(new \RuntimeException('waha fora'));
+        $this->mock(PanelPresence::class)->shouldReceive('announce')->andThrow(new \RuntimeException('waha fora'));
 
         try {
             $this->screen()->call('typing', true, $this->ticket->id);

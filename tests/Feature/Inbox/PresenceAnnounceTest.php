@@ -5,6 +5,7 @@ namespace Tests\Feature\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
+use App\Services\Inbox\PanelPresence;
 use App\Services\Inbox\Presence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -36,7 +37,7 @@ class PresenceAnnounceTest extends TestCase
         Http::fake(['*' => Http::response([], 201)]);
         $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
 
-        app(Presence::class)->announce($this->ticketOn($channel), true, false);
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/main/presence') && ($r['presence'] ?? null) === 'typing');
     }
@@ -46,7 +47,7 @@ class PresenceAnnounceTest extends TestCase
         Http::fake(['*' => Http::response([], 201)]);
         $channel = Channel::factory()->create(['waha_session' => 'main']);
 
-        app(Presence::class)->announce($this->ticketOn($channel), true, false);
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
 
         Http::assertNothingSent();
     }
@@ -58,7 +59,7 @@ class PresenceAnnounceTest extends TestCase
         $this->withDefer();
         $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
 
-        app(Presence::class)->announce($this->ticketOn($channel), true, false);
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
 
         $this->assertTrue(app(Presence::class)->isHumanActive($channel, '5516997524950@c.us'));
         Http::assertNothingSent();
@@ -70,8 +71,8 @@ class PresenceAnnounceTest extends TestCase
         $this->withDefer();
         $ticket = $this->ticketOn(Channel::factory()->connected()->create(['waha_session' => 'main']));
 
-        app(Presence::class)->announce($ticket, true, false);
-        app(Presence::class)->announce($ticket, false, false);
+        app(PanelPresence::class)->announce($ticket, true, false);
+        app(PanelPresence::class)->announce($ticket, false, false);
         app(DeferredCallbackCollection::class)->invoke();
 
         Http::assertNotSent(fn (Request $r) => ($r['presence'] ?? null) === 'typing');
@@ -84,8 +85,8 @@ class PresenceAnnounceTest extends TestCase
         Http::fake(['*' => Http::failedConnection()]);
         $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
 
-        app(Presence::class)->announce($this->ticketOn($channel), true, false);
-        app(Presence::class)->announce(Ticket::factory()->for(Contact::factory()->create(['wa_id' => '5516900000000@c.us']))->for($channel)->create(), true, false);
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
+        app(PanelPresence::class)->announce(Ticket::factory()->for(Contact::factory()->create(['wa_id' => '5516900000000@c.us']))->for($channel)->create(), true, false);
 
         Http::assertSentCount(1);
     }

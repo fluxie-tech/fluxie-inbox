@@ -9,7 +9,7 @@ use App\Models\Ticket;
 use App\Services\Inbox\AgentRateLimits;
 use App\Services\Inbox\AttachmentRules;
 use App\Services\Inbox\ConcurrentReply;
-use App\Services\Inbox\Presence;
+use App\Services\Inbox\PanelPresence;
 use App\Services\Inbox\QuickReplyLookup;
 use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\SendOnce;
@@ -270,7 +270,7 @@ trait ComposesMessages
 
         // O "digitando" do painel não espera o WAHA: se o aviso ao cliente falhar, o colega ainda vê.
         AgentTyping::dispatch($ticket->id, $this->user()->id, $on, $recording);
-        app(Presence::class)->announce($ticket, $on, $recording);
+        app(PanelPresence::class)->announce($ticket, $on, $recording);
     }
 
     /** Uma gravação nova que chega apaga o temporário da anterior que esperava o diálogo (o "Cancelar" mantém a prévia e o "Enviar" sobe outra cópia). */
