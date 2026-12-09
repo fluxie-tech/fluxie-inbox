@@ -16,6 +16,8 @@
         @endif
     </button>
     {{-- Anuncia "Som desligado" ao aparecer o ícone (o `aria-label` do botão venceria um texto dentro dele); o alerts.js escreve o texto. --}}
+    {{-- O `aria-label` do botão não é anunciado quando muda: este texto, dentro do componente (o morph o troca), é o que o leitor de tela lê. --}}
+    <span role="status" class="sr-only">@if ($unread > 0){{ $unread }} {{ $unread === 1 ? 'alerta não lido' : 'alertas não lidos' }}@endif</span>
     <span id="alerts-audio-status" role="status" aria-live="polite" class="sr-only" wire:ignore></span>
 
     <div x-show="open" x-cloak x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" :style="menuStyle" class="origin-top-left fixed z-50 w-96 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-xl" role="dialog" aria-label="Alertas">

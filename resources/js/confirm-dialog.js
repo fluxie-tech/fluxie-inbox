@@ -49,6 +49,7 @@ export function askConfirm(message, label = 'Confirmar') {
         pending = null;
         dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
         dialog.returnValue = '';
+        window.dispatchEvent(new Event('modal-open'));
         dialog.showModal();
         dialog.querySelector('[value=cancel]')?.focus();
     });
@@ -102,6 +103,7 @@ if (typeof document !== 'undefined') {
             pending = element;
             pendingKey = actionKey(element);
             dialog.returnValue = '';
+            window.dispatchEvent(new Event('modal-open'));
             dialog.showModal();
             dialog.querySelector('[value=cancel]')?.focus();
         },

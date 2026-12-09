@@ -138,6 +138,7 @@ if (typeof document !== 'undefined') {
             pending = true;
         }
 
+        window.dispatchEvent(new Event('modal-open'));
         root.showModal();
         afterContent(root, () => {
             watch(root);
