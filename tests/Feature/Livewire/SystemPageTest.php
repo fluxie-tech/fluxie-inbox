@@ -226,10 +226,10 @@ class SystemPageTest extends TestCase
         Http::assertNothingSent();
     }
 
-    /** @return array<string, array{\Closure, string}> */
+    /** @return array<string, array{\Closure}> */
     public static function semServicoOuVersao(): array
     {
-        return array_intersect_key(self::semCondicaoParaAtualizar(), array_flip(['sem uuid do Coolify', 'versão de desenvolvimento']));
+        return array_map(fn (array $caso): array => [$caso[0]], array_intersect_key(self::semCondicaoParaAtualizar(), array_flip(['sem uuid do Coolify', 'versão de desenvolvimento'])));
     }
 
     /** O pré-voo grava no Coolify: sem Service ou com versão de desenvolvimento, testar a conexão não chama nada. */
