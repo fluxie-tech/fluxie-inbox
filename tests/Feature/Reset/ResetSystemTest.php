@@ -104,7 +104,7 @@ class ResetSystemTest extends TestCase
         $this->assertSame([], Message::mediaDisk()->allFiles());
         $this->assertSame([], Storage::disk('backups')->allFiles());
         foreach (['main', 'vendas'] as $name) {
-            Http::assertSent(fn ($r) => $r->method() === 'POST' && $r->url() === "http://waha.test:3000/api/{$name}/logout");
+            Http::assertSent(fn ($r) => $r->method() === 'POST' && $r->url() === "http://waha.test:3000/api/sessions/{$name}/logout");
             Http::assertSent(fn ($r) => $r->method() === 'DELETE' && $r->url() === "http://waha.test:3000/api/sessions/{$name}");
         }
         Sleep::assertSlept(fn ($d) => (int) $d->totalSeconds === 30, 1);
@@ -163,7 +163,7 @@ class ResetSystemTest extends TestCase
 
         $this->service()->run();
 
-        Http::assertSent(fn ($r) => $r->url() === 'http://waha.test:3000/api/antiga/logout');
+        Http::assertSent(fn ($r) => $r->url() === 'http://waha.test:3000/api/sessions/antiga/logout');
         Http::assertSent(fn ($r) => $r->method() === 'DELETE' && $r->url() === 'http://waha.test:3000/api/sessions/antiga');
     }
 
@@ -311,7 +311,7 @@ class ResetSystemTest extends TestCase
         $this->service()->run();
 
         foreach (['antiga', 'nova'] as $name) {
-            Http::assertSent(fn ($r) => $r->method() === 'POST' && $r->url() === "http://waha.test:3000/api/{$name}/logout");
+            Http::assertSent(fn ($r) => $r->method() === 'POST' && $r->url() === "http://waha.test:3000/api/sessions/{$name}/logout");
             Http::assertSent(fn ($r) => $r->method() === 'DELETE' && $r->url() === "http://waha.test:3000/api/sessions/{$name}");
         }
     }

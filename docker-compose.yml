@@ -133,7 +133,9 @@ services:
       WHATSAPP_SWAGGER_ENABLED: "false"
       WAHA_WORKER_RESTART_SESSIONS: "true"
       WAHA_PRESENCE_AUTO_ONLINE: "false"
-      WAHA_PRESENCE_AUTO_ONLINE_DURATION_SECONDS: "0"
+      # Espaça a subida das sessões depois de reiniciar; sem o QR impresso no log.
+      WAHA_AUTO_START_DELAY_SECONDS: "5"
+      WAHA_PRINT_QR: "false"
       WHATSAPP_FILES_FOLDER: /app/.media
       WHATSAPP_FILES_LIFETIME: "1209600"
       WAHA_SESSION_CONFIG_IGNORE_STATUS: "true"

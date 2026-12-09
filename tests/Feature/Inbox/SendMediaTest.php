@@ -134,7 +134,10 @@ class SendMediaTest extends TestCase
         app(SendTicketMessage::class)->deliver($this->send('musica.mp3', self::MP3, 'ignorada no audio'));
 
         $this->assertSame('application/pdf', $this->sentTo('/api/sendFile')['file']['mimetype'] ?? null);
-        $this->assertSame('Veja', $this->sentTo('/api/sendVideo')['caption'] ?? null);
+        $video = $this->sentTo('/api/sendVideo');
+        $this->assertSame('Veja', $video['caption'] ?? null);
+        // O OpenAPI do WAHA exige `convert` no vídeo; falso mantém o arquivo como veio (o padrão de quando o campo faltava).
+        $this->assertFalse($video['convert'] ?? null);
         $voice = $this->sentTo('/api/sendVoice');
         $this->assertTrue($voice['convert'] ?? false);
         $this->assertNull($voice['caption'] ?? null);
