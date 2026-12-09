@@ -97,6 +97,8 @@ services:
 
   scheduler:
     image: *fluxie-image
+    # O schedule:work é o processo principal e não recolhe as tarefas `runInBackground` que terminam: sem o init elas viram zumbis.
+    init: true
     command: ["php", "artisan", "schedule:work"]
     environment:
       <<: *app-env
