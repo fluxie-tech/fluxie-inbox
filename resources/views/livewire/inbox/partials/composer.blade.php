@@ -148,14 +148,14 @@
                     <div class="relative min-w-0 flex-1 order-first basis-full @md:order-none @md:basis-0" x-data="typingPresence($wire, {{ $ticket->id }})" x-on:composer-mode.window="$event.detail === 'note' && stop()">
                         {{-- Listas do compositor: balões por cima da conversa (absolute bottom-full), sem mudar a altura do rodapé. --}}
                         {{-- Lista do `/` (os dois modos): filtra no navegador (resources/js/quick-reply-search.js). Setas e Enter só valem com ela aberta. --}}
-                        <ul id="quick-reply-list" x-show="quickOpen" x-cloak role="listbox" aria-label="Respostas rápidas" x-on:keydown.escape.window.capture="closeQuickList($event)" class="absolute bottom-full inset-x-0 z-20 mb-2 max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
+                        <ul id="quick-reply-list" x-show="quickOpen" x-cloak role="listbox" tabindex="-1" aria-label="Respostas rápidas" x-on:keydown.escape.window.capture="closeQuickList($event)" class="absolute bottom-full inset-x-0 z-20 mb-2 max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
                             <template x-for="(item, index) in quickItems" x-bind:key="item.id">
                                 <li role="option" x-bind:id="item.domId" x-bind:aria-selected="quickActive === index" x-bind:class="quickActive === index ? 'bg-surface-2' : ''" x-on:mousedown.prevent x-on:click="pickQuickReply(item)" class="flex cursor-pointer gap-2 px-3 py-2 hover:bg-surface-2"><code class="shrink-0 font-semibold" x-text="item.label"></code><span class="truncate text-ink-2" x-text="item.body"></span></li>
                             </template>
                         </ul>
                         <p class="sr-only" role="status" aria-live="polite" x-text="quickStatus"></p>
                         {{-- Lista do @ (só no modo nota): ver resources/js/composer-mode.js e mention-search.js. Setas e Enter só valem com ela aberta. --}}
-                        <ul id="mention-list" x-show="mentionOpen" x-cloak role="listbox" aria-label="Mencionar colega" x-on:keydown.escape.window.capture="closeMention($event)" class="absolute bottom-full inset-x-0 z-20 mb-2 max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
+                        <ul id="mention-list" x-show="mentionOpen" x-cloak role="listbox" tabindex="-1" aria-label="Mencionar colega" x-on:keydown.escape.window.capture="closeMention($event)" class="absolute bottom-full inset-x-0 z-20 mb-2 max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
                             <template x-for="(item, index) in mentionItems" x-bind:key="item.id">
                                 <li role="option" x-bind:id="item.domId" x-bind:aria-selected="mentionActive === index" x-bind:class="mentionActive === index ? 'bg-surface-2' : ''" x-on:mousedown.prevent x-on:click="pickMention(item)" class="cursor-pointer px-3 py-2 text-ink hover:bg-surface-2" x-text="item.name"></li>
                             </template>

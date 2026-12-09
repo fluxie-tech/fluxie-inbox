@@ -189,4 +189,5 @@ Grupos escolhidos pelo dono: todos, na ordem A → B → E → C → D, com um P
   - CEP e telefone aceitam de novo espaços repetidos e barra.
   - A migration de índices recria do zero, para não ficar com índice inválido gravado como feito.
   - Conferido no navegador: prévia (com o foco devolvido, corrigido depois da primeira conferência), abas, folha + Ctrl+K e foco após navegar. O 2FA não foi conferido (nenhum usuário com 2FA no banco de carga).
-  - Fica para depois: transferir para um setor que o atendente não vê ainda espera o websocket para tirar o card. Desde o `block_for`, isso leva milissegundos, não segundos.
+  - Transferir também atualiza na hora a Fila de quem transferiu (evento `ticket-moved`, o mesmo do encerrar).
+  - As listas de sugestão (etiquetas, respostas rápidas, menção) deixaram de ser parada de Tab quando têm rolagem (`tabindex="-1"`). Não foi conferido no navegador: o ambiente de medição já tinha sido apagado.

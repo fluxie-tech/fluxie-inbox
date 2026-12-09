@@ -92,7 +92,8 @@ class InboxPendingTest extends TestCase
             ->call('openPanel', 'transfer')
             ->set('transferSectorId', $this->vendas->id)
             ->call('transfer')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertDispatched('ticket-moved');
 
         $fresh = $ticket->fresh();
         $this->assertSame(TicketStatus::AGUARDANDO, $fresh?->status);

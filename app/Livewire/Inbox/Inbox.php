@@ -222,6 +222,10 @@ class Inbox extends Component
 
         $moved = $this->ticketPanel()->transfer($ticket, $this->user(), $this->transferSectorId, $this->transferUserId, $this->transferNote);
 
+        if ($moved) {
+            $this->dispatch('ticket-moved');
+        }
+
         $this->notice = match (true) {
             $moved => null,
             $this->transferUserId !== null => 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.',
@@ -257,7 +261,7 @@ class Inbox extends Component
 
         // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
         Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success');
-        $this->dispatch('ticket-closed');
+        $this->dispatch('ticket-moved');
         $this->notice = null;
         $this->reset('ticketId', 'draft', 'replyToId');
         $this->discardAttachments();

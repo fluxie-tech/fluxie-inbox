@@ -70,7 +70,7 @@ class InboxQueueComponentTest extends TestCase
 
         $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
 
-        $queue->dispatch('ticket-closed')->assertDontSee('Bruno Encerrado');
+        $queue->dispatch('ticket-moved')->assertDontSee('Bruno Encerrado');
     }
 
     public function test_aba_e_etiqueta_ficam_na_url(): void
