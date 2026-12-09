@@ -19,8 +19,6 @@ class InboxRenderRulesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const TICKET_UPDATED = 'echo-private:inbox,.ticket.updated';
-
     private User $admin;
 
     protected function setUp(): void
@@ -53,7 +51,9 @@ class InboxRenderRulesTest extends TestCase
         $screen = $this->screen();
         $this->ticket();
 
-        $screen->dispatch(self::TICKET_UPDATED, ['ticket_id' => $this->ticket()->id]);
+        // O filtro do websocket fica no navegador (resources/js/inbox-events.js): o que chega ao servidor é o `$refresh`.
+        $this->ticket();
+        $screen->call('$refresh');
 
         $this->assertMatchesRegularExpression('/data-testid="summary-waiting"[^>]*>\s*2\s*</', $screen->html());
     }

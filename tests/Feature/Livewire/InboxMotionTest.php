@@ -114,7 +114,7 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t));
 
         $this->assertTrue($this->pulou($t->call('select', $this->ticket->id)));
-        $this->assertTrue($this->pulou($t->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id])));
+        $this->assertTrue($this->pulou($t->call('$refresh')));
 
         $fila = $this->queue();
         $this->assertTrue($this->pulou($fila));

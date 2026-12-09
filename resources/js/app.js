@@ -22,6 +22,7 @@ import './asset-version';
 import './alerts';
 import './alert-ui';
 import './ticket-details';
+import './inbox-events';
 import './details-memory';
 import './tag-picker';
 import './popover';

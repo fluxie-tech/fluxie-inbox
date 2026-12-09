@@ -14,7 +14,6 @@ final class OpenTicketForAgent
     public function __invoke(Ticket $ticket, User $by): void
     {
         if ($ticket->status !== TicketStatus::ENCERRADO) {
-            $this->seen->tellClient($ticket, $by);
             ($this->seen)($ticket, $by);
         }
     }

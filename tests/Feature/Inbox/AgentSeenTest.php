@@ -9,7 +9,6 @@ use App\Enums\UserRole;
 use App\Events\MessageCreated;
 use App\Events\TicketSeen;
 use App\Events\TicketUpdated;
-use App\Jobs\MarkTicketSeenJob;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
@@ -97,35 +96,6 @@ class AgentSeenTest extends TestCase
         $this->assertSame(1, $this->unread());
     }
 
-    public function test_supervisor_que_espia_nao_manda_visto_ao_cliente(): void
-    {
-        $this->inbound();
-
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class)->call('select', $this->ticket->id);
-
-        Queue::assertNotPushed(MarkTicketSeenJob::class);
-    }
-
-    public function test_supervisor_com_a_conversa_aberta_nao_manda_visto_da_mensagem_nova(): void
-    {
-        $this->inbound();
-
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Transcript::class, ['ticketId' => $this->ticket->id])
-            ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
-
-        Queue::assertNotPushed(MarkTicketSeenJob::class);
-    }
-
-    public function test_supervisor_que_abre_ticket_sem_dono_manda_visto(): void
-    {
-        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO]);
-        $this->inbound();
-
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class)->call('select', $this->ticket->id);
-
-        Queue::assertPushed(MarkTicketSeenJob::class);
-    }
-
     public function test_ticket_sem_responsavel_e_zerado_por_quem_abre(): void
     {
         $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO]);
@@ -148,7 +118,7 @@ class AgentSeenTest extends TestCase
         $this->assertSame(0, $this->unread());
     }
 
-    /** Aba em segundo plano: a mensagem chega, o cliente recebe o visto, mas para a equipe ela segue não lida até a aba voltar. */
+    /** Aba em segundo plano: a mensagem chega, mas para a equipe ela segue não lida até a aba voltar. */
     public function test_aba_em_segundo_plano_nao_zera_o_nao_lido_ate_voltar(): void
     {
         $this->seenUpTo($this->inbound(now()->subMinutes(20)->toDateTimeString()));
@@ -159,8 +129,6 @@ class AgentSeenTest extends TestCase
             ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
 
         $this->assertSame(1, $this->unread());
-        Queue::assertPushed(MarkTicketSeenJob::class);
-
         $screen->call('seen');
 
         $this->assertSame(0, $this->unread());

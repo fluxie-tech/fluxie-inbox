@@ -163,19 +163,10 @@ class Transcript extends Component
             return;
         }
 
-        // Só `message.created` traz `direction`. Mensagem do cliente no ticket que está na tela: o atendente a vê, o cliente recebe o "visto".
-        if (($payload['direction'] ?? null) === 'in') {
-            $user = auth()->user();
-            $ticket = $this->readable();
-
-            if ($ticket !== null) {
-                assert($user instanceof User); // `readable()` só devolve ticket com usuário logado
-                app(MarkTicketSeenByAgent::class)->tellClient($ticket, $user);
-
-                if ($this->visible) {
-                    $this->markSeenByAgent();
-                }
-            }
+        // Só `message.created` traz `direction`. Mensagem do cliente no ticket que está na tela: o atendente a vê (o cliente só recebe o
+        // "visto" quando ele responder).
+        if (($payload['direction'] ?? null) === 'in' && $this->visible && $this->readable() !== null) {
+            $this->markSeenByAgent();
         }
 
         $this->sync($payload, liveListens: $liveListens);

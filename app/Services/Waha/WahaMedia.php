@@ -61,6 +61,11 @@ class WahaMedia
             $body['caption'] = $caption;
         }
 
+        if ($kind === 'video') {
+            // O OpenAPI do WAHA exige `convert` no vídeo; falso envia o arquivo como veio, como fazia sem o campo.
+            $body['convert'] = false;
+        }
+
         // O WAHA sobe o arquivo ao WhatsApp antes de responder: documento de vários MB passa dos 15 s padrão.
         $response = $this->client->http()->timeout(self::SEND_TIMEOUT_SECONDS)->post($endpoint, $body);
         $this->client->check($response);

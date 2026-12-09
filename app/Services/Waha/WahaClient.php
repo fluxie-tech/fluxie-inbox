@@ -76,8 +76,8 @@ class WahaClient
 
     public function logout(): void
     {
-        // A rota `POST /api/sessions/logout` com corpo está marcada como deprecated no OpenAPI do WAHA; a atual é por sessão.
-        $this->acceptMissing($this->request()->post($this->sessionPath('/logout')));
+        // A rota atual é `POST /api/sessions/{sessão}/logout` (conferida no OpenAPI do WAHA 2026.10.1); `/api/{sessão}/logout` não existe.
+        $this->acceptMissing($this->request()->post($this->sessionPath('/logout', true)));
     }
 
     /** Remove a sessão no WAHA (idempotente). O canal e os tickets daqui não são tocados. */
