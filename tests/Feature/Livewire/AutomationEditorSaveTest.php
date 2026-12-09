@@ -29,7 +29,8 @@ class AutomationEditorSaveTest extends TestCase
         $workflow = Workflow::factory()->create();
         $editor = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Editor::class, ['workflow' => $workflow]);
 
-        $this->assertFalse($editor->call($acao, ['nodes' => [['id' => 'x', 'type' => 'desconhecido']], 'edges' => []])->get('result')['saved'] ?? false);
-        $this->assertTrue($editor->call($acao, DefaultWorkflow::graph())->get('result')['saved'] ?? false);
+        // O JS lê o retorno da ação (`result.saved`), não a propriedade.
+        $editor->call($acao, ['nodes' => [['id' => 'x', 'type' => 'desconhecido']], 'edges' => []])->assertReturned(fn (mixed $r): bool => is_array($r) && ! ($r['saved'] ?? false));
+        $editor->call($acao, DefaultWorkflow::graph())->assertReturned(fn (mixed $r): bool => is_array($r) && ($r['saved'] ?? false) === true);
     }
 }

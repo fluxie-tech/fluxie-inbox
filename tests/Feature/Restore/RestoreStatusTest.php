@@ -55,7 +55,9 @@ class RestoreStatusTest extends TestCase
             ->assertOk()
             ->assertSee('Restaurando o banco')
             ->assertSee('Conferindo o arquivo')
-            ->assertSee('Backup de segurança');
+            ->assertSee('Backup de segurança')
+            // Contrato com o JS: sem a URL do estado, a página para de atualizar.
+            ->assertSee('<meta name="restore-state-url" content="'.route('restauracao.estado').'">', false);
     }
 
     public function test_pagina_de_andamento_com_falha_mostra_a_mensagem_e_o_caminho_de_volta(): void

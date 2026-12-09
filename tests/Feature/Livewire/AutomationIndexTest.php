@@ -248,6 +248,9 @@ class AutomationIndexTest extends TestCase
         app(WorkflowPublisher::class)->saveDraft($workflow, ['nodes' => [], 'edges' => []], $this->user);
 
         $page = $this->page()->call('toggle', $workflow->id)->assertSet('expanded', $workflow->id);
+        $listed = $page->viewData('workflows')->firstWhere('id', $workflow->id)?->versions->first();
+        $this->assertSame(1, $listed?->number);
+        $this->assertSame($this->user->name, $listed?->publisher?->name);
         $page->call('restore', $workflow->id, $first?->id);
 
         $this->assertCount(8, $workflow->fresh()?->draft['nodes']);

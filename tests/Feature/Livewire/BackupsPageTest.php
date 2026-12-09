@@ -133,7 +133,7 @@ class BackupsPageTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_fazer_agora_marca_em_andamento_e_a_tela_faz_polling(): void
+    public function test_fazer_agora_marca_em_andamento(): void
     {
         Queue::fake();
 
@@ -153,12 +153,14 @@ class BackupsPageTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_mostra_o_backup_concluido_e_para_de_consultar(): void
+    public function test_mostra_o_backup_concluido(): void
     {
         (new ManualBackupState)->markFinished('dimetal-2026-11-12-1000-manual.dump', null);
 
         Livewire::actingAs($this->admin())->test(Backups::class)
             ->assertSee('Backup concluído: dimetal-2026-11-12-1000-manual.dump');
+        // É o que desliga o polling da tela.
+        $this->assertFalse((new ManualBackupState)->isRunning());
     }
 
     public function test_mostra_a_falha_do_backup_manual(): void

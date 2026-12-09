@@ -246,6 +246,11 @@ class BackupsRestoreTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_aviso_de_origem_confiavel_no_envio_de_arquivo(): void
+    {
+        $this->page()->assertSee('origem confiável');
+    }
+
     public function test_envio_pode_ser_desligado_por_configuracao(): void
     {
         config(['backup.restore.allow_upload' => false]);
