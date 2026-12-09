@@ -2,7 +2,7 @@
 // celular. No Inbox também semeia o estado de "digitando…" do cliente que o servidor guardou (resources/js/client-presence.js).
 // Fica aqui, e não num `x-data` inline, porque o build CSP do Alpine não aceita método dentro do atributo.
 
-import { consumeEscape } from './escape-consumer.js';
+import { consumeOwnEscape } from './escape-consumer.js';
 
 const KEY = 'ticketDetailsOpen';
 
@@ -28,7 +28,7 @@ document.addEventListener('alpine:init', () => {
 
         // Folha aberta por cima da conversa: Esc fecha só ela (o `x-trap` devolve o foco ao botão Detalhes).
         closeSheet(event) {
-            if (consumeEscape(this.sheet, event)) {
+            if (consumeOwnEscape(this.sheet, event)) {
                 this.sheet = false;
             }
         },

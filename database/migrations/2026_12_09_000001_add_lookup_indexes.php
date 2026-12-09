@@ -28,6 +28,13 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::INDEXES as $name => $definition) {
+            // Um `concurrently` interrompido (deploy morto no meio) deixa o índice inválido, e o `if not exists` nunca o refaria.
+            $invalid = DB::scalar('select 1 from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname = ? and not i.indisvalid', [$name]);
+
+            if ($invalid !== null) {
+                DB::statement("drop index concurrently if exists {$name}");
+            }
+
             DB::statement("create index concurrently if not exists {$name} on {$definition}");
         }
     }

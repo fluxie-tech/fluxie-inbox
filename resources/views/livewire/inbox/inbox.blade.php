@@ -25,7 +25,7 @@
 
     {{-- Conversa --}}
     {{-- `@container`: o cabeçalho e o compositor mudam pela largura desta coluna (muda com a sidebar aberta ou fechada e com o painel de detalhes), não pela da janela. --}}
-    <section id="conversa" tabindex="-1" aria-label="Conversa" data-testid="conversation-column" class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
+    <section id="conversa" aria-label="Conversa" data-testid="conversation-column" class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
         @if ($ticket)
             @include('livewire.inbox.partials.header')
 
