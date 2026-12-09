@@ -71,6 +71,15 @@ class Ticket extends Model
     /** @use HasFactory<TicketFactory> */
     use HasFactory;
 
+    /**
+     * Serializa a abertura de ticket do contato no canal até o fim da transação: duas aberturas simultâneas não disputam o
+     * índice único de um aberto por contato e canal. Ingestão, importação, Nova conversa e fusão de lid usam a mesma chave.
+     */
+    public static function lockOpening(int $contactId, int $channelId): void
+    {
+        DB::select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$contactId.':'.$channelId]);
+    }
+
     protected static function booted(): void
     {
         static::creating(function (Ticket $ticket): void {

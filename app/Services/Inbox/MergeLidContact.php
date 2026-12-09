@@ -14,7 +14,6 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Funde o registro que só tem o lid no registro do telefone, quando o WhatsApp revela os dois do mesmo cliente.
@@ -63,7 +62,7 @@ class MergeLidContact
         $tickets = Ticket::query()->where('contact_id', $lid->id)->where('status', '<>', TicketStatus::ENCERRADO->value)->distinct()->orderBy('channel_id')->get(['channel_id']);
 
         foreach ($tickets as $ticket) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$phone->id.':'.$ticket->channel_id]);
+            Ticket::lockOpening($phone->id, $ticket->channel_id);
         }
     }
 

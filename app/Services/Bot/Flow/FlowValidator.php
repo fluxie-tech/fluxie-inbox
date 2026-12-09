@@ -2,7 +2,6 @@
 
 namespace App\Services\Bot\Flow;
 
-use App\Services\Bot\Nodes\EsperarNode;
 use App\Services\Bot\Vars;
 
 /**
@@ -85,12 +84,11 @@ final class FlowValidator
         }
 
         if ($this->hasLoopWithoutWaiting($flow, array_keys($reachable))) {
-            $errors[] = 'Há um ciclo sem bloco que espere o cliente (Menu, Menu de setores ou Pergunta): a Automação ficaria em laço.';
-        } elseif (($longest = $this->longestWait($flow, array_keys($reachable))) > EsperarNode::MAX_TOTAL_SECONDS) {
-            $errors[] = "Os blocos Esperar somam {$longest} s sem uma pergunta ao cliente no meio; o máximo é ".EsperarNode::MAX_TOTAL_SECONDS.' s.';
+            return [...$errors, 'Há um ciclo sem bloco que espere o cliente (Menu, Menu de setores ou Pergunta): a Automação ficaria em laço.'];
         }
 
-        return $errors;
+        // Só sem laço sem espera: o caminho pelos blocos que não esperam é acíclico.
+        return [...$errors, ...WaitBudget::check($flow, array_keys($reachable))];
     }
 
     /** @return list<string> */
@@ -177,30 +175,6 @@ final class FlowValidator
         }
 
         return $seen;
-    }
-
-    /**
-     * A maior soma de Esperar num caminho entre duas esperas do cliente (uma execução do bot). Só roda sem laço sem espera,
-     * então o caminho pelos blocos que não esperam é acíclico.
-     *
-     * @param  list<string>  $ids
-     */
-    private function longestWait(FlowGraph $flow, array $ids): int
-    {
-        $memo = [];
-
-        $from = function (string $id) use (&$from, &$memo, $flow): int {
-            $type = $flow->type($id);
-
-            if ($type === null || $type->waits()) {
-                return 0;
-            }
-
-            return $memo[$id] ??= ($type === NodeType::Esperar ? EsperarNode::seconds($flow->data($id)) : 0)
-                + max([0, ...array_map($from, $flow->successors($id))]);
-        };
-
-        return max([0, ...array_map($from, $ids)]);
     }
 
     /**

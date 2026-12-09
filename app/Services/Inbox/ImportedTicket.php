@@ -8,7 +8,6 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
-use Illuminate\Support\Facades\DB;
 
 /**
  * O ticket encerrado de importação de uma mensagem: o contato tem vários, separados por pausas de mais de `GAP_HOURS` sem
@@ -22,7 +21,7 @@ class ImportedTicket
     public function __invoke(Channel $channel, Contact $contact, IncomingMessage $incoming): Ticket
     {
         // Mesmo lock do ticket aberto (`IngestMessage`): mensagens simultâneas do contato não criam tickets em duplicidade.
-        DB::select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$contact->id.':'.$channel->id]);
+        Ticket::lockOpening($contact->id, $channel->id);
 
         $sentAt = $incoming->sentAt;
         $near = Ticket::query()
