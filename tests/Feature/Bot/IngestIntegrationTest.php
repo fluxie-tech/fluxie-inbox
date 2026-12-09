@@ -24,6 +24,8 @@ use App\Services\Bot\BotEntry;
 use App\Services\Inbox\IngestMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -154,6 +156,34 @@ class IngestIntegrationTest extends TestCase
         $this->assertSame($this->vendas->id, $fresh?->sector_id);
         $this->assertEqualsWithDelta(now()->timestamp, $fresh?->waiting_since?->timestamp, 5);
         Event::assertDispatched(TicketQueued::class);
+    }
+
+    /** Lock do ticket preso (job morto que não o soltou: até 120 s): a mensagem espera a vez em vez de ir para failed_jobs. */
+    public function test_mensagem_espera_o_lock_do_ticket_preso_sem_se_perder(): void
+    {
+        $this->activate();
+        $this->ingest('false_A1');
+        $job = Queue::pushed(AdvanceBotSessionJob::class)->firstOrFail();
+
+        $queue = Queue::getFacadeRoot()->queue;
+        Queue::swap($queue);
+        $queue->connection('database')->pushOn('bot', $job);
+        $lock = Cache::lock('bot-ticket-'.$this->ticket()->id, 120);
+        $lock->get();
+
+        // As opções do worker da fila `bot` em docker/worker.sh; cada volta devolve o job à fila por 3 s.
+        $work = fn () => $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'bot', '--once' => true, '--tries' => 6, '--sleep' => 0]);
+
+        for ($i = 0; $i < 10; $i++) {
+            $work();
+            $this->travel(4)->seconds();
+        }
+
+        $lock->release();
+        $work();
+
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+        $this->assertSame(['Olá!', "Escolha\n\n1 - Vendas\n2 - Suporte\n\nPara falar com um atendente digite #sair"], $this->botTexts());
     }
 
     public function test_webhook_repetido_nao_reexecuta_o_bot(): void

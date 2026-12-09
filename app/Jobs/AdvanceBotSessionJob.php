@@ -15,10 +15,19 @@ class AdvanceBotSessionJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 6;
+    /**
+     * Sem limite de tentativas: cada `release` por lock ocupado conta uma, e o lock de um job morto dura até 120 s (com 6 a
+     * mensagem ia para failed_jobs em ~18 s). Erro de verdade falha na terceira; o tempo é contado de cada execução, não da fila.
+     */
+    public int $tries = 0;
 
-    /** O bloco Esperar pode segurar a execução por até 30 s; várias esperas somam. */
+    public int $maxExceptions = 3;
+
+    /** As esperas de uma execução somam no máximo 60 s (`EsperarNode::MAX_TOTAL_SECONDS`); o resto é envio. */
     public int $timeout = 120;
+
+    /** Passou do tempo: falha em vez de rodar de novo, o que repetiria ao cliente as mensagens já enviadas. */
+    public bool $failOnTimeout = true;
 
     public function __construct(public readonly int $ticketId, public readonly int $messageId)
     {

@@ -13,10 +13,18 @@ final class EsperarNode extends Node
 
     public const MAX_SECONDS = 30;
 
+    /** Soma das esperas de uma execução (da resposta do cliente até a próxima pergunta): tudo dorme num job de 120 s de timeout. */
+    public const MAX_TOTAL_SECONDS = 60;
+
     public function enter(BotRun $run, NodeData $data): Step
     {
-        $run->fx->wait(max(self::MIN_SECONDS, min(self::MAX_SECONDS, $data->int('segundos', self::MIN_SECONDS))));
+        $run->fx->wait(self::seconds($data));
 
         return Step::next();
+    }
+
+    public static function seconds(NodeData $data): int
+    {
+        return max(self::MIN_SECONDS, min(self::MAX_SECONDS, $data->int('segundos', self::MIN_SECONDS)));
     }
 }
