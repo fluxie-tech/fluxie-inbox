@@ -214,7 +214,7 @@ $table->dropColumn('legacy_flag');
 ### Não escalar o worker
 
 O `worker` roda vários processos de fila no mesmo container (um por tipo de trabalho). Não use réplicas dele: com mais de um
-processo nas filas de envio e do Google, a ordem das mensagens se perde.
+processo nas filas de envio, do Google e do bot, a ordem das mensagens se perde.
 
 ## 5. Diagnóstico
 

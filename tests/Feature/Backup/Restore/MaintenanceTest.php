@@ -142,6 +142,7 @@ class MaintenanceTest extends TestCase
             ['redis', 'default'],
             ['redis', 'google'],
             ['redis', 'media'],
+            ['redis', 'bot'],
             ['redis_history', 'history'],
         ];
 

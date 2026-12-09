@@ -3,6 +3,7 @@
 namespace Tests\Feature\Inbox;
 
 use App\Events\MessageCreated;
+use App\Jobs\AdvanceBotSessionJob;
 use App\Jobs\ConfirmChannelDownJob;
 use App\Jobs\DrainOutboxJob;
 use App\Jobs\GoOfflineJob;
@@ -36,6 +37,8 @@ class QueueRoutingTest extends TestCase
             'caixa de saida' => [new DrainOutboxJob(1), 'outbound'],
             'offline' => [new GoOfflineJob(1, 'x'), 'outbound'],
             'google' => [new SyncContactToGoogleJob(1), 'google'],
+            // O Esperar dorme dentro do job: na fila de entrada, seguraria o recebimento de todos os canais.
+            'bot' => [new AdvanceBotSessionJob(1, 1), 'bot'],
         ];
     }
 
@@ -71,7 +74,7 @@ class QueueRoutingTest extends TestCase
     {
         $script = (string) file_get_contents(base_path('docker/worker.sh'));
 
-        foreach (['inbound', 'outbound', 'realtime', 'google', 'default', 'history', 'media'] as $queue) {
+        foreach (['inbound', 'outbound', 'realtime', 'google', 'default', 'history', 'media', 'bot'] as $queue) {
             $this->assertMatchesRegularExpression('/--queue=[a-z,]*\b'.$queue.'\b/', $script, "worker.sh não consome a fila {$queue}");
         }
     }
