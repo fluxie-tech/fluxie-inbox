@@ -20,7 +20,7 @@ class SaveUser
         'email.email' => 'E-mail inválido.',
         'email.unique' => 'Já existe um usuário com esse e-mail.',
         'password.required' => 'Defina uma senha.',
-        'password.min' => 'A senha precisa ter ao menos 8 caracteres.',
+        'password.min' => 'A senha precisa ter ao menos :min caracteres.',
     ];
 
     /**
@@ -76,6 +76,10 @@ class SaveUser
         // Setores e papel decidem quais respostas rápidas a pessoa vê.
         if ($sectorsChanged || (! $creating && $oldRole !== $role)) {
             QuickRepliesChanged::dispatch();
+        }
+
+        if (! $creating && in_array('password', $dirty, true)) {
+            $user->endOtherSessions();
         }
 
         $this->audit($actor, $user, $creating, $dirty, $oldRole, $sectorsChanged);

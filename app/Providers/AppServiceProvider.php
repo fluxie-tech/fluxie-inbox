@@ -53,8 +53,9 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configureGates(): void
     {
-        Gate::define('admin', fn (User $user): bool => $user->isAdmin());
-        Gate::define('supervisor', fn (User $user): bool => $user->canSeeAllSectors());
+        // Inativo não passa nem com sessão ou cookie que sobrou de antes da desativação.
+        Gate::define('admin', fn (User $user): bool => $user->active && $user->isAdmin());
+        Gate::define('supervisor', fn (User $user): bool => $user->active && $user->canSeeAllSectors());
     }
 
     /**

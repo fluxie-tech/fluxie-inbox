@@ -94,6 +94,7 @@ new #[Title('Segurança')] class extends Component {
         Auth::user()->update([
             'password' => $validated['password'],
         ]);
+        Auth::user()->endOtherSessions();
 
         $this->reset('current_password', 'password', 'password_confirmation');
 
