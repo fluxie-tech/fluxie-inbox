@@ -69,7 +69,9 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 180),
-            'block_for' => null,
+            // O worker espera o job no BLPOP em vez de dormir 3 s com a fila vazia: o aviso de tela (fila `realtime`) saía com até 3 s de atraso.
+            // Com várias filas no mesmo worker, só a primeira bloqueia (`RedisQueue::pop`); as outras esperam no máximo isto.
+            'block_for' => 5,
             'after_commit' => false,
         ],
 

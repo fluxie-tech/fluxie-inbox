@@ -257,6 +257,7 @@ class Inbox extends Component
 
         // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
         Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success');
+        $this->dispatch('ticket-closed');
         $this->notice = null;
         $this->reset('ticketId', 'draft', 'replyToId');
         $this->discardAttachments();

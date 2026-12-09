@@ -62,6 +62,17 @@ class InboxQueueComponentTest extends TestCase
         $other->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => $reply->id, 'type' => 'message.created', 'direction' => 'out'])->assertSee('Resposta nova');
     }
 
+    /** Quem encerra vê o card sumir na hora: o aviso do websocket passa pela fila `realtime` e chega depois. */
+    public function test_encerrar_no_painel_tira_o_card_sem_esperar_o_websocket(): void
+    {
+        $ticket = $this->ticket('Bruno Encerrado');
+        $queue = $this->queue()->assertSee('Bruno Encerrado');
+
+        $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+
+        $queue->dispatch('ticket-closed')->assertDontSee('Bruno Encerrado');
+    }
+
     public function test_aba_e_etiqueta_ficam_na_url(): void
     {
         $tag = Tag::factory()->create();
