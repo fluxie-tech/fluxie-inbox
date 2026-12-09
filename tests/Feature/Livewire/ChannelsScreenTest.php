@@ -16,7 +16,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -518,16 +517,6 @@ class ChannelsScreenTest extends TestCase
     {
         Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => Channel::factory()->create()])
             ->call('ask', 'drop')->assertSet('confirming', null);
-    }
-
-    public function test_recuperacao_pedida_no_canal_conectado_segue_com_o_poll_do_resultado(): void
-    {
-        Queue::fake();
-        $channel = Channel::factory()->connected()->create();
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->call('recover')
-            ->assertSet('recoverPending', true);
     }
 
     public function test_desconectar_pede_confirmacao_e_so_desconecta_ao_confirmar(): void

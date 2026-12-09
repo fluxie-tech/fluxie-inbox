@@ -53,7 +53,7 @@ class TeamPageTest extends TestCase
         }
     }
 
-    public function test_equipe_nao_assina_canal_por_conversa(): void
+    public function test_lista_so_aguardando_e_em_atendimento_com_protocolo_e_contato(): void
     {
         $aguardando = $this->ticket(TicketStatus::AGUARDANDO);
         $atendendo = $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create());

@@ -34,6 +34,7 @@ class ClosingPageTest extends TestCase
         $this->actingAs($supervisor)->get('/configuracoes/encerramento')->assertForbidden();
         Livewire::actingAs($supervisor)->test(Closing::class)->assertForbidden();
         $this->assertSame(3, CloseReason::query()->count());
+        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/configuracoes/encerramento')->assertOk();
     }
 
     public function test_supervisor_nao_muda_nada_nem_forjando_a_chamada(): void

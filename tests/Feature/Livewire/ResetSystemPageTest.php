@@ -53,7 +53,7 @@ class ResetSystemPageTest extends TestCase
             ->set('resetPassword', $password);
     }
 
-    public function test_desligado_mostra_o_texto_sem_botao(): void
+    public function test_desligado_mostra_o_texto(): void
     {
         config(['fluxie.allow_reset' => false]);
 

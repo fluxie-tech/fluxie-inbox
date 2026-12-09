@@ -172,7 +172,7 @@ class SystemPageTest extends TestCase
         Livewire::actingAs($this->admin())->test(System::class)->call('askUpdate')->assertSet('composeEdited', true)->assertSee('editado');
     }
 
-    public function test_atualizacao_aberta_mostra_os_passos_e_atualiza_sozinha(): void
+    public function test_atualizacao_aberta_mostra_os_passos(): void
     {
         SystemUpdate::start(null, '0.1.0', '0.2.0')?->moveTo(UpdateStatus::Backup);
 
@@ -223,6 +223,24 @@ class SystemPageTest extends TestCase
 
         $this->assertSame(0, SystemUpdate::query()->count());
         Queue::assertNothingPushed();
+        Http::assertNothingSent();
+    }
+
+    /** @return array<string, array{\Closure, string}> */
+    public static function semServicoOuVersao(): array
+    {
+        return array_intersect_key(self::semCondicaoParaAtualizar(), array_flip(['sem uuid do Coolify', 'versão de desenvolvimento']));
+    }
+
+    /** O pré-voo grava no Coolify: sem Service ou com versão de desenvolvimento, testar a conexão não chama nada. */
+    #[DataProvider('semServicoOuVersao')]
+    public function test_testar_conexao_nao_chama_o_coolify_sem_service_ou_em_desenvolvimento(\Closure $arrange): void
+    {
+        Http::fake();
+        $arrange();
+
+        Livewire::actingAs($this->admin())->test(System::class)->call('testConnection')->assertSet('connectionMessage', null)->assertSet('connectionErrors', []);
+
         Http::assertNothingSent();
     }
 

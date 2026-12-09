@@ -57,6 +57,7 @@ class GoogleConnectionTest extends TestCase
         $this->get('/configuracoes/google')->assertForbidden();
         $this->get('/configuracoes/google/redirect')->assertForbidden();
         $this->get('/configuracoes/google/callback')->assertForbidden();
+        $this->actingAs($this->admin())->get('/configuracoes/google')->assertOk();
     }
 
     public function test_redirect_pede_acesso_offline_consentimento_e_os_escopos(): void
