@@ -72,11 +72,6 @@ class BackupCatalog
         return null;
     }
 
-    public function totalBytes(): int
-    {
-        return array_sum(array_map(fn (BackupFile $file): int => $file->size, $this->all()));
-    }
-
     /** Apaga o que passa da retenção de cada tipo (`config('backup.keep')`) e devolve quantos apagou. */
     public function prune(): int
     {

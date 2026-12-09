@@ -29,9 +29,6 @@ final class RestoreRun
 
     public bool $swapped = false;
 
-    /** O ponto sem volta: o sistema já saiu da manutenção e grava no banco novo; falha depois daqui não desfaz a troca. */
-    public bool $committed = false;
-
     /** O desfazer da troca falhou: o sistema fica em manutenção para ninguém gravar num banco meio migrado. */
     public bool $keepDown = false;
 

@@ -58,7 +58,6 @@ class BackupCatalogTest extends TestCase
         $this->assertSame(BackupKind::Manual, $all[0]->kind);
         $this->assertSame(5, $all[0]->size);
         $this->assertSame('2026-11-13 02:15', $all[0]->createdAt->format('Y-m-d H:i'));
-        $this->assertSame(8, $this->catalog()->totalBytes());
     }
 
     public function test_lista_com_o_tamanho_da_propria_listagem_sem_size_por_arquivo(): void

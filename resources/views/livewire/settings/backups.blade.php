@@ -90,7 +90,7 @@
                             <li>O arquivo é restaurado num banco novo, com o sistema no ar, e conferido.</li>
                         @endif
                         <li>Alguns segundos em manutenção: o banco atual vira um banco guardado e o novo assume o lugar.</li>
-                        <li>O esquema é atualizado e as filas voltam. As mensagens do WhatsApp posteriores ao backup são recuperadas (até 72 h).</li>
+                        <li>O esquema é atualizado e as filas voltam. As mensagens do WhatsApp posteriores ao backup são recuperadas (até {{ config('backup.restore.recover_hours') }} h).</li>
                         <li>O banco anterior fica guardado por {{ config('backup.restore.keep_old_days') }} dias; dá para voltar a ele por aqui.</li>
                     </ol>
                     <p class="mt-2">Quem estiver usando o sistema vê a página de manutenção. Se o seu usuário não existir no banco restaurado, você precisará entrar de novo.</p>
