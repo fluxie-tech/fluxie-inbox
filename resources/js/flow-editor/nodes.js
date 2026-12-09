@@ -70,7 +70,8 @@ export const BLOCKS = {
     midia: {
         icon: 'image',
         label: 'Enviar mídia',
-        palette: true,
+        // Fora da paleta até existir envio do arquivo pela tela: hoje nada grava em bot/. Fluxos antigos com o bloco continuam abrindo.
+        palette: false,
         data: { path: '', legenda: '' },
         fields: [
             { key: 'path', label: 'Caminho do arquivo (na pasta bot/ do armazenamento)', kind: 'text' },

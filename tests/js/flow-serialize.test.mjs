@@ -56,6 +56,7 @@ test('todo bloco da paleta tem rótulo e dados iniciais; só o início não entr
     assert.deepEqual(defaultData('menu').opcoes, ['Opção 1', 'Opção 2']);
     assert.equal(defaultData('pergunta').validacao, 'texto');
     assert.equal(BLOCKS.inicio.palette, false);
+    assert.equal(BLOCKS.midia.palette, false);
     assert.equal(BLOCKS.mensagem.palette, true);
 });
 
