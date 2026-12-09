@@ -87,8 +87,8 @@ class BackupCatalog
             $seen[$file->kind->value] = ($seen[$file->kind->value] ?? 0) + 1;
 
             if ($seen[$file->kind->value] > $this->keep($file->kind)) {
-                $this->disk()->delete($file->name);
-                $deleted++;
+                // O disco não lança (throw=false): só conta o que de fato saiu.
+                $this->disk()->delete($file->name) && $deleted++;
             }
         }
 

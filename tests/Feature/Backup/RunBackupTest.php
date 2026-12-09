@@ -156,6 +156,25 @@ class RunBackupTest extends TestCase
         }
     }
 
+    /** A tela mostra só "não foi possível gravar"; a causa (bucket cheio, 5xx) tem de chegar ao log. */
+    public function test_erro_ao_gravar_no_bucket_deixa_a_causa_no_log(): void
+    {
+        $this->travelTo('2026-11-12 05:15:00');
+        $this->fakePgDump();
+        $partial = Mockery::mock(Storage::disk('backups'))->makePartial();
+        $partial->shouldReceive('writeStream')->andThrow(new RuntimeException('bucket cheio'));
+        Storage::set('backups', $partial);
+        Exceptions::fake();
+
+        try {
+            $this->run_();
+            $this->fail('o backup devia falhar');
+        } catch (DumpFailed) {
+        }
+
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'bucket cheio');
+    }
+
     public function test_copia_semanal_que_falha_nao_derruba_o_diario(): void
     {
         $this->travelTo('2026-11-16 01:30:00'); // domingo em São Paulo
