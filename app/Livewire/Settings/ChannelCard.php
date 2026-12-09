@@ -70,6 +70,11 @@ class ChannelCard extends Component
     {
         $this->reset('errorMessage', 'sentMessage');
 
+        // Desativado só volta por Reativar; uma aba antiga ainda pode mostrar o botão de conectar.
+        if (! $this->channel->active) {
+            return;
+        }
+
         $this->validate([
             'backfillDays' => $this->backfill
                 ? ['required', 'integer', 'min:1', 'max:30']
@@ -144,7 +149,7 @@ class ChannelCard extends Component
         }
     }
 
-    /** Remove a sessão no WAHA. O canal e os tickets ficam; readicionar a mesma sessão os reaproveita. */
+    /** Remove a sessão no WAHA. O canal e os tickets ficam; Conectar no cartão cria a sessão de novo. */
     public function deleteSession(ChannelLink $link): void
     {
         $this->reset('errorMessage', 'qr', 'qrValue', 'pairingCode', 'confirming');
@@ -213,6 +218,10 @@ class ChannelCard extends Component
     public function requestPairingCode(ChannelLink $link): void
     {
         $this->reset('errorMessage', 'pairingCode');
+
+        if (! $this->channel->active) {
+            return;
+        }
 
         $phone = $this->onlyDigits($this->pairingPhone);
 

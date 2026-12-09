@@ -30,7 +30,7 @@
 
                 <p class="mt-2 text-xs leading-relaxed text-ink-3">
                     Cada número tem sua sessão no WAHA. Depois de adicionar, use Conectar no cartão do número.
-                    Para voltar um número que você excluiu, use o mesmo nome de sessão: o canal e os tickets dele são reaproveitados.
+                    Para voltar um número cuja sessão você excluiu, use Conectar no cartão dele: o canal e os tickets continuam lá.
                     Outro nome cria um canal novo, sem o histórico.
                 </p>
             </div>
