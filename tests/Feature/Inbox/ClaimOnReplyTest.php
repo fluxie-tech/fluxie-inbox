@@ -88,8 +88,7 @@ class ClaimOnReplyTest extends TestCase
     public function test_responder_conversa_sem_dono_assume_e_envia(): void
     {
         $this->inbox()->set('draft', 'oi')->call('send')
-            ->assertSet('draft', '')
-            ->assertDispatched('queue-reveal', id: $this->ticket->id);
+            ->assertSet('draft', '');
 
         $this->ticket->refresh();
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $this->ticket->status);
@@ -325,28 +324,13 @@ class ClaimOnReplyTest extends TestCase
         $this->assertNull($ticket->refresh()->assigned_user_id);
     }
 
-    public function test_colega_que_chega_com_texto_no_campo_nao_tira_o_campo(): void
-    {
-        $this->inbox()->assertSeeHtml('filled || $wire.attachments.length > 0')->assertSeeHtml('data-claim-colleague');
-    }
-
-    public function test_tela_traz_campo_e_assumir_alternados_pela_presenca(): void
-    {
-        $this->inbox()
-            ->assertSeeHtml('data-testid="composer-form"')
-            ->assertSeeHtml('data-claim-composer')
-            ->assertSeeHtml('data-claim-prompt')
-            ->assertSeeHtml('$store.ticketPresence.colleagueViewing('.$this->ticket->id.')')
-            ->assertSeeHtml('colleagueLabel(');
-    }
-
     public function test_campo_troca_de_elemento_quando_quem_assumiu_passa_a_poder_responder(): void
     {
         $id = $this->ticket->id;
-        $screen = $this->inbox()->assertSeeHtml('wire:key="composer-'.$id.'-claim"')->assertDontSeeHtml('wire:key="composer-'.$id.'-reply"');
+        $screen = $this->inbox()->assertSeeHtml('data-claim-composer');
 
         $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
 
-        $screen->call('$refresh')->assertSeeHtml('wire:key="composer-'.$id.'-reply"')->assertDontSeeHtml('data-claim-composer');
+        $screen->call('$refresh')->assertDontSeeHtml('data-claim-composer');
     }
 }

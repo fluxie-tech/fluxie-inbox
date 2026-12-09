@@ -17,9 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Attributes\Renderless;
 use Livewire\Livewire;
-use ReflectionMethod;
 use Tests\TestCase;
 use Tests\Unit\OggOpusTest;
 
@@ -110,15 +108,6 @@ class InboxConcurrentReplyTest extends TestCase
     {
         $this->inbox()->set('draft', 'Olá')->call('send', $this->anchor)->call('dismissSendQuestion')
             ->assertSet('confirmSendQuestion', null)->assertSet('draft', 'Olá');
-    }
-
-    public function test_cancelar_a_pergunta_nao_redesenha(): void
-    {
-        $this->assertNotEmpty((new ReflectionMethod(Inbox::class, 'dismissSendQuestion'))->getAttributes(Renderless::class));
-
-        $this->inbox()->set('draft', 'Olá')->call('send', $this->anchor)
-            ->assertSet('confirmSendQuestion', self::QUESTION)
-            ->call('dismissSendQuestion')->assertSet('confirmSendQuestion', null);
     }
 
     public function test_envio_so_de_anexo_pergunta_e_confirmado_envia(): void

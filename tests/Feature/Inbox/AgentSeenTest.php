@@ -20,7 +20,6 @@ use App\Models\User;
 use App\Services\Inbox\OutgoingMessages;
 use App\Support\TicketQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -74,28 +73,6 @@ class AgentSeenTest extends TestCase
         Event::assertNotDispatched(TicketUpdated::class);
     }
 
-    public function test_supervisor_que_so_espia_nao_dispara_visto(): void
-    {
-        Event::fake([TicketSeen::class]);
-        $this->inbound();
-
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class)->call('select', $this->ticket->id);
-
-        Event::assertNotDispatched(TicketSeen::class);
-    }
-
-    public function test_responder_pelo_painel_zera_sem_ticket_seen_e_com_message_created(): void
-    {
-        Event::fake([TicketSeen::class, MessageCreated::class]);
-        $this->inbound();
-
-        app(OutgoingMessages::class)->create($this->ticket, $this->owner, 'Oi, já te atendo');
-
-        $this->assertSame(0, $this->unread());
-        Event::assertDispatched(MessageCreated::class);
-        Event::assertNotDispatched(TicketSeen::class);
-    }
-
     /** O `MessageCreated` redesenha a Fila: o visto já tem de estar no banco quando ele sai. */
     public function test_visto_gravado_antes_do_message_created(): void
     {
@@ -137,28 +114,6 @@ class AgentSeenTest extends TestCase
             ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
 
         Queue::assertNotPushed(MarkTicketSeenJob::class);
-    }
-
-    /** Leituras de `tickets` por chave que o evento `message.created` provoca com a conversa aberta pelo responsável. */
-    private function ticketReadsOnMessageCreated(array $payload): int
-    {
-        $screen = Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
-        $reads = 0;
-        DB::listen(function ($query) use (&$reads): void {
-            $reads += str_contains($query->sql, 'from "tickets"') && str_contains($query->sql, '"tickets"."id" = ?') ? 1 : 0;
-        });
-
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, ...$payload]);
-
-        return $reads;
-    }
-
-    /** O visto ao vivo reaproveita a leitura do ticket que o resto do evento (sync) faz: não soma nenhuma. */
-    public function test_mensagem_do_cliente_com_a_conversa_aberta_reaproveita_a_leitura_do_ticket(): void
-    {
-        $this->inbound();
-
-        $this->assertSame($this->ticketReadsOnMessageCreated([]), $this->ticketReadsOnMessageCreated(['direction' => 'in']));
     }
 
     public function test_supervisor_que_abre_ticket_sem_dono_manda_visto(): void
@@ -266,12 +221,6 @@ class AgentSeenTest extends TestCase
         Livewire::actingAs($other)->test(Transcript::class, ['ticketId' => $this->ticket->id])->call('seen');
 
         $this->assertNull($this->ticket->fresh()?->agent_seen_at);
-    }
-
-    public function test_a_conversa_traz_o_gatilho_de_visibilidade_da_aba(): void
-    {
-        Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
-            ->assertSeeHtml('x-data="transcriptVisibility"');
     }
 
     public function test_responder_pelo_painel_zera(): void

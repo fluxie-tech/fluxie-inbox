@@ -25,14 +25,15 @@ trait ActsOnMessages
     /** Responder: a barra aparece sobre o campo e o próximo envio sai citando esta mensagem. */
     public function reply(int $messageId): void
     {
-        $message = Message::query()->where('ticket_id', $this->selected()->id)->whereNotNull('wa_message_id')->find($messageId);
+        $ticket = $this->selected();
+        $message = Message::query()->where('ticket_id', $ticket->id)->whereNotNull('wa_message_id')->find($messageId);
 
         if ($message === null) {
             return;
         }
 
         // Quem só pode assumir também cita: o envio assume.
-        $this->authorizeCompose($this->selected());
+        $this->authorizeCompose($ticket);
         $this->replyToId = $message->id;
         $this->dispatch('composer-focus');
     }

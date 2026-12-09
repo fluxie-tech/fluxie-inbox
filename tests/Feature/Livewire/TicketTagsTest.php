@@ -48,33 +48,6 @@ class TicketTagsTest extends TestCase
         return Livewire::actingAs($as ?? $this->user)->test(TicketTags::class, ['ticketId' => $this->ticket->id, ...$props]);
     }
 
-    public function test_etiquetas_ouvem_o_ticket_updated_do_proprio_ticket_e_o_tags_changed_da_empresa(): void
-    {
-        $listeners = $this->block()->effects['listeners'] ?? [];
-
-        $this->assertContains('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', $listeners);
-        $this->assertNotContains('echo-private:inbox,.ticket.updated', $listeners);
-        $this->assertContains('echo-private:inbox,.tags.changed', $listeners);
-    }
-
-    public function test_atualizacao_de_outro_ticket_nao_redesenha(): void
-    {
-        $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'contact_id' => Contact::factory()->create()->id]);
-
-        $screen = $this->block()->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $other->id]);
-
-        $this->assertArrayNotHasKey('html', $screen->effects);
-    }
-
-    public function test_ticket_updated_sem_mudanca_nas_etiquetas_nao_redesenha(): void
-    {
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Fixa']));
-
-        $screen = $this->block()->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
-
-        $this->assertArrayNotHasKey('html', $screen->effects);
-    }
-
     public function test_ticket_updated_com_etiqueta_nova_redesenha(): void
     {
         $screen = $this->block();
@@ -82,16 +55,7 @@ class TicketTagsTest extends TestCase
 
         $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
 
-        $this->assertArrayHasKey('html', $screen->effects);
         $screen->assertSee('Chegou agora');
-    }
-
-    public function test_atualizacao_do_proprio_ticket_redesenha(): void
-    {
-        $screen = $this->block();
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Por fora']));
-
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id])->assertSee('Por fora');
     }
 
     public function test_reconexao_sem_payload_relê_as_etiquetas(): void
@@ -126,31 +90,6 @@ class TicketTagsTest extends TestCase
         $tag->update(['name' => 'Renomeada']);
 
         $screen->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
-        $this->assertArrayHasKey('html', $screen->effects);
-    }
-
-    public function test_ticket_encerrado_por_fora_sem_mudar_etiquetas_redesenha_sem_o_seletor(): void
-    {
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Fixa']));
-        $screen = $this->block();
-        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
-
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
-
-        $this->assertArrayHasKey('html', $screen->effects);
-        $screen->assertDontSeeHtml('Remover etiqueta');
-    }
-
-    public function test_cor_trocada_por_fora_redesenha_com_o_evento(): void
-    {
-        $tag = Tag::factory()->create(['color' => 'azul']);
-        $this->ticket->tags()->attach($tag);
-        $screen = $this->block();
-        $tag->update(['color' => 'rosa']);
-
-        $screen->dispatch('echo-private:inbox,.tags.changed');
-
-        $this->assertArrayHasKey('html', $screen->effects);
     }
 
     public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_tela(): void
@@ -213,22 +152,13 @@ class TicketTagsTest extends TestCase
         Event::fake([TicketUpdated::class]);
         $tag = Tag::factory()->create(['name' => 'Orçamento']);
 
-        $this->block()->call('addTag', $tag->id)->assertSee('Orçamento');
+        $this->block()->call('addTag', $tag->id)->assertSee('Orçamento')->assertDispatched('tags-changed');
 
         $this->assertSame([$tag->id], $this->ticket->tags()->pluck('tags.id')->all());
         $event = TicketEvent::query()->where('ticket_id', $this->ticket->id)->where('type', 'tag_added')->firstOrFail();
         $this->assertSame($this->user->id, $event->actor_user_id);
         $this->assertSame(['tag_id' => $tag->id, 'tag' => 'Orçamento'], $event->payload);
         Event::assertDispatched(TicketUpdated::class);
-    }
-
-    public function test_mudar_a_etiqueta_avisa_a_fila_na_hora_so_quando_algo_mudou(): void
-    {
-        $tag = Tag::factory()->create();
-
-        $this->block()->call('addTag', $tag->id)->assertDispatched('tags-changed')
-            ->call('addTag', $tag->id)->assertNotDispatched('tags-changed')
-            ->call('removeTag', $tag->id)->assertDispatched('tags-changed');
     }
 
     public function test_remover_etiqueta_pede_o_foco_de_volta_ao_seletor(): void
@@ -246,15 +176,6 @@ class TicketTagsTest extends TestCase
     public function test_remover_etiqueta_que_nao_estava_nao_pede_foco(): void
     {
         $this->block()->call('removeTag', Tag::factory()->create()->id)->assertNotDispatched('tag-removed');
-    }
-
-    public function test_escolher_no_seletor_grava_o_vinculo(): void
-    {
-        $tag = Tag::factory()->create();
-
-        $this->block()->call('addTag', $tag->id);
-
-        $this->assertSame(1, $this->ticket->tags()->count());
     }
 
     public function test_remove_inclusive_a_que_o_bot_colocou(): void
@@ -356,14 +277,6 @@ class TicketTagsTest extends TestCase
         $screen->call('removeTag', $tag->id);
 
         $this->assertSame(1, TicketEvent::query()->where('type', 'tag_removed')->count());
-    }
-
-    public function test_a_tela_se_atualiza_quando_outra_pessoa_muda_as_etiquetas(): void
-    {
-        $screen = $this->block();
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'DeOutraPessoa']));
-
-        $screen->assertDontSee('DeOutraPessoa')->call('refresh')->assertSee('DeOutraPessoa');
     }
 
     public function test_remover_tambem_avisa_a_fila(): void

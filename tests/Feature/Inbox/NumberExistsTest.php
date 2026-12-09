@@ -3,11 +3,14 @@
 namespace Tests\Feature\Inbox;
 
 use App\Models\Channel;
+use App\Services\Inbox\ConversationNotStarted;
+use App\Services\Inbox\WhatsAppNumber;
 use App\Services\Waha\WahaClient;
 use App\Services\Waha\WahaContacts;
 use App\Services\Waha\WahaRequestException;
 use App\Support\TicketEventText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -49,6 +52,16 @@ class NumberExistsTest extends TestCase
         $this->expectException(WahaRequestException::class);
 
         (new WahaContacts(new WahaClient(Channel::factory()->create())))->numberExists('5516999999999@c.us');
+    }
+
+    public function test_waha_que_nao_responde_vira_aviso_e_nao_erro_500(): void
+    {
+        Http::fake(['*/api/contacts/check-exists*' => fn () => throw new ConnectionException('timeout')]);
+
+        $this->expectException(ConversationNotStarted::class);
+        $this->expectExceptionMessage('Não foi possível confirmar o número agora.');
+
+        app(WhatsAppNumber::class)->assertExists('5516999999999@c.us', Channel::factory()->create());
     }
 
     public function test_evento_de_conversa_iniciada_tem_rotulo(): void

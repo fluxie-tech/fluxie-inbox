@@ -14,7 +14,7 @@ class WahaMedia
     /** O WAHA baixa a mídia do WhatsApp antes de responder: foto em HD, vídeo e documento passam dos 15 s padrão. */
     private const DOWNLOAD_TIMEOUT_SECONDS = 90;
 
-    private const SEND_TIMEOUT_SECONDS = 90;
+    public const SEND_TIMEOUT_SECONDS = 90;
 
     public function __construct(private readonly WahaClient $client) {}
 

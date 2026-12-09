@@ -46,12 +46,16 @@ final class ReplyClaim
 
     /**
      * O aviso de quem não conseguiu assumir: "Você já assumiu" se a conversa é do próprio usuário (a mesma pessoa em outra aba),
-     * senão o primeiro nome de quem ficou com ela, ou "Outra pessoa" se ninguém ficou.
+     * senão o primeiro nome de quem ficou com ela. Sem responsável (voltou ao bot, usuário inativado) ninguém assumiu: só não dá mais.
      */
     public function lost(User $user, Ticket $ticket): string
     {
         if ($ticket->assigned_user_id === $user->id) {
             return 'Você já assumiu esta conversa.';
+        }
+
+        if ($ticket->assigned_user_id === null) {
+            return 'Esta conversa não está mais disponível para assumir.';
         }
 
         $name = $ticket->assignee?->name;

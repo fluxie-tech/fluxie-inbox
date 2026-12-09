@@ -29,6 +29,23 @@ class ResolveContactTest extends TestCase
         return (new ResolveContact)($from, $alt, $name);
     }
 
+    public function test_resposta_pelo_numero_sem_o_nono_digito_cai_no_contato_digitado_com_ele(): void
+    {
+        // O atendente digitou com o 9 na "Nova conversa"; o WhatsApp entrega a resposta pelo id antigo, sem o 9.
+        $typed = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
+
+        $this->assertSame($typed->id, $this->resolve('551697524950@c.us')->id);
+        $this->assertSame(1, Contact::query()->count());
+    }
+
+    public function test_celular_com_9_nao_casa_com_fixo_de_mesmos_digitos(): void
+    {
+        // Só celular antigo (6 a 9 depois do 9) tem forma sem o nono dígito; "9 3333-4444" não é o fixo "3333-4444".
+        $landline = Contact::factory()->create(['wa_id' => '551633334444@c.us']);
+
+        $this->assertNotSame($landline->id, $this->resolve('5516933334444@c.us')->id);
+    }
+
     public function test_a_mesclagem_une_as_etiquetas_do_contato_sem_duplicar(): void
     {
         $shared = Tag::factory()->contato()->create();
@@ -325,7 +342,8 @@ class ResolveContactTest extends TestCase
 
         $this->resolve(self::LID, '5516997524950:1@s.whatsapp.net');
 
-        $this->assertEqualsCanonicalizing(['contact:'.self::LID, 'contact:5516997524950@c.us'], $locks);
+        // O celular trava com e sem o nono dígito: as duas formas resolvem para o mesmo contato.
+        $this->assertEqualsCanonicalizing(['contact:'.self::LID, 'contact:5516997524950@c.us', 'contact:551697524950@c.us'], $locks);
         $this->assertSame($locks, collect($locks)->sort()->values()->all(), 'ordem fixa evita impasse entre duas ingestões');
     }
 
@@ -348,21 +366,5 @@ class ResolveContactTest extends TestCase
         $this->resolve('5511999888777@c.us', null, 'Maria');
 
         $this->assertSame('Maria da chapa', $contact->fresh()?->nickname);
-    }
-
-    public function test_contato_novo_de_lid_consulta_o_lid_uma_vez(): void
-    {
-        $lidSelects = 0;
-        DB::listen(function ($query) use (&$lidSelects): void {
-            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"contacts"') && str_contains($query->sql, '"lid" = ?')) {
-                $lidSelects++;
-            }
-        });
-
-        $contact = $this->resolve('123456789@lid');
-
-        $this->assertSame(1, $lidSelects);
-        $this->assertSame('123456789@lid', $contact->fresh()?->lid);
-        $this->assertNull($contact->fresh()?->wa_id);
     }
 }

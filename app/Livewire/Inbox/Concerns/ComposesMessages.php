@@ -421,7 +421,9 @@ trait ComposesMessages
         $ticket = $this->ticketId === null ? null : $this->lookup()->readable($this->user(), $this->ticketId);
 
         if ($ticket === null) {
-            Ticket::findOrFail($this->ticketId);
+            if ($this->ticketId !== null) {
+                Ticket::findOrFail($this->ticketId);
+            }
             $this->notice = 'Esta conversa não está mais disponível para você.';
         }
 

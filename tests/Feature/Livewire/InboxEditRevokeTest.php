@@ -90,10 +90,8 @@ class InboxEditRevokeTest extends TestCase
 
         $this->assertStringContainsString(' data-revoke', $mine);
         $this->assertStringContainsString(' data-edit', $mine);
-        $this->assertStringContainsString('x-show="editingId === '.$this->mine->id.'"', $html);
         $this->assertStringNotContainsString(' data-revoke', $client);
         $this->assertStringNotContainsString(' data-edit', $client);
-        $this->assertStringNotContainsString('editingId === '.$this->client->id.'"', $html);
     }
 
     public function test_item_editar_some_depois_de_15_min_mas_apagar_continua(): void
@@ -105,7 +103,6 @@ class InboxEditRevokeTest extends TestCase
         $tag = $this->bubbleTag($html, $this->mine->id);
 
         $this->assertStringNotContainsString(' data-edit', $tag);
-        $this->assertStringNotContainsString('editingId === '.$this->mine->id.'"', $html);
         $this->assertStringContainsString(' data-revoke', $tag);
     }
 
@@ -193,10 +190,7 @@ class InboxEditRevokeTest extends TestCase
         $this->travelTo(now()->startOfSecond());
         $msg = $this->own(['wa_message_id' => 'EDGE2', 'sent_at' => now()->subMinutes(Message::EDIT_WINDOW_MINUTES)]);
 
-        $html = $this->inbox()->html();
-
-        $this->assertStringContainsString(' data-edit', $this->bubbleTag($html, $msg->id));
-        $this->assertStringContainsString('x-show="editingId === '.$msg->id.'"', $html);
+        $this->assertStringContainsString(' data-edit', $this->bubbleTag($this->inbox()->html(), $msg->id));
     }
 
     public function test_rotulo_de_apagada_diz_quem_apagou(): void

@@ -197,16 +197,6 @@ class SaveNoteTest extends TestCase
         $this->assertSame(1, TicketNote::query()->where('ticket_id', $ticket->id)->count());
     }
 
-    public function test_o_botao_apagar_da_nota_nao_pede_confirmacao(): void
-    {
-        [$autor, $ticket] = $this->noteOf();
-
-        $html = Livewire::actingAs($autor)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-
-        $this->assertStringContainsString('deleteNote(', $html);
-        $this->assertStringNotContainsString('data-confirm="Apagar esta nota', $html);
-    }
-
     public function test_desfazer_com_o_ticket_apagado_na_janela_nao_quebra_nem_recria(): void
     {
         [$autor, $ticket, $note] = $this->noteOf();

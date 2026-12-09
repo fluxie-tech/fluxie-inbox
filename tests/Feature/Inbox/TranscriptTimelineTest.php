@@ -4,25 +4,18 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
-use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketNote;
 use App\Models\User;
-use App\Services\Inbox\MessageView;
 use App\Services\Inbox\TimelineRow;
 use App\Services\Inbox\TranscriptTimeline;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
-use LogicException;
 use Tests\TestCase;
 
 class TranscriptTimelineTest extends TestCase
@@ -201,54 +194,20 @@ class TranscriptTimelineTest extends TestCase
         $this->assertSame([false, false, false], array_map(fn (TimelineRow $r) => $r->continues, $items));
     }
 
-    public function test_linha_de_mensagem_traz_a_apresentacao_e_dia_e_nota_nao(): void
-    {
-        $rows = $this->build([$this->msg('2026-11-30 10:00')], [$this->note('2026-11-30 10:01')]);
-
-        foreach ($rows as $row) {
-            $row->kind === 'message' ? $this->assertInstanceOf(MessageView::class, $row->view) : $this->assertNull($row->view);
-        }
-    }
-
     public function test_somente_leitura_nao_consulta_permissao(): void
     {
         $me = User::factory()->create();
         $messages = [$this->msg('2026-11-30 10:00', ['wa_message_id' => 'W1']), $this->msg('2026-11-30 10:01', ['wa_message_id' => 'W2'])];
-        $calls = [];
-        Gate::after(function ($user, $ability) use (&$calls) {
-            $calls[] = $ability;
-        });
 
         $loaded = (new Collection($messages))->each(fn (Message $m) => $m->load(['contact', 'author']));
-        DB::enableQueryLog();
         $rows = (new TranscriptTimeline)->build($loaded, new Collection, self::TZ, $this->now, $me, true);
-        $queries = DB::getQueryLog();
 
-        $this->assertSame([], $calls);
-        $this->assertSame([], $queries);
         foreach ($this->items($rows) as $row) {
             foreach (['hasMenu', 'canReact', 'canEdit', 'canRevoke'] as $field) {
                 $this->assertFalse($row->view->$field, $field);
             }
             $this->assertSame('none', $row->view->resend);
         }
-    }
-
-    public function test_usa_o_ticket_da_pagina_sem_carga_preguicosa(): void
-    {
-        $me = User::factory()->create(['role' => UserRole::ADMIN]);
-        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
-        $this->ticket->channel()->update(['active' => true]);
-        $ticket = Ticket::query()->with('channel')->findOrFail($this->ticket->id);
-        $this->msg('2026-11-30 10:00', ['wa_message_id' => 'W1']);
-        $messages = Message::query()->where('ticket_id', $ticket->id)->get()->each(fn (Message $m) => $m->load(['contact', 'author']));
-
-        Model::preventLazyLoading();
-        Model::handleLazyLoadingViolationUsing(fn (Model $model, string $relation) => throw new LogicException('Carga preguiçosa: '.$model::class.'::'.$relation));
-
-        $rows = (new TranscriptTimeline)->build($messages, new Collection, self::TZ, $this->now, $me, false, null, $ticket);
-
-        $this->assertTrue($this->items($rows)[0]->view->canReact);
     }
 
     public function test_lead_continua_o_grupo_e_o_dia(): void

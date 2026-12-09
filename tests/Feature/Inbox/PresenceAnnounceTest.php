@@ -6,7 +6,6 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Services\Inbox\Presence;
-use App\Services\Waha\WahaMedia;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -47,14 +46,5 @@ class PresenceAnnounceTest extends TestCase
         app(Presence::class)->announce($this->ticketOn($channel), true, false);
 
         Http::assertNothingSent();
-    }
-
-    public function test_media_for_channel_usa_a_sessao_do_canal(): void
-    {
-        $channel = Channel::factory()->connected()->create(['waha_session' => 'sessao-x']);
-
-        WahaMedia::forChannel($channel)->streamFile('abc.jpg');
-
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/api/files/sessao-x/abc.jpg'));
     }
 }

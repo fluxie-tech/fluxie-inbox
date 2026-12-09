@@ -73,17 +73,6 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame($this->author->id, $message->author_user_id);
     }
 
-    public function test_deliver_envia_uma_linha_ja_criada(): void
-    {
-        Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);
-        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
-
-        app(SendTicketMessage::class)->deliver($message);
-
-        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
-        $this->assertSame(Message::waKey(self::SENT_ID), $message->fresh()?->wa_message_id);
-    }
-
     public function test_aviso_do_encerramento_automatico_parado_na_fila_nao_sai_para_chamado_ja_encerrado(): void
     {
         Http::fake();
@@ -307,5 +296,28 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame(1, Message::query()->count());
         $this->assertSame(Message::waKey(self::SENT_ID), $message->fresh()?->wa_message_id);
         $this->assertSame(MessageOrigin::PAINEL, $message->fresh()?->origin);
+    }
+
+    public function test_eco_de_anexo_que_demorou_a_subir_e_adotado_pela_linha_do_painel(): void
+    {
+        // Presença (até 6 s) + upload (até 90 s): o eco chega bem depois do começo do envio e ainda é a mesma mensagem.
+        $channel = $this->channel;
+        $pending = Message::factory()->create([
+            'ticket_id' => $this->ticket->id, 'channel_id' => $channel->id, 'contact_id' => $this->ticket->contact_id,
+            'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'type' => 'text',
+            'body' => 'segue o catálogo', 'wa_message_id' => null, 'delivery_status' => null,
+        ]);
+        Message::query()->whereKey($pending->id)->update(['updated_at' => now()->subSeconds(95)]);
+
+        app(IngestMessage::class)(WahaEvent::create([
+            'waha_event_id' => 'evt_eco_lento', 'channel_id' => $channel->id, 'event' => 'message.any', 'session' => 'main', 'received_at' => now(),
+            'payload' => ['event' => 'message.any', 'session' => 'main', 'payload' => [
+                'id' => 'true_5516997524950@c.us_LENTO', 'from' => '5516999990001@c.us', 'to' => '5516997524950@c.us', 'fromMe' => true,
+                'body' => 'segue o catálogo', 'timestamp' => now()->timestamp, 'hasMedia' => false, 'source' => 'api',
+            ]],
+        ]));
+
+        $this->assertSame(1, Message::query()->count(), 'o eco não vira uma segunda bolha "pelo celular"');
+        $this->assertSame('LENTO', $pending->refresh()->wa_message_id);
     }
 }

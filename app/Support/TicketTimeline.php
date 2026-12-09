@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
 final class TicketTimeline
 {
     /** Eventos de conversa: a conversa já está na tela, então a linha do tempo só mostra o que mudou o ticket. */
-    private const CONVERSATION = ['message_in', 'message_out', 'after_hours_reply', 'media_purged'];
+    public const CONVERSATION = ['message_in', 'message_out', 'after_hours_reply', 'media_purged'];
 
     private const VERBS = [
         'opened' => 'abriu o ticket',
