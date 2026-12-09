@@ -126,7 +126,7 @@ class QueueRenderCountTest extends TestCase
         $m = $this->inbound($t);
 
         $this->created($queue, $t->id, $m->id, 'in');
-        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id])->assertDontSeeHtml('card-unread');
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id])->assertSee($m->body)->assertDontSeeHtml('card-unread');
     }
 
     public function test_supervisor_que_espia_ve_as_nao_lidas_do_responsavel(): void

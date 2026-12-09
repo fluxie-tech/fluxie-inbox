@@ -171,6 +171,7 @@ class NoteMentionTest extends TestCase
         $html = (string) NoteBody::html($note);
 
         $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringNotContainsString('<b>', $html, 'o nome mencionado também sai escapado dentro do destaque');
         $this->assertStringContainsString('&lt;script&gt;', $html);
         $this->assertSame(1, substr_count($html, 'data-mention'));
         $this->assertStringContainsString('@Outro', $html);
