@@ -39,7 +39,8 @@ final class HistoryTicketView
             $latest = $ticket->messages()->with(['reactions', 'edits', 'author'])->orderByDesc('sent_at')->orderByDesc('id')->limit(self::MESSAGE_LIMIT + 1)->get();
             $hasMore = $latest->count() > self::MESSAGE_LIMIT;
             $messages = $latest->take(self::MESSAGE_LIMIT)->reverse()->values();
-            $events = $ticket->events()->with('actor')->orderBy('created_at')->orderBy('id')->get();
+            // Os eventos de conversa (um por mensagem) não entram na linha do tempo: nem saem do banco.
+            $events = $ticket->events()->whereNotIn('type', TicketTimeline::CONVERSATION)->with('actor')->orderBy('created_at')->orderBy('id')->get();
             $closer = $events->last(fn (TicketEvent $event) => $event->type === 'closed')?->actor?->name;
         }
 
