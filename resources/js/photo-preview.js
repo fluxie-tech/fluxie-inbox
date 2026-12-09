@@ -12,9 +12,10 @@ document.addEventListener('alpine:init', () => {
             this.$nextTick(() => this.$refs.closer.focus());
         },
 
+        // Depois que o x-trap solta: antes disso ele puxaria o foco de volta ao X, que some, e o foco cairia no body.
         close() {
             this.open = false;
-            this.$refs.opener.focus();
+            this.$nextTick(() => this.$refs.opener.focus());
         },
 
         // Esc na captura da janela: fecha só a prévia aberta, sem fechar junto o painel da conversa.
@@ -35,9 +36,10 @@ document.addEventListener('alpine:init', () => {
             this.$nextTick(() => this.$refs.closer.focus());
         },
 
+        // Depois que o x-trap solta: antes disso ele puxaria o foco de volta ao X, que some, e o foco cairia no body.
         close() {
             this.open = false;
-            this.$refs.opener.focus();
+            this.$nextTick(() => this.$refs.opener.focus());
         },
 
         escape(event) {

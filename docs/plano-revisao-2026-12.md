@@ -148,3 +148,37 @@ Relatório em `docs/relatorio-etapa-4-2026-12.md`. Medido localmente com o seede
 - Decidido pelo dono (09/12): subir um WAHA com o Swagger ligado e revisar todas as requisições do app ao WAHA contra o Swagger real (rota, corpo, ids, códigos de resposta, tempos). Inclui medir a latência real do `/presence` para confirmar o timeout de 3 s.
 - Entraram também (decisão do dono, 09/12): cache do `Setting::get` por requisição/job, índices (contato, etiquetas, Auditoria, trigram da busca de contato), "pular para o conteúdo/conversa", foco e Esc na folha de detalhes, movimento reduzido, aviso de mensagem nova ao leitor de tela.
 - Fica para depois: limite da Fila, editor do Bot por teclado, pool do PHP-FPM (medir antes), prévia de foto sem foco preso.
+
+## Pendentes menores das etapas 1 a 4 (branch `review/pendentes-menores`, 09/12)
+
+Grupos escolhidos pelo dono: todos, na ordem A → B → E → C → D, com um PR no fim. Ficaram fora, cada um no seu PR: restauração do Backup, bloco "Enviar mídia", limite da Fila, editor do Bot por teclado, pool do PHP-FPM e WAHA contra o Swagger.
+
+- **A. Segurança:**
+  - `/avatares` com usuário inativo já estava fechado pelo `LogoutInactiveUser` no grupo web (prova no `SessoesEncerradasTest`); enumerar ids de contato é aceito, porque os contatos são globais.
+  - Nome acima de 120 caracteres na Nova conversa dava 500 (coluna varchar(120)). Agora o nome tem teto de 120 e o telefone de 32, e a busca Ctrl+K corta em 100.
+- **B. Inbox e Bot:**
+  - CEP e telefone pegam a primeira sequência contígua de dígitos.
+  - A mensagem do cliente não se perde com o lock do ticket preso: `tries=0`, `maxExceptions=3` e `failOnTimeout`, conferidos com worker Redis real.
+  - A publicação recusa Esperar que somem mais de 60 s entre duas perguntas ao cliente (`WaitBudget`). Fluxos já publicados só passam pela regra quando forem publicados de novo.
+  - A fusão de lid toma a chave de abertura do ticket (`Ticket::lockOpening`, agora usada nos quatro lugares).
+  - O teste sobreposto ChannelsScreen × ImportNowCard saiu.
+  - Ficam como estão, por decisão: a reserva do limite de envios (não atômica, passa 1–2 mensagens), o LiveTyping com atendente ativo e a edição simultânea do rascunho.
+- **E. Provas:** foco do painel, Esc do popover de respostas e quote-jump com movimento reduzido, em node:test com mutação. "Fila geral (atual)" já tinha prova (`InboxRoutingTest`, `SelectPlaceholdersTest`). "Não redesenhar ticket ilegível" fica sem teste: só daria para provar contando renders.
+- **C. Acessibilidade:**
+  - a prévia de foto/PDF prende o foco, e o botão diz "Ampliar imagem";
+  - as abas Responder/Nota andam com as setas;
+  - a alternância do 2FA virou botão;
+  - com a folha aberta, Ctrl+K e o diálogo de confirmação recebem o Tab;
+  - o foco vai ao conteúdo depois do wire:navigate;
+  - o sino tem região viva.
+
+  A folha segue sem `role=dialog` (o `aria-modal` esconderia as regiões vivas).
+- **D. Desempenho** (medido no fluxie_carga):
+  - índices `messages(ticket_id, id)`, `contacts(lower(name), id)` e o parcial de mídia;
+  - webhook sem sessão nem cookie;
+  - status e QR de Canais com timeout de 5 s;
+  - filtro de setores do Histórico com EXISTS;
+  - mapa da Equipe por consulta direta.
+
+  Medidos e mantidos: Relatórios, o ticket do Histórico a cada render (M13), o EditorConfig (M14), a presença (M12), as 48 consultas de abrir ticket (revalidação de acesso proposital), `/broadcasting/auth` (2 canais por troca), Auditoria (0,05 ms com 560 mil eventos) e o Sino.
+- **Relato do dono, encerrar demora a tirar o card da Fila:** o worker da fila `realtime` dormia 3 s com a fila vazia (`block_for` nulo), e a espera medida ia de 39 a 2.533 ms. Com `block_for` = 5 caiu para 2–45 ms. Quem encerra recebe também o evento `ticket-closed`, e a Fila relê na hora.
