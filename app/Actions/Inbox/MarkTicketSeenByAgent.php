@@ -5,24 +5,17 @@ namespace App\Actions\Inbox;
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Events\TicketSeen;
-use App\Jobs\MarkTicketSeenJob;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\Presence;
 
 /**
  * O atendente viu a conversa: zera as não lidas da Fila. Só vale para o responsável do ticket (ou para quem abre um ticket sem
- * responsável); quem só espia (supervisor, admin) não zera o contador de quem atende.
+ * responsável); quem só espia (supervisor, admin) não zera o contador de quem atende. O cliente não recebe "visto" aqui: ele sai só
+ * quando o atendente responde ({@see Presence::before}).
  */
 class MarkTicketSeenByAgent
 {
-    /** O cliente recebe o "visto" só se o usuário atende o ticket (ou ele está sem dono): quem só espia não o manda. */
-    public function tellClient(Ticket $ticket, User $by): void
-    {
-        if ($ticket->isMineOrUnassigned($by)) {
-            MarkTicketSeenJob::dispatch($ticket->id);
-        }
-    }
-
     public function __invoke(Ticket $ticket, User $by, bool $announce = true): void
     {
         if (! $ticket->isMineOrUnassigned($by) || $ticket->status === TicketStatus::ENCERRADO) {
