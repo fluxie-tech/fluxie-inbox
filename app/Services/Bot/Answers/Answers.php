@@ -13,6 +13,8 @@ final class Answers
             'cep' => new Cep,
             'telefone' => new Telefone,
             'data' => new Data,
+            'email' => new Email,
+            'numero' => new Numero,
             default => null,
         };
 
@@ -38,9 +40,9 @@ final class Answers
         return null;
     }
 
-    /** @return list<string> os tipos que passam por aqui (o editor oferece estes além de texto, e-mail e número) */
+    /** @return list<string> os tipos que passam por aqui (o editor oferece estes além de texto) */
     public static function kinds(): array
     {
-        return ['cnpj', 'cpf', 'cep', 'telefone', 'data'];
+        return ['cnpj', 'cpf', 'cep', 'telefone', 'data', 'email', 'numero'];
     }
 }

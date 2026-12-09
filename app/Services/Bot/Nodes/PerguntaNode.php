@@ -46,8 +46,6 @@ final class PerguntaNode extends Node
     private function accepted(string $kind, string $text): ?string
     {
         return match (true) {
-            $kind === 'email' => filter_var($text, FILTER_VALIDATE_EMAIL) !== false ? $text : null,
-            $kind === 'numero' => preg_match('/^\d+$/', $text) === 1 ? $text : null,
             in_array($kind, Answers::kinds(), true) => Answers::parse($kind, $text),
             default => $text !== '' ? $text : null,
         };
