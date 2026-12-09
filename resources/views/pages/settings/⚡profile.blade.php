@@ -3,14 +3,9 @@
 use App\Livewire\Concerns\ReceivesAvatar;
 use App\Models\User;
 use App\Services\Media\AvatarImage;
-/* @chisel-email-verification */
-use Illuminate\Contracts\Auth\MustVerifyEmail;
-/* @end-chisel-email-verification */
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -61,39 +56,6 @@ new #[Title('Perfil')] class extends Component {
     {
         Auth::user()->clearAvatar();
     }
-
-    /* @chisel-email-verification */
-    /**
-     * Send an email verification notification to the current user.
-     */
-    public function resendVerificationNotification(): void
-    {
-        $user = Auth::user();
-
-        if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('inbox', absolute: false));
-
-            return;
-        }
-
-        $user->sendEmailVerificationNotification();
-
-        Session::flash('status', 'verification-link-sent');
-    }
-
-    #[Computed]
-    public function hasUnverifiedEmail(): bool
-    {
-        return Auth::user() instanceof MustVerifyEmail && ! Auth::user()->hasVerifiedEmail();
-    }
-
-    #[Computed]
-    public function showDeleteUser(): bool
-    {
-        return ! Auth::user() instanceof MustVerifyEmail
-            || (Auth::user() instanceof MustVerifyEmail && Auth::user()->hasVerifiedEmail());
-    }
-    /* @end-chisel-email-verification */
 }; ?>
 
 <section class="w-full">
@@ -112,29 +74,7 @@ new #[Title('Perfil')] class extends Component {
                     <div class="grid gap-4 p-4 md:grid-cols-2">
                         <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
-                        <div>
-                            <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
-
-                            {{-- @chisel-email-verification --}}
-                            @if ($this->hasUnverifiedEmail)
-                                <div>
-                                    <flux:text class="mt-4">
-                                        {{ __('Your email address is unverified.') }}
-
-                                        <flux:link class="text-sm cursor-pointer" wire:click.prevent="resendVerificationNotification">
-                                            {{ __('Click here to re-send the verification email.') }}
-                                        </flux:link>
-                                    </flux:text>
-
-                                    @if (session('status') === 'verification-link-sent')
-                                        <flux:text class="mt-2 font-medium !text-ok">
-                                            {{ __('A new verification link has been sent to your email address.') }}
-                                        </flux:text>
-                                    @endif
-                                </div>
-                            @endif
-                            {{-- @end-chisel-email-verification --}}
-                        </div>
+                        <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
                     </div>
 
                     <div data-panel-footer class="flex items-center gap-3 border-t border-line px-4 py-3">
@@ -144,14 +84,6 @@ new #[Title('Perfil')] class extends Component {
                     </div>
                 </form>
             </x-panel>
-
-            {{-- @chisel-email-verification --}}
-            @if ($this->showDeleteUser)
-            {{-- @end-chisel-email-verification --}}
-                <livewire:pages::settings.delete-user-form />
-            {{-- @chisel-email-verification --}}
-            @endif
-            {{-- @end-chisel-email-verification --}}
         </div>
     </x-pages::settings.layout>
 </section>
