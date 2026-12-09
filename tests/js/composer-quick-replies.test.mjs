@@ -147,6 +147,28 @@ test('Esc fecha a lista do / e só consome com ela aberta', async () => {
     assert.equal(prevented, 1);
     assert.equal(composer.quickOpen, false);
     assert.equal(composer.quickStatus, '');
+    assert.equal(field.value, '/pr'); // o Esc fecha a lista e não mexe no que foi digitado
+});
+
+test('Esc com o popover do botão aberto o fecha, devolve o foco ao campo e consome a tecla; fechado, a tecla segue', async () => {
+    const { composer } = open();
+    const dispatched = [];
+    let prevented = 0;
+    const event = { preventDefault: () => prevented++ };
+
+    composer.$dispatch = (name) => dispatched.push(name);
+
+    composer.closeQuickReplies(event);
+    assert.equal(prevented, 0);
+    assert.deepEqual(dispatched, []);
+
+    composer.toggleQuickMenu();
+    await settle();
+    composer.closeQuickReplies(event);
+
+    assert.equal(prevented, 1);
+    assert.equal(composer.quickMenuOpen, false);
+    assert.deepEqual(dispatched, ['composer-focus']);
 });
 
 test('botão busca uma vez e insere no cursor', async () => {

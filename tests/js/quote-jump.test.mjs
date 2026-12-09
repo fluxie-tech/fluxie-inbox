@@ -63,3 +63,28 @@ test('dois cliques na mesma bolha antes do fim do destaque a devolvem às classe
 
     assert.deepEqual([...bolha.set].sort(), ['p-2']);
 });
+
+// Quem pede menos movimento no sistema recebe a rolagem sem animação; os outros, suave.
+const originalMatchMedia = globalThis.matchMedia;
+
+for (const [nome, matchMedia, behavior] of [
+    ['com prefers-reduced-motion', () => ({ matches: true }), 'auto'],
+    ['sem a preferência', () => ({ matches: false }), 'smooth'],
+    ['num navegador sem matchMedia', undefined, 'smooth'],
+]) {
+    test(`clicar na citação rola ${behavior === 'auto' ? 'sem animação' : 'suave'} ${nome}`, () => {
+        const scrolls = [];
+        bolha = { ...bolhaCom(['p-2']), scrollIntoView: (options) => scrolls.push(options) };
+        globalThis.matchMedia = matchMedia;
+
+        try {
+            clicar();
+        } finally {
+            if (originalMatchMedia === undefined) delete globalThis.matchMedia;
+            else globalThis.matchMedia = originalMatchMedia;
+        }
+
+        assert.equal(scrolls.length, 1);
+        assert.equal(scrolls[0].behavior, behavior);
+    });
+}
