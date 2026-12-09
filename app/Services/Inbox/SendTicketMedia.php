@@ -43,8 +43,12 @@ class SendTicketMedia
             throw new RuntimeException('Não foi possível guardar o arquivo no servidor.');
         }
 
-        // Foto do painel: lê a medida do arquivo; vídeo fica sem (não há leitor aqui).
-        [$width, $height] = str_starts_with($info['mime'], 'image/') ? ProtoMedia::imageFile($file->getPathname()) : [null, null];
+        // A medida sai do arquivo: o WAHA (GOWS) não a manda no vídeo, nem no eco, e a bolha ficaria no formato padrão.
+        [$width, $height] = match (true) {
+            str_starts_with($info['mime'], 'image/') => ProtoMedia::imageFile($file->getPathname()),
+            str_starts_with($info['mime'], 'video/') => ProtoMedia::videoFile($file->getPathname()),
+            default => [null, null],
+        };
 
         try {
             $message = $this->messages->record($ticket, $author, 'media', $caption, MessageOrigin::PAINEL, [

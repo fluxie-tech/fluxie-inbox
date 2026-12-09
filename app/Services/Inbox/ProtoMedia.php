@@ -49,6 +49,18 @@ final class ProtoMedia
     }
 
     /**
+     * Largura e altura de exibição de um vídeo local (MP4/MOV) enviado pelo painel; nulas se não der para ler.
+     *
+     * @return array{?int, ?int}
+     */
+    public static function videoFile(string $path): array
+    {
+        $size = Mp4Size::of($path);
+
+        return $size === null ? [null, null] : self::pair($size[0], $size[1]);
+    }
+
+    /**
      * Largura e altura de um arquivo de imagem local (o painel não tem proto); nulas se não der para ler.
      *
      * @return array{?int, ?int}
