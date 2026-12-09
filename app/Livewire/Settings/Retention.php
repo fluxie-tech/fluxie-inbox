@@ -33,14 +33,16 @@ class Retention extends Component
 
     public function render(): View
     {
-        $kept = Message::query()->whereNotNull('media_path');
-        $expired = (clone $kept)->where('created_at', '<', now()->subDays(PurgeMediaCommand::RETENTION_DAYS));
+        // Uma passada só em `messages`: arquivos guardados, bytes e os que passaram do prazo.
+        $totals = collect((array) Message::query()->whereNotNull('media_path')->toBase()
+            ->selectRaw('count(*) as files, coalesce(sum(media_size), 0) as bytes, count(*) filter (where created_at < ?) as expired', [now()->subDays(PurgeMediaCommand::RETENTION_DAYS)])
+            ->first())->map(fn (mixed $value): int => is_numeric($value) ? (int) $value : 0);
 
         return view('livewire.settings.retention', [
             'days' => PurgeMediaCommand::RETENTION_DAYS,
-            'files' => $kept->count(),
-            'bytes' => (int) $kept->sum('media_size'),
-            'expired' => $expired->count(),
+            'files' => $totals->get('files', 0),
+            'bytes' => $totals->get('bytes', 0),
+            'expired' => $totals->get('expired', 0),
         ]);
     }
 }

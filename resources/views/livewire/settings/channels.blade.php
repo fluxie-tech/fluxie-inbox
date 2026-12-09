@@ -38,10 +38,10 @@
 
         <x-panel title="Ligações">
             <form wire:submit="saveCalls" class="space-y-4 p-4">
-                <flux:switch wire:model.live="rejectCalls" label="Recusar ligações" />
+                <flux:switch wire:model="rejectCalls" label="Recusar ligações" />
 
                 <div>
-                    <flux:textarea wire:model="callMessage" label="Mensagem enviada a quem ligar" rows="3" :disabled="! $rejectCalls" />
+                    <flux:textarea wire:model="callMessage" label="Mensagem enviada a quem ligar" rows="3" x-bind:disabled="! $wire.rejectCalls" />
                     @error('callMessage')
                         <p class="mt-2 text-xs text-danger">{{ $message }}</p>
                     @enderror

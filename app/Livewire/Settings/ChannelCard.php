@@ -223,11 +223,9 @@ class ChannelCard extends Component
             return;
         }
 
-        $phone = $this->onlyDigits($this->pairingPhone);
+        $phone = $this->validPhone('pairingPhone', $this->pairingPhone);
 
-        if (! preg_match('/^\d{12,13}$/', $phone)) {
-            $this->addError('pairingPhone', 'Informe o telefone com DDI e DDD, só números.');
-
+        if ($phone === null) {
             return;
         }
 
@@ -301,8 +299,17 @@ class ChannelCard extends Component
         };
     }
 
-    private function onlyDigits(string $value): string
+    /** Só os dígitos do campo, se formam telefone com DDI e DDD; senão põe o erro no campo e devolve `null`. */
+    private function validPhone(string $field, string $value): ?string
     {
-        return preg_replace('/\D/', '', $value) ?? '';
+        $phone = preg_replace('/\D/', '', $value) ?? '';
+
+        if (! preg_match('/^\d{12,13}$/', $phone)) {
+            $this->addError($field, 'Informe o telefone com DDI e DDD, só números.');
+
+            return null;
+        }
+
+        return $phone;
     }
 }
