@@ -4,10 +4,12 @@ namespace App\Console\Commands;
 
 use App\Notifications\BackupStale;
 use App\Services\Alerts\AlertRecipients;
+use App\Services\Backup\BackupCatalog;
 use App\Settings\BackupStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 class CheckBackupHealthCommand extends Command
 {
@@ -18,11 +20,14 @@ class CheckBackupHealthCommand extends Command
 
     protected $description = 'Avisa os admins quando passa de 26 h sem um backup bom do banco';
 
-    public function handle(AlertRecipients $recipients): int
+    public function handle(AlertRecipients $recipients, BackupCatalog $catalog): int
     {
-        // Nunca houve backup bom (primeiro deploy): a carência de 26 h conta da primeira checagem, para o aviso não
-        // disparar antes de o primeiro diário ter a chance de rodar.
-        $reference = BackupStatus::lastSuccessAt() ?? $this->firstCheck();
+        // Vale o mais novo entre o registro e o arquivo no bucket: o banco restaurado lembra o "último backup bom" de antes
+        // do próprio dump. Nunca houve backup bom (primeiro deploy): a carência de 26 h conta da primeira checagem, para o
+        // aviso não disparar antes de o primeiro diário ter a chance de rodar.
+        $recorded = BackupStatus::lastSuccessAt();
+        $inBucket = $this->newestInBucket($catalog);
+        $reference = ($recorded !== null && $inBucket !== null ? max($recorded, $inBucket) : $recorded ?? $inBucket) ?? $this->firstCheck();
 
         if ($reference->gt(now()->subHours(config()->integer('backup.stale_hours')))) {
             return self::SUCCESS;
@@ -39,6 +44,16 @@ class CheckBackupHealthCommand extends Command
         $this->warn('Backup atrasado: os admins foram avisados.');
 
         return self::SUCCESS;
+    }
+
+    /** Bucket ilegível não muda nada: vale só o registro, como antes. */
+    private function newestInBucket(BackupCatalog $catalog): ?CarbonImmutable
+    {
+        try {
+            return ($catalog->all()[0] ?? null)?->createdAt;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function firstCheck(): CarbonImmutable
