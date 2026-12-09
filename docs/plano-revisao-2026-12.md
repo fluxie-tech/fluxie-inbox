@@ -145,4 +145,5 @@ Relatório em `docs/relatorio-etapa-4-2026-12.md`. Medido localmente com o seede
 
 - Corrigido: troca de conversa congelava atrás do aviso de "digitando" ao WAHA (síncrono, 15 s), que também prendia workers do PHP-FPM (pool de 20). O aviso roda depois da resposta (`defer`), com timeout de 3 s. `#[Async]` foi descartado: trazia o estado antigo do componente.
 - Nenhuma consulta de tela passou de 70 ms com a carga. Lighthouse de acessibilidade dá 100 em todas as telas.
+- Decidido pelo dono (09/12): subir um WAHA com o Swagger ligado e revisar todas as requisições do app ao WAHA contra o Swagger real (rota, corpo, ids, códigos de resposta, tempos). Inclui medir a latência real do `/presence` para confirmar o timeout de 3 s.
 - A decidir: cache do `Setting::get`, índices (tag_id, contact_id, busca do Histórico), tamanho da Fila (HTML de 1,5 MB, ~250 paradas de Tab), "pular para o conteúdo", editor do Bot por teclado, foco preso no sheet e na prévia, regiões vivas, `PHP_FPM_PM_MAX_CHILDREN` na production.
