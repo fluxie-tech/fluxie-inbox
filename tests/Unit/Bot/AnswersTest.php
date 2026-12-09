@@ -49,6 +49,8 @@ class AnswersTest extends TestCase
             'email incompleto' => ['email', 'ana@', null],
             'numero com assinatura do cliente na linha de cima' => ['numero', "*#Ana:*\n42", '42'],
             'numero com letra' => ['numero', '4a', null],
+            // Número solto numa frase é ambíguo ("são 2 notas, a 123"): o bot pergunta de novo em vez de guardar o primeiro.
+            'numero dentro de uma frase' => ['numero', 'são 2 notas, a 123', null],
             'tipo desconhecido devolve o texto' => ['qualquer', '  oi  ', 'oi'],
         ];
     }

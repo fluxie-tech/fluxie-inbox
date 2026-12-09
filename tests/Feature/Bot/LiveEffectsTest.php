@@ -77,7 +77,7 @@ class LiveEffectsTest extends TestCase
         $this->fx->media('bot/../segredo.txt', '');
         $this->assertSame(0, Message::query()->where('ticket_id', $this->ticket->id)->count());
 
-        $this->fx->media('bot/catalogo.pdf', '');
+        $this->fx->media(' bot/catalogo.pdf ', '');
         $this->assertSame(1, Message::query()->where('ticket_id', $this->ticket->id)->count());
     }
 

@@ -34,9 +34,17 @@ final class LiveMessages
     public function media(string $path, string $caption): void
     {
         $disk = Storage::disk('local');
+        // O validador confere o caminho aparado: aqui também.
+        $path = trim($path);
 
         // O caminho vem do grafo (dado não confiável): só a pasta `bot/`, sem subir de diretório.
-        if (! NodeType::isBotMediaPath($path) || ! $disk->exists($path)) {
+        if (! NodeType::isBotMediaPath($path)) {
+            Log::warning('Bot: o arquivo do bloco Enviar mídia está fora da pasta bot/', ['ticket' => $this->ticket->id, 'path' => $path]);
+
+            return;
+        }
+
+        if (! $disk->exists($path)) {
             Log::warning('Bot: arquivo do bloco Enviar mídia não encontrado', ['ticket' => $this->ticket->id, 'path' => $path]);
 
             return;
