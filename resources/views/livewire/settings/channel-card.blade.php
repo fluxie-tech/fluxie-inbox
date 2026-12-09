@@ -36,7 +36,7 @@
     <div wire:key="channel-card-qr" class="flex flex-col gap-4 p-4 @sm:flex-row">
         @if (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE && $qrValue)
             {{-- Desenhado no navegador com a logo; o `wire:ignore` impede o poll de apagar o canvas. A chave nova a cada QR redesenha. --}}
-            <div wire:key="qr-{{ md5($qrValue) }}" x-data="channelQr($wire, @js($qrValue), @js(\App\Settings\CompanySettings::logoUrl()))" class="shrink-0">
+            <div wire:key="qr-{{ md5($qrValue) }}" data-testid="channel-qr" x-data="channelQr($wire, @js($qrValue), @js(\App\Settings\CompanySettings::logoUrl()))" class="shrink-0">
                 <div wire:ignore x-ref="canvas" class="size-56 rounded-[10px] border border-line bg-white p-2 [&>canvas]:size-full" role="img" aria-label="QR do WhatsApp"></div>
             </div>
         @elseif (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE && $qr)

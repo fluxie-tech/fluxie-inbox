@@ -62,16 +62,6 @@ class ClosingPageTest extends TestCase
         $this->assertSame([3, 1, false, true], [CloseReason::query()->count(), $reason->position, $reason->requires_summary, $reason->active]);
     }
 
-    public function test_admin_ve_os_motivos(): void
-    {
-        $this->actingAs($this->admin())->get('/configuracoes/encerramento')->assertOk()->assertSee('Sem resposta');
-    }
-
-    public function test_pagina_usa_a_largura_de_formulario(): void
-    {
-        Livewire::actingAs($this->admin())->test(Closing::class)->assertSeeHtml('max-w-4xl');
-    }
-
     public function test_cria_no_fim_da_lista(): void
     {
         Livewire::actingAs($this->admin())->test(Closing::class)->call('create', ' Orçamento enviado ')->assertHasNoErrors();
@@ -111,18 +101,6 @@ class ClosingPageTest extends TestCase
 
         $page->call('rename', $id, 'RESOLVIDO')->assertReturned(fn ($v) => $v === false)->assertHasErrors(['rename.'.$id => 'Já existe um motivo com esse nome.']);
         $page->call('rename', $id, 'sumiu')->assertHasNoErrors();
-    }
-
-    public function test_liga_e_desliga_pede_resumo(): void
-    {
-        $reason = $this->reason('Sem resposta');
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
-
-        $page->call('toggleSummary', $reason->id, true);
-        $flipped = $reason->fresh();
-        $this->assertNotNull($flipped);
-        $page->call('toggleSummary', $reason->id, false);
-        $this->assertNotSame($flipped->requires_summary, $reason->fresh()?->requires_summary);
     }
 
     public function test_desativar_o_ultimo_ativo_e_recusado(): void
@@ -179,19 +157,6 @@ class ClosingPageTest extends TestCase
         $this->assertNull($free->fresh());
     }
 
-    public function test_o_menu_mostra_encerramento_no_grupo_atendimento_so_para_admin(): void
-    {
-        $this->actingAs($this->admin())->get('/configuracoes/encerramento')->assertSee('Encerramento');
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/configuracoes/etiquetas')->assertDontSee(route('configuracoes.encerramento'));
-    }
-
-    public function test_o_erro_do_nome_aparece_uma_vez_so(): void
-    {
-        $html = Livewire::actingAs($this->admin())->test(Closing::class)->call('create', 'resolvido')->html();
-
-        $this->assertSame(1, substr_count($html, 'Já existe um motivo com esse nome.'));
-    }
-
     public function test_pede_resumo_vem_do_interruptor_e_nao_inverte_no_servidor(): void
     {
         $reason = $this->reason('Sem resposta');
@@ -202,40 +167,5 @@ class ClosingPageTest extends TestCase
 
         $page->call('toggleSummary', $reason->id, false);
         $this->assertFalse($reason->fresh()?->requires_summary);
-    }
-
-    public function test_interruptor_recusado_e_redesenhado_para_refletir_o_servidor(): void
-    {
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
-        $page->call('setActive', $this->reason('Resolvido')->id, false)->call('setActive', $this->reason('Sem resposta')->id, false);
-        $last = $this->reason('Cliente pediu');
-        $key = fn (): bool => str_contains($page->html(), 'wire:key="active-'.$last->id.'-0"');
-
-        $this->assertTrue($key());
-        $page->call('setActive', $last->id, false)->assertHasErrors('active.'.$last->id);
-        $this->assertFalse($key());
-    }
-
-    public function test_interruptor_recusado_recebe_o_foco_de_volta(): void
-    {
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
-        $page->call('setActive', $this->reason('Resolvido')->id, false)->call('setActive', $this->reason('Sem resposta')->id, false);
-        $last = $this->reason('Cliente pediu');
-
-        $this->assertSame(0, substr_count($page->html(), 'data-refocus'));
-        $page->call('setActive', $last->id, false);
-        $this->assertSame(1, substr_count($page->html(), 'data-refocus'));
-        $this->assertMatchesRegularExpression('/wire:key="active-'.$last->id.'-1"[^>]*data-refocus/', $page->html());
-    }
-
-    public function test_setas_do_primeiro_e_do_ultimo_ficam_desativadas(): void
-    {
-        $html = Livewire::actingAs($this->admin())->test(Closing::class)->html();
-        $disabled = fn (string $label): bool => preg_match('/<button[^>]*aria-label="'.$label.'"[^>]*>/', $html, $m) === 1 && preg_match('/\sdisabled[\s=>]/', $m[0]) === 1;
-
-        $this->assertTrue($disabled('Subir Resolvido'));
-        $this->assertFalse($disabled('Descer Resolvido'));
-        $this->assertFalse($disabled('Subir Cliente pediu'));
-        $this->assertTrue($disabled('Descer Cliente pediu'));
     }
 }

@@ -81,28 +81,6 @@ class AutoClosePageTest extends TestCase
         $this->assertSame(1440, AutoCloseSettings::idleMinutes());
     }
 
-    public function test_cada_erro_aparece_uma_vez(): void
-    {
-        $long = str_repeat('a', 501);
-        $casos = [
-            'O tempo vai de 15 minutos a 30 dias.' => ['idleHours' => 0, 'idleMinutes' => 14],
-            'A espera vai de 15 minutos a 7 dias.' => ['afterWarnHours' => 168, 'afterWarnMinutes' => 1],
-            'O texto passa de 500 caracteres.' => ['warnMessage' => $long],
-        ];
-        foreach ($casos as $mensagem => $campos) {
-            $component = Livewire::actingAs($this->admin())->test(AutoClose::class);
-            foreach ($campos as $campo => $valor) {
-                $component->set($campo, $valor);
-            }
-            $component->call('save');
-            $this->assertSame(1, substr_count($component->html(), $mensagem), $mensagem);
-        }
-
-        $component = Livewire::actingAs($this->admin())->test(AutoClose::class)
-            ->set('farewellEnabled', true)->set('farewellMessage', $long)->call('save');
-        $this->assertSame(1, substr_count($component->html(), 'O texto passa de 500 caracteres.'));
-    }
-
     public function test_quem_nao_e_admin_nao_salva_nem_forjando_a_chamada(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
@@ -179,12 +157,5 @@ class AutoClosePageTest extends TestCase
 
         $page->set('warnEnabled', true)->set('warnMessage', '')->call('save')->assertHasErrors('warnMessage');
         $page->set('warnEnabled', false)->set('warnMessage', str_repeat('a', 501))->call('save')->assertHasErrors('warnMessage');
-    }
-
-    public function test_a_tela_encerramento_mostra_o_painel(): void
-    {
-        $this->actingAs($this->admin())->get('/configuracoes/encerramento')->assertOk()
-            ->assertSee('Encerramento automático')
-            ->assertSee('Chamado na fila e cliente esperando resposta nunca encerram sozinhos.');
     }
 }

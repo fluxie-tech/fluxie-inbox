@@ -42,6 +42,17 @@ class CompanyLogoTest extends TestCase
         CompanySettings::setLogo((new AvatarImage)->fromBinary((string) ob_get_clean(), 64));
     }
 
+    /** O `x-data` do QR do canal: é onde a logo da empresa chega ao desenho. */
+    private function qrAttribute(string $html): string
+    {
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $node = (new \DOMXPath($dom))->query('//*[@data-testid="channel-qr"]')->item(0);
+        $this->assertNotNull($node);
+
+        return $node->getAttribute('x-data');
+    }
+
     public function test_admin_envia_logo_e_ele_vira_256_webp_no_disco(): void
     {
         $this->page()
@@ -108,16 +119,12 @@ class CompanyLogoTest extends TestCase
         $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::SCAN_QR_CODE]);
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
 
-        Livewire::actingAs($admin)->test(ChannelCard::class, ['channel' => $channel])
-            ->call('refreshStatus')
-            ->assertSee('channelQr($wire', false)
-            ->assertDontSee('/marca/logo', false)
-            ->assertDontSee('qr-logo.svg', false);
+        $qrComponent = fn (): string => $this->qrAttribute(Livewire::actingAs($admin)->test(ChannelCard::class, ['channel' => $channel])->call('refreshStatus')->html());
+
+        $this->assertStringNotContainsString('marca\/logo', $qrComponent());
 
         $this->seedLogo();
 
-        Livewire::actingAs($admin)->test(ChannelCard::class, ['channel' => $channel])
-            ->call('refreshStatus')
-            ->assertSee('marca\/logo', false);
+        $this->assertStringContainsString('marca\/logo', $qrComponent());
     }
 }
