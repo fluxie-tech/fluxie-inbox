@@ -158,7 +158,7 @@ Grupos escolhidos pelo dono: todos, na ordem A → B → E → C → D, com um P
   - Nome acima de 120 caracteres na Nova conversa dava 500 (coluna varchar(120)). Agora o nome tem teto de 120 e o telefone de 32, e a busca Ctrl+K corta em 100.
 - **B. Inbox e Bot:**
   - CEP e telefone pegam a primeira sequência contígua de dígitos.
-  - A mensagem do cliente não se perde com o lock do ticket preso: `tries=0`, `maxExceptions=3` e `failOnTimeout`, conferidos com worker Redis real.
+  - A mensagem do cliente não se perde com o lock do ticket preso: 50 tentativas, `maxExceptions=3` e `failOnTimeout`, conferidos com worker Redis real.
   - A publicação recusa Esperar que somem mais de 60 s entre duas perguntas ao cliente (`WaitBudget`). Fluxos já publicados só passam pela regra quando forem publicados de novo.
   - A fusão de lid toma a chave de abertura do ticket (`Ticket::lockOpening`, agora usada nos quatro lugares).
   - O teste sobreposto ChannelsScreen × ImportNowCard saiu.
