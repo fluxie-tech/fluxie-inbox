@@ -99,6 +99,12 @@ class Company extends Component
         $this->saved = true;
     }
 
+    /** Qualquer edição depois de salvar tira o "Salvo." da tela. */
+    public function updated(): void
+    {
+        $this->saved = false;
+    }
+
     /** @return Collection<int, User> */
     #[Computed]
     public function admins(): Collection

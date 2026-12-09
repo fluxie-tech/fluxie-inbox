@@ -62,7 +62,7 @@ class System extends Component
         $token = trim($this->tokenInput);
 
         try {
-            $this->validate(['panelUrl' => ['nullable', 'url', 'max:255'], 'tokenInput' => ['nullable', 'string', 'max:500']], [
+            $this->validate(['panelUrl' => ['nullable', 'url:https', 'max:255'], 'tokenInput' => ['nullable', 'string', 'max:500']], [
                 'panelUrl.url' => 'Informe a URL completa do painel, com https://.',
             ]);
         } finally {

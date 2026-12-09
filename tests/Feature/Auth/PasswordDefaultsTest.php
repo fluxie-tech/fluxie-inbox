@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Actions\Users\SaveUser;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
@@ -27,5 +28,12 @@ class PasswordDefaultsTest extends TestCase
     public function test_em_producao_continua_exigindo_maiuscula_numero_e_simbolo(): void
     {
         $this->assertTrue(Validator::make(['password' => 'senhasimples'], ['password' => Password::default()])->fails());
+    }
+
+    public function test_o_formulario_de_usuarios_cita_o_minimo_de_producao(): void
+    {
+        $erro = Validator::make(['password' => 'Ab1!efgh'], ['password' => SaveUser::rules(null)['password']], SaveUser::MESSAGES)->errors()->first('password');
+
+        $this->assertStringContainsString('12', $erro);
     }
 }
