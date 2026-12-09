@@ -38,6 +38,14 @@ class ResolveContactTest extends TestCase
         $this->assertSame(1, Contact::query()->count());
     }
 
+    public function test_celular_com_9_nao_casa_com_fixo_de_mesmos_digitos(): void
+    {
+        // Só celular antigo (6 a 9 depois do 9) tem forma sem o nono dígito; "9 3333-4444" não é o fixo "3333-4444".
+        $landline = Contact::factory()->create(['wa_id' => '551633334444@c.us']);
+
+        $this->assertNotSame($landline->id, $this->resolve('5516933334444@c.us')->id);
+    }
+
     public function test_a_mesclagem_une_as_etiquetas_do_contato_sem_duplicar(): void
     {
         $shared = Tag::factory()->contato()->create();

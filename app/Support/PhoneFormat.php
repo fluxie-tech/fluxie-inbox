@@ -62,7 +62,7 @@ final class PhoneFormat
         $digits = explode('@', $waId)[0];
         $variants = [$waId];
 
-        if (preg_match('/^55(\d{2})9(\d{8})$/', $digits, $m) === 1) {
+        if (preg_match('/^55(\d{2})9([6-9]\d{7})$/', $digits, $m) === 1) {
             $variants[] = '55'.$m[1].$m[2].'@c.us';
         } elseif (preg_match('/^55(\d{2})([6-9]\d{7})$/', $digits, $m) === 1) {
             $variants[] = '55'.$m[1].'9'.$m[2].'@c.us';
