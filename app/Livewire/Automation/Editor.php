@@ -148,17 +148,23 @@ class Editor extends Component
         $this->sim = $step(SimulationState::fromArray($this->sim))->toArray();
     }
 
-    /** @param  array<string, mixed>  $graph */
-    public function saveDraft(array $graph, WorkflowPublisher $publisher): void
+    /**
+     * `saved` diz à tela se o rascunho foi gravado (só então some o aviso de alterações não salvas).
+     *
+     * @param  array<string, mixed>  $graph
+     * @return array<string, mixed>
+     */
+    public function saveDraft(array $graph, WorkflowPublisher $publisher): array
     {
         $this->authorize('supervisor');
 
         if (! $this->accept($graph)) {
-            return;
+            return $this->result;
         }
 
         $publisher->saveDraft($this->workflow, $graph, $this->user());
-        $this->result = ['ok' => true];
+
+        return $this->result = ['ok' => true, 'saved' => true];
     }
 
     /**
@@ -175,7 +181,7 @@ class Editor extends Component
 
         $publisher->saveDraft($this->workflow, $graph, $this->user());
 
-        return $this->result = ['ok' => true, 'errors' => $publisher->check($this->workflow->refresh())];
+        return $this->result = ['ok' => true, 'saved' => true, 'errors' => $publisher->check($this->workflow->refresh())];
     }
 
     /**
@@ -195,10 +201,10 @@ class Editor extends Component
         try {
             $version = $publisher->publish($this->workflow->refresh(), $this->user());
         } catch (InvalidFlowException $e) {
-            return $this->result = ['ok' => false, 'errors' => $e->errors];
+            return $this->result = ['ok' => false, 'saved' => true, 'errors' => $e->errors];
         }
 
-        return $this->result = ['ok' => true, 'version' => $version->number, 'versions' => $this->config->versions($this->workflow)];
+        return $this->result = ['ok' => true, 'saved' => true, 'version' => $version->number, 'versions' => $this->config->versions($this->workflow)];
     }
 
     /** @return array<string, mixed> */
