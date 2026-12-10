@@ -277,7 +277,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** M
 
 ### Checkpoint E (13 a 15): Fila completa
-- [ ] Suíte, PHPStan, Pint e build verdes.
+- [x] Suíte, PHPStan, Pint e build verdes (correções do revisor e do conferente aplicadas; suíte 4263 passaram, 10 skipped).
 - [ ] `conferente-visual` na Fila: 1280 e 1920 px, claro e escuro, confortável e compacto.
 - [ ] `revisor` (Opus) no diff da Fila.
 
