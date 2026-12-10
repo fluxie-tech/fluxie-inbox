@@ -7,11 +7,13 @@
     $slaState = $waiting && $ticket->sla_due_at !== null ? $ticket->slaState() : null;
 @endphp
 
-<header wire:key="conversation-header" class="flex flex-wrap items-center 2xl:flex-nowrap gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2">
+{{-- Duas linhas: a de cima tem avatar, nome, estado e as ações à direita; a de baixo (`x-conversation-header-line`) tem protocolo, telefone, canal, setor, responsável e a espera. Em coluna estreita as ações descem para a linha de baixo do nome (`flex-wrap`), nunca para dentro dos dados da conversa. --}}
+<header wire:key="conversation-header" class="border-b border-line bg-surface px-4 py-2">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
     <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="deselect" aria-label="Voltar para a lista" />
     <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative />
 
-    <div class="min-w-0 flex-1 basis-56 2xl:basis-0">
+    <div class="min-w-0 flex-1 basis-56">
         <div data-testid="header-title" class="flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink">
             <span class="max-w-full min-w-0 truncate" title="{{ $name }}">{{ $name }}</span>
             <x-status-badge :status="$ticket->status" class="shrink-0" />
@@ -21,12 +23,6 @@
         </div>
         {{-- O leitor de tela só anuncia o texto que muda numa região que já existia, e a chave por conversa evita anunciar a troca de ticket. O texto só muda quando o SLA muda de estado (perto, estourado); os minutos da espera ficam fora da região. --}}
         <div wire:key="header-sla-{{ $ticket->id }}" role="status" aria-live="polite" class="sr-only">{{ match ($slaState) { 'estourou' => 'SLA estourado', 'perto' => 'SLA perto de estourar', default => '' } }}</div>
-        <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel">
-            @if ($waiting)
-                <span aria-hidden="true">·</span>
-                <span data-testid="header-wait" class="shrink-0 whitespace-nowrap font-medium {{ $slaState === 'estourou' ? 'text-danger' : ($slaState === 'perto' ? 'text-warn' : 'text-ink-2') }}">{{ \App\Support\WaitLabel::header($ticket->waiting_since, now(), $ticket->sla_due_at !== null ? \App\Settings\CompanySettings::slaMinutes() : null) }}</span>
-            @endif
-        </x-conversation-header-line>
     </div>
 
     {{-- Iniciais de quem mais está vendo esta conversa (resources/js/ticket-presence.js); o key refaz o componente ao trocar de conversa. --}}
@@ -43,10 +39,9 @@
         </div>
     @endif
 
-    {{-- Abaixo de 2xl as ações ficam sempre na própria linha: o nome tem a largura toda e a altura não muda. Em 2xl+ ficam na linha do nome, para não pularem quando os Detalhes abrem ao lado. --}}
-    <div class="ms-auto flex flex-wrap items-center justify-end gap-2 max-2xl:basis-full 2xl:shrink-0">
+    <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
         <flux:button size="sm" variant="subtle" icon="view-columns" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
-        <flux:button size="sm" variant="subtle" icon="view-columns" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-pressed="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
+        <flux:button size="sm" variant="subtle" icon="view-columns" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-pressed="details.toString()" aria-label="Detalhes" title="Detalhes" />
 
         @if ($canTransfer)
             <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" wire:click="openPanel('transfer')">Transferir</flux:button>
@@ -86,4 +81,15 @@
             <flux:button size="sm" :variant="$isOwner ? 'primary' : 'outline'" class="ms-3" wire:click="openPanel('close')">Encerrar</flux:button>
         @endif
     </div>
+</div>
+    <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" class="mt-0.5 lg:ps-15">
+        @if ($waiting)
+            @php
+                $waitIcon = $slaState === 'estourou' ? 'exclamation-triangle' : 'clock';
+                $waitSr = match ($slaState) { 'estourou' => 'SLA estourado · ', 'perto' => 'Perto de estourar · ', default => '' };
+            @endphp
+            {{-- Anda sozinho (`relativeTime`, o mesmo do card da fila); o estado do SLA tem ícone e texto para o leitor de tela, além da cor. A chave com o instante recria o relógio se a espera recomeçar. --}}
+            <span wire:key="header-wait-{{ $ticket->waiting_since->timestamp }}" data-testid="header-wait" x-data="relativeTime('{{ $ticket->waiting_since->toIso8601String() }}')" class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium before:me-0.5 before:content-['·'] {{ $slaState === 'estourou' ? 'text-danger' : ($slaState === 'perto' ? 'text-warn' : 'text-ink-2') }}"><flux:icon :icon="$waitIcon" variant="micro" class="size-3" aria-hidden="true" /><span class="sr-only">{{ $waitSr }}</span><span>Espera <span x-text="label">{{ \App\Support\WaitLabel::narrow($ticket->waiting_since, now()) }}</span>{{ \App\Support\WaitLabel::slaSuffix($ticket->sla_due_at !== null ? \App\Settings\CompanySettings::slaMinutes() : null) }}</span></span>
+        @endif
+    </x-conversation-header-line>
 </header>

@@ -10,6 +10,7 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Settings\CompanySettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -81,5 +82,12 @@ class InboxHeaderLineTest extends TestCase
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
 
         Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->assertSee($expected);
+    }
+
+    public function test_a_espera_diz_ha_quanto_tempo_e_o_prazo_do_sla(): void
+    {
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subMinutes(13), 'sla_due_at' => now()->addMinutes(2)]);
+
+        $this->assertSame('Espera 13 min · SLA '.CompanySettings::slaMinutes().' min', $this->text($ticket, 'header-wait'));
     }
 }

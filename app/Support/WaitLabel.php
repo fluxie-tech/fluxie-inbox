@@ -11,10 +11,10 @@ use Carbon\CarbonInterface;
  */
 final class WaitLabel
 {
-    /** A linha do cabeçalho da conversa: "Espera 13 min · SLA 15 min" (sem prazo de SLA agendado, só a espera). */
-    public static function header(CarbonInterface $since, CarbonInterface $now, ?int $slaMinutes): string
+    /** O fim da linha do cabeçalho da conversa: "Espera 13 min · SLA 15 min". O prazo vem aqui; sem prazo de SLA agendado, nada. */
+    public static function slaSuffix(?int $slaMinutes): string
     {
-        return 'Espera '.self::narrow($since, $now).($slaMinutes === null ? '' : " · SLA {$slaMinutes} min");
+        return $slaMinutes === null ? '' : " · SLA {$slaMinutes} min";
     }
 
     public static function narrow(CarbonInterface $since, CarbonInterface $now): string
