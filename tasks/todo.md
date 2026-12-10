@@ -249,11 +249,31 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - **Compacto:** uma linha só, de 44 px. O selo de não lidas fica sempre.
 - **Grupo "Na automação":** `bot-soft`, borda tracejada `bot`, ícone `cpu-chip`, contagem e chevron, com `aria-expanded`.
 **Critérios:**
-- [ ] O compacto tem 44 px e não mostra a linha 3.
-- [ ] O grupo abre e fecha por teclado e continua aberto depois de um redesenho.
+- [x] O compacto tem 44 px e não mostra a linha 3.
+- [ ] O grupo abre e fecha por teclado e continua aberto depois de um redesenho. (fica para a 15b: o grupo vira botão-filtro)
 **Verificação:** `--filter "QueueCard|QueueDensity|QueueBotSection|InboxClosedTab"`; DevTools
 **Arquivos:** `queue-card.blade.php`, `queue.blade.php`, `disclosure.blade.php`, `app.css`
 **Depende de:** 14
+**Tamanho:** M
+
+## Tarefa 15b: "Na automação" vira botão-filtro (pedido do dono, 10/12: o grupo ocupa metade da tela em 720p)  [testes]
+**Descrição:**
+- O grupo dentro da lista sai.
+- Na linha 2 do cabeçalho entra o botão `cpu-chip` com a contagem: `[🔍][⏷ etiqueta][🤖 3][🔥 ordem]` (ordem por último, a pedido do dono), de 32 px, com `aria-pressed`, o nome acessível "Mostrar só os N na Automação" e tooltip.
+- Ligado, ele troca a lista para mostrar só os tickets na Automação. Busca e etiqueta continuam valendo, o botão fica destacado e a ordem fica desabilitada como em Encerrados.
+- Some quando a contagem é 0. Se estava ligado e a contagem foi a 0, volta para a lista normal.
+- O estado fica na URL (`#[Url]`, por exemplo `?bot=1`), como o `tagId`.
+- Sai o `QueueOverview::botGroupOpen` e os testes dele. O `pending` da consulta vira a lista quando o filtro está ligado.
+- Vale nas abas Todos e Aguardando. Nas outras o botão não aparece.
+**Critérios:**
+- [ ] Desligado: a lista não mostra tickets na Automação.
+- [ ] Ligado: mostra só eles.
+- [ ] O botão some com 0.
+- [ ] Teclado e leitor de tela: o estado ligado e desligado é anunciado.
+- [ ] Em 1280×720, o primeiro card aparece sem rolar.
+**Verificação:** `--filter "Queue|Inbox|PendingStatus"`; DevTools em 1280×720.
+**Arquivos:** `queue.blade.php`, `Queue.php`, `TicketQueueQuery.php`, `QueueOverview.php`, testes da Fila
+**Depende de:** 15
 **Tamanho:** M
 
 ### Checkpoint E (13 a 15): Fila completa
