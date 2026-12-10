@@ -66,6 +66,10 @@
                 {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173), nem o cadeado e o alarme silenciado (sem linha 3, eles ficam ao lado do tempo). No confortável as não lidas ficam na linha da prévia e os dois sinais na linha 3. --}}
                 @if ($compact)
                     <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium italic text-accent-content"></span>
+                    @if ($inBot)
+                        {{-- A busca mistura tickets da Automação com os demais: sem a linha 3, o selo pequeno é a pista. --}}
+                        <span data-testid="card-status" class="shrink-0 self-center rounded-xs bg-bot-soft px-1.5 text-xs text-bot">{{ $item->status->label() }}</span>
+                    @endif
                     @if ($item->auto_close_paused_at)
                         <x-keep-open-lock class="self-center" />
                     @endif
@@ -120,7 +124,7 @@
                         <span data-testid="card-assignee-name" class="ms-auto flex min-w-0 max-w-28 items-center gap-1 text-xs text-ink-2"><flux:icon.user variant="micro" class="size-3 shrink-0" aria-hidden="true" /><span class="truncate" aria-hidden="true">{{ $assigneeLabel }}</span><span class="sr-only">Atendente: {{ $assigneeIsMe ? 'você' : $assigneeName }}</span></span>
                     @endif
                 </span>
-            @else
+            @elseif (! $inBot)
                 <span data-testid="card-status" class="sr-only">{{ $item->status->label() }}</span>
             @endunless
             @if ($showChannel && ! $compact)
