@@ -37,11 +37,11 @@
         <span class="flex items-center gap-1.5">
             menos
             @foreach ([12, 35, 60, 85] as $step)
-                <span class="size-3 rounded-sm" style="background-color: color-mix(in srgb, var(--color-ink) {{ $step }}%, transparent)"></span>
+                <span class="size-3 rounded-xs" style="background-color: color-mix(in srgb, var(--color-ink) {{ $step }}%, transparent)"></span>
             @endforeach
             mais
         </span>
-        <span class="flex items-center gap-1.5"><span class="h-3 w-4 rounded-sm bg-muted" style="box-shadow: inset 0 -2px 0 var(--color-ok)"></span>horário de atendimento</span>
+        <span class="flex items-center gap-1.5"><span class="h-3 w-4 rounded-xs bg-muted" style="box-shadow: inset 0 -2px 0 var(--color-ok)"></span>horário de atendimento</span>
     </div>
 
     <div class="sr-only">

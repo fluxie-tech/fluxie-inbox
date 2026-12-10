@@ -147,6 +147,7 @@ textarea[data-flux-control],
 select[data-flux-control] {
     background-color: var(--color-surface);
     border-color: var(--color-line-strong);
+    border-radius: var(--radius-md);
     box-shadow: var(--shadow-1);
     color: var(--color-ink);
 }
@@ -173,6 +174,8 @@ textarea:focus[data-flux-control]:not([data-invalid]),
 select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-accent); }
 
 /* Menu lateral: o Flux pinta o texto de zinc-500 (4,49:1 sobre o canvas) e o hover de zinc-800. O item atual segue em accent-content, vindo do Flux. */
+[data-flux-sidebar-item],
+[data-flux-navlist-item] { border-radius: var(--radius-sm); }
 [data-flux-sidebar-item]:not([data-current]),
 [data-flux-navlist-item]:not([data-current]) { color: var(--color-ink-2); }
 @media (hover: hover) {
