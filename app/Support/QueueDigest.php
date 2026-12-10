@@ -4,11 +4,12 @@ namespace App\Support;
 
 use App\Models\Tag;
 use App\Models\Ticket;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
- * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, pending: EloquentCollection<int, Ticket>, tabCounts: array{aguardando: int, meus: int}, showSector: bool, showChannel: bool}
+ * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, pending: EloquentCollection<int, Ticket>, tabCounts: array{aguardando: int, meus: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
  *
  * Impressão do que a Fila desenha: se não mudou entre duas leituras, redesenhar daria o mesmo HTML. Só entram dados que o cartão e o
  * cabeçalho mostram; a presença do cliente fica fora, porque vive na store do navegador.
@@ -34,6 +35,8 @@ final class QueueDigest
             $view,
             $tickets,
             $data['tabCounts'],
+            // O mais antigo entra como instante, não como minutos: o passar do tempo sozinho não muda o desenho gravado.
+            [$data['urgency']['waiting'], $data['urgency']['overdue'], $data['urgency']['oldestSince']?->toIso8601String()],
             self::tags($data['contactTags']),
             self::tags($data['ticketTags']),
             $data['showSector'],

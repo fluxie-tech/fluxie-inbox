@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Inbox;
 
+use App\Enums\QueueSort;
 use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
 use App\Models\Ticket;
@@ -228,6 +229,16 @@ class Queue extends Component
         if ($this->unchanged()) {
             $this->skipRender();
         }
+    }
+
+    /** "Fora do SLA" do resumo: abre Todos em "Mais urgente", sem busca nem etiqueta, e pede ao navegador que foque o primeiro card. */
+    public function showOverdue(): void
+    {
+        $this->tab = 'todos';
+        $this->search = '';
+        $this->tagId = null;
+        $this->user()->chooseQueueSort(QueueSort::URGENTE->value);
+        $this->dispatch('queue-focus-first');
     }
 
     /** Campo da busca com teto: texto colado além do limite é cortado no servidor. */

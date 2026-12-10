@@ -75,6 +75,25 @@ class QueueDigestTest extends TestCase
         $this->assertNotSame($before, $this->digest($data));
     }
 
+    public function test_a_urgencia_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['urgency']['overdue']++;
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_o_passar_do_tempo_nao_muda_o_digest(): void
+    {
+        $this->first->forceFill(['waiting_since' => now()->subMinutes(5), 'sla_due_at' => now()->addHour()])->save();
+        $before = $this->digest();
+
+        $this->travel(5)->minutes();
+
+        $this->assertSame($before, $this->digest());
+    }
+
     public function test_densidade_muda_o_digest(): void
     {
         $this->assertNotSame($this->digest(), $this->digest(view: ['compact' => true]));

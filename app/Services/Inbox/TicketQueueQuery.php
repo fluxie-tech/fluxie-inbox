@@ -12,6 +12,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Support\TicketQueue;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -41,7 +42,7 @@ final class TicketQueueQuery
      * O que o componente da Fila desenha: a lista aberta (lida uma vez e reaproveitada pela presença e pelo setor), as abas, os
      * encerrados recentes, as etiquetas e o "digitando…" do cliente. O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
      *
-     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, pending: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{aguardando: int, meus: int}, showSector: bool, showChannel: bool}
+     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, pending: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{aguardando: int, meus: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
      */
     public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort): array
     {
@@ -60,6 +61,7 @@ final class TicketQueueQuery
             // (o `queuePresence` semeia de novo quando o atributo muda; os avisos seguintes vêm pelo Reverb).
             'clientPresence' => app(ClientPresence::class)->states(array_map(intval(...), [...$list->modelKeys(), ...$pending->modelKeys()])),
             'tabCounts' => $this->counts($user),
+            'urgency' => $this->urgency($user),
             'showSector' => QueueOverview::showSector($list->concat($pending)),
             // O selo do número só ajuda quando há mais de um número ativo.
             'showChannel' => Channel::showsNumberInHeader(),
@@ -112,7 +114,7 @@ final class TicketQueueQuery
 
     /**
      * As contagens das abas numa consulta só. `visible` marca, por ticket aberto, se `visibleTo` o deixa ver; o `meus` conta por
-     * `assigned_user_id` mesmo fora do que o usuário vê (inativo, por exemplo).
+     * `assigned_user_id` mesmo fora do que o usuário vê (inativo, por exemplo), mas sem os da Automação: a lista de Meus não os mostra.
      *
      * @return array{aguardando: int, meus: int}
      */
@@ -123,13 +125,32 @@ final class TicketQueueQuery
 
         $row = (array) DB::query()->fromSub($open, 'open')->selectRaw(
             'count(*) filter (where status = ? and visible) as aguardando, '
-            .'count(*) filter (where assigned_user_id = ?) as meus',
-            [TicketStatus::AGUARDANDO->value, $user->id],
+            .'count(*) filter (where assigned_user_id = ? and status <> ?) as meus',
+            [TicketStatus::AGUARDANDO->value, $user->id, TicketStatus::PENDENTE->value],
         )->first();
 
         return [
             'aguardando' => is_int($row['aguardando'] ?? null) ? $row['aguardando'] : 0,
             'meus' => is_int($row['meus'] ?? null) ? $row['meus'] : 0,
+        ];
+    }
+
+    /**
+     * O resumo de urgência numa consulta só: quem espera resposta, quantos estão fora do SLA (mesma definição do cartão, com o alarme
+     * silenciado incluído) e desde quando o mais antigo espera. Não depende de aba, busca nem etiqueta.
+     *
+     * @return array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}
+     */
+    public function urgency(User $user): array
+    {
+        $row = (array) Ticket::query()->awaiting()->visibleTo($user)
+            ->selectRaw('count(*) as waiting, count(*) filter (where sla_due_at <= ?) as overdue, min(waiting_since) as oldest', [now()])
+            ->toBase()->first();
+
+        return [
+            'waiting' => is_int($row['waiting'] ?? null) ? $row['waiting'] : 0,
+            'overdue' => is_int($row['overdue'] ?? null) ? $row['overdue'] : 0,
+            'oldestSince' => is_string($row['oldest'] ?? null) ? CarbonImmutable::parse($row['oldest']) : null,
         ];
     }
 

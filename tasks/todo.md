@@ -157,10 +157,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 ## Tarefa 10: Urgência (dados e ação)  [testes]
 **Descrição:** criar o escopo `Ticket::scopeAwaiting` e o `TicketQueueQuery::urgency($user)` (waiting, overdue e oldestSince numa consulta só). A urgência entra no digest como instante ISO. Criar `Queue::showOverdue()`, que vai para `todos` em `urgente`, limpa busca e etiqueta e dispara o evento que foca o primeiro card.
 **Critérios:**
-- [ ] Só conta tickets abertos e visíveis.
-- [ ] O número não muda com aba, busca ou etiqueta.
-- [ ] "Fora do SLA" bate com o estado do card.
-- [ ] O passar do tempo não muda o digest.
+- [x] Só conta tickets abertos e visíveis.
+- [x] O número não muda com aba, busca ou etiqueta.
+- [x] "Fora do SLA" bate com o estado do card.
+- [x] O passar do tempo não muda o digest.
 **Verificação:** testes novos de `urgency()` e `showOverdue()`; `--filter "Queue|Sla"`
 **Arquivos:** `Ticket.php`, `TicketQueueQuery.php`, `QueueDigest.php`, `Queue.php`
 **Depende de:** 9

@@ -150,6 +150,16 @@ class Ticket extends Model
     }
 
     /**
+     * Esperando resposta humana (aberto, aguardando ou em atendimento, com `waiting_since`): o conjunto que o resumo de urgência conta.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    public function scopeAwaiting(Builder $query): void
+    {
+        $this->waitingForHuman($query);
+    }
+
+    /**
      * Perto de estourar: esperando, passou do aviso e ainda não do vencimento.
      *
      * @param  Builder<Ticket>  $query

@@ -48,6 +48,8 @@ class TicketQueueQueryCountsTest extends TestCase
         $user->sectors()->attach($mine);
 
         $this->ticket(TicketStatus::PENDENTE, $other);
+        // Na Automação o ticket não aparece na lista de Meus: não entra no número da aba.
+        $this->ticket(TicketStatus::PENDENTE, $mine, $user);
         $this->ticket(TicketStatus::AGUARDANDO, $mine);
         $this->ticket(TicketStatus::AGUARDANDO, $other);
         $this->ticket(TicketStatus::EM_ATENDIMENTO, $other, $user);
