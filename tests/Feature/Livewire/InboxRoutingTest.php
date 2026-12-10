@@ -62,11 +62,11 @@ class InboxRoutingTest extends TestCase
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
             ->call('openPanel', 'transfer')
-            ->assertSee('Transferir para o setor')
             ->set('transferSectorId', $this->financeiro->id)
             ->set('transferNote', 'cliente quer boleto')
             ->call('transfer')
             ->assertSet('panel', null)
+            ->assertDispatched('toast-show', $this->toast('Transferido para Financeiro'))
             ->assertDontSee('Maria Souza');
         Livewire::actingAs($me)->test(Queue::class)->assertDontSee('Maria Souza');
 
@@ -74,6 +74,29 @@ class InboxRoutingTest extends TestCase
         $this->assertSame($this->financeiro->id, $ticket->sector_id);
         $this->assertNull($ticket->assigned_user_id);
         $this->assertSame('cliente quer boleto', $ticket->events()->where('type', 'transferred')->sole()->payload['note']);
+    }
+
+    /** O toast que o Flux dispara: texto exato e 6 s. */
+    private function toast(string $text): \Closure
+    {
+        return fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === $text && ($params['duration'] ?? null) === 6000;
+    }
+
+    public function test_abrir_o_painel_mostra_o_modal_e_fechar_esconde(): void
+    {
+        $me = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $me);
+
+        Livewire::actingAs($me)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->assertSet('panel', 'transfer')
+            ->assertDispatched('modal-show', name: 'transfer')
+            ->set('transferNote', 'rascunho')
+            ->call('closePanel')
+            ->assertSet('panel', null)
+            ->assertSet('transferNote', '')
+            ->assertDispatched('modal-close', name: 'transfer');
     }
 
     public function test_transferir_exige_setor_valido_que_receba_tickets(): void
@@ -102,7 +125,6 @@ class InboxRoutingTest extends TestCase
 
         Livewire::actingAs($blocked)->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->assertDontSee('Transferir')
             ->call('openPanel', 'transfer')
             ->assertForbidden();
     }
@@ -120,7 +142,8 @@ class InboxRoutingTest extends TestCase
             ->set('transferUserId', $colleague->id)
             ->call('transfer')
             ->assertSet('panel', null)
-            ->assertSet('notice', null);
+            ->assertSet('notice', null)
+            ->assertDispatched('toast-show', $this->toast('Transferido para Vendas · Colega'));
 
         $this->assertSame($colleague->id, $ticket->fresh()?->assigned_user_id);
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
@@ -162,7 +185,11 @@ class InboxRoutingTest extends TestCase
             ->call('openPanel', 'transfer')
             ->html();
 
-        $this->assertMatchesRegularExpression('/Ninguém: vai para a fila do setor.*Vendas.*Ana · 2 em atendimento.*Supervisão.*Carla · 0 em atendimento/s', $html);
+        foreach (['Qualquer pessoa do setor', 'Ana · 2 em atendimento', 'Supervisão', 'Carla · 0 em atendimento'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertLessThan(strpos($html, 'Supervisão'), strpos($html, 'Ana · 2 em atendimento'));
+        $this->assertLessThan(strpos($html, 'Carla · 0 em atendimento'), strpos($html, 'Supervisão'));
         $this->assertStringNotContainsString('Dono ·', $html);
         $this->assertStringNotContainsString('Fina ·', $html);
     }
@@ -190,8 +217,7 @@ class InboxRoutingTest extends TestCase
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
             ->call('openPanel', 'transfer')
-            ->assertSee('Transferir para o setor')
-            ->assertDontSee('Pessoa (opcional)')
+            ->assertDontSee('Qualquer pessoa do setor')
             ->set('transferSectorId', $this->financeiro->id)
             ->set('transferUserId', $colleague->id)
             ->call('transfer')
@@ -291,7 +317,9 @@ class InboxRoutingTest extends TestCase
 
         $component->call('transfer')
             ->assertSet('notice', 'Não foi possível transferir: o ticket mudou de responsável ou foi encerrado.')
-            ->assertSet('panel', null);
+            ->assertSet('panel', null)
+            ->assertDispatched('modal-close', name: 'transfer')
+            ->assertNotDispatched('toast-show');
     }
 
     public function test_setor_desativado_depois_de_abrir_com_pessoa_da_erro_no_setor(): void
@@ -410,7 +438,7 @@ class InboxRoutingTest extends TestCase
             ->html();
 
         $this->assertSame(1, substr_count($html, 'Sara · 0 em atendimento'));
-        $this->assertMatchesRegularExpression('/Supervisão.*Sara · 0 em atendimento/s', $html);
+        $this->assertGreaterThan(strpos($html, 'Supervisão'), strpos($html, 'Sara · 0 em atendimento'));
     }
 
     public function test_responsavel_aparece_ao_escolher_outro_setor_e_passar_para_ele_muda_so_o_setor(): void

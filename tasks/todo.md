@@ -328,9 +328,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Toast "Transferido para Setor · Pessoa", de 6 s.
 - Fechar chama `closePanel()`, e o "Esc não descarta texto digitado" continua.
 **Critérios:**
-- [ ] As corridas continuam dando o aviso.
-- [ ] O foco entra no primeiro campo e volta ao gatilho.
-- [ ] O toast só aparece se a transferência foi feita.
+- [x] As corridas continuam dando o aviso.
+- [x] O foco entra no primeiro campo e volta ao gatilho.
+- [x] O toast só aparece se a transferência foi feita.
 **Verificação:** `--filter "InboxRouting|InboxPanelSelects|HandOverTicket|TransferDeadlock"` + `tests/js/inbox-panel*`
 **Arquivos:** `partials/transfer.blade.php`, `Inbox.php`, `inbox.blade.php`, `inbox-panel.js`
 **Depende de:** 17

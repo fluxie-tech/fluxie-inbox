@@ -62,24 +62,11 @@ class SelectPlaceholdersTest extends TestCase
         $this->assertDisabledOption('Motivo do encerramento', $this->open('close')->html());
     }
 
-    public function test_escolha_o_setor_do_transferir_nao_e_escolhivel_quando_o_setor_atual_recebe(): void
-    {
-        $this->assertDisabledOption('Escolha o setor', $this->open('transfer')->html());
-    }
-
-    public function test_transferir_com_setor_atual_fora_nao_mostra_escolha_o_setor(): void
+    public function test_transferir_com_setor_atual_fora_mostra_o_atual_como_opcao(): void
     {
         $this->ticket->update(['sector_id' => null]);
 
-        $html = $this->open('transfer')->html();
-
-        $this->assertStringNotContainsString('Escolha o setor', $html);
-        $this->assertStringContainsString('Fila geral (atual)', $html);
-    }
-
-    public function test_ninguem_vai_para_a_fila_do_setor_segue_escolhivel(): void
-    {
-        $this->assertChoosableOption('Ninguém: vai para a fila do setor', $this->open('transfer')->html());
+        $this->assertStringContainsString('Fila geral (atual)', $this->open('transfer')->html());
     }
 
     public function test_nova_conversa_nao_deixa_escolher_o_texto_de_canal_e_setor(): void

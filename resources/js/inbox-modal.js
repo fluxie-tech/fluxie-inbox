@@ -1,0 +1,36 @@
+// Modal Transferir (resources/views/livewire/inbox/partials/transfer.blade.php). O foco preso, o Esc, o clique fora e o foco de volta ao botão
+// que abriu são do <dialog> nativo do Flux; aqui ficam só as duas regras nossas. Fica neste arquivo, e não num `x-data` inline, porque o
+// build CSP do Alpine não aceita método dentro do atributo. O `cancel` não borbulha, por isso os ouvintes entram direto no <dialog>.
+import { hasTypedText } from './inbox-panel.js';
+
+// Sem `document` (testes em node) o registro não roda.
+if (typeof document !== 'undefined') document.addEventListener('alpine:init', () => {
+    window.Alpine.data('inboxModal', () => ({
+        dialog: null,
+        guard: null,
+        release: null,
+
+        init() {
+            this.dialog = this.$el.closest('dialog');
+
+            // Esc ou clique fora não descarta o que a pessoa já escreveu (a nota); só o Cancelar e o X fecham.
+            this.guard = (event) => {
+                const fields = [...this.$el.querySelectorAll('input:not([type=hidden]):not([type=radio]), textarea')].map((field) => field.value);
+
+                if (hasTypedText(fields)) event.preventDefault();
+            };
+            // Fechou por X, Esc ou fora: o servidor ainda tem o painel aberto. Fechado pelo servidor ($panel já nulo), não pede de novo.
+            this.release = () => {
+                if (this.$wire.panel) this.$wire.closePanel();
+            };
+
+            this.dialog.addEventListener('cancel', this.guard);
+            this.dialog.addEventListener('close', this.release);
+        },
+
+        destroy() {
+            this.dialog?.removeEventListener('cancel', this.guard);
+            this.dialog?.removeEventListener('close', this.release);
+        },
+    }));
+});

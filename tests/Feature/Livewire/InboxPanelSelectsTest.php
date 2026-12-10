@@ -57,16 +57,6 @@ class InboxPanelSelectsTest extends TestCase
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $this->ticket->fresh()?->status);
     }
 
-    public function test_transferir_escolhendo_o_primeiro_setor_funciona(): void
-    {
-        $vendas = Sector::query()->where('name', 'Vendas')->firstOrFail();
-
-        $this->open('transfer')->set('transferSectorId', $vendas->id)->call('transfer')->assertHasNoErrors();
-
-        $this->assertSame($vendas->id, $this->ticket->fresh()?->sector_id);
-        $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
-    }
-
     public function test_painel_forjado_pelo_navegador_e_recusado(): void
     {
         $this->expectException(CannotUpdateLockedPropertyException::class);

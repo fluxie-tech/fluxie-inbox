@@ -1,5 +1,5 @@
-// Painéis do cabeçalho da conversa (Transferir, Encerrar) em resources/views/livewire/inbox/partials/header.blade.php, transfer.blade.php e close.blade.php:
-// Esc e Cancelar fecham o painel e devolvem o foco ao botão que o abriu (sem isso o foco cai no <body> e o leitor de tela perde o lugar).
+// Painel Encerrar do cabeçalho da conversa (resources/views/livewire/inbox/partials/close.blade.php; vira modal na Tarefa 19 e este arquivo sai).
+// O Transferir já é modal (resources/js/inbox-modal.js). Esc e Cancelar fecham o painel e devolvem o foco ao botão que o abriu (sem isso o foco cai no <body> e o leitor de tela perde o lugar).
 // Fica aqui, e não num `x-data` inline, porque o build CSP do Alpine não aceita método dentro do atributo.
 
 /** Esc não pode descartar o que a pessoa já escreveu (nota da transferência, resumo do encerramento): aí só o Cancelar fecha. */

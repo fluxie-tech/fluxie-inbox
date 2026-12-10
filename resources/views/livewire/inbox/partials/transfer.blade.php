@@ -1,44 +1,72 @@
-{{-- Painel Transferir do cabeçalho. Recebe do componente `$ticket`, `$sectors`, `$people`, `$canTransferToPerson` e `$transferSectorId` (propriedade pública). --}}
-<form wire:key="panel-transfer" wire:submit="transfer" x-data="inboxPanel" x-on:keydown.escape.window="escape" class="flex flex-wrap items-end gap-3 border-b border-line bg-surface px-4 py-3">
-    {{-- Setor atual que não recebe tickets (desativado ou nenhum) segue como primeira opção, marcada e válida só junto com uma pessoa. --}}
-    @php
-        $currentOutside = $ticket->sector_id === null || ! $sectors->contains('id', $ticket->sector_id);
-        $chosenSector = $sectors->firstWhere('id', $transferSectorId) ?? ($transferSectorId === $ticket->sector_id ? $ticket->sector : null);
-    @endphp
-    <div class="w-48">
-        <flux:select size="sm" wire:model.live="transferSectorId" label="Transferir para o setor" :placeholder="$currentOutside ? null : 'Escolha o setor'">
-            @if ($currentOutside)
-                <flux:select.option :value="$ticket->sector_id ?? ''">{{ $ticket->sector?->name ?? 'Fila geral' }} (atual)</flux:select.option>
+{{-- Modal Transferir (480 px). Sempre no DOM com a conversa aberta, para o Flux achar o diálogo; o conteúdo só existe com o painel aberto (`$panel`), quando o componente entrega `$ticket`, `$sectors`, `$people`, `$canTransferToPerson` e `$transferSectorId`/`$transferUserId` (propriedades públicas). Abrir, fechar e o toast são do Inbox.php; foco preso, Esc e foco de volta ao botão Transferir são do <dialog>; Esc não descarta a nota digitada (resources/js/inbox-modal.js). --}}
+<flux:modal name="transfer" wire:key="panel-transfer" class="w-[480px] max-w-[calc(100vw-2rem)]">
+    @if ($panel === 'transfer')
+        {{-- Setor atual que não recebe tickets (desativado ou nenhum) segue como primeira opção, marcada e válida só junto com uma pessoa. --}}
+        @php
+            $currentOutside = $ticket->sector_id === null || ! $sectors->contains('id', $ticket->sector_id);
+            $chosenSector = $sectors->firstWhere('id', $transferSectorId) ?? ($transferSectorId === $ticket->sector_id ? $ticket->sector : null);
+            $card = 'flex cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';
+            // O foco entra no setor marcado (o atual, ou o primeiro quando o atual não recebe e nada está marcado).
+            $focusSectorId = $currentOutside ? null : ($transferSectorId ?? $sectors->first()?->id);
+        @endphp
+        <form wire:submit="transfer" x-data="inboxModal" class="space-y-5">
+            <div>
+                <flux:heading size="lg">Transferir conversa</flux:heading>
+                <flux:subheading>{{ $ticket->contact->label() }} · {{ $ticket->protocol }}</flux:subheading>
+            </div>
+
+            <fieldset>
+                <legend class="mb-2 text-sm font-medium text-ink">Setor</legend>
+                <div class="grid grid-cols-2 gap-2">
+                @if ($currentOutside)
+                    <label class="{{ $card }}">
+                        <input type="radio" name="transfer-sector" class="size-4 accent-accent" @checked($transferSectorId === $ticket->sector_id) autofocus wire:click="$set('transferSectorId', {{ $ticket->sector_id ?? 'null' }})">
+                        <span class="font-medium">{{ $ticket->sector?->name ?? 'Fila geral' }} (atual)</span>
+                    </label>
+                @endif
+                @foreach ($sectors as $sector)
+                    <label wire:key="transfer-sector-{{ $sector->id }}" class="{{ $card }}">
+                        <input type="radio" name="transfer-sector" class="size-4 accent-accent" @checked($transferSectorId === $sector->id) @if ($sector->id === $focusSectorId) autofocus @endif wire:click="$set('transferSectorId', {{ $sector->id }})">
+                        <span class="font-medium">{{ $sector->name }}</span>
+                    </label>
+                @endforeach
+                </div>
+                <flux:error name="transferSectorId" />
+            </fieldset>
+
+            @if ($canTransferToPerson)
+                <fieldset class="space-y-2">
+                    <legend class="mb-1 text-sm font-medium text-ink">Para quem</legend>
+                    <label class="{{ $card }}">
+                        <input type="radio" name="transfer-person" class="size-4 accent-accent" @checked($transferUserId === null) wire:click="$set('transferUserId', null)">
+                        <span class="font-medium">Qualquer pessoa do setor</span>
+                    </label>
+                    @foreach (['members' => $chosenSector?->name ?? 'Atendentes', 'supervision' => 'Supervisão'] as $group => $groupLabel)
+                        @if ($people[$group]->isNotEmpty())
+                            <div role="group" aria-label="{{ $groupLabel }}" class="space-y-2">
+                                <p class="pt-1 text-xs font-medium text-ink-3">{{ $groupLabel }}</p>
+                                @foreach ($people[$group] as $person)
+                                    <label wire:key="transfer-person-{{ $person->id }}" class="{{ $card }}">
+                                        <input type="radio" name="transfer-person" class="size-4 accent-accent" @checked($transferUserId === $person->id) wire:click="$set('transferUserId', {{ $person->id }})">
+                                        <span class="min-w-0 flex-1 truncate">{{ $person->name }} · {{ $person->handling_count }} em atendimento</span>
+                                        <x-status-badge tone="ok" x-cloak x-show="$store.teamPresence.online({{ $person->id }})" class="shrink-0">Online</x-status-badge>
+                                    </label>
+                                @endforeach
+                            </div>
+                        @endif
+                    @endforeach
+                    <flux:error name="transferUserId" />
+                </fieldset>
             @endif
-            @foreach ($sectors as $sector)
-                <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>
-            @endforeach
-        </flux:select>
-    </div>
-    @if ($canTransferToPerson)
-        <div class="w-80" x-data="onlineOptions">
-            <flux:select size="sm" wire:model="transferUserId" label="Pessoa (opcional)">
-                <flux:select.option value="">Ninguém: vai para a fila do setor</flux:select.option>
-                @if ($people['members']->isNotEmpty())
-                    <flux:select.group :label="$chosenSector?->name ?? 'Atendentes'">
-                        @foreach ($people['members'] as $person)
-                            <flux:select.option :value="$person->id" data-online-user="{{ $person->id }}">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
-                        @endforeach
-                    </flux:select.group>
-                @endif
-                @if ($people['supervision']->isNotEmpty())
-                    <flux:select.group label="Supervisão">
-                        @foreach ($people['supervision'] as $person)
-                            <flux:select.option :value="$person->id" data-online-user="{{ $person->id }}">{{ $person->name }} · {{ $person->handling_count }} em atendimento</flux:select.option>
-                        @endforeach
-                    </flux:select.group>
-                @endif
-            </flux:select>
-        </div>
+
+            <flux:textarea wire:model="transferNote" name="transferNote" rows="2" resize="vertical" label="Nota para quem recebe (opcional)" placeholder="Só a equipe vê esta nota" maxlength="500" />
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button type="button" size="sm" variant="subtle">Cancelar</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" size="sm" variant="primary">Transferir</flux:button>
+            </div>
+        </form>
     @endif
-    <div class="min-w-72 flex-1">
-        <flux:input size="sm" wire:model="transferNote" name="transferNote" label="Nota (opcional, só para a equipe)" maxlength="500" />
-    </div>
-    <flux:button type="submit" variant="primary" size="sm">Transferir</flux:button>
-    <flux:button type="button" size="sm" variant="subtle" x-on:click="close">Cancelar</flux:button>
-</form>
+</flux:modal>

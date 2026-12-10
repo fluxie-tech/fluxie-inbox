@@ -8,6 +8,7 @@ use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Livewire\Inbox\Concerns\TogglesTicketOptions;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ReplyClaim;
@@ -176,10 +177,19 @@ class Inbox extends Component
         $this->transferSectorId = $panel === 'transfer' ? $ticket->sector_id : null;
         $this->transferUserId = null;
         $this->resetErrorBag();
+
+        if ($panel === 'transfer') {
+            $this->dispatch('modal-show', name: 'transfer');
+        }
     }
 
     public function closePanel(): void
     {
+        // O servidor também fecha o painel (transferiu, corrida): o modal precisa fechar junto. Se o diálogo já fechou, é inofensivo.
+        if ($this->panel === 'transfer') {
+            $this->dispatch('modal-close', name: 'transfer');
+        }
+
         $this->reset('panel', 'transferSectorId', 'transferNote', 'transferUserId', 'closeReasonId', 'closeSummary');
         $this->resetErrorBag();
     }
@@ -224,6 +234,7 @@ class Inbox extends Component
 
         if ($moved) {
             $this->dispatch('ticket-moved');
+            Flux::toast(text: $this->transferToast($ticket), duration: 6000);
         }
 
         $this->notice = match (true) {
@@ -232,6 +243,18 @@ class Inbox extends Component
             default => 'Não foi possível transferir: o ticket já está nesse setor ou foi encerrado.',
         };
         $this->closePanel();
+    }
+
+    /** "Transferido para Setor · Pessoa"; sem pessoa, só o setor. Sem setor na tela (ticket sem setor), só a pessoa. */
+    private function transferToast(Ticket $ticket): string
+    {
+        $sectorId = $this->transferSectorId ?? $ticket->sector_id;
+        $parts = array_filter([
+            $sectorId === null ? null : Sector::find($sectorId)?->name,
+            $this->transferUserId === null ? null : User::find($this->transferUserId)?->name,
+        ]);
+
+        return 'Transferido para '.implode(' · ', $parts);
     }
 
     public function close(): void

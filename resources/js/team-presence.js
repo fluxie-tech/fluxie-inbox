@@ -68,31 +68,6 @@ document.addEventListener('alpine:init', () => {
         });
     }
 
-    // Lista de pessoas do Transferir: <option> não aceita cor nem ícone, então quem está online ganha " · online" no texto.
-    // O Livewire repõe o texto do servidor ao redesenhar; o observador reaplica (só escreve se mudou, então não entra em laço).
-    Alpine.data('onlineOptions', () => ({
-        observer: null,
-
-        init() {
-            const apply = () => this.$el.querySelectorAll('option[data-online-user]').forEach((option) => {
-                const base = option.textContent.replace(/ · online$/, '');
-                const text = Alpine.store('teamPresence').online(option.dataset.onlineUser) ? `${base} · online` : base;
-
-                if (option.textContent !== text) option.textContent = text;
-            });
-
-            this.observer = new MutationObserver(apply);
-            this.observer.observe(this.$el, { childList: true, subtree: true, characterData: true });
-            apply();
-            // $watch morre com o componente (Alpine.effect solto ficaria vivo preso ao DOM removido); a lista é sempre trocada, nunca mutada.
-            this.$watch(() => Alpine.store('teamPresence').list, apply);
-        },
-
-        destroy() {
-            this.observer?.disconnect();
-        },
-    }));
-
     // Linha da tela Equipe: online pelo canal `team`; a conversa vem dos avisos `viewing` do mesmo canal.
     Alpine.data('teamMember', (userId) => ({
         get online() {

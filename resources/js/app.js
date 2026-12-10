@@ -34,6 +34,7 @@ import './alert-dismiss';
 import './queue-focus';
 import './queue-search';
 import './inbox-panel';
+import './inbox-modal';
 import './conversation-context-menu';
 import './load-older';
 import './settings-ui';

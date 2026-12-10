@@ -43,9 +43,9 @@
                 </div>
             @endif
 
-            @if ($panel === 'transfer')
-                @include('livewire.inbox.partials.transfer')
-            @elseif ($panel === 'close')
+            @include('livewire.inbox.partials.transfer')
+
+            @if ($panel === 'close')
                 @include('livewire.inbox.partials.close')
             @endif
 
