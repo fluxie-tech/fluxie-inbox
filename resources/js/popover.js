@@ -33,7 +33,8 @@ document.addEventListener('alpine:init', () => {
                 panel.offsetParent === null ? requestAnimationFrame(focusWhenShown) : panel.querySelector('input, select, textarea, button')?.focus();
             };
 
-            requestAnimationFrame(focusWhenShown);
+            // Primeiro o próximo tick do Alpine (o `x-show` já abriu o painel): esperar só o quadro seguinte atrasava o foco em telas pesadas.
+            this.$nextTick(focusWhenShown);
         },
 
         /** Um campo do painel mudou: fechar passa a aplicar. */

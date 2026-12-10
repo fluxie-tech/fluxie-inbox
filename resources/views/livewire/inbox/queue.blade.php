@@ -60,7 +60,7 @@
             @if ($tags->isNotEmpty())
                 <x-popover id="queue-tag-filter" label="Filtrar por etiqueta" class="shrink-0" width="w-72">
                     <x-slot:trigger>
-                        <flux:button size="sm" :variant="$tagId === null ? 'subtle' : 'filled'" icon="funnel" aria-label="Filtrar por etiqueta" tooltip="Filtrar por etiqueta" :aria-pressed="$tagId === null ? 'false' : 'true'" data-popover-trigger x-on:click="toggle" x-bind:aria-expanded="open" aria-controls="queue-tag-filter" />
+                        <flux:button size="sm" :variant="$tagId === null ? 'subtle' : 'filled'" icon="funnel" aria-label="Filtrar por etiqueta" title="Filtrar por etiqueta" data-popover-trigger x-on:click="toggle" x-bind:aria-expanded="open" aria-controls="queue-tag-filter" />
                     </x-slot:trigger>
 
                     <x-tag-picker :tags="$tags" grouped label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />
@@ -68,10 +68,10 @@
             @endif
 
             @if ($botCount > 0 && in_array($tab, ['todos', 'aguardando'], true))
-                <flux:button size="sm" :variant="$botOn ? 'filled' : 'subtle'" class="shrink-0 tabular-nums" icon="cpu-chip" :aria-label="$botLabel" :tooltip="$botLabel" :aria-pressed="$botOn ? 'true' : 'false'" wire:click="$toggle('bot')" data-testid="queue-bot-filter">{{ $botCount }}</flux:button>
+                <flux:button size="sm" :variant="$botOn ? 'filled' : 'subtle'" class="shrink-0 tabular-nums" icon="cpu-chip" :aria-label="$botLabel" :title="$botLabel" :aria-pressed="$botOn ? 'true' : 'false'" wire:click="$toggle('bot')" data-testid="queue-bot-filter">{{ $botCount }}</flux:button>
             @endif
 
-            <flux:button size="sm" variant="subtle" class="shrink-0" :icon="$urgent ? 'fire' : 'clock'" :aria-label="$sortLocked ? $sortLabel.'. '.$sortHint : $sortLabel" :tooltip="$sortHint" :disabled="$sortLocked" wire:click="setQueueSort('{{ $urgent ? 'recente' : 'urgente' }}')" data-testid="queue-sort" />
+            <flux:button size="sm" variant="subtle" class="shrink-0" :icon="$urgent ? 'fire' : 'clock'" :aria-label="$sortLocked ? $sortLabel.'. '.$sortHint : $sortLabel" :title="$sortHint" :disabled="$sortLocked" wire:click="setQueueSort('{{ $urgent ? 'recente' : 'urgente' }}')" data-testid="queue-sort" />
         </div>
 
         @if ($activeTag !== null)
