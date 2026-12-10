@@ -15,18 +15,22 @@
         @endphp
         {{-- Linha 1: título, urgência em texto (só com alguém esperando) e as ações. O leitor de tela é avisado só quando "fora do SLA" muda; o resto (`aria-live="off"`, a espera sobe sozinha) não é anunciado. --}}
         <div class="flex items-center justify-between gap-2">
-            <div class="urg-row flex min-w-0 flex-1 items-baseline gap-x-3">
+            <div class="urg-row flex min-w-0 flex-1 items-center gap-x-3">
                 <h1 class="text-base font-semibold text-ink">Fila</h1>
                 @if ($urgency['waiting'] > 0)
-                    <p class="urg" role="status" aria-label="Resumo de urgência" title="{{ $urgency['waiting'] }} esperando{{ $oldest !== null ? ' · mais antiga '.\App\Support\WaitLabel::narrow($oldest, now()) : '' }}" data-testid="queue-urgency">
+                    @php
+                        $overdueText = $urgency['overdue'].' fora do SLA';
+                        $waitingText = $urgency['waiting'].' esperando resposta';
+                    @endphp
+                    <p class="urg" role="status" aria-label="Resumo de urgência" data-testid="queue-urgency">
                         @if ($urgency['overdue'] > 0)
-                            <button type="button" class="urg-overdue" wire:click="showOverdue" data-testid="queue-urgency-overdue"><flux:icon.exclamation-triangle variant="micro" aria-hidden="true" />{{ $urgency['overdue'] }} fora do SLA</button>
+                            <button type="button" class="urg-overdue" wire:click="showOverdue" title="{{ $overdueText }}" data-testid="queue-urgency-overdue"><flux:icon.exclamation-triangle variant="micro" aria-hidden="true" /><span aria-hidden="true">{{ $urgency['overdue'] }}</span><span class="sr-only">{{ $overdueText }}</span></button>
                         @else
-                            <span class="urg-ok"><flux:icon.check variant="micro" aria-hidden="true" />0 fora do SLA</span>
+                            <span class="urg-ok" title="{{ $overdueText }}"><flux:icon.check variant="micro" aria-hidden="true" /><span aria-hidden="true">0</span><span class="sr-only">{{ $overdueText }}</span></span>
                         @endif
-                        <span class="urg-more" aria-live="off">· {{ $urgency['waiting'] }} esperando</span>
+                        <span class="urg-item" aria-live="off" title="{{ $waitingText }}"><flux:icon.inbox variant="micro" aria-hidden="true" /><span aria-hidden="true">{{ $urgency['waiting'] }}</span><span class="sr-only">{{ $waitingText }}</span></span>
                         @if ($oldest !== null)
-                            <span class="urg-oldest" aria-live="off">· mais antiga <span wire:key="urg-oldest-{{ $oldest->timestamp }}" x-data="relativeTime('{{ $oldest->toIso8601String() }}')" x-text="label">{{ \App\Support\WaitLabel::narrow($oldest, now()) }}</span></span>
+                            <span class="urg-item" aria-live="off" title="Espera mais antiga" wire:key="urg-oldest-{{ $oldest->timestamp }}" x-data="relativeTime('{{ $oldest->toIso8601String() }}')"><flux:icon.clock variant="micro" aria-hidden="true" /><span aria-hidden="true" x-text="label">{{ \App\Support\WaitLabel::narrow($oldest, now()) }}</span><span class="sr-only">espera mais antiga <span x-text="label">{{ \App\Support\WaitLabel::narrow($oldest, now()) }}</span></span></span>
                         @endif
                     </p>
                 @endif

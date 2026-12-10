@@ -539,14 +539,13 @@ flow-node { display: block; }
     [data-hide-below-lg] { display: none; }
 }
 
-/* Resumo de urgência da Fila: uma linha de texto ao lado do título; "fora do SLA" é o botão. */
+/* Resumo de urgência da Fila: três números com ícone ao lado do título (fora do SLA, esperando resposta, espera mais antiga); "fora do SLA" é o botão. */
 .urg-row { container-type: inline-size; }
-.urg { display: flex; min-width: 0; align-items: center; gap: .25rem; white-space: nowrap; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
-/* A coluna da Fila é estreita: só o "fora do SLA" cabe ao lado do título; "esperando" e "mais antiga" entram quando há espaço (o texto completo fica no `title`). */
-.urg-more, .urg-oldest { display: none; }
-@container (min-width: 17rem) { .urg-more { display: inline; } }
-@container (min-width: 24rem) { .urg-oldest { display: inline; } }
+.urg { display: flex; min-width: 0; align-items: center; gap: .5rem; white-space: nowrap; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
+.urg-item { display: inline-flex; align-items: center; gap: .25rem; }
+/* O botão tem 24 px de altura (alvo mínimo da 2.5.8) sem crescer a linha: a margem negativa devolve o espaço. */
 .urg-overdue, .urg-ok { display: inline-flex; align-items: center; gap: .25rem; font-weight: 700; }
+.urg-overdue { min-height: 1.5rem; padding-inline: .25rem; margin-inline: -.25rem; }
 .urg-overdue { cursor: pointer; border-radius: .25rem; color: var(--color-danger); }
 .urg-ok { color: var(--color-ok); }
 @media (hover: hover) {

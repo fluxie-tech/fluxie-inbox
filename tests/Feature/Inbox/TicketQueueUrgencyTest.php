@@ -112,7 +112,7 @@ class TicketQueueUrgencyTest extends TestCase
 
         $this->ticket(['sla_due_at' => now()->subMinute()]);
         $this->ticket();
-        $queue->call('$refresh')->assertSeeText('1 fora do SLA')->assertSeeText('2 esperando')->assertSeeText('mais antiga');
+        $queue->call('$refresh')->assertSeeText('1 fora do SLA')->assertSeeText('2 esperando resposta')->assertSeeText('espera mais antiga 5 min');
     }
 
     public function test_ver_fora_do_sla_vai_para_todos_em_mais_urgente_sem_busca_nem_etiqueta_nem_automacao_e_foca_o_primeiro_card(): void
