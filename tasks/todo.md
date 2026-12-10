@@ -103,3 +103,291 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 ## Correções do checkpoint B
 
 - [x] Contorno da etiqueta de conversa sem opacidade; anel de foco e ícones do toast legíveis; toast-role.js removido; menu do canal herda o destrutivo; raios do redesenho; checkbox de 24 px só no editor; migração de paleta congelada; shadow-2 no popover de respostas rápidas; segmentado de Período em sm; nome do rodapé em ink-2; erro de campo em 12 px; anel de foco sem transição; start_url no manifest; toast em 6 s. Relatório: correcoes-b-relatorio.md.
+
+# Tarefas: Redesenho · Fase 2 (Inbox desktop)
+
+**Skills e ordem.**
+- Skills: `incremental-implementation`, `frontend-ui-engineering` e `test-driven-development`. Conferir com `browser-testing-with-devtools` e `accessibility-engineering`.
+- O `implementador` faz uma tarefa por vez, em sequência: elas dividem `queue.blade.php`, `Inbox.php` e `app.css`.
+
+**Marcas.**
+- **[testes]:** a tarefa muda comportamento, então o `revisor-de-testes` entra antes.
+- **[doubt]:** usar `doubt-driven-development`.
+
+**Testes citados.** As listas de testes que mudam vêm de grep e ainda não foram rodadas.
+
+## Tarefa 7: SLA âmbar a 80 %  [testes] [doubt]
+**Descrição:** `SlaClock::WARN_RATIO` passa de 0.75 para 0.8, como constante pública. A cor, o `slaState()` e o `SlaWarning` acompanham pelo `sla_warn_at`.
+**Critérios:**
+- [x] Numa espera nova de 10 min, o âmbar começa aos 8 min.
+- [x] O `SlaWarning` dispara nesse instante.
+- [x] Não sobra 75 % em `app`, `resources` nem `tests`.
+**Verificação:** `php artisan test --filter "SlaClock|Sla|Alertas"`
+**Arquivos:** `app/Services/Inbox/SlaClock.php`, `tests/Feature/Sla/SlaClockTest.php`
+**Testes que mudam:** `SlaClockTest`; conferir `NotificationsTest`, `DisparosTest` e `InboxSlaTest`.
+**Tamanho:** S
+
+## Tarefa 8: Rótulo "Na automação"  [testes]
+**Descrição:** `TicketStatus::label()` troca "Pendente" por "Na automação". O enum e o valor não mudam, e o "Pendente" de `ContactSyncStatus` fica.
+**Critérios:**
+- [ ] Nenhuma tela mostra "Pendente" para o status do ticket.
+**Verificação:** suíte inteira
+**Arquivos:** `app/Enums/TicketStatus.php`, `tests/Feature/Bot/PendingStatusTest.php`
+**Testes que mudam:** conferir `InboxPendingTest`, `InboxQueueCardTest`, `StatusBadgeScreensTest`, `PanelAbilitiesAndCardTicketTest` e as telas de Histórico e Relatórios.
+**Tamanho:** XS
+
+## Tarefa 9: Lista plana, divisor e grupo "Na automação"  [testes] [doubt]
+**Descrição:** `queue()` devolve `list` e `pending`. Sai a aba `pendentes`, e `?tab=pendentes` passa a abrir `todos`. Entra `QueueOverview::dividerBefore()`. A view desenha o grupo no topo, a lista plana e o divisor. O `QueueDigest` e o `Queue::drawn()` passam a ler `list` + `pending` + `waiting_since`.
+**Critérios:**
+- [ ] Em "Mais urgente": primeiro quem espera (o mais antigo antes), depois o divisor, depois os respondidos.
+- [ ] Em "Mais recente": sem divisor.
+- [ ] O grupo fica no topo de Todos e Aguardando, recolhido, e abre sozinho com busca ou com um ticket aberto dentro dele.
+- [ ] O digest muda quando o divisor ou a posição de um ticket muda.
+**Verificação:** `php artisan test --filter "Queue|Inbox"`; DevTools
+**Arquivos:** `TicketQueueQuery.php`, `QueueOverview.php`, `QueueDigest.php`, `Queue.php`, `queue.blade.php`
+**Testes que mudam:** `InboxSectionOrderTest`, `InboxViewSwitchTest`, `QueueBotSectionTest`, `TicketQueueQueryCountsTest`, `QueueOrderTest`, `InboxQueueComponentTest`, `InboxPendingTest`, `QueueDigestTest`, `QueueRenderCountTest`, `InboxQueryCountTest`
+**Depende de:** 8
+**Tamanho:** M
+
+### Checkpoint C (7 a 9)
+- [ ] Suíte, PHPStan e Pint verdes.
+- [ ] Doubt-driven sobre as tarefas 7 e 9.
+- [ ] O dono olha a Fila: ordem, divisor e grupo.
+
+## Tarefa 10: Urgência (dados e ação)  [testes]
+**Descrição:** criar o escopo `Ticket::scopeAwaiting` e o `TicketQueueQuery::urgency($user)` (waiting, overdue e oldestSince numa consulta só). A urgência entra no digest como instante ISO. Criar `Queue::showOverdue()`, que vai para `todos` em `urgente`, limpa busca e etiqueta e dispara o evento que foca o primeiro card.
+**Critérios:**
+- [ ] Só conta tickets abertos e visíveis.
+- [ ] O número não muda com aba, busca ou etiqueta.
+- [ ] "Fora do SLA" bate com o estado do card.
+- [ ] O passar do tempo não muda o digest.
+**Verificação:** testes novos de `urgency()` e `showOverdue()`; `--filter "Queue|Sla"`
+**Arquivos:** `Ticket.php`, `TicketQueueQuery.php`, `QueueDigest.php`, `Queue.php`
+**Depende de:** 9
+**Tamanho:** S
+
+## Tarefa 11: Urgência (bloco visual `.urg`)
+**Descrição:** cartão `surface` com três colunas. "Fora do SLA" é um botão em `danger`, com `exclamation-triangle`; com zero, mostra "0" em `ok` com check. A espera mais antiga usa `relativeTime`. O bloco tem `role="status"`, sem anunciar a cada segundo, e some quando ninguém espera.
+**Critérios:**
+- [ ] O botão leva ao primeiro card, com foco nele.
+- [ ] O leitor de tela não anuncia os minutos subindo.
+**Verificação:** suíte; DevTools; `accessibility-engineering`
+**Arquivos:** `queue.blade.php`, `app.css`, um JS de foco (com teste em `tests/js` se der)
+**Depende de:** 10
+**Tamanho:** S
+
+## Tarefa 12: Cabeçalho da Fila (densidade, ordem, "Nova conversa")  [testes]
+**Descrição:**
+- Densidade como segmentado de ícones no cabeçalho, reaproveitando `Account\QueueDensity`; sai do menu do usuário.
+- "Nova conversa" vira botão primário de ícone `pencil-square`.
+- A ordem vira segmentado "Mais urgente / Mais recente" (`fire`/`clock`), sempre visível. Em Encerrados ele fica desabilitado, com o motivo escrito. O `QueueSort::other()` perde o uso.
+**Critérios:**
+- [ ] Densidade e ordem continuam salvas por pessoa.
+- [ ] O menu do usuário perde o grupo "Fila".
+**Verificação:** `--filter "QueueDensity|QueueOrder|Sidebar|QueueRender"`; DevTools
+**Arquivos:** `queue.blade.php`, `account/queue-density.blade.php`, `desktop-user-menu.blade.php`, `QueueSort.php`
+**Testes que mudam:** `QueueDensityTest`, `SidebarTest`, `QueueOrderTest`, `QueueRenderCountTest`, `ViewConventionsTest`
+**Depende de:** 11
+**Tamanho:** M
+
+### Checkpoint D (10 a 12)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] Estourar um SLA com a Fila aberta e ver o resumo mudar sem recarregar.
+
+## Tarefa 13: Busca fixa, filtro por etiqueta em popover e abas  [testes]
+**Descrição:**
+- A busca fica sempre visível, com o botão `funnel` de 32 px ao lado.
+- O `tag-picker` vai para dentro de um `x-popover`.
+- Com etiqueta ativa: o botão fica destacado e aparece o chip "× Etiqueta".
+- As abas ficam Todos, Aguardando, Meus e Encerrados, sem o menu "Mais".
+**Critérios:**
+- [ ] O filtro continua valendo para os dois escopos.
+- [ ] Esc e clique fora fecham o popover e devolvem o foco ao botão.
+- [ ] Sem etiquetas cadastradas, o botão não aparece.
+**Verificação:** `--filter "QueueFilter|QueueSearch|ViewSwitch|TagPicker"` + `tests/js/tag-filter`; DevTools
+**Arquivos:** `queue.blade.php`, `queue-search.js`, `tag-picker.blade.php`, `popover.blade.php`
+**Testes que mudam:** `InboxQueueFilterTest`, `QueueSearchTest`, `InboxViewSwitchTest`, `TagPickerTest`, `ViewConventionsTest`, `tag-filter.test.mjs`
+**Depende de:** 12
+**Tamanho:** M
+
+## Tarefa 14: Card, linhas 1 e 2 (tempo de SLA e "Você:")  [testes]
+**Descrição:**
+- Entra o prefixo "Você: " no `PREVIEW_SQL`.
+- O tempo aparece em 4 estados, cada um com número e ícone: ok, âmbar, estourado e "respondido".
+- Texto para leitor de tela: "N min de espera".
+- A prévia fica em `ink` quando há não lidas e em `ink-2` quando não há.
+- "Digitando…" em itálico, com reduced-motion respeitado.
+**Critérios:**
+- [ ] Os 4 estados aparecem com número ou texto e ícone, nunca só cor.
+- [ ] "Você:" aparece e a Fila redesenha quando ele muda.
+**Verificação:** `--filter "QueueCard|InboxSla|WaitLabel|RealtimeRefresh"` + `tests/js/relative-time`
+**Arquivos:** `queue-card.blade.php`, `TicketQueueQuery.php`, `app.css` (e `WaitLabel.php` com `relative-time.js`, se o texto mudar)
+**Depende de:** 7, 9
+**Tamanho:** M
+
+## Tarefa 15: Card, linha 3, modo compacto e visual do grupo  [testes]
+**Descrição:**
+- **Linha 3:** estado visível, setor (`radius-xs`), até 6 etiquetas e depois "+N", e o responsável ("Você" quando for a pessoa). O cadeado e o alarme silenciado também ficam aqui.
+- **Compacto:** uma linha só, de 44 px. O selo de não lidas fica sempre.
+- **Grupo "Na automação":** `bot-soft`, borda tracejada `bot`, ícone `cpu-chip`, contagem e chevron, com `aria-expanded`.
+**Critérios:**
+- [ ] O compacto tem 44 px e não mostra a linha 3.
+- [ ] O grupo abre e fecha por teclado e continua aberto depois de um redesenho.
+**Verificação:** `--filter "QueueCard|QueueDensity|QueueBotSection|InboxClosedTab"`; DevTools
+**Arquivos:** `queue-card.blade.php`, `queue.blade.php`, `disclosure.blade.php`, `app.css`
+**Depende de:** 14
+**Tamanho:** M
+
+### Checkpoint E (13 a 15): Fila completa
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` na Fila: 1280 e 1920 px, claro e escuro, confortável e compacto.
+- [ ] `revisor` (Opus) no diff da Fila.
+
+## Tarefa 16: Pegar a conversa: regra  [testes] [doubt]
+**Descrição:**
+- `TicketPolicy::reply`: para escrever ao cliente, a pessoa precisa ser a dona do ticket ou o ticket estar sem dono. Ninguém mais responde em ticket de outro sem assumir, nem supervisor nem admin.
+- Nota privada continua liberada para quem pode ler.
+- O "Tomar" passa a se chamar "Assumir de <nome>". A ação continua sendo `TakeoverTicket`: grava `taken_over`, falha se o dono mudou e é permitida a quem pode tomar hoje (`TicketPolicy` linhas 70 a 77).
+- Sem dono: enviar continua assumindo (`ReplyClaim`), e com um colega na conversa continua sendo preciso assumir antes.
+**Critérios:**
+- [ ] Supervisor em ticket de outro: a mensagem é recusada, mas a nota é aceita.
+- [ ] Depois de "Assumir de Paula", ele escreve.
+- [ ] O caminho "atendente com aba antiga em ticket de outro" ("X assumiu antes de você") ganha teste.
+**Verificação:** `--filter "TicketPolicy|ClaimOnReply|ClaimConcurrency|RoutingPolicy|InboxTest|ClaimAndClose"`
+**Arquivos:** `TicketPolicy.php`, `ReplyClaim.php` (se precisar), `ComposesMessages.php`, testes de política
+**Testes que mudam:** `TicketPolicyTest`, `InboxTest` (supervisor responde direto), `RoutingPolicyTest`, `ClaimOnReplyTest`
+**Tamanho:** M
+
+## Tarefa 17: Pegar a conversa: barra do compositor e cabeçalho  [testes]
+**Descrição:**
+- A barra do compositor é o único lugar para pegar a conversa:
+  - "Sem responsável · [Assumir]", quando há colega na conversa;
+  - "Conversa de Paula · [Assumir de Paula]" (com confirmação), para quem pode tomar;
+  - "Conversa de Paula", só leitura, para quem não pode;
+  - na Automação, a faixa de hoje.
+- **Cabeçalho:**
+  - avatar de 40, nome 16/600 e selo;
+  - abaixo: protocolo (mono), telefone, setor, responsável e "Espera N min · SLA N min";
+  - botões: Transferir e Encerrar (Encerrar é o primário quando a pessoa é a dona); detalhes com `view-columns` e `aria-pressed`;
+  - menu "Mais ações": "Não fecha sozinho" e "Silenciar alarme";
+  - avatares de quem está vendo.
+- **Faixas:** Automação (texto de hoje) e Encerrado (`ok`: "Encerrado · motivo. Se o cliente escrever de novo, abre um ticket novo.").
+**Critérios:**
+- [ ] Não há Assumir nem Tomar no cabeçalho.
+- [ ] Um primário só.
+- [ ] O SLA é anunciado só quando muda.
+**Verificação:** `--filter "InboxHeader|TicketDetailsBlocks|InboxPending|InboxRouting|RoutingPolicy|MuteSlaAlarm|ClaimOnReply"`; DevTools nos 4 estados
+**Arquivos:** `partials/header.blade.php`, `partials/composer.blade.php`, `inbox.blade.php`, `conversation-header-line.blade.php`
+**Depende de:** 8, 16
+**Tamanho:** M
+
+## Tarefa 18: Modal Transferir (480 px)  [testes] [doubt]
+**Descrição:**
+- O painel inline vira `flux:modal`.
+- Setor em cartões de rádio (N setores). "Para quem": "Qualquer pessoa do setor" ou as pessoas.
+- Nota opcional, até 500 caracteres.
+- As regras e os nomes de campo não mudam.
+- Toast "Transferido para Setor · Pessoa", de 6 s.
+- Fechar chama `closePanel()`, e o "Esc não descarta texto digitado" continua.
+**Critérios:**
+- [ ] As corridas continuam dando o aviso.
+- [ ] O foco entra no primeiro campo e volta ao gatilho.
+- [ ] O toast só aparece se a transferência foi feita.
+**Verificação:** `--filter "InboxRouting|InboxPanelSelects|HandOverTicket|TransferDeadlock"` + `tests/js/inbox-panel*`
+**Arquivos:** `partials/transfer.blade.php`, `Inbox.php`, `inbox.blade.php`, `inbox-panel.js`
+**Depende de:** 17
+**Tamanho:** M
+
+## Tarefa 19: Modal Encerrar (440 px)  [testes] [doubt]
+**Descrição:**
+- Título "Encerrar a conversa com Nome?".
+- Motivo em lista de rádio.
+- "Resumo do atendimento", com a descrição dizendo quando é obrigatório.
+- Nota em `muted` sobre o ticket novo.
+- Botão desabilitado sem motivo, sem vermelho.
+- As regras não mudam e o toast fica.
+**Critérios:**
+- [ ] O servidor continua recusando sem motivo e sem resumo obrigatório.
+**Verificação:** `--filter "CloseWithSummary|ClaimAndClose|InboxPanelSelects"`
+**Arquivos:** `partials/close.blade.php`, `Inbox.php`, `inbox.blade.php`
+**Depende de:** 18
+**Tamanho:** S
+
+### Checkpoint F (16 a 19)
+- [ ] Suíte verde.
+- [ ] Doubt-driven sobre as tarefas 16, 18 e 19.
+- [ ] `conferente-visual`: cabeçalho, barra do compositor nos 4 estados e os modais.
+
+## Tarefa 20: Eventos de sistema (dados)  [testes] [doubt]
+**Descrição:**
+- `TranscriptQuery::range()` traz os `TicketEvent`.
+- `TimelineRow` ganha o tipo `event`, e `TranscriptTimeline` intercala os eventos por horário.
+- A frase vem de `TicketTimeline::sentence()`.
+- A assinatura da página (`TranscriptSync`) passa a contar os eventos.
+**Critérios:**
+- [ ] Um evento novo aparece sem recarregar.
+- [ ] A paginação não muda.
+- [ ] O orçamento de consultas se mantém.
+**Verificação:** `--filter "Transcript|InboxQueryCount|MessageView"`
+**Arquivos:** `TranscriptQuery.php`, `TranscriptTimeline.php`, `TimelineRow.php`, `TranscriptSync.php`, `TranscriptPage.php`
+**Tamanho:** M
+
+## Tarefa 21: Eventos de sistema (linha)
+**Descrição:** linha central de 12 px em `ink-3`, com ícone micro e hora, e `wire:key` estável.
+**Verificação:** `--filter "Transcript"`; DevTools
+**Arquivos:** `timeline.blade.php`, `app.css`
+**Depende de:** 20
+**Tamanho:** S
+
+## Tarefa 22: Textos da conversa  [testes]
+**Descrição:**
+- "Nota interna" → "Nota privada", na conversa e no compositor.
+- "Enviada pelo celular" → "Pelo celular da empresa".
+- "Reenviar" → "Tentar de novo".
+- A confirmação "pode já ter sido enviada" fica.
+**Verificação:** `--filter "Notes|Bubble|OutboxResend|Transcript|History"`
+**Arquivos:** `note.blade.php`, `timeline.blade.php`, `composer.blade.php`
+**Depende de:** 21
+**Tamanho:** S
+
+## Tarefa 23: Bolha da Automação e "Antes:" recolhido  [testes]
+**Descrição:**
+- Bolha da Automação em `bot-soft`, com borda `bot` a 25 % e `cpu-chip` + "Automação".
+- "editada ·" vira um botão que mostra o "Antes:", com `aria-expanded`.
+- O menu da bolha fica completo.
+**Verificação:** `--filter "Bubble|MessageChanges|EditRevoke|ApplyAck|TranscriptContextMenu"`; DevTools
+**Arquivos:** `timeline.blade.php`, `message-time.blade.php`, `app.css`
+**Depende de:** 22
+**Tamanho:** M
+
+### Checkpoint G (20 a 23)
+- [ ] Suíte verde.
+- [ ] Doubt-driven sobre a tarefa 20.
+- [ ] `conferente-visual`: conversa com eventos, nota, Automação, edição e falha de envio.
+
+## Tarefa 24: Compositor  [testes]
+**Descrição:**
+- Segmentado "Mensagem / Nota privada".
+- Dica "Enter envia · Shift+Enter quebra a linha"; em nota, "Só a equipe vê", em `warn`.
+- Em nota, a caixa inteira fica `warn-soft`, com o botão "Salvar nota".
+- Entra o botão "Mencionar" (`at-symbol`), só em nota: insere "@" e abre a lista de colegas, que já existe (decisão do dono).
+**Verificação:** `--filter "InboxComposerMode|InboxQuickReplies|InboxComposerLayout|ClaimOnReply"` + `tests/js/composer-*`
+**Arquivos:** `composer.blade.php`, `composer-mode.js`, `app.css`
+**Depende de:** 23
+**Tamanho:** M
+
+## Tarefa 25: Painel de detalhes  [testes]
+**Descrição:**
+- Ordem dos blocos: Contato (avatar de 72, "cliente desde", Editar e Histórico), Etiquetas da conversa, Ticket (protocolo, setor, responsável, canal e aberto em), Etiquetas do contato, Atendimentos anteriores (com "quem atendeu").
+- Os blocos extras ficam, e o painel continua lembrado no navegador.
+**Verificação:** `--filter "TicketDetailsBlocks|ContactCard|TicketTags"`; DevTools
+**Arquivos:** `ticket-details.blade.php`, `contact-card-compact.blade.php`, `ticket-tags.blade.php`, `ContactCard.php`
+**Depende de:** 24
+**Tamanho:** M
+
+### Checkpoint H (fim da Fase 2)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `accessibility-engineering` e `conferente-visual` no Inbox inteiro.
+- [ ] `revisor` (Opus) no diff da Fase 2.
+- [ ] Atualizar o `05-inventario.md`.
+- [ ] Abrir a PR das Fases 1 e 2 quando o dono pedir.

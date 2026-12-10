@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * tickets por rodada (o resto sai na seguinte), todos sobre tickets abertos e lidos pelos índices parciais:
  *
  * 1. adotar: quem já esperava antes da implantação ganha `waiting_since` (o instante da última mensagem do cliente);
- * 2. calcular: o aviso (75% do limite) e o vencimento (100%) em segundos de expediente, uma vez por espera;
+ * 2. calcular: o aviso (80% do limite) e o vencimento (100%) em segundos de expediente, uma vez por espera;
  * 3. avisar e 4. estourar: gravam a marca e avisam a tela; o estouro também cria o evento `sla_breached`.
  *
  * A rodada lê e depois grava, e leva segundos: uma resposta humana ou uma mensagem do cliente pode chegar no meio. Por isso
@@ -29,7 +29,7 @@ final class SlaClock
 {
     public const BATCH = 200;
 
-    private const WARN_RATIO = 0.75;
+    public const WARN_RATIO = 0.8;
 
     public function __construct(private readonly BusinessHours $hours, private readonly TicketAlerts $alerts) {}
 
