@@ -251,6 +251,14 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     [data-flux-menu-radio] { min-height: 2.75rem; }
 }
 
+/* Diálogo de confirmação: quando o botão é o destrutivo, o texto vira a caixa danger-soft. */
+#confirm-dialog:has([data-confirm-ok="danger"]:not([hidden])) [data-confirm-text]:not([hidden]) {
+    background-color: var(--color-danger-soft);
+    border-radius: var(--radius-md);
+    color: var(--color-ink);
+    padding: .625rem .75rem;
+}
+
 /* Alvo mínimo de 24 px (WCAG 2.5.8): o interruptor tem 32x20 e o checkbox nativo do editor, 13x13. O interruptor ganha 2 px de área de toque acima e abaixo; o checkbox nativo cresce. */
 [data-flux-switch]::after {
     content: "";
