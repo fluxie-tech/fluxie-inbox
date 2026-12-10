@@ -112,6 +112,19 @@ class InboxSlaTest extends TestCase
         }
     }
 
+    /** Na Automação ninguém espera resposta da equipe: o card não diz "respondido" nem usa cor de SLA, só quanto faz que o cliente escreveu (ou nada, sem mensagem). */
+    public function test_card_na_automacao_mostra_o_tempo_desde_a_ultima_mensagem_do_cliente_sem_dizer_respondido(): void
+    {
+        $this->travelTo($this->sp('2026-10-30 10:20'));
+        $this->waiting('Com Mensagem', ['status' => TicketStatus::PENDENTE, 'assigned_user_id' => null, 'waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null, 'last_inbound_at' => $this->sp('2026-10-30 10:00')]);
+        $this->waiting('Sem Mensagem', ['status' => TicketStatus::PENDENTE, 'assigned_user_id' => null, 'waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null, 'last_inbound_at' => null]);
+
+        $this->queue()->set('bot', true)
+            ->assertSeeText('Última mensagem do cliente há 20 min')
+            ->assertDontSeeText('respondido')
+            ->assertDontSeeText('de espera');
+    }
+
     public function test_horario_limite_na_conversa_com_o_dia(): void
     {
         $this->travelTo($this->sp('2026-10-30 10:00'));

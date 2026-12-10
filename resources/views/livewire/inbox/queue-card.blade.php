@@ -36,17 +36,20 @@
             $maxChips = 6;
             $chipsShown = $chips->take($maxChips);
             $chipsRest = $chips->slice($maxChips);
-            $at = $item->waiting_since ?? $item->last_inbound_at ?? $item->opened_at;
+            // Na Automação (pendente) ninguém espera a equipe: o tempo é o da última mensagem do cliente, sem cor de SLA; sem mensagem, não há tempo.
+            $inBot = $item->status === \App\Enums\TicketStatus::PENDENTE;
+            $at = $inBot ? $item->last_inbound_at : ($item->waiting_since ?? $item->last_inbound_at ?? $item->opened_at);
             $unread = (int) $item->getAttribute('unread');
             $showSectorChip = $showSector && $item->sector;
             $showAssignee = $item->assignee && $tab !== 'meus';
             $assigneeName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', (string) $item->assignee?->name));
             $assigneeLabel = (int) $item->assigned_user_id === (int) auth()->id() ? 'Você' : (preg_split('/[\s\x{00A0}]+/u', $assigneeName)[0] ?: $assigneeName);
             // O tempo de espera é o único sinal de SLA no card, em 4 estados (ok, perto, estourou, respondido), cada um com número ou texto e ícone: a cor nunca fica sozinha.
-            $waitState = $item->waiting_since === null ? 'respondido' : ($sla ?? 'ok');
-            $waitIcon = ['ok' => 'clock', 'perto' => 'clock', 'estourou' => 'exclamation-triangle', 'respondido' => 'check'][$waitState];
-            $waitSrState = ['perto' => 'Perto de estourar · ', 'estourou' => 'SLA estourado · '][$waitState] ?? '';
-            $waitLabel = \App\Support\WaitLabel::narrow($at, now());
+            $waitState = $inBot ? 'automacao' : ($item->waiting_since === null ? 'respondido' : ($sla ?? 'ok'));
+            $waitIcon = ['ok' => 'clock', 'perto' => 'clock', 'estourou' => 'exclamation-triangle', 'respondido' => 'check', 'automacao' => 'clock'][$waitState];
+            $waitSrState = ['perto' => 'Perto de estourar · ', 'estourou' => 'SLA estourado · ', 'automacao' => 'Última mensagem do cliente há '][$waitState] ?? '';
+            $waitSrSuffix = $waitState === 'automacao' ? '' : ' de espera';
+            $waitLabel = $at === null ? '' : \App\Support\WaitLabel::narrow($at, now());
         @endphp
         <span class="relative shrink-0 self-center">
             @include('livewire.inbox.queue-avatar')
@@ -70,10 +73,12 @@
                     @endif
                 @endif
                 {{-- Para o leitor de tela o texto acompanha o estado ("SLA estourado · 42 min de espera"); o número sobe no navegador, junto com o visível. Respondido não conta tempo. --}}
-                @if ($waitState === 'respondido')
+                @if ($inBot && $at === null)
+                    {{-- Na Automação, sem mensagem do cliente: nada a contar. --}}
+                @elseif ($waitState === 'respondido')
                     <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($compact) x-show="! $store.clientPresence.label({{ $item->id }})" @endif class="queue-wait queue-wait--respondido"><flux:icon :icon="$waitIcon" variant="micro" class="size-3" aria-hidden="true" />respondido</span>
                 @else
-                    <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($compact) x-show="! $store.clientPresence.label({{ $item->id }})" @endif x-data="relativeTime('{{ $at->toIso8601String() }}')" class="queue-wait queue-wait--{{ $waitState }}"><flux:icon :icon="$waitIcon" variant="micro" class="size-3" aria-hidden="true" /><span aria-hidden="true" x-text="label">{{ $waitLabel }}</span><span class="sr-only">{{ $waitSrState }}<span x-text="label">{{ $waitLabel }}</span> de espera</span></span>
+                    <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($compact) x-show="! $store.clientPresence.label({{ $item->id }})" @endif x-data="relativeTime('{{ $at->toIso8601String() }}')" class="queue-wait queue-wait--{{ $waitState }}"><flux:icon :icon="$waitIcon" variant="micro" class="size-3" aria-hidden="true" /><span aria-hidden="true" x-text="label">{{ $waitLabel }}</span><span class="sr-only">{{ $waitSrState }}<span x-text="label">{{ $waitLabel }}</span>{{ $waitSrSuffix }}</span></span>
                 @endif
                 @if ($compact && $unread > 0)
                     <x-unread-badge :count="$unread" />

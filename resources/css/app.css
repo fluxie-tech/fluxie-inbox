@@ -566,7 +566,7 @@ flow-node { display: block; }
 @media (hover: hover) {
     .queue-card:hover { background-color: var(--color-muted); }
     /* Sobre `muted` o `ink-3` não chega a 4,5:1: o texto cinza do card sobe para `ink-2`. Estas regras estão fora de `@layer`, então vencem o utilitário `.text-ink-3` (que fica em `@layer utilities`). */
-    .queue-card:hover .text-ink-3, .queue-card:hover .queue-wait--respondido { color: var(--color-ink-2); }
+    .queue-card:hover .text-ink-3, .queue-card:hover .queue-wait--respondido, .queue-card:hover .queue-wait--automacao { color: var(--color-ink-2); }
 }
 .queue-card:focus-visible { outline-offset: -2px; } /* anel por dentro: a lista corta o anel de fora nos lados */
 /* O aberto leva a barra de destaque (o hover tem o mesmo fundo, então só a barra o distingue); `inset` não ocupa espaço nem mexe no layout. */
@@ -576,8 +576,8 @@ flow-node { display: block; }
 .queue-wait--ok { color: var(--color-ok); }
 .queue-wait--perto { padding-inline: .375rem; background-color: var(--color-warn-soft); color: var(--color-warn); }
 .queue-wait--estourou { padding-inline: .375rem; background-color: var(--color-danger-soft); color: var(--color-danger); }
-.queue-wait--respondido { color: var(--color-ink-3); font-weight: 400; }
-.queue-card[aria-current="true"] .text-ink-3, .queue-card[aria-current="true"] .queue-wait--respondido { color: var(--color-ink-2); }
+.queue-wait--respondido, .queue-wait--automacao { color: var(--color-ink-3); font-weight: 400; }
+.queue-card[aria-current="true"] .text-ink-3, .queue-card[aria-current="true"] .queue-wait--respondido, .queue-card[aria-current="true"] .queue-wait--automacao { color: var(--color-ink-2); }
 /* O clique abre a conversa e zera o selo no servidor; aqui ele some na hora, sem esperar o redesenho da Fila. */
 .queue-card[data-seen-on-open][data-read] [data-unread-badge] { display: none; }
 
