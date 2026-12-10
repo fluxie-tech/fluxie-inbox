@@ -356,7 +356,8 @@ class InboxRoutingTest extends TestCase
 
         $component->call('transfer')
             ->assertHasNoErrors()
-            ->assertSet('notice', 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.');
+            ->assertSet('notice', 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.')
+            ->assertNotDispatched('toast-show');
     }
 
     public function test_ticket_em_setor_desativado_vai_para_pessoa_mantendo_o_setor(): void

@@ -37,16 +37,17 @@
             @if ($canTransferToPerson)
                 <fieldset class="space-y-2">
                     <legend class="mb-1 text-sm font-medium text-ink">Para quem</legend>
-                    <label class="{{ $card }}">
+                    {{-- O morph só troca atributos, não a propriedade `checked` de um rádio já tocado: com o setor na chave, trocar de setor recria os rádios de pessoa e a tela volta a bater com `transferUserId` (nulo). --}}
+                    <label wire:key="transfer-any-{{ $transferSectorId }}" class="{{ $card }}">
                         <input type="radio" name="transfer-person" class="size-4 accent-accent" @checked($transferUserId === null) wire:click="$set('transferUserId', null)">
                         <span class="font-medium">Qualquer pessoa do setor</span>
                     </label>
                     @foreach (['members' => $chosenSector?->name ?? 'Atendentes', 'supervision' => 'Supervisão'] as $group => $groupLabel)
                         @if ($people[$group]->isNotEmpty())
-                            <div role="group" aria-label="{{ $groupLabel }}" class="space-y-2">
+                            <div wire:key="transfer-group-{{ $transferSectorId }}-{{ $group }}" role="group" aria-label="{{ $groupLabel }}" class="space-y-2">
                                 <p class="pt-1 text-xs font-medium text-ink-3">{{ $groupLabel }}</p>
                                 @foreach ($people[$group] as $person)
-                                    <label wire:key="transfer-person-{{ $person->id }}" class="{{ $card }}">
+                                    <label wire:key="transfer-person-{{ $transferSectorId }}-{{ $person->id }}" class="{{ $card }}">
                                         <input type="radio" name="transfer-person" class="size-4 accent-accent" @checked($transferUserId === $person->id) wire:click="$set('transferUserId', {{ $person->id }})">
                                         <span class="min-w-0 flex-1 truncate">{{ $person->name }} · {{ $person->handling_count }} em atendimento</span>
                                         <x-status-badge tone="ok" x-cloak x-show="$store.teamPresence.online({{ $person->id }})" class="shrink-0">Online</x-status-badge>
