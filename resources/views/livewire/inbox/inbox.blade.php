@@ -19,7 +19,7 @@
 
     {{-- Com conversa aberta, o Tab não precisa atravessar todos os cards da Fila (um por ticket aberto). --}}
     @if ($ticket)
-        <a href="#conversa" wire:key="skip-to-conversation" class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent">Pular para a conversa</a>
+        <a href="#conversa" wire:key="skip-to-conversation" class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent-content">Pular para a conversa</a>
     @endif
 
     {{-- Lista: componente próprio (inbox.queue); o destaque do card aberto é do navegador (store openTicket). --}}
