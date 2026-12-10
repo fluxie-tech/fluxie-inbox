@@ -30,6 +30,17 @@ enum TicketStatus: string
         };
     }
 
+    /** Ícone micro (heroicon) do estado: o selo estreito o usa no lugar do ponto, para o estado não ficar só na cor. */
+    public function icon(): string
+    {
+        return match ($this) {
+            self::PENDENTE => 'cpu-chip',
+            self::AGUARDANDO => 'clock',
+            self::EM_ATENDIMENTO => 'chat-bubble-left-right',
+            self::ENCERRADO => 'check',
+        };
+    }
+
     /** Pendente é a triagem automática (bot ou, depois, LLM); só `aguardando` é a fila de um setor com humanos. */
     public function inHumanQueue(): bool
     {

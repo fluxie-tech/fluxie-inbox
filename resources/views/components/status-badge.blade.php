@@ -21,9 +21,12 @@
 
 {{-- Nunca só cor: o texto sempre existe; o ponto é decorativo. `wrap` deixa o rótulo quebrar linha dentro da coluna (o ponto fica na 1ª linha). --}}
 <span data-status-tone="{{ $tone }}" {{ $attributes->class(['inline-flex gap-1.5 px-2 py-0.5 text-xs font-medium', $wrap ? 'items-start text-left whitespace-normal rounded-md' : 'items-center whitespace-nowrap rounded-full', $classes]) }}>
-    <span aria-hidden="true" @class(['mt-1' => $wrap, 'size-1.5 shrink-0 rounded-full bg-current'])></span>
+    <span aria-hidden="true" @class(['mt-1' => $wrap, 'size-1.5 shrink-0 rounded-full bg-current', '@max-md:hidden' => $iconOnlyNarrow && $status])></span>
     @if ($iconOnlyNarrow)
-        {{-- Num contêiner estreito (abaixo de @md) só o ponto fica à vista; o nome continua para o leitor de tela e no `title` de quem usa. --}}
+        @if ($status)
+            <flux:icon :icon="$status->icon()" variant="micro" class="size-3 shrink-0 @md:hidden" aria-hidden="true" />
+        @endif
+        {{-- Num contêiner estreito (abaixo de @md) só o ícone do estado fica à vista (nunca só a cor); o nome continua para o leitor de tela e no `title` de quem usa. --}}
         <span class="@max-md:sr-only">{{ $slot->isEmpty() ? $status?->label() : $slot }}</span>
     @else
         {{ $slot->isEmpty() ? $status?->label() : $slot }}

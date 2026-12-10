@@ -107,7 +107,7 @@
                     @if ($showSectorChip)
                         <span data-testid="card-sector" class="max-w-40 shrink-0 truncate rounded-xs bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
                     @endif
-                    {{-- Card estreito (abaixo de @md): nenhuma etiqueta à vista, todas viram um "+N" (o selo de estado já ficou só no ponto). --}}
+                    {{-- Card estreito (abaixo de @md): nenhuma etiqueta à vista, todas viram um "+N" (o selo de estado já ficou só no ícone). --}}
                     <span class="contents @max-md:hidden">
                         @foreach ($chipsShown as $tag)
                             <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" />
