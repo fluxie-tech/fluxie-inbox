@@ -114,6 +114,24 @@ class InboxQueueComponentTest extends TestCase
         $queue->set('bot', false)->assertSet('drawnIds', [$aguardando->id]);
     }
 
+    public function test_fila_vazia_diz_ninguem_esperando(): void
+    {
+        $this->queue()->assertSee('Ninguém esperando')->assertDontSee('Nada por aqui');
+    }
+
+    /** Filtro ou busca sem resultado diz "Nada por aqui" e "Limpar filtro" tira busca, etiqueta e botão da Automação de uma vez. */
+    public function test_filtro_sem_resultado_diz_nada_por_aqui_e_limpar_filtro_desfaz_tudo(): void
+    {
+        $this->ticket('Alice Aberta');
+        $tag = Tag::factory()->create();
+
+        $this->queue()->set('tagId', $tag->id)->set('search', 'zzz')
+            ->assertSee('Nada por aqui')->assertDontSee('Ninguém esperando')
+            ->call('clearFilters')
+            ->assertSet('search', '')->assertSet('tagId', null)->assertSet('bot', false)
+            ->assertSee('Alice Aberta')->assertDontSee('Nada por aqui');
+    }
+
     /** Trocar de aba desliga o botão: voltar a Todos não o religa sozinho. */
     public function test_trocar_de_aba_desliga_o_botao_da_automacao(): void
     {

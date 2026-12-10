@@ -99,7 +99,9 @@
 
             @if ($closed->isEmpty())
                 @if ($searching)
-                    <x-empty-state compact icon="magnifying-glass" :title="'Nada encontrado para «'.trim($search).'».'" />
+                    <x-empty-state compact icon="magnifying-glass" title="Nada por aqui" :description="'Nada encontrado para «'.trim($search).'».'">
+                        <x-slot:action><flux:button size="sm" variant="filled" wire:click="clearFilters">Limpar filtro</flux:button></x-slot:action>
+                    </x-empty-state>
                 @else
                     <x-empty-state compact icon="archive-box" title="Nenhum ticket encerrado nos últimos 7 dias." />
                 @endif
@@ -117,10 +119,12 @@
         @endforeach
 
         @if ($list->isEmpty())
-            @if ($searching)
-                <x-empty-state compact icon="magnifying-glass" :title="'Nada encontrado para «'.trim($search).'».'" />
+            @if ($searching || $tagId !== null || $botOn)
+                <x-empty-state compact icon="magnifying-glass" title="Nada por aqui" :description="$searching ? 'Nada encontrado para «'.trim($search).'».' : 'Nenhum ticket com este filtro.'">
+                    <x-slot:action><flux:button size="sm" variant="filled" wire:click="clearFilters">Limpar filtro</flux:button></x-slot:action>
+                </x-empty-state>
             @else
-                <x-empty-state compact icon="inbox" title="Nenhum ticket por aqui." />
+                <x-empty-state compact icon="inbox" title="Ninguém esperando" />
             @endif
         @endif
         @endif

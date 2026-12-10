@@ -249,6 +249,14 @@ class Queue extends Component
         $this->dispatch('queue-focus-first');
     }
 
+    /** "Limpar filtro" do estado vazio: busca, etiqueta e botão "Na automação" voltam ao padrão. */
+    public function clearFilters(): void
+    {
+        $this->search = '';
+        $this->tagId = null;
+        $this->bot = false;
+    }
+
     /** Trocar de aba desliga o botão "Na automação": voltar a Todos não o religa sozinho. */
     public function updatedTab(): void
     {
