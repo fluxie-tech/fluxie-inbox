@@ -26,6 +26,13 @@ Ver `tasks/todo.md`.
 | `ThemeTokensTest` confere valores exatos (ex.: `bubble-out` = `#e4e4e7`) | Baixo | Atualizar para os valores novos na mesma tarefa |
 | Azul em todo `primary`, selo e foco: regressão visual espalhada | Médio | Checkpoint visual claro/escuro antes da PR |
 
+## Achados do checkpoint A para fases seguintes
+
+- Fase Conversa: bolha da Automação com fundo `bot/15` (lavanda escuro) em vez de `bot-soft`, sem borda `bot` 25 % nem `cpu-chip`.
+- Fase Celular: alvos de toque abaixo de 44 px (menu 40, "Nova conversa" 32, segmentado 28, "Dispensar avisos" 24, amostras de cor 28).
+- Demais telas (Automação): a 390 px a barra do canvas cobre o painel; a especificação pede só leitura com a faixa "Para editar, use um computador".
+- Ambiente local: a faixa "Reconectando" aparece com o Reverb no ar (provável `REVERB_PUBLIC_URL` localhost × página em 127.0.0.1); não é do redesenho.
+
 ## Perguntas em aberto
 
 - ~~Fontes~~: decidido `bunny()` com Onest; `@fontsource` só se o Bunny não tiver a Onest.

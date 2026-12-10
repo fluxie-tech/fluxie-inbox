@@ -87,8 +87,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Descrição:** fica fora daqui, e vai para a fase Inbox como decisão do dono, o que muda comportamento: as variantes novas `bot`/`ok`/`info`, as faixas que o pacote não desenha (`BannerTest`, `DismissibleBannersTest`), a faixa compacta virando callout (`AlertBannersCompactTest`) e a confirmação por palavra de Backup e Sistema. O toast do Flux aceita `position`; a duração de 6 s é conferida no código. Entra: o diálogo de confirmação com 440 px, `radius-xl`, `shadow-3` e a caixa `danger-soft` com "Isso não pode ser desfeito." quando há perda; o toast com fundo `ink`, embaixo no centro, por 6 s; a faixa de aviso nas variantes `danger`/`warn`/`bot`/`ok`/`info`.
 
 **Critérios de aceite:**
-- [ ] O toast usa `role="status"` (o de erro, `role="alert"`)
-- [ ] A faixa de WhatsApp desconectado e a de reconectando seguem o visual novo, com ícone e texto (não só cor)
+- [x] O toast usa `role="status"` (o de erro, `role="alert"`)
+- [x] A faixa de WhatsApp desconectado e a de reconectando seguem o visual novo, com ícone e texto (não só cor)
 
 **Verificação:** suíte inteira + `tests/js` do `confirm-dialog`; DevTools
 **Depende de:** 1
