@@ -131,10 +131,10 @@
                         @if ($status === \App\Enums\ChannelStatus::WORKING)
                             <flux:menu.item wire:click="recover" wire:loading.attr="disabled">Recuperar mensagens</flux:menu.item>
                         @endif
-                        <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('disconnect')">Desconectar</flux:menu.item>
-                        <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('deactivate')">Desativar</flux:menu.item>
+                        <flux:menu.item variant="danger" wire:click="ask('disconnect')">Desconectar</flux:menu.item>
+                        <flux:menu.item variant="danger" wire:click="ask('deactivate')">Desativar</flux:menu.item>
                     @endif
-                    <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('delete-session')">Excluir sessão</flux:menu.item>
+                    <flux:menu.item variant="danger" wire:click="ask('delete-session')">Excluir sessão</flux:menu.item>
                 </flux:menu>
             </flux:dropdown>
             @unless ($hasHistory)
