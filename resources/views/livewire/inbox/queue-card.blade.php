@@ -40,8 +40,11 @@
             $unread = (int) $item->getAttribute('unread');
             $showSectorChip = $showSector && $item->sector;
             $showAssignee = $item->assignee && $tab !== 'meus';
-            // O tempo de espera é o único sinal de SLA no card (sem ponto no avatar): vermelho só para estourado, âmbar para perto (DESIGN.md).
-            $timeTone = match ($sla) { 'estourou' => 'font-semibold text-danger', 'perto' => 'font-medium text-warn', default => 'queue-time' };
+            // O tempo de espera é o único sinal de SLA no card, em 4 estados (ok, perto, estourou, respondido), cada um com número ou texto e ícone: a cor nunca fica sozinha.
+            $waitState = $item->waiting_since === null ? 'respondido' : ($sla ?? 'ok');
+            $waitIcon = ['ok' => 'clock', 'perto' => 'clock', 'estourou' => 'exclamation-triangle', 'respondido' => 'check'][$waitState];
+            $waitSrState = ['perto' => 'Perto de estourar · ', 'estourou' => 'SLA estourado · '][$waitState] ?? '';
+            $waitLabel = \App\Support\WaitLabel::narrow($at, now());
         @endphp
         <span class="relative shrink-0 self-center">
             @include('livewire.inbox.queue-avatar')
@@ -56,7 +59,7 @@
                 <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title="{{ $item->contact->label() }}">{{ $item->contact->label() }}</span>
                 {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). No confortável as não lidas ficam na linha da prévia. --}}
                 @if ($compact)
-                    <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium text-accent-content"></span>
+                    <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium italic text-accent-content"></span>
                 @endif
                 @if ($item->auto_close_paused_at)
                     <x-keep-open-lock class="self-center" />
@@ -64,8 +67,12 @@
                 @if ($item->isSlaAlarmMuted())
                     <x-sla-alarm-muted class="self-center" />
                 @endif
-                @if ($sla)<span data-testid="card-sla" class="sr-only">{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</span>@endif
-                <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($sla) title="{{ $sla === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}" @endif @if ($compact) x-show="! $store.clientPresence.label({{ $item->id }})" @endif x-data="relativeTime('{{ $at->toIso8601String() }}')" x-text="label" class="shrink-0 tabular-nums text-xs {{ $timeTone }}">{{ \App\Support\WaitLabel::narrow($at, now()) }}</span>
+                {{-- Para o leitor de tela o texto acompanha o estado ("SLA estourado · 42 min de espera"); o número sobe no navegador, junto com o visível. Respondido não conta tempo. --}}
+                @if ($waitState === 'respondido')
+                    <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($compact) x-show="! $store.clientPresence.label({{ $item->id }})" @endif class="queue-wait queue-wait--respondido"><flux:icon :icon="$waitIcon" variant="micro" class="size-3" aria-hidden="true" />respondido</span>
+                @else
+                    <span data-testid="card-time" wire:key="card-time-{{ $item->id }}" @if ($compact) x-show="! $store.clientPresence.label({{ $item->id }})" @endif x-data="relativeTime('{{ $at->toIso8601String() }}')" class="queue-wait queue-wait--{{ $waitState }}"><flux:icon :icon="$waitIcon" variant="micro" class="size-3" aria-hidden="true" /><span aria-hidden="true" x-text="label">{{ $waitLabel }}</span><span class="sr-only">{{ $waitSrState }}<span x-text="label">{{ $waitLabel }}</span> de espera</span></span>
+                @endif
                 @if ($compact && $unread > 0)
                     <x-unread-badge :count="$unread" />
                 @endif
@@ -84,9 +91,9 @@
                 </span>
             @endif
             @unless ($compact)
-                <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-ink-2">
+                <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-xs {{ $unread > 0 ? 'text-ink' : 'text-ink-2' }}">
                     <span class="min-w-0 flex-1 truncate">
-                        <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="font-medium text-accent-content"></span>
+                        <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="font-medium italic text-accent-content"></span>
                         <span x-show="! $store.clientPresence.label({{ $item->id }})">@if (filled($item->preview)){{ \App\Support\WhatsAppText::html((string) $item->preview) }}@else<span data-testid="card-preview-empty" class="text-ink-3">Sem mensagens ainda</span>@endif</span>
                     </span>
                     @if ($unread > 0)

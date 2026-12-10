@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Sla;
 
+use App\Enums\QueueSort;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
@@ -15,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboxSlaTest extends TestCase
@@ -80,39 +82,34 @@ class InboxSlaTest extends TestCase
         $this->assertNull($this->waiting('B', ['status' => TicketStatus::ENCERRADO, 'closed_at' => $this->sp('2026-10-30 10:20')])->slaState());
     }
 
-    public function test_selo_perto_e_estourou_na_lista(): void
+    /** @return iterable<string, array{string, array<string, mixed>, string, list<string>}> o instante, o que muda no ticket, o texto do card e o que não pode aparecer */
+    public static function temposDoCard(): iterable
     {
-        $this->travelTo($this->sp('2026-10-30 10:08'));
-        $this->waiting('Quase Vencendo');
-        $this->waiting('Ja Vencido', ['sla_warn_at' => $this->sp('2026-10-30 10:00:30'), 'sla_due_at' => $this->sp('2026-10-30 10:05')]);
-        $this->waiting('Tranquilo', ['sla_warn_at' => $this->sp('2026-10-30 10:30'), 'sla_due_at' => $this->sp('2026-10-30 10:40')]);
-
-        $html = $this->inbox()->html();
-
-        // Um ponto por ticket, com o estado no `title` (o texto também vai, escondido, para o leitor de tela).
-        $this->assertSame(1, substr_count($html, 'title="Perto de estourar"'));
-        $this->assertSame(1, substr_count($html, 'title="SLA estourado"'));
+        yield 'dentro do prazo' => ['2026-10-30 10:05', [], '5 min de espera', ['SLA estourado', 'Perto de estourar', 'respondido']];
+        yield 'perto de estourar' => ['2026-10-30 10:09', [], 'Perto de estourar · 9 min de espera', ['SLA estourado', 'respondido']];
+        yield 'estourado' => ['2026-10-30 10:42', [], 'SLA estourado · 42 min de espera', ['Perto de estourar', 'respondido']];
+        yield 'respondido' => ['2026-10-30 11:00', ['waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null], 'respondido', ['de espera', 'SLA estourado', 'Perto de estourar']];
     }
 
-    /** O prazo fica na conversa e no painel; a lista mostra só a espera, para não poluir o card. */
-    public function test_cliente_esperando_dentro_do_prazo_mostra_o_tempo_de_espera_e_nao_o_prazo_na_lista(): void
+    /**
+     * O card diz o estado e o tempo em texto (nunca só cor); o prazo fica na conversa e no painel, não na lista. A ordem é "Mais recente"
+     * para o divisor "Já respondidos" (que também diz "respondidos") não aparecer.
+     *
+     * @param  array<string, mixed>  $override
+     * @param  list<string>  $absent
+     */
+    #[DataProvider('temposDoCard')]
+    public function test_card_mostra_o_tempo_de_espera_nos_quatro_estados(string $now, array $override, string $expected, array $absent): void
     {
-        $this->travelTo($this->sp('2026-10-30 10:00'));
-        $this->waiting('Tranquilo', ['sla_warn_at' => $this->sp('2026-10-30 10:30'), 'sla_due_at' => $this->sp('2026-10-30 10:40')]);
+        $this->agent->update(['queue_sort' => QueueSort::RECENTE]);
+        $this->travelTo($this->sp($now));
+        $this->waiting('Cliente', ['sla_warn_at' => $this->sp('2026-10-30 10:08'), ...$override]);
 
-        $screen = $this->queue()->assertSeeHtml('data-testid="card-time"')->assertDontSee('Perto de estourar');
+        $screen = $this->queue()->assertSeeText($expected)->assertDontSeeText('Responder até');
 
-        // Na lista o card mostra o tempo de espera, não o prazo (o resumo da coluna vazia, ao lado, é outra superfície e traz o prazo).
-        $this->assertSame(1, preg_match('/<section.*?<\/section>/s', $screen->html(), $list));
-        $this->assertStringNotContainsString('Responder até', $list[0]);
-    }
-
-    public function test_sem_espera_nao_ha_selo(): void
-    {
-        $this->travelTo($this->sp('2026-10-30 11:00'));
-        $this->waiting('Respondido', ['waiting_since' => null, 'sla_warn_at' => null, 'sla_due_at' => null]);
-
-        $this->queue()->assertDontSee('Perto de estourar')->assertDontSee('SLA estourado');
+        foreach ($absent as $text) {
+            $screen->assertDontSeeText($text);
+        }
     }
 
     public function test_horario_limite_na_conversa_com_o_dia(): void
@@ -140,19 +137,5 @@ class InboxSlaTest extends TestCase
         $this->waiting('Do Colega', ['assigned_user_id' => $other->id, 'sector_id' => Sector::factory()->create()->id]);
 
         $this->queue()->assertDontSee('SLA estourado')->assertDontSee('Do Colega');
-    }
-
-    public function test_o_estado_muda_com_o_tempo_sem_a_rotina(): void
-    {
-        $this->waiting('Relogio');
-
-        $this->travelTo($this->sp('2026-10-30 10:05'));
-        $this->queue()->assertDontSee('Perto de estourar')->assertDontSee('SLA estourado');
-
-        $this->travelTo($this->sp('2026-10-30 10:08'));
-        $this->queue()->assertSee('Perto de estourar');
-
-        $this->travelTo($this->sp('2026-10-30 10:11'));
-        $this->queue()->assertSee('SLA estourado')->assertDontSee('Perto de estourar');
     }
 }
