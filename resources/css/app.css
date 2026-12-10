@@ -251,6 +251,9 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     [data-flux-menu-radio] { min-height: 2.75rem; }
 }
 
+/* O atalho do item de menu (ex.: "⌘K") sai em zinc-400 no Flux (contraste baixo); usa ink-3. */
+[data-flux-menu-item] .text-zinc-400 { color: var(--color-ink-3); }
+
 /* Diálogo de confirmação: quando o botão é o destrutivo, o texto vira a caixa danger-soft. */
 #confirm-dialog:has([data-confirm-ok="danger"]:not([hidden])) [data-confirm-text]:not([hidden]) {
     background-color: var(--color-danger-soft);
