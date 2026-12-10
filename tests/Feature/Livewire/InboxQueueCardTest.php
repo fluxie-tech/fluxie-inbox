@@ -100,8 +100,11 @@ class InboxQueueCardTest extends TestCase
 
         $page->assertSee($expected);
 
+        // Para o leitor de tela o nome sai inteiro (duas "Ana" não se confundem); quem olha continua sendo só "Você".
         if ($mine) {
-            $page->assertDontSee('Marina');
+            $page->assertDontSee('Marina')->assertSeeText('Atendente: você');
+        } else {
+            $page->assertSeeText('Atendente: '.trim(str_replace("\u{00A0}", ' ', (string) $name)));
         }
     }
 
@@ -150,15 +153,15 @@ class InboxQueueCardTest extends TestCase
     /** @return iterable<string, array{int, bool, list<string>, ?string}> Etiquetas da conversa, se o contato tem a dele, as que aparecem e os nomes escondidos no "+N". */
     public static function etiquetas(): iterable
     {
-        yield 'seis: sem o mais' => [6, false, ['Alfa', 'Beta', 'Cama', 'Delta', 'Eta', 'Fox'], null];
-        yield 'sete: mais 1' => [7, false, ['Alfa', 'Cama', 'Eta', 'Fox'], 'Gama'];
-        yield 'oito: mais 2 com os nomes' => [8, false, ['Alfa', 'Cama', 'Eta', 'Fox'], 'Gama, Hotel'];
-        yield 'a do contato vem primeiro e conta no limite' => [7, true, ['Revenda', 'Alfa', 'Eta'], 'Fox, Gama'];
+        yield 'duas: sem o mais' => [2, false, ['Alfa', 'Beta'], null];
+        yield 'três: mais 1' => [3, false, ['Alfa', 'Beta'], 'Cama'];
+        yield 'quatro: mais 2 com os nomes' => [4, false, ['Alfa', 'Beta'], 'Cama, Delta'];
+        yield 'a do contato vem primeiro e conta no limite' => [3, true, ['Revenda', 'Alfa'], 'Beta, Cama'];
     }
 
     /** @param  list<string>  $shown */
     #[DataProvider('etiquetas')]
-    public function test_card_mostra_ate_seis_etiquetas_e_o_resto_vira_mais_n(int $count, bool $withContactTag, array $shown, ?string $hidden): void
+    public function test_card_mostra_ate_duas_etiquetas_e_o_resto_vira_mais_n(int $count, bool $withContactTag, array $shown, ?string $hidden): void
     {
         $ticket = $this->ticket();
         $this->conversationTags($ticket, $count);
@@ -186,7 +189,7 @@ class InboxQueueCardTest extends TestCase
                 $ticket = $this->ticket();
                 $ticket->contact->tags()->attach(Tag::factory()->contato()->create());
                 $ticket->tags()->attach(Tag::factory()->create());
-                // O grupo "Na automação" é uma segunda leitura: também não pode crescer por ticket.
+                // Os tickets da Automação também não podem fazer consulta por ticket.
                 $pending = $this->ticket(['status' => TicketStatus::PENDENTE]);
                 $pending->contact->tags()->attach(Tag::factory()->contato()->create());
                 $pending->tags()->attach(Tag::factory()->create());

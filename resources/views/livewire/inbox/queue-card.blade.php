@@ -33,7 +33,7 @@
         @php
             $sla = $item->slaState();
             $chips = \App\Models\Tag::sortedByName($item->contact->tags)->concat(\App\Models\Tag::sortedByName($item->tags))->values();
-            $maxChips = 6;
+            $maxChips = 2;
             $chipsShown = $chips->take($maxChips);
             $chipsRest = $chips->slice($maxChips);
             // Na Automação (pendente) ninguém espera a equipe: o tempo é o da última mensagem do cliente, sem cor de SLA; sem mensagem, não há tempo.
@@ -43,7 +43,8 @@
             $showSectorChip = $showSector && $item->sector;
             $showAssignee = $item->assignee && $tab !== 'meus';
             $assigneeName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', (string) $item->assignee?->name));
-            $assigneeLabel = (int) $item->assigned_user_id === (int) auth()->id() ? 'Você' : (preg_split('/[\s\x{00A0}]+/u', $assigneeName)[0] ?: $assigneeName);
+            $assigneeIsMe = (int) $item->assigned_user_id === (int) auth()->id();
+            $assigneeLabel = $assigneeIsMe ? 'Você' : (preg_split('/[\s\x{00A0}]+/u', $assigneeName)[0] ?: $assigneeName);
             // O tempo de espera é o único sinal de SLA no card, em 4 estados (ok, perto, estourou, respondido), cada um com número ou texto e ícone: a cor nunca fica sozinha.
             $waitState = $inBot ? 'automacao' : ($item->waiting_since === null ? 'respondido' : ($sla ?? 'ok'));
             $waitIcon = ['ok' => 'clock', 'perto' => 'clock', 'estourou' => 'exclamation-triangle', 'respondido' => 'check', 'automacao' => 'clock'][$waitState];
@@ -96,8 +97,8 @@
                     @endif
                 </span>
 
-                {{-- Linha 3: estado, setor, até 6 etiquetas e "+N", cadeado, alarme silenciado e, à direita, o responsável ("Você" quando é a pessoa). --}}
-                <span class="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                {{-- Linha 3, sempre numa linha só: estado, setor, até 2 etiquetas e "+N", cadeado, alarme silenciado e, à direita, o responsável ("Você" quando é a pessoa). O que ainda não couber é cortado, nunca quebra a linha. --}}
+                <span class="mt-1 flex min-w-0 flex-nowrap items-center gap-x-1.5 overflow-hidden">
                     <x-status-badge :status="$item->status" data-testid="card-status" />
                     @if ($showSectorChip)
                         <span data-testid="card-sector" class="max-w-24 truncate rounded-xs bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
@@ -115,8 +116,8 @@
                         <x-sla-alarm-muted />
                     @endif
                     @if ($showAssignee)
-                        {{-- Só o primeiro nome (a linha não quebra e o nome encolhe com reticências); quem está olhando vê "Você". --}}
-                        <span data-testid="card-assignee-name" class="ms-auto min-w-0 max-w-28 truncate text-xs text-ink-2"><span class="sr-only">Atendente: </span>{{ $assigneeLabel }}</span>
+                        {{-- Visível: ícone e só o primeiro nome (a linha não quebra e o nome encolhe com reticências); quem está olhando vê "Você". O leitor de tela ouve o nome inteiro. --}}
+                        <span data-testid="card-assignee-name" class="ms-auto flex min-w-0 max-w-28 items-center gap-1 text-xs text-ink-2"><flux:icon.user variant="micro" class="size-3 shrink-0" aria-hidden="true" /><span class="truncate" aria-hidden="true">{{ $assigneeLabel }}</span><span class="sr-only">Atendente: {{ $assigneeIsMe ? 'você' : $assigneeName }}</span></span>
                     @endif
                 </span>
             @else
