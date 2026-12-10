@@ -114,6 +114,16 @@ class InboxQueueComponentTest extends TestCase
         $queue->set('bot', false)->assertSet('drawnIds', [$aguardando->id]);
     }
 
+    /** Trocar de aba desliga o botão: voltar a Todos não o religa sozinho. */
+    public function test_trocar_de_aba_desliga_o_botao_da_automacao(): void
+    {
+        $this->ticket('Pendente Paulo', TicketStatus::PENDENTE);
+
+        $this->queue()->set('bot', true)->assertSet('bot', true)
+            ->set('tab', 'meus')->assertSet('bot', false)
+            ->set('tab', 'todos')->assertSet('bot', false);
+    }
+
     /** Sem ninguém na Automação o botão some; se estava ligado, a Fila volta à lista normal em vez de ficar vazia. */
     public function test_botao_ligado_desliga_quando_a_automacao_esvazia(): void
     {

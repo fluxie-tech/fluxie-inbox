@@ -115,16 +115,19 @@ class TicketQueueUrgencyTest extends TestCase
         $queue->call('$refresh')->assertSeeText('1 fora do SLA')->assertSeeText('2 esperando')->assertSeeText('mais antiga');
     }
 
-    public function test_ver_fora_do_sla_vai_para_todos_em_mais_urgente_sem_busca_nem_etiqueta_e_foca_o_primeiro_card(): void
+    public function test_ver_fora_do_sla_vai_para_todos_em_mais_urgente_sem_busca_nem_etiqueta_nem_automacao_e_foca_o_primeiro_card(): void
     {
         $this->me->chooseQueueSort('recente');
         $tag = Tag::factory()->create(['scope' => TagScope::CONVERSA]);
+        $this->ticket(['status' => TicketStatus::PENDENTE]);
 
         Livewire::actingAs($this->me)->test(Queue::class)
             ->set('tab', 'meus')
             ->set('search', 'Maria')
             ->set('tagId', $tag->id)
+            ->set('bot', true)
             ->call('showOverdue')
+            ->assertSet('bot', false)
             ->assertSet('tab', 'todos')
             ->assertSet('search', '')
             ->assertSet('tagId', null)

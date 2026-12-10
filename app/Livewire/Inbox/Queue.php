@@ -244,8 +244,15 @@ class Queue extends Component
         $this->tab = 'todos';
         $this->search = '';
         $this->tagId = null;
+        $this->bot = false;
         $this->user()->chooseQueueSort(QueueSort::URGENTE->value);
         $this->dispatch('queue-focus-first');
+    }
+
+    /** Trocar de aba desliga o botão "Na automação": voltar a Todos não o religa sozinho. */
+    public function updatedTab(): void
+    {
+        $this->bot = false;
     }
 
     /** Campo da busca com teto: texto colado além do limite é cortado no servidor. */
