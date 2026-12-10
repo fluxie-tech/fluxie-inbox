@@ -41,13 +41,31 @@ class QueueOrderTest extends TestCase
         $channel = Channel::factory()->connected()->create();
         $respondido = $this->aguardando($channel, 'Respondido Aguardando', ['waiting_since' => null, 'last_inbound_at' => now()->subMinutes(5)]);
         $espera = $this->emAtendimento($channel, 'Atendendo Com Espera', ['waiting_since' => now()->subHour(), 'last_inbound_at' => now()->subHour()]);
+        $maisAntiga = $this->aguardando($channel, 'Aguardando Mais Antigo', ['waiting_since' => now()->subHours(3), 'last_inbound_at' => now()->subHours(3)]);
         $ids = fn (User $user): array => collect(app(TicketQueueQuery::class)->queue($user, 'todos', null, '', $user->queue_sort)['list']->modelKeys())->map(intval(...))->all();
 
-        $this->assertSame([$espera->id, $respondido->id], $ids($admin));
+        $this->assertSame([$maisAntiga->id, $espera->id, $respondido->id], $ids($admin));
 
         $admin->chooseQueueSort('recente');
 
-        $this->assertSame([$respondido->id, $espera->id], $ids($admin->fresh()));
+        $this->assertSame([$respondido->id, $espera->id, $maisAntiga->id], $ids($admin->fresh()));
+    }
+
+    /** O rótulo e a ordem aplicada vêm da mesma conta: ligar e desligar a Automação não os separa, e a ordem da conta volta ao desligar. */
+    public function test_ligar_e_desligar_a_automacao_mantem_rotulo_e_ordem_juntos(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'queue_sort' => QueueSort::RECENTE]);
+        $channel = Channel::factory()->connected()->create();
+        $velha = $this->aguardando($channel, 'Espera Velha', ['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
+        $nova = $this->aguardando($channel, 'Mensagem Nova', ['waiting_since' => null, 'last_inbound_at' => now()->subMinute()]);
+        $this->aguardando($channel, 'Na Automacao', ['status' => TicketStatus::PENDENTE, 'waiting_since' => null]);
+
+        $fila = Livewire::actingAs($admin)->test(Queue::class)->assertSet('sort', 'recente')->assertSet('drawnIds', [$nova->id, $velha->id]);
+
+        $fila->set('bot', true)->set('bot', false)->assertSet('sort', 'recente')->assertSet('drawnIds', [$nova->id, $velha->id]);
+
+        $fila->call('setQueueSort', 'urgente')->assertSet('sort', 'urgente')->assertSet('drawnIds', [$velha->id, $nova->id]);
+        $fila->set('bot', true)->assertSet('sort', 'urgente')->set('bot', false)->assertSet('sort', 'urgente')->assertSet('drawnIds', [$velha->id, $nova->id]);
     }
 
     public function test_mais_recente_segue_a_ultima_mensagem_do_cliente(): void
