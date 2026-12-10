@@ -14,7 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** `queue()` separa a lista (sem pendentes, filtrada pela aba) do grupo "Na automação" (só em Todos e Aguardando). */
+/** `queue()` devolve a lista da aba; com o botão "Na automação" ligado (só em Todos e Aguardando) a lista são só os tickets da Automação. */
 class TicketQueueQueryListTest extends TestCase
 {
     use RefreshDatabase;
@@ -55,30 +55,30 @@ class TicketQueueQueryListTest extends TestCase
         ])->id;
     }
 
-    /** @return array<string, array{string, string, list<string>, list<string>}> */
+    /** @return array<string, array{string, string, bool, list<string>}> */
     public static function abas(): array
     {
         return [
-            'Todos: tudo o que o atendente vê, e o pendente no grupo' => ['todos', '', ['aguardando', 'meu', 'colega'], ['pendente']],
-            'Aguardando: só aguardando na lista, o grupo continua' => ['aguardando', '', ['aguardando'], ['pendente']],
-            'Meus: só os meus, sem grupo' => ['meus', '', ['meu'], []],
-            'Todos com busca: a busca vale para o grupo' => ['todos', 'Zeferino', [], ['pendente']],
+            'Todos: tudo o que o atendente vê, menos a Automação' => ['todos', '', false, ['aguardando', 'meu', 'colega']],
+            'Aguardando: só aguardando' => ['aguardando', '', false, ['aguardando']],
+            'Meus: só os meus' => ['meus', '', false, ['meu']],
+            'Todos ligado: só a Automação' => ['todos', '', true, ['pendente']],
+            'Aguardando ligado: só a Automação' => ['aguardando', '', true, ['pendente']],
+            'Todos ligado com busca: a busca vale' => ['todos', 'Zeferino', true, ['pendente']],
+            'Todos ligado com busca sem resultado' => ['todos', 'Ninguém', true, []],
+            'Meus ligado: o botão não existe, vale a aba' => ['meus', '', true, ['meu']],
         ];
     }
 
-    /**
-     * @param  list<string>  $list
-     * @param  list<string>  $pending
-     */
+    /** @param  list<string>  $list */
     #[DataProvider('abas')]
-    public function test_a_aba_separa_a_lista_do_grupo_da_automacao(string $tab, string $search, array $list, array $pending): void
+    public function test_a_aba_e_o_botao_da_automacao_definem_a_lista(string $tab, string $search, bool $bot, array $list): void
     {
-        $data = app(TicketQueueQuery::class)->queue($this->me, $tab, null, $search, $this->me->queue_sort);
+        $data = app(TicketQueueQuery::class)->queue($this->me, $tab, null, $search, $this->me->queue_sort, $bot);
 
         $sorted = fn (array $keys): array => collect($keys)->map(intval(...))->sort()->values()->all();
         $expected = fn (array $names): array => $sorted(array_map(fn (string $name): int => $this->ids[$name], $names));
 
         $this->assertSame($expected($list), $sorted($data['list']->modelKeys()));
-        $this->assertSame($expected($pending), $sorted($data['pending']->modelKeys()));
     }
 }

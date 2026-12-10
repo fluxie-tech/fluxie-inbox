@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** As contagens das abas da Fila (Aguardando e Meus) saem numa consulta só, respeitando o setor de quem olha. */
+/** As contagens da Fila (abas Aguardando e Meus, e o botão Na automação) saem numa consulta só, respeitando o setor de quem olha. */
 class TicketQueueQueryCountsTest extends TestCase
 {
     use RefreshDatabase;
@@ -28,17 +28,17 @@ class TicketQueueQueryCountsTest extends TestCase
         ]);
     }
 
-    /** @return array<string, array{UserRole, bool, array{aguardando: int, meus: int}}> */
+    /** @return array<string, array{UserRole, bool, array{aguardando: int, meus: int, automacao: int}}> */
     public static function perfis(): array
     {
         return [
-            'atendente do setor' => [UserRole::ATENDENTE, true, ['aguardando' => 1, 'meus' => 1]],
-            'supervisor vê todos os setores' => [UserRole::SUPERVISOR, true, ['aguardando' => 2, 'meus' => 1]],
-            'usuário inativo não vê a fila, mas conta os seus' => [UserRole::ATENDENTE, false, ['aguardando' => 0, 'meus' => 1]],
+            'atendente do setor' => [UserRole::ATENDENTE, true, ['aguardando' => 1, 'meus' => 1, 'automacao' => 2]],
+            'supervisor vê todos os setores' => [UserRole::SUPERVISOR, true, ['aguardando' => 2, 'meus' => 1, 'automacao' => 2]],
+            'usuário inativo não vê a fila, mas conta os seus' => [UserRole::ATENDENTE, false, ['aguardando' => 0, 'meus' => 1, 'automacao' => 0]],
         ];
     }
 
-    /** @param  array{aguardando: int, meus: int}  $expected */
+    /** @param  array{aguardando: int, meus: int, automacao: int}  $expected */
     #[DataProvider('perfis')]
     public function test_contagens_por_perfil(UserRole $role, bool $active, array $expected): void
     {

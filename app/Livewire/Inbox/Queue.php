@@ -20,7 +20,7 @@ use Livewire\Component;
 /**
  * A Fila (cabeçalho, abas, lista e cards), filha do `Inbox`: clicar num card, enviar ou abrir painel não a redesenha; ela só
  * se redesenha por evento da fila, busca, aba, etiqueta, ordem ou densidade. O card aberto é destacado pelo navegador (store
- * `openTicket`); `$openTicketId` só o informa ao servidor (abrir o grupo da Automação, filtrar `showsContact`).
+ * `openTicket`); `$openTicketId` só o informa ao servidor (filtrar `showsContact`).
  *
  * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
  * `ticket.seen` de cartão sem selo não a redesenham. Canal, `contact-saved`, `tags-changed` do painel, reconexão e densidade caem em
@@ -49,6 +49,10 @@ class Queue extends Component
     /** Filtro da lista por etiqueta. */
     #[Url]
     public ?int $tagId = null;
+
+    /** Botão "Na automação" ligado: a lista mostra só os tickets da Automação (Todos e Aguardando). */
+    #[Url]
+    public bool $bot = false;
 
     /** Ordem escolhida no segmentado do cabeçalho; espelha a da conta (`render()` a relê; quem a grava é `setQueueSort()`). */
     public string $sort = '';
@@ -80,7 +84,7 @@ class Queue extends Component
      */
     private ?array $data = null;
 
-    /** @var list<int|string|null>|null */
+    /** @var list<int|string|bool|null>|null */
     private ?array $dataKey = null;
 
     public function mount(?int $openTicketId = null): void
@@ -297,8 +301,25 @@ class Queue extends Component
             'tab' => $this->tab,
             'tagId' => $this->tagId,
             'search' => $this->search,
-            'openInPending' => $data['pending']->contains('id', $this->openTicketId),
         ]);
+    }
+
+    /** O botão só vale em Todos e Aguardando; nas outras abas o valor da URL é ignorado. */
+    private function botOn(): bool
+    {
+        return $this->bot && in_array($this->tab, ['todos', 'aguardando'], true);
+    }
+
+    /** @return list<int|string|bool|null> */
+    private function dataKey(): array
+    {
+        return [$this->tab, $this->tagId, $this->search, $this->user()->queue_sort->value, $this->openTicketId, $this->botOn()];
+    }
+
+    /** @return QueueData */
+    private function query(User $user): array
+    {
+        return app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort, $this->botOn());
     }
 
     /**
@@ -311,13 +332,20 @@ class Queue extends Component
     {
         $this->normalizeTab();
         $user = $this->user();
-        $key = [$this->tab, $this->tagId, $this->search, $user->queue_sort->value, $this->openTicketId];
+        $key = $this->dataKey();
 
         if ($this->data !== null && $this->dataKey === $key) {
             return $this->data;
         }
 
-        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort);
+        $data = $this->query($user);
+
+        // A Automação esvaziou com o botão ligado: ele some, e a Fila volta à lista normal em vez de ficar vazia.
+        if ($this->bot && $data['tabCounts']['automacao'] === 0) {
+            $this->bot = false;
+            $key = $this->dataKey();
+            $data = $this->query($user);
+        }
 
         // O responsável (ou qualquer um, sem responsável) está com a conversa aberta: o visto zera o selo em instantes, e desenhá-lo
         // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.
@@ -337,7 +365,7 @@ class Queue extends Component
      */
     private function drawn(array $data): EloquentCollection
     {
-        return $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['list']);
+        return $this->tab === 'encerrados' ? new EloquentCollection : $data['list'];
     }
 
     public function render(): View
@@ -358,8 +386,8 @@ class Queue extends Component
         return view('livewire.inbox.queue', [
             ...$data,
             'compact' => $user->prefersCompactQueue(),
-            'dividerBefore' => QueueOverview::dividerBefore($data['list'], $user->queue_sort),
-            'botGroupOpen' => QueueOverview::botGroupOpen($data['pending'], $this->search, $this->openTicketId),
+            'dividerBefore' => $this->botOn() ? null : QueueOverview::dividerBefore($data['list'], $user->queue_sort),
+            'botOn' => $this->botOn(),
         ]);
     }
 }

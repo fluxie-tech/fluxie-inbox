@@ -37,13 +37,16 @@
             </div>
         </div>
 
-        {{-- Linha 2: busca, filtro de etiqueta (só existe com etiquetas cadastradas, vale ao escolher) e ordem. A busca (sem texto dentro; o nome acessível diz o que ela procura) só estreita o que a pessoa já vê (nome, telefone ou protocolo); Esc dentro do campo limpa o termo. A ordem alterna entre os dois modos; em Encerrados (sempre pelo encerramento mais recente) fica desabilitada, com o motivo no nome acessível. --}}
+        {{-- Linha 2: busca, filtro de etiqueta (só existe com etiquetas cadastradas, vale ao escolher), botão "Na automação" (só em Todos e Aguardando, e só com alguém lá) e ordem. A busca (sem texto dentro; o nome acessível diz o que ela procura) só estreita o que a pessoa já vê (nome, telefone ou protocolo); Esc dentro do campo limpa o termo. A ordem alterna entre os dois modos; em Encerrados (sempre pelo encerramento mais recente) e com o botão da Automação ligado (sempre do mais recente) fica desabilitada, com o motivo no nome acessível. --}}
         @php
             $tags = $contactTags->concat($ticketTags);
             $activeTag = $tagId === null ? null : $tags->firstWhere('id', $tagId);
-            $urgent = $sort !== 'recente';
+            $urgent = $sort !== 'recente' && ! $botOn;
             $sortLabel = 'Ordem: '.($urgent ? 'mais urgente' : 'mais recente');
-            $sortHint = $closedTab ? 'Encerrados ficam pela data de encerramento' : 'Trocar para '.($urgent ? 'mais recente' : 'mais urgente');
+            $sortLocked = $closedTab || $botOn;
+            $sortHint = $closedTab ? 'Encerrados ficam pela data de encerramento' : ($botOn ? 'Na automação fica do mais recente' : 'Trocar para '.($urgent ? 'mais recente' : 'mais urgente'));
+            $botCount = $tabCounts['automacao'];
+            $botLabel = 'Mostrar só os '.$botCount.' na Automação';
         @endphp
         <div class="mt-3 flex items-center gap-2">
             <div class="min-w-0 flex-1" x-data="queueSearch" x-on:keydown.escape="escape">
@@ -60,7 +63,11 @@
                 </x-popover>
             @endif
 
-            <flux:button size="sm" variant="subtle" class="shrink-0" :icon="$urgent ? 'fire' : 'clock'" :aria-label="$closedTab ? $sortLabel.'. '.$sortHint : $sortLabel" :tooltip="$sortHint" :disabled="$closedTab" wire:click="setQueueSort('{{ $urgent ? 'recente' : 'urgente' }}')" data-testid="queue-sort" />
+            @if ($botCount > 0 && in_array($tab, ['todos', 'aguardando'], true))
+                <flux:button size="sm" :variant="$botOn ? 'filled' : 'subtle'" class="shrink-0 tabular-nums" icon="cpu-chip" :aria-label="$botLabel" :tooltip="$botLabel" :aria-pressed="$botOn ? 'true' : 'false'" wire:click="$toggle('bot')" data-testid="queue-bot-filter">{{ $botCount }}</flux:button>
+            @endif
+
+            <flux:button size="sm" variant="subtle" class="shrink-0" :icon="$urgent ? 'fire' : 'clock'" :aria-label="$sortLocked ? $sortLabel.'. '.$sortHint : $sortLabel" :tooltip="$sortHint" :disabled="$sortLocked" wire:click="setQueueSort('{{ $urgent ? 'recente' : 'urgente' }}')" data-testid="queue-sort" />
         </div>
 
         @if ($activeTag !== null)
@@ -96,15 +103,6 @@
 
             <p class="p-4 text-center text-xs"><a href="{{ route('historico') }}" wire:navigate class="text-accent-content underline">Busca completa</a></p>
         @else
-        {{-- No topo de Todos e Aguardando, recolhido: a triagem do bot não disputa lugar com quem espera gente. --}}
-        @if ($pending->isNotEmpty())
-            <x-disclosure :open="$botGroupOpen" testid="queue-bot-section" :title="'Na automação · '.$pending->count()" class="[&>summary]:px-4">
-                @foreach ($pending as $item)
-                    @include('livewire.inbox.queue-card')
-                @endforeach
-            </x-disclosure>
-        @endif
-
         {{-- Lista plana: o divisor só aparece em "Mais urgente" e só se alguém espera resposta. --}}
         @foreach ($list as $item)
             @if ($item->id === $dividerBefore)
@@ -114,7 +112,7 @@
             @include('livewire.inbox.queue-card')
         @endforeach
 
-        @if ($pending->isEmpty() && $list->isEmpty())
+        @if ($list->isEmpty())
             @if ($searching)
                 <x-empty-state compact icon="magnifying-glass" :title="'Nada encontrado para «'.trim($search).'».'" />
             @else

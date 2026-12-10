@@ -250,7 +250,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - **Grupo "Na automação":** `bot-soft`, borda tracejada `bot`, ícone `cpu-chip`, contagem e chevron, com `aria-expanded`.
 **Critérios:**
 - [x] O compacto tem 44 px e não mostra a linha 3.
-- [ ] O grupo abre e fecha por teclado e continua aberto depois de um redesenho. (fica para a 15b: o grupo vira botão-filtro)
+- [x] O grupo abre e fecha por teclado e continua aberto depois de um redesenho. (substituído na 15b: o grupo virou botão-filtro)
 **Verificação:** `--filter "QueueCard|QueueDensity|QueueBotSection|InboxClosedTab"`; DevTools
 **Arquivos:** `queue-card.blade.php`, `queue.blade.php`, `disclosure.blade.php`, `app.css`
 **Depende de:** 14
@@ -266,11 +266,11 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Sai o `QueueOverview::botGroupOpen` e os testes dele. O `pending` da consulta vira a lista quando o filtro está ligado.
 - Vale nas abas Todos e Aguardando. Nas outras o botão não aparece.
 **Critérios:**
-- [ ] Desligado: a lista não mostra tickets na Automação.
-- [ ] Ligado: mostra só eles.
-- [ ] O botão some com 0.
-- [ ] Teclado e leitor de tela: o estado ligado e desligado é anunciado.
-- [ ] Em 1280×720, o primeiro card aparece sem rolar.
+- [x] Desligado: a lista não mostra tickets na Automação.
+- [x] Ligado: mostra só eles.
+- [x] O botão some com 0.
+- [x] Teclado e leitor de tela: o estado ligado e desligado é anunciado.
+- [x] Em 1280×720, o primeiro card aparece sem rolar.
 **Verificação:** `--filter "Queue|Inbox|PendingStatus"`; DevTools em 1280×720.
 **Arquivos:** `queue.blade.php`, `Queue.php`, `TicketQueueQuery.php`, `QueueOverview.php`, testes da Fila
 **Depende de:** 15

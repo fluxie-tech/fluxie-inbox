@@ -9,7 +9,7 @@ use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** O que a Fila decide a partir da lista: onde cai o divisor dos respondidos e quando o grupo "Na automação" abre. */
+/** O que a Fila decide a partir da lista: onde cai o divisor dos respondidos. */
 class QueueOverviewTest extends TestCase
 {
     /**
@@ -40,25 +40,5 @@ class QueueOverviewTest extends TestCase
     public function test_divisor_fica_antes_do_primeiro_respondido(array $rows, QueueSort $sort, ?int $expected): void
     {
         $this->assertSame($expected, QueueOverview::dividerBefore($this->tickets($rows), $sort));
-    }
-
-    /** @return array<string, array{string, ?int, bool}> */
-    public static function grupos(): array
-    {
-        return [
-            'sem busca e sem ticket aberto: fechado' => ['', null, false],
-            'com busca: aberto' => ['Zeferino', null, true],
-            'busca só com espaços: fechado' => ['   ', null, false],
-            'ticket aberto dentro do grupo: aberto' => ['', 10, true],
-            'ticket aberto fora do grupo: fechado' => ['', 99, false],
-        ];
-    }
-
-    #[DataProvider('grupos')]
-    public function test_grupo_da_automacao_abre_com_busca_ou_com_ticket_aberto_dentro(string $search, ?int $openTicketId, bool $expected): void
-    {
-        $pending = $this->tickets([[10, false], [11, false]]);
-
-        $this->assertSame($expected, QueueOverview::botGroupOpen($pending, $search, $openTicketId));
     }
 }

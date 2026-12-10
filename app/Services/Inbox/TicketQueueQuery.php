@@ -42,27 +42,25 @@ final class TicketQueueQuery
      * O que o componente da Fila desenha: a lista aberta (lida uma vez e reaproveitada pela presença e pelo setor), as abas, os
      * encerrados recentes, as etiquetas e o "digitando…" do cliente. O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
      *
-     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, pending: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{aguardando: int, meus: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
+     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{aguardando: int, meus: int, automacao: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
      */
-    public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort): array
+    public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort, bool $bot = false): array
     {
-        $list = $this->open($user, $tab, $tagId, $search, $sort, pending: false);
-        // O grupo "Na automação" só existe em Todos e Aguardando; busca e etiqueta valem para ele, a aba não.
-        $pending = in_array($tab, ['todos', 'aguardando'], true) ? $this->open($user, $tab, $tagId, $search, $sort, pending: true) : new EloquentCollection;
+        // O botão "Na automação" só existe em Todos e Aguardando: ligado, a lista são só os tickets da Automação (busca e etiqueta valem, a aba não).
+        $list = $this->open($user, $tab, $tagId, $search, $sort, pending: $bot && in_array($tab, ['todos', 'aguardando'], true));
         $tags = Tag::query()->get();
 
         return [
             'contactTags' => Tag::sortedByName($tags->where('scope', TagScope::CONTATO)),
             'ticketTags' => Tag::sortedByName($tags->where('scope', TagScope::CONVERSA)),
             'list' => $list,
-            'pending' => $pending,
             'closed' => $this->recentlyClosed($user, $tab, $search),
             // "Digitando…" do cliente guardado no Redis: quem abre a tela, ou ganha um cartão num redesenho, no meio da digitação já o vê
             // (o `queuePresence` semeia de novo quando o atributo muda; os avisos seguintes vêm pelo Reverb).
-            'clientPresence' => app(ClientPresence::class)->states(array_map(intval(...), [...$list->modelKeys(), ...$pending->modelKeys()])),
+            'clientPresence' => app(ClientPresence::class)->states(array_map(intval(...), $list->modelKeys())),
             'tabCounts' => $this->counts($user),
             'urgency' => $this->urgency($user),
-            'showSector' => QueueOverview::showSector($list->concat($pending)),
+            'showSector' => QueueOverview::showSector($list),
             // O selo do número só ajuda quando há mais de um número ativo.
             'showChannel' => Channel::showsNumberInHeader(),
         ];
@@ -84,12 +82,14 @@ final class TicketQueueQuery
     }
 
     /**
-     * Os abertos que o usuário vê: ou os que estão na Automação (`$pending`), ou os outros, que a aba ainda filtra.
+     * Os abertos que o usuário vê: ou os que estão na Automação (`$pending`, sempre do mais recente: a ordem não vale ali), ou os outros, que a aba ainda filtra.
      *
      * @return EloquentCollection<int, Ticket>
      */
     private function open(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort, bool $pending): EloquentCollection
     {
+        $sort = $pending ? QueueSort::RECENTE : $sort;
+
         return Ticket::query()
             ->open()
             ->visibleTo($user)
@@ -113,10 +113,10 @@ final class TicketQueueQuery
     }
 
     /**
-     * As contagens das abas numa consulta só. `visible` marca, por ticket aberto, se `visibleTo` o deixa ver; o `meus` conta por
+     * As contagens das abas e do botão "Na automação" numa consulta só. `visible` marca, por ticket aberto, se `visibleTo` o deixa ver; o `meus` conta por
      * `assigned_user_id` mesmo fora do que o usuário vê (inativo, por exemplo), mas sem os da Automação: a lista de Meus não os mostra.
      *
-     * @return array{aguardando: int, meus: int}
+     * @return array{aguardando: int, meus: int, automacao: int}
      */
     public function counts(User $user): array
     {
@@ -125,13 +125,15 @@ final class TicketQueueQuery
 
         $row = (array) DB::query()->fromSub($open, 'open')->selectRaw(
             'count(*) filter (where status = ? and visible) as aguardando, '
-            .'count(*) filter (where assigned_user_id = ? and status <> ?) as meus',
-            [TicketStatus::AGUARDANDO->value, $user->id, TicketStatus::PENDENTE->value],
+            .'count(*) filter (where assigned_user_id = ? and status <> ?) as meus, '
+            .'count(*) filter (where status = ? and visible) as automacao',
+            [TicketStatus::AGUARDANDO->value, $user->id, TicketStatus::PENDENTE->value, TicketStatus::PENDENTE->value],
         )->first();
 
         return [
             'aguardando' => is_int($row['aguardando'] ?? null) ? $row['aguardando'] : 0,
             'meus' => is_int($row['meus'] ?? null) ? $row['meus'] : 0,
+            'automacao' => is_int($row['automacao'] ?? null) ? $row['automacao'] : 0,
         ];
     }
 

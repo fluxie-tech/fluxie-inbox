@@ -40,16 +40,6 @@ final class QueueOverview
     }
 
     /**
-     * O grupo "Na automação" vem recolhido; abre com busca (o resultado pode estar nele) ou com um ticket dele aberto na conversa.
-     *
-     * @param  Collection<int, Ticket>  $pending
-     */
-    public static function botGroupOpen(Collection $pending, string $search, ?int $openTicketId): bool
-    {
-        return trim($search) !== '' || ($openTicketId !== null && $pending->contains('id', $openTicketId));
-    }
-
-    /**
      * O resumo da Fila sem ticket aberto: quantos aguardam, quantos são do usuário e o ticket com o prazo de resposta mais perto (ou já
      * vencido). Só olha tickets que o usuário vê, sem os filtros da lista: é um retrato do dia, não da busca. `null` com ticket aberto.
      *

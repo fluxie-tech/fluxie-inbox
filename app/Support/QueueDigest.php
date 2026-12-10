@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
- * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, pending: EloquentCollection<int, Ticket>, tabCounts: array{aguardando: int, meus: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
+ * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, tabCounts: array{aguardando: int, meus: int, automacao: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
  *
  * Impressão do que a Fila desenha: se não mudou entre duas leituras, redesenhar daria o mesmo HTML. Só entram dados que o cartão e o
  * cabeçalho mostram; a presença do cliente fica fora, porque vive na store do navegador.
@@ -18,17 +18,15 @@ final class QueueDigest
 {
     /**
      * @param  QueueData  $data  o retorno de `TicketQueueQuery::queue`
-     * @param  array{compact: bool, sort: string, tab: string, tagId: ?int, search: string, openInPending: bool}  $view
+     * @param  array{compact: bool, sort: string, tab: string, tagId: ?int, search: string}  $view
      */
     public static function of(array $data, array $view): string
     {
         $tickets = [];
 
-        // A ordem entra no digest: o grupo da Automação primeiro, depois a lista; trocar dois tickets de lugar muda o desenho.
-        foreach (['pending', 'list'] as $group) {
-            foreach ($data[$group] as $ticket) {
-                $tickets[] = self::ticket($ticket);
-            }
+        // A ordem entra no digest: trocar dois tickets de lugar muda o desenho.
+        foreach ($data['list'] as $ticket) {
+            $tickets[] = self::ticket($ticket);
         }
 
         return sha1(serialize([

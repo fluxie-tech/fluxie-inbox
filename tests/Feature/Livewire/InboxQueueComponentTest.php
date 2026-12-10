@@ -75,13 +75,15 @@ class InboxQueueComponentTest extends TestCase
         $queue->dispatch('ticket-moved')->assertDontSee('Bruno Encerrado');
     }
 
-    public function test_aba_e_etiqueta_ficam_na_url(): void
+    public function test_aba_etiqueta_e_botao_da_automacao_ficam_na_url(): void
     {
         $tag = Tag::factory()->create();
+        $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
 
-        Livewire::actingAs($this->me)->withQueryParams(['tab' => 'meus', 'tagId' => $tag->id])->test(Queue::class)
-            ->assertSet('tab', 'meus')
-            ->assertSet('tagId', $tag->id);
+        Livewire::actingAs($this->me)->withQueryParams(['tab' => 'aguardando', 'tagId' => $tag->id, 'bot' => '1'])->test(Queue::class)
+            ->assertSet('tab', 'aguardando')
+            ->assertSet('tagId', $tag->id)
+            ->assertSet('bot', true);
     }
 
     /** A aba Pendentes saiu: um link ou valor antigo cai em Todos (o `#[Url]` hidrata depois do `mount`). */
@@ -100,17 +102,29 @@ class InboxQueueComponentTest extends TestCase
         ];
     }
 
-    /** Os cards desenhados são o grupo da automação mais a lista: é isso que o ouvinte de `ticket.updated` e o selo de não lidas consultam. */
-    public function test_cards_desenhados_incluem_o_grupo_da_automacao_e_a_lista(): void
+    /** Os cards desenhados são a lista: é isso que o ouvinte de `ticket.updated` e o selo de não lidas consultam. Ligado, o botão troca a lista pelos da Automação. */
+    public function test_botao_da_automacao_troca_a_lista_pelos_tickets_da_automacao(): void
     {
         $pendente = $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
         $aguardando = $this->ticket('Alice Aberta');
 
-        $queue = $this->queue();
+        $queue = $this->queue()->assertSet('drawnIds', [$aguardando->id]);
 
-        $drawn = $queue->get('drawnIds');
-        sort($drawn);
-        $this->assertSame([$pendente->id, $aguardando->id], $drawn);
+        $queue->set('bot', true)->assertSet('drawnIds', [$pendente->id]);
+        $queue->set('bot', false)->assertSet('drawnIds', [$aguardando->id]);
+    }
+
+    /** Sem ninguém na Automação o botão some; se estava ligado, a Fila volta à lista normal em vez de ficar vazia. */
+    public function test_botao_ligado_desliga_quando_a_automacao_esvazia(): void
+    {
+        $pendente = $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
+        $aguardando = $this->ticket('Alice Aberta');
+        $queue = $this->queue()->set('bot', true)->assertSet('drawnIds', [$pendente->id]);
+
+        $pendente->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+        $queue->dispatch('ticket-moved');
+
+        $queue->assertSet('bot', false)->assertSet('drawnIds', [$aguardando->id]);
     }
 
     public function test_etiqueta_apagada_volta_o_filtro_a_todas(): void
