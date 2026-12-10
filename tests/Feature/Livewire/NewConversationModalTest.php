@@ -321,20 +321,33 @@ class NewConversationModalTest extends TestCase
             ->assertDispatched('modal-show', name: 'new-conversation');
     }
 
-    public function test_ticket_aberto_de_outro_atendente_leva_o_aviso_e_nao_o_texto(): void
+    /** @return iterable<string, array{UserRole}> */
+    public static function quemNaoPodeResponderAoTicketDeOutro(): iterable
     {
+        yield 'atendente' => [UserRole::ATENDENTE];
+        yield 'supervisor' => [UserRole::SUPERVISOR];
+        yield 'admin' => [UserRole::ADMIN];
+    }
+
+    #[DataProvider('quemNaoPodeResponderAoTicketDeOutro')]
+    public function test_ticket_aberto_de_outra_pessoa_mantem_a_janela_e_o_texto_com_o_aviso(UserRole $role): void
+    {
+        $user = User::factory()->create(['role' => $role]);
+        $user->sectors()->attach($this->sector);
         $colleague = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Carlos Dias']);
         $colleague->sectors()->attach($this->sector);
-        $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $colleague->id]);
+        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $colleague->id]);
 
         // O ticket abriu depois de a janela abrir (corrida): o `submit` ainda trata o caso. Escolher o contato pela busca (`pick`) não passa pelo desvio do `open`.
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
+        Livewire::actingAs($user)->test(NewConversation::class)
             ->call('pick', $this->contact->id)
             ->set('text', 'Posso falar agora?')
             ->call('submit')
-            ->assertRedirect(route('inbox', ['ticket' => $open->id]));
+            ->assertNoRedirect()
+            ->assertSet('text', 'Posso falar agora?')
+            ->assertSet('failure', 'Conversa de Carlos. Assuma antes de responder. Sua mensagem não foi enviada e continua aqui.');
 
-        $this->assertStringContainsString('Carlos Dias', (string) session('inbox-notice'));
+        $this->assertNull(session('inbox-notice'));
         $this->assertNull(session('inbox-draft'));
         $this->assertSame(0, Message::query()->count());
     }

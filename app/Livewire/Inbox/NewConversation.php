@@ -124,6 +124,13 @@ class NewConversation extends Component
         }
 
         if (! $result['created']) {
+            // Quem não pode responder a esse ticket não perde o texto em silêncio: a janela fica aberta com ele e o aviso.
+            if (! $this->user()->can('reply', $result['ticket'])) {
+                $this->failure = ConversationHandoff::blocked($result['ticket']);
+
+                return;
+            }
+
             ConversationHandoff::flashExisting($this->user(), $result['ticket'], $contact, $this->text);
         }
 

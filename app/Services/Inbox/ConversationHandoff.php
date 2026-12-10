@@ -5,6 +5,7 @@ namespace App\Services\Inbox;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 /**
  * Recado da janela "Nova conversa" para o Inbox quando o contato já tinha conversa aberta: o aviso de quem é o ticket e, se o
@@ -34,6 +35,14 @@ final class ConversationHandoff
         $carriesText = $text !== '' && $user->can('reply', $ticket);
 
         self::flash('Já existe uma conversa aberta com '.$contact->label().' (de '.$owner.').'.($carriesText ? ' Sua mensagem está no campo de resposta.' : ''), $text, $carriesText);
+    }
+
+    /** O aviso de quem digitou a primeira mensagem de um contato que já tem conversa aberta que ele ainda não pode responder: nada foi enviado e o texto fica na janela. */
+    public static function blocked(Ticket $ticket): string
+    {
+        $owner = $ticket->assignee === null ? null : Str::before(trim($ticket->assignee->name), ' ');
+
+        return ($owner === null ? 'Conversa sem responsável.' : "Conversa de {$owner}.").' Assuma antes de responder. Sua mensagem não foi enviada e continua aqui.';
     }
 
     /** @return array{notice: ?string, draft: ?string} o texto só sai se o usuário ainda pode responder o ticket */
