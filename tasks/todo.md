@@ -204,6 +204,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] O filtro continua valendo para os dois escopos.
 - [x] Esc e clique fora fecham o popover e devolvem o foco ao botão.
 - [x] Sem etiquetas cadastradas, o botão não aparece.
+- [x] Escolher uma etiqueta (ou "Todas as etiquetas") fecha o popover e devolve o foco ao botão.
 **Verificação:** `--filter "QueueFilter|QueueSearch|ViewSwitch|TagPicker"` + `tests/js/tag-filter`; DevTools
 **Arquivos:** `queue.blade.php`, `queue-search.js`, `tag-picker.blade.php`, `popover.blade.php`
 **Testes que mudam:** `InboxQueueFilterTest`, `QueueSearchTest`, `InboxViewSwitchTest`, `TagPickerTest`, `ViewConventionsTest`, `tag-filter.test.mjs`
