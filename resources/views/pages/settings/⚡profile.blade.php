@@ -44,7 +44,7 @@ new #[Title('Perfil')] class extends Component {
 
         $user->save();
 
-        Flux::toast(variant: 'success', text: __('Profile updated.'));
+        Flux::toast(variant: 'success', text: __('Profile updated.'), duration: 6000);
     }
 
     public function saveAvatar(): void

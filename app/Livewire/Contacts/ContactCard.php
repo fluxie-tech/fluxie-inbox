@@ -118,7 +118,7 @@ class ContactCard extends Component
             default => 'Não foi possível falar com o Google agora. Nada foi alterado.',
         };
 
-        Flux::toast(text: $text);
+        Flux::toast(text: $text, duration: 6000);
     }
 
     /**

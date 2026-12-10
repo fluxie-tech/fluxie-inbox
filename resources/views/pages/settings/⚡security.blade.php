@@ -97,7 +97,7 @@ new #[Title('Segurança')] class extends Component {
 
         $this->reset('current_password', 'password', 'password_confirmation');
 
-        Flux::toast(variant: 'success', text: __('Password updated.'));
+        Flux::toast(variant: 'success', text: __('Password updated.'), duration: 6000);
     }
 
     /* @chisel-passkeys */

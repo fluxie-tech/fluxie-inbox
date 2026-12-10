@@ -59,7 +59,7 @@ new #[Title('Meus alertas')] class extends Component {
         $user->forceFill(['alert_settings' => $data])->save();
         $this->dispatch('alert-settings-updated', settings: $data);
 
-        Flux::toast(variant: 'success', text: 'Alertas salvos.');
+        Flux::toast(variant: 'success', text: 'Alertas salvos.', duration: 6000);
     }
 
     public function mute(int $minutes): void
