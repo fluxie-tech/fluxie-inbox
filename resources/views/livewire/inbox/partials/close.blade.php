@@ -1,12 +1,12 @@
 {{-- Modal Encerrar (440 px). Sempre no DOM com a conversa aberta, para o Flux achar o diálogo; o conteúdo só existe com o painel aberto (`$panel`), quando o componente entrega `$ticket`, `$closeReasons` e `$summaryRequired` (`$closeReasonId` e `$closeSummary` são propriedades públicas). Abrir, fechar e o toast são do Inbox.php; foco preso, Esc e foco de volta ao botão Encerrar são do <dialog>; Esc não descarta o resumo digitado (resources/js/inbox-modal.js). --}}
-<flux:modal name="close" wire:key="panel-close" class="w-[440px] max-w-[calc(100vw-2rem)]">
+<flux:modal name="close" wire:key="panel-close" class="w-[440px] max-w-[calc(100vw-2rem)] bg-surface! shadow-3!">
     @if ($panel === 'close')
         @php
-            $card = 'flex cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';
+            $card = 'flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';
         @endphp
         <form wire:submit="close" x-data="inboxModal" class="space-y-5">
             <div>
-                <flux:heading size="lg">Encerrar a conversa com {{ $ticket->contact->label() }}?</flux:heading>
+                <flux:heading level="2" size="lg" id="close-title">Encerrar a conversa com {{ $ticket->contact->label() }}?</flux:heading>
                 <flux:subheading>{{ $ticket->protocol }}</flux:subheading>
             </div>
 
@@ -16,7 +16,7 @@
                     @foreach ($closeReasons as $closeReason)
                         <label wire:key="close-reason-{{ $closeReason->id }}" class="{{ $card }}">
                             <input type="radio" name="close-reason" value="{{ $closeReason->id }}" class="size-4 accent-accent" wire:model.live="closeReasonId" @if ($loop->first) autofocus @endif>
-                            <span class="font-medium">{{ $closeReason->name }}</span>
+                            <span class="min-w-0 font-medium break-words">{{ $closeReason->name }}</span>
                         </label>
                     @endforeach
                 </div>
@@ -26,6 +26,8 @@
             <flux:textarea wire:model="closeSummary" name="closeSummary" rows="3" resize="vertical" label="Resumo do atendimento" placeholder="O que foi pedido e o que ficou combinado" maxlength="500" :description:trailing="($summaryRequired ? 'Obrigatório para este motivo.' : 'Opcional para este motivo.').' Aparece no histórico do contato e na auditoria.'" />
 
             <p class="text-sm text-ink-3">O cliente não recebe aviso. Se ele escrever de novo, abre um ticket novo com outro protocolo.</p>
+
+            <p role="status" x-text="warning" class="text-sm text-warn empty:hidden"></p>
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>

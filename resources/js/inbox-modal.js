@@ -11,15 +11,22 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
         dialog: null,
         guard: null,
         release: null,
+        // Aviso do modal quando o Esc ou o clique fora é barrado; a região viva fica no modal (`role="status"`), então o leitor de tela o anuncia.
+        warning: '',
 
         init() {
             this.dialog = this.$el.closest('dialog');
+            // O Flux não dá nome ao diálogo: o título (h2) do modal é o nome acessível.
+            this.dialog.setAttribute('aria-labelledby', this.$el.querySelector('h2[id]').id);
 
             // Esc ou clique fora não descarta o que a pessoa já escreveu (a nota ou o resumo); só o Cancelar e o X fecham.
             this.guard = (event) => {
                 const fields = [...this.$el.querySelectorAll('input:not([type=hidden]):not([type=radio]), textarea')].map((field) => field.value);
 
-                if (hasTypedText(fields)) event.preventDefault();
+                if (! hasTypedText(fields)) return;
+
+                event.preventDefault();
+                this.warning = 'Há texto digitado. Use Cancelar para descartar.';
             };
             // Fechou por X, Esc ou fora: o servidor ainda tem o painel aberto. Fechado pelo servidor ($panel já nulo), não pede de novo.
             this.release = () => {
@@ -31,6 +38,7 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
         },
 
         destroy() {
+            this.dialog?.removeAttribute('aria-labelledby');
             this.dialog?.removeEventListener('cancel', this.guard);
             this.dialog?.removeEventListener('close', this.release);
         },

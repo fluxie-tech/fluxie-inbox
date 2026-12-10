@@ -29,17 +29,20 @@ const select = (fields, selector) => fields.filter((field) => selector.split(','
 const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', value })), panel = 'transfer' } = {}) => {
     const listeners = {};
     const dialog = {
+        attributes: {},
+        setAttribute(name, value) { this.attributes[name] = value; },
+        removeAttribute(name) { delete this.attributes[name]; },
         addEventListener: (type, handler) => { listeners[type] = handler; },
         removeEventListener: (type, handler) => { if (listeners[type] === handler) delete listeners[type]; },
     };
     const closed = [];
     const modal = factories.inboxModal();
 
-    modal.$el = { closest: () => dialog, querySelectorAll: (selector) => select(fields, selector) };
+    modal.$el = { closest: () => dialog, querySelector: () => ({ id: 'transfer-title' }), querySelectorAll: (selector) => select(fields, selector) };
     modal.$wire = { panel, closePanel: () => closed.push(true) };
     modal.init();
 
-    return { modal, listeners, closed };
+    return { modal, listeners, closed, dialog };
 };
 
 for (const [nome, values, bloqueia] of [
@@ -47,12 +50,13 @@ for (const [nome, values, bloqueia] of [
     ['com texto digitado o Esc não fecha', ['cliente pediu retorno'], true],
 ]) {
     test(nome, () => {
-        const { listeners } = open({ values });
+        const { modal, listeners } = open({ values });
         let prevented = false;
 
         listeners.cancel({ preventDefault: () => { prevented = true; } });
 
         assert.equal(prevented, bloqueia);
+        assert.equal(modal.warning, bloqueia ? 'Há texto digitado. Use Cancelar para descartar.' : '');
     });
 }
 
@@ -77,6 +81,16 @@ for (const [nome, panel, avisa] of [
         assert.equal(closed.length, avisa ? 1 : 0);
     });
 }
+
+test('o diálogo ganha o nome do título do modal e o perde ao sair', () => {
+    const { modal, dialog } = open();
+
+    assert.equal(dialog.attributes['aria-labelledby'], 'transfer-title');
+
+    modal.destroy();
+
+    assert.equal(dialog.attributes['aria-labelledby'], undefined);
+});
 
 test('ao sair da tela o componente solta os ouvintes do diálogo', () => {
     const { modal, listeners } = open();

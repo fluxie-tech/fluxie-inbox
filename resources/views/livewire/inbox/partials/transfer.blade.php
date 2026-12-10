@@ -1,17 +1,17 @@
 {{-- Modal Transferir (480 px). Sempre no DOM com a conversa aberta, para o Flux achar o diálogo; o conteúdo só existe com o painel aberto (`$panel`), quando o componente entrega `$ticket`, `$sectors`, `$people`, `$canTransferToPerson` e `$transferSectorId`/`$transferUserId` (propriedades públicas). Abrir, fechar e o toast são do Inbox.php; foco preso, Esc e foco de volta ao botão Transferir são do <dialog>; Esc não descarta a nota digitada (resources/js/inbox-modal.js). --}}
-<flux:modal name="transfer" wire:key="panel-transfer" class="w-[480px] max-w-[calc(100vw-2rem)]">
+<flux:modal name="transfer" wire:key="panel-transfer" class="w-[480px] max-w-[calc(100vw-2rem)] bg-surface! shadow-3!">
     @if ($panel === 'transfer')
         {{-- Setor atual que não recebe tickets (desativado ou nenhum) segue como primeira opção, marcada e válida só junto com uma pessoa. --}}
         @php
             $currentOutside = $ticket->sector_id === null || ! $sectors->contains('id', $ticket->sector_id);
             $chosenSector = $sectors->firstWhere('id', $transferSectorId) ?? ($transferSectorId === $ticket->sector_id ? $ticket->sector : null);
-            $card = 'flex cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';
+            $card = 'flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';
             // O foco entra no setor marcado (o atual, ou o primeiro quando o atual não recebe e nada está marcado).
             $focusSectorId = $currentOutside ? null : ($transferSectorId ?? $sectors->first()?->id);
         @endphp
         <form wire:submit="transfer" x-data="inboxModal" class="space-y-5">
             <div>
-                <flux:heading size="lg">Transferir conversa</flux:heading>
+                <flux:heading level="2" size="lg" id="transfer-title">Transferir conversa</flux:heading>
                 <flux:subheading>{{ $ticket->contact->label() }} · {{ $ticket->protocol }}</flux:subheading>
             </div>
 
@@ -21,13 +21,13 @@
                 @if ($currentOutside)
                     <label class="{{ $card }}">
                         <input type="radio" name="transfer-sector" class="size-4 accent-accent" @checked($transferSectorId === $ticket->sector_id) autofocus wire:click="$set('transferSectorId', {{ $ticket->sector_id ?? 'null' }})">
-                        <span class="font-medium">{{ $ticket->sector?->name ?? 'Fila geral' }} (atual)</span>
+                        <span class="min-w-0 font-medium break-words">{{ $ticket->sector?->name ?? 'Fila geral' }} (atual)</span>
                     </label>
                 @endif
                 @foreach ($sectors as $sector)
                     <label wire:key="transfer-sector-{{ $sector->id }}" class="{{ $card }}">
                         <input type="radio" name="transfer-sector" class="size-4 accent-accent" @checked($transferSectorId === $sector->id) @if ($sector->id === $focusSectorId) autofocus @endif wire:click="$set('transferSectorId', {{ $sector->id }})">
-                        <span class="font-medium">{{ $sector->name }}</span>
+                        <span class="min-w-0 font-medium break-words">{{ $sector->name }}</span>
                     </label>
                 @endforeach
                 </div>
@@ -61,6 +61,8 @@
             @endif
 
             <flux:textarea wire:model="transferNote" name="transferNote" rows="2" resize="vertical" label="Nota para quem recebe (opcional)" placeholder="Só a equipe vê esta nota" maxlength="500" />
+
+            <p role="status" x-text="warning" class="text-sm text-warn empty:hidden"></p>
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
