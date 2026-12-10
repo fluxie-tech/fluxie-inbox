@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
 <title>
-    {{ filled($title ?? null) ? $title.' - '.\App\Settings\CompanySettings::name() : \App\Settings\CompanySettings::name() }}
+    {{ filled($title ?? null) ? $title.' · '.\App\Settings\CompanySettings::name() : \App\Settings\CompanySettings::name() }}
 </title>
 
 <meta name="description" content="Atendimento via WhatsApp da {{ \App\Settings\CompanySettings::name() }}">
