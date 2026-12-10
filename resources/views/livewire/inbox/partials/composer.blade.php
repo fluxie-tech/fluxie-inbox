@@ -4,9 +4,12 @@
     $noteOnly = ! $canReply && ! ($canClaim && $ticket->channel->active) && $canTakeover;
     $canCompose = $canReply || ($canClaim && $ticket->channel->active) || $noteOnly;
     $claimOnSend = $canCompose && ! $canReply && ! $noteOnly;
+    // Em triagem da Automação não há campo: a faixa da conversa já diz o que fazer, e o rodapé fica de fora.
+    $inTriage = ! $canCompose && $ticket->status === \App\Enums\TicketStatus::PENDENTE;
     $ownerName = $ticket->assignee === null ? null : \Illuminate\Support\Str::before(trim($ticket->assignee->name), ' ');
 @endphp
 <footer
+    data-conversation-footer
     wire:key="footer-{{ $ticket->id }}-{{ $noteOnly ? 'note' : ($canCompose ? 'reply' : 'read') }}"
     @if ($canCompose)
         x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }}, {{ $noteOnly ? 'true' : 'false' }})"
@@ -16,7 +19,7 @@
         x-on:attachments-changed="attachmentsChanged()"
         x-bind:class="mode === 'note' ? 'border-warn-line bg-warn-soft' : 'border-line bg-surface'"
     @endif
-    class="border-t p-3 {{ $canCompose ? '' : 'border-line bg-surface' }}"
+    class="border-t p-3 {{ $canCompose ? '' : 'border-line bg-surface' }}{{ $inTriage ? ' hidden' : '' }}"
 >
     @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
         {{-- "Maria está digitando…" de um colega da conversa (nota interna não gera aviso). --}}
@@ -51,7 +54,7 @@
 
             <div
                 wire:key="composer-{{ $ticket->id }}-{{ $canReply ? 'reply' : ($noteOnly ? 'note' : 'claim') }}"
-                @if ($claimOnSend) data-claim-composer x-cloak x-show="!$store.ticketPresence.colleagueViewing({{ $ticket->id }}) || filled || $wire.attachments.length > 0" @endif
+                @if ($claimOnSend) data-claim-composer @endif
                 x-data="attachTray($wire, {{ $ticket->id }})"
                 x-on:dragover.prevent="dragging = true"
                 x-on:dragleave.prevent="dragging = false"
@@ -130,7 +133,8 @@
                         </div>
                     </div>
                     {{-- Coluna larga (@md): uma linha só. Coluna estreita (1280 px com o painel de contato aberto): o campo ocupa a linha de cima e as ferramentas ficam embaixo. --}}
-                    <div data-testid="composer-tools" class="flex flex-wrap items-end gap-2">
+                    {{-- Sem responsável e com colega na conversa, o Assumir da barra libera o campo de Responder; a Nota privada fica sempre à mão, sem assumir. --}}
+                    <div data-testid="composer-tools" @if ($claimOnSend) x-cloak x-show="mode === 'note' || filled || $wire.attachments.length > 0 || !$store.ticketPresence.colleagueViewing({{ $ticket->id }})" @endif class="flex flex-wrap items-end gap-2">
                     {{-- Seletor de emoji: o elemento vive no Alpine (wire:ignore); ver resources/js/emoji-picker.js --}}
                     <div class="relative" wire:ignore x-data="emojiPicker" x-on:keydown.escape.window.capture="close(true, $event)" x-on:click.outside="close()">
                         <flux:button type="button" variant="subtle" icon="face-smile" aria-label="Emoji" title="Emoji" aria-haspopup="dialog" x-bind:aria-expanded="open.toString()" x-on:click="toggle()" />
@@ -191,8 +195,8 @@
             <p class="text-center text-sm text-ink-3">Ticket encerrado. Somente leitura.</p>
         @elseif (! $ticket->channel->active)
             <p class="text-center text-sm text-ink-3" role="status">Canal desativado. Reative para responder.</p>
-        @elseif ($ticket->status === \App\Enums\TicketStatus::PENDENTE)
-            <p class="text-center text-sm text-ink-3" role="status">Em triagem automática. Transfira para um setor para um atendente responder.</p>
+        @elseif ($inTriage)
+            {{-- Só a faixa "Em triagem automática" da conversa. --}}
         @elseif ($ticket->assigned_user_id === null)
             <p class="text-center text-sm text-ink-3">Assuma o ticket para responder.</p>
         @else

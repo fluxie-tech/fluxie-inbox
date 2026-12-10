@@ -273,8 +273,13 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     padding: .625rem .75rem;
 }
 
+/* Modais Transferir e Encerrar: fundo surface e shadow-3 (o Flux põe zinc e a sombra do tema claro; a variável troca sozinha no escuro, a utilidade do Tailwind não). */
+.inbox-modal { background-color: var(--color-surface); box-shadow: var(--shadow-3); }
+
 /* Toast (docs/redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
 ui-toast-group { width: min(22.5rem, calc(100vw - 2rem)); }
+/* Com uma conversa aberta o toast sobe acima do compositor (cerca de 105 px de rodapé), em vez de cobri-lo. */
+body:has([data-conversation-footer]) ui-toast-group { margin-bottom: 8.5rem; }
 ui-toast-group [data-flux-toast-dialog] { width: 100%; }
 [data-flux-toast-dialog] > div {
     background-color: var(--color-ink);
