@@ -8,7 +8,7 @@
 <div x-data="popover" x-on:keydown.escape.window.capture="escape" x-on:click.outside="dismiss" {{ $attributes->class('relative') }}>
     {{ $trigger }}
 
-    <div id="{{ $id }}" data-popover-panel role="dialog" aria-label="{{ $label }}" x-show="open" x-cloak x-on:change="touch" class="absolute end-0 z-30 mt-1 {{ $width }} max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface p-3 shadow-lg">
+    <div id="{{ $id }}" data-popover-panel role="dialog" aria-label="{{ $label }}" x-show="open" x-cloak x-on:change="touch" class="absolute end-0 z-30 mt-1 {{ $width }} max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface p-3 shadow-2">
         {{ $slot }}
     </div>
 </div>

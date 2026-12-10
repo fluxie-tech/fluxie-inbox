@@ -192,6 +192,65 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     outline-offset: -2px;
 }
 
+/* Seleção segmentada (Fila, Relatórios, Aparência): trilho muted com borda line; o item ligado sobe para surface com shadow-1 e texto ink, dos dois temas (o contador ink-2 do item ligado passa de 4,5:1 sobre surface). Item de 26 px no desktop (trilho sm de 34 px menos 3 px de folga e 1 px de borda) e de 40 px no toque (trilho de 44 px). */
+[data-flux-radio-group-segmented] {
+    background-color: var(--color-muted);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+}
+[data-flux-radio-segmented] {
+    border-radius: var(--radius-sm);
+    color: var(--color-ink-2);
+}
+[data-flux-radio-segmented][data-checked] {
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+[data-flux-radio-segmented] [data-flux-icon] { color: var(--color-ink-3); }
+[data-flux-radio-segmented][data-checked] [data-flux-icon] { color: var(--color-ink); }
+[data-flux-radio-segmented]:focus-visible {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: 2px;
+}
+@media (hover: hover) {
+    [data-flux-radio-segmented]:not([data-checked]):hover { color: var(--color-ink); }
+}
+@media (hover: none) {
+    [data-flux-radio-group-segmented] { height: 2.75rem; padding: 1px; }
+    [data-flux-radio-segmented] { min-height: 2.5rem; }
+}
+
+/* Menu e dropdown do Flux: surface, borda line, radius-lg, shadow-2 e itens de 32 px (44 no toque). O Flux marca o item da vez com data-active (mouse e teclado); o destrutivo é achado pela classe de texto vermelho que o Flux põe nele. */
+[data-flux-menu] {
+    background-color: var(--color-surface);
+    border-color: var(--color-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
+}
+[data-flux-menu-item],
+[data-flux-menu-checkbox],
+[data-flux-menu-radio] {
+    min-height: 2rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+}
+[data-flux-menu-item][data-active],
+[data-flux-menu-checkbox][data-active],
+[data-flux-menu-radio][data-active] { background-color: var(--color-muted); }
+[data-flux-menu-item][class~="data-active:text-red-600"] { color: var(--color-danger); }
+[data-flux-menu-item][class~="data-active:text-red-600"][data-active] { background-color: var(--color-danger-soft); }
+[data-flux-menu-item][class~="data-active:text-red-600"] [data-flux-menu-item-icon] { color: currentColor; }
+[data-flux-menu-item-icon] { color: var(--color-ink-3); }
+[data-flux-menu-item][data-active] [data-flux-menu-item-icon],
+[data-flux-menu-checkbox][data-active] [data-flux-menu-item-icon],
+[data-flux-menu-radio][data-active] [data-flux-menu-item-icon] { color: currentColor; }
+@media (hover: none) {
+    [data-flux-menu-item],
+    [data-flux-menu-checkbox],
+    [data-flux-menu-radio] { min-height: 2.75rem; }
+}
+
 /* Alvo mínimo de 24 px (WCAG 2.5.8): o interruptor tem 32x20 e o checkbox nativo do editor, 13x13. O interruptor ganha 2 px de área de toque acima e abaixo; o checkbox nativo cresce. */
 [data-flux-switch]::after {
     content: "";
