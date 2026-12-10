@@ -139,10 +139,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 ## Tarefa 9: Lista plana, divisor e grupo "Na automação"  [testes] [doubt]
 **Descrição:** `queue()` devolve `list` e `pending`. Sai a aba `pendentes`, e `?tab=pendentes` passa a abrir `todos`. Entra `QueueOverview::dividerBefore()`. A view desenha o grupo no topo, a lista plana e o divisor. O `QueueDigest` e o `Queue::drawn()` passam a ler `list` + `pending` + `waiting_since`.
 **Critérios:**
-- [ ] Em "Mais urgente": primeiro quem espera (o mais antigo antes), depois o divisor, depois os respondidos.
-- [ ] Em "Mais recente": sem divisor.
-- [ ] O grupo fica no topo de Todos e Aguardando, recolhido, e abre sozinho com busca ou com um ticket aberto dentro dele.
-- [ ] O digest muda quando o divisor ou a posição de um ticket muda.
+- [x] Em "Mais urgente": primeiro quem espera (o mais antigo antes), depois o divisor, depois os respondidos.
+- [x] Em "Mais recente": sem divisor.
+- [x] O grupo fica no topo de Todos e Aguardando, recolhido, e abre sozinho com busca ou com um ticket aberto dentro dele.
+- [x] O digest muda quando o divisor ou a posição de um ticket muda.
 **Verificação:** `php artisan test --filter "Queue|Inbox"`; DevTools
 **Arquivos:** `TicketQueueQuery.php`, `QueueOverview.php`, `QueueDigest.php`, `Queue.php`, `queue.blade.php`
 **Testes que mudam:** `InboxSectionOrderTest`, `InboxViewSwitchTest`, `QueueBotSectionTest`, `TicketQueueQueryCountsTest`, `QueueOrderTest`, `InboxQueueComponentTest`, `InboxPendingTest`, `QueueDigestTest`, `QueueRenderCountTest`, `InboxQueryCountTest`

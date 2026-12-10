@@ -60,7 +60,7 @@ class InboxQueuePreviewTest extends TestCase
         $make = fn (string $wa) => Ticket::factory()
             ->for(Contact::factory()->create(['wa_id' => $wa]))->for($channel)
             ->create(['status' => TicketStatus::AGUARDANDO]);
-        $preview = fn (Ticket $t) => app(TicketQueueQuery::class)->queue($user, 'aguardando', null, '', $user->queue_sort)['waiting']
+        $preview = fn (Ticket $t) => app(TicketQueueQuery::class)->queue($user, 'aguardando', null, '', $user->queue_sort)['list']
             ->firstWhere('id', $t->id)->preview;
 
         $long = $make('5516997524950@c.us');

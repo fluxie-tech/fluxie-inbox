@@ -13,10 +13,12 @@ use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboxQueueComponentTest extends TestCase
@@ -51,10 +53,10 @@ class InboxQueueComponentTest extends TestCase
         $ticket = $this->ticket('Alice Aberta');
         // O visto só redesenha cartão desenhado com não lidas; a mensagem vem antes da montagem, que grava o `unreadIds`.
         Message::factory()->for($ticket)->create(['direction' => MessageDirection::IN]);
-        $queue = $this->queue()->assertSeeHtml('data-testid="card-unread"');
+        $queue = $this->queue()->assertSet('unreadIds', [$ticket->id]);
 
         app(MarkTicketSeenByAgent::class)($ticket->fresh(), $this->me, false);
-        $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id])->assertDontSeeHtml('data-testid="card-unread"');
+        $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id])->assertSet('unreadIds', []);
 
         // Dados iguais não redesenham, nem para animar: a resposta precisa mudar a prévia do cartão.
         $other = $this->queue();
@@ -82,14 +84,33 @@ class InboxQueueComponentTest extends TestCase
             ->assertSet('tagId', $tag->id);
     }
 
-    public function test_pendente_aberto_por_link_abre_o_grupo_da_automacao(): void
+    /** A aba Pendentes saiu: um link ou valor antigo cai em Todos (o `#[Url]` hidrata depois do `mount`). */
+    #[DataProvider('abasAntigas')]
+    public function test_aba_pendentes_abre_todos(Closure $open): void
+    {
+        $open($this)->assertSet('tab', 'todos');
+    }
+
+    /** @return array<string, array{Closure(self): Testable}> */
+    public static function abasAntigas(): array
+    {
+        return [
+            'link com ?tab=pendentes' => [fn (self $t): Testable => Livewire::actingAs($t->me)->withQueryParams(['tab' => 'pendentes'])->test(Queue::class)],
+            'aba trocada na tela' => [fn (self $t): Testable => $t->queue()->set('tab', 'pendentes')],
+        ];
+    }
+
+    /** Os cards desenhados são o grupo da automação mais a lista: é isso que o ouvinte de `ticket.updated` e o selo de não lidas consultam. */
+    public function test_cards_desenhados_incluem_o_grupo_da_automacao_e_a_lista(): void
     {
         $pendente = $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
+        $aguardando = $this->ticket('Alice Aberta');
 
-        $html = $this->queue(['openTicketId' => $pendente->id])->html();
+        $queue = $this->queue();
 
-        $this->assertSame(1, preg_match('/<details[^>]*data-testid="queue-bot-section"[^>]*>/', $html, $m));
-        $this->assertMatchesRegularExpression('/\sopen[\s>]/', $m[0]);
+        $drawn = $queue->get('drawnIds');
+        sort($drawn);
+        $this->assertSame([$pendente->id, $aguardando->id], $drawn);
     }
 
     public function test_etiqueta_apagada_volta_o_filtro_a_todas(): void

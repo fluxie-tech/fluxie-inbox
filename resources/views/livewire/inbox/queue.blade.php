@@ -22,9 +22,9 @@
             <flux:input x-ref="field" data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" placeholder="Nome, telefone ou protocolo" aria-label="Buscar na fila" autocomplete="off" maxlength="100" />
         </div>
 
-        {{-- Três visões do dia a dia sempre à mão; as duas raras (triagem do bot e histórico recente) ficam no menu "Mais". --}}
+        {{-- Três visões do dia a dia sempre à mão; a rara (histórico recente) fica no menu "Mais". --}}
         @php
-            $more = ['pendentes' => 'Pendentes', 'encerrados' => 'Encerrados'];
+            $more = ['encerrados' => 'Encerrados'];
             $moreActive = array_key_exists($tab, $more);
         @endphp
         <div class="mt-3 flex items-center gap-2">
@@ -79,33 +79,25 @@
 
             <p class="p-4 text-center text-xs"><a href="{{ route('historico') }}" wire:navigate class="text-accent-content underline">Busca completa</a></p>
         @else
-        @php
-            // Quem espera gente vem primeiro; a triagem do bot fica no fim, recolhida (na visão "Pendentes" ela é a lista inteira).
-            $botInline = $tab === 'pendentes';
-            $sections = array_filter([['Aguardando', $waiting], ['Em atendimento', $active], $botInline ? ['Pendente', $pending] : null]);
-        @endphp
-        @foreach ($sections as [$heading, $group])
-            @if ($group->isNotEmpty())
-                {{-- Fixo no topo ao rolar: a seção continua nomeada no meio de uma fila longa. Neutro: cor fica para o estado (o âmbar é só "perto de estourar"). --}}
-                <h2 class="sticky top-0 z-10 bg-surface px-4 pt-2 pb-2 text-xs font-bold tracking-wider text-ink-2 uppercase {{ $loop->first ? '' : 'mt-4' }}">
-                    {{ $heading }} · {{ $group->count() }}
-                </h2>
-
-                @foreach ($group as $item)
-                    @include('livewire.inbox.queue-card')
-                @endforeach
-            @endif
-        @endforeach
-
-        @if (! $botInline && $pending->isNotEmpty())
-            <x-disclosure :open="$searching || ($openTicketId && $pending->contains(fn ($p) => $p->id === $openTicketId))" testid="queue-bot-section" :title="'Na automação · '.$pending->count()" class="mt-4 [&>summary]:px-4">
+        {{-- No topo de Todos e Aguardando, recolhido: a triagem do bot não disputa lugar com quem espera gente. --}}
+        @if ($pending->isNotEmpty())
+            <x-disclosure :open="$botGroupOpen" testid="queue-bot-section" :title="'Na automação · '.$pending->count()" class="[&>summary]:px-4">
                 @foreach ($pending as $item)
                     @include('livewire.inbox.queue-card')
                 @endforeach
             </x-disclosure>
         @endif
 
-        @if ($pending->isEmpty() && $waiting->isEmpty() && $active->isEmpty())
+        {{-- Lista plana: o divisor só aparece em "Mais urgente" e só se alguém espera resposta. --}}
+        @foreach ($list as $item)
+            @if ($item->id === $dividerBefore)
+                <h2 class="px-4 pt-4 pb-2 text-xs font-bold tracking-wider text-ink-2 uppercase" data-testid="queue-divider">Já respondidos · aguardam o cliente</h2>
+            @endif
+
+            @include('livewire.inbox.queue-card')
+        @endforeach
+
+        @if ($pending->isEmpty() && $list->isEmpty())
             @if ($searching)
                 <x-empty-state compact icon="magnifying-glass" :title="'Nada encontrado para «'.trim($search).'».'" />
             @else

@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\QueueOverview;
 use App\Services\Inbox\TicketQueueQuery;
 use App\Support\QueueDigest;
 use Illuminate\Contracts\View\View;
@@ -18,7 +19,7 @@ use Livewire\Component;
 /**
  * A Fila (cabeçalho, abas, lista e cards), filha do `Inbox`: clicar num card, enviar ou abrir painel não a redesenha; ela só
  * se redesenha por evento da fila, busca, aba, etiqueta, ordem ou densidade. O card aberto é destacado pelo navegador (store
- * `openTicket`); `$openTicketId` só o informa ao servidor (abrir o grupo da automação, filtrar `showsContact`).
+ * `openTicket`); `$openTicketId` só o informa ao servidor (abrir o grupo da Automação, filtrar `showsContact`).
  *
  * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
  * `ticket.seen` de cartão sem selo não a redesenham. Canal, `contact-saved`, `tags-changed` do painel, reconexão e densidade caem em
@@ -82,6 +83,15 @@ class Queue extends Component
     {
         $this->openTicketId = $openTicketId;
         $this->forgetMissingTag();
+        $this->normalizeTab();
+    }
+
+    /** A aba Pendentes saiu (os pendentes são o grupo "Na automação"): um link ou valor antigo abre Todos. O `#[Url]` hidrata depois do `mount`, então também se confere ao ler. */
+    private function normalizeTab(): void
+    {
+        if ($this->tab === 'pendentes') {
+            $this->tab = 'todos';
+        }
     }
 
     /**
@@ -285,6 +295,7 @@ class Queue extends Component
      */
     private function read(): array
     {
+        $this->normalizeTab();
         $user = $this->user();
         $key = [$this->tab, $this->tagId, $this->search, $user->queue_sort->value, $this->openTicketId];
 
@@ -312,7 +323,7 @@ class Queue extends Component
      */
     private function drawn(array $data): EloquentCollection
     {
-        return $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['waiting'])->concat($data['active']);
+        return $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['list']);
     }
 
     public function render(): View
@@ -333,6 +344,8 @@ class Queue extends Component
             ...$data,
             'compact' => $user->prefersCompactQueue(),
             'queueSort' => $user->queue_sort,
+            'dividerBefore' => QueueOverview::dividerBefore($data['list'], $user->queue_sort),
+            'botGroupOpen' => QueueOverview::botGroupOpen($data['pending'], $this->search, $this->openTicketId),
         ]);
     }
 }

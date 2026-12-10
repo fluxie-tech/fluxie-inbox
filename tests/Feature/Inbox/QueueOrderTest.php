@@ -10,6 +10,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\TicketQueueQuery;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -33,16 +34,20 @@ class QueueOrderTest extends TestCase
             ->assertSeeInOrder(['Ordem Waiting Recente', 'Ordem Inbound Medio', 'Ordem Opened Antigo']);
     }
 
-    public function test_mais_urgente_respondido_ha_dias_vai_para_baixo(): void
+    /** A lista é plana: quem espera vem antes de quem já foi respondido, seja qual for o status; em "Mais recente" vale só a última mensagem do cliente. */
+    public function test_a_ordem_vale_entre_status_e_nao_por_status(): void
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
         $channel = Channel::factory()->connected()->create();
+        $respondido = $this->aguardando($channel, 'Respondido Aguardando', ['waiting_since' => null, 'last_inbound_at' => now()->subMinutes(5)]);
+        $espera = $this->emAtendimento($channel, 'Atendendo Com Espera', ['waiting_since' => now()->subHour(), 'last_inbound_at' => now()->subHour()]);
+        $ids = fn (User $user): array => collect(app(TicketQueueQuery::class)->queue($user, 'todos', null, '', $user->queue_sort)['list']->modelKeys())->map(intval(...))->all();
 
-        $this->emAtendimento($channel, 'Carla Respondida', ['waiting_since' => null, 'last_inbound_at' => now()->subDays(4)]);
-        $this->emAtendimento($channel, 'Ana Esperando', ['waiting_since' => now()->subHours(2), 'last_inbound_at' => now()->subHours(2)]);
+        $this->assertSame([$espera->id, $respondido->id], $ids($admin));
 
-        Livewire::actingAs($admin)->test(Queue::class)
-            ->assertSeeInOrder(['Ana Esperando', 'Carla Respondida']);
+        $admin->chooseQueueSort('recente');
+
+        $this->assertSame([$respondido->id, $espera->id], $ids($admin->fresh()));
     }
 
     public function test_mais_recente_segue_a_ultima_mensagem_do_cliente(): void
@@ -82,11 +87,6 @@ class QueueOrderTest extends TestCase
         Livewire::actingAs($admin)->test(Queue::class)->call('setQueueSort', 'qualquer')->assertOk();
 
         $this->assertSame(QueueSort::RECENTE, $admin->fresh()->queue_sort);
-    }
-
-    public function test_usuario_novo_comeca_em_mais_urgente(): void
-    {
-        $this->assertSame(QueueSort::URGENTE, User::factory()->create()->fresh()->queue_sort);
     }
 
     public function test_aba_encerrados_nao_muda_com_a_ordem(): void

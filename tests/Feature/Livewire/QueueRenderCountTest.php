@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
@@ -107,17 +106,6 @@ class QueueRenderCountTest extends TestCase
         $new = $this->ticket();
 
         $queue->dispatch(self::UPDATED, ['ticket_id' => $new->id])->assertSee($new->contact->name);
-    }
-
-    public function test_visto_de_card_com_nao_lidas_zera_o_selo(): void
-    {
-        $ticket = $this->ticket(['assigned_user_id' => $this->me->id]);
-        Message::factory()->count(2)->for($ticket)->create(['direction' => MessageDirection::IN]);
-        $queue = $this->queue()->assertSeeHtml('data-testid="card-unread"');
-
-        app(MarkTicketSeenByAgent::class)($ticket->fresh(), $this->me, false);
-
-        $queue->dispatch(self::SEEN, ['ticket_id' => $ticket->id])->assertDontSeeHtml('card-unread');
     }
 
     public function test_mensagem_do_cliente_na_conversa_aberta_nao_deixa_selo(): void

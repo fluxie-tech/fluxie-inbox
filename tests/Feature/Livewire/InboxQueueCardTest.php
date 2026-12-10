@@ -283,6 +283,10 @@ class InboxQueueCardTest extends TestCase
                 $ticket = $this->ticket();
                 $ticket->contact->tags()->attach(Tag::factory()->contato()->create());
                 $ticket->tags()->attach(Tag::factory()->create());
+                // O grupo "Na automação" é uma segunda leitura: também não pode crescer por ticket.
+                $pending = $this->ticket(['status' => TicketStatus::PENDENTE]);
+                $pending->contact->tags()->attach(Tag::factory()->contato()->create());
+                $pending->tags()->attach(Tag::factory()->create());
             }
             $admin = User::factory()->create(['role' => UserRole::ADMIN]);
             DB::flushQueryLog();

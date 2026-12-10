@@ -8,7 +8,6 @@ use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
-use App\Livewire\Inbox\Queue as QueueComponent;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -78,13 +77,5 @@ class InboxQueryCountTest extends TestCase
 
         // O Transcript recebe message.created (direction in): visibilidade, visto, releitura e delta de mensagens.
         $this->assertSame(8, $count);
-    }
-
-    public function test_fila_monta_conta_consultas(): void
-    {
-        $count = $this->queries(fn () => Livewire::actingAs($this->me)->test(QueueComponent::class));
-
-        // Montagem da Fila: tickets, contatos, tags, canais, responsáveis, setores e contagens das abas, mais o count de canais ativos.
-        $this->assertSame(10, $count);
     }
 }

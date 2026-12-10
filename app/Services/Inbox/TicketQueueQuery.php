@@ -41,25 +41,26 @@ final class TicketQueueQuery
      * O que o componente da Fila desenha: a lista aberta (lida uma vez e reaproveitada pela presença e pelo setor), as abas, os
      * encerrados recentes, as etiquetas e o "digitando…" do cliente. O que é só da conversa aberta (cabeçalho, resumo) fica com o `Inbox`.
      *
-     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, pending: EloquentCollection<int, Ticket>, waiting: EloquentCollection<int, Ticket>, active: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{pendentes: int, aguardando: int, meus: int}, showSector: bool, showChannel: bool}
+     * @return array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, pending: EloquentCollection<int, Ticket>, closed: EloquentCollection<int, Ticket>, clientPresence: array<int, string>, tabCounts: array{aguardando: int, meus: int}, showSector: bool, showChannel: bool}
      */
     public function queue(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort): array
     {
-        $list = $this->open($user, $tab, $tagId, $search, $sort);
+        $list = $this->open($user, $tab, $tagId, $search, $sort, pending: false);
+        // O grupo "Na automação" só existe em Todos e Aguardando; busca e etiqueta valem para ele, a aba não.
+        $pending = in_array($tab, ['todos', 'aguardando'], true) ? $this->open($user, $tab, $tagId, $search, $sort, pending: true) : new EloquentCollection;
         $tags = Tag::query()->get();
 
         return [
             'contactTags' => Tag::sortedByName($tags->where('scope', TagScope::CONTATO)),
             'ticketTags' => Tag::sortedByName($tags->where('scope', TagScope::CONVERSA)),
-            'pending' => $list->where('status', TicketStatus::PENDENTE),
-            'waiting' => $list->where('status', TicketStatus::AGUARDANDO),
-            'active' => $list->where('status', TicketStatus::EM_ATENDIMENTO),
+            'list' => $list,
+            'pending' => $pending,
             'closed' => $this->recentlyClosed($user, $tab, $search),
             // "Digitando…" do cliente guardado no Redis: quem abre a tela, ou ganha um cartão num redesenho, no meio da digitação já o vê
             // (o `queuePresence` semeia de novo quando o atributo muda; os avisos seguintes vêm pelo Reverb).
-            'clientPresence' => app(ClientPresence::class)->states(array_values(array_map(intval(...), $list->modelKeys()))),
+            'clientPresence' => app(ClientPresence::class)->states(array_map(intval(...), [...$list->modelKeys(), ...$pending->modelKeys()])),
             'tabCounts' => $this->counts($user),
-            'showSector' => QueueOverview::showSector($list),
+            'showSector' => QueueOverview::showSector($list->concat($pending)),
             // O selo do número só ajuda quando há mais de um número ativo.
             'showChannel' => Channel::showsNumberInHeader(),
         ];
@@ -80,8 +81,12 @@ final class TicketQueueQuery
         ];
     }
 
-    /** @return EloquentCollection<int, Ticket> */
-    private function open(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort): EloquentCollection
+    /**
+     * Os abertos que o usuário vê: ou os que estão na Automação (`$pending`), ou os outros, que a aba ainda filtra.
+     *
+     * @return EloquentCollection<int, Ticket>
+     */
+    private function open(User $user, string $tab, ?int $tagId, string $search, QueueSort $sort, bool $pending): EloquentCollection
     {
         return Ticket::query()
             ->open()
@@ -90,9 +95,11 @@ final class TicketQueueQuery
             ->tap(TicketQueue::withUnread(...))
             ->addSelect(['preview' => Message::query()
                 ->selectRaw(self::PREVIEW_SQL)->whereColumn('ticket_id', 'tickets.id')->orderByDesc('sent_at')->orderByDesc('id')->limit(1)])
-            ->when($tab === 'pendentes', fn (Builder $q) => $q->where('status', TicketStatus::PENDENTE->value))
-            ->when($tab === 'aguardando', fn (Builder $q) => $q->where('status', TicketStatus::AGUARDANDO->value))
-            ->when($tab === 'meus', fn (Builder $q) => $q->where('assigned_user_id', $user->id))
+            ->when($pending,
+                fn (Builder $q) => $q->where('status', TicketStatus::PENDENTE->value),
+                fn (Builder $q) => $q->where('status', '<>', TicketStatus::PENDENTE->value)
+                    ->when($tab === 'aguardando', fn (Builder $q) => $q->where('status', TicketStatus::AGUARDANDO->value))
+                    ->when($tab === 'meus', fn (Builder $q) => $q->where('assigned_user_id', $user->id)))
             ->when($tagId !== null, fn (Builder $q) => TicketQueue::withTag($q, (int) $tagId))
             ->tap(fn (Builder $q) => TicketTextSearch::apply($q, $search))
             // Mais urgente: quem espera resposta vem antes (o mais antigo primeiro); quem já foi respondido segue pela última mensagem do cliente.
@@ -104,10 +111,10 @@ final class TicketQueueQuery
     }
 
     /**
-     * As três contagens das abas numa consulta só. `visible` marca, por ticket aberto, se `visibleTo` o deixa ver; o `meus` conta por
+     * As contagens das abas numa consulta só. `visible` marca, por ticket aberto, se `visibleTo` o deixa ver; o `meus` conta por
      * `assigned_user_id` mesmo fora do que o usuário vê (inativo, por exemplo).
      *
-     * @return array{pendentes: int, aguardando: int, meus: int}
+     * @return array{aguardando: int, meus: int}
      */
     public function counts(User $user): array
     {
@@ -115,13 +122,12 @@ final class TicketQueueQuery
             ->from('tickets', 'seen')->visibleTo($user)->selectRaw('true')->whereColumn('seen.id', 'tickets.id')]);
 
         $row = (array) DB::query()->fromSub($open, 'open')->selectRaw(
-            'count(*) filter (where status = ? and visible) as pendentes, count(*) filter (where status = ? and visible) as aguardando, '
+            'count(*) filter (where status = ? and visible) as aguardando, '
             .'count(*) filter (where assigned_user_id = ?) as meus',
-            [TicketStatus::PENDENTE->value, TicketStatus::AGUARDANDO->value, $user->id],
+            [TicketStatus::AGUARDANDO->value, $user->id],
         )->first();
 
         return [
-            'pendentes' => is_int($row['pendentes'] ?? null) ? $row['pendentes'] : 0,
             'aguardando' => is_int($row['aguardando'] ?? null) ? $row['aguardando'] : 0,
             'meus' => is_int($row['meus'] ?? null) ? $row['meus'] : 0,
         ];

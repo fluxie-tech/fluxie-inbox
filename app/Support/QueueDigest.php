@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
- * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, pending: EloquentCollection<int, Ticket>, waiting: EloquentCollection<int, Ticket>, active: EloquentCollection<int, Ticket>, tabCounts: array{pendentes: int, aguardando: int, meus: int}, showSector: bool, showChannel: bool}
+ * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, pending: EloquentCollection<int, Ticket>, tabCounts: array{aguardando: int, meus: int}, showSector: bool, showChannel: bool}
  *
  * Impressão do que a Fila desenha: se não mudou entre duas leituras, redesenhar daria o mesmo HTML. Só entram dados que o cartão e o
  * cabeçalho mostram; a presença do cliente fica fora, porque vive na store do navegador.
@@ -23,7 +23,8 @@ final class QueueDigest
     {
         $tickets = [];
 
-        foreach (['pending', 'waiting', 'active'] as $group) {
+        // A ordem entra no digest: o grupo da Automação primeiro, depois a lista; trocar dois tickets de lugar muda o desenho.
+        foreach (['pending', 'list'] as $group) {
             foreach ($data[$group] as $ticket) {
                 $tickets[] = self::ticket($ticket);
             }
@@ -54,6 +55,8 @@ final class QueueDigest
             $t->getAttribute('preview'),
             $t->slaState(),
             ($t->waiting_since ?? $t->last_inbound_at ?? $t->opened_at)->toIso8601String(),
+            // Responder zera `waiting_since` sem mexer em `last_inbound_at`: o instante acima fica igual, mas o divisor muda de lugar.
+            $t->waiting_since !== null,
             $t->auto_close_paused_at !== null,
             $t->isSlaAlarmMuted(),
             $t->assignee?->name,
