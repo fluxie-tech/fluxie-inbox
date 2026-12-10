@@ -12,7 +12,7 @@ enum TicketStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::PENDENTE => 'Pendente',
+            self::PENDENTE => 'Na automação',
             self::AGUARDANDO => 'Aguardando',
             self::EM_ATENDIMENTO => 'Em atendimento',
             self::ENCERRADO => 'Encerrado',

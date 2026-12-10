@@ -130,7 +130,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 ## Tarefa 8: Rótulo "Na automação"  [testes]
 **Descrição:** `TicketStatus::label()` troca "Pendente" por "Na automação". O enum e o valor não mudam, e o "Pendente" de `ContactSyncStatus` fica.
 **Critérios:**
-- [ ] Nenhuma tela mostra "Pendente" para o status do ticket.
+- [x] Nenhuma tela mostra "Pendente" para o status do ticket.
 **Verificação:** suíte inteira
 **Arquivos:** `app/Enums/TicketStatus.php`, `tests/Feature/Bot/PendingStatusTest.php`
 **Testes que mudam:** conferir `InboxPendingTest`, `InboxQueueCardTest`, `StatusBadgeScreensTest`, `PanelAbilitiesAndCardTicketTest` e as telas de Histórico e Relatórios.
