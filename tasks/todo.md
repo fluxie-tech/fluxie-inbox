@@ -352,7 +352,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** S
 
 ### Checkpoint F (16 a 19)
-- [ ] Suíte verde.
+- [x] Suíte verde (4260 passaram, 10 pulados) depois das correções do revisor Opus e do conferente visual.
 - [ ] Doubt-driven sobre as tarefas 16, 18 e 19.
 - [ ] `conferente-visual`: cabeçalho, barra do compositor nos 4 estados e os modais.
 
