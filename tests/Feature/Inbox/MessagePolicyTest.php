@@ -86,7 +86,8 @@ class MessagePolicyTest extends TestCase
 
         $this->assertFalse($this->me->can('edit', $theirs));
         $this->assertFalse($this->me->can('revoke', $theirs));
-        $this->assertTrue($other->can('react', $mine), 'o admin responde e reage');
+        $this->assertFalse($other->can('reply', $mine), 'o admin só responde ao cliente no ticket que é dele');
+        $this->assertFalse($other->can('react', $mine), 'nem reage');
         $this->assertFalse($other->can('edit', $mine), 'nem o admin edita a de outro');
         $this->assertFalse($other->can('revoke', $mine), 'nem apaga');
     }

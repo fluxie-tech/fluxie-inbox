@@ -288,9 +288,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - O "Tomar" passa a se chamar "Assumir de <nome>". A ação continua sendo `TakeoverTicket`: grava `taken_over`, falha se o dono mudou e é permitida a quem pode tomar hoje (`TicketPolicy` linhas 70 a 77).
 - Sem dono: enviar continua assumindo (`ReplyClaim`), e com um colega na conversa continua sendo preciso assumir antes.
 **Critérios:**
-- [ ] Supervisor em ticket de outro: a mensagem é recusada, mas a nota é aceita.
-- [ ] Depois de "Assumir de Paula", ele escreve.
-- [ ] O caminho "atendente com aba antiga em ticket de outro" ("X assumiu antes de você") ganha teste.
+- [x] Supervisor em ticket de outro: a mensagem é recusada, mas a nota é aceita.
+- [x] Depois de "Assumir de Paula", ele escreve.
+- [x] O caminho "atendente com aba antiga em ticket de outro" ("X assumiu antes de você") ganha teste.
 **Verificação:** `--filter "TicketPolicy|ClaimOnReply|ClaimConcurrency|RoutingPolicy|InboxTest|ClaimAndClose"`
 **Arquivos:** `TicketPolicy.php`, `ReplyClaim.php` (se precisar), `ComposesMessages.php`, testes de política
 **Testes que mudam:** `TicketPolicyTest`, `InboxTest` (supervisor responde direto), `RoutingPolicyTest`, `ClaimOnReplyTest`
