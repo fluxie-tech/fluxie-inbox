@@ -418,6 +418,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Dica "Enter envia · Shift+Enter quebra a linha"; em nota, "Só a equipe vê", em `warn`.
 - Em nota, a caixa inteira fica `warn-soft`, com o botão "Salvar nota".
 - Entra o botão "Mencionar" (`at-symbol`), só em nota: insere "@" e abre a lista de colegas, que já existe (decisão do dono).
+**Critérios:**
+- [x] Segmentado "Mensagem / Nota privada" (`role="tablist"`, ids `mode-*` mantidos); dica "Enter envia · Shift+Enter quebra a linha" e, em nota, "Só a equipe vê · @ avisa um colega" em `warn`.
+- [x] "Mencionar" é `flux:button size="sm"` com `aria-label` e tooltip; só em nota; insere "@" no cursor (com espaço antes se colado numa palavra) e abre a lista; com a lista aberta, fecha.
 **Verificação:** `--filter "InboxComposerMode|InboxQuickReplies|InboxComposerLayout|ClaimOnReply"` + `tests/js/composer-*`
 **Arquivos:** `composer.blade.php`, `composer-mode.js`, `app.css`
 **Depende de:** 23

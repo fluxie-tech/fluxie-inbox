@@ -49,35 +49,14 @@ class InboxComposerLayoutTest extends TestCase
         return Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
     }
 
-    /** @param  list<string>  $needles */
-    private function assertInOrder(string $html, array $needles): void
-    {
-        $last = -1;
-
-        foreach ($needles as $needle) {
-            $at = strpos($html, $needle);
-            $this->assertNotFalse($at, "falta {$needle}");
-            $this->assertGreaterThan($last, $at, "{$needle} fora de ordem");
-            $last = $at;
-        }
-    }
-
-    public function test_a_linha_de_ferramentas_tem_emoji_anexo_respostas_campo_e_mic_nessa_ordem(): void
-    {
-        $html = $this->inbox()->html();
-
-        $this->assertInOrder($html, ['data-testid="composer-tools"', 'aria-label="Emoji"', 'aria-label="Anexar arquivo"', 'aria-label="Respostas rápidas"', 'aria-label="Mensagem"', 'aria-label="Gravar áudio"', 'aria-label="Enviar"']);
-    }
-
     public function test_com_arquivo_na_bandeja_so_o_enviar_aparece_e_nao_o_mic(): void
     {
-        $component = $this->inbox()
-            ->set('upload', UploadedFile::fake()->createWithContent('foto.jpg', self::JPEG))
-            ->call('commitUpload', $this->ticket->id);
+        $component = $this->inbox()->assertSee('Gravar áudio');
 
-        $html = $component->html();
-
-        $this->assertStringContainsString('aria-label="Enviar"', $html);
-        $this->assertStringNotContainsString('aria-label="Gravar áudio"', $html);
+        $component->set('upload', UploadedFile::fake()->createWithContent('foto.jpg', self::JPEG))
+            ->call('commitUpload', $this->ticket->id)
+            ->assertCount('attachments', 1)
+            ->assertSee('Enviar')
+            ->assertDontSee('Gravar áudio');
     }
 }

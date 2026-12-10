@@ -293,6 +293,32 @@ document.addEventListener('alpine:init', () => {
             this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
         },
 
+        // Botão "Mencionar" (só em nota): põe um "@" no cursor e abre a lista de colegas; com a lista aberta, fecha. Um "@" colado numa
+        // palavra parece e-mail e não abre a lista, então ganha um espaço antes.
+        mention() {
+            const field = this.field();
+
+            if (this.mode !== 'note' || field === null) {
+                return Promise.resolve();
+            }
+
+            if (this.mentionOpen) {
+                this.closeMention();
+                this.focusField();
+
+                return Promise.resolve();
+            }
+
+            const from = field.selectionStart ?? field.value.length;
+            const glued = from > 0 && !/\s/.test(field.value[from - 1]);
+            const at = insertAt(field.value, from, field.selectionEnd ?? from, glued ? ' @' : '@');
+
+            this.write(at.value, at.caret);
+            this.reanchor('typing');
+
+            return this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
+        },
+
         // A lista de quem pode ser mencionado: uma ida ao servidor por conversa.
         loadPeople() {
             return this.people !== null ? Promise.resolve(this.people) : $wire.mentionable().then((list) => (this.people = list));

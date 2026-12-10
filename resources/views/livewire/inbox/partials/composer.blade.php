@@ -125,12 +125,15 @@
                         x-on:change="pickFiles($event)"
                     >
                     {{-- Linha 1: abas Responder/Nota. Linha 2: ferramentas, campo e mic (vira Enviar com texto ou arquivo). --}}
-                    <div data-testid="composer-modes">
+                    <div data-testid="composer-modes" class="flex items-center gap-3">
                         {{-- Mesmo desenho do controle segmentado do Flux (abas da fila): trilho h-8, opção escolhida em superfície; o modo Nota fica âmbar. --}}
                         <div class="inline-flex h-8 rounded-lg bg-muted p-[3px]" role="tablist" aria-label="Tipo de envio" x-on:keydown="tabKeys($event)">
-                            <button type="button" role="tab" data-testid="mode-reply" @if ($noteOnly) hidden @endif x-bind:tabindex="mode === 'reply' ? 0 : -1" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:text-ink'" class="flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap">Responder</button>
+                            <button type="button" role="tab" data-testid="mode-reply" @if ($noteOnly) hidden @endif x-bind:tabindex="mode === 'reply' ? 0 : -1" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:text-ink'" class="flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap">Mensagem</button>
                             <button type="button" role="tab" data-testid="mode-note" x-bind:tabindex="mode === 'note' ? 0 : -1" x-on:click="toggle('note')" x-bind:aria-selected="mode === 'note'" x-bind:class="mode === 'note' ? 'bg-warn-soft text-warn shadow-xs ring-1 ring-warn-line' : 'text-ink-2 hover:text-ink'" class="flex items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap"><flux:icon.lock-closed variant="micro" class="size-3.5" />Nota privada</button>
                         </div>
+                        {{-- Dica do modo, à direita do segmentado; em nota fica em warn. --}}
+                        <p class="ms-auto min-w-0 truncate text-xs text-ink-3" x-show="mode === 'reply'" x-cloak>Enter envia · Shift+Enter quebra a linha</p>
+                        <p class="ms-auto min-w-0 truncate text-xs font-semibold text-warn" x-show="mode === 'note'" x-cloak role="status">Só a equipe vê · @ avisa um colega</p>
                     </div>
                     {{-- Coluna larga (@md): uma linha só. Coluna estreita (1280 px com o painel de contato aberto): o campo ocupa a linha de cima e as ferramentas ficam embaixo. --}}
                     {{-- Sem responsável e com colega na conversa, o Assumir da barra libera o campo de Responder; a Nota privada fica sempre à mão, sem assumir. --}}
@@ -157,6 +160,9 @@
                             <p x-show="quickEmpty" class="px-3 py-3 text-ink-3">Nenhuma resposta rápida. Cadastre em Configuração.</p>
                         </div>
                     </div>
+
+                    {{-- Só em nota: põe um "@" no cursor e abre a lista de colegas (a mesma do "@" digitado). O mousedown não tira o foco do campo, senão o focusout do form fecharia a lista antes do clique. --}}
+                    <flux:button type="button" variant="subtle" size="sm" icon="at-symbol" aria-label="Mencionar colega" title="Mencionar colega" aria-haspopup="listbox" x-cloak x-show="mode === 'note'" x-bind:aria-expanded="mentionOpen.toString()" x-on:mousedown.prevent x-on:click="mention()" />
 
                     <div class="relative min-w-0 flex-1 order-first basis-full @md:order-none @md:basis-0" x-data="typingPresence($wire, {{ $ticket->id }})" x-on:composer-mode.window="$event.detail === 'note' && stop()">
                         {{-- Listas do compositor: balões por cima da conversa (absolute bottom-full), sem mudar a altura do rodapé. --}}
@@ -188,7 +194,6 @@
                     @endif
                     <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-lg bg-warn px-4 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
                     </div>
-                    <p x-show="mode === 'note'" x-cloak class="basis-full text-xs text-warn" role="status">Só a equipe vê. O cliente não recebe esta nota. Digite @ para avisar um colega.</p>
                 </form>
             </div>
         @elseif ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
