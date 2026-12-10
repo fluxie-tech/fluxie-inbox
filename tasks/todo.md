@@ -396,7 +396,12 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Descrição:**
 - Bolha da Automação em `bot-soft`, com borda `bot` a 25 % e `cpu-chip` + "Automação".
 - "editada ·" vira um botão que mostra o "Antes:", com `aria-expanded`.
-- O menu da bolha fica completo.
+- O menu da bolha fica completo (já estava: o menu atual é preservado, sem mudança).
+- "editada ·" é `flux:button size="xs"`; o texto anterior continua no HTML, recolhido (`x-show` no estado do `conversationContextMenu`).
+**Critérios:**
+- [x] Bolha da Automação em `bot-soft`, borda `bot` a 25 %, `cpu-chip` + "Automação", nos dois temas.
+- [x] "editada ·" abre e fecha o "Antes:" por Enter e Espaço, com `aria-expanded`.
+- [x] O texto anterior continua no HTML.
 **Verificação:** `--filter "Bubble|MessageChanges|EditRevoke|ApplyAck|TranscriptContextMenu"`; DevTools
 **Arquivos:** `timeline.blade.php`, `message-time.blade.php`, `app.css`
 **Depende de:** 22

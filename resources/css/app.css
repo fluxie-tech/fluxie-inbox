@@ -618,7 +618,7 @@ html:has([data-page-layout]) {
         --bubble-bg: var(--color-surface);
     }
     .bubble--out { --bubble-bg: var(--color-bubble-out); }
-    .bubble--bot { --bubble-bg: color-mix(in oklab, var(--color-bot) 15%, var(--color-canvas)); }
+    .bubble--bot { padding: 2px; border: 1px solid color-mix(in oklab, var(--color-bot) 25%, transparent); --bubble-bg: var(--color-bot-soft); }
     .bubble--outside { padding: 2px; border: 1px dashed var(--color-ink-3); --bubble-bg: var(--color-bubble-out); }
     .bubble--sticker { display: flex; flex-direction: column; gap: .75rem; align-items: flex-start; padding: 0; background: none; box-shadow: none; border-radius: 0; }
     .bubble--sticker.bubble--out { align-items: flex-end; }

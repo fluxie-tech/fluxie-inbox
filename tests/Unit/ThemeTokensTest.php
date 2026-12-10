@@ -107,7 +107,7 @@ class ThemeTokensTest extends TestCase
     /** Os fundos tingidos das bolhas (nossa, bot, aviso) onde o texto secundário e o tique de lido aparecem. */
     private function bubbleGrounds(array $t): array
     {
-        return ['accent-soft' => $t['accent-soft'], 'bot/15' => $this->mix($t['bot'], $t['surface'], 0.15), 'bubble-out' => $t['bubble-out'], 'warn-soft' => $t['warn-soft'], 'surface' => $t['surface'], 'canvas' => $t['canvas']];
+        return ['accent-soft' => $t['accent-soft'], 'bot-soft' => $t['bot-soft'], 'bubble-out' => $t['bubble-out'], 'warn-soft' => $t['warn-soft'], 'surface' => $t['surface'], 'canvas' => $t['canvas']];
     }
 
     /** `ink-3` não chega sobre bolha tingida (3,8:1): o texto secundário dentro delas usa `ink-2`, que passa em todos os fundos. */
@@ -290,7 +290,7 @@ class ThemeTokensTest extends TestCase
         foreach ($this->themes() as $theme => $t) {
             foreach (['canvas', 'surface'] as $ground) {
                 foreach (['warn', 'danger', 'ok', 'bot'] as $tone) {
-                    foreach ($tone === 'warn' ? [0.10, 0.20] : ($tone === 'bot' ? [0.10, 0.15] : [0.10]) as $alpha) { // warn/20 é o realce da aba "Nota privada"; bot/15 é a bolha do bot
+                    foreach ($tone === 'warn' ? [0.10, 0.20] : ($tone === 'bot' ? [0.10, 0.15] : [0.10]) as $alpha) { // warn/20 é o realce da aba "Nota privada"; bot/15 é o realce tingido do bot
                         $tint = $this->mix($t[$tone], $t[$ground], $alpha);
                         $this->assertGreaterThanOrEqual(4.5, $this->ratio($t[$tone], $tint), "{$theme}: {$tone} sobre {$tone}/".(int) ($alpha * 100)." em {$ground}");
                     }

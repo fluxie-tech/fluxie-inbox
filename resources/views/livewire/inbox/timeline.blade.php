@@ -52,7 +52,7 @@
 
             @if ($message->origin === \App\Enums\MessageOrigin::BOT)
                 <div class="px-1.5 py-[3px]">
-                    <p class="mb-0.5 font-mono text-xs tracking-wide text-bot uppercase">Automação · resposta automática</p>
+                    <p class="mb-0.5 flex items-center gap-1 text-xs font-semibold text-bot"><flux:icon.cpu-chip variant="micro" class="size-3.5" aria-hidden="true" />Automação</p>
                 </div>
             @endif
 
@@ -105,10 +105,11 @@
             @endif
 
             @if ($message->edits->isNotEmpty())
-                <div class="px-1.5 py-[3px]">
+                {{-- Recolhido até o "editada ·" da hora abrir; o texto anterior fica no HTML. --}}
+                <div id="before-{{ $message->id }}" x-cloak x-show="isBefore({{ $message->id }})" class="px-1.5 py-[3px]">
                     <div class="space-y-0.5 border-l-2 border-line pl-2 text-xs text-ink-2">
                         @foreach ($message->edits as $edit)
-                            <p class="break-words whitespace-pre-wrap"><span class="font-mono text-xs uppercase">Antes:</span> {{ $edit->previous_body }}</p>
+                            <p class="break-words whitespace-pre-wrap"><span class="font-semibold">Antes:</span> {{ $edit->previous_body }}</p>
                         @endforeach
                     </div>
                 </div>

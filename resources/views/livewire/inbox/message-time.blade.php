@@ -13,8 +13,11 @@
     'absolute end-0 bottom-0 inline-flex leading-4 text-ink-2' => $mode === 'audio',
     'pointer-events-none absolute end-1.5 bottom-1.5 inline-flex rounded bg-black/55 px-1.5 py-0.5 text-white' => $mode === 'overlay',
 ])>
-    @if ($message->edited_at)
-        <span>editada</span>
+    @if ($message->edited_at && $message->edits->isNotEmpty())
+        {{-- Abre o "Antes:" da bolha (timeline.blade.php); o estado mora no `conversationContextMenu`, que sobrevive ao morph. --}}
+        <flux:button type="button" size="xs" variant="ghost" class="-my-1 h-5! px-1! text-ink-2!" x-on:click="toggleBefore({{ $message->id }})" x-bind:aria-expanded="isBefore({{ $message->id }})" aria-controls="before-{{ $message->id }}">editada ·</flux:button>
+    @elseif ($message->edited_at)
+        <span>editada ·</span>
     @endif
     {{ $message->sent_at->timezone($tz)->format('H:i') }}
     @if ($v->out)
