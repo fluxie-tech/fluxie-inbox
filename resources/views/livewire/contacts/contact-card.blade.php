@@ -59,20 +59,18 @@
     </div>
 </form>
 @endif
-{{-- Slot do `ticket-details` (Ticket e Linha do tempo) uma vez só, filho direto da raiz e fora dos ramos: o morph do Livewire só preserva o conteúdo se o marcador não muda de posição entre os modos. --}}
+{{-- Slot do `ticket-details` (Ticket e Linha do tempo) uma vez só, filho direto da raiz e fora dos ramos: o morph do Livewire só preserva o conteúdo se o marcador não muda de posição entre os modos. No compacto ele fica entre a parte de cima (Contato, Etiquetas da conversa) e a de baixo. --}}
 {{ $slot }}
-@if ($compact && ! $editing && ($canChat || ! $readonly))
-    {{-- Rodapé fixo do painel: separador e grupo de botões do Flux (as variantes `filled`/`outline` se colam). `-bottom-4 -mx-4 -mb-4` acertam o `p-4` do
-         `aside` (ticket-details); `mt-auto` o leva ao fim do painel quando há pouco conteúdo. Depois do slot, para a ordem do DOM ser a da tela. --}}
+@if ($compact && ! $editing)
+    @include('livewire.contacts.contact-card-compact-more')
+@endif
+@if ($compact && ! $editing && $canChat)
+    {{-- Rodapé fixo do painel (só o Conversar, com o ticket encerrado): separador e grupo de botões do Flux. `-bottom-4 -mx-4 -mb-4` acertam o `p-4` do
+         `aside` (ticket-details); `mt-auto` o leva ao fim do painel quando há pouco conteúdo. Depois do slot e da parte de baixo, para a ordem do DOM ser a da tela. --}}
     <div data-testid="contact-actions" class="sticky -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-4">
         <flux:separator class="mb-3" />
         <flux:button.group>
-            @if ($canChat)
-                @include('livewire.contacts.chat-button', ['contact' => $contact, 'class' => 'flex-1', 'variant' => 'filled', 'size' => 'xs'])
-            @endif
-            @unless ($readonly)
-                <flux:button size="xs" variant="filled" icon="pencil-square" class="flex-1" wire:click="toggleEdit">Editar contato</flux:button>
-            @endunless
+            @include('livewire.contacts.chat-button', ['contact' => $contact, 'class' => 'flex-1', 'variant' => 'filled', 'size' => 'xs'])
         </flux:button.group>
     </div>
 @endif

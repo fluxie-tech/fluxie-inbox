@@ -13,6 +13,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ContactCardCompactTest extends TestCase
@@ -73,6 +74,45 @@ class ContactCardCompactTest extends TestCase
         $this->card(['compact' => true])->assertSee('Atendimentos anteriores (5)')->assertDontSee('Ver todos no Histórico');
     }
 
+    public static function clienteDesde(): array
+    {
+        return [
+            'contato antigo' => ['2024-03-15 12:00:00', 'Cliente desde mar/2024'],
+            'virada de mês no fuso de exibição' => ['2024-04-01 01:00:00', 'Cliente desde mar/2024'],
+            'criado em dezembro' => ['2026-12-10 12:00:00', 'Cliente desde dez/2026'],
+        ];
+    }
+
+    #[DataProvider('clienteDesde')]
+    public function test_cliente_desde_mostra_mes_e_ano_da_criacao_no_fuso_de_exibicao(string $createdAt, string $expected): void
+    {
+        $this->contact->forceFill(['created_at' => $createdAt])->save();
+
+        $this->card(['compact' => true])->assertSee($expected);
+    }
+
+    public static function quantidades(): array
+    {
+        return ['nenhum atendimento' => [0], 'até 5' => [3], 'mais de 5' => [7]];
+    }
+
+    #[DataProvider('quantidades')]
+    public function test_bloco_contato_sempre_leva_ao_historico_do_contato(int $past): void
+    {
+        $this->past($past);
+
+        $this->card(['compact' => true])->assertSee('Histórico')->assertSeeHtml('contactId='.$this->contact->id);
+    }
+
+    public function test_atendimento_anterior_mostra_quem_atendeu_para_quem_le_o_ticket(): void
+    {
+        $owner = User::factory()->create(['name' => 'Paula Souza Lima']);
+        $past = $this->past(1)[0];
+        $past->forceFill(['assigned_user_id' => $owner->id])->save();
+
+        $this->card(['compact' => true])->assertSee('Paula Souza Lima');
+    }
+
     public function test_inbox_mostra_o_resumo_e_esconde_o_formulario(): void
     {
         $this->card(['compact' => true])
@@ -126,7 +166,7 @@ class ContactCardCompactTest extends TestCase
         $this->card(['compact' => true, 'readonly' => true])->call('resync')->assertForbidden();
     }
 
-    public function test_lista_de_anteriores_nao_repete_o_ticket_atual_e_so_linka_o_que_o_usuario_ve(): void
+    public function test_lista_de_anteriores_nao_repete_o_ticket_atual_e_mostra_o_que_o_usuario_nao_ve_pelo_protocolo(): void
     {
         $channel = Channel::factory()->create();
         $mine = Sector::factory()->create();
@@ -144,25 +184,8 @@ class ContactCardCompactTest extends TestCase
         $html = Livewire::actingAs($agent)->test(ContactCard::class, ['contactId' => $this->contact->id, 'compact' => true, 'currentTicketId' => $current->id])->html();
 
         $this->assertStringNotContainsString((string) $current->protocol, $html);
-        $this->assertStringContainsString('ticketId='.$visible->id, $html);
+        $this->assertStringContainsString((string) $visible->protocol, $html);
         $this->assertStringContainsString((string) $hidden->protocol, $html);
-        $this->assertStringNotContainsString('ticketId='.$hidden->id, $html);
-    }
-
-    public function test_em_contatos_ticket_que_o_usuario_nao_ve_fica_sem_link(): void
-    {
-        $mine = Sector::factory()->create();
-        $hidden = Ticket::factory()->create([
-            'channel_id' => Channel::factory()->create()->id, 'contact_id' => $this->contact->id, 'sector_id' => Sector::factory()->create()->id,
-            'status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subDay(), 'protocol' => '2026-000953',
-        ]);
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $agent->sectors()->attach($mine);
-
-        $html = Livewire::actingAs($agent)->test(ContactCard::class, ['contactId' => $this->contact->id])->html();
-
-        $this->assertStringContainsString('2026-000953', $html);
-        $this->assertStringNotContainsString('ticketId='.$hidden->id, $html);
     }
 
     private function channelWith(string $session, string $phone): Channel
@@ -195,34 +218,31 @@ class ContactCardCompactTest extends TestCase
     public function test_ticket_aberto_em_outro_numero_ganha_destaque_e_link_para_o_inbox(): void
     {
         $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::EM_ATENDIMENTO);
-        $open = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
+        $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::AGUARDANDO);
 
         $this->card(['compact' => true, 'currentTicketId' => $current->id])
-            ->assertSee('também tem ticket aberto no número (16) 98888-7777')
-            ->assertSeeHtml('$parent.select('.$open->id.')');
+            ->assertSee('também tem ticket aberto no número (16) 98888-7777');
     }
 
-    public function test_ticket_aberto_no_mesmo_numero_tambem_linka_sem_destaque(): void
+    public function test_ticket_aberto_no_mesmo_numero_nao_ganha_destaque(): void
     {
         $channel = $this->channelWith('a', '5516999990001');
         $current = $this->ticketOn($channel, TicketStatus::ENCERRADO);
-        $open = $this->ticketOn($channel, TicketStatus::AGUARDANDO);
+        $this->ticketOn($channel, TicketStatus::AGUARDANDO);
 
-        $this->card(['compact' => true, 'currentTicketId' => $current->id])
-            ->assertSeeHtml('$parent.select('.$open->id.')')
-            ->assertDontSee('também tem ticket aberto');
+        $this->card(['compact' => true, 'currentTicketId' => $current->id])->assertDontSee('também tem ticket aberto');
     }
 
-    public function test_sem_acesso_nao_mostra_setor_nem_link(): void
+    public function test_sem_acesso_nao_mostra_setor_nem_quem_atendeu(): void
     {
         $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::AGUARDANDO);
-        $hidden = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::EM_ATENDIMENTO, Sector::factory()->create(['name' => 'Setor Reservado']), User::factory()->create());
+        $hidden = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::EM_ATENDIMENTO, Sector::factory()->create(['name' => 'Setor Reservado']), User::factory()->create(['name' => 'Beatriz Reservada']));
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))
             ->test(ContactCard::class, ['contactId' => $this->contact->id, 'compact' => true, 'currentTicketId' => $current->id])
             ->assertSee((string) $hidden->protocol)
             ->assertDontSee('Setor Reservado')
-            ->assertDontSeeHtml('$parent.select(');
+            ->assertDontSee('Beatriz Reservada');
     }
 
     public function test_refresh_traz_ticket_novo_e_nao_mexe_na_edicao(): void

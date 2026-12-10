@@ -430,6 +430,11 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Descrição:**
 - Ordem dos blocos: Contato (avatar de 72, "cliente desde", Editar e Histórico), Etiquetas da conversa, Ticket (protocolo, setor, responsável, canal e aberto em), Etiquetas do contato, Atendimentos anteriores (com "quem atendeu").
 - Os blocos extras ficam, e o painel continua lembrado no navegador.
+**Critérios:**
+- [x] Ordem no DOM e na tela: Contato, Etiquetas da conversa, Ticket (com a Linha do tempo no Histórico), Etiquetas do contato, Observações, Atendimentos anteriores; rodapé só com Conversar.
+- [x] Contato com avatar de 72, nome, "Cliente desde mar/2024" (fuso de exibição), telefone, Editar contato e Histórico (sempre visível).
+- [x] Ticket com protocolo, setor, responsável, canal e aberto em, também no Histórico.
+- [x] "Atendido por" nos atendimentos anteriores, só para quem lê aquele ticket.
 **Verificação:** `--filter "TicketDetailsBlocks|ContactCard|TicketTags"`; DevTools
 **Arquivos:** `ticket-details.blade.php`, `contact-card-compact.blade.php`, `ticket-tags.blade.php`, `ContactCard.php`
 **Depende de:** 24

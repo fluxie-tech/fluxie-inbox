@@ -2,7 +2,8 @@
 
 {{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Em tela pequena abre por cima da conversa.
      Coluna flex de rolagem com `p-4`: o rodapé de ações do cartão do contato (`sticky -bottom-4 -mx-4 -mb-4`) depende desse `p-4`; se mudar o padding, mude os negativos.
-     Bloco Ticket nos dois (desenho do Pencil), mesmo repetindo a linha do cabeçalho da conversa; Encerrado em, Motivo e Resumo só quando existem.
+     Bloco Ticket nos dois (protocolo, setor, responsável, canal e aberto em), mesmo repetindo a linha do cabeçalho da conversa; Encerrado em, Motivo e Resumo só quando existem.
+     Ele fica entre as Etiquetas da conversa e as do contato: o `contact-card` desenha a parte de cima, o slot e a parte de baixo.
      Aviso de SLA no fim do bloco, só na Inbox, com a mesma condição e o mesmo texto do cabeçalho. --}}
 <aside
     id="ticket-details"
@@ -16,27 +17,25 @@
 >
     <flux:button size="sm" variant="subtle" icon="arrow-left" class="mb-3 self-start 2xl:hidden" x-on:click="sheet = false">Voltar à conversa</flux:button>
 
-    {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha logo antes do rodapé de ações, e assim a ordem do DOM (e da tabulação) é a da tela. --}}
+    {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha entre a parte de cima (Contato, Etiquetas da conversa) e a de baixo (Etiquetas do contato, Atendimentos), e assim a ordem do DOM (e da tabulação) é a da tela. --}}
     <livewire:contacts.contact-card :contact-id="$ticket->contact_id" :compact="true" :readonly="$readonly" :current-ticket-id="$ticket->id" :key="'contact-'.$ticket->contact_id">
         <x-disclosure title="Ticket" remember="ticket" testid="details-ticket">
-            <p data-testid="details-ticket-line" class="text-sm text-ink">
-                <span class="font-mono font-medium">{{ $ticket->protocol }}</span>
-                <span class="tabular-nums text-ink-2">aberto {{ $ticket->opened_at->timezone($tz)->format('d/m H:i') }}</span>
-            </p>
-
-            @if ($ticket->closed_at !== null || $ticket->closeReason !== null || $ticket->closed_reason !== null)
-                <dl class="mt-2.5 space-y-2.5">
-                    @foreach (array_filter([
-                        'Encerrado em' => $ticket->closed_at?->timezone($tz)->format('d/m/Y H:i'),
-                        'Motivo' => $ticket->closeReason?->name ?? $ticket->closed_reason?->label(),
-                    ], fn ($value) => $value !== null) as $label => $value)
-                        <div class="space-y-0.5">
-                            <dt class="text-xs text-ink-3">{{ $label }}</dt>
-                            <dd class="text-sm font-medium break-words text-ink">{{ $value }}</dd>
-                        </div>
-                    @endforeach
-                </dl>
-            @endif
+            <dl class="space-y-2.5">
+                @foreach (array_filter([
+                    'Protocolo' => $ticket->protocol,
+                    'Setor' => $ticket->sector?->name ?? 'Fila geral',
+                    'Responsável' => $ticket->assignee?->name ?? 'Não atribuído',
+                    'Canal' => $ticket->channel->name,
+                    'Aberto em' => $ticket->opened_at->timezone($tz)->format('d/m/Y H:i'),
+                    'Encerrado em' => $ticket->closed_at?->timezone($tz)->format('d/m/Y H:i'),
+                    'Motivo' => $ticket->closeReason?->name ?? $ticket->closed_reason?->label(),
+                ], fn ($value) => $value !== null) as $label => $value)
+                    <div class="space-y-0.5">
+                        <dt class="text-xs text-ink-3">{{ $label }}</dt>
+                        <dd @class(['text-sm font-medium break-words text-ink', 'font-mono' => $label === 'Protocolo', 'tabular-nums' => in_array($label, ['Aberto em', 'Encerrado em'], true)])>{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
 
             @if ($ticket->close_summary)
                 <h2 class="mt-4 text-xs font-semibold text-ink-3">Resumo do atendimento</h2>
