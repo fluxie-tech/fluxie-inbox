@@ -280,6 +280,13 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
 }
 [data-flux-toast-dialog] ui-close button,
 [data-flux-toast-dialog] a.underline { color: var(--color-canvas); }
+/* O anel de foco usa accent-content, que sobre o fundo ink do toast ficava em 2,28:1 (claro) e 1,76:1 (escuro): dentro do toast ele vira canvas (16,09:1 e 16,70:1). */
+[data-flux-toast-dialog] { --color-accent-content: var(--color-canvas); }
+/* No escuro o fundo do toast é claro, mas o Flux mantém os ícones -400 (1,4 a 1,6:1): usam os tons do tema claro de ok, warn, danger e read (5,5 a 6,1:1 sobre #EEF3FA). */
+.dark [data-flux-toast-dialog][data-variant="success"] svg.shrink-0 { color: #13703A; }
+.dark [data-flux-toast-dialog][data-variant="warning"] svg.shrink-0 { color: #8A4B00; }
+.dark [data-flux-toast-dialog][data-variant="danger"] svg.shrink-0 { color: #BE1E2D; }
+.dark [data-flux-toast-dialog][data-variant="info"] svg.shrink-0 { color: #006A8E; }
 @media (hover: hover) {
     [data-flux-toast-dialog] [data-flux-toast-action-button]:hover,
     [data-flux-toast-dialog] [data-flux-toast-action-link]:hover,
