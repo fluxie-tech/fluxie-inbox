@@ -50,7 +50,7 @@ class Queue extends Component
     #[Url]
     public ?int $tagId = null;
 
-    /** Ordem escolhida no segmentado do cabeçalho; espelha a da conta (`render()` a relê, `updatedSort()` a grava). */
+    /** Ordem escolhida no segmentado do cabeçalho; espelha a da conta (`render()` a relê; quem a grava é `setQueueSort()`). */
     public string $sort = '';
 
     /** O ticket aberto na conversa; o navegador o acerta sem requisição (`$set(..., false)`), então não é `#[Locked]`. */
@@ -248,11 +248,6 @@ class Queue extends Component
     public function updatedSearch(): void
     {
         $this->search = mb_substr($this->search, 0, self::SEARCH_MAX);
-    }
-
-    public function updatedSort(string $value): void
-    {
-        $this->setQueueSort($value);
     }
 
     /** Ordem da Fila gravada na conta; valor que não é uma das ordens é ignorado. */
