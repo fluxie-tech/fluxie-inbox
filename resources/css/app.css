@@ -259,6 +259,30 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     padding: .625rem .75rem;
 }
 
+/* Toast (docs/redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
+ui-toast-group { width: min(22.5rem, calc(100vw - 2rem)); }
+ui-toast-group [data-flux-toast-dialog] { width: 100%; }
+[data-flux-toast-dialog] > div {
+    background-color: var(--color-ink);
+    border-color: var(--color-ink);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-3);
+}
+[data-flux-toast-dialog] .font-medium.text-sm { color: var(--color-canvas); }
+[data-flux-toast-dialog] [data-flux-toast-action-button],
+[data-flux-toast-dialog] [data-flux-toast-action-link] {
+    background-color: transparent;
+    color: var(--color-canvas);
+    text-decoration: underline;
+}
+[data-flux-toast-dialog] ui-close button,
+[data-flux-toast-dialog] a.underline { color: var(--color-canvas); }
+@media (hover: hover) {
+    [data-flux-toast-dialog] [data-flux-toast-action-button]:hover,
+    [data-flux-toast-dialog] [data-flux-toast-action-link]:hover,
+    [data-flux-toast-dialog] ui-close button:hover { background-color: color-mix(in srgb, var(--color-canvas) 15%, transparent); }
+}
+
 /* Alvo mínimo de 24 px (WCAG 2.5.8): o interruptor tem 32x20 e o checkbox nativo do editor, 13x13. O interruptor ganha 2 px de área de toque acima e abaixo; o checkbox nativo cresce. */
 [data-flux-switch]::after {
     content: "";
