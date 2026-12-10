@@ -131,11 +131,6 @@ class QueueDigestTest extends TestCase
             ],
             'etiqueta da conversa' => [$none, fn (Ticket $t) => $t->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONVERSA]))],
             'setor' => [$none, fn (Ticket $t) => $t->update(['sector_id' => Sector::factory()->create()->id])],
-            // A resposta zera só o booleano: o instante (`waiting_since ?? last_inbound_at`) continua o mesmo e o divisor muda de lugar.
-            'respondido (a espera some, o instante fica)' => [
-                fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(5), 'last_inbound_at' => now()->subMinutes(5)])->save(),
-                fn (Ticket $t) => $t->forceFill(['waiting_since' => null])->save(),
-            ],
             'canal (nome)' => [$none, fn (Ticket $t) => $t->channel->update(['name' => 'Canal renomeado'])],
             'contato (rótulo)' => [$none, fn (Ticket $t) => $t->contact->update(['name' => 'Outro Nome'])],
             'contato (foto)' => [$none, fn (Ticket $t) => $t->contact->forceFill(['avatar_url' => 'https://exemplo.test/foto.jpg'])->save()],
@@ -159,6 +154,22 @@ class QueueDigestTest extends TestCase
         $before = $this->digest();
         $data = $this->data();
         $data['list']->first()->setAttribute('status', TicketStatus::PENDENTE);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    /**
+     * Em memória, para a urgência (que também cai quando a espera some) não mascarar: a resposta zera só `waiting_since`, o instante
+     * (`waiting_since ?? last_inbound_at`) continua o mesmo e o divisor muda de lugar.
+     */
+    public function test_responder_muda_o_digest_mesmo_com_o_mesmo_instante_de_espera(): void
+    {
+        $at = now()->subMinutes(5);
+        $this->first->forceFill(['waiting_since' => $at, 'last_inbound_at' => $at])->save();
+        $data = $this->data();
+        $before = $this->digest($data);
+
+        $data['list']->firstWhere('id', $this->first->id)->setAttribute('waiting_since', null);
 
         $this->assertNotSame($before, $this->digest($data));
     }

@@ -54,7 +54,7 @@ class Queue extends Component
     #[Url]
     public bool $bot = false;
 
-    /** Ordem escolhida no segmentado do cabeçalho; espelha a da conta (`render()` a relê; quem a grava é `setQueueSort()`). */
+    /** Ordem da conta (botão de ordem do cabeçalho); espelha a da conta (`render()` a relê; quem a grava é `setQueueSort()`). */
     public string $sort = '';
 
     /** O ticket aberto na conversa; o navegador o acerta sem requisição (`$set(..., false)`), então não é `#[Locked]`. */
