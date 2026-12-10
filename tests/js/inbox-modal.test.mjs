@@ -19,7 +19,14 @@ after(() => {
     }
 });
 
-const open = ({ values = [], panel = 'transfer' } = {}) => {
+// Faz de conta de `querySelectorAll`: respeita a tag e os `:not([type=x])` do seletor, para o teste enxergar o que o seletor exclui.
+const select = (fields, selector) => fields.filter((field) => selector.split(',').some((part) => {
+    const [tag] = part.trim().match(/^\w+/) ?? [];
+
+    return field.tag === tag && [...part.matchAll(/:not\(\[type=(\w+)\]\)/g)].every(([, type]) => field.type !== type);
+}));
+
+const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', value })), panel = 'transfer' } = {}) => {
     const listeners = {};
     const dialog = {
         addEventListener: (type, handler) => { listeners[type] = handler; },
@@ -28,7 +35,7 @@ const open = ({ values = [], panel = 'transfer' } = {}) => {
     const closed = [];
     const modal = factories.inboxModal();
 
-    modal.$el = { closest: () => dialog, querySelectorAll: () => values.map((value) => ({ value })) };
+    modal.$el = { closest: () => dialog, querySelectorAll: (selector) => select(fields, selector) };
     modal.$wire = { panel, closePanel: () => closed.push(true) };
     modal.init();
 
@@ -48,6 +55,15 @@ for (const [nome, values, bloqueia] of [
         assert.equal(prevented, bloqueia);
     });
 }
+
+test('o rádio marcado (motivo, setor) não conta como texto e o Esc fecha', () => {
+    const { listeners } = open({ fields: [{ tag: 'input', type: 'radio', value: '3' }, { tag: 'textarea', value: '' }] });
+    let prevented = false;
+
+    listeners.cancel({ preventDefault: () => { prevented = true; } });
+
+    assert.equal(prevented, false);
+});
 
 for (const [nome, panel, avisa] of [
     ['fechar o diálogo pelo X, Esc ou fora libera o painel no servidor', 'transfer', true],
