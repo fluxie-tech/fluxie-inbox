@@ -4,6 +4,6 @@
 <span {{ $attributes->class([
     'tag-'.$tag->color->value,
     'inline-flex max-w-24 shrink-0 items-center px-2 py-0.5 text-xs font-medium leading-tight text-[var(--tag-fg)]',
-    'rounded-full border border-[var(--tag-line)]/50 bg-[var(--tag-line)]/15' => $conversation,
+    'rounded-full border border-[var(--tag-line)] bg-[var(--tag-line)]/15' => $conversation,
     'rounded bg-[var(--tag-bg)]' => ! $conversation,
 ]) }}><span class="truncate">{{ $tag->name }}</span></span>
