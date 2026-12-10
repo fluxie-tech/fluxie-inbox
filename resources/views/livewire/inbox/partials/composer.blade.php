@@ -133,7 +133,7 @@
                         {{-- Coluna muito estreita (celular): o gatilho vira "+", e a lista é a mesma. Ela vem do servidor uma vez; ver resources/js/composer-mode.js. --}}
                         <flux:button type="button" variant="subtle" icon="bolt" class="@max-sm:hidden" aria-label="Respostas rápidas" title="Respostas rápidas" aria-haspopup="true" x-bind:aria-expanded="quickMenuOpen.toString()" x-on:click="toggleQuickMenu()" />
                         <flux:button type="button" variant="subtle" icon="plus" class="@sm:hidden" aria-label="Mais ações do compositor" title="Mais ações: respostas rápidas" aria-haspopup="true" x-bind:aria-expanded="quickMenuOpen.toString()" x-on:click="toggleQuickMenu()" />
-                        <div data-testid="quick-replies-popover" x-show="quickMenuOpen" x-cloak class="absolute bottom-full start-0 z-20 mb-2 w-72 max-w-[80vw] max-h-80 overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
+                        <div data-testid="quick-replies-popover" x-show="quickMenuOpen" x-cloak class="absolute bottom-full start-0 z-20 mb-2 w-72 max-w-[80vw] max-h-80 overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-2">
                             <p class="border-b border-line px-3 py-2 text-xs font-semibold text-ink-2">Respostas rápidas</p>
                             <template x-for="reply in quickList" x-bind:key="reply.id">
                                 <button type="button" class="flex w-full gap-2 px-3 py-2 text-start hover:bg-surface-2 focus-visible:bg-surface-2" x-on:click="insertQuickReply(reply.body)">
