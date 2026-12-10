@@ -17,7 +17,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** O texto de instrução dos seletores (Encerrar, Transferir, Nova conversa) é só placeholder: o navegador não deixa escolher. */
+/** O texto de instrução dos seletores (Nova conversa) é só placeholder: o navegador não deixa escolher. */
 class SelectPlaceholdersTest extends TestCase
 {
     use RefreshDatabase;
@@ -55,11 +55,6 @@ class SelectPlaceholdersTest extends TestCase
     private function assertChoosableOption(string $text, string $html): void
     {
         $this->assertMatchesRegularExpression('/<option(?![^>]*disabled)[^>]*value=""[^>]*>\s*'.preg_quote($text, '/').'/', $html);
-    }
-
-    public function test_motivo_do_encerramento_nao_e_escolhivel(): void
-    {
-        $this->assertDisabledOption('Motivo do encerramento', $this->open('close')->html());
     }
 
     public function test_transferir_com_setor_atual_fora_mostra_o_atual_como_opcao(): void

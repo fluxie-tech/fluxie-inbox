@@ -157,7 +157,11 @@ class CloseWithSummaryTest extends TestCase
 
         (new CloseTicket)($this->ticket, User::factory()->create(['role' => UserRole::SUPERVISOR]), ClosedReason::MANUAL, $this->reason('Sem resposta'), 'Primeiro resumo');
 
-        $component->call('close')->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')->assertSet('panel', null);
+        $component->call('close')
+            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')
+            ->assertSet('panel', null)
+            ->assertDispatched('modal-close', name: 'close')
+            ->assertNotDispatched('toast-show');
         $this->assertSame('Primeiro resumo', $this->ticket->fresh()?->close_summary);
     }
 
@@ -166,9 +170,32 @@ class CloseWithSummaryTest extends TestCase
         $motivo = $this->reasonWithSummary();
         CloseReason::factory()->create(['name' => 'Motivo apagado', 'active' => false, 'position' => 11]);
 
-        $this->inbox()->call('openPanel', 'close')
-            ->assertSeeInOrder(['Resolvido', 'Sem resposta', 'Cliente pediu', 'Orcamento'])
-            ->assertDontSee('Motivo apagado');
+        $component = $this->inbox()->call('openPanel', 'close');
+
+        $this->assertSame(['Resolvido', 'Sem resposta', 'Cliente pediu', 'Orcamento'], $component->viewData('closeReasons')->pluck('name')->all());
+        $this->assertFalse($component->viewData('summaryRequired'));
+        $this->assertTrue($component->set('closeReasonId', (string) $motivo->id)->viewData('summaryRequired'));
+    }
+
+    /** O Encerrar é modal: abrir, fechar e o toast de confirmação saem do servidor. */
+    public function test_o_modal_abre_fecha_e_confirma_com_o_toast_so_quando_encerra(): void
+    {
+        $resolvido = $this->reason('Resolvido');
+
+        $component = $this->inbox()
+            ->call('openPanel', 'close')
+            ->assertSet('panel', 'close')
+            ->assertDispatched('modal-show', name: 'close')
+            ->set('closeReasonId', (string) $resolvido->id)
+            ->call('closePanel')
+            ->assertSet('panel', null)
+            ->assertSet('closeReasonId', '')
+            ->assertDispatched('modal-close', name: 'close')
+            ->assertNotDispatched('toast-show');
+
+        $component->call('openPanel', 'close')->set('closeReasonId', (string) $resolvido->id)->call('close')
+            ->assertDispatched('modal-close', name: 'close')
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Ticket '.$this->ticket->protocol.' encerrado.' && ($params['duration'] ?? null) === 6000);
     }
 
     public function test_quem_nao_ve_o_ticket_nao_abre_o_painel_de_encerramento(): void

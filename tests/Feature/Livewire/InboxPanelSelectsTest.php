@@ -17,9 +17,8 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Os selects do painel Transferir (setor atual e pessoa) precisam mostrar uma opção vazia de verdade (o texto de instrução do
- * Encerrar e do "Escolha o setor" é placeholder, ver SelectPlaceholdersTest): sem ela o navegador
- * exibe a primeira opção (por exemplo "Vendas") sem que o Livewire tenha valor, e o clique responde "Escolha o setor".
+ * O modal Transferir não tem setor marcado de início quando o atual não recebe tickets (ou não há setor): transferir sem escolher
+ * recusa no servidor (o navegador não pode mostrar "Vendas" como escolhido sem o Livewire ter valor). O `panel` é travado.
  */
 class InboxPanelSelectsTest extends TestCase
 {

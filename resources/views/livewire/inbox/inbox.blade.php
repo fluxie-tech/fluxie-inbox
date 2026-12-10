@@ -44,10 +44,7 @@
             @endif
 
             @include('livewire.inbox.partials.transfer')
-
-            @if ($panel === 'close')
-                @include('livewire.inbox.partials.close')
-            @endif
+            @include('livewire.inbox.partials.close')
 
             @if ($ticket->status === \App\Enums\TicketStatus::PENDENTE)
                 <div wire:key="conversation-pending" class="border-b border-line bg-surface px-4 py-2 text-xs text-ink-2" role="status">Em triagem automática: a Automação ainda conduz esta conversa. Você pode ler e transferir.</div>

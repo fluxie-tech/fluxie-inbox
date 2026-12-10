@@ -1,7 +1,9 @@
-// Modal Transferir (resources/views/livewire/inbox/partials/transfer.blade.php). O foco preso, o Esc, o clique fora e o foco de volta ao botão
-// que abriu são do <dialog> nativo do Flux; aqui ficam só as duas regras nossas. Fica neste arquivo, e não num `x-data` inline, porque o
+// Modais Transferir e Encerrar (resources/views/livewire/inbox/partials/transfer.blade.php e close.blade.php). O foco preso, o Esc, o clique fora e o foco de volta ao botão
+// que abriu são do <dialog> nativo do Flux; aqui ficam só as duas regras nossas (o mesmo `inboxModal` serve aos dois). Fica neste arquivo, e não num `x-data` inline, porque o
 // build CSP do Alpine não aceita método dentro do atributo. O `cancel` não borbulha, por isso os ouvintes entram direto no <dialog>.
-import { hasTypedText } from './inbox-panel.js';
+
+/** Esc não pode descartar o que a pessoa já escreveu (nota da transferência, resumo do encerramento): aí só o Cancelar fecha. */
+const hasTypedText = (values) => values.some((value) => String(value ?? '').trim() !== '');
 
 // Sem `document` (testes em node) o registro não roda.
 if (typeof document !== 'undefined') document.addEventListener('alpine:init', () => {
@@ -13,7 +15,7 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
         init() {
             this.dialog = this.$el.closest('dialog');
 
-            // Esc ou clique fora não descarta o que a pessoa já escreveu (a nota); só o Cancelar e o X fecham.
+            // Esc ou clique fora não descarta o que a pessoa já escreveu (a nota ou o resumo); só o Cancelar e o X fecham.
             this.guard = (event) => {
                 const fields = [...this.$el.querySelectorAll('input:not([type=hidden]):not([type=radio]), textarea')].map((field) => field.value);
 

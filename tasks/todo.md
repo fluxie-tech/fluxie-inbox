@@ -345,7 +345,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Botão desabilitado sem motivo, sem vermelho.
 - As regras não mudam e o toast fica.
 **Critérios:**
-- [ ] O servidor continua recusando sem motivo e sem resumo obrigatório.
+- [x] O servidor continua recusando sem motivo e sem resumo obrigatório.
 **Verificação:** `--filter "CloseWithSummary|ClaimAndClose|InboxPanelSelects"`
 **Arquivos:** `partials/close.blade.php`, `Inbox.php`, `inbox.blade.php`
 **Depende de:** 18

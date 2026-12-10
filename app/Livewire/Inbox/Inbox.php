@@ -178,16 +178,14 @@ class Inbox extends Component
         $this->transferUserId = null;
         $this->resetErrorBag();
 
-        if ($panel === 'transfer') {
-            $this->dispatch('modal-show', name: 'transfer');
-        }
+        $this->dispatch('modal-show', name: $panel);
     }
 
     public function closePanel(): void
     {
         // O servidor também fecha o painel (transferiu, corrida): o modal precisa fechar junto. Se o diálogo já fechou, é inofensivo.
-        if ($this->panel === 'transfer') {
-            $this->dispatch('modal-close', name: 'transfer');
+        if ($this->panel !== null) {
+            $this->dispatch('modal-close', name: $this->panel);
         }
 
         $this->reset('panel', 'transferSectorId', 'transferNote', 'transferUserId', 'closeReasonId', 'closeSummary');
