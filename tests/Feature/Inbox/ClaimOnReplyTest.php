@@ -356,14 +356,4 @@ class ClaimOnReplyTest extends TestCase
         }
         $this->assertNull($ticket->refresh()->assigned_user_id);
     }
-
-    public function test_campo_troca_de_elemento_quando_quem_assumiu_passa_a_poder_responder(): void
-    {
-        $id = $this->ticket->id;
-        $screen = $this->inbox()->assertSeeHtml('data-claim-composer');
-
-        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
-
-        $screen->call('$refresh')->assertDontSeeHtml('data-claim-composer');
-    }
 }

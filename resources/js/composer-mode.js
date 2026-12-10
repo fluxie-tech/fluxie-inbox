@@ -53,8 +53,11 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    window.Alpine.data('composerMode', ($wire, ticketId, userId) => ({
-        mode: 'reply',
+    window.Alpine.data('composerMode', ($wire, ticketId, userId, noteOnly = false) => ({
+        mode: noteOnly ? 'note' : 'reply',
+
+        // Conversa de outra pessoa: só nota privada (escrever ao cliente exige assumir antes; a barra do compositor tem o botão).
+        noteOnly,
 
         // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em partials/composer.blade.php).
         filled: false,
@@ -119,9 +122,9 @@ document.addEventListener('alpine:init', () => {
             this.footer = this.$el;
             this.$nextTick(() => {
                 // Só volta ao modo nota quem tem rascunho de nota: sem ele, abre em Responder (ninguém salva nota achando que respondeu).
-                const note = this.savedMode() === 'note' ? this.load('note') : '';
+                const note = this.noteOnly || this.savedMode() === 'note' ? this.load('note') : '';
 
-                if (note !== '') {
+                if (this.noteOnly || note !== '') {
                     this.mode = 'note';
                     this.set(note, false);
                     this.$dispatch('composer-mode', 'note');
@@ -499,7 +502,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         toggle(to = null) {
-            const next = to ?? (this.mode === 'note' ? 'reply' : 'note');
+            const next = this.noteOnly ? 'note' : (to ?? (this.mode === 'note' ? 'reply' : 'note'));
 
             if (next === this.mode) {
                 return;

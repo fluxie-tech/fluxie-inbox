@@ -1,12 +1,15 @@
-{{-- Rodapé da conversa: campo de resposta, nota privada, anexos e voz. Recebe do componente `$ticket`, `$canReply`, `$canClaim`, `$replyTo` e `$attachments` (propriedade pública); `$canCompose` é calculado aqui. --}}
-{{-- Modo Responder/Nota privada e rascunhos por modo: ver resources/js/composer-mode.js. Quem só pode assumir também tem o campo: o envio assume (ver ReplyClaim). --}}
+{{-- Rodapé da conversa: barra de quem pega a conversa, campo de resposta, nota privada, anexos e voz. Recebe do componente `$ticket`, `$canReply`, `$canClaim`, `$canTakeover`, `$replyTo` e `$attachments` (propriedade pública); `$canCompose` e `$noteOnly` são calculados aqui. --}}
+{{-- Modo Responder/Nota privada e rascunhos por modo: ver resources/js/composer-mode.js. Quem só pode assumir também tem o campo: o envio assume (ver ReplyClaim). Conversa de outra pessoa: a barra tem o "Assumir de <nome>" e o campo fica só para nota privada (quem pode tomar a conversa). --}}
 @php
-    $canCompose = $canReply || ($canClaim && $ticket->channel->active);
+    $noteOnly = ! $canReply && ! ($canClaim && $ticket->channel->active) && $canTakeover;
+    $canCompose = $canReply || ($canClaim && $ticket->channel->active) || $noteOnly;
+    $claimOnSend = $canCompose && ! $canReply && ! $noteOnly;
+    $ownerName = $ticket->assignee === null ? null : \Illuminate\Support\Str::before(trim($ticket->assignee->name), ' ');
 @endphp
 <footer
-    wire:key="footer-{{ $ticket->id }}-{{ $canCompose ? 'reply' : 'read' }}"
+    wire:key="footer-{{ $ticket->id }}-{{ $noteOnly ? 'note' : ($canCompose ? 'reply' : 'read') }}"
     @if ($canCompose)
-        x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }})"
+        x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }}, {{ $noteOnly ? 'true' : 'false' }})"
         x-on:note-from-message.window="addToNote($event.detail)"
         x-on:emoji-insert="insert($event.detail)"
         x-on:composer-focus.window="focusField()"
@@ -30,19 +33,25 @@
         @endif
 
         @if ($canCompose)
-            @if (! $canReply)
+            @if ($claimOnSend)
                 {{-- Sem dono: com colega na conversa (ou presença ainda desconhecida) fica o Assumir; sem colega, o campo e o envio assume. --}}
                 <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }}) && !(filled || $wire.attachments.length > 0)" class="flex flex-wrap items-center justify-between gap-2">
-                    <p class="text-sm text-ink-3">Assuma o ticket para responder.<span class="ml-1 empty:hidden" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></span></p>
+                    <p class="text-sm text-ink-2">Sem responsável<span class="ms-1 empty:hidden before:me-1 before:content-['·']" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></span></p>
                     <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:target="claim" wire:loading.attr="disabled">Assumir</flux:button>
                 </div>
                 {{-- Colega chegou com texto ou anexo já no campo: o campo fica (perder o foco no meio da digitação é pior); só o aviso aparece. --}}
                 <p data-claim-colleague x-cloak x-show="$store.ticketPresence.colleagueLabel({{ $ticket->id }}) && (filled || $wire.attachments.length > 0)" class="mb-1.5 text-xs text-ink-3" role="status" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></p>
+            @elseif ($noteOnly)
+                {{-- Conversa de outra pessoa: o único lugar de tomá-la. A confirmação evita escrever ao cliente por cima de quem atende. --}}
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-sm text-ink-2">Conversa de {{ $ownerName }}</p>
+                    <flux:button variant="primary" size="sm" icon="arrow-uturn-left" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Assumir esta conversa de {{ $ticket->assignee?->name }}?" data-confirm-label="Assumir" data-confirm-tone="primary">Assumir de {{ $ownerName }}</flux:button>
+                </div>
             @endif
 
             <div
-                wire:key="composer-{{ $ticket->id }}-{{ $canReply ? 'reply' : 'claim' }}"
-                @if (! $canReply) data-claim-composer x-cloak x-show="!$store.ticketPresence.colleagueViewing({{ $ticket->id }}) || filled || $wire.attachments.length > 0" @endif
+                wire:key="composer-{{ $ticket->id }}-{{ $canReply ? 'reply' : ($noteOnly ? 'note' : 'claim') }}"
+                @if ($claimOnSend) data-claim-composer x-cloak x-show="!$store.ticketPresence.colleagueViewing({{ $ticket->id }}) || filled || $wire.attachments.length > 0" @endif
                 x-data="attachTray($wire, {{ $ticket->id }})"
                 x-on:dragover.prevent="dragging = true"
                 x-on:dragleave.prevent="dragging = false"
@@ -116,7 +125,7 @@
                     <div data-testid="composer-modes">
                         {{-- Mesmo desenho do controle segmentado do Flux (abas da fila): trilho h-8, opção escolhida em superfície; o modo Nota fica âmbar. --}}
                         <div class="inline-flex h-8 rounded-lg bg-muted p-[3px]" role="tablist" aria-label="Tipo de envio" x-on:keydown="tabKeys($event)">
-                            <button type="button" role="tab" data-testid="mode-reply" x-bind:tabindex="mode === 'reply' ? 0 : -1" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:text-ink'" class="flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap">Responder</button>
+                            <button type="button" role="tab" data-testid="mode-reply" @if ($noteOnly) hidden @endif x-bind:tabindex="mode === 'reply' ? 0 : -1" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:text-ink'" class="flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap">Responder</button>
                             <button type="button" role="tab" data-testid="mode-note" x-bind:tabindex="mode === 'note' ? 0 : -1" x-on:click="toggle('note')" x-bind:aria-selected="mode === 'note'" x-bind:class="mode === 'note' ? 'bg-warn-soft text-warn shadow-xs ring-1 ring-warn-line' : 'text-ink-2 hover:text-ink'" class="flex items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap"><flux:icon.lock-closed variant="micro" class="size-3.5" />Nota privada</button>
                         </div>
                     </div>
@@ -187,7 +196,7 @@
         @elseif ($ticket->assigned_user_id === null)
             <p class="text-center text-sm text-ink-3">Assuma o ticket para responder.</p>
         @else
-            <p class="text-center text-sm text-ink-3">Só o responsável responde este ticket.</p>
+            <p class="text-sm text-ink-2">Conversa de {{ $ownerName }}</p>
         @endif
     </div>
 </footer>

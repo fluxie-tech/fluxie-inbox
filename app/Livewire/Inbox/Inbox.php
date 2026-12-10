@@ -163,7 +163,7 @@ class Inbox extends Component
 
         $this->notice = (new TakeoverTicket)($ticket, $this->user(), $seenAssignee)
             ? null
-            : 'Este ticket mudou de responsável antes de você tomá-lo.';
+            : 'Este ticket mudou de responsável antes de você assumi-lo.';
     }
 
     public function openPanel(string $panel): void

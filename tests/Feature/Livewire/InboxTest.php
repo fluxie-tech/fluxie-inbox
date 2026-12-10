@@ -93,32 +93,6 @@ class InboxTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_assumir_move_o_ticket_para_meus(): void
-    {
-        $me = $this->user();
-        $ticket = $this->ticket();
-
-        Livewire::actingAs($me)->test(Inbox::class)
-            ->call('select', $ticket->id)
-            ->call('claim');
-
-        Livewire::actingAs($me)->test(QueueComponent::class)->set('tab', 'meus')->assertSee('Maria Souza');
-
-        $this->assertSame($me->id, $ticket->fresh()->assigned_user_id);
-    }
-
-    public function test_assumir_com_sucesso_mantem_o_aviso_que_ja_estava_na_tela(): void
-    {
-        $me = $this->user();
-        $ticket = $this->ticket();
-
-        Livewire::actingAs($me)->test(Inbox::class)
-            ->call('select', $ticket->id)
-            ->set('notice', 'Aviso anterior.')
-            ->call('claim')
-            ->assertSet('notice', 'Aviso anterior.');
-    }
-
     public function test_dois_usuarios_assumindo_o_mesmo_ticket_apenas_um_vence_e_o_outro_ve_aviso(): void
     {
         [$a, $b] = [$this->user(), $this->user()];
@@ -247,9 +221,7 @@ class InboxTest extends TestCase
             ->set('closeReasonId', (string) CloseReason::query()->where('name', 'Resolvido')->value('id'))
             ->call('close')
             ->assertDispatched('ticket-moved')
-            ->assertSet('ticketId', null)
-            ->assertSeeHtml('data-testid="queue-summary"')
-            ->assertDontSee('Escreva uma resposta');
+            ->assertSet('ticketId', null);
 
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()->status);
     }

@@ -443,7 +443,6 @@ class InboxRoutingTest extends TestCase
 
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->assertSee('Tomar')
             ->call('takeover', $colleague->id)
             ->assertSet('notice', null);
 
@@ -462,7 +461,7 @@ class InboxRoutingTest extends TestCase
 
         // O usuário autenticado é global no teste: volta a ser quem demorou.
         $this->actingAs($second);
-        $slow->call('takeover', $colleague->id)->assertSee('mudou de responsável');
+        $slow->call('takeover', $colleague->id)->assertSet('notice', 'Este ticket mudou de responsável antes de você assumi-lo.');
 
         $this->assertSame($first->id, $ticket->fresh()?->assigned_user_id);
     }
@@ -482,7 +481,6 @@ class InboxRoutingTest extends TestCase
         // Mesmo setor, mas com a opção desligada: vê, não toma.
         Livewire::actingAs($blocked)->test(Inbox::class)
             ->call('select', $sameSector->id)
-            ->assertDontSee('Tomar')
             ->call('takeover', (int) $sameSector->assigned_user_id)
             ->assertForbidden();
     }
