@@ -1,7 +1,6 @@
 <div>
-    <flux:menu.heading>Fila</flux:menu.heading>
-    <flux:menu.radio.group wire:model.live="density" data-test="queue-density">
-        <flux:menu.radio value="compacto">Compacto</flux:menu.radio>
-        <flux:menu.radio value="confortavel">Confortável</flux:menu.radio>
-    </flux:menu.radio.group>
+    <flux:radio.group wire:model.live="density" variant="segmented" size="sm" aria-label="Densidade da fila" data-test="queue-density">
+        <flux:radio value="compacto" icon="bars-4" aria-label="Compacto" title="Compacto" class="px-2.5!" />
+        <flux:radio value="confortavel" icon="queue-list" aria-label="Confortável" title="Confortável" class="px-2.5!" />
+    </flux:radio.group>
 </div>

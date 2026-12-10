@@ -50,6 +50,9 @@ class Queue extends Component
     #[Url]
     public ?int $tagId = null;
 
+    /** Ordem escolhida no segmentado do cabeçalho; espelha a da conta (`render()` a relê, `updatedSort()` a grava). */
+    public string $sort = '';
+
     /** O ticket aberto na conversa; o navegador o acerta sem requisição (`$set(..., false)`), então não é `#[Locked]`. */
     public ?int $openTicketId = null;
 
@@ -247,6 +250,11 @@ class Queue extends Component
         $this->search = mb_substr($this->search, 0, self::SEARCH_MAX);
     }
 
+    public function updatedSort(string $value): void
+    {
+        $this->setQueueSort($value);
+    }
+
     /** Ordem da Fila gravada na conta; valor que não é uma das ordens é ignorado. */
     public function setQueueSort(string $sort): void
     {
@@ -347,6 +355,7 @@ class Queue extends Component
         $data = $this->read();
         $drawn = $this->drawn($data);
 
+        $this->sort = $user->queue_sort->value;
         $this->digest = $this->tab === 'encerrados' ? '' : $this->digestOf($data);
         $this->drawnIds = array_values(array_map(intval(...), $drawn->modelKeys()));
         $this->unreadIds = array_values(array_map(intval(...), $drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->modelKeys()));
@@ -354,7 +363,6 @@ class Queue extends Component
         return view('livewire.inbox.queue', [
             ...$data,
             'compact' => $user->prefersCompactQueue(),
-            'queueSort' => $user->queue_sort,
             'dividerBefore' => QueueOverview::dividerBefore($data['list'], $user->queue_sort),
             'botGroupOpen' => QueueOverview::botGroupOpen($data['pending'], $this->search, $this->openTicketId),
         ]);

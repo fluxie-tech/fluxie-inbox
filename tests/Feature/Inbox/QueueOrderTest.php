@@ -101,14 +101,17 @@ class QueueOrderTest extends TestCase
             ->assertSeeInOrder(['Fechado Novo', 'Fechado Antigo']);
     }
 
-    public function test_botao_de_ordem_mostra_o_modo_atual_e_some_em_encerrados(): void
+    public function test_em_encerrados_a_ordem_fica_desabilitada_com_o_motivo_escrito(): void
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $motivo = 'A ordem não vale em Encerrados';
 
         Livewire::actingAs($admin)->test(Queue::class)
-            ->assertSeeHtml('data-testid="queue-sort"')
+            ->assertDontSee($motivo)
+            ->set('tab', 'meus')
+            ->assertDontSee($motivo)
             ->set('tab', 'encerrados')
-            ->assertDontSeeHtml('data-testid="queue-sort"');
+            ->assertSee($motivo);
     }
 
     /** @param  array<string, mixed>  $overrides */

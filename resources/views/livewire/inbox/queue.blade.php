@@ -10,10 +10,13 @@
 >
     <header class="border-b border-line p-4" x-data="queueSearch" data-open="{{ $search !== '' ? '1' : '0' }}" x-on:keydown.escape="escape">
         <div class="flex items-center justify-between gap-2">
-            <h1 class="text-base font-semibold text-ink">Fila</h1>
+            <div class="flex min-w-0 items-center gap-3">
+                <h1 class="text-base font-semibold text-ink">Fila</h1>
+                <livewire:account.queue-density />
+            </div>
             <div class="flex items-center gap-1">
                 <flux:button size="sm" variant="subtle" icon="magnifying-glass" aria-label="Buscar na fila" tooltip="Buscar na fila" x-on:click="toggle" x-bind:aria-expanded="open" />
-                <flux:button size="sm" variant="primary" icon="plus" x-on:click="$dispatch('start-conversation')">Nova conversa</flux:button>
+                <flux:button size="sm" variant="primary" icon="pencil-square" aria-label="Nova conversa" tooltip="Nova conversa" x-on:click="$dispatch('start-conversation')" />
             </div>
         </div>
 
@@ -47,6 +50,20 @@
             </div>
         @endif
 
+        {{-- Ordem sempre à vista; em Encerrados (sempre pelo encerramento mais recente) fica desabilitada, com o motivo escrito. --}}
+        @php
+            $closedTab = $tab === 'encerrados';
+        @endphp
+        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <flux:radio.group wire:model.live="sort" variant="segmented" size="sm" aria-label="Ordem da fila" class="w-fit" :disabled="$closedTab">
+                <flux:radio value="urgente" icon="fire" icon:variant="micro" :disabled="$closedTab" class="px-2.5! text-xs!">Mais urgente</flux:radio>
+                <flux:radio value="recente" icon="clock" icon:variant="micro" :disabled="$closedTab" class="px-2.5! text-xs!">Mais recente</flux:radio>
+            </flux:radio.group>
+            @if ($closedTab)
+                <p class="text-xs text-ink-2">A ordem não vale em Encerrados</p>
+            @endif
+        </div>
+
         {{-- A busca só estreita o que o usuário já vê (nome, telefone ou protocolo); fechar o campo a limpa. --}}
         <div x-show="open" x-cloak class="mt-3">
             <flux:input x-ref="field" data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" placeholder="Nome, telefone ou protocolo" aria-label="Buscar na fila" autocomplete="off" maxlength="100" />
@@ -76,12 +93,6 @@
                 </flux:menu>
             </flux:dropdown>
         </div>
-
-        @if ($tab !== 'encerrados')
-            <div class="mt-2 flex justify-end">
-                <flux:button size="sm" variant="subtle" icon="arrows-up-down" wire:click="setQueueSort('{{ $queueSort->other()->value }}')" data-testid="queue-sort" aria-label="Ordem da fila: {{ $queueSort->label() }}" tooltip="Trocar para {{ $queueSort->other()->label() }}" class="text-xs!">{{ $queueSort->label() }}</flux:button>
-            </div>
-        @endif
 
         @if ($contactTags->isNotEmpty() || $ticketTags->isNotEmpty())
             <div class="mt-3">

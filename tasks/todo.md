@@ -182,8 +182,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - "Nova conversa" vira botão primário de ícone `pencil-square`.
 - A ordem vira segmentado "Mais urgente / Mais recente" (`fire`/`clock`), sempre visível. Em Encerrados ele fica desabilitado, com o motivo escrito. O `QueueSort::other()` perde o uso.
 **Critérios:**
-- [ ] Densidade e ordem continuam salvas por pessoa.
-- [ ] O menu do usuário perde o grupo "Fila".
+- [x] Densidade e ordem continuam salvas por pessoa.
+- [x] O menu do usuário perde o grupo "Fila".
 **Verificação:** `--filter "QueueDensity|QueueOrder|Sidebar|QueueRender"`; DevTools
 **Arquivos:** `queue.blade.php`, `account/queue-density.blade.php`, `desktop-user-menu.blade.php`, `QueueSort.php`
 **Testes que mudam:** `QueueDensityTest`, `SidebarTest`, `QueueOrderTest`, `QueueRenderCountTest`, `ViewConventionsTest`

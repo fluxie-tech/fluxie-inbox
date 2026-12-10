@@ -3,7 +3,9 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\QueueDensity;
+use App\Enums\UserRole;
 use App\Livewire\Account\QueueDensity as QueueDensityComponent;
+use App\Livewire\Inbox\Queue;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -49,15 +51,6 @@ class QueueDensityTest extends TestCase
         Livewire::actingAs($user)->test(QueueDensityComponent::class)->assertSet('density', 'compacto');
     }
 
-    public function test_o_outro_menu_relê_a_densidade_ao_receber_o_evento(): void
-    {
-        $user = User::factory()->create();
-        $menu = Livewire::actingAs($user)->test(QueueDensityComponent::class)->assertSet('density', 'confortavel');
-
-        $user->forceFill(['queue_density' => QueueDensity::COMPACTO])->save();
-        $menu->dispatch('queue-density-changed', density: 'compacto')->assertSet('density', 'compacto');
-    }
-
     public function test_sem_usuario_autenticado_nao_grava_nem_avisa_a_fila(): void
     {
         $user = User::factory()->create();
@@ -71,9 +64,11 @@ class QueueDensityTest extends TestCase
         $this->assertSame(QueueDensity::CONFORTAVEL, $user->fresh()->queue_density);
     }
 
-    public function test_o_menu_da_pagina_mostra_o_grupo_fila_abaixo_de_sistema(): void
+    public function test_a_densidade_fica_so_no_cabecalho_da_fila(): void
     {
-        $this->actingAs(User::factory()->create())->get(route('profile.edit'))
-            ->assertSeeInOrder(['Sistema', 'Fila', 'Compacto', 'Confortável']);
+        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+
+        Livewire::actingAs($user)->test(Queue::class)->assertSeeLivewire(QueueDensityComponent::class);
+        $this->actingAs($user)->get(route('profile.edit'))->assertDontSeeLivewire(QueueDensityComponent::class);
     }
 }

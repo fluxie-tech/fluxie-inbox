@@ -6,10 +6,9 @@ use App\Enums\QueueDensity as Density;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
-use Livewire\Attributes\On;
 use Livewire\Component;
 
-/** Grupo "Fila" do menu do usuário: grava a densidade na conta e avisa a fila aberta. */
+/** Seletor de densidade do cabeçalho da Fila: grava a densidade na conta e avisa a fila aberta. */
 class QueueDensity extends Component
 {
     public string $density = '';
@@ -19,9 +18,7 @@ class QueueDensity extends Component
         $this->reload();
     }
 
-    /** O menu do desktop e o do topo ficam no DOM ao mesmo tempo: o que não foi tocado relê o valor gravado. */
-    #[On('queue-density-changed')]
-    public function reload(): void
+    private function reload(): void
     {
         $this->density = $this->saved()->value;
     }
