@@ -555,11 +555,13 @@ flow-node { display: block; }
 
 /* Cards da Fila fora da tela não são desenhados; o `auto` guarda a altura real depois do primeiro desenho (reserva = moda medida em 1080p com 205 cards). Sem `overflow` no card, o selo de canal (-end-1 -bottom-1) segue visível. */
 .queue-card { content-visibility: auto; contain-intrinsic-size: auto 84px; }
-.queue-card--compact { contain-intrinsic-size: auto 64px; }
+.queue-card--compact { contain-intrinsic-size: auto 44px; }
 
 /* Classes fixas do card (antes repetidas em cada botão). O hover fica em `(hover: hover)`, como o Tailwind gera: no toque o fundo não gruda. O destaque do aberto é o `aria-current` posto pelo navegador. */
 .queue-card { display: flex; width: 100%; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; text-align: start; }
-.queue-card--compact { padding-block: .5rem; }
+/* Compacto: uma linha só, de 44 px (avatar de 32 px + .375rem acima e abaixo). */
+.queue-card--compact { align-items: center; min-height: 44px; padding-block: .375rem; }
+.queue-card--compact .queue-avatar { width: 2rem; height: 2rem; font-size: .75rem; }
 .queue-card:not([data-card="closed"]) { scroll-margin-top: 2.25rem; }
 @media (hover: hover) {
     .queue-card:hover { background-color: var(--color-muted); }

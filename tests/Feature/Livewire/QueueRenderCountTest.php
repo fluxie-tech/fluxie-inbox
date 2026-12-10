@@ -114,7 +114,7 @@ class QueueRenderCountTest extends TestCase
         $m = $this->inbound($t);
 
         $this->created($queue, $t->id, $m->id, 'in');
-        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id])->assertSee($m->body)->assertDontSeeHtml('card-unread');
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $t->id])->assertSee($m->body)->assertSet('unreadIds', []);
     }
 
     public function test_supervisor_que_espia_ve_as_nao_lidas_do_responsavel(): void
@@ -123,7 +123,7 @@ class QueueRenderCountTest extends TestCase
         $t = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
         Message::factory()->count(2)->for($t)->create(['direction' => MessageDirection::IN]);
 
-        $this->queue(['openTicketId' => $t->id], $supervisor)->assertSeeHtml('card-unread');
+        $this->queue(['openTicketId' => $t->id], $supervisor)->assertSet('unreadIds', [$t->id]);
     }
 
     public function test_ticket_sem_responsavel_aberto_nasce_sem_selo(): void
@@ -131,7 +131,7 @@ class QueueRenderCountTest extends TestCase
         $t = $this->ticket();
         Message::factory()->count(2)->for($t)->create(['direction' => MessageDirection::IN]);
 
-        $this->queue(['openTicketId' => $t->id])->assertDontSeeHtml('card-unread');
+        $this->queue(['openTicketId' => $t->id])->assertSet('unreadIds', []);
     }
 
     public function test_envio_pelo_painel_zera_a_espera_do_cliente(): void

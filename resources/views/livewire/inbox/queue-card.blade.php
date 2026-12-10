@@ -40,6 +40,8 @@
             $unread = (int) $item->getAttribute('unread');
             $showSectorChip = $showSector && $item->sector;
             $showAssignee = $item->assignee && $tab !== 'meus';
+            $assigneeName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', (string) $item->assignee?->name));
+            $assigneeLabel = (int) $item->assigned_user_id === (int) auth()->id() ? 'Você' : (preg_split('/[\s\x{00A0}]+/u', $assigneeName)[0] ?: $assigneeName);
             // O tempo de espera é o único sinal de SLA no card, em 4 estados (ok, perto, estourou, respondido), cada um com número ou texto e ícone: a cor nunca fica sozinha.
             $waitState = $item->waiting_since === null ? 'respondido' : ($sla ?? 'ok');
             $waitIcon = ['ok' => 'clock', 'perto' => 'clock', 'estourou' => 'exclamation-triangle', 'respondido' => 'check'][$waitState];
@@ -57,15 +59,15 @@
         <span class="min-w-0 flex-1">
             <span class="flex items-baseline justify-between gap-2">
                 <span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title="{{ $item->contact->label() }}">{{ $item->contact->label() }}</span>
-                {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173). No confortável as não lidas ficam na linha da prévia. --}}
+                {{-- Compacto: o "digitando…" toma o lugar da hora enquanto durar; o selo de não lidas nunca some (regra #173), nem o cadeado e o alarme silenciado (sem linha 3, eles ficam ao lado do tempo). No confortável as não lidas ficam na linha da prévia e os dois sinais na linha 3. --}}
                 @if ($compact)
                     <span data-testid="card-typing" wire:key="card-typing-{{ $item->id }}" x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="shrink-0 text-xs font-medium italic text-accent-content"></span>
-                @endif
-                @if ($item->auto_close_paused_at)
-                    <x-keep-open-lock class="self-center" />
-                @endif
-                @if ($item->isSlaAlarmMuted())
-                    <x-sla-alarm-muted class="self-center" />
+                    @if ($item->auto_close_paused_at)
+                        <x-keep-open-lock class="self-center" />
+                    @endif
+                    @if ($item->isSlaAlarmMuted())
+                        <x-sla-alarm-muted class="self-center" />
+                    @endif
                 @endif
                 {{-- Para o leitor de tela o texto acompanha o estado ("SLA estourado · 42 min de espera"); o número sobe no navegador, junto com o visível. Respondido não conta tempo. --}}
                 @if ($waitState === 'respondido')
@@ -77,21 +79,9 @@
                     <x-unread-badge :count="$unread" />
                 @endif
             </span>
-            @if ($chips->isNotEmpty() || $showSectorChip)
-                <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
-                    @if ($showSectorChip)
-                        <span data-testid="card-sector" class="max-w-24 truncate rounded bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
-                    @endif
-                    @foreach ($chipsShown as $tag)
-                        <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" />
-                    @endforeach
-                    @if ($chipsRest->isNotEmpty())
-                        <span data-testid="card-tags-more" class="shrink-0 text-xs text-ink-3"><span aria-hidden="true" title="{{ $chipsRest->pluck('name')->join(', ') }}">+{{ $chipsRest->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsRest->pluck('name')->join(', ') }}</span></span>
-                    @endif
-                </span>
-            @endif
             @unless ($compact)
-                <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-xs {{ $unread > 0 ? 'text-ink' : 'text-ink-2' }}">
+                {{-- Linha 2: a prévia em 14 px; em `ink` quando há não lidas, em `ink-2` quando não há. --}}
+                <span data-testid="card-preview" class="mt-0.5 flex min-w-0 items-center gap-2 text-sm {{ $unread > 0 ? 'text-ink' : 'text-ink-2' }}">
                     <span class="min-w-0 flex-1 truncate">
                         <span x-cloak x-show="$store.clientPresence.label({{ $item->id }})" x-text="$store.clientPresence.label({{ $item->id }})" class="font-medium italic text-accent-content"></span>
                         <span x-show="! $store.clientPresence.label({{ $item->id }})">@if (filled($item->preview)){{ \App\Support\WhatsAppText::html((string) $item->preview) }}@else<span data-testid="card-preview-empty" class="text-ink-3">Sem mensagens ainda</span>@endif</span>
@@ -100,22 +90,36 @@
                         <x-unread-badge :count="$unread" />
                     @endif
                 </span>
+
+                {{-- Linha 3: estado, setor, até 6 etiquetas e "+N", cadeado, alarme silenciado e, à direita, o responsável ("Você" quando é a pessoa). --}}
+                <span class="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <x-status-badge :status="$item->status" data-testid="card-status" />
+                    @if ($showSectorChip)
+                        <span data-testid="card-sector" class="max-w-24 truncate rounded-xs bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
+                    @endif
+                    @foreach ($chipsShown as $tag)
+                        <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" />
+                    @endforeach
+                    @if ($chipsRest->isNotEmpty())
+                        <span data-testid="card-tags-more" class="shrink-0 text-xs text-ink-3"><span aria-hidden="true" title="{{ $chipsRest->pluck('name')->join(', ') }}">+{{ $chipsRest->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsRest->pluck('name')->join(', ') }}</span></span>
+                    @endif
+                    @if ($item->auto_close_paused_at)
+                        <x-keep-open-lock />
+                    @endif
+                    @if ($item->isSlaAlarmMuted())
+                        <x-sla-alarm-muted />
+                    @endif
+                    @if ($showAssignee)
+                        {{-- Só o primeiro nome (a linha não quebra e o nome encolhe com reticências); quem está olhando vê "Você". --}}
+                        <span data-testid="card-assignee-name" class="ms-auto min-w-0 max-w-28 truncate text-xs text-ink-2"><span class="sr-only">Atendente: </span>{{ $assigneeLabel }}</span>
+                    @endif
+                </span>
+            @else
+                <span data-testid="card-status" class="sr-only">{{ $item->status->label() }}</span>
             @endunless
-            @if ($showChannel)
+            @if ($showChannel && ! $compact)
                 <span data-testid="card-meta" class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-ink-3">
                     <span class="truncate text-xs"><span>{{ $item->channel->name }}</span> · <span class="tabular-nums">{{ $item->channel->phoneLabel() ?? 'sem número' }}</span></span>
-                </span>
-            @endif
-            {{-- O estado já está no rótulo fixo da seção: aqui fica só para o leitor de tela, que lê o card como um botão só. --}}
-            <span data-testid="card-status" class="sr-only">{{ $item->status->label() }}</span>
-            @if ($showAssignee)
-                @php
-                    $fullName = trim((string) preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $item->assignee->name));
-                @endphp
-                {{-- Só o primeiro nome do atendente; a linha não quebra e o nome encolhe com reticências. --}}
-                <span class="mt-1 flex min-w-0 items-center">
-                    <span class="sr-only">Atendente: {{ $fullName }}</span>
-                    <span data-testid="card-assignee-name" aria-hidden="true" title="{{ $fullName }}" class="min-w-0 truncate text-xs text-ink-2">{{ preg_split('/[\s\x{00A0}]+/u', $fullName)[0] ?: $fullName }}</span>
                 </span>
             @endif
         </span>
