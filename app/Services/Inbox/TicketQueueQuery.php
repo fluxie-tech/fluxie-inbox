@@ -25,8 +25,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class TicketQueueQuery
 {
-    /** Prévia da lista: o texto ou, quando não há, o nome do tipo de conteúdo. */
-    private const PREVIEW_SQL = "case when revoked_at is not null then 'Apagada · ' else '' end || "
+    /** Prévia da lista: o texto ou, quando não há, o nome do tipo de conteúdo; "Você: " na frente de toda mensagem de saída (equipe, celular da empresa e automação). */
+    private const PREVIEW_SQL = "case when direction = 'out' then 'Você: ' else '' end || case when revoked_at is not null then 'Apagada · ' else '' end || "
         ."case when type = 'location' then 'Localização' when type = 'contact' then 'Contato' "
         ."when body <> '' then left(body, 200) when type = 'view_once' then 'Visualização única' "
         ."when media_mime = 'image/webp' then 'Figurinha' when media_mime like 'image/%' then 'Foto' "

@@ -129,6 +129,11 @@ class QueueDigestTest extends TestCase
                 fn (Ticket $t) => $t->forceFill(['sla_alarm_muted_at' => now()])->save(),
             ],
             'mensagem do cliente (não lidas e prévia)' => [$none, fn (Ticket $t) => Message::factory()->for($t)->create(['direction' => MessageDirection::IN, 'body' => 'Oi, tudo bem?'])],
+            // Só o prefixo "Você: " muda a prévia: o texto é o mesmo.
+            'última mensagem passa de entrada para saída' => [
+                fn (Ticket $t) => Message::factory()->for($t)->create(['direction' => MessageDirection::IN, 'body' => 'Combinado']),
+                fn (Ticket $t) => $t->messages()->update(['direction' => MessageDirection::OUT]),
+            ],
             'etiqueta da conversa' => [$none, fn (Ticket $t) => $t->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONVERSA]))],
             'setor' => [$none, fn (Ticket $t) => $t->update(['sector_id' => Sector::factory()->create()->id])],
             // A resposta zera só o booleano: o instante (`waiting_since ?? last_inbound_at`) continua o mesmo e o divisor muda de lugar.
