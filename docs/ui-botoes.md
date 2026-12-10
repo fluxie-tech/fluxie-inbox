@@ -23,7 +23,7 @@ Vermelho é só para SLA estourado e erro: `danger` não serve de "destaque".
 
 ## Campo na mesma linha de um botão
 
-Campo e select que dividem a linha com um botão usam `size="sm"` (32 px, raio 6), a altura do botão: "Criar setor", "Adicionar"
+Campo e select que dividem a linha com um botão usam `size="sm"` (32 px, `radius-md`), a altura do botão: "Criar setor", "Adicionar"
 (feriado), painéis Transferir/Encerrar, busca de Contatos. Formulário de página inteira, sem botão na linha, mantém o campo de
 40 px. Ícone de 24 px numa linha de campos de 32 fica centrado (`items-center`).
 

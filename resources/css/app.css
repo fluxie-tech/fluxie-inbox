@@ -93,15 +93,115 @@
     @apply  !mb-0 !leading-tight;
 }
 
-input:focus[data-flux-control],
-textarea:focus[data-flux-control],
-select:focus[data-flux-control] {
-    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-surface;
-}
 
 /* O Flux pinta o título dos grupos do menu com zinc-400 (contraste 2,5:1); usa o cinza de texto secundário do app. */
 [data-flux-sidebar-group] > div.px-3 {
     color: var(--color-ink-3);
+}
+
+/* Botões do Flux (docs/redesenho/02-componentes.md): o Flux desenha em zinc e com o raio do tamanho (o base usa rounded-lg, que no redesenho é 14 px). Cada variante é achada pela classe que o Flux põe nela, e o botão dentro de um flux:button.group fica de fora do que mexe em borda e raio, porque o grupo solda as bordas. */
+[data-flux-button] {
+    transition-property: transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+}
+[data-flux-button].h-10:not([data-flux-button-group] *) { border-radius: var(--radius-md); }
+[data-flux-button].h-6:not([data-flux-button-group] *) { border-radius: var(--radius-sm); }
+
+/* Secundário (filled) e outline: fundo surface, borda line-strong e shadow-1. */
+[data-flux-button][class~="bg-zinc-800/5"],
+[data-flux-button][class~="bg-white"] {
+    background-color: var(--color-surface);
+    border-color: var(--color-line-strong);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+[data-flux-button][class~="bg-zinc-800/5"]:not([data-flux-button-group] *),
+[data-flux-button][class~="bg-white"]:not([data-flux-button-group] *) {
+    border-width: 1px;
+    border-style: solid;
+}
+/* Sutil e fantasma: o texto do Flux é zinc-500 (sutil) e zinc-800 (fantasma). */
+[data-flux-button][class~="text-zinc-500"] { color: var(--color-ink-2); }
+[data-flux-button][class~="text-zinc-800"] { color: var(--color-ink); }
+
+@media (hover: hover) {
+    [data-flux-button][class~="bg-zinc-800/5"]:hover:not(:disabled),
+    [data-flux-button][class~="bg-white"]:hover:not(:disabled),
+    [data-flux-button][class~="bg-transparent"]:hover:not(:disabled) {
+        background-color: var(--color-muted);
+    }
+    [data-flux-button][class~="bg-[var(--color-accent)]"]:hover:not(:disabled) { background-color: var(--color-accent-hover); }
+    [data-flux-button][class~="hover:text-zinc-800"]:hover:not(:disabled) { color: var(--color-ink); }
+}
+[data-flux-button]:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }
+[data-flux-button]:disabled,
+[data-flux-button][aria-disabled="true"] {
+    opacity: .45;
+    box-shadow: none;
+}
+
+/* Campo, área de texto e select: borda line-strong, shadow-1 e, no foco, borda accent com o anel único do app (2 px em accent-content). */
+input[data-flux-control],
+textarea[data-flux-control],
+select[data-flux-control] {
+    background-color: var(--color-surface);
+    border-color: var(--color-line-strong);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+input[data-flux-control]::placeholder,
+textarea[data-flux-control]::placeholder { color: var(--color-ink-3); }
+input[data-flux-control][data-invalid],
+textarea[data-flux-control][data-invalid],
+select[data-flux-control][data-invalid] { border-color: var(--color-danger); }
+input[data-flux-control]:disabled,
+textarea[data-flux-control]:disabled,
+select[data-flux-control]:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+input:focus[data-flux-control],
+textarea:focus[data-flux-control],
+select:focus[data-flux-control] {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: 2px;
+}
+input:focus[data-flux-control]:not([data-invalid]),
+textarea:focus[data-flux-control]:not([data-invalid]),
+select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-accent); }
+
+/* Menu lateral: o Flux pinta o texto de zinc-500 (4,49:1 sobre o canvas) e o hover de zinc-800. O item atual segue em accent-content, vindo do Flux. */
+[data-flux-sidebar-item]:not([data-current]),
+[data-flux-navlist-item]:not([data-current]) { color: var(--color-ink-2); }
+@media (hover: hover) {
+    [data-flux-sidebar-item]:hover:not([data-current]),
+    [data-flux-navlist-item]:hover:not([data-current]) { color: var(--color-ink); background-color: var(--color-muted); }
+}
+
+/* Anel de foco único: os itens do menu e do submenu, o botão e o interruptor repetem o anel de 2 px em accent-content em vez de herdar o do Flux. Na lista que corta o anel de fora, o anel entra (-2px). */
+[data-flux-button]:focus-visible,
+[data-flux-switch]:focus-visible {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: 2px;
+}
+[data-flux-sidebar-item]:focus-visible,
+[data-flux-navlist-item]:focus-visible {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: -2px;
+}
+
+/* Alvo mínimo de 24 px (WCAG 2.5.8): o interruptor tem 32x20 e o checkbox nativo do editor, 13x13. O interruptor ganha 2 px de área de toque acima e abaixo; o checkbox nativo cresce. */
+[data-flux-switch]::after {
+    content: "";
+    position: absolute;
+    inset: -2px 0;
+}
+input[type="checkbox"]:not([data-flux-control]):not(.sr-only) {
+    width: 1.5rem;
+    height: 1.5rem;
+    accent-color: var(--color-accent);
 }
 
 @layer theme {
