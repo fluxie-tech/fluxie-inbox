@@ -170,7 +170,7 @@
             </div>
         </aside>
 
-        <aside x-show="panel === 'props'" class="w-72 shrink-0 space-y-4 overflow-y-auto border-s border-line bg-surface p-4" aria-label="Propriedades do bloco">
+        <aside x-show="panel === 'props'" data-flow-props class="w-72 shrink-0 space-y-4 overflow-y-auto border-s border-line bg-surface p-4" aria-label="Propriedades do bloco">
             <template x-if="selected">
                 <div class="space-y-3">
                     <p class="text-sm font-semibold text-ink" x-text="blockLabel(selected.type)"></p>

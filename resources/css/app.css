@@ -302,7 +302,7 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
     position: absolute;
     inset: -2px 0;
 }
-input[type="checkbox"]:not([data-flux-control]):not(.sr-only) {
+[data-flow-props] input[type="checkbox"]:not([data-flux-control]):not(.sr-only) {
     width: 1.5rem;
     height: 1.5rem;
     accent-color: var(--color-accent);
