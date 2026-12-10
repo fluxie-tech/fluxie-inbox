@@ -90,6 +90,9 @@ final class TicketQueueQuery
     {
         $sort = $pending ? QueueSort::RECENTE : $sort;
 
+        // Com texto na busca a Automação entra mesmo com o botão desligado (quem procura um nome não pode ouvir "nada encontrado" por causa dela); em Meus nunca.
+        $searching = trim($search) !== '' && $tab !== 'meus';
+
         return Ticket::query()
             ->open()
             ->visibleTo($user)
@@ -99,8 +102,8 @@ final class TicketQueueQuery
                 ->selectRaw(self::PREVIEW_SQL)->whereColumn('ticket_id', 'tickets.id')->orderByDesc('sent_at')->orderByDesc('id')->limit(1)])
             ->when($pending,
                 fn (Builder $q) => $q->where('status', TicketStatus::PENDENTE->value),
-                fn (Builder $q) => $q->where('status', '<>', TicketStatus::PENDENTE->value)
-                    ->when($tab === 'aguardando', fn (Builder $q) => $q->where('status', TicketStatus::AGUARDANDO->value))
+                fn (Builder $q) => $q->when(! $searching, fn (Builder $q) => $q->where('status', '<>', TicketStatus::PENDENTE->value))
+                    ->when($tab === 'aguardando', fn (Builder $q) => $q->whereIn('status', $searching ? [TicketStatus::AGUARDANDO->value, TicketStatus::PENDENTE->value] : [TicketStatus::AGUARDANDO->value]))
                     ->when($tab === 'meus', fn (Builder $q) => $q->where('assigned_user_id', $user->id)))
             ->when($tagId !== null, fn (Builder $q) => TicketQueue::withTag($q, (int) $tagId))
             ->tap(fn (Builder $q) => TicketTextSearch::apply($q, $search))

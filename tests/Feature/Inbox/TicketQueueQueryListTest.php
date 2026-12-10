@@ -67,6 +67,9 @@ class TicketQueueQueryListTest extends TestCase
             'Todos ligado com busca: a busca vale' => ['todos', 'Zeferino', true, ['pendente']],
             'Todos ligado com busca sem resultado' => ['todos', 'Ninguém', true, []],
             'Meus ligado: o botão não existe, vale a aba' => ['meus', '', true, ['meu']],
+            'Todos com busca e botão desligado: a Automação entra' => ['todos', 'Zeferino', false, ['pendente']],
+            'Aguardando com busca e botão desligado: a Automação entra' => ['aguardando', 'Zeferino', false, ['pendente']],
+            'Meus com busca: a Automação não entra' => ['meus', 'Zeferino', false, []],
         ];
     }
 
