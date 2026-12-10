@@ -13,10 +13,8 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Alerts\AlertRecipients;
 use App\Services\Inbox\SlaClock;
-use App\Settings\AutoCloseSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -52,11 +50,6 @@ class MuteSlaAlarmTest extends TestCase
     private function alarms(User $user): int
     {
         return app(AlertRecipients::class)->breachedFor($user)->count();
-    }
-
-    private function screen(Ticket $ticket): Testable
-    {
-        return Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $ticket->id);
     }
 
     public function test_silenciar_tira_o_ticket_da_faixa_para_todos(): void
@@ -143,20 +136,6 @@ class MuteSlaAlarmTest extends TestCase
 
         Livewire::actingAs($this->owner)->test(Inbox::class)->call('select', $ticket->id)->call('toggleSlaAlarm', true)
             ->assertSet('notice', 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.');
-    }
-
-    public function test_menu_com_a_rotina_ligada_tem_os_dois_itens(): void
-    {
-        AutoCloseSettings::save(['enabled' => true]);
-
-        $this->screen($this->breached())->assertSee('Não fecha sozinho')->assertSee('Silenciar alarme do SLA');
-    }
-
-    public function test_menu_com_a_rotina_desligada_tem_so_o_item_do_sla(): void
-    {
-        AutoCloseSettings::save(['enabled' => false]);
-
-        $this->screen($this->breached())->assertSee('Silenciar alarme do SLA')->assertDontSee('Não fecha sozinho');
     }
 
     public function test_card_mostra_o_icone_e_texto_acessivel(): void

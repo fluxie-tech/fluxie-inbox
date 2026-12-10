@@ -311,9 +311,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
   - avatares de quem está vendo.
 - **Faixas:** Automação (texto de hoje) e Encerrado (`ok`: "Encerrado · motivo. Se o cliente escrever de novo, abre um ticket novo.").
 **Critérios:**
-- [ ] Não há Assumir nem Tomar no cabeçalho.
-- [ ] Um primário só.
-- [ ] O SLA é anunciado só quando muda.
+- [x] Não há Assumir nem Tomar no cabeçalho.
+- [x] Um primário só.
+- [x] O SLA é anunciado só quando muda.
 **Verificação:** `--filter "InboxHeader|TicketDetailsBlocks|InboxPending|InboxRouting|RoutingPolicy|MuteSlaAlarm|ClaimOnReply"`; DevTools nos 4 estados
 **Arquivos:** `partials/header.blade.php`, `partials/composer.blade.php`, `inbox.blade.php`, `conversation-header-line.blade.php`
 **Depende de:** 8, 16

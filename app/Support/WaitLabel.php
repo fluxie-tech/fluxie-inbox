@@ -11,6 +11,12 @@ use Carbon\CarbonInterface;
  */
 final class WaitLabel
 {
+    /** A linha do cabeçalho da conversa: "Espera 13 min · SLA 15 min" (sem prazo de SLA agendado, só a espera). */
+    public static function header(CarbonInterface $since, CarbonInterface $now, ?int $slaMinutes): string
+    {
+        return 'Espera '.self::narrow($since, $now).($slaMinutes === null ? '' : " · SLA {$slaMinutes} min");
+    }
+
     public static function narrow(CarbonInterface $since, CarbonInterface $now): string
     {
         $seconds = (int) max(0, round($since->diffInSeconds($now, false)));

@@ -25,4 +25,13 @@ class WaitLabelTest extends TestCase
 
         $this->assertSame($text, WaitLabel::narrow($now->subSeconds($seconds), $now));
     }
+
+    public function test_o_cabecalho_da_conversa_diz_a_espera_e_o_prazo_do_sla(): void
+    {
+        $now = CarbonImmutable::parse('2026-11-07 12:00:00');
+
+        $this->assertSame('Espera 13 min · SLA 15 min', WaitLabel::header($now->subMinutes(13), $now, 15));
+        $this->assertSame('Espera agora · SLA 15 min', WaitLabel::header($now->subSeconds(10), $now, 15));
+        $this->assertSame('Espera 2 h', WaitLabel::header($now->subHours(2), $now, null));
+    }
 }

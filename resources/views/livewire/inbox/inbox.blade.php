@@ -31,6 +31,18 @@
         @if ($ticket)
             @include('livewire.inbox.partials.header')
 
+            @if ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
+                @php
+                    $closeLabel = $ticket->closeReason?->name ?? $ticket->closed_reason?->label();
+                @endphp
+                <div wire:key="conversation-closed" class="border-b border-line bg-ok-soft px-4 py-2 text-xs text-ok" role="status">
+                    <p>Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}. Se o cliente escrever de novo, abre um ticket novo.</p>
+                    @if ($ticket->close_summary)
+                        <p class="mt-0.5 max-h-16 overflow-y-auto break-words text-ink-2">{{ $ticket->close_summary }}</p>
+                    @endif
+                </div>
+            @endif
+
             @if ($panel === 'transfer')
                 @include('livewire.inbox.partials.transfer')
             @elseif ($panel === 'close')
