@@ -3,11 +3,12 @@
 namespace Tests\Unit;
 
 use App\Enums\TagColor;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ThemeTokensTest extends TestCase
 {
-    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground'];
+    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground', 'line-strong', 'accent-hover', 'ok-soft', 'danger-soft', 'bot-soft'];
 
     private function css(): string
     {
@@ -80,8 +81,8 @@ class ThemeTokensTest extends TestCase
     public function test_bolha_da_equipe_tem_token_proprio_e_texto_legivel(): void
     {
         $themes = $this->themes();
-        $this->assertSame('#e4e4e7', $themes['light']['bubble-out'] ?? null);
-        $this->assertSame('#52525b', $themes['dark']['bubble-out'] ?? null);
+        $this->assertSame('#ddebff', strtolower($themes['light']['bubble-out'] ?? ''));
+        $this->assertSame('#1b3358', strtolower($themes['dark']['bubble-out'] ?? ''));
 
         foreach ($themes as $theme => $t) {
             $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink'], $t['bubble-out']), "{$theme}: ink sobre bubble-out");
@@ -245,6 +246,27 @@ class ThemeTokensTest extends TestCase
                 }
             }
             $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['accent-foreground'], $t['accent']), "{$theme}: accent-foreground sobre accent");
+        }
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function paresDeTexto(): array
+    {
+        return [
+            'accent-foreground sobre accent-hover' => ['accent-foreground', 'accent-hover'],
+            'ok sobre ok-soft' => ['ok', 'ok-soft'],
+            'danger sobre danger-soft' => ['danger', 'danger-soft'],
+            'bot sobre bot-soft' => ['bot', 'bot-soft'],
+            'ink sobre bot-soft' => ['ink', 'bot-soft'],
+            'read sobre bubble-out' => ['read', 'bubble-out'],
+        ];
+    }
+
+    #[DataProvider('paresDeTexto')]
+    public function test_pares_do_redesenho_passam_de_4_5_para_1_nos_dois_temas(string $text, string $ground): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t[$text], $t[$ground]), "{$theme}: {$text} sobre {$ground}");
         }
     }
 
