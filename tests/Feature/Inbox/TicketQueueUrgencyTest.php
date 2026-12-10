@@ -108,11 +108,11 @@ class TicketQueueUrgencyTest extends TestCase
     public function test_o_resumo_aparece_na_fila_so_quando_alguem_espera_resposta(): void
     {
         $queue = Livewire::actingAs($this->me)->test(Queue::class);
-        $queue->assertDontSeeText('esperando resposta');
+        $queue->assertDontSeeText('fora do SLA');
 
         $this->ticket(['sla_due_at' => now()->subMinute()]);
         $this->ticket();
-        $queue->call('$refresh')->assertSeeText('esperando resposta')->assertSeeText('fora do SLA');
+        $queue->call('$refresh')->assertSeeText('1 fora do SLA')->assertSeeText('2 esperando')->assertSeeText('mais antiga');
     }
 
     public function test_ver_fora_do_sla_vai_para_todos_em_mais_urgente_sem_busca_nem_etiqueta_e_foca_o_primeiro_card(): void

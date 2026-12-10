@@ -539,18 +539,18 @@ flow-node { display: block; }
     [data-hide-below-lg] { display: none; }
 }
 
-/* Resumo de urgência da Fila: cartão `surface` com três colunas separadas por linha vertical; "fora do SLA" é o botão. */
-.urg { display: flex; overflow: hidden; border: 1px solid var(--color-line); border-radius: .5rem; background-color: var(--color-surface); }
-.urg-cell { display: flex; min-width: 0; flex: 1 1 0; flex-direction: column; gap: .125rem; padding: .5rem .75rem; text-align: start; }
-.urg-cell + .urg-cell { border-inline-start: 1px solid var(--color-line); }
-.urg-value { display: flex; align-items: center; gap: .25rem; font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-ink); }
-.urg-caption { font-size: .75rem; color: var(--color-ink-2); }
-.urg-cell--danger .urg-value { color: var(--color-danger); }
-.urg-cell--ok .urg-value { color: var(--color-ok); }
-button.urg-cell { cursor: pointer; }
-button.urg-cell:focus-visible { outline-offset: -2px; }
+/* Resumo de urgência da Fila: uma linha de texto ao lado do título; "fora do SLA" é o botão. */
+.urg-row { container-type: inline-size; }
+.urg { display: flex; min-width: 0; align-items: center; gap: .25rem; white-space: nowrap; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
+/* A coluna da Fila é estreita: só o "fora do SLA" cabe ao lado do título; "esperando" e "mais antiga" entram quando há espaço (o texto completo fica no `title`). */
+.urg-more, .urg-oldest { display: none; }
+@container (min-width: 17rem) { .urg-more { display: inline; } }
+@container (min-width: 24rem) { .urg-oldest { display: inline; } }
+.urg-overdue, .urg-ok { display: inline-flex; align-items: center; gap: .25rem; font-weight: 700; }
+.urg-overdue { cursor: pointer; border-radius: .25rem; color: var(--color-danger); }
+.urg-ok { color: var(--color-ok); }
 @media (hover: hover) {
-    button.urg-cell:hover { background-color: var(--color-muted); }
+    .urg-overdue:hover { text-decoration: underline; }
 }
 
 /* Cards da Fila fora da tela não são desenhados; o `auto` guarda a altura real depois do primeiro desenho (reserva = moda medida em 1080p com 205 cards). Sem `overflow` no card, o selo de canal (-end-1 -bottom-1) segue visível. */

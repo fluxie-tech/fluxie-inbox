@@ -9,68 +9,45 @@
     data-presence-ttl="{{ config('presence.state_ttl_seconds') }}"
 >
     <header class="border-b border-line p-4">
+        @php
+            $closedTab = $tab === 'encerrados';
+            $oldest = $urgency['oldestSince'];
+        @endphp
+        {{-- Linha 1: título, urgência em texto (só com alguém esperando) e as ações. O leitor de tela é avisado só quando "fora do SLA" muda; o resto (`aria-live="off"`, a espera sobe sozinha) não é anunciado. --}}
         <div class="flex items-center justify-between gap-2">
-            <div class="flex min-w-0 items-center gap-3">
+            <div class="urg-row flex min-w-0 flex-1 items-baseline gap-x-3">
                 <h1 class="text-base font-semibold text-ink">Fila</h1>
-                <livewire:account.queue-density />
+                @if ($urgency['waiting'] > 0)
+                    <p class="urg" role="status" aria-label="Resumo de urgência" title="{{ $urgency['waiting'] }} esperando{{ $oldest !== null ? ' · mais antiga '.\App\Support\WaitLabel::narrow($oldest, now()) : '' }}" data-testid="queue-urgency">
+                        @if ($urgency['overdue'] > 0)
+                            <button type="button" class="urg-overdue" wire:click="showOverdue" data-testid="queue-urgency-overdue"><flux:icon.exclamation-triangle variant="micro" aria-hidden="true" />{{ $urgency['overdue'] }} fora do SLA</button>
+                        @else
+                            <span class="urg-ok"><flux:icon.check variant="micro" aria-hidden="true" />0 fora do SLA</span>
+                        @endif
+                        <span class="urg-more" aria-live="off">· {{ $urgency['waiting'] }} esperando</span>
+                        @if ($oldest !== null)
+                            <span class="urg-oldest" aria-live="off">· mais antiga <span wire:key="urg-oldest-{{ $oldest->timestamp }}" x-data="relativeTime('{{ $oldest->toIso8601String() }}')" x-text="label">{{ \App\Support\WaitLabel::narrow($oldest, now()) }}</span></span>
+                        @endif
+                    </p>
+                @endif
             </div>
-            <div class="flex items-center gap-1">
+            <div class="flex shrink-0 items-center gap-1">
+                <livewire:account.queue-density />
                 <flux:button size="sm" variant="primary" icon="pencil-square" aria-label="Nova conversa" tooltip="Nova conversa" x-on:click="$dispatch('start-conversation')" />
             </div>
         </div>
 
-        {{-- Resumo de urgência: só aparece com alguém esperando. O leitor de tela é avisado só quando "fora do SLA" muda; as outras duas colunas (`aria-live="off"`, a espera sobe sozinha) não são anunciadas. --}}
-        @if ($urgency['waiting'] > 0)
-            @php
-                $oldest = $urgency['oldestSince'];
-            @endphp
-            <div class="urg mt-3" role="status" aria-label="Resumo de urgência" data-testid="queue-urgency">
-                <div class="urg-cell" aria-live="off">
-                    <span class="urg-value">{{ $urgency['waiting'] }}</span>
-                    <span class="urg-caption">esperando resposta</span>
-                </div>
-                @if ($urgency['overdue'] > 0)
-                    <button type="button" class="urg-cell urg-cell--danger" wire:click="showOverdue" data-testid="queue-urgency-overdue">
-                        <span class="urg-value"><flux:icon.exclamation-triangle variant="micro" aria-hidden="true" />{{ $urgency['overdue'] }}</span>
-                        <span class="urg-caption">fora do SLA</span>
-                    </button>
-                @else
-                    <div class="urg-cell urg-cell--ok">
-                        <span class="urg-value"><flux:icon.check variant="micro" aria-hidden="true" />0</span>
-                        <span class="urg-caption">fora do SLA</span>
-                    </div>
-                @endif
-                <div class="urg-cell" aria-live="off">
-                    @if ($oldest !== null)
-                        <span class="urg-value" wire:key="urg-oldest-{{ $oldest->timestamp }}" x-data="relativeTime('{{ $oldest->toIso8601String() }}')" x-text="label">{{ \App\Support\WaitLabel::narrow($oldest, now()) }}</span>
-                    @endif
-                    <span class="urg-caption">espera mais antiga</span>
-                </div>
-            </div>
-        @endif
-
-        {{-- Ordem sempre à vista; em Encerrados (sempre pelo encerramento mais recente) fica desabilitada, com o motivo escrito. --}}
-        @php
-            $closedTab = $tab === 'encerrados';
-        @endphp
-        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <flux:radio.group wire:model.live="sort" variant="segmented" size="sm" aria-label="Ordem da fila" class="w-fit" :disabled="$closedTab">
-                <flux:radio value="urgente" icon="fire" icon:variant="micro" :disabled="$closedTab" class="px-2.5! text-xs!">Mais urgente</flux:radio>
-                <flux:radio value="recente" icon="clock" icon:variant="micro" :disabled="$closedTab" class="px-2.5! text-xs!">Mais recente</flux:radio>
-            </flux:radio.group>
-            @if ($closedTab)
-                <p class="text-xs text-ink-2">Encerrados ficam pela data de encerramento</p>
-            @endif
-        </div>
-
-        {{-- A busca está sempre à vista e só estreita o que a pessoa já vê (nome, telefone ou protocolo); Esc dentro do campo limpa o termo. O filtro de etiqueta (botão de funil) só existe com etiquetas cadastradas e vale ao escolher. --}}
+        {{-- Linha 2: busca, filtro de etiqueta (só existe com etiquetas cadastradas, vale ao escolher) e ordem. A busca (sem texto dentro; o nome acessível diz o que ela procura) só estreita o que a pessoa já vê (nome, telefone ou protocolo); Esc dentro do campo limpa o termo. A ordem alterna entre os dois modos; em Encerrados (sempre pelo encerramento mais recente) fica desabilitada, com o motivo no nome acessível. --}}
         @php
             $tags = $contactTags->concat($ticketTags);
             $activeTag = $tagId === null ? null : $tags->firstWhere('id', $tagId);
+            $urgent = $sort !== 'recente';
+            $sortLabel = 'Ordem: '.($urgent ? 'mais urgente' : 'mais recente');
+            $sortHint = $closedTab ? 'Encerrados ficam pela data de encerramento' : 'Trocar para '.($urgent ? 'mais recente' : 'mais urgente');
         @endphp
         <div class="mt-3 flex items-center gap-2">
             <div class="min-w-0 flex-1" x-data="queueSearch" x-on:keydown.escape="escape">
-                <flux:input data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" placeholder="Nome, telefone ou protocolo" aria-label="Buscar na fila" autocomplete="off" maxlength="100" />
+                <flux:input data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" aria-label="Buscar por nome, telefone ou protocolo" autocomplete="off" maxlength="100" />
             </div>
 
             @if ($tags->isNotEmpty())
@@ -82,6 +59,8 @@
                     <x-tag-picker :tags="$tags" grouped label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />
                 </x-popover>
             @endif
+
+            <flux:button size="sm" variant="subtle" class="shrink-0" :icon="$urgent ? 'fire' : 'clock'" :aria-label="$closedTab ? $sortLabel.'. '.$sortHint : $sortLabel" :tooltip="$sortHint" :disabled="$closedTab" wire:click="setQueueSort('{{ $urgent ? 'recente' : 'urgente' }}')" data-testid="queue-sort" />
         </div>
 
         @if ($activeTag !== null)

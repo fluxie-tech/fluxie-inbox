@@ -31,6 +31,23 @@ class QueueDensityTest extends TestCase
         $this->assertSame(QueueDensity::COMPACTO, $user->fresh()->queue_density);
     }
 
+    public function test_alternar_troca_a_densidade_nos_dois_sentidos_e_grava_na_conta(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)->test(QueueDensityComponent::class)
+            ->call('toggle')
+            ->assertSet('density', 'compacto')
+            ->assertDispatched('queue-density-changed', density: 'compacto');
+        $this->assertSame(QueueDensity::COMPACTO, $user->fresh()->queue_density);
+
+        Livewire::actingAs($user->fresh())->test(QueueDensityComponent::class)
+            ->call('toggle')
+            ->assertSet('density', 'confortavel')
+            ->assertDispatched('queue-density-changed', density: 'confortavel');
+        $this->assertSame(QueueDensity::CONFORTAVEL, $user->fresh()->queue_density);
+    }
+
     public function test_valor_fora_do_enum_nao_grava_e_volta_ao_salvo(): void
     {
         $user = User::factory()->create();

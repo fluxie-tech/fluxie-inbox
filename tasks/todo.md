@@ -211,6 +211,23 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Depende de:** 12
 **Tamanho:** M
 
+## Tarefa 13b: Cabeçalho da Fila compacto (pedido do dono, 10/12, com prints marcados)  [testes]
+**Descrição:** o cabeçalho passa de 5 linhas para 3, sem espaço vazio.
+- **L1:** "Fila", seguido da urgência em uma linha de texto: "⚠ N fora do SLA · N esperando · espera mais antiga". O "fora do SLA" continua sendo um botão que leva ao primeiro card, e com zero aparece "0" em `ok`. À direita ficam o botão de densidade e o "Nova conversa" (`pencil-square`).
+- **L2:** a busca, o botão de etiqueta (`funnel`) e o botão de ordem (`fire`/`clock`). A ordem vira um botão de ícone que alterna entre os dois modos, com rótulo acessível ("Ordem: mais urgente") e tooltip. Em Encerrados ele fica desabilitado, e o motivo fica no tooltip ("Encerrados ficam pela data de encerramento").
+- **L3:** as abas.
+- **Densidade:** vira um botão de ícone único que alterna, com o tooltip "Ver compacto" ou "Ver confortável".
+- **Sai:** o cartão `.urg` alto e os dois segmentados (ordem e densidade).
+- **Não muda:** o comportamento, o `role="status"` com anúncio só do "fora do SLA", as preferências salvas por pessoa e o `showOverdue()`.
+**Critérios:**
+- [x] O primeiro card começa logo depois de 3 linhas de cabeçalho, em 1280 px.
+- [x] A ordem e a densidade continuam salvas e funcionam pelo teclado.
+- [x] O motivo de Encerrados aparece para quem usa leitor de tela.
+**Verificação:** `--filter "QueueOrder|QueueDensity|TicketQueueUrgency|ViewConventions"` e `tests/js/queue-focus`; DevTools em 1280 e 1920 px.
+**Arquivos:** `queue.blade.php`, `account/queue-density.blade.php`, `app.css`, testes de ordem e densidade.
+**Depende de:** 13
+**Tamanho:** S
+
 ## Tarefa 14: Card, linhas 1 e 2 (tempo de SLA e "Você:")  [testes]
 **Descrição:**
 - Entra o prefixo "Você: " no `PREVIEW_SQL`.

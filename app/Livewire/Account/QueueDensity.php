@@ -23,6 +23,13 @@ class QueueDensity extends Component
         $this->density = $this->saved()->value;
     }
 
+    /** Botão único do cabeçalho: alterna entre Confortável e Compacto. */
+    public function toggle(): void
+    {
+        $this->density = $this->density === Density::COMPACTO->value ? Density::CONFORTAVEL->value : Density::COMPACTO->value;
+        $this->updatedDensity($this->density);
+    }
+
     public function updatedDensity(string $value): void
     {
         $chosen = Density::tryFrom($value);
