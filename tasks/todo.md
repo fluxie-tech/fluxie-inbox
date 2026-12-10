@@ -236,8 +236,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - A prévia fica em `ink` quando há não lidas e em `ink-2` quando não há.
 - "Digitando…" em itálico, com reduced-motion respeitado.
 **Critérios:**
-- [ ] Os 4 estados aparecem com número ou texto e ícone, nunca só cor.
-- [ ] "Você:" aparece e a Fila redesenha quando ele muda.
+- [x] Os 4 estados aparecem com número ou texto e ícone, nunca só cor.
+- [x] "Você:" aparece e a Fila redesenha quando ele muda.
 **Verificação:** `--filter "QueueCard|InboxSla|WaitLabel|RealtimeRefresh"` + `tests/js/relative-time`
 **Arquivos:** `queue-card.blade.php`, `TicketQueueQuery.php`, `app.css` (e `WaitLabel.php` com `relative-time.js`, se o texto mudar)
 **Depende de:** 7, 9
