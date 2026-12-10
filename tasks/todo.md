@@ -201,9 +201,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Com etiqueta ativa: o botão fica destacado e aparece o chip "× Etiqueta".
 - As abas ficam Todos, Aguardando, Meus e Encerrados, sem o menu "Mais".
 **Critérios:**
-- [ ] O filtro continua valendo para os dois escopos.
-- [ ] Esc e clique fora fecham o popover e devolvem o foco ao botão.
-- [ ] Sem etiquetas cadastradas, o botão não aparece.
+- [x] O filtro continua valendo para os dois escopos.
+- [x] Esc e clique fora fecham o popover e devolvem o foco ao botão.
+- [x] Sem etiquetas cadastradas, o botão não aparece.
 **Verificação:** `--filter "QueueFilter|QueueSearch|ViewSwitch|TagPicker"` + `tests/js/tag-filter`; DevTools
 **Arquivos:** `queue.blade.php`, `queue-search.js`, `tag-picker.blade.php`, `popover.blade.php`
 **Testes que mudam:** `InboxQueueFilterTest`, `QueueSearchTest`, `InboxViewSwitchTest`, `TagPickerTest`, `ViewConventionsTest`, `tag-filter.test.mjs`

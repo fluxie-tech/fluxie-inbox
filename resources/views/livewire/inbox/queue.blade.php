@@ -8,14 +8,13 @@
     data-client-presence="{{ json_encode($clientPresence, JSON_THROW_ON_ERROR) }}"
     data-presence-ttl="{{ config('presence.state_ttl_seconds') }}"
 >
-    <header class="border-b border-line p-4" x-data="queueSearch" data-open="{{ $search !== '' ? '1' : '0' }}" x-on:keydown.escape="escape">
+    <header class="border-b border-line p-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex min-w-0 items-center gap-3">
                 <h1 class="text-base font-semibold text-ink">Fila</h1>
                 <livewire:account.queue-density />
             </div>
             <div class="flex items-center gap-1">
-                <flux:button size="sm" variant="subtle" icon="magnifying-glass" aria-label="Buscar na fila" tooltip="Buscar na fila" x-on:click="toggle" x-bind:aria-expanded="open" />
                 <flux:button size="sm" variant="primary" icon="pencil-square" aria-label="Nova conversa" tooltip="Nova conversa" x-on:click="$dispatch('start-conversation')" />
             </div>
         </div>
@@ -64,41 +63,39 @@
             @endif
         </div>
 
-        {{-- A busca só estreita o que o usuário já vê (nome, telefone ou protocolo); fechar o campo a limpa. --}}
-        <div x-show="open" x-cloak class="mt-3">
-            <flux:input x-ref="field" data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" placeholder="Nome, telefone ou protocolo" aria-label="Buscar na fila" autocomplete="off" maxlength="100" />
-        </div>
-
-        {{-- Três visões do dia a dia sempre à mão; a rara (histórico recente) fica no menu "Mais". --}}
+        {{-- A busca está sempre à vista e só estreita o que a pessoa já vê (nome, telefone ou protocolo); Esc dentro do campo limpa o termo. O filtro de etiqueta (botão de funil) só existe com etiquetas cadastradas e vale ao escolher. --}}
         @php
-            $more = ['encerrados' => 'Encerrados'];
-            $moreActive = array_key_exists($tab, $more);
+            $tags = $contactTags->concat($ticketTags);
+            $activeTag = $tagId === null ? null : $tags->firstWhere('id', $tagId);
         @endphp
         <div class="mt-3 flex items-center gap-2">
-            <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" class="min-w-0 flex-1" aria-label="Visão da fila">
+            <div class="min-w-0 flex-1" x-data="queueSearch" x-on:keydown.escape="escape">
+                <flux:input data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" placeholder="Nome, telefone ou protocolo" aria-label="Buscar na fila" autocomplete="off" maxlength="100" />
+            </div>
+
+            @if ($tags->isNotEmpty())
+                <x-popover id="queue-tag-filter" label="Filtrar por etiqueta" class="shrink-0" width="w-72">
+                    <x-slot:trigger>
+                        <flux:button size="sm" :variant="$tagId === null ? 'subtle' : 'filled'" icon="funnel" aria-label="Filtrar por etiqueta" tooltip="Filtrar por etiqueta" :aria-pressed="$tagId === null ? 'false' : 'true'" data-popover-trigger x-on:click="toggle" x-bind:aria-expanded="open" aria-controls="queue-tag-filter" />
+                    </x-slot:trigger>
+
+                    <x-tag-picker :tags="$tags" grouped label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />
+                </x-popover>
+            @endif
+        </div>
+
+        @if ($activeTag !== null)
+            <flux:button size="xs" variant="filled" icon="x-mark" class="mt-2 max-w-full" wire:click="$set('tagId', null)" aria-label="Remover filtro: {{ $activeTag->name }}"><span class="truncate">{{ $activeTag->name }}</span></flux:button>
+        @endif
+
+        <div class="mt-3">
+            <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" aria-label="Visão da fila">
                 <flux:radio value="todos" data-testid="tab-todos" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Todos</flux:radio>
                 <flux:radio value="aguardando" data-testid="tab-aguardando" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Aguardando @if (! empty($tabCounts['aguardando']))<span data-testid="tab-count-aguardando" class="tabular-nums text-ink-2">{{ $tabCounts['aguardando'] }}</span>@endif</flux:radio>
                 <flux:radio value="meus" data-testid="tab-meus" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Meus @if (! empty($tabCounts['meus']))<span data-testid="tab-count-meus" class="tabular-nums text-ink-2">{{ $tabCounts['meus'] }}</span>@endif</flux:radio>
+                <flux:radio value="encerrados" data-testid="tab-encerrados" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Encerrados</flux:radio>
             </flux:radio.group>
-
-            <flux:dropdown position="bottom" align="end">
-                <flux:button size="sm" :variant="$moreActive ? 'filled' : 'subtle'" :icon-trailing="$moreActive ? null : 'chevron-down'" class="shrink-0 px-2! text-xs!" data-testid="tab-more" aria-label="{{ $moreActive ? $more[$tab].' (mais visões da fila)' : 'Mais visões da fila' }}">
-                    {{ $moreActive ? $more[$tab] : 'Mais' }}
-                </flux:button>
-
-                <flux:menu>
-                    @foreach ($more as $key => $label)
-                        <flux:menu.item wire:click="$set('tab', '{{ $key }}')" :icon="$tab === $key ? 'check' : null" :suffix="empty($tabCounts[$key]) ? null : (string) $tabCounts[$key]" data-testid="tab-{{ $key }}">{{ $label }}</flux:menu.item>
-                    @endforeach
-                </flux:menu>
-            </flux:dropdown>
         </div>
-
-        @if ($contactTags->isNotEmpty() || $ticketTags->isNotEmpty())
-            <div class="mt-3">
-                <x-tag-picker :tags="$contactTags->concat($ticketTags)" grouped label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />
-            </div>
-        @endif
     </header>
 
     <div class="vt-queue-list relative min-h-0 flex-1 overflow-y-auto">

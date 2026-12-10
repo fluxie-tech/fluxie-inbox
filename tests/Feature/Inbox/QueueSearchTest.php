@@ -46,7 +46,7 @@ class QueueSearchTest extends TestCase
 
     public function test_a_fila_tem_o_campo_de_busca(): void
     {
-        $this->page()->assertSeeHtml('data-testid="queue-search-field"');
+        $this->page()->assertSee('Nome, telefone ou protocolo');
     }
 
     public function test_acha_pelo_nome_parcial_sem_diferenciar_maiuscula(): void
