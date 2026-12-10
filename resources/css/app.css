@@ -194,6 +194,14 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     outline: 2px solid var(--color-accent-content);
     outline-offset: -2px;
 }
+/* Sem transição no foco: o `transition` do Tailwind inclui outline-color, e o anel "piscava" passando pela cor do texto (ink-2) até chegar em accent-content. */
+:focus-visible { transition-property: none; }
+
+/* Mensagem de erro de campo: 12 px (o Flux usa text-sm). */
+[data-flux-error] { font-size: .75rem; line-height: 1rem; }
+
+/* Nome no rodapé do menu lateral: o Flux o pinta de zinc-500 (4,49:1 sobre o canvas); usa ink-2. */
+[data-flux-sidebar-profile] > span { color: var(--color-ink-2); }
 
 /* Seleção segmentada (Fila, Relatórios, Aparência): trilho muted com borda line; o item ligado sobe para surface com shadow-1 e texto ink, dos dois temas (o contador ink-2 do item ligado passa de 4,5:1 sobre surface). Item de 26 px no desktop (trilho sm de 34 px menos 3 px de folga e 1 px de borda) e de 40 px no toque (trilho de 44 px). */
 [data-flux-radio-group-segmented] {
