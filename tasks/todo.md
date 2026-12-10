@@ -363,9 +363,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - A frase vem de `TicketTimeline::sentence()`.
 - A assinatura da página (`TranscriptSync`) passa a contar os eventos.
 **Critérios:**
-- [ ] Um evento novo aparece sem recarregar.
-- [ ] A paginação não muda.
-- [ ] O orçamento de consultas se mantém.
+- [x] Um evento novo aparece sem recarregar.
+- [x] A paginação não muda.
+- [x] O orçamento de consultas se mantém.
 **Verificação:** `--filter "Transcript|InboxQueryCount|MessageView"`
 **Arquivos:** `TranscriptQuery.php`, `TranscriptTimeline.php`, `TimelineRow.php`, `TranscriptSync.php`, `TranscriptPage.php`
 **Tamanho:** M

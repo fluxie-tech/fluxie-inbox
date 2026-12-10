@@ -6,11 +6,13 @@ use App\Enums\UserRole;
 use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\TranscriptQuery;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** A página da conversa: as últimas mensagens, o aviso de que há mais antigas e as notas do intervalo carregado. */
@@ -166,17 +168,6 @@ class TranscriptQueryTest extends TestCase
         $this->assertTrue($page['capped']);
     }
 
-    public function test_ticket_invisivel_nao_devolve_nada(): void
-    {
-        $this->mensagens(3);
-        $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
-
-        $page = app(TranscriptQuery::class)->range($outro, $this->ticket->id, null, null);
-
-        $this->assertCount(0, $page['messages']);
-    }
-
     private function consulta(): TranscriptQuery
     {
         return app(TranscriptQuery::class);
@@ -302,6 +293,7 @@ class TranscriptQueryTest extends TestCase
     public function test_intervalo_de_ticket_invisivel_nao_devolve_nada(): void
     {
         $this->mensagens(2);
+        $this->ticketEvent($this->ticket, 'claimed', now());
         $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
 
@@ -309,6 +301,7 @@ class TranscriptQueryTest extends TestCase
 
         $this->assertCount(0, $r['messages']);
         $this->assertCount(0, $r['notes']);
+        $this->assertCount(0, $r['events']);
         $this->assertNull($r['lead']);
         $this->assertSame([], $r['quoted']);
     }
@@ -322,24 +315,77 @@ class TranscriptQueryTest extends TestCase
         $this->assertSame(['hasMore' => false, 'capped' => false], $this->consulta()->more($this->ticket, null));
     }
 
-    public function test_assinatura_das_notas_por_pagina(): void
+    public function test_assinatura_das_notas_e_dos_eventos_por_pagina(): void
     {
         $t = now()->startOfSecond();
         $corte = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
         $antes = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subMinute()]);
         $noCursor = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t]);
         $depois = TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->addMinute()]);
+        $eventoAntes = $this->ticketEvent($this->ticket, 'claimed', $t->copy()->subMinute());
+        $eventoNoCursor = $this->ticketEvent($this->ticket, 'closed', $t);
+        // Um tipo que a conversa não mostra não muda a assinatura.
+        $this->ticketEvent($this->ticket, 'sla_breached', $t->copy()->addMinute());
         $cursor = $this->cursorDe($corte);
         $paginas = [['id' => 1, 'from' => null, 'to' => $cursor], ['id' => 2, 'from' => $cursor, 'to' => null]];
 
-        $this->assertSame([1 => '1:'.$antes->id, 2 => '2:'.$depois->id], $this->consulta()->noteSignatures($this->ticket, $paginas));
+        $this->assertSame([
+            1 => ['notes' => '1:'.$antes->id, 'events' => '1:'.$eventoAntes->id],
+            2 => ['notes' => '2:'.$depois->id, 'events' => '1:'.$eventoNoCursor->id],
+        ], $this->consulta()->signatures($this->ticket, $paginas));
         $this->assertGreaterThan($antes->id, $noCursor->id);
-        $this->assertSame([1 => '3:'.$depois->id], $this->consulta()->noteSignatures($this->ticket, [['id' => 1, 'from' => null, 'to' => null]]));
+        $this->assertSame([1 => ['notes' => '3:'.$depois->id, 'events' => '2:'.$eventoNoCursor->id]], $this->consulta()->signatures($this->ticket, [['id' => 1, 'from' => null, 'to' => null]]));
 
         TicketNote::query()->where('ticket_id', $this->ticket->id)->delete();
-        $this->assertSame([1 => '0:0', 2 => '0:0'], $this->consulta()->noteSignatures($this->ticket, $paginas));
+        TicketEvent::query()->where('ticket_id', $this->ticket->id)->delete();
+        $vazio = ['notes' => '0:0', 'events' => '0:0'];
+        $this->assertSame([1 => $vazio, 2 => $vazio], $this->consulta()->signatures($this->ticket, $paginas));
 
         // Ticket ilegível (o chamador não o leu): tudo "0:0".
-        $this->assertSame([1 => '0:0', 2 => '0:0'], $this->consulta()->noteSignatures(null, $paginas));
+        $this->assertSame([1 => $vazio, 2 => $vazio], $this->consulta()->signatures(null, $paginas));
+    }
+
+    /** @return array<string, array{0: string, 1: bool}> */
+    public static function tiposDeEvento(): array
+    {
+        return [
+            'assumiu' => ['claimed', true], 'transferiu' => ['transferred', true], 'reatribuiu' => ['reassigned', true], 'tomou' => ['taken_over', true], 'encerrou' => ['closed', true],
+            'a automação encaminhou' => ['bot_handoff', false], 'abriu' => ['opened', false], 'mensagem enviada' => ['message_out', false], 'SLA estourou' => ['sla_breached', false],
+        ];
+    }
+
+    #[DataProvider('tiposDeEvento')]
+    public function test_intervalo_traz_so_os_eventos_que_viram_linha_da_conversa(string $tipo, bool $entra): void
+    {
+        $this->ticketEvent($this->ticket, $tipo, now());
+
+        $eventos = $this->consulta()->range($this->admin, $this->ticket->id, null, null)['events'];
+
+        $this->assertSame($entra ? [$tipo] : [], $eventos->pluck('type')->all());
+    }
+
+    public function test_evento_no_segundo_do_cursor_vai_para_a_pagina_do_cursor_e_e_o_lead_da_seguinte(): void
+    {
+        $t = now()->startOfSecond();
+        Message::factory()->for($this->ticket)->create(['sent_at' => $t->copy()->subMinute()]);
+        $b = Message::factory()->for($this->ticket)->create(['sent_at' => $t]);
+        $noCursor = $this->ticketEvent($this->ticket, 'claimed', $t);
+        $antes = $this->ticketEvent($this->ticket, 'transferred', $t->copy()->subSeconds(30));
+        $corte = $this->cursorDe($b);
+
+        $cima = $this->consulta()->range($this->admin, $this->ticket->id, null, $corte);
+        $baixo = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null);
+
+        $this->assertSame([$antes->id], $cima['events']->modelKeys());
+        $this->assertSame([$noCursor->id], $baixo['events']->modelKeys());
+
+        // O evento antes do cursor, e depois da mensagem anterior, é o lead da página seguinte (ele e a nota do mesmo segundo: o evento vence).
+        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null)['lead'];
+        $this->assertNull($lead['message']);
+        $this->assertSame($antes->created_at->getTimestamp(), $lead['at']->getTimestamp());
+
+        TicketNote::factory()->for($this->ticket)->create(['created_at' => $t->copy()->subSeconds(30)]);
+        $lead = $this->consulta()->range($this->admin, $this->ticket->id, $corte, null)['lead'];
+        $this->assertSame($antes->created_at->getTimestamp(), $lead['at']->getTimestamp());
     }
 }

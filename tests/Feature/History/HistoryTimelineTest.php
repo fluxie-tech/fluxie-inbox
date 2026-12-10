@@ -152,6 +152,22 @@ class HistoryTimelineTest extends TestCase
         $this->assertInstanceOf(TicketTimeline::class, $view['timeline']);
     }
 
+    public function test_for_intercala_so_os_eventos_da_conversa_na_linha_do_tempo(): void
+    {
+        [$ticket] = $this->conversation();
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $this->ticketEvent($ticket, 'claimed', now()->subHours(2), $ana);
+        $this->ticketEvent($ticket, 'bot_handoff', now()->subHours(2), null, ['sector_id' => $this->sector->id]);
+        $this->ticketEvent($ticket, 'sla_breached', now()->subHours(2));
+
+        $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
+
+        $this->assertSame(['day', 'message', 'day', 'event', 'message'], array_map(fn ($row) => $row->kind, $view['conversation']));
+        $this->assertSame('Ana assumiu', $view['conversation'][3]->sentence);
+        // O painel de eventos segue com o que mudou o ticket.
+        $this->assertContains('claimed', $view['events']->pluck('type')->all());
+    }
+
     public function test_ticket_pela_url_de_outro_setor_nao_abre(): void
     {
         $foreign = $this->closed('Cliente Alheio', Sector::factory()->create(['name' => 'Outro']));

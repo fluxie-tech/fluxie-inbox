@@ -9,12 +9,14 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
+use App\Livewire\Inbox\TranscriptPage;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\TranscriptQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -77,5 +79,25 @@ class InboxQueryCountTest extends TestCase
 
         // O Transcript recebe message.created (direction in): visibilidade, visto, releitura e delta de mensagens.
         $this->assertSame(8, $count);
+    }
+
+    public function test_pagina_com_6_eventos_faz_as_mesmas_consultas_que_com_1(): void
+    {
+        $setores = Sector::factory()->count(2)->create();
+        $pessoas = User::factory()->count(3)->create();
+        $from = TranscriptQuery::cursor($this->ticket->messages()->orderBy('sent_at')->orderBy('id')->firstOrFail());
+        $evento = fn (int $n) => $this->ticketEvent($this->ticket, 'transferred', now()->subHours(3)->addMinutes($n)->addSeconds($n), $pessoas[$n % 3], ['from_sector' => $setores[0]->id, 'to_sector' => $setores[1]->id, 'to_user' => $pessoas[($n + 1) % 3]->id]);
+        $abrir = fn () => Livewire::actingAs($this->me)->test(TranscriptPage::class, ['ticketId' => $this->ticket->id, 'pageId' => 1, 'from' => $from, 'to' => null, 'oldest' => true]);
+
+        $evento(1);
+        $com1 = $this->queries(fn () => $abrir());
+
+        foreach (range(2, 6) as $n) {
+            $evento($n);
+        }
+
+        $com6 = $this->queries(fn () => $abrir());
+
+        $this->assertSame($com1, $com6);
     }
 }

@@ -32,9 +32,9 @@ class Transcript extends Component
     public bool $visible = true;
 
     /**
-     * As páginas, da mais antiga à viva (a última, `to === null`); `notes` é a assinatura `"{quantidade}:{maior id}"` das notas dela.
+     * As páginas, da mais antiga à viva (a última, `to === null`); `notes` e `events` são as assinaturas `"{quantidade}:{maior id}"` das notas e dos eventos de sistema dela.
      *
-     * @var list<array{id: int, from: array{sent_at: string, id: int}|null, to: array{sent_at: string, id: int}|null, notes: string}>
+     * @var list<array{id: int, from: array{sent_at: string, id: int}|null, to: array{sent_at: string, id: int}|null, notes: string, events?: string}>
      */
     #[Locked]
     public array $pages = [];
@@ -206,8 +206,8 @@ class Transcript extends Component
         }
 
         $this->more = $query->more($ticket, $cursor);
-        $page = ['id' => $this->nextPage++, 'from' => $this->more['hasMore'] || $this->more['capped'] ? $cursor : null, 'to' => $from, 'notes' => '0:0'];
-        $page['notes'] = $query->noteSignatures($ticket, [$page])[$page['id']];
+        $page = ['id' => $this->nextPage++, 'from' => $this->more['hasMore'] || $this->more['capped'] ? $cursor : null, 'to' => $from, 'notes' => '0:0', 'events' => '0:0'];
+        $page = [...$page, ...$query->signatures($ticket, [$page])[$page['id']]];
 
         array_unshift($this->pages, $page);
         // A que era a mais antiga deixa de ser a primeira: a chave do laço muda e ela remonta aqui, já com o lead (`oldest=false`).

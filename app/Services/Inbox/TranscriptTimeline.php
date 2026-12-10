@@ -6,13 +6,15 @@ use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
+use App\Support\TicketTimeline;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
-/** Monta a linha do tempo da conversa: mensagens e notas em ordem, com separador de dia e mensagens seguidas agrupadas por autor. */
+/** Monta a linha do tempo da conversa: mensagens, notas e eventos de sistema em ordem, com separador de dia e mensagens seguidas agrupadas por autor. */
 final class TranscriptTimeline
 {
     private const GROUP_SECONDS = 300;
@@ -26,19 +28,23 @@ final class TranscriptTimeline
      * @param  Collection<int, TicketNote>  $notes
      * @param  array{at: CarbonInterface, message: Message|null}|null  $lead
      * @param  Ticket|null  $ticket  o ticket da página, já lido; sem ele a primeira mensagem o carrega
+     * @param  Collection<int, TicketEvent>|null  $events  com `actor` já carregado; a frase de cada um vem de `TicketTimeline::sentence`
      * @return list<TimelineRow>
      */
-    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false, ?array $lead = null, ?Ticket $ticket = null): array
+    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false, ?array $lead = null, ?Ticket $ticket = null, ?Collection $events = null): array
     {
         $replies = $this->replies($messages, $viewer, $readonly, $ticket);
         $known = $this->knownContacts($messages, $readonly);
         $items = [];
 
-        foreach ([...$messages, ...$notes] as $item) {
+        foreach ([...$messages, ...$notes, ...($events ?? [])] as $item) {
             $items[] = [$item instanceof Message ? $item->sent_at : $item->created_at, $item];
         }
 
-        // Estável: empate fica na ordem de chegada (mensagens antes de notas).
+        // Os nomes de setor e de pessoa dos eventos vêm de uma consulta por tipo para a lista toda.
+        $sentences = $events === null || $events->isEmpty() ? null : new TicketTimeline($events);
+
+        // Estável: empate fica na ordem de chegada (mensagens, depois notas, depois eventos).
         $order = array_keys($items);
         usort($order, fn (int $a, int $b) => [$items[$a][0]->getTimestamp(), $a] <=> [$items[$b][0]->getTimestamp(), $b]);
 
@@ -57,6 +63,13 @@ final class TranscriptTimeline
                 $rows[] = new TimelineRow('day', dayLabel: $this->dayLabel($local, $today));
                 $day = $key;
                 $previous = null;
+            }
+
+            if ($item instanceof TicketEvent) {
+                $rows[] = new TimelineRow('event', $item, sentence: $sentences?->sentence($item));
+                $previous = null;
+
+                continue;
             }
 
             if ($item instanceof TicketNote) {

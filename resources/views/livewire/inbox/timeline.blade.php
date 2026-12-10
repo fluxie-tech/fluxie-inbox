@@ -14,6 +14,11 @@
         @continue
     @endif
 
+    @if ($row->kind === 'event')
+        <p wire:key="event-{{ $row->item->id }}" class="py-1 text-center text-xs text-ink-3">{{ $row->sentence }}</p>
+        @continue
+    @endif
+
     @if ($row->kind === 'note')
         @include('livewire.inbox.note', ['note' => $row->item, 'first' => $loop->first && $firstGap, 'isNew' => $row->item->id > ($highlightNotesAfter ?? PHP_INT_MAX) && $row->item->created_at >= ($highlightNotesSince ?? now()->addYear()) && $row->item->user_id !== auth()->id()])
         @continue
