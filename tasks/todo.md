@@ -99,3 +99,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Suíte, PHPStan, Pint e build verdes
 - [ ] `accessibility-engineering`: Tab percorre Fila, conversa e Configuração sem perder o foco; `prefers-reduced-motion` desliga as animações
 - [ ] Revisão independente (Opus) do diff, depois a PR da fase 1 quando o dono pedir
+
+## Correções do checkpoint B
+
+- [x] Contorno da etiqueta de conversa sem opacidade; anel de foco e ícones do toast legíveis; toast-role.js removido; menu do canal herda o destrutivo; raios do redesenho; checkbox de 24 px só no editor; migração de paleta congelada; shadow-2 no popover de respostas rápidas; segmentado de Período em sm; nome do rodapé em ink-2; erro de campo em 12 px; anel de foco sem transição; start_url no manifest; toast em 6 s. Relatório: correcoes-b-relatorio.md.

@@ -55,7 +55,7 @@ return new class extends Migration
     public function down(): void
     {
         foreach (DB::table('tags')->get(['id', 'color']) as $tag) {
-            DB::table('tags')->where('id', $tag->id)->update(['color' => self::SWATCHES[is_string($tag->color) ? $tag->color : ''] ?? self::SWATCHES[TagColor::default()->value]]);
+            DB::table('tags')->where('id', $tag->id)->update(['color' => self::SWATCHES[is_string($tag->color) ? $tag->color : ''] ?? self::SWATCHES['ardosia']]);
         }
 
         Schema::table('tags', function (Blueprint $table) {
