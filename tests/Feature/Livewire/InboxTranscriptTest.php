@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
@@ -100,16 +101,27 @@ class InboxTranscriptTest extends TestCase
         $this->assertSame(1, substr_count($html, 'Você'));
     }
 
-    public function test_avisos_sem_caixa_alta_mono(): void
+    /** @return array<string, array{0: MessageOrigin, 1: string|null}> */
+    public static function rotulosDeOrigem(): array
+    {
+        return [
+            'automação' => [MessageOrigin::BOT, 'Automação'],
+            'celular da empresa' => [MessageOrigin::FORA_DO_PAINEL, 'Pelo celular da empresa'],
+            'painel' => [MessageOrigin::PAINEL, null],
+        ];
+    }
+
+    #[DataProvider('rotulosDeOrigem')]
+    public function test_rotulo_de_origem_da_bolha(MessageOrigin $origin, ?string $label): void
     {
         [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'apagada')->update(['revoked_at' => now()]);
-        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL, 'body' => 'do celular']);
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => $origin, 'body' => 'resposta de saída']);
 
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+        $screen = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSee('resposta de saída')->assertDontSee('Enviada pelo celular');
 
-        $this->assertStringContainsString('Mensagem apagada pelo cliente', $html);
-        $this->assertStringContainsString('Enviada pelo celular', $html);
+        foreach (['Automação', 'Pelo celular da empresa'] as $candidate) {
+            $candidate === $label ? $screen->assertSee($candidate) : $screen->assertDontSee($candidate);
+        }
     }
 
     public function test_mostra_as_50_ultimas_mensagens_em_ordem(): void

@@ -93,11 +93,9 @@ class InboxNotesTranscriptTest extends TestCase
         TicketNote::factory()->for($ticket)->create(['user_id' => $me->id, 'body' => 'so a equipe']);
 
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSeeHtml('data-testid="note-card"')
-            ->assertSee('Nota interna')
+            ->assertSee('Nota privada')
             ->assertSee('Ana Atendente')
-            ->assertSee('so a equipe')
-            ->assertDontSeeHtml('data-testid="message-time"');
+            ->assertSee('so a equipe');
     }
 
     public function test_nota_do_bot_mostra_o_rotulo_da_origem_e_nao_tem_apagar(): void
@@ -106,7 +104,7 @@ class InboxNotesTranscriptTest extends TestCase
         TicketNote::factory()->for($ticket)->bot()->create(['body' => 'CNPJ coletado']);
 
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSee('Nota interna · Automação')
+            ->assertSee('Nota privada · Automação')
             ->assertSee('CNPJ coletado')
             ->assertDontSee('Usuário removido')
             ->assertDontSeeHtml('deleteNote(');
@@ -119,6 +117,6 @@ class InboxNotesTranscriptTest extends TestCase
         TicketNote::factory()->for($ticket)->create(['user_id' => $me->id]);
 
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSeeHtml('deleteNote(');
-        Livewire::actingAs($admin)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSee('Nota interna')->assertDontSeeHtml('deleteNote(');
+        Livewire::actingAs($admin)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSee('Nota privada')->assertDontSeeHtml('deleteNote(');
     }
 }

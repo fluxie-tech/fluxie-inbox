@@ -383,6 +383,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - "Enviada pelo celular" → "Pelo celular da empresa".
 - "Reenviar" → "Tentar de novo".
 - A confirmação "pode já ter sido enviada" fica.
+- Decisões (10/12): "Nota privada" vale também nos rótulos de evento e no cartão da Automação; o diálogo de reenvio passa a "Tentar de novo" (o "Reenviar" do resync do Google não muda); a frase de `taken_over` vira "X assumiu a conversa de Y".
+**Critérios:**
+- [x] Nenhum "Nota interna", "Enviada pelo celular" ou "Reenviar" (da bolha) na conversa, no Histórico e nos eventos.
+- [x] A confirmação "pode já ter sido enviada" continua só na falha incerta.
 **Verificação:** `--filter "Notes|Bubble|OutboxResend|Transcript|History"`
 **Arquivos:** `note.blade.php`, `timeline.blade.php`, `composer.blade.php`
 **Depende de:** 21

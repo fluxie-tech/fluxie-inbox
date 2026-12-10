@@ -173,9 +173,9 @@ class OutboxResendTest extends TestCase
 
         $screen = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
 
-        // Dois botões "Reenviar": o seguro e o que pede confirmação; a falha por limite não ganha botão.
-        $this->assertSame(2, substr_count($screen->html(), '>Reenviar</button>'));
-        // A confirmação mora só no navegador: sem ela, o "Reenviar" da falha incerta pode duplicar a mensagem para o cliente.
+        // Dois botões "Tentar de novo": o seguro e o que pede confirmação; a falha por limite não ganha botão.
+        $this->assertSame(2, substr_count(strip_tags($screen->html()), 'Tentar de novo'));
+        // A confirmação mora só no navegador: sem ela, o "Tentar de novo" da falha incerta pode duplicar a mensagem para o cliente.
         $this->assertSame(1, substr_count($screen->html(), 'data-confirm="Esta mensagem pode já ter sido enviada'));
     }
 
@@ -185,7 +185,7 @@ class OutboxResendTest extends TestCase
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->call('resend', $unknown->id)
-            ->assertSee('Confirme antes de reenviar');
+            ->assertSee('Confirme antes de tentar de novo');
         Queue::assertNotPushed(SendTicketMessageJob::class);
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->call('resend', $unknown->id, true);

@@ -104,7 +104,7 @@ class BubbleColorsTest extends TestCase
 
         $this->assertMatchesRegularExpression('/data-testid="note-card" class="[^"]*bg-warn-soft[^"]*border-warn-line|data-testid="note-card" class="[^"]*border-warn-line[^"]*bg-warn-soft/', $html);
         $this->assertDoesNotMatchRegularExpression('/data-testid="note-card" class="[^"]*bg-warn\/10/', $html);
-        $this->assertStringContainsString('Nota interna', $html);
+        $this->assertStringContainsString('Nota privada', $html);
     }
 
     /** O horário dentro de uma bolha tingida (nossa, bot) precisa de 4,5:1: `ink-3` não chega, `ink-2` sim (medido no navegador). */
@@ -136,6 +136,6 @@ class BubbleColorsTest extends TestCase
         $this->assertStringContainsString('bubble--outside', $bubble);
         $this->assertStringNotContainsString('bubble--bot', $bubble);
         $this->assertStringNotContainsString('warn', $bubble);
-        $this->assertStringContainsString('Enviada pelo celular', $html);
+        $this->assertStringContainsString('Pelo celular da empresa', $html);
     }
 }

@@ -300,7 +300,7 @@ class Inbox extends Component
         $result = (new ResendTicketMessage)->forTicket($ticket, $messageId, $this->user(), $confirmed);
 
         $this->notice = match ($result) {
-            ResendTicketMessage::CONFIRM => 'Confirme antes de reenviar: a mensagem pode já ter sido enviada.',
+            ResendTicketMessage::CONFIRM => 'Confirme antes de tentar de novo: a mensagem pode já ter sido enviada.',
             ResendTicketMessage::NONE => 'Esta mensagem não pode ser reenviada.',
             default => null,
         };

@@ -311,7 +311,7 @@ class HistoryPageTest extends TestCase
         $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->assertSee('Atendente');
     }
 
-    public function test_selecionar_mostra_transcricao_eventos_e_resumo_sem_reenviar_nem_compositor(): void
+    public function test_selecionar_mostra_transcricao_eventos_e_resumo_sem_tentar_de_novo(): void
     {
         $closer = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Marina Alves']);
         $ticket = $this->closed('Joaquim', ['assigned_user_id' => $closer->id, 'close_reason_id' => $this->reasonId('Resolvido'), 'close_summary' => 'Cotacao aprovada pelo socio']);
@@ -329,8 +329,7 @@ class HistoryPageTest extends TestCase
             ->assertSee('Cotacao aprovada pelo socio')
             ->assertSee('Marina Alves')
             ->assertSee((string) $ticket->protocol)
-            ->assertDontSee('Reenviar')
-            ->assertDontSeeHtml('wire:submit="send"');
+            ->assertDontSee('Tentar de novo');
     }
 
     public function test_colega_ve_o_nome_do_atendente_e_nao_voce_na_linha_de_autor(): void

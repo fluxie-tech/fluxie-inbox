@@ -39,12 +39,13 @@ class TranscriptTest extends TestCase
         return $this->renderTranscript($ticket->messages()->get(), $ticket->id);
     }
 
-    public function test_modo_leitura_mostra_a_mensagem_mas_nao_o_reenviar(): void
+    public function test_modo_leitura_mostra_a_mensagem_mas_nao_o_tentar_de_novo(): void
     {
         $readonly = $this->render();
 
         $this->assertStringContainsString('Segue a cotacao', $readonly);
-        $this->assertStringNotContainsString('Reenviar', $readonly);
+        $this->assertStringContainsString('Expirou', $readonly);
+        $this->assertStringNotContainsString('Tentar de novo', $readonly);
     }
 
     public function test_modo_leitura_sem_mensagem_mostra_o_estado_vazio(): void

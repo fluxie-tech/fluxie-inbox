@@ -1,5 +1,5 @@
 {{-- O laço da conversa, de quem inclui: `$timeline` (montado por ele), `$quoted` (wa_message_id => id das citadas com âncora), `$hasLead` (a página tem
-     item antes dela: a primeira linha leva a folga de linha do meio) e `$resendOn` (o componente que responde ao Reenviar). --}}
+     item antes dela: a primeira linha leva a folga de linha do meio) e `$resendOn` (o componente que responde ao Tentar de novo). --}}
 @php
     $firstGap = ! ($hasLead ?? false);
 @endphp
@@ -58,7 +58,7 @@
 
             @if ($v->outside)
                 <div class="px-1.5 py-[3px]">
-                    <p class="flex items-center gap-1 text-xs text-ink-2"><flux:icon.device-phone-mobile class="size-3.5" />Enviada pelo celular</p>
+                    <p class="flex items-center gap-1 text-xs text-ink-2"><flux:icon.device-phone-mobile class="size-3.5" />Pelo celular da empresa</p>
                 </div>
             @endif
 
@@ -132,11 +132,11 @@
 
             @if ($v->resend === 'safe')
                 <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }}, true)">Reenviar</button>
+                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }}, true)">Tentar de novo</button>
                 </div>
             @elseif ($v->resend === 'confirm')
                 <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de reenviar. Reenviar mesmo assim?" data-confirm-label="Reenviar" data-confirm-tone="primary">Reenviar</button>
+                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de tentar de novo. Tentar de novo mesmo assim?" data-confirm-label="Tentar de novo" data-confirm-tone="primary">Tentar de novo</button>
                 </div>
             @endif
 
