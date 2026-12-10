@@ -15,7 +15,12 @@
     @endif
 
     @if ($row->kind === 'event')
-        <p wire:key="event-{{ $row->item->id }}" class="py-1 text-center text-xs text-ink-3">{{ $row->sentence }}</p>
+        {{-- Evento de sistema: linha central de 12 px em ink-3, com ícone micro e a hora (02-componentes.md). A chave segue o id do evento. --}}
+        <div wire:key="event-{{ $row->item->id }}" data-testid="event-line" class="flex items-center justify-center gap-1.5 px-3 py-1 text-center text-xs text-ink-3 {{ $loop->first && $firstGap ? '' : 'mt-2' }}">
+            <flux:icon.arrow-path-rounded-square variant="micro" class="size-3 shrink-0" aria-hidden="true" />
+            <span>{{ $row->sentence }}</span>
+            <time class="tabular-nums" datetime="{{ $row->item->created_at->toIso8601String() }}">{{ $row->item->created_at->timezone($tz)->format('H:i') }}</time>
+        </div>
         @continue
     @endif
 
