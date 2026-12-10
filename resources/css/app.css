@@ -8,41 +8,70 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-sans: 'Onest Variable', 'Onest', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-    /* Tokens claros. Marca neutra (zinc-800 no claro, branco no escuro); verde, âmbar e vermelho são só estado e alerta (`ok`, `warn`, `danger`).
-       Cada um é redefinido em `.dark` abaixo; os pares de texto são medidos em tests/Unit/ThemeTokensTest.php. */
-    --color-ink: #18181b; /* zinc-900 */
-    --color-ink-2: #52525b; /* zinc-600 */
-    --color-ink-3: #71717a; /* zinc-500 */
-    --color-line: #e4e4e7; /* zinc-200 */
-    --color-canvas: #fafafa; /* zinc-50 */
-    --color-surface: #ffffff;
-    --color-muted: #f4f4f5; /* zinc-100: fundo discreto que aparece sobre surface */
-    --color-accent: #27272a; /* zinc-800 */
-    --color-accent-content: #27272a; /* zinc-800: texto/link de marca */
-    --color-accent-foreground: #ffffff; /* texto sobre a marca */
-    --color-accent-soft: #e4e4e7; /* zinc-200 */
-    --color-bubble-out: #e4e4e7; /* zinc-200: bolha da equipe */
-    --color-quote: #4338ca; /* indigo-700: nome na citação da bolha, 4,5:1 sobre a caixa da citação */
-    --color-talk: #f4f4f5; /* zinc-100: fundo da conversa, para a bolha branca do cliente aparecer sem borda */
-    --color-warn: #92400e; /* amber-800: legível sobre warn/10 e warn/20 */
-    --color-warn-foreground: #ffffff;
-    --color-warn-soft: #fffbeb; /* amber-50: fundo de aviso e de nota interna */
-    --color-warn-line: #fcd34d; /* amber-300 */
-    --color-danger: #b42318;
-    --color-danger-foreground: #ffffff;
-    --color-ok: #166534; /* green-800 */
-    --color-bot: #4338ca; /* indigo-700: quem respondeu foi o bot */
-    --color-read: #0369a1; /* sky-700: tique "Lida" (azul, como no WhatsApp), legível sobre as bolhas */
+    --color-ink: #0F1B2D; /* Texto principal */
+    --color-ink-2: #3D4A5E; /* Texto secundário, prévia */
+    --color-ink-3: #566478; /* Metadado, hora, rótulo */
+    --color-line: #DFE6EF; /* Borda e divisória */
+    --color-line-strong: #C3CEDC; /* Borda de campo e botão secundário (novo) */
+    --color-canvas: #F4F7FB; /* Fundo da página e do menu */
+    --color-surface: #FFFFFF; /* Cartão, painel, campo, bolha do cliente */
+    --color-muted: #EAF0F7; /* Hover, selo neutro, trilho */
+    --color-accent: #1763D1; /* Ação primária, seleção, não lidas */
+    --color-accent-hover: #1354B5; /* Hover do primário (novo) */
+    --color-accent-content: #1450AB; /* Texto/link/ícone de destaque, anel de foco (antes: mesmo valor do accent) */
+    --color-accent-foreground: #FFFFFF; /* Texto sobre accent */
+    --color-accent-soft: #E3EEFF; /* Fundo de item ativo e selo de destaque */
+    --color-bubble-out: #DDEBFF; /* Bolha da equipe */
+    --color-talk: #F4F7FB; /* Fundo da conversa */
+    --color-quote: #1450AB; /* Nome na citação */
+    --color-ok: #13703A; /* Conectado, dentro do SLA */
+    --color-ok-soft: #E5F4EB; /* Fundo de selo ok (novo) */
+    --color-warn: #8A4B00; /* Aviso, SLA a 80 % */
+    --color-warn-foreground: #FFFFFF; /* Texto sobre warn */
+    --color-warn-soft: #FFF3D6; /* Fundo de aviso e nota privada */
+    --color-warn-line: #E9B44C; /* Borda da nota e da faixa de aviso */
+    --color-danger: #BE1E2D; /* SLA estourado, erro, destrutivo */
+    --color-danger-foreground: #FFFFFF; /* Texto sobre danger */
+    --color-danger-soft: #FDECEC; /* Fundo de erro e de tempo estourado (novo) */
+    --color-bot: #6440C4; /* Automação (era índigo; agora violeta, longe do azul de ação) */
+    --color-bot-soft: #F0EBFF; /* Fundo da bolha e do selo da Automação (novo) */
+    --color-read: #006A8E; /* Tique de lida (azul-petróleo) */
 
+    /* Gráficos de Relatórios: ordem fixa, a cor segue o setor/série, nunca a posição (validado: luminosidade, croma, daltonismo, 3:1). */
+    --color-chart-1: #1763D1;
+    --color-chart-2: #E0731F;
+    --color-chart-3: #0E9488;
+    --color-chart-4: #7B4FD9;
+    --color-chart-5: #D9478A;
+    --color-chart-6: #8A9A10;
+    /* Mapa de calor: um tom só, de pouco a muito. */
+    --color-heat-0: #E6EFFC;
+    --color-heat-1: #BFD3ED;
+    --color-heat-2: #95B4DC;
+    --color-heat-3: #6792C8;
+    --color-heat-4: #346DB2;
+    --color-heat-5: #004A9D;
+
+    /* Raio, sombra e movimento */
+    --radius-xs: 4px;  /* etiqueta de contato, setor */
+    --radius-sm: 8px;  /* botão xs, item de menu, mídia */
+    --radius-md: 10px; /* botão, campo, segmentado */
+    --radius-lg: 14px; /* card da Fila, bolha, cartão, menu */
+    --radius-xl: 20px; /* diálogo, folha do celular */
+    --shadow-1: 0 1px 2px rgb(15 27 45 / .06), 0 1px 1px rgb(15 27 45 / .04);
+    --shadow-2: 0 8px 24px -6px rgb(15 27 45 / .18), 0 2px 6px rgb(15 27 45 / .06);
+    --shadow-3: 0 24px 48px -12px rgb(15 27 45 / .28), 0 4px 12px rgb(15 27 45 / .08);
+    --duration-fast: 120ms;
     --duration-base: 200ms;
+    --duration-slow: 320ms;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-    /* O botão `danger` do Flux usa red-500 (claro) e red-600 (escuro) com texto branco: sobem um degrau (red-600 e red-700 do Tailwind) para passar AA. */
-    --color-red-500: #dc2626;
-    --color-red-600: #b91c1c;
+    /* Botão danger do Flux (red-500 no claro, red-600 no escuro) com o vermelho do sistema. */
+    --color-red-500: #BE1E2D;
+    --color-red-600: #A51826;
 }
 
 @layer base {
@@ -77,55 +106,77 @@ select:focus[data-flux-control] {
 
 @layer theme {
     .dark {
-        --color-ink: #fafafa; /* zinc-50 */
-        --color-ink-2: #d4d4d8; /* zinc-300 */
-        --color-ink-3: #a1a1aa; /* zinc-400 */
-        --color-line: #3f3f46; /* zinc-700 */
-        --color-canvas: #18181b; /* zinc-900 */
-        --color-surface: #27272a; /* zinc-800 */
-        --color-muted: #303036; /* entre zinc-800 e zinc-700, como no Pencil */
-        --color-accent: #ffffff;
-        --color-accent-content: #ffffff;
-        --color-accent-foreground: #27272a; /* zinc-800 */
-        --color-accent-soft: #3f3f46; /* zinc-700 */
-        --color-bubble-out: #52525b; /* zinc-600: bolha da equipe, acima do canvas e da barra */
-        --color-quote: #a5b4fc; /* indigo-300 */
-        --color-talk: #18181b; /* zinc-900: o mesmo canvas */
-        --color-warn: #fbbf24; /* amber-400 */
-        --color-warn-foreground: #18181b;
-        --color-warn-soft: #3b2f0d; /* amber-400 a ~12% sobre o fundo escuro */
-        --color-warn-line: #78561a;
-        --color-danger: #f87171; /* red-400 */
-        --color-danger-foreground: #18181b;
-        --color-ok: #4ade80; /* green-400 */
-        --color-bot: #a5b4fc; /* indigo-300 */
-        --color-read: #7dd3fc; /* sky-300 */
+        --color-ink: #EEF3FA;
+        --color-ink-2: #C3CDDB;
+        --color-ink-3: #93A0B4;
+        --color-line: #283346;
+        --color-line-strong: #3A475D;
+        --color-canvas: #0D131D;
+        --color-surface: #151D2A;
+        --color-muted: #1E2838;
+        --color-accent: #6FA8FF;
+        --color-accent-hover: #8AB9FF;
+        --color-accent-content: #8DBBFF;
+        --color-accent-foreground: #06172F;
+        --color-accent-soft: #14284A;
+        --color-bubble-out: #1B3358;
+        --color-talk: #0D131D;
+        --color-quote: #8DBBFF;
+        --color-ok: #5CD38C;
+        --color-ok-soft: #10291D;
+        --color-warn: #F4B547;
+        --color-warn-foreground: #0D131D;
+        --color-warn-soft: #33260A;
+        --color-warn-line: #7A5714;
+        --color-danger: #FF7B7B;
+        --color-danger-foreground: #1B0A0C;
+        --color-danger-soft: #3A1518;
+        --color-bot: #B9A4FF;
+        --color-bot-soft: #2A2147;
+        --color-read: #5CC8F0;
+        --color-chart-1: #4F86EC;
+        --color-chart-2: #D9752A;
+        --color-chart-3: #1B9C8E;
+        --color-chart-4: #8F78F5;
+        --color-chart-5: #DB5596;
+        --color-chart-6: #8E9E1C;
+        --color-heat-0: #1E2732;
+        --color-heat-1: #2D3E54;
+        --color-heat-2: #3F5A7C;
+        --color-heat-3: #5279AB;
+        --color-heat-4: #699EE2;
+        --color-heat-5: #82C7FF;
+        --shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+        --shadow-2: 0 10px 28px -6px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .04);
+        --shadow-3: 0 28px 56px -12px rgb(0 0 0 / .7), 0 0 0 1px rgb(255 255 255 / .05);
     }
 }
 
-/* Etiquetas: um tom por nome (enum TagColor). `--tag-bg`/`--tag-fg` é o chip cheio do contato; `--tag-line` é o contorno do chip da conversa. Medidos em ThemeTokensTest. */
-.tag-azul { --tag-bg: #dbeafe; --tag-fg: #1e40af; --tag-line: #2563eb; }
-.dark .tag-azul { --tag-bg: #1e3a8a; --tag-fg: #bfdbfe; --tag-line: #60a5fa; }
-.tag-ceu { --tag-bg: #e0f2fe; --tag-fg: #075985; --tag-line: #0284c7; }
-.dark .tag-ceu { --tag-bg: #0c4a6e; --tag-fg: #bae6fd; --tag-line: #38bdf8; }
-.tag-anil { --tag-bg: #e0e7ff; --tag-fg: #3730a3; --tag-line: #4f46e5; }
-.dark .tag-anil { --tag-bg: #312e81; --tag-fg: #c7d2fe; --tag-line: #818cf8; }
-.tag-violeta { --tag-bg: #ede9fe; --tag-fg: #5b21b6; --tag-line: #7c3aed; }
-.dark .tag-violeta { --tag-bg: #4c1d95; --tag-fg: #ddd6fe; --tag-line: #a78bfa; }
-.tag-lilas { --tag-bg: #f3e8ff; --tag-fg: #6b21a8; --tag-line: #9333ea; }
-.dark .tag-lilas { --tag-bg: #581c87; --tag-fg: #e9d5ff; --tag-line: #c084fc; }
-.tag-fucsia { --tag-bg: #fae8ff; --tag-fg: #86198f; --tag-line: #c026d3; }
-.dark .tag-fucsia { --tag-bg: #701a75; --tag-fg: #f5d0fe; --tag-line: #e879f9; }
-.tag-rosa { --tag-bg: #fce7f3; --tag-fg: #9d174d; --tag-line: #db2777; }
-.dark .tag-rosa { --tag-bg: #831843; --tag-fg: #fbcfe8; --tag-line: #f472b6; }
-.tag-turquesa { --tag-bg: #ccfbf1; --tag-fg: #115e59; --tag-line: #0d9488; }
-.dark .tag-turquesa { --tag-bg: #134e4a; --tag-fg: #99f6e4; --tag-line: #2dd4bf; }
-.tag-ciano { --tag-bg: #cffafe; --tag-fg: #155e75; --tag-line: #0891b2; }
-.dark .tag-ciano { --tag-bg: #164e63; --tag-fg: #a5f3fc; --tag-line: #22d3ee; }
-.tag-ardosia { --tag-bg: #f1f5f9; --tag-fg: #1e293b; --tag-line: #64748b; }
-.dark .tag-ardosia { --tag-bg: #334155; --tag-fg: #e2e8f0; --tag-line: #94a3b8; }
-.tag-pedra { --tag-bg: #f4f4f5; --tag-fg: #27272a; --tag-line: #71717a; }
-.dark .tag-pedra { --tag-bg: #3f3f46; --tag-fg: #e4e4e7; --tag-line: #a1a1aa; }
+/* Etiquetas: um tom por nome (enum TagColor). `--tag-bg`/`--tag-fg` é o chip cheio do contato; `--tag-line` é o contorno do chip da conversa, escurecido (mesmo matiz, misturado com o `--tag-fg`) até 3:1 sobre `surface`, para diferenciar etiqueta de conversa e de contato. Medidos em ThemeTokensTest. */
+.tag-azul { --tag-bg: #D8EDFF; --tag-fg: #0B4C92; --tag-line: #6395D1; }
+.dark .tag-azul { --tag-bg: #182E4B; --tag-fg: #A9D4FF; --tag-line: #406CA1; }
+.tag-ceu { --tag-bg: #CEF2FF; --tag-fg: #005785; --tag-line: #4D9BC3; }
+.dark .tag-ceu { --tag-bg: #003346; --tag-fg: #91DDFF; --tag-line: #067195; }
+.tag-anil { --tag-bg: #E2EAFF; --tag-fg: #3B4392; --tag-line: #848FD3; }
+.dark .tag-anil { --tag-bg: #252B4C; --tag-fg: #BFCDFF; --tag-line: #5C66A4; }
+.tag-violeta { --tag-bg: #EDE6FF; --tag-fg: #543A8B; --tag-line: #9A88CC; }
+.dark .tag-violeta { --tag-bg: #302749; --tag-fg: #D5C6FF; --tag-line: #71609E; }
+.tag-lilas { --tag-bg: #F7E3FF; --tag-fg: #67327D; --tag-line: #AE83C2; }
+.dark .tag-lilas { --tag-bg: #392442; --tag-fg: #E8C0FA; --tag-line: #825993; }
+.tag-fucsia { --tag-bg: #FFE0F7; --tag-fg: #752B69; --tag-line: #BD7EB0; }
+.dark .tag-fucsia { --tag-bg: #40213A; --tag-fg: #F7BBE9; --tag-line: #8F5583; }
+.tag-rosa { --tag-bg: #FFDFEA; --tag-fg: #81254A; --tag-line: #C97A95; }
+.dark .tag-rosa { --tag-bg: #46202D; --tag-fg: #FFB9CE; --tag-line: #9B546C; }
+.tag-turquesa { --tag-bg: #CBF6EF; --tag-fg: #006256; --tag-line: #45A297; }
+.dark .tag-turquesa { --tag-bg: #003732; --tag-fg: #89E5D9; --tag-line: #03776D; }
+.tag-ciano { --tag-bg: #CAF4FC; --tag-fg: #005D74; --tag-line: #439FB1; }
+.dark .tag-ciano { --tag-bg: #00353E; --tag-fg: #86E2F2; --tag-line: #037485; }
+.tag-oliva { --tag-bg: #EAEFCD; --tag-fg: #4C5400; --tag-line: #8F984F; }
+.dark .tag-oliva { --tag-bg: #2D3108; --tag-fg: #CFD994; --tag-line: #697022; }
+.tag-ardosia { --tag-bg: #E2E9F0; --tag-fg: #434E5B; --tag-line: #87929E; }
+.dark .tag-ardosia { --tag-bg: #2C3136; --tag-fg: #CBD6E1; --tag-line: #606A74; }
+.tag-pedra { --tag-bg: #EDE7DF; --tag-fg: #564B3E; --tag-line: #9C9185; }
+.dark .tag-pedra { --tag-bg: #342F2A; --tag-fg: #DDD2C6; --tag-line: #71675D; }
 
 @media (prefers-reduced-motion: reduce) {
     *,
@@ -168,17 +219,7 @@ select:focus[data-flux-control] {
     ::view-transition-new(*):only-child { animation: none !important; }
 }
 
-/* Variantes da Inter: cv05 (l com rabo) e cv08 (I maiúsculo com serifa) separam l, I e 1 em nomes e protocolos. Na mono, cv05/cv08
-   escolhem outros glifos: volta ao padrão. */
 @layer base {
-    body {
-        font-feature-settings: "cv05", "cv08";
-    }
-
-    .font-mono, code, kbd, samp, pre {
-        font-feature-settings: normal;
-    }
-
     /* Anel de foco do teclado: a cor de texto da marca (legível nos dois temas). Em `base` para os utilitários do Flux (`outline-hidden`) ainda vencerem. */
     :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
         outline: 2px solid var(--color-accent-content);
@@ -189,24 +230,24 @@ select:focus[data-flux-control] {
 /* Editor de workflows (/automacao/{id}): blocos, bolinhas e linhas desenhados em resources/js/flow-editor/editor.js.
    As cores de categoria são do editor, nos dois temas; o resto usa os tokens do projeto. */
 .flow-canvas {
-    --flow-cat-inicio: #3f3f46;
-    --flow-cat-fala: #1d4ed8;
-    --flow-cat-espera: #6d28d9;
-    --flow-cat-logica: #a21caf;
-    --flow-cat-acao: #0f766e;
-    --flow-cat-fim: #71717a;
+    --flow-cat-inicio: #137738;
+    --flow-cat-fala: #6453A7;
+    --flow-cat-espera: #8D5500;
+    --flow-cat-logica: #1666AA;
+    --flow-cat-acao: #007686;
+    --flow-cat-fim: #6E5F63;
     background-image: radial-gradient(circle, var(--color-line) 1px, transparent 1.5px);
     background-size: 24px 24px;
     touch-action: none;
 }
 
 .dark .flow-canvas {
-    --flow-cat-inicio: #d4d4d8;
-    --flow-cat-fala: #93c5fd;
-    --flow-cat-espera: #c4b5fd;
-    --flow-cat-logica: #f0abfc;
-    --flow-cat-acao: #5eead4;
-    --flow-cat-fim: #a1a1aa;
+    --flow-cat-inicio: #8CD19A;
+    --flow-cat-fala: #BCB2FC;
+    --flow-cat-espera: #E5B46F;
+    --flow-cat-logica: #89C3FE;
+    --flow-cat-acao: #5FD1DD;
+    --flow-cat-fim: #C7BABD;
 }
 
 flow-node { display: block; }
