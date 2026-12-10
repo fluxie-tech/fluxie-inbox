@@ -103,15 +103,21 @@
 
                 {{-- Linha 3, sempre numa linha só: estado, setor, até 2 etiquetas e "+N", cadeado, alarme silenciado e, à direita, o responsável ("Você" quando é a pessoa). O que ainda não couber é cortado, nunca quebra a linha. --}}
                 <span class="mt-1 flex min-w-0 flex-nowrap items-center gap-x-1.5 overflow-hidden">
-                    <x-status-badge :status="$item->status" data-testid="card-status" />
+                    <x-status-badge :status="$item->status" data-testid="card-status" icon-only-narrow :title="$item->status->label()" />
                     @if ($showSectorChip)
-                        <span data-testid="card-sector" class="max-w-24 truncate rounded-xs bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
+                        <span data-testid="card-sector" class="max-w-40 shrink-0 truncate rounded-xs bg-canvas px-1.5 py-0.5 text-xs text-ink-2">{{ $item->sector->name }}</span>
                     @endif
-                    @foreach ($chipsShown as $tag)
-                        <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" />
-                    @endforeach
-                    @if ($chipsRest->isNotEmpty())
-                        <span data-testid="card-tags-more" class="shrink-0 text-xs text-ink-3"><span aria-hidden="true" title="{{ $chipsRest->pluck('name')->join(', ') }}">+{{ $chipsRest->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsRest->pluck('name')->join(', ') }}</span></span>
+                    {{-- Card estreito (abaixo de @md): nenhuma etiqueta à vista, todas viram um "+N" (o selo de estado já ficou só no ponto). --}}
+                    <span class="contents @max-md:hidden">
+                        @foreach ($chipsShown as $tag)
+                            <x-tag-chip :tag="$tag" :conversation="$tag->scope === \App\Enums\TagScope::CONVERSA" :data-testid="$tag->scope === \App\Enums\TagScope::CONTATO ? 'card-chip-contact' : 'card-chip-ticket'" />
+                        @endforeach
+                        @if ($chipsRest->isNotEmpty())
+                            <span data-testid="card-tags-more" class="shrink-0 text-xs text-ink-3"><span aria-hidden="true" title="{{ $chipsRest->pluck('name')->join(', ') }}">+{{ $chipsRest->count() }}</span><span class="sr-only">mais etiquetas: {{ $chipsRest->pluck('name')->join(', ') }}</span></span>
+                        @endif
+                    </span>
+                    @if ($chips->isNotEmpty())
+                        <span class="shrink-0 text-xs text-ink-3 @md:hidden"><span aria-hidden="true" title="{{ $chips->pluck('name')->join(', ') }}">+{{ $chips->count() }}</span><span class="sr-only">etiquetas: {{ $chips->pluck('name')->join(', ') }}</span></span>
                     @endif
                     @if ($item->auto_close_paused_at)
                         <x-keep-open-lock />

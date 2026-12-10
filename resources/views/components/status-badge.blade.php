@@ -1,4 +1,4 @@
-@props(['status' => null, 'tone' => null, 'wrap' => false])
+@props(['status' => null, 'tone' => null, 'wrap' => false, 'iconOnlyNarrow' => false])
 
 @php
     // O tom vem do enum (`tone()`, fonte única) ou é passado à mão para o que não é enum (SLA, ativo/inativo...). O texto: o slot, senão o `label()` do enum.
@@ -22,5 +22,10 @@
 {{-- Nunca só cor: o texto sempre existe; o ponto é decorativo. `wrap` deixa o rótulo quebrar linha dentro da coluna (o ponto fica na 1ª linha). --}}
 <span data-status-tone="{{ $tone }}" {{ $attributes->class(['inline-flex gap-1.5 px-2 py-0.5 text-xs font-medium', $wrap ? 'items-start text-left whitespace-normal rounded-md' : 'items-center whitespace-nowrap rounded-full', $classes]) }}>
     <span aria-hidden="true" @class(['mt-1' => $wrap, 'size-1.5 shrink-0 rounded-full bg-current'])></span>
-    {{ $slot->isEmpty() ? $status?->label() : $slot }}
+    @if ($iconOnlyNarrow)
+        {{-- Num contêiner estreito (abaixo de @md) só o ponto fica à vista; o nome continua para o leitor de tela e no `title` de quem usa. --}}
+        <span class="@max-md:sr-only">{{ $slot->isEmpty() ? $status?->label() : $slot }}</span>
+    @else
+        {{ $slot->isEmpty() ? $status?->label() : $slot }}
+    @endif
 </span>

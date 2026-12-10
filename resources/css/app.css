@@ -557,7 +557,7 @@ flow-node { display: block; }
 .queue-card--compact { contain-intrinsic-size: auto 44px; }
 
 /* Classes fixas do card (antes repetidas em cada botão). O hover fica em `(hover: hover)`, como o Tailwind gera: no toque o fundo não gruda. O destaque do aberto é o `aria-current` posto pelo navegador. */
-.queue-card { display: flex; width: 100%; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; text-align: start; }
+.queue-card { container-type: inline-size; display: flex; width: 100%; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; text-align: start; }
 /* Compacto: uma linha só, de 44 px (avatar de 32 px + .375rem acima e abaixo). */
 .queue-card--compact { align-items: center; min-height: 44px; padding-block: .375rem; }
 .queue-card--compact .queue-avatar { width: 2rem; height: 2rem; font-size: .75rem; }
