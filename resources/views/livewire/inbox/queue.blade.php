@@ -60,7 +60,7 @@
                 <flux:radio value="recente" icon="clock" icon:variant="micro" :disabled="$closedTab" class="px-2.5! text-xs!">Mais recente</flux:radio>
             </flux:radio.group>
             @if ($closedTab)
-                <p class="text-xs text-ink-2">A ordem não vale em Encerrados</p>
+                <p class="text-xs text-ink-2">Encerrados ficam pela data de encerramento</p>
             @endif
         </div>
 

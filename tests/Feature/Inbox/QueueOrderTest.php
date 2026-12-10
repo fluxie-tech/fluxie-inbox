@@ -104,7 +104,7 @@ class QueueOrderTest extends TestCase
     public function test_em_encerrados_a_ordem_fica_desabilitada_com_o_motivo_escrito(): void
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        $motivo = 'A ordem não vale em Encerrados';
+        $motivo = 'Encerrados ficam pela data de encerramento';
 
         Livewire::actingAs($admin)->test(Queue::class)
             ->assertDontSee($motivo)
