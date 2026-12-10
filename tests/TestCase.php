@@ -94,10 +94,10 @@ abstract class TestCase extends BaseTestCase
     }
 
     /** A conversa do Histórico como o `HistoryTicketView` a entrega ao Blade: já montada, com o fuso e as âncoras. */
-    protected function renderTranscript(Collection $messages, int $ticketId): string
+    protected function renderTranscript(Collection $messages, int $ticketId, ?Collection $events = null): string
     {
         $tz = config()->string('app.display_timezone');
-        $conversation = app(TranscriptTimeline::class)->build($messages, new Collection, $tz, now(), auth()->user(), true);
+        $conversation = app(TranscriptTimeline::class)->build($messages, new Collection, $tz, now(), auth()->user(), true, events: $events);
 
         return view('livewire.inbox.transcript', ['conversation' => $conversation, 'quoted' => $messages->pluck('id', 'wa_message_id')->all(), 'tz' => $tz, 'readonly' => true, 'ticketId' => $ticketId])->render();
     }

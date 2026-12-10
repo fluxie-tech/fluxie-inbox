@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Inbox\SendFailure;
 use App\Support\TicketEventText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Tests\TestCase;
 
 class TranscriptTest extends TestCase
@@ -54,6 +55,19 @@ class TranscriptTest extends TestCase
         $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
 
         $this->assertStringContainsString('Nenhuma mensagem neste atendimento ainda.', $html);
+    }
+
+    public function test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->actingAs($user);
+        $ticket = Ticket::factory()->create();
+        $evento = $this->ticketEvent($ticket, 'claimed', now(), $user)->load('actor');
+
+        $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id, new Collection([$evento]));
+
+        $this->assertStringContainsString('Nenhuma mensagem neste atendimento ainda.', $html);
+        $this->assertStringContainsString($user->name.' assumiu', $html);
     }
 
     public function test_estado_vazio_ocupa_a_area_e_fica_no_centro(): void
