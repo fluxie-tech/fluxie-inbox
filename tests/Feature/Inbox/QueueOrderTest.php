@@ -51,6 +51,20 @@ class QueueOrderTest extends TestCase
         $this->assertSame([$respondido->id, $espera->id, $maisAntiga->id], $ids($admin->fresh()));
     }
 
+    /** Com texto na busca entram tickets da Automação, que cairiam abaixo do divisor "Já respondidos": sem busca há divisor, com busca não. */
+    public function test_com_busca_a_fila_nao_tem_divisor_de_ja_respondidos(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $channel = Channel::factory()->connected()->create();
+        $this->aguardando($channel, 'Busca Espera', ['waiting_since' => now()->subHour(), 'last_inbound_at' => now()->subHour()]);
+        $respondido = $this->aguardando($channel, 'Busca Respondido', ['waiting_since' => null, 'last_inbound_at' => now()->subMinutes(5)]);
+
+        Livewire::actingAs($admin)->test(Queue::class)
+            ->assertViewHas('dividerBefore', $respondido->id)
+            ->set('search', 'Busca')
+            ->assertViewHas('dividerBefore', fn ($id): bool => $id === null);
+    }
+
     /** O rótulo e a ordem aplicada vêm da mesma conta: ligar e desligar a Automação não os separa, e a ordem da conta volta ao desligar. */
     public function test_ligar_e_desligar_a_automacao_mantem_rotulo_e_ordem_juntos(): void
     {

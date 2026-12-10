@@ -401,7 +401,7 @@ class Queue extends Component
         return view('livewire.inbox.queue', [
             ...$data,
             'compact' => $user->prefersCompactQueue(),
-            'dividerBefore' => $this->botOn() ? null : QueueOverview::dividerBefore($data['list'], $user->queue_sort),
+            'dividerBefore' => $this->botOn() || trim($this->search) !== '' ? null : QueueOverview::dividerBefore($data['list'], $user->queue_sort),
             'botOn' => $this->botOn(),
         ]);
     }
