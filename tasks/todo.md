@@ -169,8 +169,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 ## Tarefa 11: Urgência (bloco visual `.urg`)
 **Descrição:** cartão `surface` com três colunas. "Fora do SLA" é um botão em `danger`, com `exclamation-triangle`; com zero, mostra "0" em `ok` com check. A espera mais antiga usa `relativeTime`. O bloco tem `role="status"`, sem anunciar a cada segundo, e some quando ninguém espera.
 **Critérios:**
-- [ ] O botão leva ao primeiro card, com foco nele.
-- [ ] O leitor de tela não anuncia os minutos subindo.
+- [x] O botão leva ao primeiro card, com foco nele.
+- [x] O leitor de tela não anuncia os minutos subindo.
 **Verificação:** suíte; DevTools; `accessibility-engineering`
 **Arquivos:** `queue.blade.php`, `app.css`, um JS de foco (com teste em `tests/js` se der)
 **Depende de:** 10

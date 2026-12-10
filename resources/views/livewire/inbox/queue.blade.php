@@ -17,6 +17,36 @@
             </div>
         </div>
 
+        {{-- Resumo de urgência: só aparece com alguém esperando. O leitor de tela é avisado só quando "fora do SLA" muda; as outras duas colunas (`aria-live="off"`, a espera sobe sozinha) não são anunciadas. --}}
+        @if ($urgency['waiting'] > 0)
+            @php
+                $oldest = $urgency['oldestSince'];
+            @endphp
+            <div class="urg mt-3" role="status" aria-label="Resumo de urgência" data-testid="queue-urgency">
+                <div class="urg-cell" aria-live="off">
+                    <span class="urg-value">{{ $urgency['waiting'] }}</span>
+                    <span class="urg-caption">esperando resposta</span>
+                </div>
+                @if ($urgency['overdue'] > 0)
+                    <button type="button" class="urg-cell urg-cell--danger" wire:click="showOverdue" data-testid="queue-urgency-overdue">
+                        <span class="urg-value"><flux:icon.exclamation-triangle variant="micro" aria-hidden="true" />{{ $urgency['overdue'] }}</span>
+                        <span class="urg-caption">fora do SLA</span>
+                    </button>
+                @else
+                    <div class="urg-cell urg-cell--ok">
+                        <span class="urg-value"><flux:icon.check variant="micro" aria-hidden="true" />0</span>
+                        <span class="urg-caption">fora do SLA</span>
+                    </div>
+                @endif
+                <div class="urg-cell" aria-live="off">
+                    @if ($oldest !== null)
+                        <span class="urg-value" wire:key="urg-oldest-{{ $oldest->timestamp }}" x-data="relativeTime('{{ $oldest->toIso8601String() }}')" x-text="label">{{ \App\Support\WaitLabel::narrow($oldest, now()) }}</span>
+                    @endif
+                    <span class="urg-caption">espera mais antiga</span>
+                </div>
+            </div>
+        @endif
+
         {{-- A busca só estreita o que o usuário já vê (nome, telefone ou protocolo); fechar o campo a limpa. --}}
         <div x-show="open" x-cloak class="mt-3">
             <flux:input x-ref="field" data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" placeholder="Nome, telefone ou protocolo" aria-label="Buscar na fila" autocomplete="off" maxlength="100" />
