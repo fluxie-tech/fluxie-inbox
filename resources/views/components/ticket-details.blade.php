@@ -16,6 +16,7 @@
     x-on:modal-open.window="modal = true"
     x-on:close.window.capture="modalClosed"
     x-on:keydown.escape="closeSheet($event)"
+    x-on:sheet-close="sheet = false"
 >
     <flux:button size="sm" variant="subtle" icon="x-mark" class="mb-3 shrink-0 self-start xl:hidden" x-on:click="sheet = false">Fechar</flux:button>
 
