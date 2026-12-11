@@ -28,6 +28,27 @@ class BannerTest extends TestCase
         return ['atendente' => [UserRole::ATENDENTE], 'supervisor' => [UserRole::SUPERVISOR], 'admin' => [UserRole::ADMIN]];
     }
 
+    /** Sem o Banner no layout, o ponto, o toast e o som repetido somem: toda tela com menu lateral o monta, para qualquer papel. */
+    #[DataProvider('telasPorPapel')]
+    public function test_telas_com_menu_lateral_montam_o_banner(string $rota, UserRole $papel): void
+    {
+        $this->actingAs(User::factory()->create(['role' => $papel]))->get(route($rota))->assertOk()->assertSeeLivewire(Banner::class);
+    }
+
+    /** @return array<string, array{string, UserRole}> */
+    public static function telasPorPapel(): array
+    {
+        $telas = [];
+
+        foreach (['inbox', 'contatos', 'historico', 'profile.edit'] as $rota) {
+            foreach (self::papeis() as $papel => [$role]) {
+                $telas[$rota.' / '.$papel] = [$rota, $role];
+            }
+        }
+
+        return $telas;
+    }
+
     #[DataProvider('papeis')]
     public function test_publica_o_canal_caido_para_o_sino_em_qualquer_papel_e_zera_quando_volta(UserRole $papel): void
     {
