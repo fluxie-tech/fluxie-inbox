@@ -7,7 +7,7 @@
         {{-- Primeiro foco da página: pula a barra lateral (WCAG 2.4.1). --}}
         <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent-content">Pular para o conteúdo</a>
         {{-- --sidebar-bg: fundo da sidebar, também usado no anel do ponto da Fila (uma só fonte para as duas cores). --}}
-        <flux:sidebar sticky collapsible class="border-e border-line bg-(--sidebar-bg) [--sidebar-bg:var(--color-canvas)]">
+        <flux:sidebar sticky collapsible class="max-lg:hidden border-e border-line bg-(--sidebar-bg) [--sidebar-bg:var(--color-canvas)]">
             <flux:sidebar.header class="in-data-flux-sidebar-collapsed-desktop:flex-col in-data-flux-sidebar-collapsed-desktop:items-center in-data-flux-sidebar-collapsed-desktop:gap-3">
                 {{-- Fechada, o Flux tira a marca do fluxo no hover e só então mostra o botão de colapso: sem mouse (toque, teclado) não haveria como
                      reabrir, e o sino pulava de lugar. Aqui a marca fica fixa e o botão fica sempre à vista. A ordem do DOM é a ordem visual nos dois
@@ -56,9 +56,8 @@
             <x-desktop-user-menu :name="auth()->user()->name" />
         </flux:sidebar>
 
-        {{-- Barra superior do celular (56 px): gaveta, marca, título da tela, busca e sino. A gaveta sai com a barra inferior (Tarefa 32). --}}
-        <flux:header class="h-14 gap-1 border-b border-line bg-surface px-2! lg:hidden">
-            <flux:sidebar.toggle class="lg:hidden" icon="bars-2" />
+        {{-- Barra superior do celular (56 px): marca, título da tela, busca e sino. A navegação é a barra inferior; abaixo de `lg` a barra lateral fica escondida. Dentro da conversa as duas somem (app.css). --}}
+        <flux:header data-top-bar class="h-14 gap-1 border-b border-line bg-surface px-2! lg:hidden">
             <a href="{{ route('inbox') }}" wire:navigate aria-label="{{ trim(\App\Settings\CompanySettings::name()) }}" class="flex size-10 shrink-0 items-center justify-center rounded-lg">
                 <x-avatar :src="\App\Settings\CompanySettings::logoUrl()" :name="\App\Settings\CompanySettings::name()" shape="rounded" size="sm" single accent decorative />
             </a>
@@ -68,6 +67,8 @@
         </flux:header>
 
         {{ $slot }}
+
+        @include('layouts.app.bottom-bar')
 
         <x-confirm-dialog />
 

@@ -20,7 +20,7 @@
         x-on:attachments-changed="attachmentsChanged()"
         x-bind:class="mode === 'note' ? 'border-warn-line bg-warn-soft' : 'border-line bg-surface'"
     @endif
-    class="border-t p-3 {{ $canCompose ? '' : 'border-line bg-surface' }}{{ $inTriage ? ' hidden' : '' }}"
+    class="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] {{ $canCompose ? '' : 'border-line bg-surface' }}{{ $inTriage ? ' hidden' : '' }}"
 >
     @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
         {{-- "Maria está digitando…" de um colega da conversa (nota interna não gera aviso). --}}

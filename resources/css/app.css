@@ -312,6 +312,21 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
 
 @keyframes sheet-in { from { transform: translateY(100%); } }
 
+/* Barras do celular (Tarefa 32): as telas descontam estas duas alturas (a barra inferior leva a área segura do aparelho). No desktop não há barra; dentro da conversa o cabeçalho dela é o topo e o compositor fica colado embaixo, então as duas somem. */
+body {
+    --top-bar-h: 3.5rem;
+    --bottom-bar-h: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
+@media (width >= 64rem) {
+    body { --top-bar-h: 0px; --bottom-bar-h: 0px; }
+}
+body:has([data-open-ticket]:not([data-open-ticket=""])) { --top-bar-h: 0px; --bottom-bar-h: 0px; }
+body:has([data-open-ticket]:not([data-open-ticket=""])) :is([data-top-bar], [data-bottom-bar]) { display: none; }
+/* O toast sobe acima da barra inferior (com a conversa aberta a regra do compositor, abaixo, vale). */
+@media (width < 64rem) {
+    ui-toast-group { margin-bottom: var(--bottom-bar-h); }
+}
+
 /* Toast (docs/redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
 ui-toast-group { width: min(22.5rem, calc(100vw - 2rem)); }
 /* Com uma conversa aberta o toast sobe acima do compositor (cerca de 105 px de rodapé), em vez de cobri-lo. */

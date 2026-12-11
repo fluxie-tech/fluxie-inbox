@@ -39,8 +39,8 @@ class SidebarTest extends TestCase
 
     private function linksTo(string $html, string $route): int
     {
-        // A busca Ctrl+K (o <dialog>) repete as telas como resultado; aqui só contam os links da barra.
-        return $this->xpath($html)->query('//a[@href="'.route($route).'"][not(ancestor::dialog)]')->length;
+        // A busca Ctrl+K (o <dialog>) e a barra inferior do celular repetem as telas; aqui só contam os links da barra lateral.
+        return $this->xpath($html)->query('//ui-sidebar//a[@href="'.route($route).'"][not(ancestor::dialog)]')->length;
     }
 
     /** O botão com o texto "Ctrl K" à vista leva o atalho no nome (WCAG 2.5.3); o da barra superior do celular, só ícone, é "Buscar". */
