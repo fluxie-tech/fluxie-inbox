@@ -30,9 +30,8 @@ class Navigation
             $item('Histórico', 'historico', null, $work, '', 'archive-box'),
             $item('Equipe', 'team', 'supervisor', $follow, '', 'users'),
             $item('Relatórios', 'relatorios', 'supervisor', $follow, '', 'chart-bar'),
-            // Supervisor e admin mexem nos workflows toda semana: fica na barra, não dentro de Configuração. A barra é plana (a seção só separa
-            // Configuração do resto), então `$work` ou `$follow` não muda o que aparece; a ordem do array é a ordem da barra.
-            $item('Automação', 'automacao', 'supervisor', $work, '', 'cpu-chip', 'automacao*'),
+            // Supervisor e admin mexem nos workflows toda semana: fica na barra, não dentro de Configuração.
+            $item('Automação', 'automacao', 'supervisor', $follow, '', 'cpu-chip', 'automacao*'),
             $item('Auditoria', 'auditoria', 'supervisor', $follow, '', 'shield-check', 'auditoria*'),
             $item('Setores', 'configuracoes.setores', 'admin', $config, 'Atendimento', 'squares-2x2'),
             $item('Horário e SLA', 'configuracoes.horario', 'admin', $config, 'Atendimento', 'clock'),
@@ -84,6 +83,22 @@ class Navigation
     public function primary(User $user): array
     {
         return array_values(array_filter($this->visible($user), fn (NavItem $item): bool => $item->section !== self::SECTION_CONFIGURACAO));
+    }
+
+    /**
+     * Os destinos da barra lateral por título de grupo (Atendimento, Acompanhamento), na ordem da lista; só os grupos com item para a pessoa.
+     *
+     * @return array<string, list<NavItem>>
+     */
+    public function primaryGroups(User $user): array
+    {
+        $groups = [];
+
+        foreach ($this->primary($user) as $item) {
+            $groups[$item->section][] = $item;
+        }
+
+        return $groups;
     }
 
     /** As rotas que a barra inferior do celular mostra direto; o resto cai no "Mais". */

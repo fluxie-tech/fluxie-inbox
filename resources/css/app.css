@@ -183,6 +183,15 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     [data-flux-navlist-item]:hover:not([data-current]) { color: var(--color-ink); background-color: var(--color-muted); }
 }
 
+/* Item ativo do menu lateral: surface com borda line, shadow-1 e ícone accent (o Flux usa branco, zinc-200 e texto accent-content); o texto fica em ink e a borda marca o item além da cor. */
+[data-flux-sidebar-item][data-current] {
+    background-color: var(--color-surface);
+    border-color: var(--color-line);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+[data-flux-sidebar-item][data-current] [data-flux-icon] { color: var(--color-accent); }
+
 /* Anel de foco único: os itens do menu e do submenu, o botão e o interruptor repetem o anel de 2 px em accent-content em vez de herdar o do Flux. Na lista que corta o anel de fora, o anel entra (-2px). */
 [data-flux-button]:focus-visible,
 [data-flux-switch]:focus-visible {

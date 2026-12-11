@@ -933,9 +933,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - No trilho, os títulos somem e cada item tem tooltip.
 - Outras opções: B faz só largura, item ativo e Configuração no rodapé (sem títulos, sem "Pessoa · Papel"; o `SidebarTest` não muda).
 **Critérios:**
-- [ ] Atendente vê só "Atendimento" (sem título vazio); supervisor e admin veem os dois grupos e a Configuração no rodapé.
-- [ ] Item ativo com contraste ≥ 3:1 do fundo e indicado também pela borda (não só cor); `aria-current` continua.
-- [ ] Recolhido, todo item tem nome acessível e tooltip.
+- [x] Atendente vê só "Atendimento" (sem título vazio); supervisor e admin veem os dois grupos e a Configuração no rodapé.
+- [x] Item ativo com contraste ≥ 3:1 do fundo e indicado também pela borda (não só cor); `aria-current` continua.
+- [x] Recolhido, todo item tem nome acessível e tooltip.
 **Verificação:** `--filter "Sidebar|Navigation|QueueItem|AccountMenu"`; DevTools 1280 e 1920, expandido e recolhido.
 **Arquivos:** `layouts/app/sidebar.blade.php`, `app/Support/Navigation.php` (agrupar por seção, se preciso), `components/desktop-user-menu.blade.php`, `app.css`
 **Testes que mudam:** `SidebarTest` (o `assertStringNotContainsString('Acompanhamento')` vira cenário por papel); `NavigationTest` se o agrupamento sair de `Navigation`.

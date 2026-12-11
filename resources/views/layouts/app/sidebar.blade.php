@@ -7,7 +7,7 @@
         {{-- Primeiro foco da página: pula a barra lateral (WCAG 2.4.1). --}}
         <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent-content">Pular para o conteúdo</a>
         {{-- --sidebar-bg: fundo da sidebar, também usado no anel do ponto da Fila (uma só fonte para as duas cores). --}}
-        <flux:sidebar sticky collapsible class="max-lg:hidden border-e border-line bg-(--sidebar-bg) [--sidebar-bg:var(--color-canvas)]">
+        <flux:sidebar sticky collapsible class="w-60 max-lg:hidden border-e border-line bg-(--sidebar-bg) [--sidebar-bg:var(--color-canvas)]">
             <flux:sidebar.header class="in-data-flux-sidebar-collapsed-desktop:flex-col in-data-flux-sidebar-collapsed-desktop:items-center in-data-flux-sidebar-collapsed-desktop:gap-3">
                 {{-- Fechada, o Flux tira a marca do fluxo no hover e só então mostra o botão de colapso: sem mouse (toque, teclado) não haveria como
                      reabrir, e o sino pulava de lugar. Aqui a marca fica fixa e o botão fica sempre à vista. A ordem do DOM é a ordem visual nos dois
@@ -17,6 +17,9 @@
                 {{-- Abaixo de `lg` o sino é o da barra superior; o `lazy` só carrega o que está à vista, então esta cópia escondida nunca pede nada (um sino, um id de áudio por tela). shortcut: girar o tablet (cruzar `lg` sem recarregar) carrega a outra cópia e o id duplica até a próxima navegação; atualizar quando isso incomodar. --}}
                 <div class="max-lg:hidden" data-test="bell-slot"><livewire:alerts.bell lazy /></div>
             </flux:sidebar.header>
+
+            {{-- Quem está logado e o papel: some com o menu recolhido. --}}
+            <p data-test="sidebar-identity" class="-mt-2 truncate px-3 text-xs text-ink-2 in-data-flux-sidebar-collapsed-desktop:hidden">{{ auth()->user()->name }} · {{ auth()->user()->role->label() }}</p>
 
             @php
                 $nav = app(\App\Support\Navigation::class);
@@ -30,28 +33,36 @@
                     <x-slot:icon-trailing><span data-palette-hint aria-hidden="true" class="font-mono text-xs text-ink-3 in-data-flux-sidebar-collapsed-desktop:hidden">Ctrl K</span></x-slot:icon-trailing>
                 </flux:sidebar.item>
 
-                @foreach ($nav->primary(auth()->user()) as $item)
-                    {{-- A Fila é um componente próprio: os selos se atualizam ao vivo (Livewire), o resto do menu só ao navegar. `lazy`, como a cópia da barra: só a que está à vista carrega, e cada `ticket.updated` conta uma vez só. --}}
-                    @if ($item->route === 'inbox')
-                        <livewire:navigation.queue-item lazy :current="request()->routeIs($item->match)" />
-                    @else
-                        <flux:sidebar.item :href="route($item->route)" :current="request()->routeIs($item->match)" aria-label="{{ $item->label }}" wire:navigate>
-                            <x-slot:icon>
-                                <flux:icon :icon="$item->icon" class="size-4" />
-                            </x-slot:icon>
-                            {{ $item->label }}
-                        </flux:sidebar.item>
-                    @endif
+                @foreach ($nav->primaryGroups(auth()->user()) as $title => $items)
+                    {{-- O título some com o menu recolhido (trilho); o nome do grupo continua no `aria-labelledby`. --}}
+                    <div role="group" aria-labelledby="nav-group-{{ \Illuminate\Support\Str::slug($title) }}" class="mt-3 flex flex-col">
+                        <p id="nav-group-{{ \Illuminate\Support\Str::slug($title) }}" class="px-3 pb-1 text-xs font-semibold text-ink-3 in-data-flux-sidebar-collapsed-desktop:hidden">{{ $title }}</p>
+                        @foreach ($items as $item)
+                            {{-- A Fila é um componente próprio: os selos se atualizam ao vivo (Livewire), o resto do menu só ao navegar. `lazy`, como a cópia da barra: só a que está à vista carrega, e cada `ticket.updated` conta uma vez só. --}}
+                            @if ($item->route === 'inbox')
+                                <livewire:navigation.queue-item lazy :current="request()->routeIs($item->match)" />
+                            @else
+                                <flux:sidebar.item :href="route($item->route)" :current="request()->routeIs($item->match)" :aria-current="request()->routeIs($item->match) ? 'page' : null" aria-label="{{ $item->label }}" wire:navigate>
+                                    <x-slot:icon>
+                                        <flux:icon :icon="$item->icon" class="size-4" />
+                                    </x-slot:icon>
+                                    {{ $item->label }}
+                                </flux:sidebar.item>
+                            @endif
+                        @endforeach
+                    </div>
                 @endforeach
-
-                @if ($entry !== null)
-                    <flux:sidebar.item icon="cog-6-tooth" :href="route($entry->route)" :current="$nav->settingsActive(auth()->user())" class="mt-3" data-test="settings-entry" aria-label="Configuração" wire:navigate>
-                        Configuração
-                    </flux:sidebar.item>
-                @endif
             </flux:sidebar.nav>
 
             <flux:spacer />
+
+            @if ($entry !== null)
+                <flux:sidebar.nav>
+                    <flux:sidebar.item icon="cog-6-tooth" :href="route($entry->route)" :current="$nav->settingsActive(auth()->user())" :aria-current="$nav->settingsActive(auth()->user()) ? 'page' : null" data-test="settings-entry" aria-label="Configuração" wire:navigate>
+                        Configuração
+                    </flux:sidebar.item>
+                </flux:sidebar.nav>
+            @endif
 
             <x-desktop-user-menu :name="auth()->user()->name" />
         </flux:sidebar>
