@@ -798,9 +798,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - A regra (status → mostra ou não) fica numa função pura testada em `tests/js`.
 - Outras opções: B só cria o componente para quem usar; C, a tarefa sai.
 **Critérios:**
-- [ ] Com o servidor devolvendo 500 numa ação (ex.: filtro de Auditoria), a tela mostra o estado de erro e "Tentar de novo" refaz a ação quando o servidor volta.
-- [ ] Erro de validação e sessão expirada (419) não caem no estado de erro.
-- [ ] Nenhum texto digitado se perde (os campos ficam como estavam).
+- [x] Com o servidor devolvendo 500 numa ação (ex.: filtro de Auditoria), a tela mostra o estado de erro e "Tentar de novo" refaz a ação quando o servidor volta.
+- [x] Erro de validação e sessão expirada (419) não caem no estado de erro.
+- [x] Nenhum texto digitado se perde (os campos ficam como estavam).
 **Verificação:** `tests/js/load-error.test.mjs` (novo) e `tests/js/livewire-fetch`; DevTools (Network › bloquear a URL `/livewire/update`).
 **Arquivos:** `resources/js/load-error.js`, `resources/js/app.js`, `components/load-error.blade.php`, `tests/js/load-error.test.mjs`
 **Depende de:** 38
