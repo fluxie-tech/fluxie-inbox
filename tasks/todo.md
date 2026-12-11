@@ -737,3 +737,847 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] `revisor` (Opus) no diff da Fase 3.
 - [ ] Atualizar o `05-inventario.md` (itens de celular).
 - [ ] Sem PR: a PR única sai depois da Fase 4 (decisão do dono, 10/12).
+
+# Tarefas: Redesenho · Fase 4 (Demais telas, desktop e celular)
+
+**Skills e ordem.**
+- Skills: `incremental-implementation`, `frontend-ui-engineering` e `test-driven-development`. Conferir com `browser-testing-with-devtools` e `accessibility-engineering`. [doubt] usa `doubt-driven-development` (no pedido ao `revisor`).
+- O `implementador` faz uma tarefa por chamada, em sequência: quase todas dividem `app.css`, e as de Configuração dividem `settings-page`.
+- As decisões em aberto (`plan.md` › Fase 4) dizem quais tarefas bloqueiam. O orquestrador pergunta ao dono antes da primeira tarefa bloqueada; a tarefa não começa sem a resposta. Não esperam nenhuma: 38, 45b, 46, 50, 53, 58, 60, 68 e 72.
+- Cada tarefa bloqueada está escrita para a opção recomendada; a linha "Outras opções" diz o que muda.
+
+**Índice por tela.** Globais 38–40 · Shell 41–45c · Acesso 46, 48, 49, 49b · Erros 47 · Minha conta 50–54 · Instalação 55–57 · Contatos 58–60 · Histórico 61–63 · Equipe 64–65 · Relatórios 66–68b · Auditoria 69–70 · Automação 71–74 · Configuração 75–83.
+
+**Marcas.**
+- **[testes]:** muda comportamento ou mexe em testes que já existem; o `revisor-de-testes` entra antes. Teste que só confere CSS ou marcação (classe, `data-`, estrutura) sai em vez de ser reescrito (CLAUDE.md).
+- **[doubt]:** regra, dado, histórico do navegador ou concorrência; usar `doubt-driven-development`.
+
+**Medição.**
+- Quatro larguras: 1280 e 1920 (mouse), 390 e 768 com emulação de toque (DevTools › dispositivo móvel). Claro e escuro. Como chegar a cada tela (erros, instalação, duas etapas, papéis): `plan.md` › Fase 4 › "Como chegar às telas".
+- Tarefa só visual se verifica no checkpoint; teste novo só para comportamento.
+
+**Testes citados.** As listas de testes e os filtros vêm de grep e do CodeGraph; ainda não foram rodados.
+
+## Tarefa 38: Estado vazio com ilustração  [testes]
+**Descrição:**
+- `components/empty-state.blade.php`: no lugar do ícone no círculo `muted`, uma ilustração SVG inline de balões (`accent-soft` e `line-strong`, `aria-hidden`, cerca de 96 px), título 16/600 em `ink` e frase 14 em `ink-2`.
+- O modo `compact` (Fila, sino) continua com o ícone. A prop `icon` continua aceita (as telas não mudam a chamada).
+**Critérios:**
+- [ ] As 13 telas que usam o componente mostram a ilustração sem mudar a chamada; o `compact` não muda.
+- [ ] Frase com ≥ 4,5:1 sobre `canvas` e `surface` nos dois temas.
+- [ ] A 390 a ilustração e o texto cabem sem rolagem horizontal.
+**Verificação:** `--filter "EmptyState"`; DevTools (Contatos com busca sem resultado, Auditoria sem eventos, Relatórios "Hoje").
+**Arquivos:** `resources/views/components/empty-state.blade.php`, `app.css` (se a ilustração usar classe)
+**Testes que mudam:** `EmptyStateTest` (`test_icone_fica_num_circulo_fora_do_compacto` e `test_circulo_do_icone_usa_o_fundo_muted_visivel_no_tema_claro` conferem marcação: sair); `EmptyStateScreensTest` continua.
+**Decisões:** nenhuma.
+**Tamanho:** S
+
+## Tarefa 39: Skeleton no formato do conteúdo (decisão 3)  [testes]
+**Descrição:**
+- `x-skeleton-rows` ganha a prop `shape`: `list` (o de hoje: avatar e duas barras), `table` (linhas de 44 px com 3 a 4 barras), `cards` (blocos de `radius-lg`) e `stats` (4 cartões de número).
+- Brilho próprio de 1,4 s no lugar do `animate="pulse"` do Flux; parado em `prefers-reduced-motion`.
+- Aplicar (opção A) onde já há `wire:loading`: Contatos (`table`), Histórico (`list`), período de Relatórios (`stats` e `cards`) e filtros da Auditoria (`table`).
+- Outras opções: B acrescenta `lazy` em Equipe, Relatórios e Auditoria (com o skeleton como `placeholder`); C para no componente.
+**Critérios:**
+- [ ] Mudar a busca, o período ou um filtro nessas telas mostra o skeleton no formato do conteúdo, sem spinner de página.
+- [ ] Com reduced-motion, nada anima.
+- [ ] O skeleton continua escondido do leitor de tela.
+**Verificação:** `--filter "SkeletonRows|ContactsIndex|HistoryFilters|AuditPage|ReportsMarkup"`; DevTools com a rede lenta (Slow 3G).
+**Arquivos:** `components/skeleton-rows.blade.php`, `app.css`, `livewire/reports/index.blade.php`, `livewire/audit/index.blade.php` (Contatos e Histórico já usam)
+**Testes que mudam:** `SkeletonRowsTest` (conferir se só confere marcação).
+**Depende de:** 38
+**Tamanho:** S
+
+## Tarefa 40: Estado de erro de carregamento (decisão 2)  [testes] [doubt]
+**Descrição:**
+- Um componente `x-load-error` no visual do estado vazio: ícone em `danger-soft`, "Não deu para carregar…", "Nada se perdeu." (ou o texto da decisão 16) e o botão "Tentar de novo".
+- Opção A: um ouvinte global (`resources/js/load-error.js`, registrado no `app.js`) no gancho de requisição do Livewire. Com status ≥ 500 ou sem rede, cancela o aviso padrão e mostra o estado de erro no componente que fez a requisição; "Tentar de novo" repete a ação (`$refresh`). O 419 e o 422 seguem o caminho de hoje.
+- A regra (status → mostra ou não) fica numa função pura testada em `tests/js`.
+- Outras opções: B só cria o componente para quem usar; C, a tarefa sai.
+**Critérios:**
+- [ ] Com o servidor devolvendo 500 numa ação (ex.: filtro de Auditoria), a tela mostra o estado de erro e "Tentar de novo" refaz a ação quando o servidor volta.
+- [ ] Erro de validação e sessão expirada (419) não caem no estado de erro.
+- [ ] Nenhum texto digitado se perde (os campos ficam como estavam).
+**Verificação:** `tests/js/load-error.test.mjs` (novo) e `tests/js/livewire-fetch`; DevTools (Network › bloquear a URL `/livewire/update`).
+**Arquivos:** `resources/js/load-error.js`, `resources/js/app.js`, `components/load-error.blade.php`, `tests/js/load-error.test.mjs`
+**Depende de:** 38
+**Tamanho:** M
+
+### Checkpoint N (38 a 40): estados globais
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 40 (o que o gancho cancela e o que deixa passar).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: vazio em Contatos, Auditoria e Relatórios; skeleton com rede lenta; estado de erro com `/livewire/update` bloqueado; reduced-motion.
+
+## Tarefa 41: Faixas de aviso como callout (decisão 1)  [testes]
+**Descrição:**
+- Opção A: `livewire/alerts/banner.blade.php` vira uma pilha de callouts no topo da área de conteúdo: ícone de 20, texto de 14 e ação em botão `xs` secundário à direita.
+  - WhatsApp desconectado (`danger`), com "Ver canais" (só admin) como botão e "Silenciar som" no menu que já existe;
+  - "Reconectando ao servidor… Pode continuar escrevendo." (`warn`, com o spinner de hoje);
+  - "Sem conexão com o servidor", "SLA estourado · Abrir" e "WhatsApp voltou" no mesmo formato, cada um na sua variante;
+  - "Dispensar avisos" continua, com alvo de 44 px no toque.
+- Os ids e `data-dismiss` que o `alerts.js` usa não mudam.
+- Outras opções: B mantém a linha compacta (só o texto novo e "Ver canais" como botão); C tira os três avisos extras (regra muda: `BannerTest`, `DismissibleBannersTest`).
+**Critérios:**
+- [ ] Cada faixa tem ícone e texto (não só cor), com ≥ 4,5:1 nos dois temas; "Ver canais" só para admin.
+- [ ] A 390, duas faixas juntas não escondem a lista nem o compositor, e o texto longo quebra sem rolagem horizontal.
+- [ ] Dispensar e silenciar funcionam como hoje.
+**Verificação:** `--filter "Banner|DismissibleBanners|ChannelDownGrace|AlertBannersCompact"` + `tests/js/alerts-*`; DevTools (canal desconectado; Reverb parado para o "Reconectando").
+**Arquivos:** `livewire/alerts/banner.blade.php`, `app.css`
+**Testes que mudam:** `AlertBannersCompactTest` (`test_avisos_dividem_uma_linha_compacta_em_12_px`, `test_botoes_da_linha_tem_alvo_de_24_px`: marcação, sair); `BannerTest` (`assertSee('Ver canais')` continua).
+**Depende de:** 38
+**Tamanho:** M
+
+## Tarefa 42: Menu lateral do desktop (decisão 4)  [testes]
+**Descrição:**
+- Opção A, a partir de `lg`:
+  - largura de 240 px (o trilho continua com o recolher do Flux);
+  - no topo, a empresa (logo ou monograma e nome) e "Pessoa · Papel" (`UserRole::label()`);
+  - títulos de grupo "Atendimento" (Fila, Contatos, Histórico) e "Acompanhamento" (Equipe, Relatórios, Automação, Auditoria), só quando o grupo tem item para a pessoa;
+  - Configuração colada no rodapé, acima do menu do usuário;
+  - item ativo em `surface` com borda `line`, `shadow-1` e ícone `accent`.
+- No trilho, os títulos somem e cada item tem tooltip.
+- Outras opções: B faz só largura, item ativo e Configuração no rodapé (sem títulos, sem "Pessoa · Papel"; o `SidebarTest` não muda).
+**Critérios:**
+- [ ] Atendente vê só "Atendimento" (sem título vazio); supervisor e admin veem os dois grupos e a Configuração no rodapé.
+- [ ] Item ativo com contraste ≥ 3:1 do fundo e indicado também pela borda (não só cor); `aria-current` continua.
+- [ ] Recolhido, todo item tem nome acessível e tooltip.
+**Verificação:** `--filter "Sidebar|Navigation|QueueItem|AccountMenu"`; DevTools 1280 e 1920, expandido e recolhido.
+**Arquivos:** `layouts/app/sidebar.blade.php`, `app/Support/Navigation.php` (agrupar por seção, se preciso), `components/desktop-user-menu.blade.php`, `app.css`
+**Testes que mudam:** `SidebarTest` (o `assertStringNotContainsString('Acompanhamento')` vira cenário por papel); `NavigationTest` se o agrupamento sair de `Navigation`.
+**Depende de:** 41
+**Tamanho:** M
+
+### Checkpoint O (41 e 42)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, com os três papéis: faixas (WhatsApp desconectado, reconectando, SLA estourado) no Inbox, em Contatos e em Configuração; menu lateral expandido e recolhido.
+
+## Tarefa 43: Trilho por padrão no Inbox e memória (decisão 5)  [testes] [doubt]
+**Descrição:**
+- Opção A: ao entrar no Inbox (`layouts/inbox`), o menu abre recolhido (64 px) se a pessoa nunca escolheu; a escolha (expandido ou recolhido) fica no `localStorage` e vale nas próximas visitas, em todas as telas.
+- A leitura acontece antes da primeira pintura (sem o menu "pular"), como o `details-memory` do painel de detalhes, e funciona com `wire:navigate`.
+- **Antes de escrever código:** conferir no navegador se o Flux já guarda o recolhido (no `flux.min.js` só aparece `flux.appearance` no `localStorage`) e como ele expõe o estado (`data-flux-sidebar-collapsed-desktop`).
+- Outras opções: B grava em `users` (migração e ação Livewire); C, a tarefa sai.
+**Critérios:**
+- [ ] Primeira visita ao Inbox: trilho; nas outras telas, expandido.
+- [ ] Recolher ou expandir é lembrado depois de recarregar e de navegar.
+- [ ] Sem `localStorage` (navegador bloqueado), o app funciona com o padrão.
+**Verificação:** `tests/js` da regra (novo), `tests/js/storage-blocked`; `--filter "Sidebar"`; DevTools 1280.
+**Arquivos:** um JS novo (ex.: `resources/js/sidebar-memory.js`), `resources/js/app.js`, `layouts/inbox.blade.php`, `tests/js/sidebar-memory.test.mjs`
+**Testes que mudam:** `SidebarTest` (`test_sidebar_e_recolhivel_no_desktop_para_todos_os_papeis`, se conferir o estado inicial).
+**Depende de:** 42
+**Tamanho:** S
+
+## Tarefa 44: Título da aba com "(N)" (decisão 6)  [testes] [doubt]
+**Descrição:**
+- Opção A: N = conversas com mensagens não lidas que a pessoa vê na Fila (o mesmo critério do selo do card). O título fica "(N) Tela · Empresa" e o "(N)" some com zero.
+- Hoje não há total de não lidas: o `QueueItem` conta só aguardando e estourados (`SidebarState::counts`). Entra uma contagem agregada (uma consulta, com o mesmo filtro de visibilidade da Fila), calculada no `QueueItem` que já está carregado na página (uma instância por página, Fase 3), sem componente novo.
+- O número vem do servidor no `<title>` (`partials/head`) e é atualizado ao vivo pelo mesmo evento que já redesenha o `QueueItem` (`ticket.updated`), em qualquer tela.
+- Outras opções: B troca o critério para "esperando resposta"; C, a tarefa sai.
+**Critérios:**
+- [ ] O N do título bate com a soma de conversas com selo de não lidas na Fila da pessoa e muda ao vivo quando chega mensagem ou a conversa é lida.
+- [ ] Ao navegar com `wire:navigate`, o título mantém o "(N)" e troca a tela.
+- [ ] No máximo uma consulta agregada a mais por evento, numa instância só (teste de contagem de consultas).
+**Verificação:** `--filter "QueueItem|Sidebar|InboxQueryCount|QueueRenderCount"` + `tests/js` da formatação do título (novo); DevTools.
+**Arquivos:** `partials/head.blade.php`, `app/Livewire/Navigation/QueueItem.php` (ou o contador escolhido), um JS de título, `resources/js/app.js`
+**Depende de:** 43
+**Tamanho:** M
+
+## Tarefa 45: Barra superior fixa ao rolar no celular (decisão 8)
+**Descrição:**
+- Opção A: abaixo de `lg`, a barra superior (`data-top-bar`) fica fixa no topo enquanto a página rola, em todas as telas; o conteúdo desconta os 56 px (`--top-bar-h`, que já existe).
+- Dentro da conversa as barras continuam sumindo (Fase 3).
+- Outra opção: B, a tarefa sai.
+**Critérios:**
+- [ ] A 390 e a 768, rolar Contatos, Configuração e Relatórios mantém a barra no topo, sem cobrir o título nem as faixas de aviso.
+- [ ] Âncoras e o foco por Tab não ficam escondidos atrás da barra (`scroll-padding-top`).
+**Verificação:** suíte (`SidebarTest`); DevTools a 390 e 768 com toque.
+**Arquivos:** `layouts/app/sidebar.blade.php`, `app.css`
+**Depende de:** 41
+**Tamanho:** XS
+
+### Checkpoint P (43 a 45): shell
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 43 e a 44 (memória com `wire:navigate`; contagem do título sem consulta a mais).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: trilho no Inbox, memória ao recarregar, título com "(N)" mudando ao vivo, barra fixa ao rolar.
+
+## Tarefa 45b: Busca Ctrl+K  [testes]
+**Descrição:**
+- O diálogo (`#command-palette` em `layouts/app/sidebar.blade.php`) passa a 560 px, com o campo grande sem borda no topo.
+- Grupos de hoje (Telas, Contatos, Tickets); o trecho digitado aparece em 600 no resultado (marcação no servidor, sem HTML do usuário: escapar antes de destacar).
+- Rodapé com as teclas: "↑↓ navegar · Enter abrir · Esc fechar", em `ink-3`.
+- A 390, o diálogo ocupa a largura menos 2 rem, como hoje.
+**Critérios:**
+- [ ] Buscar, navegar com setas, abrir com Enter e fechar com Esc funcionam como hoje.
+- [ ] Um nome com `<` ou `&` aparece como texto, com o trecho destacado.
+**Verificação:** `--filter "Palette"` + `tests/js/command-palette`; DevTools a 1280 e 390.
+**Arquivos:** `layouts/app/sidebar.blade.php`, `livewire/search/palette.blade.php`, `app/Livewire/Search/Palette.php` (destaque), `app.css`
+**Testes que mudam:** `PaletteTest` (cenário novo: destaque com texto escapado).
+**Decisões:** nenhuma.
+**Depende de:** 45
+**Tamanho:** S
+
+## Tarefa 45c: Sino de alertas (decisão 36)  [testes]
+**Descrição:**
+- Opção B: o número de não lidos continua, numa pílula `accent`; o ponto vermelho de 8 px aparece só com SLA estourado.
+- Lista com ícone do tipo, frase e "há N min"; rodapé com o estado do som (já existe).
+- Outras opções: A tira o número (só o ponto com SLA); C deixa como hoje (a tarefa sai).
+**Critérios:**
+- [ ] Sem SLA estourado não há vermelho no sino; com SLA estourado, o ponto aparece e o leitor de tela ouve "SLA estourado".
+- [ ] O número continua batendo com os alertas não lidos.
+**Verificação:** `--filter "Bell|BackupRestoredBell"` + `tests/js/bell-*`; DevTools a 1280 e 390.
+**Arquivos:** `livewire/alerts/bell.blade.php`, `app/Livewire/Alerts/Bell.php` (se o SLA estourado não estiver no estado)
+**Testes que mudam:** `BellTest` (se conferir a cor da pílula).
+**Depende de:** 45b
+**Tamanho:** S
+
+### Checkpoint P2 (45b e 45c): busca e sino
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Ctrl+K (destaque, teclado) e sino com e sem SLA estourado.
+
+## Tarefa 46: Layout de Acesso
+**Descrição:**
+- `layouts/auth/simple.blade.php` segue o padrão do plano: marca de 48 px centrada no topo (logo ou monograma e o nome), coluna de 400 px, cartão `surface` `radius-xl` com 32 px; abaixo de `sm` sem cartão (sem borda nem fundo) e com 16 px nas laterais.
+- Slot opcional `steps` acima do cartão para o "1 de 3" (usado na 56).
+- O rodapé "Todo acesso é registrado na auditoria" continua (não é função nova).
+- `layouts/auth/card.blade.php` e `split.blade.php` não são usados: ficam como estão.
+**Critérios:**
+- [ ] Entrar, Confirmar senha, Duas etapas e Instalar mostram o layout novo a 1280 e a 390.
+- [ ] A 390 não há cartão nem rolagem horizontal; os campos e o botão têm 44 px no toque.
+**Verificação:** `--filter "LoginScreen|TwoFactorChallenge|PasswordConfirmation|Install"`; DevTools.
+**Arquivos:** `layouts/auth/simple.blade.php`, `app.css` (se precisar)
+**Decisões:** nenhuma.
+**Tamanho:** S
+
+## Tarefa 47: Páginas de erro (decisões 14, 15 e 16)  [testes] [doubt]
+**Descrição:**
+- `errors/layout.blade.php` imita o layout de Acesso (sem `partials.head`): marca no topo, ilustração de balões com um traço de "quebrado" (SVG inline), título, frase, uma ação e "Erro 404" pequeno em mono embaixo.
+- Marca (decisão 14, A): tenta ler o nome e o logo da empresa e, se o banco falhar, usa `app.name` e o monograma. A leitura fica dentro de um `try` no próprio layout ou num helper que não quebra.
+- Textos da tabela de `03-telas.md` › Erros, com os ajustes da decisão 16 (B) no 419 e no 500.
+- Ações: 403 e 404 "Voltar para a Fila" (`route('inbox')`); 419 "Entrar de novo" (`route('login')`); 500 "Tentar de novo" (link para a mesma URL; a CSP bloqueia script inline); 503 sem ação e com a recarga por `meta` de hoje.
+- 503 (decisão 15, A): "Estamos em manutenção" e "Voltamos em alguns minutos. Esta página se atualiza sozinha."; com restauração em andamento, o texto de restauração de hoje.
+**Critérios:**
+- [ ] O 500 renderiza com o banco fora do ar (marca cai no `app.name`).
+- [ ] Cada código tem título, frase, ação e o código em mono, como a tabela da especificação (com os ajustes decididos).
+- [ ] O 503 da restauração continua distinto do de manutenção.
+**Verificação:** `--filter "ErrorPages|MaintenanceException|RestoreStatus"`; DevTools com o Postgres parado (500), `php artisan down` (503), URL inexistente (404), atendente em `/relatorios` (403), cookie de sessão apagado (419).
+**Arquivos:** `errors/layout.blade.php`, `errors/403.blade.php`, `errors/404.blade.php`, `errors/419.blade.php`, `errors/500.blade.php` (o `503` só muda o texto de manutenção)
+**Testes que mudam:** `ErrorPagesTest` (textos e o `href` do 404; `test_500_renderiza_sem_banco` continua e ganha o cenário da marca).
+**Depende de:** 46
+**Outras opções:** 14 B não lê o banco; 15 B deixa só um texto (muda `test_503_mantem_as_duas_mensagens`); 16 A usa as frases literais.
+**Tamanho:** M (6 arquivos de view, mas 5 têm 5 linhas)
+
+### Checkpoint Q (46 e 47)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 47 (500 com o banco fora).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Entrar e os cinco erros (como chegar: `plan.md`).
+
+## Tarefa 48: Entrar (decisões 10, 11 e 12)  [testes]
+**Descrição:**
+- Senha com mostrar/ocultar (`viewable`).
+- Erro de credencial no topo do cartão (decisão 11, A), num `role="alert"`, sem `aria-invalid` no e-mail; o texto não diz qual campo errou.
+- Divisor "ou" e "Entrar com chave de acesso" (decisão 10, A; termo da decisão 12) como secundário com `finger-print`, reusando `x-passkey-verify` (o divisor dele hoje diz "Ou continue com e-mail": ajustar por prop, sem quebrar o uso em Confirmar senha).
+- Primário "Entrar" com 40 px no desktop. "Manter conectado" e "Sem acesso?" continuam.
+- Outras opções: 10 B não põe o botão; 11 B mantém o campo marcado, C deixa como hoje.
+**Critérios:**
+- [ ] Credencial errada: um aviso no topo, anunciado pelo leitor de tela, e nenhum campo marcado como inválido.
+- [ ] "Entrar com chave de acesso" entra com uma chave cadastrada (fluxo de hoje do `auth-ui.js`).
+- [ ] O limite de tentativas e a auditoria de login não mudam.
+**Verificação:** `--filter "LoginScreen|Authentication|LoginRateLimit|AuthAudit|PasskeyVerifyComponent"`; DevTools (Tab percorre a tela; chave de acesso com o autenticador virtual do DevTools › WebAuthn).
+**Arquivos:** `pages/auth/login.blade.php`, `components/passkey-verify.blade.php`, `app/Providers/FortifyServiceProvider.php` (se o erro precisar sair do campo)
+**Testes que mudam:** `LoginScreenTest` (`test_login_com_erro_marca_o_campo` vira "o erro aparece no topo sem marcar campo"); `PasskeyVerifyComponentTest`.
+**Depende de:** 46
+**Tamanho:** M
+
+## Tarefa 49: Confirmar senha e Duas etapas (decisão 12)  [testes]
+**Descrição:**
+- Confirmar senha: "Para mexer na segurança, confirme sua senha", um campo e "Confirmar"; "Confirmar com chave de acesso" continua (termo da decisão 12).
+- Duas etapas: `flux:otp` de 6 dígitos com rótulo em português ("Código do app autenticador"), "Usar código de recuperação" alternando para o campo de texto, e o erro do código "Código inválido. Confira no app autenticador." (tradução da mensagem do Fortify, não regra nova).
+**Critérios:**
+- [ ] Código errado mostra "Código inválido. Confira no app autenticador."; código certo entra.
+- [ ] "Usar código de recuperação" e a volta ao código funcionam pelo teclado, com o foco no campo que aparece.
+**Verificação:** `--filter "TwoFactorChallenge|PasswordConfirmation"`; DevTools (usuário de teste com 2FA).
+**Arquivos:** `pages/auth/confirm-password.blade.php`, `pages/auth/two-factor-challenge.blade.php`, `lang/pt_BR.json`
+**Testes que mudam:** `TwoFactorChallengeTest` (ganha o cenário do texto do erro, se não houver).
+**Depende de:** 46
+**Tamanho:** S
+
+## Tarefa 49b: Apagar as views mortas de senha e e-mail (só com a decisão 9 = B)  [testes]
+**Descrição:** apagar `pages/auth/forgot-password.blade.php`, `reset-password.blade.php` e `verify-email.blade.php` (sem rota) e os testes que só pulam (`PasswordResetTest`, `EmailVerificationTest`). O Fortify continua sem `resetPasswords` e `emailVerification`.
+**Critérios:**
+- [ ] Nenhuma referência às views apagadas (grep) e a suíte verde.
+**Verificação:** suíte inteira; `php artisan route:list` igual ao de antes.
+**Arquivos:** as 3 views e os 2 testes
+**Tamanho:** XS
+
+### Checkpoint R (48 a 49b)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Entrar (erro, chave de acesso), Confirmar senha e Duas etapas (como chegar: `plan.md`).
+
+## Tarefa 50: Minha conta em uma coluna de 640 px  [testes]
+**Descrição:**
+- `components/settings-page.blade.php` ganha a largura `account` (640 px, uma coluna). `pages/settings/layout.blade.php` passa a usá-la.
+- Segurança e Meus alertas deixam as duas colunas (`split`) e empilham os cartões.
+- O submenu continua à esquerda no desktop e em abas que rolam no celular (já existe), com alvos de 44 px no toque.
+**Critérios:**
+- [ ] Perfil, Segurança, Aparência e Meus alertas com conteúdo de no máximo 640 px a 1280 e a 1920.
+- [ ] A 390, sem rolagem horizontal e sem o espaço em branco antes das abas (correção da Fase 3 continua).
+**Verificação:** `--filter "SplitLayout|SettingsPage|Appearance"`; DevTools.
+**Arquivos:** `components/settings-page.blade.php`, `pages/settings/layout.blade.php`, `pages/settings/⚡security.blade.php`, `pages/settings/⚡alerts.blade.php`
+**Testes que mudam:** `SplitLayoutTest` (os cenários de Segurança e Alertas conferem a classe do `split`: marcação, sair).
+**Decisões:** nenhuma.
+**Tamanho:** S
+
+## Tarefa 51: Perfil (decisão 17)  [testes]
+**Descrição:**
+- Avatar de 96 px e "Trocar foto" (hoje "Escolher imagem"), que abre o recorte de `avatar-cropper.js` com máscara circular (o arquivo salvo continua quadrado). "Remover" continua.
+- Nome e e-mail. "Salvar" aparece só depois de uma alteração (decisão 17, A), com o foco mantido no campo.
+- Outras opções: B deixa o "Salvar" sempre visível; C sempre visível e desabilitado até alterar.
+**Critérios:**
+- [ ] Sem alteração não há "Salvar"; ao digitar, ele aparece; salvar mostra o toast de hoje e o botão some de novo.
+- [ ] O recorte mostra o círculo e a foto salva aparece no menu e no avatar das telas.
+**Verificação:** `--filter "ProfileUpdate|AvatarUploader|UserAvatar"` + `tests/js` do cropper (se houver); DevTools.
+**Arquivos:** `pages/settings/⚡profile.blade.php`, `components/avatar-uploader.blade.php`, `resources/js/avatar-cropper.js` (máscara), `app.css`
+**Testes que mudam:** `AvatarUploaderTest` (texto "Escolher imagem" → "Trocar foto").
+**Depende de:** 50
+**Tamanho:** S
+
+## Tarefa 52: Segurança em três cartões (decisão 12)  [testes]
+**Descrição:**
+- Cartão Senha: "Trocar senha" abre o formulário de hoje dentro do cartão (`x-disclosure`); salvar fecha e mostra o toast.
+- Cartão Duas etapas: selo "Ligada" (`ok`) ou "Desligada" (neutro), com texto, e a ação de hoje (ligar, desligar, códigos de recuperação). Textos em português (hoje vêm em inglês pelo `__()`).
+- Cartão Chaves de acesso (termo da decisão 12): lista com nome, criada em e último uso, "Adicionar chave de acesso" e remover com `x-confirm-dialog` (no lugar do `flux:modal` próprio de hoje).
+- O formulário de senha recolhido e a troca do modal vêm da especificação, não de decisão em aberto; se o dono preferir, o formulário fica aberto como hoje (só muda o primeiro item).
+**Critérios:**
+- [ ] Trocar a senha, ligar e desligar o 2FA e adicionar ou remover uma chave funcionam como hoje.
+- [ ] O estado do 2FA aparece por selo e texto, não só cor.
+- [ ] Remover chave pede confirmação com o nome dela.
+**Verificação:** `--filter "Security|TwoFactor|Passkey"` + `tests/js/confirm-dialog`; DevTools (autenticador virtual).
+**Arquivos:** `pages/settings/⚡security.blade.php`, `pages/settings/⚡two-factor-setup-modal.blade.php` (textos), `lang/pt_BR.json`
+**Testes que mudam:** `SecurityTest` (se conferir o modal de remoção).
+**Depende de:** 50
+**Tamanho:** M
+
+### Checkpoint S (50 a 52)
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Perfil (recorte, "Salvar"), Segurança (os três cartões).
+
+## Tarefa 53: Aparência com miniaturas e densidade  [testes]
+**Descrição:**
+- Segmentado Claro / Escuro / Sistema com miniatura de cada tema (SVG inline com as cores do tema, `aria-hidden`) e rótulo em português.
+- Abaixo, densidade da Fila (Confortável / Compacto), no mesmo `users.queue_density` do botão do cabeçalho da Fila (reusar `Account\QueueDensity` ou a ação dele).
+**Critérios:**
+- [ ] Trocar o tema muda o app na hora; trocar a densidade aqui muda a Fila, e o botão da Fila mostra o mesmo estado.
+- [ ] A 390 o segmentado cabe sem rolagem; itens de 40 px num trilho de 44 no toque.
+**Verificação:** `--filter "Appearance|QueueDensity"`; DevTools.
+**Arquivos:** `pages/settings/⚡appearance.blade.php`, `app/Livewire/Account/QueueDensity.php` (se precisar de outra vista), `livewire/account/queue-density.blade.php`
+**Testes que mudam:** `AppearanceTest` (confere `data-flux-radio-group-segmented`: marcação), `QueueDensityTest` (cenário novo: mudar na página).
+**Decisões:** nenhuma.
+**Tamanho:** S
+
+## Tarefa 54: Meus alertas (decisão 18)  [testes]
+**Descrição:**
+- Opção B: as preferências de hoje, com o visual novo:
+  - cada som num cartão com `flux:switch` e a frase do que dispara;
+  - repetição, balão do navegador, volume, teste de som (Comum / SLA / Crítico) e silenciar crítico, como hoje;
+  - o estado da permissão do navegador (Permitida, Bloqueada com o caminho para desbloquear, Não pedida), lido do `Notification.permission`.
+- Outras opções: A troca as preferências por 5 tipos × "Na tela"/"Som" (muda `AlertSettings`, o JSON e `alerts-rules.js`, com migração: vira tarefa [doubt] própria); C acrescenta só as chaves de menção e WhatsApp desconectado.
+**Critérios:**
+- [ ] Salvar grava o mesmo JSON de hoje (nenhuma chave nova ou removida).
+- [ ] Com a permissão bloqueada, a tela diz isso e como liberar; o interruptor do balão não fica ligado sem permissão.
+**Verificação:** `--filter "AlertSettings"` + `tests/js/alerts-rules`; DevTools (permissão de notificação nos três estados).
+**Arquivos:** `pages/settings/⚡alerts.blade.php`, `resources/js/settings-ui.js`
+**Testes que mudam:** `AlertSettingsPageTest` (se conferir rótulos).
+**Depende de:** 50
+**Tamanho:** S
+
+### Checkpoint T (53 e 54)
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Aparência (tema e densidade refletida na Fila), Meus alertas (permissão nos três estados).
+
+## Tarefa 55: Instalar com código (decisão 19)  [testes]
+**Descrição:**
+- Opção B: o formulário de hoje no layout de Acesso: código em mono (colável, `autocomplete="off"`), nome, e-mail, senha e confirmação; botão "Criar administrador".
+- Erro do código: "Código não reconhecido. Confira o código de instalação." (no lugar de "Código inválido."). O limite de 5 tentativas por minuto não muda. Sem `SETUP_CODE`, a tela continua mostrando o comando.
+- Outra opção: A separa em dois passos (código → "Continuar" → administrador), com o código guardado na sessão até criar o administrador: vira [doubt].
+**Critérios:**
+- [ ] Código errado mostra o texto novo; certo cria o administrador e segue para Primeiros passos (como hoje).
+- [ ] A 390, sem rolagem horizontal; código e senha legíveis.
+**Verificação:** `--filter "Install|RedirectToSetup|SetupState"`; DevTools num banco descartável.
+**Arquivos:** `livewire/setup/install.blade.php`, `app/Livewire/Setup/Install.php` (texto do erro)
+**Testes que mudam:** `InstallTest` (`assertSee('Código inválido.')` → texto novo).
+**Depende de:** 46
+**Tamanho:** S
+
+## Tarefa 56: Primeiros passos (decisão 20)  [testes]
+**Descrição:**
+- Opção B: os três passos de hoje (Empresa, Segmento, Canal) passam ao layout de Acesso (sai `layouts/setup`), com "Passo N de 3" no slot de passos e "Sair" no topo.
+- Empresa: nome e logo (`x-avatar-uploader` de hoje), com o monograma atualizando enquanto digita o nome (prévia ao vivo, só visual).
+- Segmento: cartões de rádio no lugar dos botões; escolher aplica o modelo como hoje (`chooseSegment` com a guarda).
+- Canal: QR de 240 px com moldura e instruções numeradas ("Abra o WhatsApp › Aparelhos conectados › Conectar aparelho"), "Gerar outro" no QR renovado, e o selo ao vivo de hoje. Conectar leva à Fila, como hoje; "Pular, conecto depois" continua.
+- O QR do assistente não usa o cartão completo de Canais (Engine, último evento…): um partial só com nome da sessão, QR e estado, reusando `channel-qr.js`.
+- Outras opções: A funde Empresa e Segmento, para em "Conectado" e cria o passo "Pronto" (muda `SetupState::STEPS`: [doubt]); C acrescenta só o "Pronto".
+**Critérios:**
+- [ ] Os três passos, a guarda do segmento e o "Pular" funcionam como hoje.
+- [ ] O QR tem 240 px, as instruções numeradas e o estado anunciado ao mudar.
+- [ ] A 390, cada passo cabe sem rolagem horizontal.
+**Verificação:** `--filter "FirstSteps|SetupState|ApplySegment|CreateChannel"` + `tests/js/channel-qr-options`; DevTools num banco descartável.
+**Arquivos:** `livewire/setup/first-steps.blade.php`, `app/Livewire/Setup/FirstSteps.php` (layout), um partial do QR do assistente, `resources/js/channel-qr.js` (tamanho por atributo)
+**Testes que mudam:** `FirstStepsTest` (`test_tela_limpa…` confere o layout).
+**Depende de:** 55
+**Tamanho:** M
+
+## Tarefa 57: Restauração (decisão 21)  [testes]
+**Descrição:**
+- Opção B, na página pública `restore/progress.blade.php` (sem banco, sem marca da empresa):
+  - visual do layout de Acesso;
+  - barra de progresso com a etapa por extenso e "N de M" sobre as etapas de hoje (`RestoreProgress::STEPS`; o "Zerar o sistema" tem a lista dele);
+  - aviso "Não feche esta página";
+  - no fim, estado `ok` com o texto de conclusão e o redirecionamento de hoje (2,5 s);
+  - na falha, bloco `danger-soft` com o que aconteceu e o que fazer.
+- A barra tem `role="progressbar"` com valor e texto; a mudança de etapa é anunciada (`aria-live="polite"`).
+- Outras opções: A troca o redirecionamento por "Entrar"; C mostra "Entrar" e redireciona.
+**Critérios:**
+- [ ] A página mostra "Etapa · N de M" certo em cada etapa, no restaurar e no zerar.
+- [ ] Sucesso e falha têm ícone e texto, não só cor.
+**Verificação:** `--filter "RestoreStatus|RestoreProgress|MaintenanceException"`; DevTools em `/restauracao` com o estado montado no Redis.
+**Arquivos:** `restore/progress.blade.php`, `resources/js/restore-progress.js`
+**Testes que mudam:** `RestoreStatusTest` (só se conferir marcação da lista).
+**Depende de:** 46
+**Tamanho:** S
+
+### Checkpoint U (55 a 57): instalação
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, **num banco descartável**: Instalar (erro e sucesso), os três passos, QR, Restauração (etapas, sucesso e falha).
+
+## Tarefa 58: Lista de Contatos e o padrão "linha vira card"  [testes]
+**Descrição:**
+- **Antes de escrever código:** conferir se `flux:table`, `flux:table.row` e `flux:table.cell` repassam `role` e outros atributos ao HTML; se não, o padrão usa a tabela própria só nas telas que viram card.
+- Entra o padrão `.table-cards` do plano (CSS, `role` explícitos e rótulo da célula só abaixo de `lg`) e a regra em `docs/ui-botoes.md`.
+- Contatos usa o padrão: abaixo de `lg` cada contato é um card (avatar e nome, telefone, etiquetas, "Conversar"), com a linha inteira como alvo e o botão do nome com 44 px no toque (pendência: hoje 36/32).
+- Desktop: tabela com avatar e nome, telefone e etiquetas, busca, filtro por etiqueta e "Novo contato" (primário) como hoje.
+- Sem coluna nova (a decisão 22 entra na 59).
+**Critérios:**
+- [ ] A 390 e a 768 com toque, cada contato é um card sem rolagem horizontal, e todo alvo tem 44 px.
+- [ ] A árvore de acessibilidade do DevTools mostra tabela, linhas e células também abaixo de `lg`.
+- [ ] Abrir a ficha e "Conversar" funcionam do card e da linha.
+**Verificação:** `--filter "ContactsIndex|ContactsDrawer|ContactsLive|ContactTagsEverywhere|ChatButtons|PaginationColors"`; DevTools (árvore de acessibilidade).
+**Arquivos:** `livewire/contacts/index.blade.php`, `app.css`, `docs/ui-botoes.md`
+**Testes que mudam:** conferir `ContactsIndexTest` (se contar colunas ou `sm:table-cell`).
+**Decisões:** nenhuma.
+**Tamanho:** M
+
+## Tarefa 59: Contatos: último atendimento e vazio (decisão 22)  [testes]
+**Descrição:**
+- Opção B:
+  - coluna "Último atendimento" (data do último ticket encerrado ou "Em atendimento" se houver aberto), numa subconsulta da lista, sem N+1; no card do celular, uma linha;
+  - estado vazio "Nenhum contato ainda" com "Novo contato" e, só para admin, "Conectar Google Contatos" (`configuracoes.google`). Com busca sem resultado, o vazio de busca de hoje.
+- "Importar do Google" e o menu "Mais" não entram (ideia).
+- Outras opções: A só o vazio com "Novo contato"; C acrescenta a importação em massa (plano próprio).
+**Critérios:**
+- [ ] A coluna mostra a data certa para contato com e sem atendimento, e a lista faz o mesmo número de consultas com 1 ou 50 contatos.
+- [ ] Atendente e supervisor não veem "Conectar Google Contatos".
+**Verificação:** `--filter "ContactsIndex"` (cenários novos: data e papel); DevTools.
+**Arquivos:** `app/Livewire/Contacts/Index.php`, `livewire/contacts/index.blade.php`, `tests/Feature/Livewire/ContactsIndexTest.php`
+**Depende de:** 58
+**Tamanho:** S
+
+## Tarefa 60: Ficha do contato (480 px e tela cheia)  [testes]
+**Descrição:**
+- O `flux:modal` flyout de Contatos passa de 448 para 480 px no desktop e ocupa a tela inteira abaixo de `lg`, com "Fechar" de 44 px no toque.
+- Dentro: dados editáveis (modo leitura/edição de hoje), etiquetas, atendimentos como linha do tempo (marcador e linha `line`, protocolo, data, motivo, quem atendeu se já existir no `ContactCardData`) e "Iniciar conversa".
+- Fechar a ficha com texto digitado segue a regra do `inboxModal` (Fase 3).
+**Critérios:**
+- [ ] Abrir, editar, salvar e fechar funcionam como hoje nas quatro larguras; a 390 a ficha é tela cheia.
+- [ ] O foco volta ao contato que abriu a ficha.
+**Verificação:** `--filter "ContactsDrawer|ContactCard|SaveContact|ContactCardData"`; DevTools.
+**Arquivos:** `livewire/contacts/index.blade.php`, `livewire/contacts/contact-card-full.blade.php`, `app.css`
+**Decisões:** nenhuma.
+**Tamanho:** S
+
+### Checkpoint V (58 a 60): Contatos
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, com os três papéis: lista e cards, árvore de acessibilidade abaixo de `lg`, ficha, vazio.
+
+## Tarefa 61: Filtros do Histórico em linha (decisão 24)  [testes]
+**Descrição:**
+- Opção B: sai o popover com "Aplicar"; os filtros ficam numa linha visível que quebra: período com presets (Hoje, 7 dias, 30 dias, Personalizado, que mostra as datas "De" e "Até"), setor, atendente (para quem já vê hoje), motivo e a busca (protocolo, contato ou texto).
+- Cada mudança aplica na hora (`wire:model.live`), como os filtros da Auditoria; "Limpar filtros" aparece com filtro ativo.
+- Os parâmetros de URL de hoje continuam valendo (links antigos abrem com os mesmos filtros).
+- Outras opções: A acrescenta filtro por etiqueta (consulta nova em `HistoryResults`); C mantém o popover.
+**Critérios:**
+- [ ] Cada filtro e cada preset filtram a lista; "Personalizado" com datas dá o mesmo resultado de hoje.
+- [ ] Um link com os filtros de hoje na URL abre a lista filtrada.
+- [ ] A 390 a linha de filtros cabe (quebra ou rola dentro), com alvos de 44 px.
+**Verificação:** `--filter "HistoryFilters|HistoryPage|HistorySearch|HistoryContactFilter|HistoryPagination"`; DevTools.
+**Arquivos:** `livewire/history/index.blade.php`, `app/Livewire/History/Index.php` (presets)
+**Testes que mudam:** `HistoryFiltersTest` (se usar o "Aplicar" do popover); cenários novos dos presets.
+**Depende de:** 39
+**Tamanho:** M
+
+## Tarefa 62: Histórico em tabela a partir de lg (decisão 23)  [testes] [doubt]
+**Descrição:**
+- Opção A: a partir de `lg`, sem conversa aberta, a lista vira tabela de largura total: protocolo (mono), contato, setor, atendente, motivo, duração e encerrado em. A linha inteira abre a transcrição (painel na 63).
+- Abaixo de `lg`, a lista de hoje (Fase 3) com o padrão `.table-cards` e a duração.
+- Nenhuma mudança em `data-conversation-open`, `ticket-details` e no voltar do sistema nesta tarefa.
+- Outra opção: B mantém o mestre-detalhe com a duração na linha (esta tarefa vira só visual).
+**Critérios:**
+- [ ] A 1280 e a 1920 a tabela mostra as 7 colunas, com paginação e o vazio de hoje.
+- [ ] A 390 nada muda no fluxo da Fase 3 (abrir, voltar do sistema, folha de detalhes).
+**Verificação:** `--filter "HistoryPage|HistoryPagination|HistoryLive|AccessibleNames|MorphKeys|ChildKeys"` + `tests/js/inbox-history`; DevTools.
+**Arquivos:** `livewire/history/index.blade.php`, `app/Livewire/History/Index.php` (duração na consulta da lista, se faltar)
+**Testes que mudam:** `HistoryPageTest` (se conferir a estrutura da lista).
+**Depende de:** 61
+**Tamanho:** M
+
+## Tarefa 63: Transcrição em painel de 640 px (decisão 23)  [testes] [doubt]
+**Descrição:**
+- Opção A, a partir de `lg`: abrir um ticket desliza um painel lateral de 640 px por cima da tabela, com o topo (resumo do atendimento, motivo, "Encerrado em… por… · duração") e as bolhas só leitura de hoje; os detalhes (`ticket-details`) abrem dentro dele pelo botão de hoje.
+- Fecha por "Fechar", Esc e clique fora; o foco volta à linha. O `ticketId` continua na URL (link direto abre o painel).
+- Abaixo de `lg`, a conversa em tela cheia da Fase 3, sem mudança.
+**Critérios:**
+- [ ] A 1280 e a 1920, abrir, rolar as mensagens antigas, abrir os detalhes e fechar funcionam; a tabela continua atrás.
+- [ ] Link direto com `ticketId` abre o painel; o voltar do navegador fecha o painel antes de sair da tela.
+- [ ] A 390, o fluxo da Fase 3 (conversa, folha de detalhes, voltar do sistema) não muda.
+**Verificação:** `--filter "HistoryPage|HistoryLive|HistoryTimeline|TicketDetailsBlocks|Transcript"` + `tests/js/inbox-history`, `ticket-details-trap`, `storage-blocked`; DevTools a 1280, 1100 e 390.
+**Arquivos:** `livewire/history/index.blade.php`, `resources/js/ticket-details.js` (se o painel precisar), `app.css`
+**Testes que mudam:** `HistoryPageTest`, `HistoryLiveTest` (se conferirem a coluna).
+**Depende de:** 62
+**Tamanho:** M
+
+### Checkpoint W (61 a 63): Histórico
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 62 e a 63 (convivência com a folha de detalhes, `data-conversation-open` e o voltar do sistema).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: filtros e presets, tabela, painel, link direto, voltar do navegador, e a 390 o fluxo da Fase 3.
+
+## Tarefa 64: Equipe em tabela (decisão 25)  [testes]
+**Descrição:**
+- Opção A: `flux:table` com o padrão `.table-cards`: avatar com ponto online, nome, setor(es), estado (Online / Offline com selo e texto, da presença de hoje), "N em atendimento" (sem "de M") e a primeira resposta mediana de hoje (do `AttendanceReport`, sem consulta por pessoa).
+- "Em qual conversa" (protocolo e contato) continua para quem está online.
+- Outras opções: B acrescenta "Ausente" (regra nova de inatividade: [doubt]); C acrescenta capacidade e SLA por pessoa (dados novos).
+**Critérios:**
+- [ ] Os dados batem com os de hoje (online pela presença, atendimentos abertos) e a mediana com a de Relatórios › Hoje.
+- [ ] A 390 cada pessoa é um card; o estado tem selo e texto.
+- [ ] O número de consultas não cresce com o número de pessoas.
+**Verificação:** `--filter "TeamPage|AttendanceReport"` + `tests/js/presence-state`; DevTools com duas sessões (uma online).
+**Arquivos:** `livewire/team/index.blade.php`, `app/Livewire/Team/Index.php`, `tests/Feature/Team/TeamPageTest.php`
+**Depende de:** 58
+**Tamanho:** M
+
+## Tarefa 65: Cartões de número da Equipe (decisão 25)  [testes]
+**Descrição:**
+- No topo, `x-stat`: Online agora (contado no navegador pela presença), Em atendimento (soma), Fila sem responsável (abertos sem dono) e SLA cumprido hoje (% do `AttendanceReport` de hoje).
+- "Online agora" muda ao vivo com a presença; os outros, ao recarregar (como a tabela hoje).
+**Critérios:**
+- [ ] Os quatro números batem com a tabela, com a Fila e com Relatórios › Hoje.
+- [ ] Rótulo e valor legíveis a 390 (2 por linha).
+**Verificação:** `--filter "TeamPage|Stat"`; DevTools.
+**Arquivos:** `livewire/team/index.blade.php`, `app/Livewire/Team/Index.php`, `resources/js` da presença da Equipe (se o total ficar lá)
+**Depende de:** 64
+**Tamanho:** S
+
+## Tarefa 66: Relatórios: período fixo e cartões com variação (decisão 26)  [testes]
+**Descrição:**
+- O segmentado de período fica fixo ao rolar (`sticky` abaixo da barra de cima no celular) e com alvo de 44 px no toque (pendência: hoje 40).
+- `x-stat` ganha número de 24/600 e a variação com seta (`arrow-up`/`arrow-down`) e texto ("+12 % sobre os 7 dias anteriores"), nunca só cor; nos 4 cartões, quando há base.
+- Opção A: os 4 cartões de hoje com rótulos novos ("Atendimentos", "Primeira resposta (mediana)", "SLA cumprido", "Sem resposta além do SLA").
+- Outras opções: B acrescenta filtros de setor e atendente (`AttendanceReport` filtra: [doubt]); C troca para média e "tempo médio de atendimento".
+**Critérios:**
+- [ ] A variação aparece com seta e texto e some sem base, como hoje.
+- [ ] Rolar a página mantém o período à vista nas quatro larguras.
+**Verificação:** `--filter "ReportsMarkup|Stat|AttendanceReport|ReportsSla"`; DevTools.
+**Arquivos:** `livewire/reports/index.blade.php`, `components/stat.blade.php`, `app/Livewire/Reports/Index.php` (direção da variação)
+**Testes que mudam:** `StatTest` (se conferir marcação), `ReportsMarkupTest` (rótulos).
+**Depende de:** 39
+**Tamanho:** M
+
+### Checkpoint X (64 a 66)
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como supervisor: Equipe (tabela, cards, números ao vivo), Relatórios (período fixo, variação).
+
+## Tarefa 67: Gráficos de barras (decisão 27)  [testes]
+**Descrição:**
+- Volume por setor e Desempenho por atendente: barras finas com ponta arredondada de 4 px, cor `chart-1` (decisão 27, A), rótulo direto e tooltip no hover e no foco.
+- Corrigir os rótulos sobrepostos de "Desempenho por atendente" a 390 (pendência): nome acima da barra ou truncado com `title`.
+- Outras opções: B colore por `chart-*` na ordem do setor; C depende de cor no setor (decisão 32).
+**Critérios:**
+- [ ] A 390 nenhum rótulo se sobrepõe, com 1 e com 10 atendentes.
+- [ ] Tooltip aparece com mouse e com Tab; cores ≥ 3:1 sobre `surface` nos dois temas.
+**Verificação:** `--filter "BarChart|AgentChart"`; DevTools a 390 e 1280.
+**Arquivos:** `components/bar-chart.blade.php`, `components/agent-chart.blade.php`, `app.css`
+**Testes que mudam:** `BarChartTest`, `AgentChartTest` (os que conferem `fill-accent` ou estrutura).
+**Depende de:** 66
+**Tamanho:** S
+
+## Tarefa 68: Tendência com crosshair  [testes]
+**Descrição:**
+- Tendência diária: linha de 2 px, crosshair que segue o mouse e o teclado (setas, com o gráfico focável), tooltip com dia e valor. Continua mostrando SLA cumprido por dia.
+- Sem animação em reduced-motion.
+**Critérios:**
+- [ ] O crosshair e o tooltip funcionam com mouse e com setas; o valor lido bate com a tabela do gráfico.
+**Verificação:** `--filter "TrendChart"` + `tests/js` do crosshair (se a regra de ponto mais próximo ficar em JS); DevTools.
+**Arquivos:** `components/trend-chart.blade.php`, um JS pequeno do crosshair (se não couber em Alpine), `app.css`
+**Testes que mudam:** `TrendChartTest` (se conferir a estrutura do SVG).
+**Decisões:** nenhuma.
+**Depende de:** 66
+**Tamanho:** S
+
+## Tarefa 68b: "Ver como tabela" e legenda do mapa de calor  [testes]
+**Descrição:**
+- Cada gráfico (setor, atendente, tendência, mapa de calor) ganha título descritivo e um `<details>` "Ver como tabela" visível, que mostra a tabela que hoje é só para leitor de tela (sem duplicar no leitor).
+- Mapa de calor com `heat-*` e a legenda "pouco → muito".
+**Critérios:**
+- [ ] "Ver como tabela" abre e fecha nos quatro gráficos, pelo teclado, e o leitor de tela encontra a tabela uma vez só.
+- [ ] A legenda do mapa tem texto, não só cor.
+**Verificação:** `--filter "BarChart|AgentChart|TrendChart|Heatmap"`; DevTools.
+**Arquivos:** `components/bar-chart.blade.php`, `components/agent-chart.blade.php`, `components/trend-chart.blade.php`, `components/heatmap.blade.php`
+**Testes que mudam:** `BarChartTest`, `AgentChartTest`, `TrendChartTest`, `HeatmapTest` (os que conferem o `sr-only`).
+**Depende de:** 67, 68
+**Tamanho:** M
+
+### Checkpoint Y (67 a 68b): Relatórios
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: os quatro gráficos (tooltip, crosshair pelo teclado, "Ver como tabela"), sem rótulo sobreposto a 390.
+
+## Tarefa 69: Auditoria: abas e trilha (decisão 28)  [testes]
+**Descrição:**
+- Abas (`components/audit-tabs.blade.php`) com o visual da especificação: texto `accent-content` e borda inferior de 2 px `accent` na ativa, 44 px no toque (pendência: hoje 38). Continuam links com `aria-current` (são rotas, não painéis).
+- Opção A: nomes "Tickets" e "Sistema" de hoje.
+- Trilha (eventos de ticket): ação como verbo por extenso no passado ("transferiu", "assumiu", "encerrou"), detalhe que expande (`x-disclosure`) quando passa de uma linha, e o padrão `.table-cards` no celular. Filtros (pessoa, ação, período) como hoje.
+- Outras opções: B renomeia as abas para "Trilha de ações" e "Log do sistema"; C cria o log técnico (plano próprio).
+**Critérios:**
+- [ ] Toda ação aparece como verbo por extenso, inclusive as de SLA.
+- [ ] Detalhe longo expande e recolhe pelo teclado.
+- [ ] A 390, cada evento é um card e as abas têm 44 px no toque.
+**Verificação:** `--filter "AuditPage|TicketsAuditBadge|SlaEventText|HistoryTimeline"`; DevTools como supervisor e admin.
+**Arquivos:** `components/audit-tabs.blade.php`, `livewire/audit/index.blade.php`, `app/Support/TicketEventText.php` (verbos)
+**Testes que mudam:** `AuditPageTest` e `SlaEventTextTest` (textos das ações); conferir `HistoryTimelineTest` (usa o mesmo texto?).
+**Depende de:** 58
+**Tamanho:** M
+
+## Tarefa 70: Auditoria: Sistema (decisão 28)  [testes]
+**Descrição:**
+- Opção A: a tabela de `audit_logs` de hoje com o padrão `.table-cards`, selo do grupo (no lugar do "nível" da especificação), "O que aconteceu", IP em mono e detalhe que expande. Filtros de hoje.
+**Critérios:**
+- [ ] Dados e filtros iguais aos de hoje; só admin vê.
+- [ ] A 390 cada registro é um card legível.
+**Verificação:** `--filter "SystemLogPage|SystemLogBadge|AuditAction"`; DevTools como admin.
+**Arquivos:** `livewire/audit/system-log.blade.php`
+**Depende de:** 69
+**Tamanho:** S
+
+## Tarefa 71: Lista de automações em cartões (decisão 29)  [testes]
+**Descrição:**
+- Vocabulário: "Novo workflow" → "Nova automação"; "Workflows" → "Automações" no título, subtítulo, painel e confirmações.
+- Cada automação vira um cartão: nome, gatilho por extenso ("Toda conversa nova no WhatsApp Vendas", montado dos canais ativos de hoje), estado, última edição e as ações de hoje (Editar, Versões, Duplicar, Apagar).
+- Estado (opção A): "Ativo" (publicado e ligado a canal), "Publicado" (sem canal), "Rascunho" (nunca publicado), com selo e texto.
+- "Ativar em…" e "Ativo em…" com 44 px no toque (pendência: hoje 24).
+- "Nova automação" abre os modelos de hoje.
+- Outras opções: B acrescenta "conversas hoje" (contagem de `BotSession` por fluxo, sem N+1); C cria o estado "Com erro" (dado novo).
+**Critérios:**
+- [ ] Nenhum "workflow" visível na tela (grep no blade e na classe).
+- [ ] O estado de cada cartão bate com versões e canais; ativar e desativar funcionam como hoje.
+- [ ] A 390 os cartões cabem e todo alvo tem 44 px no toque.
+**Verificação:** `--filter "AutomationIndex|Navigation"`; DevTools.
+**Arquivos:** `livewire/automation/index.blade.php`, `app/Livewire/Automation/Index.php` (textos e estado)
+**Testes que mudam:** `AutomationIndexTest` (textos "workflow"); `NavigationTest` (se tiver o texto).
+**Depende de:** 38
+**Tamanho:** M
+
+### Checkpoint Z (69 a 71)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Auditoria (supervisor e admin; abas, verbos, expandir), lista de automações.
+
+## Tarefa 72: Editor: canvas, blocos e conexões  [testes]
+**Descrição:**
+- Canvas em `canvas` com grade de pontos `line` (`.flow-canvas`).
+- Bloco em `surface` com `radius-lg`: cabeçalho com ícone colorido pela categoria (`--flow-cat-*`) e título, corpo com o resumo e saídas com rótulo e bolinha (template do nó em `editor.js`).
+- Estados: selecionado (borda `accent` e anel); inválido (borda `danger`, anel e ícone de alerta no cabeçalho); em execução (borda `ok` com anel pulsante, parado em reduced-motion).
+- Conexões de 2 px `line-strong`; a selecionada em `accent`. Minimapa no canto inferior esquerdo a partir de 1100 px.
+**Critérios:**
+- [ ] Os três estados aparecem com borda e ícone/anel (não só cor), nos dois temas.
+- [ ] Arrastar, ligar, desfazer e salvar funcionam como hoje.
+**Verificação:** `--filter "AutomationEditor|AutomationSimulator"` + `tests/js/flow-*`; DevTools a 1280 e 1920 (simulador para o "em execução").
+**Arquivos:** `resources/js/flow-editor/editor.js`, `resources/js/flow-editor/nodes.js` (se o resumo vier de lá), `app.css`
+**Testes que mudam:** `tests/js/flow-appearance.test.mjs` (se conferir o template).
+**Decisões:** nenhuma.
+**Tamanho:** M
+
+## Tarefa 73: Editor: barra superior e painel de 360 px  [testes]
+**Descrição:**
+- Barra superior: nome, "Testar", "Salvar" (hoje "Salvar rascunho") e "Publicar" (primário). O selo de estado (o da 71) entra aqui só depois da decisão 29; sem ela, a barra fica sem selo.
+- Painel de propriedades com 360 px (hoje 288). A lista de problemas sai da faixa acima do canvas e vai para o topo do painel; clicar num problema seleciona o bloco.
+**Critérios:**
+- [ ] Salvar, Testar e Publicar funcionam como hoje; com problema, "Publicar" mostra a lista no painel.
+- [ ] Clicar num problema seleciona e mostra o bloco.
+**Verificação:** `--filter "AutomationEditor|AutomationEditorSave|AccessibleNames"`; DevTools.
+**Arquivos:** `livewire/automation/editor.blade.php`, `resources/js/flow-editor/editor.js` (selecionar pelo problema), `app.css`
+**Testes que mudam:** `AutomationEditorTest`, `AutomationEditorSaveTest` (texto "Salvar rascunho").
+**Depende de:** 72
+**Tamanho:** M
+
+## Tarefa 74: Editor no celular só leitura (decisão 30)  [testes] [doubt]
+**Descrição:**
+- Opção A, abaixo de `lg`: faixa `info` "Para editar, use um computador."; canvas só com mover e dar zoom; sem paleta, sem arrastar ou ligar blocos, sem menu de contexto; painel mostra as propriedades sem campos; sem Salvar, Publicar e Desfazer. "Testar" continua.
+- O modo vem de um `matchMedia` lido no `editor.js` (troca ao girar o tablet); o servidor não muda.
+- Corrige o achado do Checkpoint A (a barra cobre o painel a 390).
+- Outras opções: B só abaixo de `md`; C continua editável e só corrige a sobreposição.
+**Critérios:**
+- [ ] A 390 e a 768 não há como mudar o fluxo (nem por teclado); a 1024 a edição volta sem recarregar.
+- [ ] Um rascunho aberto no computador não é alterado por abrir no celular.
+**Verificação:** `tests/js` da regra do modo (novo) + `--filter "AutomationEditor"`; DevTools a 390, 768 e 1280, girando.
+**Arquivos:** `resources/js/flow-editor/editor.js`, `livewire/automation/editor.blade.php`, `app.css`, `tests/js/flow-readonly.test.mjs`
+**Depende de:** 73
+**Tamanho:** M
+
+### Checkpoint AA (72 a 74): editor
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 74 (modo só leitura por largura, sem perder rascunho).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: blocos nos três estados, conexões, painel e problemas, só leitura no celular.
+
+## Tarefa 75: Configuração em 720 px (decisão 31)  [testes]
+**Descrição:**
+- `settings-page` com a largura `form` de 720 px numa coluna para toda a Configuração; somem `wide` e `split` (Horário e SLA, Sistema e Backup empilham).
+- Abaixo de `lg`, um só respiro lateral (corrige os dois `p-6` aninhados da página com o `settings-page`).
+- Abas do submenu com 44 px no toque (pendência: hoje `h-10`).
+- Cada tela com título, uma frase e seções em cartões (`x-panel`); salvar por seção onde hoje há botão global no fim.
+**Critérios:**
+- [ ] A 1280 e a 1920, nenhuma tela de Configuração passa de 720 px de conteúdo; tabela larga vira card ou rola dentro do cartão.
+- [ ] A 390, um só respiro lateral e abas de 44 px no toque.
+**Verificação:** `--filter "SettingsPage|SplitLayout|SettingsForms"`; DevTools em todas as telas de Configuração como admin.
+**Arquivos:** `components/settings-page.blade.php` e o atributo `width` nas telas que usam `wide`/`split` (só a chamada)
+**Testes que mudam:** `SplitLayoutTest` (marcação do `split`: sair), `SettingsPageTest`.
+**Depende de:** 50, 58
+**Tamanho:** M
+
+## Tarefa 76: Submenu de Configuração (decisão 31)  [testes]
+**Descrição:**
+- Opção A: grupos "Atendimento" (Setores, Horário e SLA, Encerramento, Respostas rápidas, Etiquetas), "Equipe" (Usuários), "Canais e integrações" (Canais, Google Contatos) e "Empresa e sistema" (Empresa, Anexos e retenção, Backup, Sistema). Rótulos "Empresa" (hoje "Empresa e assinatura") e "Backup" (hoje "Backup do banco").
+- Sem páginas novas: Feriados continua em Horário e SLA; Encerramento continua com Motivos e o automático.
+- Outras opções: B cria rotas próprias para Feriados e Encerramento automático (Navigation, rotas, testes de acesso); C não mexe no submenu.
+**Critérios:**
+- [ ] Supervisor e admin veem os grupos com só os itens que podem abrir; nenhum grupo vazio.
+- [ ] A busca Ctrl+K encontra as telas pelos rótulos novos.
+**Verificação:** `--filter "Navigation|Sidebar|SettingsPage|AutoClosePage"`; DevTools.
+**Arquivos:** `app/Support/Navigation.php`, `tests/Feature/Layout/NavigationTest.php`
+**Testes que mudam:** `NavigationTest` (grupos e rótulos), `SidebarTest` (se tiver rótulo).
+**Depende de:** 75
+**Tamanho:** S
+
+## Tarefa 77: Setores e Usuários (decisões 32 e 33)  [testes]
+**Descrição:**
+- Setores: lista com nome, estado (Ativo / Fora do menu / Desativado com selo), pessoas do setor (contagem de `sector_user`; decisão 32, B) e ordem. Excluir com ticket aberto (decisão 33, A): `DeleteSector` já recusa com "transfira ou encerre antes"; o aviso ganha o número de tickets.
+- Usuários: tabela com o padrão `.table-cards`: nome e avatar, papel (Atendente / Supervisor / Administrador), setores, estado e ações por linha num botão de ícone com menu (Editar, Desativar/Reativar). "Novo usuário" primário.
+- Outras opções: 32 C acrescenta "último acesso" (lido da auditoria de login); 33 B move os tickets na confirmação (regra nova: [doubt]).
+**Critérios:**
+- [ ] Criar, editar, ordenar, desativar e apagar setor funcionam como hoje; o aviso de exclusão bloqueada traz o número de tickets.
+- [ ] Criar, editar, desativar e reativar usuário funcionam como hoje; a 390 cada usuário é um card.
+- [ ] As contagens de pessoas não fazem uma consulta por setor.
+**Verificação:** `--filter "SectorsCrud|SectorsPage|UsersPage|UserAvatar|UserAudit|SessoesEncerradas"`; DevTools como admin e supervisor.
+**Arquivos:** `livewire/settings/sectors.blade.php`, `app/Livewire/Settings/Sectors.php`, `livewire/settings/users.blade.php`
+**Testes que mudam:** `SectorsPageTest` (texto do aviso), `UsersPageTest` (se conferir botões soltos).
+**Depende de:** 76
+**Tamanho:** M
+
+### Checkpoint AB (75 a 77)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como admin e supervisor: largura de 720 px em todas as telas, submenu, Setores, Usuários.
+
+## Tarefa 78: Horário e SLA com Feriados (decisões 32 e 34)  [testes] [doubt]
+**Descrição:**
+- Grade da semana (decisão 34, A): uma linha por dia com o interruptor "Aberto" (`flux:switch`); ligado, as faixas do dia (uma ou mais) e "+ Faixa"; desligado = dia sem faixa (o que já significa "fechado" hoje).
+- SLA de primeira resposta (global, como hoje) e a prévia "âmbar a partir de N min, vermelho depois de M" (decisão 32, B), com N = 80 % de M pela regra de `SlaClock`.
+- Feriados (dentro da mesma tela): lista agrupada por ano com selo do tipo (os 5 tipos de hoje), adicionar e importar por arquivo como hoje.
+- Outras opções: 34 B força uma faixa por dia (perde o almoço); 34 C mantém o "dia sem faixa"; 32 A tira a prévia.
+**Critérios:**
+- [ ] Ligar e desligar um dia e editar faixas gravam o mesmo formato de hoje; dia com almoço continua com duas faixas.
+- [ ] A prévia acompanha o valor digitado e bate com o âmbar do card da Fila.
+- [ ] Feriados agrupados por ano; adicionar e importar funcionam como hoje.
+**Verificação:** `--filter "BusinessHoursPage|BusinessHours|Holidays|ImportHolidays|SettingsAudit"`; DevTools.
+**Arquivos:** `livewire/settings/business-hours-page.blade.php`, `app/Livewire/Settings/BusinessHoursPage.php` (se o interruptor precisar de ação), `livewire/settings/holidays.blade.php`
+**Testes que mudam:** `BusinessHoursPageTest` (cenário do interruptor: grava o mesmo que remover as faixas).
+**Depende de:** 75
+**Tamanho:** M
+
+## Tarefa 79: Encerramento (motivos e automático) (decisão 32)  [testes]
+**Descrição:**
+- Motivos de encerramento: lista com ordem, "exige resumo" e ativo, como hoje, no visual de cartões.
+- Encerramento automático: interruptor, "depois de N horas sem resposta do cliente", só no horário de atendimento, aviso antes e mensagem de despedida, como hoje; prévia da mensagem em bolha (decisão 32, B) que acompanha o texto.
+- "Motivo usado" não entra (função nova).
+**Critérios:**
+- [ ] Tudo grava como hoje; a prévia mostra o texto digitado com as quebras de linha.
+- [ ] A 390 a prévia cabe sem rolagem horizontal.
+**Verificação:** `--filter "ClosingPage|AutoClosePage|AutoCloseSettings|ChildKeys"`; DevTools.
+**Arquivos:** `livewire/settings/closing.blade.php`, `livewire/settings/auto-close.blade.php`, um componente de prévia em bolha (`components/bubble-preview.blade.php`), `app.css`
+**Depende de:** 75
+**Tamanho:** S
+
+## Tarefa 80: Respostas rápidas e Etiquetas (decisão 32)  [testes]
+**Descrição:**
+- Respostas rápidas: tabela (padrão `.table-cards`) com atalho em mono (`/boleto`), texto truncado e setor; criar e editar num painel lateral (`flux:modal` flyout de 480 px; folha no celular) com contador de caracteres e prévia em bolha (decisão 32, B; o componente da 79).
+- Etiquetas: lista com o chip, escopo (Contato / Conversa) e uso; editar com nome e a paleta dos 12 tons e prévia nos dois formatos (contato e conversa).
+**Critérios:**
+- [ ] Criar, editar e apagar resposta rápida e etiqueta funcionam como hoje; fechar o painel com texto digitado não perde o texto sem aviso (regra do `inboxModal`).
+- [ ] O contador e a prévia acompanham a digitação.
+**Verificação:** `--filter "QuickReplies|Tags|SelectPlaceholders|TicketTags"`; DevTools.
+**Arquivos:** `livewire/settings/quick-replies.blade.php`, `app/Livewire/Settings/QuickReplies.php` (abrir/fechar o painel), `livewire/settings/tags.blade.php`
+**Testes que mudam:** `QuickRepliesTest` (se usar o formulário inline).
+**Depende de:** 79
+**Tamanho:** M
+
+### Checkpoint AC (78 a 80)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 78 (o interruptor grava o mesmo que hoje).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Horário (dia com almoço), prévia do SLA, Feriados, Encerramento, Respostas rápidas (painel e folha), Etiquetas.
+
+## Tarefa 81: Canais e Google Contatos (decisão 32)  [testes]
+**Descrição:**
+- Canais: um cartão por número com estado (Conectado `ok` / Desconectado `danger` / Aguardando QR `warn`, selo e texto), número, sessão em mono e as ações de hoje; "Reconectar" mostra o QR no próprio cartão; "Desconectar" com `x-confirm-dialog`.
+- Google Contatos: estado da conexão, conta e as ações de hoje (conectar, reconectar, desconectar). "Última sincronização" só com a decisão 32 = C.
+**Critérios:**
+- [ ] Todas as ações do cartão (renomear, desativar, importar histórico, QR, pareamento por código) funcionam como hoje.
+- [ ] Estado por selo e texto, não só cor; a 390 o cartão e o QR cabem.
+**Verificação:** `--filter "ChannelsScreen|ChannelsCalls|ChannelCardCalls|ChannelCardDesativado|InactiveChannel|GoogleConnection|GoogleAutoCreateSetting"` + `tests/js/channel-qr-options`; DevTools como admin.
+**Arquivos:** `livewire/settings/channels.blade.php`, `livewire/settings/channel-card.blade.php`, `livewire/settings/google-contacts.blade.php`
+**Depende de:** 75
+**Tamanho:** M
+
+## Tarefa 82: Empresa e Anexos e retenção (decisão 32)  [testes]
+**Descrição:**
+- Empresa: nome, logo (uploader com recorte de hoje) e a prévia do logo no menu e no login lado a lado; assinatura da empresa: ligada, modelo e posição como hoje (a escolha por pessoa, `users.sign_messages`, está sem uso), com o interruptor rotulado "Assinar com o nome de quem enviou" e prévia em bolha (decisão 32, B).
+- Anexos e retenção: uso, prazo (constante de hoje) e a consequência por extenso ("Fotos com mais de N dias são apagadas toda noite"), "Executar expurgo agora" como hoje.
+- Segmento, prazo editável e logo por arrastar não entram (decisão 32).
+**Critérios:**
+- [ ] Nome, logo e assinatura gravam como hoje; a prévia muda com o modelo e a posição.
+- [ ] A frase de retenção usa o prazo real (`PurgeMediaCommand::RETENTION_DAYS`), não um número escrito à mão.
+**Verificação:** `--filter "CompanyPage|CompanyLogo|CompanyNameUi|RetentionPage"`; DevTools.
+**Arquivos:** `livewire/settings/company.blade.php`, `livewire/settings/retention.blade.php`
+**Testes que mudam:** `RetentionPageTest` (frase).
+**Depende de:** 79
+**Tamanho:** S
+
+## Tarefa 83: Backup e Sistema (decisão 35)  [testes] [doubt]
+**Descrição:**
+- Backup: "Criar backup agora" (primário), lista com data, tamanho e "Baixar", e "Restaurar" num cartão separado. Opção A: a confirmação continua pedindo a palavra digitada e ganha a caixa `danger-soft` com o texto da perda e a data do backup ("Tudo o que foi feito depois de 09/12, 03:00 se perde. Isso não pode ser desfeito.").
+- Sistema: versão em mono, "Você está na última versão" ou "Versão X disponível" com notas e "Atualizar" (com `restart-overlay`); token e "Zerar sistema" continuam, com a mesma confirmação por palavra.
+- Outra opção: B troca a palavra digitada por `x-confirm-dialog` (muda a proteção: [doubt] e testes de restauração).
+**Critérios:**
+- [ ] Restaurar, atualizar e zerar continuam exigindo a palavra; o texto da perda mostra a data certa do backup escolhido.
+- [ ] Nenhuma ação destrutiva sai sem confirmação; o resto (baixar, enviar .dump, bancos guardados) funciona como hoje.
+**Verificação:** `--filter "BackupsPage|BackupsRestore|SystemPage|ResetSystemPage|SystemUpdate"`; DevTools como admin (sem confirmar a restauração no banco real).
+**Arquivos:** `livewire/settings/backups.blade.php`, `livewire/settings/system.blade.php`
+**Testes que mudam:** `BackupsRestoreTest` (se conferir o texto da confirmação).
+**Depende de:** 75
+**Tamanho:** M
+
+### Checkpoint AD (81 a 83)
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 83 (a palavra digitada continua protegendo).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como admin: Canais (estados e QR), Google, Empresa (prévias), Retenção, Backup e Sistema (diálogos de confirmação abertos, sem confirmar).
+
+### Checkpoint final (fim da Fase 4)
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `accessibility-engineering` em 1280 e em 390 com toque: Tab percorre cada tela sem perder o foco; leitor de tela nas tabelas que viram card, nos gráficos ("Ver como tabela"), nas faixas e nos estados de erro; `prefers-reduced-motion` sem animação.
+- [ ] `conferente-visual` em todas as telas fora do Inbox (Acesso, Erros, Minha conta, Instalação, Contatos, Histórico, Equipe, Relatórios, Auditoria, Automação, Configuração), em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, com os três papéis.
+- [ ] `revisor` (Opus) no diff da Fase 4: `git diff 7815782a..HEAD` (só esta fase).
+- [ ] Atualizar o `05-inventario.md` (o que saiu em cada fase e o que ficou como ideia).
+- [ ] PR única (Fases 1 a 4) quando o dono pedir; depois, staging, teste e produção (decisão de 10/12).
