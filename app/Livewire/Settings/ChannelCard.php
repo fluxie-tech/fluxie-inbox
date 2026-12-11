@@ -15,6 +15,7 @@ use App\Services\Waha\WahaRequestException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\RateLimiter;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Throwable;
@@ -31,6 +32,10 @@ class ChannelCard extends Component
     use SendsTestMessage;
 
     public Channel $channel;
+
+    /** Primeiros passos: só o nome, o QR e o estado, sem o resto do cartão de Canais. */
+    #[Locked]
+    public bool $compact = false;
 
     private const ACTIONS = ['disconnect', 'deactivate', 'delete-session', 'delete-channel'];
 
@@ -255,7 +260,7 @@ class ChannelCard extends Component
     {
         $tickets = Ticket::query()->where('channel_id', $this->channel->id);
 
-        return view('livewire.settings.channel-card', [
+        return view($this->compact ? 'livewire.setup.partials.channel-qr' : 'livewire.settings.channel-card', [
             'hasHistory' => $tickets->exists(),
             // A contagem só importa na janela de confirmação.
             'openTickets' => $this->confirming === null || $this->confirming === 'delete-channel'
