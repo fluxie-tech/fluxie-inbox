@@ -140,10 +140,7 @@ Layout único para todas as telas de acesso: coluna central de 400 px sobre `can
 
 | Tela | Conteúdo e fluxo |
 |---|---|
-| Entrar | E-mail, senha (com mostrar/ocultar) e “Esqueci a senha”. Primário “Entrar” (40 px). Divisor “ou” e secundário “Entrar com passkey” (`finger-print`). Erro de credencial no topo do cartão, sem dizer qual campo errou. |
-| Esqueci a senha | Campo de e-mail e “Enviar link”. Depois: estado de confirmação, sem revelar se o e-mail existe. |
-| Redefinir senha | Nova senha e confirmação, com os requisitos visíveis enquanto a pessoa digita (check `ok` por requisito, com texto). |
-| Verificar e-mail | Ilustração leve, “Enviamos um link para …” e “Reenviar” (desabilitado 60 s, com contador). |
+| Entrar | E-mail, senha (com mostrar/ocultar). Sem “Esqueci a senha”: no rodapé, “Sem acesso? O acesso é criado pelo administrador. Precisa de um novo? Fale com …” (primeiro nome do administrador). Primário “Entrar” (40 px). Divisor “ou” e secundário “Entrar com passkey” (`finger-print`). Erro de credencial no topo do cartão, sem dizer qual campo errou. |
 | Confirmar senha | Explica por que pede (“Para mexer na segurança, confirme sua senha”), um campo e “Confirmar”. |
 | Duas etapas | Código de 6 dígitos com **Flux: otp** e “Usar código de recuperação”, que alterna para um campo de texto. Erro: “Código inválido. Confira no app autenticador.” |
 
