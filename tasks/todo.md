@@ -1270,8 +1270,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - "Importar do Google" e o menu "Mais" não entram (ideia).
 - Outras opções: A só o vazio com "Novo contato"; C acrescenta a importação em massa (plano próprio).
 **Critérios:**
-- [ ] A coluna mostra a data certa para contato com e sem atendimento, e a lista faz o mesmo número de consultas com 1 ou 50 contatos.
-- [ ] Atendente e supervisor não veem "Conectar Google Contatos".
+- [x] A coluna mostra a data certa para contato com e sem atendimento, e a lista faz o mesmo número de consultas com 1 ou 50 contatos.
+- [x] Atendente e supervisor não veem "Conectar Google Contatos".
 **Verificação:** `--filter "ContactsIndex"` (cenários novos: data e papel); DevTools.
 **Arquivos:** `app/Livewire/Contacts/Index.php`, `livewire/contacts/index.blade.php`, `tests/Feature/Livewire/ContactsIndexTest.php`
 **Depende de:** 58
