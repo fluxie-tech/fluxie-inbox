@@ -94,7 +94,8 @@ export function syncInboxHistory(source) {
         returnTo = null;
     }
 
-    const plan = planSync({ narrow: isActive(), entry: entryOf(window.history.state), ui, initial });
+    // No painel o Livewire (`#[Url]`) já escreveu o ?ticketId= na entrada da lista antes deste aviso: sempre a reescreve (seed).
+    const plan = planSync({ narrow: isActive(), entry: entryOf(window.history.state), ui, initial: initial || controller.wide === true });
     initial = false;
 
     if (plan.type === 'seed') {

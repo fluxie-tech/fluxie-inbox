@@ -7,12 +7,19 @@ import { bindInboxHistory, syncInboxHistory, unbindInboxHistory } from './inbox-
 
 const KEY = 'ticketDetailsOpen';
 
+// O ticket que o painel do Histórico mostrou por último: ao fechar, o foco volta à linha dele (Esc, Fechar, véu ou voltar do navegador).
+let lastTicket = null;
+const focusRow = (id) => requestAnimationFrame(() => document.querySelector(`[wire\\:key="history-${id}"] button`)?.focus());
+
 const remembered = () => { try { return window.localStorage.getItem(KEY); } catch { return null; } };
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('ticketDetails', () => ({
         details: remembered() !== '0',
         sheet: false,
+
+        // Painel do Histórico (`data-history-panel`): de `lg` para cima a transcrição é um painel modal; abaixo disso é a tela cheia de sempre.
+        wide: false,
 
         // Tocou em Transferir ou Encerrar na folha: ela fecha e, quando a folha da ação fechar, o foco volta à conversa (o botão tocado ficou escondido).
         actionPending: false,
@@ -28,6 +35,24 @@ document.addEventListener('alpine:init', () => {
                 document.documentElement.classList.toggle('sheet-open', open);
                 syncInboxHistory('sheet');
             });
+
+            if (this.$el.hasAttribute('data-history-panel')) {
+                const query = window.matchMedia('(min-width: 64rem)');
+                this.wide = query.matches;
+                query.addEventListener('change', (event) => { this.wide = event.matches; });
+
+                // De `lg` para cima o voltar do navegador fecha o painel (e antes a folha de detalhes); abaixo disso o Histórico não mexe no histórico.
+                bindInboxHistory({
+                    wide: true,
+                    param: 'ticketId',
+                    ui: () => ({ ticketId: this.$wire.ticketId ?? null, sheet: this.sheet }),
+                    closeSheet: () => { this.sheet = false; this.$nextTick(() => this.focusTrigger()); },
+                    openSheet: () => { this.sheet = true; },
+                    deselect: () => this.$wire.$set('ticketId', null),
+                    select: (id) => this.$wire.select(id),
+                    focusQueue: focusRow,
+                });
+            }
 
             // Só o Inbox (o Histórico também usa a folha): o voltar do sistema fecha a folha, depois a conversa (resources/js/inbox-history.js).
             if (this.$el.hasAttribute('data-open-ticket')) {
@@ -60,6 +85,32 @@ document.addEventListener('alpine:init', () => {
             window.Alpine.store('openTicket').set(this.$wire.ticketId ?? null);
             // Fora do efeito: ler a folha aqui faria a raiz reagir a ela e avisar duas vezes.
             queueMicrotask(() => syncInboxHistory('ticket'));
+        },
+
+        // O ticket aberto do Histórico é do servidor (`x-effect` da raiz): o histórico do navegador acompanha.
+        syncPanel() {
+            const id = this.$wire.ticketId ?? null;
+
+            if (id !== null) {
+                lastTicket = id;
+            } else if (lastTicket !== null) {
+                if (this.wide) focusRow(lastTicket);
+                lastTicket = null;
+            }
+
+            queueMicrotask(() => syncInboxHistory('ticket'));
+        },
+
+        // Painel aberto: o foco fica preso nele (a folha de detalhes, por dentro, tem a sua armadilha); Ctrl+K e confirmações ficam por cima.
+        get panelTrapped() {
+            return this.wide && !this.modal;
+        },
+
+        // Esc fecha o painel; a folha de detalhes e os diálogos por dentro consomem o Esc antes.
+        closePanel(event) {
+            if (this.wide && consumeOwnEscape(true, event)) {
+                this.$wire.$set('ticketId', null);
+            }
         },
 
         get trapped() {
