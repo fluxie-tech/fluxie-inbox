@@ -283,6 +283,9 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     [data-flux-modal] [data-flux-button][class~="text-zinc-400!"]:hover { color: var(--color-ink) !important; }
 }
 
+/* O X do modal (absoluto, 2 rem de lado a 1 rem das bordas) cobria o fim dos títulos longos ("Encerrar a conversa com ..."): o título reserva o lugar dele. */
+[data-flux-modal] > dialog :is(h1, h2, h3)[data-flux-heading] { padding-inline-end: 2rem; }
+
 /* Folha (Transferir, Encerrar, Nova conversa e o painel de detalhes, que é um <aside> com `fixed inset-0`: a altura pelo conteúdo e a margem auto o descem para baixo): abaixo de lg o <dialog> desce para baixo, com alça, até 88 % da altura e véu black/40; de 640 a 1023 px, no máximo 640 px, centrada. Acima de lg segue o modal central. */
 @media (width < 64rem) {
     .sheet {
