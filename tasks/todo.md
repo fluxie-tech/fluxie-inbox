@@ -606,9 +606,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - **Quando some:** na conversa (`body:has([data-open-ticket]…)`) e debaixo das folhas. Com a decisão 4 na opção A, a barra superior também some na conversa.
 - **Alturas:** `layouts/inbox` e `layouts/app` descontam as barras e a área segura (`viewport-fit=cover` no `<meta viewport>` e `env(safe-area-inset-bottom)`).
 **Critérios:**
-- [ ] Atendente, supervisor e admin veem no "Mais" só o que podem abrir, e o destino aberto fica marcado.
-- [ ] A barra não aparece na conversa nem por cima de uma folha. A lista da Fila e as telas comuns rolam até o fim sem ficar atrás da barra.
-- [ ] O selo da Fila muda ao vivo quando um SLA estoura.
+- [x] Atendente, supervisor e admin veem no "Mais" só o que podem abrir, e o destino aberto fica marcado.
+- [x] A barra não aparece na conversa nem por cima de uma folha. A lista da Fila e as telas comuns rolam até o fim sem ficar atrás da barra.
+- [x] O selo da Fila muda ao vivo quando um SLA estoura.
+**Feito (11/12):** `Navigation::more()` e `isCurrent()` (testados por papel e por rota); `QueueItem` com `bar` (lazy, só o vermelho, mesmo número do menu lateral, teste novo); barra `layouts/app/bottom-bar.blade.php` + `components/bottom-bar/`; gaveta removida (`flux:sidebar` escondido abaixo de `lg`); alturas por `--top-bar-h`/`--bottom-bar-h` no `body` (zeram no desktop e dentro da conversa do Inbox e do Histórico); `viewport-fit=cover` e `safe-area-inset-bottom` na barra, no compositor e nas folhas.
 **Verificação:** `--filter "Sidebar|Navigation|QueueItem|SplitLayout"`; DevTools a 390 e 768 (Fila, Contatos, Configuração e conversa aberta).
 **Arquivos:** `layouts/app/sidebar.blade.php`, `layouts/inbox.blade.php`, `layouts/app.blade.php`, `partials/head.blade.php`, `app.css` (o "Mais" num partial novo, se a sidebar crescer demais)
 **Testes que mudam:** `SidebarTest::test_telas_de_altura_fixa_descontam_o_cabecalho_mobile_para_a_pagina` (confere a string `h-[calc(100dvh-3.5rem)]`; trocar por estado se der), `QueueItemTest` (cenário do selo da barra) e `ViewConventionsTest` (se entrar botão cru).

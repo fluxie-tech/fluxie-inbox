@@ -288,7 +288,9 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
         overflow-y: auto;
         border-radius: var(--radius-xl) var(--radius-xl) 0 0;
         box-shadow: var(--shadow-3);
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); /* `viewport-fit=cover`: o fim da folha não fica sob o indicador do aparelho */
     }
+    aside.sheet { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
     /* Entrada de baixo para cima em duration-slow (docs/redesenho/01-tokens.md): o Flux só faz fade e escala. O arrasto (sheet-drag.js) escreve o transform inline e vence esta regra. */
     [data-flux-modal] > dialog.sheet { transform: translateY(100%); transition: all var(--duration-base) ease-out allow-discrete; }
     [data-flux-modal] > dialog.sheet[open] { transform: translateY(0); transition: all var(--duration-slow) ease-out allow-discrete; }
@@ -312,7 +314,7 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
 
 @keyframes sheet-in { from { transform: translateY(100%); } }
 
-/* Barras do celular (Tarefa 32): as telas descontam estas duas alturas (a barra inferior leva a área segura do aparelho). No desktop não há barra; dentro da conversa o cabeçalho dela é o topo e o compositor fica colado embaixo, então as duas somem. */
+/* Barras do celular (Tarefa 32): as telas descontam estas duas alturas (a barra inferior leva a área segura do aparelho). No desktop não há barra; dentro da conversa (Inbox e Histórico) o cabeçalho dela é o topo e o compositor fica colado embaixo, então as duas somem. */
 body {
     --top-bar-h: 3.5rem;
     --bottom-bar-h: calc(4.25rem + env(safe-area-inset-bottom, 0px));
@@ -320,8 +322,8 @@ body {
 @media (width >= 64rem) {
     body { --top-bar-h: 0px; --bottom-bar-h: 0px; }
 }
-body:has([data-open-ticket]:not([data-open-ticket=""])) { --top-bar-h: 0px; --bottom-bar-h: 0px; }
-body:has([data-open-ticket]:not([data-open-ticket=""])) :is([data-top-bar], [data-bottom-bar]) { display: none; }
+body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open])) { --top-bar-h: 0px; --bottom-bar-h: 0px; }
+body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open])) :is([data-top-bar], [data-bottom-bar]) { display: none; }
 /* O toast sobe acima da barra inferior (com a conversa aberta a regra do compositor, abaixo, vale). */
 @media (width < 64rem) {
     ui-toast-group { margin-bottom: var(--bottom-bar-h); }

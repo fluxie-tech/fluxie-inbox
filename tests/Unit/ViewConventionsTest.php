@@ -185,6 +185,7 @@ class ViewConventionsTest extends TestCase
     private function botoesCrusAprovados(): array
     {
         return [
+            'components/bottom-bar/item.blade.php' => 1, // o "Mais" da barra inferior do celular: gatilho da folha, com ícone sobre o rótulo (o flux:button não desenha assim)
             'components/link-card.blade.php' => 1, // cartão inteiro clicável que abre o ticket (o flux:button não desenha cartão)
             'components/tag-picker.blade.php' => 1, // opção da lista selecionável do seletor de etiquetas
             'flux/navlist/group.blade.php' => 1, // sobrescrita do Flux
