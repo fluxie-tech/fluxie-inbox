@@ -1,6 +1,6 @@
-@props(['ticket', 'tz', 'readonly' => false, 'canTransfer' => false, 'canClose' => false, 'events' => null, 'timeline' => null, 'closer' => null])
+@props(['ticket', 'tz', 'panel' => false, 'readonly' => false, 'canTransfer' => false, 'canClose' => false, 'events' => null, 'timeline' => null, 'closer' => null])
 
-{{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Em tela pequena abre por cima da conversa: abaixo de `lg` como folha de baixo (classe `sheet`, com véu próprio que a fecha ao toque), de `lg` a `xl` em tela cheia.
+{{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Com `panel` (o painel de 640 px do Histórico) os detalhes só abrem como folha, por cima do painel (o `contain: layout` do painel é o bloco dela). Em tela pequena abre por cima da conversa: abaixo de `lg` como folha de baixo (classe `sheet`, com véu próprio que a fecha ao toque), de `lg` a `xl` em tela cheia.
      Coluna flex de rolagem com `p-4`: o rodapé de ações do cartão do contato (`sticky -bottom-4 -mx-4 -mb-4`) depende desse `p-4`; se mudar o padding, mude os negativos.
      Bloco Ticket nos dois (protocolo, setor, responsável, canal e aberto em), mesmo repetindo a linha do cabeçalho da conversa; Encerrado em, Motivo e Resumo só quando existem.
      Ele fica entre as Etiquetas da conversa e as do contato: o `contact-card` desenha a parte de cima, o slot e a parte de baixo.
@@ -11,14 +11,14 @@
     id="ticket-details"
     aria-label="Detalhes do ticket"
     class="overflow-y-auto bg-surface p-4"
-    x-bind:class="sheet ? 'sheet flex flex-col fixed inset-0 z-40' : (details ? 'hidden border-s border-line xl:flex xl:flex-col' : 'hidden')"
+    x-bind:class="sheet ? 'sheet flex flex-col fixed inset-0 z-40' : {{ $panel ? "'hidden'" : "(details ? 'hidden border-s border-line xl:flex xl:flex-col' : 'hidden')" }}"
     x-trap="trapped"
     x-on:modal-open.window="modal = true"
     x-on:close.window.capture="modalClosed"
     x-on:keydown.escape="closeSheet($event)"
     x-on:sheet-close="sheet = false"
 >
-    <flux:button size="sm" variant="subtle" icon="x-mark" class="mb-3 shrink-0 self-start xl:hidden" x-on:click="sheet = false">Fechar</flux:button>
+    <flux:button size="sm" variant="subtle" icon="x-mark" :class="$panel ? 'mb-3 shrink-0 self-start' : 'mb-3 shrink-0 self-start xl:hidden'" x-on:click="sheet = false">Fechar</flux:button>
 
     {{-- Só abaixo de `lg`, onde o cabeçalho não tem os botões (decisão 5): tocar fecha a folha e abre a folha da ação; o foco volta à conversa em `ticketDetails.actionClosed`. Nunca no Histórico (só leitura). --}}
     @if (! $readonly && ($canTransfer || $canClose))

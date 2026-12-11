@@ -3,14 +3,15 @@
 @endphp
 
 <div
-    class="grid min-h-0 flex-1 grid-cols-1 bg-surface {{ $ticket ? 'xl:grid-cols-[minmax(0,1fr)_var(--details-w,320px)]' : '' }}"
+    class="grid min-h-0 flex-1 grid-cols-1 bg-surface"
     x-data="ticketDetails"
-    x-bind:style="details ? '' : '--details-w: 0px'"
+    data-history-panel
+    x-effect="syncPanel()"
     {{-- Com uma conversa aberta as barras do celular somem, como no Inbox (app.css). --}}
     @if ($ticket) data-conversation-open @endif
 >
-    {{-- Busca e lista: a partir de `lg` é uma tabela de largura total; com um ticket aberto a lista sai de cena e a conversa ocupa a tela (o painel lateral é a tarefa seguinte). --}}
-    <section class="flex min-h-0 flex-col {{ $ticket ? 'hidden' : '' }}">
+    {{-- Busca e lista: a partir de `lg` é uma tabela de largura total e continua atrás do painel da conversa; abaixo de `lg` a conversa aberta ocupa a tela e a lista sai de cena. --}}
+    <section class="flex min-h-0 flex-col {{ $ticket ? 'max-lg:hidden' : '' }}">
         <header class="border-b border-line p-4">
             <h1 class="mb-3 text-base font-semibold text-ink max-lg:sr-only">Histórico</h1>
 
@@ -146,12 +147,13 @@
         </div>
     </section>
 
-    {{-- Conversa --}}
+    {{-- Conversa. De `lg` para cima é um painel de 640 px por cima da tabela (véu clicável, foco preso, Esc fecha, o voltar do navegador também: resources/js/ticket-details.js); `contain: layout` faz dele o bloco da folha de detalhes. Abaixo de `lg` o invólucro some (`contents`) e a conversa é a tela cheia da Fase 3. --}}
     @if ($ticket)
-    <section class="@container flex min-h-0 flex-col bg-canvas">
+    <div class="max-lg:contents history-panel lg:fixed lg:inset-y-0 lg:end-0 lg:z-40 lg:flex lg:w-[640px] lg:max-w-full lg:flex-col lg:border-s lg:border-line lg:bg-surface lg:[contain:layout]" x-trap.inert="panelTrapped" x-on:keydown.escape="closePanel($event)">
+    <section class="@container flex min-h-0 flex-1 flex-col bg-canvas">
         {{-- Abaixo de `lg`: uma barra (Voltar, avatar, nome, Detalhes só com o ícone) e a linha do protocolo; as etiquetas ficam nos detalhes. --}}
         <header class="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 lg:gap-3 lg:px-4 lg:py-3">
-            <flux:button variant="subtle" size="sm" icon="arrow-left" wire:click="$set('ticketId', null)" aria-label="Voltar para a lista" />
+            <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="$set('ticketId', null)" aria-label="Voltar para a lista" />
             <x-avatar :src="$ticket->contact->avatarUrl()" :name="$ticket->contact->label()" shape="round" size="lg" decorative />
 
             <div class="min-w-0 flex-1">
@@ -163,8 +165,8 @@
             </div>
 
             <flux:button size="sm" variant="subtle" icon="information-circle" class="lg:hidden" x-on:click="sheet = true" aria-controls="ticket-details" aria-label="Detalhes" title="Detalhes" />
-            <flux:button size="sm" variant="subtle" icon="information-circle" class="max-lg:hidden xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
-            <flux:button size="sm" variant="subtle" icon="information-circle" class="max-xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
+            <flux:button size="sm" variant="subtle" icon="information-circle" class="max-lg:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
+            <flux:button size="sm" variant="subtle" icon="x-mark" class="max-lg:hidden" autofocus wire:click="$set('ticketId', null)" aria-label="Fechar" title="Fechar" />
         </header>
 
         <div class="border-b border-line bg-surface-2 px-4 py-2 text-xs text-ink-2" role="status">
@@ -191,7 +193,11 @@
     </section>
 
     {{-- Detalhes --}}
-        <x-ticket-details :ticket="$ticket" :tz="$tz" :readonly="true" :events="$events" :timeline="$timeline" />
+        <x-ticket-details :ticket="$ticket" :tz="$tz" :readonly="true" :events="$events" :timeline="$timeline" panel />
+    </div>
+
+    {{-- Véu atrás do painel: o clique fora o fecha. --}}
+    <div class="fixed inset-0 z-30 bg-black/40 max-lg:hidden" aria-hidden="true" wire:click="$set('ticketId', null)"></div>
     @endif
 
     {{-- A janela do "Conversar" do painel de detalhes (a raiz dela sai do fluxo da grade). --}}

@@ -347,6 +347,12 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
 
 @keyframes sheet-in { from { transform: translateY(100%); } }
 
+/* Painel da transcrição do Histórico (de lg para cima): entra da direita em duration-slow, com a sombra do modal. */
+@media (width >= 64rem) {
+    .history-panel { animation: panel-in var(--duration-slow) ease-out; box-shadow: var(--shadow-3); }
+}
+@keyframes panel-in { from { transform: translateX(100%); } }
+
 /* Barras do celular (Tarefa 32): as telas descontam estas duas alturas (a barra inferior leva a área segura do aparelho). No desktop não há barra; dentro da conversa (Inbox e Histórico) o cabeçalho dela é o topo e o compositor fica colado embaixo, então as duas somem. */
 /* A barra superior é fixa (sticky): âncoras e o foco por Tab param abaixo dela. */
 @media (width < 64rem) {
@@ -536,7 +542,7 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
     }
 
     /* Folhas e diálogos entram sem transição nenhuma (o 0,01 ms acima ainda anima o Flux e o ::backdrop por um quadro). */
-    [data-flux-modal] > dialog, [data-flux-modal] > dialog::backdrop, aside.sheet { transition: none !important; animation: none !important; }
+    [data-flux-modal] > dialog, [data-flux-modal] > dialog::backdrop, aside.sheet, .history-panel { transition: none !important; animation: none !important; }
 
     /* As View Transitions animam pseudo-elementos que o `*` acima não pega. */
     ::view-transition-group(*),
