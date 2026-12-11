@@ -5,7 +5,8 @@
         <x-avatar :src="$contact->avatarUrl()" :name="$contact->label()" shape="round" size="lg" decorative />
         {{-- `pe-12`: o X do flyout é absoluto no canto (44 px no toque) e o nome longo não passa por baixo dele. --}}
         <div class="min-w-0 pe-12">
-            <h2 class="text-base font-semibold break-words text-ink">{{ $contact->label() }}</h2>
+            {{-- tabindex -1 + x-init: o flyout abre antes da ficha chegar (wire:model), então o foco do Flux fica no body; o título o recebe ao entrar. --}}
+            <h2 tabindex="-1" x-data="focusOnRender" class="text-base font-semibold break-words text-ink focus:outline-none">{{ $contact->label() }}</h2>
             <p class="tabular-nums text-ink-2">{{ $contact->phoneLabel() }}</p>
         </div>
     </div>
