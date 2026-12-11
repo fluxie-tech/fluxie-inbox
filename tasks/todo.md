@@ -1403,8 +1403,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - `TicketPanel` (linha 198, onde nasce `$people` com `handling_count`) marca quem está sem uso, numa leitura só (64a).
 - No modal (`partials/transfer.blade.php`), ao lado do nome: "Online" (`ok`) se está no canal `team` e em uso; "Ausente" (`warn`, selo e texto) se está no canal e sem uso; nada se está offline. Ausente continua escolhível.
 **Critérios:**
-- [ ] Pessoa online e parada há 10 min aparece com "Ausente", e transferir para ela funciona e a entrega a ela.
-- [ ] Sem consulta por pessoa (teste de contagem de consultas).
+- [x] Pessoa online e parada há 10 min aparece com "Ausente", e transferir para ela funciona e a entrega a ela.
+- [x] Sem consulta por pessoa (teste de contagem de consultas).
 **Verificação:** `--filter "Transfer|TicketPanel|InboxQueryCount"`; DevTools com duas sessões.
 **Arquivos:** `app/Services/Inbox/TicketPanel.php`, `livewire/inbox/partials/transfer.blade.php`, `tests/Feature/Livewire/InboxRoutingTest.php` (cenário do Transferir com pessoa ausente)
 **Depende de:** 64a

@@ -15,6 +15,7 @@ use App\Models\CloseReason;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Team\UserActivity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -199,12 +200,18 @@ final class TicketPanel
             ->when(! $keepOwner && $sectorId === $ticket->sector_id && $ticket->assigned_user_id !== null, fn (Builder $q) => $q->whereKeyNot($ticket->assigned_user_id))
             ->orderBy('name');
 
-        return [
-            'members' => $people()->where('role', UserRole::ATENDENTE->value)
-                ->when($by->role === UserRole::ATENDENTE, fn (Builder $q) => $q->whereKeyNot($by->id))
-                ->when($sectorId !== null, fn (Builder $q) => $q->whereHas('sectors', fn (Builder $s) => $s->whereKey($sectorId)))
-                ->get(),
-            'supervision' => $people()->whereIn('role', [UserRole::SUPERVISOR->value, UserRole::ADMIN->value])->get(),
-        ];
+        $members = $people()->where('role', UserRole::ATENDENTE->value)
+            ->when($by->role === UserRole::ATENDENTE, fn (Builder $q) => $q->whereKeyNot($by->id))
+            ->when($sectorId !== null, fn (Builder $q) => $q->whereHas('sectors', fn (Builder $s) => $s->whereKey($sectorId)))
+            ->get();
+        $supervision = $people()->whereIn('role', [UserRole::SUPERVISOR->value, UserRole::ADMIN->value])->get();
+
+        // Uma ida ao cache para todos; a tela mostra "Ausente" a quem está no canal e sem uso, e a pessoa continua escolhível.
+        $uses = (new UserActivity)->lastUseMany($members->concat($supervision));
+        foreach ($members->concat($supervision) as $person) {
+            $person->setAttribute('away', UserActivity::isAway($uses[$person->id]));
+        }
+
+        return ['members' => $members, 'supervision' => $supervision];
     }
 }

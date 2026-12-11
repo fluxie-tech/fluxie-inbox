@@ -50,7 +50,8 @@
                                     <label wire:key="transfer-person-{{ $transferSectorId }}-{{ $person->id }}" class="{{ $card }}">
                                         <input type="radio" name="transfer-person" class="size-4 accent-accent" @checked($transferUserId === $person->id) wire:click="$set('transferUserId', {{ $person->id }})">
                                         <span class="min-w-0 flex-1 truncate">{{ $person->name }} · {{ $person->handling_count }} em atendimento</span>
-                                        <x-status-badge tone="ok" x-cloak x-show="$store.teamPresence.online({{ $person->id }})" class="shrink-0">Online</x-status-badge>
+                                        {{-- Online e Ausente só valem com a pessoa no canal `team`; "Ausente" (sem uso há 10 min) é do servidor e não impede escolher. --}}
+                                        <x-status-badge tone="{{ $person->away ? 'warn' : 'ok' }}" x-cloak x-show="$store.teamPresence.online({{ $person->id }})" class="shrink-0">{{ $person->away ? 'Ausente' : 'Online' }}</x-status-badge>
                                     </label>
                                 @endforeach
                             </div>

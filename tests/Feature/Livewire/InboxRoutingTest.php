@@ -12,8 +12,11 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboxRoutingTest extends TestCase
@@ -192,6 +195,78 @@ class InboxRoutingTest extends TestCase
         $this->assertLessThan(strpos($html, 'Carla · 0 em atendimento'), strpos($html, 'Supervisão'));
         $this->assertStringNotContainsString('Dono ·', $html);
         $this->assertStringNotContainsString('Fina ·', $html);
+    }
+
+    /** @return array<string, array{0: ?int, 1: bool}> minutos sem uso (nulo: sem registro) e se aparece como ausente */
+    public static function usos(): array
+    {
+        return ['parada há 10 min' => [10, true], 'usou há 9 min' => [9, false], 'sem registro (desconhecida)' => [null, false]];
+    }
+
+    #[DataProvider('usos')]
+    public function test_a_lista_marca_ausente_quem_esta_sem_uso_ha_10_min(?int $minutes, bool $away): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ana = $this->attendant($this->vendas, name: 'Ana');
+        $dono = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
+
+        if ($minutes !== null) {
+            $this->travelTo(now()->subMinutes($minutes));
+            (new UserActivity)->touch($ana);
+            $this->travelBack();
+        }
+
+        $component = Livewire::actingAs($supervisor)->test(Inbox::class)->call('select', $ticket->id)->call('openPanel', 'transfer');
+
+        $this->assertSame($away, $component->viewData('people')['members']->firstWhere('id', $ana->id)->away);
+    }
+
+    public function test_transferir_para_pessoa_ausente_funciona_e_entrega_a_ela(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ana = $this->attendant($this->vendas, name: 'Ana');
+        $dono = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
+        $this->travelTo(now()->subMinutes(30));
+        (new UserActivity)->touch($ana);
+        $this->travelBack();
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferUserId', $ana->id)
+            ->call('transfer')
+            ->assertSet('notice', null);
+
+        $this->assertSame($ana->id, $ticket->fresh()?->assigned_user_id);
+    }
+
+    public function test_a_lista_do_transferir_nao_consulta_o_banco_por_pessoa_para_saber_quem_esta_ausente(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $dono = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $abrir = function () use (&$queries, $supervisor, $ticket): array {
+            $queries = [];
+            Livewire::actingAs($supervisor)->test(Inbox::class)->call('select', $ticket->id)->call('openPanel', 'transfer');
+
+            return $queries;
+        };
+
+        $this->attendant($this->vendas, name: 'Ana');
+        $abrir(); // aquece o que a tela guarda no cache
+        $com1 = $abrir();
+        foreach (['Bia', 'Caio', 'Duda'] as $name) {
+            $this->attendant($this->vendas, name: $name);
+        }
+        $com4 = $abrir();
+
+        $this->assertSame(array_count_values($com1), array_count_values($com4));
     }
 
     public function test_trocar_o_setor_zera_a_pessoa(): void
