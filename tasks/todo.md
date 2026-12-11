@@ -1581,3 +1581,17 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] `revisor` (Opus) no diff da Fase 4: `git diff 7815782a..HEAD` (só esta fase).
 - [ ] Atualizar o `05-inventario.md` (o que saiu em cada fase e o que ficou como ideia).
 - [ ] PR única (Fases 1 a 4) quando o dono pedir; depois, staging, teste e produção (decisão de 10/12).
+
+### Correções da conferência parcial da Fase 4 (11/12)
+
+- [x] 1. Relatórios › Desempenho por atendente: o vazio sai de dentro da tabela e fica centrado a 390 px.
+- [x] 2. Contatos, busca sem resultado: vazio fora da tabela, centrado a 390 px.
+- [x] 3. Ficha do contato: "Iniciar conversa" e "Editar contato" com 44 px no toque.
+- [x] 4. Relatórios, lista do SLA: link do cliente (os "Carga NNN") com 44 px no toque.
+- [x] 5. Segurança: parágrafo da verificação em duas etapas em `ink-2` (8,98:1 no claro, 10,54:1 no escuro).
+- [x] 6. Confirmar senha: fundo do separador acompanha o da página abaixo de sm; título à esquerda (confirmar senha e duas etapas, pelo `x-auth-header`).
+- [x] 7. Entrar: linha "Manter conectado" com 44 px no toque.
+- [x] 8. Editor da Automação: (a) revalida depois de desfazer/refazer; (b) erros com o nome do bloco; (c) "entraria na Fila geral"; (d) blocos focáveis com nome, Enter abre o painel, Delete apaga, setas movem; (e) Validar grava o rascunho (intencional, testado) e a tela diz "Rascunho salvo às HH:MM".
+- [x] 9. Ficha a 1280: foco no título ao abrir; "Dia Dia"/"Mês Mês" é do Chrome (confirmado numa página em branco), não se corrige no app.
+- [x] 10. Contatos, busca no celular: placeholder "Buscar contatos" abaixo de sm; "Limpar campo" com 44 px no toque.
+- [x] 11. Busca Ctrl+K: destaque com fundo `accent-soft` e texto `ink` (13:1 ou mais nos dois temas).
