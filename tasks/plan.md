@@ -129,3 +129,100 @@ Especificação: `docs/redesenho/02-componentes.md` e `03-telas.md` (Inbox). Inv
 7. Ticket já respondido mostra "respondido" em `ink-3`, e o tempo vira "13 min" sem o "há"? (Padrão: sim, mudando `WaitLabel` e `relative-time.js` juntos.)
 8. "Você:" vale para toda mensagem de saída (equipe, celular, Automação)? (Padrão: sim.)
 9. Se ninguém espera, o divisor aparece no topo? (Padrão: não aparece.)
+
+## Fase 3 · Celular (Inbox e shell)
+
+Especificação: `docs/redesenho/03-telas.md` (Shell, Inbox › Celular, cinco estados) e `02-componentes.md` (botão de ícone, segmentado, menu, toast, barra inferior, folha, compositor). Inventário: `05-inventario.md`, Parte B §2 e "Inbox · Fila e Celular" §5. Achados: checkpoints A, F e H (pasta `scratchpad/checkpoint-h` e `correcoes-f-relatorio.md`).
+
+### Visão geral
+
+- Larguras: 390 px (celular) e 768 px (de 640 a 1023 px vale o layout de celular com conteúdo mais largo). Abaixo de `lg` (1024 px) o app já mostra uma coluna por vez; a Fase 3 não muda isso.
+- Escopo: o celular das telas do Inbox que já existem (Fila, Conversa, Detalhes, Transferir, Encerrar, Nova conversa), o shell (barra superior, barra inferior, "Mais") e o celular dos estados globais que já existem (faixas de aviso, vazio, toast).
+- Fora: Contatos, Histórico, Configuração etc. (Fase 4). Estado de erro e skeletons novos continuam pendentes no inventário (decisões 9 e 19 da Parte B) e não entram aqui.
+- A Fase 3 deixa três padrões para a Fase 4 usar sem código novo: alvo de 44 px no toque, a classe `.sheet` (folha) e a barra superior/inferior.
+- **Entrega:** sem PR própria. O dono decidiu (10/12) uma PR só depois da Fase 4, que vai para staging, é testada e segue para produção. As Fases 5 e 6 vêm depois.
+
+### Decisões já tomadas que valem no celular
+
+- A ordem da Fila é o botão de ícone da tarefa 13b (`fire`/`clock`), não o segmentado de 40 px de Tela 1.
+- As abas da Fila continuam o segmentado da Fase 2 (as 4 cabem a 390 px; o CSS já leva o trilho a 44 px no toque). Não rolam na horizontal.
+- O lugar de assumir é a barra do compositor (Fase 2). Ver a decisão em aberto 5.
+- O texto digitado não se perde por Esc nem clique fora (`inboxModal`); a regra vale também para arrastar a folha e tocar no véu.
+
+### Arquitetura
+
+- **Alvo de 44 px:** um gatilho só, `@media (hover: none)`, o que o `app.css` já usa (segmentado, itens de menu, botão da bolha). O layout (barras, folha) muda pela largura (`< lg`); o tamanho do alvo muda pelo toque. O blade não troca `size` (o `ViewConventionsTest::test_botao_de_40px_so_onde_a_regra_permite` continua valendo): o CSS leva `flux:button` e `flux:input size="sm"` a 44 px. Botão `xs` em linha densa (faixa, bolha, chip) ganha a área de 44 px por um `::before` transparente, sem mudar o que se vê, como o `.bubble-menu` de hoje.
+  - **Consequência para os checkpoints:** o conferente emula toque (DevTools › dispositivo móvel). Sem isso ele mede 32 px a 390 e reprova. Não está claro se o checkpoint H emulou toque (as capturas mostram o trilho das abas com 44 px e o botão da bolha sempre visível, que só existem em `hover: none`); por isso a tarefa 26 mede de novo "Ações da mensagem" e os itens de menu de 40 px.
+- **Folha:** `variant` e `position` do `flux:modal` são do servidor e não mudam pela largura, e um segundo modal duplicaria `wire:model` e ids. Por isso a folha é uma classe CSS (`.sheet`) sobre o mesmo `<dialog>`: abaixo de `lg` ele vai para baixo, com topo `radius-xl`, alça de 40×4 (`::before`), até 88 % da altura, rolagem por dentro e véu no `::backdrop`. No desktop nada muda. O token `overlay` citado em 02-componentes não existe em `01-tokens.md`: o véu usa o mesmo do Ctrl+K (`black/40`).
+  - O `<aside>` dos detalhes não é `<dialog>`: ganha o mesmo visual por um atributo (`data-sheet`) e um véu próprio. Ele é usado também pelo Histórico, que herda a folha.
+  - **Arrastar para fechar:** um ouvinte delegado no documento para `.sheet` e `[data-sheet]`, num arquivo só (`sheet-drag.js`), sem tocar nos blades. No `<dialog>`, fechar passa pelo mesmo `cancel` do Esc, então a guarda de texto do `inboxModal` vale. No `<aside>`, dispara um evento que fecha a folha.
+- **Voltar do sistema:** o ticket aberto não está na URL, e o `wire:navigate` tem o próprio `popstate`. O Chrome do Android já fecha `<dialog>` modal no voltar (close watcher); a tarefa confere isso antes de escrever código. Sobram o `<aside>` e a conversa aberta. Ver a decisão 6.
+- **Shell:**
+  - A barra superior e a barra inferior entram em `layouts/app/sidebar.blade.php`, só abaixo de `lg`.
+  - O sino e o item da Fila são componentes Livewire com uma instância só hoje. Uma segunda instância duplicaria ids (`alerts-audio-enable`, `alerts-audio-status`) e a consulta de contagens a cada `ticket.updated`. Critério: uma instância carregada por página (por exemplo, `lazy` com carga ao aparecer na tela, já que a parte escondida por `display: none` nunca aparece).
+  - A barra inferior some na conversa pelo CSS `body:has([data-open-ticket]:not([data-open-ticket=""]))`. O atributo vem do servidor no primeiro desenho e o morph o atualiza, sem depender do Alpine (mesma ideia do `data-hide-below-lg`). Nas folhas, o `<dialog>` fica na camada de cima e cobre a barra.
+  - Alturas: `layouts/inbox` hoje é `h-[calc(100dvh-3.5rem)]` (`SidebarTest:24` confere a string). Com a barra inferior, a Fila desconta 56 + 68 px e a área segura do iPhone (`env(safe-area-inset-bottom)`, que pede `viewport-fit=cover` no `<meta viewport>`). A conversa desconta só a barra de cima (ou nenhuma: ver a decisão 4).
+- **1024 a 1279 px:** a especificação não cobre. Os detalhes continuam abrindo por cima em tela cheia, como hoje (decisão das correções do H: coluna a partir de `xl`).
+- **Toast:** o `margin-bottom: 8.5rem` fixo (`app.css:282`) depende da altura do compositor e da barra inferior, então fica para a última tarefa.
+
+### Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| CSS de 44 px no toque cresce linhas densas (faixa de aviso, chips, bolha) | Médio | `xs` ganha só a área de toque por `::before`; conferir a 390 com toque nos dois temas |
+| Segunda instância de sino ou de item da Fila (ids repetidos, consultas em dobro) | Alto | Critério explícito na tarefa; [doubt] |
+| Histórico do navegador × `wire:navigate` (voltar sai do Inbox ou entra em laço) | Alto | Tarefa separada, [doubt], conferir o comportamento nativo antes |
+| Folha no `<aside>` quebra o foco preso (`x-trap`) ou o Histórico | Médio | `ticket-details-trap.test.mjs` e `storage-blocked.test.mjs` verdes; Histórico no aceite |
+| Testes que conferem marcação do shell (`SidebarTest`, `AlertBannersCompactTest`, `InboxHeaderTest`) | Médio | `revisor-de-testes` antes das tarefas [testes]; trocar a conferência de string por estado quando der |
+| Arrastar fecha com texto digitado | Médio | O arrasto passa pelo `cancel` do `<dialog>`; teste em `tests/js` |
+
+### Decisões em aberto para o dono
+
+Cada uma diz quais tarefas muda. O orquestrador pergunta ao dono antes da primeira tarefa que a decisão muda: a 26 não espera nenhuma; a 27 e a 28 esperam só a 9; a 30 espera a 6; a 31 e a 32, a 1 a 4; a 34 e a 35, a 4 e a 5; a 36, a 7 e a 8.
+
+1. **Gaveta × barra inferior.** Hoje o celular tem o botão de gaveta (`flux:sidebar.toggle`) e nenhuma barra inferior. Muda as tarefas 31 e 32.
+   - A. A barra inferior (Fila, Contatos, Histórico, Mais) substitui a gaveta, que sai do celular. **Recomendado:** é o que a especificação pede, e o "Mais" cobre o resto.
+   - B. Barra inferior e gaveta juntas (a gaveta fica no topo, com o menu do usuário).
+   - C. Fica só a gaveta, e a barra inferior vai para depois. Neste caso a tarefa 32 sai, e a 31 só ganha título, busca e sino.
+2. **O que vai no "Mais".** A especificação lista Equipe, Relatórios, Automação, Auditoria, Configuração e Minha conta. Não cita Aparência nem Sair, que hoje ficam no menu do usuário (`desktop-user-menu`). Para o atendente, só sobra Minha conta. Muda a tarefa 32.
+   - A. Os itens da especificação, por papel (`Navigation::primary` e `settingsEntry`), mais Aparência (claro, escuro, sistema) e Sair no fim. **Recomendado:** sem isso, quem usa só o celular não sai nem troca o tema.
+   - B. Só os itens da especificação, com Sair dentro de Minha conta.
+   - C. Os itens da especificação e Sair, sem Aparência.
+3. **Selo da Fila na barra inferior.** A especificação diz "selo vermelho de atrasados". O menu lateral mostra aguardando (amarelo) e estourados (vermelho, sem o alarme silenciado). O resumo de urgência conta o silenciado. Muda a tarefa 32.
+   - A. Só o vermelho, com o número de `SidebarState` (igual ao menu e à faixa). **Recomendado:** é o mesmo número que a pessoa já vê no desktop.
+   - B. Vermelho com estourados e, sem estourados, um ponto `accent` com aguardando (como o menu recolhido).
+   - C. O número "fora do SLA" do resumo de urgência (conta o silenciado).
+4. **Barra superior dentro da conversa.** A especificação diz que só a barra inferior some na conversa. Mas a Tela 2 já tem a própria barra (Voltar, nome, ações): com a de cima são duas barras, mais de 110 px num celular de 844. Muda as tarefas 32 e 34.
+   - A. Na conversa, as duas barras somem; o cabeçalho da conversa é a barra (o Voltar leva à Fila, onde ficam busca e sino). **Recomendado.**
+   - B. A barra de cima fica na conversa, como diz a especificação.
+5. **Cabeçalho da conversa no celular (Tela 2) × Fase 2.** A Tela 2 pede "Assumir ou Encerrar" no cabeçalho, mas na Fase 2 o Assumir foi para a barra do compositor. A Tela 3 põe Transferir e Encerrar na folha de detalhes. O que vai no menu `ellipsis-vertical` ("Mais ações e detalhes") não está escrito. Muda as tarefas 34 e 35.
+   - A. Vale a Fase 2, sem Assumir no cabeçalho. O primário é Encerrar, só para a dona. O menu tem Detalhes, Transferir, Encerrar (quando não é o primário), "Não fecha sozinho" e "Silenciar alarme". A folha de detalhes também tem Transferir e Encerrar de 48 px no topo. **Recomendado:** um lugar só para assumir, e o menu reaproveita o dropdown que já existe.
+   - B. Como a especificação: Assumir volta ao cabeçalho no celular (primário de 44 px), além da barra do compositor.
+   - C. O `ellipsis-vertical` abre direto a folha de detalhes, sem menu. A folha tem Transferir, Encerrar, "Não fecha sozinho" e "Silenciar alarme".
+6. **Voltar do sistema.** A especificação pede: "o voltar fecha a folha antes de sair da conversa". Hoje o voltar sai do Inbox, porque o ticket aberto não fica no histórico. Muda a tarefa 30.
+   - A. A folha e a conversa entram no histórico do navegador: o voltar fecha a folha, depois a conversa (volta à Fila) e só então sai. Só abaixo de `lg`. **Recomendado:** é o que o celular espera.
+   - B. Só a folha entra no histórico; com a conversa aberta, o voltar sai do Inbox, como hoje.
+   - C. Não mexer no histórico; ficam o botão Voltar da tela e o Esc. A tarefa 30 sai.
+7. **Enter no celular.** No teclado do celular não há Shift: hoje o Enter sempre envia, e não dá para quebrar a linha. A dica "Enter envia · Shift+Enter…" aparece cortada. Muda a tarefa 36.
+   - A. No toque (`hover: none`), o Enter quebra a linha e o envio é pelo botão redondo; a dica some. **Recomendado:** é o padrão do WhatsApp, que o cliente final usa.
+   - B. O Enter continua enviando, e a dica só some.
+8. **Linha única do compositor.** A especificação diz "anexar, texto, respostas rápidas e microfone". Não diz onde ficam o emoji, o segmentado Mensagem/Nota privada e o Mencionar (este só em nota, decisão da Fase 2). Muda a tarefa 36.
+   - A. O emoji sai no toque, porque o teclado do celular já tem. O segmentado fica numa linha acima, com 40 px. O Mencionar fica na linha única, só em nota, no lugar do anexar (que não existe em nota). **Recomendado.**
+   - B. O emoji fica, e a linha tem 5 alvos de 44 px, com um campo mais estreito.
+   - C. O segmentado vai para dentro do menu "+" do compositor.
+9. **Folha entre 640 e 1023 px.** "Conteúdo mais largo" não diz a largura da folha. Muda as tarefas 27 e 28.
+   - A. Largura total, como no celular.
+   - B. No máximo 640 px, centrada embaixo. **Recomendado:** a 768 px, uma folha de largura total estica campos e cartões demais.
+   - C. Modal central, como no desktop.
+
+#### Decisões do dono (11/12)
+1. Barra inferior substitui a gaveta no celular.
+2. "Mais": itens da especificação por papel + Aparência + Sair.
+3. Selo da Fila na barra inferior: só o vermelho de estourados, o mesmo número do menu lateral e da faixa (sem silenciados).
+4. Dentro da conversa somem as barras do app; o cabeçalho da conversa é o topo.
+5. Cabeçalho da conversa no celular segue a Fase 2 (sem Assumir no topo; Encerrar primário só para a dona; menu ⋮ com Detalhes, Transferir, Encerrar, Não fecha sozinho e Silenciar alarme; folha de detalhes com Transferir e Encerrar de 48 px).
+6. Voltar do sistema: fecha a folha → sai da conversa para a Fila → sai do app.
+7. No toque, Enter quebra a linha e o envio é pelo botão; no desktop nada muda.
+8. Compositor no toque sem emoji; Mensagem/Nota privada numa linha acima (40 px); Mencionar no lugar do anexo em nota.
+9. Folhas entre 640 e 1023 px: no máximo 640 px, centradas embaixo.
+Sequência (11/12): Fases 3 e 4 seguidas; PR única depois da Fase 4.

@@ -446,3 +446,263 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] `revisor` (Opus) no diff da Fase 2 (Important e nits corrigidos nas correções do H).
 - [ ] Atualizar o `05-inventario.md`.
 - [ ] Abrir a PR das Fases 1 e 2 quando o dono pedir.
+
+# Tarefas: Redesenho · Fase 3 (Celular: Inbox e shell)
+
+**Skills e ordem.**
+- Skills: `incremental-implementation`, `frontend-ui-engineering` e `test-driven-development`. Conferir com `browser-testing-with-devtools` e `accessibility-engineering`.
+- O `implementador` faz uma tarefa por vez, em sequência, porque elas dividem `app.css`, `sidebar.blade.php` e os partials do Inbox.
+- As decisões em aberto (`plan.md` › Fase 3) dizem quais tarefas mudam. O orquestrador pergunta ao dono antes da primeira tarefa que cada uma muda; a tarefa não começa sem a resposta.
+
+**Marcas.**
+- **[testes]:** a tarefa muda comportamento ou mexe em testes que já existem, então o `revisor-de-testes` entra antes.
+- **[doubt]:** usar `doubt-driven-development`.
+
+**Medição.**
+- 390 × 844 e 768 × 1024, nos temas claro e escuro, com emulação de toque (DevTools › dispositivo móvel). Sem toque, o `hover: none` não vale e os alvos medem 32 px.
+- Testes não conferem CSS nem marcação (CLAUDE.md). Tarefa só visual se verifica no checkpoint.
+
+**Testes citados.** As listas de testes e os filtros vêm de grep e ainda não foram rodados.
+
+## Tarefa 26: Alvos de 44 px no toque
+**Descrição:**
+- Em `@media (hover: none)`, `flux:button` (`sm` e de ícone) passa a ter 44 × 44, e `flux:input size="sm"` passa a 44 px de altura.
+- Botão `xs` e alvos pequenos de linha densa ganham a área de 44 px por `::before` transparente, sem mudar o que se vê: "Dispensar avisos", "Abrir" e "Ações do aviso" da faixa, "×" do chip de etiqueta, "fora do SLA" do resumo, sino (hoje 40 px) e "Voltar à conversa".
+- As abas Mensagem/Nota privada do compositor (botões crus de 26 px) acompanham o segmentado do Flux: trilho de 44 e itens de 40.
+- Medir de novo, com toque, "Ações da mensagem" da bolha (o checkpoint H mediu 32 × 24 e 24 × 24) e os itens de menu (40 px no H; o `flux:menu` já tem 44 no toque, então pode ser outro menu, como o do sino). Corrigir o que der menos de 44.
+- O blade não troca `size`. A regra entra em `docs/ui-botoes.md` ("no toque, o CSS leva a 44 px"), para a Fase 4 seguir.
+**Critérios:**
+- [x] A 390 e a 768 com toque, nenhum alvo do Inbox nem do shell tem menos de 44 × 44 (pelo retângulo ou pelo `::before`, conferido com `elementFromPoint` nas bordas). Exceções: itens do segmentado (40 no trilho de 44, decisão do plano) e o `2026-…` do cabeçalho (dica, não ação).
+- [x] A linha da faixa de aviso, as bolhas e os chips mantêm a altura visual.
+- [x] No desktop (com mouse), nada muda: os botões continuam com 32 px.
+**Verificação:** suíte inteira (`ViewConventionsTest` e `AlertBannersCompactTest` verdes, sem mudança); DevTools a 390, a 768 e a 1280.
+**Arquivos:** `resources/css/app.css`, `docs/ui-botoes.md`
+**Tamanho:** S
+
+## Tarefa 27: Folha nos modais (Transferir, Encerrar e Nova conversa)
+**Descrição:**
+- Entra a classe `.sheet` no `app.css`. Abaixo de `lg`, o `<dialog>` vai para baixo:
+  - largura total (ou até 640 px a partir de 640 px: decisão 9);
+  - topo `radius-xl` e alça de 40 × 4 (`::before`);
+  - até 88 % da altura, com rolagem por dentro;
+  - véu `black/40` no `::backdrop`;
+  - botão Fechar (o X do Flux, com 44 px no toque).
+- A classe entra em `transfer`, `close` e `new-conversation`.
+- Nova conversa passa a 440 px no desktop (especificação). Abaixo de `sm`, as duplas de campos (telefone/nome, canal/setor) viram uma coluna.
+- Sem JS novo. O arrasto vem na tarefa 29.
+**Critérios:**
+- [ ] A 390, Transferir, Encerrar e Nova conversa abrem embaixo, sem rolagem horizontal (`scrollWidth = clientWidth`), com os botões de ação visíveis ao rolar até o fim.
+- [ ] Esc, toque no véu e o X fecham; com texto digitado no Transferir ou no Encerrar, Esc e véu não fecham e mostram o aviso (regra de hoje).
+- [ ] A 1280, os três continuam modais centrais (480, 440 e 440 px).
+**Verificação:** `--filter "NewConversationModal|InboxPanelSelects|InboxRouting|CloseWithSummary"` + `tests/js/inbox-modal`; DevTools a 390, 768 e 1280.
+**Arquivos:** `app.css`, `partials/transfer.blade.php`, `partials/close.blade.php`, `livewire/inbox/new-conversation.blade.php`
+**Depende de:** 26
+**Tamanho:** S
+
+## Tarefa 28: Detalhes como folha abaixo de `lg`  [testes]
+**Descrição:**
+- O `<aside id="ticket-details">` com `sheet` ligado hoje é `fixed inset-0` (tela cheia).
+- Abaixo de `lg`, ele passa a usar o visual da `.sheet` por `data-sheet`: embaixo, até 88 %, alça e véu próprio (um elemento irmão que fecha a folha ao toque).
+- Fica como hoje:
+  - o `x-trap` e o Esc (`closeSheet`);
+  - o botão "Voltar à conversa", que passa a se chamar "Fechar";
+  - a convivência com um `<dialog>` por cima (`modal`).
+- Entre `lg` e `xl` (1024 a 1279 px), continua a tela cheia de hoje.
+- O Histórico usa o mesmo componente e herda a folha.
+**Critérios:**
+- [ ] A 390, "Detalhes" abre a folha. Esc, o toque no véu e o "Fechar" fecham a folha e devolvem o foco ao botão que a abriu.
+- [ ] O foco fica preso na folha, e uma confirmação ou o Ctrl+K aberto por cima recebe o Tab (regra de hoje).
+- [ ] O Histórico a 390 abre e fecha os detalhes do mesmo jeito; a 1280, nada muda nas duas telas.
+**Verificação:** `tests/js/ticket-details-trap`, `tests/js/storage-blocked`, `--filter "TicketDetailsBlocks|InboxHeader|HistoryPage"`; DevTools a 390, 1100 e 1280 (Inbox e Histórico).
+**Arquivos:** `components/ticket-details.blade.php`, `resources/js/ticket-details.js`, `app.css`
+**Testes que mudam:** conferir `InboxHeaderTest` e `TicketDetailsBlocksTest` (o texto "Voltar à conversa"); `ticket-details-trap.test.mjs` se o véu entrar no estado.
+**Depende de:** 27
+**Tamanho:** S
+
+### Checkpoint I (26 a 28): padrões de celular
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` a 390 e 768, nos temas claro e escuro, com toque: alvos, as três folhas e os detalhes (Inbox e Histórico).
+- [ ] O dono olha a folha (largura a 768: decisão 9).
+
+## Tarefa 29: Arrastar a folha para fechar
+**Descrição:**
+- Novo `resources/js/sheet-drag.js`, com um ouvinte delegado no documento: `pointerdown` na faixa da alça de `.sheet` ou `[data-sheet]`.
+- A folha acompanha o dedo, só para baixo.
+- Ao soltar, ela fecha se passou de um limite (por exemplo, 25 % da altura ou um gesto rápido); se não passou, volta ao lugar.
+- **Fechar:**
+  - no `<dialog>`, dispara o mesmo `cancel` do Esc (a guarda de texto do `inboxModal` vale) e fecha só se ninguém o impediu;
+  - no `<aside>`, dispara um evento que o `ticketDetails` escuta.
+- Com `prefers-reduced-motion`, não há animação de volta.
+- A regra de decisão (distância, velocidade, altura → fecha ou volta) fica numa função pura, testada em `tests/js`.
+**Critérios:**
+- [ ] Arrastar além do limite fecha as três folhas e a dos detalhes.
+- [ ] Com texto digitado no Transferir ou no Encerrar, a folha volta e mostra o aviso.
+- [ ] Rolar o conteúdo da folha não a arrasta: só a faixa da alça arrasta.
+**Verificação:** `tests/js/sheet-drag` (novo) e `tests/js/inbox-modal`; DevTools a 390 com toque.
+**Arquivos:** `resources/js/sheet-drag.js`, `resources/js/app.js`, `tests/js/sheet-drag.test.mjs`, `resources/js/ticket-details.js`
+**Depende de:** 28
+**Tamanho:** S
+
+## Tarefa 30: Voltar do sistema (decisão 6)  [testes] [doubt]
+**Descrição:**
+- **Antes de escrever código:**
+  - conferir no Chrome do Android (ou com o DevTools emulando) se o voltar já fecha o `<dialog>` modal (close watcher);
+  - conferir como o `wire:navigate` trata o `popstate`.
+- **Com a opção A**, só abaixo de `lg`:
+  - abrir a conversa empurra uma entrada no histórico (`?ticket=ID`, que o `Inbox::mount` já lê);
+  - abrir a folha dos detalhes empurra outra;
+  - o voltar desfaz na ordem inversa: fecha a folha, fecha a conversa (`deselect`) e por fim sai.
+- O botão Voltar da tela e o "Fechar" da folha consomem a própria entrada, para o histórico não acumular.
+**Critérios:**
+- [ ] Na conversa com a folha aberta, o voltar fecha a folha; o segundo volta à Fila; o terceiro sai do Inbox.
+- [ ] Trocar de conversa pela Fila não empilha uma entrada por ticket.
+- [ ] Recarregar com `?ticket=ID` abre o ticket só se a pessoa pode vê-lo (regra de hoje), e o `wire:navigate` para outra tela e de volta não entra em laço.
+**Verificação:** `--filter "InboxTest|InboxHeader"` + `tests/js/open-ticket` + `tests/js` da regra de histórico (nova); DevTools a 390, com navegação real.
+**Arquivos:** um JS novo de histórico (ex.: `resources/js/inbox-history.js`) e `resources/js/app.js`, `resources/js/ticket-details.js`, `livewire/inbox/inbox.blade.php`, um teste em `tests/js`
+**Testes que mudam:** conferir `open-ticket.test.mjs` e `navigate-focus.test.mjs`.
+**Depende de:** 29
+**Tamanho:** M
+
+### Checkpoint J (29 e 30)
+- [ ] Suíte e `tests/js` verdes.
+- [ ] Doubt-driven sobre a tarefa 30.
+- [ ] `conferente-visual` a 390 e 768, claro e escuro, com toque: arrastar as quatro folhas e usar o voltar do navegador na sequência folha → conversa → Fila.
+
+## Tarefa 31: Barra superior do celular (56 px)  [testes] [doubt]
+**Descrição:**
+- O `flux:header lg:hidden`, que hoje só tem a gaveta, vira a barra de 56 px:
+  - monograma ou logo da empresa;
+  - título da tela;
+  - busca (o mesmo `data-palette-open` do Ctrl+K);
+  - sino.
+- A gaveta sai ou fica conforme a decisão 1.
+- **Um sino só carregado por página:** os ids `alerts-audio-enable` e `alerts-audio-status` são únicos, e não há consultas em dobro. Sugestão: `lazy` nos dois lugares, porque a cópia escondida por `display: none` nunca carrega.
+- O título vem do `$title` da página. Na Fila, o "Fila" do cabeçalho da lista fica só para leitor de tela abaixo de `lg`, para não repetir.
+**Critérios:**
+- [ ] A 390 e a 768: barra de 56 px com marca, título, busca e sino, cada alvo com 44 px; o sino abre a lista de alertas dentro da tela.
+- [ ] No HTML de qualquer tela há um só `id="alerts-audio-enable"` em uso, e um alerta novo (`BroadcastNotificationCreated`, que o `Bell` escuta) gera uma requisição de sino, não duas (no celular e no desktop).
+- [ ] A 1280, nada muda no menu lateral.
+**Verificação:** `--filter "Sidebar|Bell|AccountMenu|Navigation"`; DevTools a 390, 768 e 1280 (aba Rede ao chegar um alerta).
+**Arquivos:** `layouts/app/sidebar.blade.php`, `livewire/alerts/bell.blade.php` (se o painel precisar abrir de outro lugar), `livewire/inbox/queue.blade.php` (título), `app.css`
+**Testes que mudam:** `SidebarTest` (gaveta e `lg:hidden`), `BellTest` e `BackupRestoredBellTest`, se conferirem o lugar do sino.
+**Depende de:** 26
+**Tamanho:** M
+
+## Tarefa 32: Barra inferior (68 px) e "Mais"  [testes] [doubt]
+**Descrição:**
+- **Barra:** abaixo de `lg`, a barra inferior tem Fila, Contatos, Histórico e Mais, com ícone e rótulo, `aria-current` no destino ativo e alvo de 44 px.
+- **Selo da Fila:** decisão 3. Sai de uma instância de `QueueItem` só carregada no celular, sem dobrar consultas no desktop.
+- **"Mais":** abre uma `.sheet` com os itens da decisão 2, por papel, lidos de `Navigation`.
+- **Quando some:** na conversa (`body:has([data-open-ticket]…)`) e debaixo das folhas. Com a decisão 4 na opção A, a barra superior também some na conversa.
+- **Alturas:** `layouts/inbox` e `layouts/app` descontam as barras e a área segura (`viewport-fit=cover` no `<meta viewport>` e `env(safe-area-inset-bottom)`).
+**Critérios:**
+- [ ] Atendente, supervisor e admin veem no "Mais" só o que podem abrir, e o destino aberto fica marcado.
+- [ ] A barra não aparece na conversa nem por cima de uma folha. A lista da Fila e as telas comuns rolam até o fim sem ficar atrás da barra.
+- [ ] O selo da Fila muda ao vivo quando um SLA estoura.
+**Verificação:** `--filter "Sidebar|Navigation|QueueItem|SplitLayout"`; DevTools a 390 e 768 (Fila, Contatos, Configuração e conversa aberta).
+**Arquivos:** `layouts/app/sidebar.blade.php`, `layouts/inbox.blade.php`, `layouts/app.blade.php`, `partials/head.blade.php`, `app.css` (o "Mais" num partial novo, se a sidebar crescer demais)
+**Testes que mudam:** `SidebarTest::test_telas_de_altura_fixa_descontam_o_cabecalho_mobile_para_a_pagina` (confere a string `h-[calc(100dvh-3.5rem)]`; trocar por estado se der), `QueueItemTest` (cenário do selo da barra) e `ViewConventionsTest` (se entrar botão cru).
+**Depende de:** 27, 31
+**Tamanho:** M
+
+### Checkpoint K (31 e 32): shell
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre as tarefas 31 e 32: instância única do sino e do item da Fila, e as alturas.
+- [ ] `conferente-visual` a 390 e 768, claro e escuro, com toque, com os três papéis:
+  - navegar pela barra inferior e pelo "Mais";
+  - faixas globais: WhatsApp desconectado e "Reconectando" logo abaixo da barra de cima, sem esconder a lista nem o compositor;
+  - Fila vazia ("Ninguém esperando") e filtro sem resultado cabendo na tela.
+
+## Tarefa 33: Fila no celular (Tela 1)  [testes]
+**Descrição:**
+- Abaixo de `lg`, o botão "Nova conversa" (`pencil-square`) sai do cabeçalho da Fila e vira um botão flutuante de 56 px (`radius` 18), acima da barra inferior. Ele dispara o mesmo `start-conversation`.
+- A linha 1 fica com a urgência e a densidade; a busca, a etiqueta, a Automação e a ordem ficam na linha 2, com 44 px no toque (tarefa 26).
+- O card a 390: a linha 3 (estado, setor, etiquetas, responsável) não vaza nem corta; até 6 etiquetas e depois "+N" (regra da Fase 2).
+**Critérios:**
+- [ ] A 390, um só "Nova conversa" visível (o flutuante), que não cobre o último card (a lista reserva o espaço) e abre a folha da Nova conversa.
+- [ ] O cabeçalho da Fila cabe em 3 linhas a 390, sem rolagem horizontal.
+- [ ] A 1280, o cabeçalho é o da tarefa 13b.
+**Verificação:** `--filter "Queue|NewConversation|DeferredWindows"` + `tests/js/new-conversation-replay`; DevTools a 390 e 768.
+**Arquivos:** `livewire/inbox/queue.blade.php`, `livewire/inbox/queue-card.blade.php`, `app.css`
+**Testes que mudam:** conferir `NewConversationModalTest` e `DeferredWindowsTest` (contam o gatilho "Nova conversa"?).
+**Depende de:** 27, 32
+**Tamanho:** S
+
+## Tarefa 34: Cabeçalho da conversa no celular (Tela 2, decisões 4 e 5)  [testes]
+**Descrição:**
+- Abaixo de `lg`, o cabeçalho vira uma barra de duas linhas no máximo (hoje são 4 a 390).
+- **Linha 1:**
+  - Voltar;
+  - avatar e nome com selo (tocar abre os detalhes);
+  - o primário da decisão 5 (Encerrar, para a dona);
+  - `ellipsis-vertical` "Mais ações e detalhes", com o menu da decisão 5.
+- **Linha 2:** espera com SLA e protocolo. Telefone, setor e responsável ficam na folha de detalhes.
+- No desktop, o cabeçalho da Fase 2 não muda. Os botões que mudam de lugar só no celular não podem ficar duas vezes no leitor de tela: o duplicado escondido usa `hidden`, não só cor ou posição.
+**Critérios:**
+- [ ] A 390, nos estados sem dono, meu, de outro, na Automação e encerrado: no máximo 2 linhas, todo alvo com 44 px e nome inteiro ou com reticências, sem empurrar o primário para fora.
+- [ ] O menu só oferece o que a pessoa pode fazer (as mesmas regras de `$canTransfer` e `$canClose` e do menu "Mais ações" de hoje).
+- [ ] O anúncio do SLA ("SLA estourado") continua só quando muda.
+**Verificação:** `--filter "InboxHeader|InboxHeaderLine|MuteSlaAlarm|InboxRouting|ClaimOnReply"`; DevTools a 390 e 768 nos 5 estados.
+**Arquivos:** `partials/header.blade.php`, `components/conversation-header-line.blade.php`, `app.css`
+**Testes que mudam:** `InboxHeaderTest` (Voltar, Detalhes, `header-transfer`, `header-more-menu`) e `InboxHeaderLineTest`.
+**Depende de:** 33
+**Tamanho:** M
+
+## Tarefa 35: Detalhes no celular com Transferir e Encerrar (Tela 3, decisão 5)  [testes]
+**Descrição:**
+- Na folha de detalhes do Inbox (não no Histórico, que é só leitura), Transferir e Encerrar entram no topo como botões de 48 px. Eles usam o mesmo `openPanel`, a mesma autorização e só aparecem para quem pode.
+- Tocar num deles fecha a folha de detalhes e abre a folha da ação.
+- Ordem abaixo: etiquetas, ticket (com telefone, setor e responsável, que saíram do cabeçalho na tarefa 34) e atendimentos anteriores.
+**Critérios:**
+- [ ] Os botões só aparecem com `$canTransfer`/`$canClose` e nunca no Histórico.
+- [ ] Ao fechar a folha da ação, o foco vai para um elemento visível da conversa.
+- [ ] A 1280 (coluna de detalhes), os botões não aparecem: o cabeçalho já os tem.
+**Verificação:** `--filter "TicketDetailsBlocks|InboxPanelSelects|InboxRouting|HistoryPage"`; DevTools a 390.
+**Arquivos:** `components/ticket-details.blade.php`, `livewire/inbox/inbox.blade.php` (passar `$canTransfer` e `$canClose`), `resources/js/ticket-details.js`
+**Testes que mudam:** `TicketDetailsBlocksTest` (ordem dos blocos).
+**Depende de:** 34
+**Tamanho:** S
+
+### Checkpoint L (33 a 35)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` a 390 e 768, claro e escuro, com toque: Fila, os 5 estados do cabeçalho, o menu "Mais ações e detalhes" e a folha de detalhes com Transferir e Encerrar.
+
+## Tarefa 36: Compositor de uma linha (decisões 7 e 8)  [testes]
+**Descrição:**
+- Abaixo de `lg`, o compositor fica em uma linha: anexar, texto, respostas rápidas (o "+" de hoje) e microfone, que vira um enviar redondo quando há texto.
+- O segmentado Mensagem/Nota privada e o Mencionar seguem a decisão 8.
+- A dica "Enter envia · Shift+Enter…" some no toque. Em nota, "Só a equipe vê" continua.
+- No toque, o Enter segue a decisão 7 (opção A: quebra a linha, e o envio é pelo botão). As listas do `/` e do `@` continuam escolhendo com Enter.
+- A barra de assumir ("Sem responsável · Assumir", "Conversa de Paula · Assumir de Paula") cabe em uma linha a 390, com o botão de 44 px.
+**Critérios:**
+- [ ] No toque, o Enter quebra a linha (opção A) e o botão envia; no desktop, o Enter envia como hoje.
+- [ ] Com uma lista do `/` ou do `@` aberta, o Enter escolhe o item nos dois.
+- [ ] A 390, a linha do compositor tem todos os alvos de 44 px e o campo com pelo menos 160 px de largura; o modo nota continua `warn-soft` com "Salvar nota".
+**Verificação:** `--filter "InboxComposerLayout|InboxComposerMode|InboxQuickReplies|ClaimOnReply"` + `tests/js/composer-*`; DevTools a 390 e 768.
+**Arquivos:** `partials/composer.blade.php`, `resources/js/composer-mode.js`, `app.css`, `tests/js/composer-*.test.mjs`
+**Testes que mudam:** `InboxComposerLayoutTest`, `InboxComposerModeTest` (dica e emoji) e o teste de Enter em `tests/js`.
+**Depende de:** 35
+**Tamanho:** M
+
+## Tarefa 37: Toast no celular
+**Descrição:**
+- O `margin-bottom: 8.5rem` fixo do toast (`app.css:282`) passa a depender do que está embaixo:
+  - acima do compositor de uma linha, na conversa;
+  - acima da barra inferior, na Fila e nas outras telas;
+  - o de hoje, no desktop.
+- Largura até 360 px, menos 2 rem de margem.
+**Critérios:**
+- [ ] A 390, o toast "Transferido para…" e o "Nota apagada." (com "Desfazer") não cobrem o campo nem a barra inferior.
+- [ ] A 1280, nada muda.
+**Verificação:** DevTools a 390 (transferir, apagar nota), 768 e 1280.
+**Arquivos:** `app.css`
+**Depende de:** 36
+**Tamanho:** XS
+
+### Checkpoint M (fim da Fase 3)
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `accessibility-engineering` a 390 com toque: leitor de tela na barra inferior, no "Mais", nas folhas e no cabeçalho da conversa; `prefers-reduced-motion` sem animação de folha.
+- [ ] `conferente-visual` no Inbox inteiro a 390 e 768, claro e escuro, com toque, contra os achados dos checkpoints A, F e H.
+- [ ] `revisor` (Opus) no diff da Fase 3.
+- [ ] Atualizar o `05-inventario.md` (itens de celular).
+- [ ] Sem PR: a PR única sai depois da Fase 4 (decisão do dono, 10/12).
