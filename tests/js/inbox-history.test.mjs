@@ -41,6 +41,7 @@ const controller = (ui) => {
         openSheet: () => log.push('openSheet'),
         deselect: () => log.push('deselect'),
         select: (id) => log.push(`select:${id}`),
+        focusQueue: (id) => log.push(`focusQueue:${id}`),
     };
 };
 
@@ -109,6 +110,36 @@ test('link direto com ?ticket=: a Fila vira a entrada de baixo e a conversa a de
     unbindInboxHistory();
 });
 
+test('folha aberta antes da primeira leitura (logo após carregar): a conversa ganha a própria entrada, para o primeiro voltar fechar só a folha', () => {
+    const win = fakeWindow({ state: null, href: 'http://localhost:8000/inbox?ticket=11' });
+    bindInboxHistory(controller({ ticketId: 11, sheet: true }));
+
+    syncInboxHistory('sheet');
+
+    assert.deepEqual(win.calls, [
+        ['replace', { level: 0, ticketId: null }, '/inbox'],
+        ['push', { level: 1, ticketId: 11 }, '/inbox?ticket=11'],
+        ['push', { level: 2, ticketId: 11 }, '/inbox?ticket=11'],
+    ]);
+    unbindInboxHistory();
+});
+
+test('o voltar até a Fila devolve o foco ao card da conversa que estava aberta, quando o servidor a fecha', () => {
+    fakeWindow({ state: { inbox: { level: 0, ticketId: null } } });
+    const ui = { ticketId: 5, sheet: false };
+    const ctl = controller(ui);
+    bindInboxHistory(ctl);
+
+    handleInboxPop({ state: { inbox: { level: 0, ticketId: null } } });
+    assert.deepEqual(ctl.log, ['deselect']);
+
+    ui.ticketId = null;
+    syncInboxHistory('ticket');
+
+    assert.deepEqual(ctl.log, ['deselect', 'focusQueue:5']);
+    unbindInboxHistory();
+});
+
 test('Esc, véu ou Fechar na folha desfazem a entrada da folha', () => {
     const win = fakeWindow({ state: { inbox: { level: 2, ticketId: 5 } } });
     const ui = { ticketId: 5, sheet: true };
@@ -159,7 +190,7 @@ test('o voltar até a Fila: enquanto a conversa fecha no servidor, a folha fecha
     ui.ticketId = null;
     syncInboxHistory('ticket');
 
-    assert.deepEqual(ctl.log, ['closeSheet', 'deselect']);
+    assert.deepEqual(ctl.log, ['closeSheet', 'deselect', 'focusQueue:5']);
     assert.deepEqual(win.calls, []);
     unbindInboxHistory();
 });

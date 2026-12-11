@@ -34,6 +34,11 @@ document.addEventListener('alpine:init', () => {
                     openSheet: () => { this.sheet = true; },
                     deselect: () => this.$wire.deselect(),
                     select: (id) => this.$wire.select(id),
+                    // A Fila só reaparece (abaixo de `lg`) no quadro seguinte ao servidor fechar a conversa.
+                    focusQueue: (id) => requestAnimationFrame(() => requestAnimationFrame(() => {
+                        const cards = [...document.querySelectorAll('.queue-card')].filter((card) => card.offsetParent !== null);
+                        (cards.find((card) => card.getAttribute('wire:key') === `ticket-${id}`) ?? cards[0])?.focus();
+                    })),
                 });
             }
 

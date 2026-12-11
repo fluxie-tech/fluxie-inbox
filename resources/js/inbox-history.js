@@ -42,6 +42,8 @@ let initial = false;
 let expected = null;
 // `history.go` só vale quando o `popstate` chega; até lá outro aviso da tela não pode desfazer a mesma entrada de novo.
 let going = false;
+// Conversa que o voltar do sistema está fechando: quando o servidor a fecha, o foco volta ao card dela na Fila (senão cai no BODY).
+let returnTo = null;
 
 const isNarrow = () => window.matchMedia(NARROW).matches;
 const entryOf = (state) => ({ level: state?.inbox?.level ?? 0, ticketId: state?.inbox?.ticketId ?? null });
@@ -61,6 +63,7 @@ export function bindInboxHistory(next) {
     controller = next;
     initial = true;
     expected = null;
+    returnTo = null;
     going = false;
     window.addEventListener('popstate', handleInboxPop);
 }
@@ -70,6 +73,7 @@ export function unbindInboxHistory() {
     window.removeEventListener('popstate', handleInboxPop);
     controller = null;
     expected = null;
+    returnTo = null;
 }
 
 // `source`: 'ticket' (o servidor abriu, trocou ou fechou a conversa) ou 'sheet' (a folha abriu ou fechou).
@@ -82,12 +86,19 @@ export function syncInboxHistory(source) {
         expected = null;
     }
 
+    if (returnTo !== null && ui.ticketId === null) {
+        controller.focusQueue(returnTo);
+        returnTo = null;
+    }
+
     const plan = planSync({ narrow: isNarrow(), entry: entryOf(window.history.state), ui, initial });
     initial = false;
 
     if (plan.type === 'seed') {
         window.history.replaceState({ ...window.history.state, ...mark(0, null) }, '', urlFor(null));
-        window.history.pushState(mark(ui.level, ui.ticketId), '', urlFor(ui.ticketId));
+        // Folha já aberta nesta primeira leitura (aberta logo após carregar): a conversa ganha a própria entrada antes, senão o primeiro voltar pularia da folha direto à Fila.
+        window.history.pushState(mark(1, ui.ticketId), '', urlFor(ui.ticketId));
+        if (ui.level === 2) window.history.pushState(mark(2, ui.ticketId), '', urlFor(ui.ticketId));
     } else if (plan.type === 'push') {
         window.history.pushState(mark(ui.level, ui.ticketId), '', urlFor(ui.ticketId));
     } else if (plan.type === 'replace') {
@@ -106,7 +117,10 @@ export function handleInboxPop(event) {
     const target = entryOf(event.state);
     const actions = planPop({ narrow: isNarrow(), target, ui: uiOf() });
 
-    if (actions.includes('deselect')) expected = target.level;
+    if (actions.includes('deselect')) {
+        expected = target.level;
+        returnTo = uiOf().ticketId;
+    }
 
     for (const action of actions) {
         if (action === 'select') controller.select(target.ticketId);
