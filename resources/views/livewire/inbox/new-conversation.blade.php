@@ -3,7 +3,7 @@
 <div class="absolute">
     {{-- Reexecuta o pedido de abrir feito antes da carga (resources/js/new-conversation-replay.js). Filho, não a raiz: nó novo é sempre iniciado pelo Alpine. --}}
     <div hidden x-data="newConversationReplay($wire)"></div>
-    <flux:modal name="new-conversation" class="w-[440px] max-w-[calc(100vw-2rem)] sheet">
+    <flux:modal name="new-conversation" class="w-[440px] max-w-[calc(100vw-2rem)] inbox-modal sheet">
         <form wire:submit="submit" class="space-y-4">
             <div>
                 <flux:heading size="lg">Nova conversa</flux:heading>
