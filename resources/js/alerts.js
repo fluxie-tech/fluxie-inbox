@@ -255,10 +255,11 @@ function start(id) {
     }
 
     // Reavalia ao fim de cada requisição Livewire (o servidor pode ter trocado as faixas); sem observar o documento.
-    let frame = null;
+    // setTimeout, e não requestAnimationFrame: o navegador pausa o quadro em aba escondida, e a aba que toca o som (a líder) pode estar em segundo plano.
+    let pending = null;
     const schedule = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(sync);
+        clearTimeout(pending);
+        pending = setTimeout(sync, 0);
     };
     const hookCommit = () => window.Livewire.hook('commit', ({ succeed, fail }) => {
         succeed(schedule);
