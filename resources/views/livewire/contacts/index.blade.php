@@ -26,7 +26,7 @@
             @endif
         </div>
 
-        <x-skeleton-rows :rows="4" wire:loading.delay wire:target="search" class="mt-4 rounded-xl border border-line bg-surface" />
+        <x-skeleton-rows shape="table" :rows="4" wire:loading.delay wire:target="search" class="mt-4 rounded-xl border border-line bg-surface" />
 
         {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
         <div wire:loading.remove.delay wire:target="search" class="mt-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
