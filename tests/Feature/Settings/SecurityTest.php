@@ -3,6 +3,7 @@
 namespace Tests\Feature\Settings;
 
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Fortify\Features;
@@ -202,7 +203,7 @@ class SecurityTest extends TestCase
             ->assertSet('twoFactorEnabled', true);
     }
 
-    /** @return array<string, array{0: \Closure(): \Illuminate\Support\Carbon, 1: string}> */
+    /** @return array<string, array{0: \Closure(): CarbonInterface, 1: string}> */
     public static function criacaoDaChave(): array
     {
         return [
