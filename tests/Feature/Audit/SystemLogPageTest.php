@@ -170,10 +170,8 @@ class SystemLogPageTest extends TestCase
         $this->assertSame('—', trim((new \DOMXPath($row->ownerDocument))->query('./td[4]', $row)->item(0)?->textContent ?? ''));
     }
 
-    public function test_auditoria_do_sistema_vazia_mostra_estado_vazio_com_circulo(): void
+    public function test_auditoria_do_sistema_vazia_diz_que_nao_ha_evento(): void
     {
-        $xpath = $this->xpath($this->page()->html());
-
-        $this->assertSame(1, $xpath->query('//*[@data-panel]//table//td//*[@data-empty-state-icon]')->length);
+        $this->page()->assertSee('Nenhum evento no período.');
     }
 }

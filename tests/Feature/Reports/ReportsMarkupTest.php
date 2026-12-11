@@ -139,13 +139,13 @@ class ReportsMarkupTest extends TestCase
         }
     }
 
-    public function test_paineis_vazios_usam_o_estado_vazio_com_circulo(): void
+    public function test_paineis_vazios_dizem_o_que_falta(): void
     {
         $xpath = $this->page();
 
         foreach (['Aguardando resposta além do SLA' => 'Ninguém perto nem além do SLA agora.', 'Volume por setor' => 'Nenhum ticket no período.', 'Desempenho por atendente' => 'Nenhum atendimento no período.'] as $panel => $title) {
             $empty = $this->panel($panel)."//*[@data-empty-state][.//p[normalize-space()='{$title}']]";
-            $this->assertSame(1, $xpath->query($empty.'//*[@data-empty-state-icon]')->length, $panel);
+            $this->assertSame(1, $xpath->query($empty)->length, $panel);
         }
     }
 

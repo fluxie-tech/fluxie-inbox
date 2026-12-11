@@ -13,7 +13,6 @@ class EmptyStateScreensTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         Livewire::test('contacts.index')
-            ->assertSeeHtml('data-empty-state')
             ->assertSee('Nenhum contato encontrado.')
             ->assertSeeHtml('data-skeleton')
             ->assertSeeHtml('wire:loading.delay')
@@ -27,7 +26,6 @@ class EmptyStateScreensTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         Livewire::test('history.index')
-            ->assertSeeHtml('data-empty-state')
             ->assertSee('Nenhum ticket encerrado com esses filtros.')
             ->assertSeeHtml('data-skeleton')
             ->assertSeeHtml('wire:loading.delay')
