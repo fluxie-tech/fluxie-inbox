@@ -1,5 +1,5 @@
 {{-- Modal Transferir (480 px). Sempre no DOM com a conversa aberta, para o Flux achar o diálogo; o conteúdo só existe com o painel aberto (`$panel`), quando o componente entrega `$ticket`, `$sectors`, `$people`, `$canTransferToPerson` e `$transferSectorId`/`$transferUserId` (propriedades públicas). Abrir, fechar e o toast são do Inbox.php; foco preso, Esc e foco de volta ao botão Transferir são do <dialog>; Esc não descarta a nota digitada (resources/js/inbox-modal.js). --}}
-<flux:modal name="transfer" wire:key="panel-transfer" class="w-[480px] max-w-[calc(100vw-2rem)] inbox-modal">
+<flux:modal name="transfer" wire:key="panel-transfer" class="w-[480px] max-w-[calc(100vw-2rem)] inbox-modal sheet">
     @if ($panel === 'transfer')
         {{-- Setor atual que não recebe tickets (desativado ou nenhum) segue como primeira opção, marcada e válida só junto com uma pessoa. --}}
         @php

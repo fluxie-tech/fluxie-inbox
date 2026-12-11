@@ -1,5 +1,5 @@
 {{-- Modal Encerrar (440 px). Sempre no DOM com a conversa aberta, para o Flux achar o diálogo; o conteúdo só existe com o painel aberto (`$panel`), quando o componente entrega `$ticket`, `$closeReasons` e `$summaryRequired` (`$closeReasonId` e `$closeSummary` são propriedades públicas). Abrir, fechar e o toast são do Inbox.php; foco preso, Esc e foco de volta ao botão Encerrar são do <dialog>; Esc não descarta o resumo digitado (resources/js/inbox-modal.js). --}}
-<flux:modal name="close" wire:key="panel-close" class="w-[440px] max-w-[calc(100vw-2rem)] inbox-modal">
+<flux:modal name="close" wire:key="panel-close" class="w-[440px] max-w-[calc(100vw-2rem)] inbox-modal sheet">
     @if ($panel === 'close')
         @php
             $card = 'flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';

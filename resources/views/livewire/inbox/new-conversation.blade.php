@@ -3,7 +3,7 @@
 <div class="absolute">
     {{-- Reexecuta o pedido de abrir feito antes da carga (resources/js/new-conversation-replay.js). Filho, não a raiz: nó novo é sempre iniciado pelo Alpine. --}}
     <div hidden x-data="newConversationReplay($wire)"></div>
-    <flux:modal name="new-conversation" class="w-full max-w-lg">
+    <flux:modal name="new-conversation" class="w-[440px] max-w-[calc(100vw-2rem)] sheet">
         <form wire:submit="submit" class="space-y-4">
             <div>
                 <flux:heading size="lg">Nova conversa</flux:heading>
@@ -36,13 +36,13 @@
                     </ul>
                 @endif
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <flux:input wire:model="phone" label="Ou um telefone novo" placeholder="(16) 99999-9999" maxlength="32" />
                     <flux:input wire:model="name" label="Nome (opcional)" maxlength="120" />
                 </div>
             @endif
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                     <flux:select wire:model="channelId" label="Canal" placeholder="Escolha o canal">
                         @foreach ($channels as $channel)
