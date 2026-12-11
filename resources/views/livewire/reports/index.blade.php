@@ -45,7 +45,7 @@
                     <flux:table.rows>
                         @foreach ($data['waiting'] as $row)
                             <flux:table.row>
-                                <flux:table.cell class="px-4! py-[11px] border-line!"><a href="{{ route('inbox') }}" wire:navigate class="block min-h-6 truncate text-sm leading-6 text-ink underline-offset-2 hover:underline" title="{{ $row['contact'] }}">{{ $row['contact'] }}</a></flux:table.cell>
+                                <flux:table.cell class="px-4! py-[11px] border-line!"><a href="{{ route('inbox') }}" wire:navigate class="block min-h-6 truncate text-sm leading-6 text-ink underline-offset-2 hover:underline [@media(hover:none)]:leading-11" title="{{ $row['contact'] }}">{{ $row['contact'] }}</a></flux:table.cell>
                                 <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink-2" title="{{ $row['sector'] ?? 'Fila geral' }}">{{ $row['sector'] ?? 'Fila geral' }}</span></flux:table.cell>
                                 <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink-2" title="{{ $row['agent'] ?? '—' }}">{{ $row['agent'] ?? '—' }}</span></flux:table.cell>
                                 <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink-2">{{ $row['since']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
@@ -94,6 +94,10 @@
         </x-panel>
 
         <x-panel title="Desempenho por atendente" subtitle="Assumidos, primeira resposta e encerrados no período. Tempos em horário de expediente.">
+            {{-- Sem atendimentos não há tabela: o estado vazio ocupa a largura do painel, inclusive no celular. --}}
+            @if (collect($data['by_agent'])->isEmpty())
+                <x-empty-state icon="chart-bar" title="Nenhum atendimento no período." />
+            @else
             <div class="overflow-x-auto">
                 <flux:table class="w-full min-w-[40rem]">
                     <caption class="sr-only">Desempenho por atendente</caption>
@@ -104,7 +108,7 @@
                         <flux:table.column align="end" class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrados</span></flux:table.column>
                     </flux:table.columns>
                     <flux:table.rows>
-                        @forelse ($data['by_agent'] as $row)
+                        @foreach ($data['by_agent'] as $row)
                             <flux:table.row>
                                 <flux:table.cell class="px-4! py-[11px] border-line!">
                                     <span class="flex min-w-0 items-center gap-2">
@@ -116,17 +120,10 @@
                                 <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ \App\Livewire\Reports\Index::duration($row['median_seconds']) }}</span></flux:table.cell>
                                 <flux:table.cell align="end" class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink">{{ $row['closed'] }}</span></flux:table.cell>
                             </flux:table.row>
-                        @empty
-                            <flux:table.row>
-                                <flux:table.cell colspan="4" class="whitespace-normal border-line!">
-                                    <x-empty-state icon="chart-bar" title="Nenhum atendimento no período." />
-                                </flux:table.cell>
-                            </flux:table.row>
-                        @endforelse
+                        @endforeach
                     </flux:table.rows>
                 </flux:table>
             </div>
-            @if (collect($data['by_agent'])->isNotEmpty())
                 <div class="border-t border-line p-4">
                     <p class="mb-3 text-xs font-semibold text-ink-3">1ª resposta mediana, contra o SLA de {{ $sla }} min</p>
                     <x-agent-chart caption="1ª resposta mediana por atendente" :rows="collect($data['by_agent'])->map(fn ($row) => ['name' => $row['name'], 'seconds' => $row['median_seconds']])->all()" :sla-seconds="$sla * 60" />
