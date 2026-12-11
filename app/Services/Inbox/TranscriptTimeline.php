@@ -66,7 +66,7 @@ final class TranscriptTimeline
             }
 
             if ($item instanceof TicketEvent) {
-                $rows[] = new TimelineRow('event', $item, sentence: $sentences?->sentence($item));
+                $rows[] = new TimelineRow('event', $item, sentence: $sentences?->sentence($item), time: $local->format('H:i'));
                 $previous = null;
 
                 continue;
@@ -83,7 +83,11 @@ final class TranscriptTimeline
                 && $this->groupKey($previous) === $this->groupKey($item)
                 && $item->sent_at->getTimestamp() - $previous->sent_at->getTimestamp() <= self::GROUP_SECONDS;
 
-            $rows[] = new TimelineRow('message', $item, continues: $continues, author: $continues ? null : $this->author($item, $viewer), view: new MessageView($item, $continues, $viewer, $replies, $readonly, $now, $known));
+            $view = new MessageView($item, $continues, $viewer, $replies, $readonly, $now, $known);
+            $stamp = fn (?CarbonInterface $at): ?string => $at?->copy()->timezone($tz)->format('d/m H:i');
+            $stamps = ['sent' => (string) $stamp($item->sent_at), 'delivered' => $view->out ? $stamp($item->delivered_at) : null, 'read' => $view->out ? $stamp($item->read_at) : null];
+
+            $rows[] = new TimelineRow('message', $item, continues: $continues, author: $continues ? null : $this->author($item, $viewer), view: $view, stamps: $stamps);
             $previous = $item;
         }
 

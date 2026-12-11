@@ -267,4 +267,17 @@ class TranscriptTimelineTest extends TestCase
         $this->assertSame(['message'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
         $this->assertFalse($rows[0]->continues);
     }
+
+    public function test_hora_do_evento_e_os_horarios_dos_dados_da_mensagem_saem_no_fuso_de_exibicao(): void
+    {
+        $sent = CarbonImmutable::parse('2026-11-30 12:49', self::TZ);
+        $message = $this->msg('2026-11-30 12:49', ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'delivered_at' => $sent->addMinute()->utc(), 'read_at' => $sent->addMinutes(2)->utc()]);
+        $event = $this->event('2026-11-30 12:50');
+
+        $rows = $this->items($this->build([$message], events: [$event]));
+
+        // O banco guarda em UTC (15:49); a tela mostra o mesmo horário de Brasília, nas bolhas e nos eventos.
+        $this->assertSame('12:50', $rows[1]->time);
+        $this->assertSame(['sent' => '30/11 12:49', 'delivered' => '30/11 12:50', 'read' => '30/11 12:51'], $rows[0]->stamps);
+    }
 }
