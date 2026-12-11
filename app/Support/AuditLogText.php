@@ -9,7 +9,7 @@ use App\Models\AuditLog;
 /** Uma linha da auditoria do sistema em frase. Só usa campos conhecidos do `detail`: o resto nunca vira texto. */
 final class AuditLogText
 {
-    private const USER_FIELDS = ['name' => 'nome', 'email' => 'e-mail', 'can_transfer' => 'permissão de transferir', 'sectors' => 'setores'];
+    private const USER_FIELDS = ['name' => 'nome', 'email' => 'e-mail', 'can_transfer' => 'permissão de transferir', 'max_tickets' => 'limite de conversas', 'sectors' => 'setores'];
 
     public static function sentence(AuditLog $log): string
     {

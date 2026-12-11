@@ -6,6 +6,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\QuickRepliesChanged;
 use App\Livewire\Settings\Users;
+use App\Models\AuditLog;
 use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class UsersPageTest extends TestCase
@@ -142,6 +144,56 @@ class UsersPageTest extends TestCase
         $this->assertSame('Novo Nome', $fresh?->name);
         $this->assertSame($hash, $fresh?->password);
         $this->assertSame([$new->id], $fresh?->sectors()->pluck('sectors.id')->all());
+    }
+
+    public function test_admin_grava_e_limpa_o_limite_de_conversas_da_pessoa(): void
+    {
+        $target = $this->as(UserRole::ATENDENTE);
+        $admin = $this->as(UserRole::ADMIN);
+
+        $page = Livewire::actingAs($admin)->test(Users::class)
+            ->call('edit', $target->id)
+            ->set('maxTickets', '5')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame(5, $target->fresh()?->max_tickets);
+        $this->assertSame(['fields' => ['max_tickets']], AuditLog::query()->sole()->detail);
+
+        $page->call('edit', $target->id)->assertSet('maxTickets', '5')->set('maxTickets', '')->call('save')->assertHasNoErrors();
+        $this->assertNull($target->fresh()?->max_tickets);
+    }
+
+    #[DataProvider('limitesInvalidos')]
+    public function test_limite_de_conversas_fora_de_1_a_99_da_erro_e_nao_grava(string $valor): void
+    {
+        $target = $this->as(UserRole::ATENDENTE);
+
+        Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
+            ->call('edit', $target->id)->set('maxTickets', $valor)->call('save')
+            ->assertHasErrors(['maxTickets']);
+
+        $this->assertNull($target->fresh()?->max_tickets);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function limitesInvalidos(): array
+    {
+        return ['zero' => ['0'], 'cem' => ['100'], 'negativo' => ['-1'], 'texto' => ['muitas']];
+    }
+
+    public function test_supervisor_nao_altera_o_limite_nem_forjando_o_campo(): void
+    {
+        $target = User::factory()->create(['role' => UserRole::ATENDENTE, 'max_tickets' => 4]);
+
+        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
+            ->call('edit', $target->id)
+            ->set('name', 'Outro Nome')
+            ->set('maxTickets', '9')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(4, $target->fresh()?->max_tickets);
+        $this->assertSame('Outro Nome', $target->fresh()?->name);
     }
 
     public function test_mudar_setores_do_usuario_avisa_as_respostas_rapidas(): void

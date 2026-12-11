@@ -1421,8 +1421,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Usuários: campo "Atende até N conversas ao mesmo tempo", só para admin (a decisão diz "editado pelo admin"); o supervisor, que também edita usuários, não vê o campo e salvar não mexe no valor. Vazio ou 1 a 99. Auditado como os outros campos do `SaveUser`.
 - Só exibe: Assumir, Transferir e Automação não olham o limite.
 **Critérios:**
-- [ ] Admin grava e limpa o limite; supervisor não vê nem altera (o valor fica depois de um salvar do supervisor).
-- [ ] Pessoa no limite continua recebendo por transferência e pela Automação.
+- [x] Admin grava e limpa o limite; supervisor não vê nem altera (o valor fica depois de um salvar do supervisor).
+- [x] Pessoa no limite continua recebendo por transferência e pela Automação.
 **Verificação:** `--filter "UsersPage|SaveUser|UserAudit"`.
 **Arquivos:** migração nova, `app/Models/User.php`, `app/Actions/Users/SaveUser.php`, `app/Livewire/Settings/Users.php`, `livewire/settings/users.blade.php` (os testes em `UsersPageTest`)
 **Depende de:** nenhuma

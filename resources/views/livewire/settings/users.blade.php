@@ -54,6 +54,12 @@
                         <flux:switch wire:model="canTransfer" label="Pode transferir e tomar tickets" />
                     </div>
 
+                    @can('admin')
+                        <div class="border-t border-line px-4 py-3">
+                            <flux:input wire:model="maxTickets" type="number" inputmode="numeric" min="1" max="99" label="Atende até N conversas ao mesmo tempo" description="Só aparece na Equipe (ex.: 3 de 5). Vazio = sem limite; não bloqueia nada." class="max-w-40" />
+                        </div>
+                    @endcan
+
                     <div class="flex gap-2 border-t border-line px-4 py-3">
                         <flux:button type="submit" variant="primary" size="sm">Salvar</flux:button>
                         <flux:button type="button" size="sm" variant="ghost" wire:click="cancel">Cancelar</flux:button>

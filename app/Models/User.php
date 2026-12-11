@@ -30,6 +30,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property UserRole $role
  * @property bool $active
  * @property bool $can_transfer
+ * @property int|null $max_tickets
  * @property bool $sign_messages sem uso desde que a assinatura ficou sempre ativa (a coluna fica, sem migração destrutiva)
  * @property array<string, mixed>|null $alert_settings
  * @property QueueDensity $queue_density
@@ -69,6 +70,7 @@ class User extends Authenticatable implements PasskeyUser
             'role' => UserRole::class,
             'active' => 'boolean',
             'can_transfer' => 'boolean',
+            'max_tickets' => 'integer',
             'sign_messages' => 'boolean',
             'alert_settings' => 'array',
             'queue_density' => QueueDensity::class,
