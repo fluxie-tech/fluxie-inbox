@@ -36,6 +36,7 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
             // Fechou por X, Esc ou fora: o servidor ainda tem o painel aberto. Fechado pelo servidor ($panel já nulo), não pede de novo.
             // Só o form marcado (`data-releases-panel`: Transferir, Encerrar) fala com o Inbox; o `$wire` devolve função para nome ausente, então a Nova conversa daria 500.
             this.release = () => {
+                this.warning = '';
                 if (this.$el.hasAttribute('data-releases-panel') && this.$wire.panel) this.$wire.closePanel();
             };
 

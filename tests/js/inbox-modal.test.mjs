@@ -74,6 +74,17 @@ test('apagar o texto depois do aviso apaga o aviso; com texto sobrando ele fica'
     assert.equal(modal.warning, '');
 });
 
+test('fechar o diálogo (Cancelar) apaga o aviso, para ele não reaparecer na próxima abertura', () => {
+    const { modal, listeners } = open({ owner: false, values: ['cliente pediu retorno'] });
+
+    listeners.cancel({ preventDefault: () => {} });
+    assert.equal(modal.warning, 'Há texto digitado. Use Cancelar para descartar.');
+
+    listeners.close();
+
+    assert.equal(modal.warning, '');
+});
+
 test('o rádio marcado (motivo, setor) não conta como texto e o Esc fecha', () => {
     const { listeners } = open({ fields: [{ tag: 'input', type: 'radio', value: '3' }, { tag: 'textarea', value: '' }] });
     let prevented = false;
