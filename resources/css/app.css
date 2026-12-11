@@ -629,21 +629,6 @@ flow-node { display: block; }
     .flow-canvas rete-minimap { display: block; position: absolute; inset: 0; pointer-events: none; filter: grayscale(1); }
 }
 
-/* Faixa de aviso dispensada (resources/js/alert-dismiss.js): some da tela e do leitor de tela, mas fica no DOM (o som repetido depende dela). */
-[data-dismissed] {
-    display: none !important;
-}
-
-/* A linha dos avisos do topo (banner.blade.php) fica na página, com as regiões de leitor de tela, mas sem ocupar espaço quando nenhum aviso está à vista. */
-[data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) {
-    padding: 0;
-    border-width: 0;
-    margin: 0 !important;
-}
-[data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) [data-dismiss-all] {
-    display: none;
-}
-
 /* Fila com conversa aberta (`/inbox?ticket=ID`): some abaixo de `lg` já no HTML do servidor, sem esperar o Alpine (que a esconde dali em diante). */
 @media (width < 64rem) {
     [data-hide-below-lg] { display: none; }
@@ -865,8 +850,6 @@ html:has([data-page-layout]) {
         content: ""; position: absolute; top: 50%; left: 50%;
         width: max(100%, 2.75rem); height: 2.75rem; transform: translate(-50%, -50%);
     }
-    /* A linha de aviso encosta no cabeçalho (z-10): a área sobe só até o topo da linha e o resto vai para baixo. */
-    [data-alert-line] :is(button, a, span)::before { top: -.25rem; transform: translateX(-50%); z-index: 1; }
     :is(button, a).size-10 { width: 2.75rem; height: 2.75rem; }
     /* Paginação (resources/views/vendor/livewire/tailwind.blade.php): os botões de número têm ~32 de largura; no toque vão a 44 (a altura já é 44). */
     [data-flux-button]:is([aria-label^="Página "], [aria-label^="Ir para a página"]) { min-width: 2.75rem; }

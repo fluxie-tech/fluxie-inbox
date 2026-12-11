@@ -9,7 +9,6 @@ import { alertStates } from './alerts-rules.js';
 // "Agora" do sino: os estados vêm do store que o alerts.js alimenta a partir do Banner.
 const alertState = () => window.Alpine.store('alertState');
 
-const RECOVERED_MS = 10000;
 
 document.addEventListener('alpine:init', () => {
     // O menu lateral rola (overflow) e cortaria o painel: ele é `fixed`, posicionado abaixo do botão que o abriu.
@@ -84,19 +83,6 @@ document.addEventListener('alpine:init', () => {
             this.x = x;
             this.y = y;
             this.open = !this.open;
-        },
-    }));
-
-    // "WhatsApp voltou" some sozinho em 10 s.
-    window.Alpine.data('recoveryBanner', () => ({
-        timer: null,
-
-        init() {
-            this.timer = setTimeout(() => this.$wire.dismissRecovered(), RECOVERED_MS);
-        },
-
-        destroy() {
-            clearTimeout(this.timer);
         },
     }));
 });

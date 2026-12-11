@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RETURN_REFRESH_MS, nextDismissExpiry, shouldRefreshOnReturn, GRAVE_REPEAT_MS, CRITICAL_REPEAT_MS, MAX_REPEATS, audioStripHidden, isMuted, openAudio, repeatMs, soundFor, wantsBalloon } from '../../resources/js/alerts-rules.js';
+import { RETURN_REFRESH_MS, shouldRefreshOnReturn, GRAVE_REPEAT_MS, CRITICAL_REPEAT_MS, MAX_REPEATS, audioStripHidden, isMuted, openAudio, repeatMs, soundFor, wantsBalloon } from '../../resources/js/alerts-rules.js';
 
 const base = () => ({
     sound: { message: true, queue: true, assigned: true, sla: true },
@@ -129,54 +129,6 @@ test('com alerta crítico ativo e o áudio ainda bloqueado, a faixa volta mesmo 
     assert.equal(audioStripHidden({ sound: {} }, { state: 'suspended' }, true, true), true);
 });
 
-test('DISMISSALS: os tempos combinados (1, 2 e 3 min; aviso de volta 10 s; o som saiu da faixa)', async () => {
-    const { DISMISSALS } = await import('../../resources/js/alerts-rules.js');
-
-    assert.equal(DISMISSALS.offline.ms, 60000);
-    assert.equal(DISMISSALS.whatsapp.ms, 120000);
-    assert.equal(DISMISSALS.sla.ms, 180000);
-    assert.equal(DISMISSALS.recovered.ms, 10000);
-    assert.equal(DISMISSALS.recovered.store, 'session');
-    assert.equal(DISMISSALS.audio, undefined);
-    assert.equal(DISMISSALS.offline.store, 'local');
-});
-
-test('isDismissed: vale dentro do prazo e volta quando vence', async () => {
-    const { dismissEntry, isDismissed } = await import('../../resources/js/alerts-rules.js');
-    const entry = dismissEntry('offline', NOW, '1');
-
-    assert.equal(entry.until, NOW + 60000);
-    assert.equal(isDismissed(entry, NOW + 59999, '1', 'offline'), true);
-    assert.equal(isDismissed(entry, NOW + 60000, '1', 'offline'), false);
-});
-
-test('isDismissed: assinatura diferente (conexão caiu de novo, outro canal) volta antes do prazo', async () => {
-    const { dismissEntry, isDismissed } = await import('../../resources/js/alerts-rules.js');
-
-    assert.equal(isDismissed(dismissEntry('offline', NOW, '1'), NOW + 1000, '2', 'offline'), false);
-    assert.equal(isDismissed(dismissEntry('whatsapp', NOW, '3@100'), NOW + 1000, '3@100,4@200', 'whatsapp'), false);
-    assert.equal(isDismissed(dismissEntry('whatsapp', NOW, '3@100'), NOW + 1000, '3@100', 'whatsapp'), true);
-});
-
-test('isDismissed: SLA só volta quando o número aumenta (15 → 14 segue escondida)', async () => {
-    const { dismissEntry, isDismissed } = await import('../../resources/js/alerts-rules.js');
-    const entry = dismissEntry('sla', NOW, '15');
-
-    assert.equal(isDismissed(entry, NOW + 1000, '15', 'sla'), true);
-    assert.equal(isDismissed(entry, NOW + 1000, '14', 'sla'), true);
-    assert.equal(isDismissed(entry, NOW + 1000, '16', 'sla'), false);
-});
-
-test('isDismissed: o aviso de volta vale por 10 s com a mesma assinatura e não com outra', async () => {
-    const { dismissEntry, isDismissed } = await import('../../resources/js/alerts-rules.js');
-    const entry = dismissEntry('recovered', NOW, '1');
-
-    assert.equal(entry.until, NOW + 10000);
-    assert.equal(isDismissed(entry, NOW + 9999, '1', 'recovered'), true);
-    assert.equal(isDismissed(entry, NOW + 10000, '1', 'recovered'), false);
-    assert.equal(isDismissed(entry, NOW + 1000, '2', 'recovered'), false);
-});
-
 test('connectionPhase: reconectando nos primeiros 30 s da queda e grave depois', async () => {
     const { RECONNECT_GRACE_MS, connectionPhase } = await import('../../resources/js/alerts-rules.js');
     const t = NOW;
@@ -188,38 +140,6 @@ test('connectionPhase: reconectando nos primeiros 30 s da queda e grave depois',
     assert.equal(connectionPhase(true, t, t + 30_000), 'down');
     assert.equal(connectionPhase(true, null, t), 'down');
     assert.equal(connectionPhase(true, t, t - 5_000), 'reconnecting');
-});
-
-test('isDismissed: entrada ausente, corrompida ou de tipo errado não esconde nada', async () => {
-    const { isDismissed } = await import('../../resources/js/alerts-rules.js');
-
-    for (const entry of [null, undefined, 'x', 1, {}, { until: 'amanhã', signature: '1' }, { until: NOW + 1000 }, { until: NaN, signature: '1' }]) {
-        assert.equal(isDismissed(entry, NOW, '1', 'offline'), false);
-    }
-
-    assert.equal(isDismissed({ until: NOW + 1000, signature: '1' }, NOW, '1', 'desconhecido'), false);
-});
-
-test('isDismissed: prazo absurdamente no futuro (relógio mudou) não esconde para sempre', async () => {
-    const { isDismissed } = await import('../../resources/js/alerts-rules.js');
-
-    assert.equal(isDismissed({ until: NOW + 365 * 24 * 3600 * 1000, signature: '1' }, NOW, '1', 'offline'), false);
-});
-
-test('isDismissed: WhatsApp só volta com canal novo ou queda nova; um canal que se recupera não reabre', async () => {
-    const { dismissEntry, isDismissed } = await import('../../resources/js/alerts-rules.js');
-    const entry = dismissEntry('whatsapp', NOW, '3@100,4@200');
-
-    assert.equal(isDismissed(entry, NOW + 1000, '4@200', 'whatsapp'), true);
-    assert.equal(isDismissed(entry, NOW + 1000, '3@100,4@200', 'whatsapp'), true);
-    assert.equal(isDismissed(entry, NOW + 1000, '3@100,4@200,5@300', 'whatsapp'), false);
-    assert.equal(isDismissed(entry, NOW + 1000, '3@999', 'whatsapp'), false);
-});
-
-test('isDismissed: assinatura de SLA que não é número não esconde nada', async () => {
-    const { isDismissed } = await import('../../resources/js/alerts-rules.js');
-
-    assert.equal(isDismissed({ until: NOW + 1000, signature: 'abc' }, NOW, '16', 'sla'), false);
 });
 
 test('nextOffline: só unavailable/disconnected/failed derrubam e só connected levanta; o resto mantém', async () => {
@@ -236,21 +156,6 @@ test('nextOffline: só unavailable/disconnected/failed derrubam e só connected 
     assert.equal(nextOffline('connecting', false), false);
     assert.equal(nextOffline('initialized', false), false);
     assert.equal(nextOffline('disconnected', false), true);
-});
-
-test('nextDismissExpiry devolve o menor prazo futuro e ignora vencidos e permanentes', () => {
-    const now = 1_000_000;
-
-    assert.equal(nextDismissExpiry([{ until: now + 5000 }, { until: now + 1000 }, { until: now - 1 }, { until: null }], now), 1000);
-    assert.equal(nextDismissExpiry([{ until: now - 1 }, { until: null }], now), null);
-    assert.equal(nextDismissExpiry([], now), null);
-});
-
-test('nextDismissExpiry respeita o teto de 2x a regra', () => {
-    const now = 1_000_000;
-
-    assert.equal(nextDismissExpiry([{ kind: 'offline', until: now + 120_001 }], now), null);
-    assert.equal(nextDismissExpiry([{ kind: 'offline', until: now + 120_000 }], now), 120_000);
 });
 
 test('voltar à aba em menos de 60 s com o socket conectado não relê', () => {
