@@ -13,6 +13,7 @@
     $below = $measured->filter(fn (array $point): bool => $point['percent'] < $target);
     $line = $measured->map(fn (array $point): string => round($x($point['i']), 2).','.round($y($point['percent']), 2))->implode(' ');
     $labelEvery = max(1, (int) ceil($count / 8));
+    $narrowEvery = max(1, (int) ceil($count / 3));
     // Para o crosshair (mouse, toque e setas): a posição de cada dia em % do gráfico, o dia e o valor.
     $days = collect($points)->map(fn (array $point, int $i): array => ['x' => $x($i), 'y' => $point['percent'] === null ? 0 : $y($point['percent']), 'label' => $point['label'], 'percent' => $point['percent']])->all();
     $last = $measured->last();
@@ -51,9 +52,12 @@
         <span></span>
         <div class="relative mt-3 h-4 text-xs text-ink-3 tabular-nums" aria-hidden="true">
             @foreach ($points as $i => $point)
-                {{-- Abaixo de sm o gráfico fica estreito: só um rótulo a cada dois, para as datas não se sobreporem. --}}
-                @if ($i === $count - 1 || ($i % $labelEvery === 0 && $count - 1 - $i >= $labelEvery))
-                    <span @class(['absolute', 'max-sm:hidden' => $i !== $count - 1 && ($i % ($labelEvery * 2) !== 0 || $count - 1 - $i < $labelEvery * 2), '-translate-x-full' => $i === $count - 1 && $i > 0, '-translate-x-1/2' => $i > 0 && $i < $count - 1]) style="left: {{ $x($i) }}%">{{ $point['label'] }}</span>
+                {{-- Abaixo de sm o gráfico fica estreito: uns quatro rótulos no máximo, para as datas não se sobreporem. --}}
+                @php($isLast = $i === $count - 1)
+                @php($wide = $isLast || ($i % $labelEvery === 0 && $count - 1 - $i >= $labelEvery))
+                @php($narrow = $isLast || ($i % $narrowEvery === 0 && $count - 1 - $i >= $narrowEvery))
+                @if ($wide || $narrow)
+                    <span @class(['absolute', 'max-sm:hidden' => ! $narrow, 'sm:hidden' => ! $wide, '-translate-x-full' => $isLast && $i > 0, '-translate-x-1/2' => $i > 0 && ! $isLast]) style="left: {{ $x($i) }}%">{{ $point['label'] }}</span>
                 @endif
             @endforeach
         </div>

@@ -1313,7 +1313,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Tendência diária: linha de 2 px, crosshair que segue o mouse e o teclado (setas, com o gráfico focável), tooltip com dia e valor. Continua mostrando SLA cumprido por dia.
 - Sem animação em reduced-motion.
 **Critérios:**
-- [ ] O crosshair e o tooltip funcionam com mouse e com setas; o valor lido bate com a tabela do gráfico.
+- [x] O crosshair e o tooltip funcionam com mouse e com setas; o valor lido bate com a tabela do gráfico. (Também com toque; rótulos do eixo e do atendente sem sobreposição a 390.)
 **Verificação:** `--filter "TrendChart"` + `tests/js` do crosshair (se a regra de ponto mais próximo ficar em JS); DevTools.
 **Arquivos:** `components/trend-chart.blade.php`, um JS pequeno do crosshair (se não couber em Alpine), `app.css`
 **Testes que mudam:** `TrendChartTest` (se conferir a estrutura do SVG).
