@@ -650,9 +650,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - **Linha 2:** espera com SLA e protocolo. Telefone, setor e responsável ficam na folha de detalhes.
 - No desktop, o cabeçalho da Fase 2 não muda. Os botões que mudam de lugar só no celular não podem ficar duas vezes no leitor de tela: o duplicado escondido usa `hidden`, não só cor ou posição.
 **Critérios:**
-- [ ] A 390, nos estados sem dono, meu, de outro, na Automação e encerrado: no máximo 2 linhas, todo alvo com 44 px e nome inteiro ou com reticências, sem empurrar o primário para fora.
-- [ ] O menu só oferece o que a pessoa pode fazer (as mesmas regras de `$canTransfer` e `$canClose` e do menu "Mais ações" de hoje).
-- [ ] O anúncio do SLA ("SLA estourado") continua só quando muda.
+- [x] A 390, nos estados sem dono, meu, de outro, na Automação e encerrado: no máximo 2 linhas, todo alvo com 44 px e nome inteiro ou com reticências, sem empurrar o primário para fora.
+- [x] O menu só oferece o que a pessoa pode fazer (as mesmas regras de `$canTransfer` e `$canClose` e do menu "Mais ações" de hoje).
+- [x] O anúncio do SLA ("SLA estourado") continua só quando muda.
 **Verificação:** `--filter "InboxHeader|InboxHeaderLine|MuteSlaAlarm|InboxRouting|ClaimOnReply"`; DevTools a 390 e 768 nos 5 estados.
 **Arquivos:** `partials/header.blade.php`, `components/conversation-header-line.blade.php`, `app.css`
 **Testes que mudam:** `InboxHeaderTest` (Voltar, Detalhes, `header-transfer`, `header-more-menu`) e `InboxHeaderLineTest`.
