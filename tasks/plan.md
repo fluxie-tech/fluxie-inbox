@@ -226,3 +226,12 @@ Cada uma diz quais tarefas muda. O orquestrador pergunta ao dono antes da primei
 8. Compositor no toque sem emoji; Mensagem/Nota privada numa linha acima (40 px); Mencionar no lugar do anexo em nota.
 9. Folhas entre 640 e 1023 px: no máximo 640 px, centradas embaixo.
 Sequência (11/12): Fases 3 e 4 seguidas; PR única depois da Fase 4.
+
+#### Decisões técnicas do orquestrador (Fase 3, sobre `testes-fase3.md`)
+- Etiquetas no card: continuam 2 + "+N" (decidido no Checkpoint E); o "6" do plano da T33 está superado.
+- Selo da barra inferior: o mesmo número do menu lateral (SidebarState/slaBreachedFor, sem silenciados). O resumo "fora do SLA" da Fila continua contando silenciados — diferença intencional.
+- Telefone continua no bloco Contato (decisão da Fase 2, Tarefa 25); a T35 não o move.
+- O "Mais" sai de um método em Navigation, testado por estado por papel.
+- Foco ao fechar a folha (T28/T35): teste JS só se a lógica ficar em JS.
+- T36: os nomes acessíveis "Enviar" e "Gravar áudio" continuam.
+- SidebarTest: escopar o helper linksTo a ui-sidebar.
