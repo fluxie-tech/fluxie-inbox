@@ -32,9 +32,9 @@ class PaletteTest extends TestCase
     public static function destaques(): array
     {
         return [
-            'trecho no meio, sem caixa' => ['ana', 'Mariana Souza', 'Mari<b class="font-semibold">ana</b> Souza'],
-            'sinal de menor vira texto' => ['<b', 'A<b>Z', 'A<b class="font-semibold">&lt;b</b>&gt;Z'],
-            'e comercial vira texto' => ['r&', 'R&D Ltda', '<b class="font-semibold">R&amp;</b>D Ltda'],
+            'trecho no meio, sem caixa' => ['ana', 'Mariana Souza', 'Mari<b class="rounded-sm bg-accent-soft font-semibold text-ink">ana</b> Souza'],
+            'sinal de menor vira texto' => ['<b', 'A<b>Z', 'A<b class="rounded-sm bg-accent-soft font-semibold text-ink">&lt;b</b>&gt;Z'],
+            'e comercial vira texto' => ['r&', 'R&D Ltda', '<b class="rounded-sm bg-accent-soft font-semibold text-ink">R&amp;</b>D Ltda'],
             'nome com tag nao destaca nada e sai escapado' => ['zz', '<script>x</script>', '&lt;script&gt;x&lt;/script&gt;'],
             'busca vazia nao destaca' => ['', 'Ana', 'Ana'],
         ];

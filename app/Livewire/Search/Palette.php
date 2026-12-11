@@ -25,14 +25,14 @@ class Palette extends Component
         $this->q = mb_substr($this->q, 0, 100);
     }
 
-    /** O trecho digitado em 600 dentro do texto de um resultado. Cada pedaço é escapado antes de entrar no HTML (nome de contato é texto do cliente). */
+    /** O trecho digitado, em 600 sobre accent-soft com texto ink (contraste nos dois temas; só o 600 não se distinguia no escuro), dentro do texto de um resultado. Cada pedaço é escapado antes de entrar no HTML (nome de contato é texto do cliente). */
     public function highlight(string $text): HtmlString
     {
         $term = trim($this->q);
         $parts = $term === '' ? [$text] : (preg_split('/('.preg_quote($term, '/').')/iu', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text]);
 
         return new HtmlString(implode('', array_map(
-            fn (string $part, int $i): string => $i % 2 === 1 ? '<b class="font-semibold">'.e($part).'</b>' : e($part),
+            fn (string $part, int $i): string => $i % 2 === 1 ? '<b class="rounded-sm bg-accent-soft font-semibold text-ink">'.e($part).'</b>' : e($part),
             $parts,
             array_keys($parts),
         )));
