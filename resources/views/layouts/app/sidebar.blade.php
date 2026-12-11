@@ -34,10 +34,10 @@
                     <x-slot:icon-trailing><span data-palette-hint aria-hidden="true" class="font-mono text-xs text-ink-3 in-data-flux-sidebar-collapsed-desktop:hidden">Ctrl K</span></x-slot:icon-trailing>
                 </flux:sidebar.item>
 
-                @foreach ($nav->primaryGroups(auth()->user()) as $title => $items)
+                @foreach ($nav->primaryGroups(auth()->user()) as $groupTitle => $items)
                     {{-- O título some com o menu recolhido (trilho); o nome do grupo continua no `aria-labelledby`. --}}
-                    <div role="group" aria-labelledby="nav-group-{{ \Illuminate\Support\Str::slug($title) }}" class="mt-3 flex flex-col">
-                        <p id="nav-group-{{ \Illuminate\Support\Str::slug($title) }}" class="px-3 pb-1 text-xs font-semibold text-ink-3 in-data-flux-sidebar-collapsed-desktop:hidden">{{ $title }}</p>
+                    <div role="group" aria-labelledby="nav-group-{{ \Illuminate\Support\Str::slug($groupTitle) }}" class="mt-3 flex flex-col">
+                        <p id="nav-group-{{ \Illuminate\Support\Str::slug($groupTitle) }}" class="px-3 pb-1 text-xs font-semibold text-ink-3 in-data-flux-sidebar-collapsed-desktop:hidden">{{ $groupTitle }}</p>
                         @foreach ($items as $item)
                             {{-- A Fila é um componente próprio: os selos se atualizam ao vivo (Livewire), o resto do menu só ao navegar. `lazy`, como a cópia da barra: só a que está à vista carrega, e cada `ticket.updated` conta uma vez só. --}}
                             @if ($item->route === 'inbox')
