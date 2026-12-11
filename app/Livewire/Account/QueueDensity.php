@@ -8,10 +8,13 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
-/** Seletor de densidade do cabeçalho da Fila: grava a densidade na conta e avisa a fila aberta. */
+/** Seletor de densidade (cabeçalho da Fila e página Aparência): grava a densidade na conta e avisa a fila aberta. */
 class QueueDensity extends Component
 {
     public string $density = '';
+
+    /** 'button' (cabeçalho da Fila) ou 'segmented' (página Aparência). */
+    public string $variant = 'button';
 
     public function mount(): void
     {

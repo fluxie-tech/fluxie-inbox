@@ -1066,8 +1066,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Segmentado Claro / Escuro / Sistema com miniatura de cada tema (SVG inline com as cores do tema, `aria-hidden`) e rótulo em português.
 - Abaixo, densidade da Fila (Confortável / Compacto), no mesmo `users.queue_density` do botão do cabeçalho da Fila (reusar `Account\QueueDensity` ou a ação dele).
 **Critérios:**
-- [ ] Trocar o tema muda o app na hora; trocar a densidade aqui muda a Fila, e o botão da Fila mostra o mesmo estado.
-- [ ] A 390 o segmentado cabe sem rolagem; itens de 40 px num trilho de 44 no toque.
+- [x] Trocar o tema muda o app na hora; trocar a densidade aqui muda a Fila, e o botão da Fila mostra o mesmo estado.
+- [x] A 390 o segmentado cabe sem rolagem; itens de 40 px num trilho de 44 no toque.
 **Verificação:** `--filter "Appearance|QueueDensity"`; DevTools.
 **Arquivos:** `pages/settings/⚡appearance.blade.php`, `app/Livewire/Account/QueueDensity.php` (se precisar de outra vista), `livewire/account/queue-density.blade.php`
 **Testes que mudam:** `AppearanceTest` (confere `data-flux-radio-group-segmented`: marcação), `QueueDensityTest` (cenário novo: mudar na página).

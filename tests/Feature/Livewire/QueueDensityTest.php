@@ -81,11 +81,24 @@ class QueueDensityTest extends TestCase
         $this->assertSame(QueueDensity::CONFORTAVEL, $user->fresh()->queue_density);
     }
 
-    public function test_a_densidade_fica_so_no_cabecalho_da_fila(): void
+    public function test_a_densidade_aparece_no_cabecalho_da_fila_e_na_pagina_de_aparencia_e_nao_no_perfil(): void
     {
         $user = User::factory()->create(['role' => UserRole::ADMIN]);
 
         Livewire::actingAs($user)->test(Queue::class)->assertSeeLivewire(QueueDensityComponent::class);
+        $this->actingAs($user)->get(route('appearance.edit'))->assertSeeLivewire(QueueDensityComponent::class);
         $this->actingAs($user)->get(route('profile.edit'))->assertDontSeeLivewire(QueueDensityComponent::class);
+    }
+
+    public function test_na_pagina_de_aparencia_escolher_a_densidade_grava_na_conta_e_o_botao_da_fila_mostra_o_mesmo(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)->test(QueueDensityComponent::class, ['variant' => 'segmented'])
+            ->set('density', 'compacto')
+            ->assertDispatched('queue-density-changed', density: 'compacto');
+
+        $this->assertSame(QueueDensity::COMPACTO, $user->fresh()->queue_density);
+        Livewire::actingAs($user->fresh())->test(QueueDensityComponent::class)->assertSet('density', 'compacto');
     }
 }
