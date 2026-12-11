@@ -763,9 +763,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - `components/empty-state.blade.php`: no lugar do ícone no círculo `muted`, uma ilustração SVG inline de balões (`accent-soft` e `line-strong`, `aria-hidden`, cerca de 96 px), título 16/600 em `ink` e frase 14 em `ink-2`.
 - O modo `compact` (Fila, sino) continua com o ícone. A prop `icon` continua aceita (as telas não mudam a chamada).
 **Critérios:**
-- [ ] As 13 telas que usam o componente mostram a ilustração sem mudar a chamada; o `compact` não muda.
-- [ ] Frase com ≥ 4,5:1 sobre `canvas` e `surface` nos dois temas.
-- [ ] A 390 a ilustração e o texto cabem sem rolagem horizontal.
+- [x] As 13 telas que usam o componente mostram a ilustração sem mudar a chamada; o `compact` não muda.
+- [x] Frase com ≥ 4,5:1 sobre `canvas` e `surface` nos dois temas.
+- [x] A 390 a ilustração e o texto cabem sem rolagem horizontal.
 **Verificação:** `--filter "EmptyState"`; DevTools (Contatos com busca sem resultado, Auditoria sem eventos, Relatórios "Hoje").
 **Arquivos:** `resources/views/components/empty-state.blade.php`, `app.css` (se a ilustração usar classe)
 **Testes que mudam:** `EmptyStateTest` (`test_icone_fica_num_circulo_fora_do_compacto` e `test_circulo_do_icone_usa_o_fundo_muted_visivel_no_tema_claro` conferem marcação: sair); `EmptyStateScreensTest` continua.
