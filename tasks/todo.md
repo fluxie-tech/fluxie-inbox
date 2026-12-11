@@ -510,9 +510,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Entre `lg` e `xl` (1024 a 1279 px), continua a tela cheia de hoje.
 - O Histórico usa o mesmo componente e herda a folha.
 **Critérios:**
-- [ ] A 390, "Detalhes" abre a folha. Esc, o toque no véu e o "Fechar" fecham a folha e devolvem o foco ao botão que a abriu.
-- [ ] O foco fica preso na folha, e uma confirmação ou o Ctrl+K aberto por cima recebe o Tab (regra de hoje).
-- [ ] O Histórico a 390 abre e fecha os detalhes do mesmo jeito; a 1280, nada muda nas duas telas.
+- [x] A 390, "Detalhes" abre a folha. Esc, o toque no véu e o "Fechar" fecham a folha e devolvem o foco ao botão que a abriu.
+- [x] O foco fica preso na folha, e uma confirmação ou o Ctrl+K aberto por cima recebe o Tab (regra de hoje).
+- [x] O Histórico a 390 abre e fecha os detalhes do mesmo jeito; a 1280, nada muda nas duas telas.
+**Feito (11/12):** véu `div` irmão (`lg:hidden`), classe `sheet` no `<aside>` (altura `fit-content`), "Fechar" com ícone x-mark; sem teste novo (véu é `sheet = false` no HTML). Capturas `28-*.png`. Nova conversa ganhou `.inbox-modal`.
 **Verificação:** `tests/js/ticket-details-trap`, `tests/js/storage-blocked`, `--filter "TicketDetailsBlocks|InboxHeader|HistoryPage"`; DevTools a 390, 1100 e 1280 (Inbox e Histórico).
 **Arquivos:** `components/ticket-details.blade.php`, `resources/js/ticket-details.js`, `app.css`
 **Testes que mudam:** conferir `InboxHeaderTest` e `TicketDetailsBlocksTest` (o texto "Voltar à conversa"); `ticket-details-trap.test.mjs` se o véu entrar no estado.
