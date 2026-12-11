@@ -507,6 +507,7 @@ Rodadas de perguntas de 11/12. Onde não diz o contrário, vale a opção recome
 - **30 · Automação sai do celular:** abaixo de 1024 px some do "Mais"; quem abre um link da Automação vê "A Automação abre só no computador" e um botão para a Fila. O editor só leitura deixa de existir.
 - **31 · Configuração como a especificação:** 720 px numa coluna, grupos "Atendimento", "Equipe", "Canais e integrações", "Empresa e sistema"; **Feriados e Encerramento automático viram páginas próprias**, e Motivos de encerramento fica em página separada.
 - **Perguntas do planejador (11/12):** P1 offline não recebe da Automação (como inativo); P2 "Recentes" = últimos 20 de até 7 dias; P3 estado ativo também aparece como evento em "Recentes" (orquestrador); P4 SLA e primeira resposta por pessoa = hoje; P5 Ctrl+K lista a Automação no celular e ela abre com o aviso (orquestrador); P6 nada novo na conversa do celular depois de fechar o toast.
+- **Um número só de "fora do SLA" (11/12):** o resumo de urgência da Fila deixa de contar as conversas com alarme silenciado, igual ao sino, ao menu lateral e ao selo da barra inferior. Revoga a diferença intencional da Fase 2 (teste "inclusive silenciado" de 9fd26654 muda). O card continua com o tempo em vermelho.
 - **Fase 3 pendente · topo da Fila no celular: compactar** (resumo de urgência numa linha, menos espaço entre os blocos; nada some).
 
 #### Como as decisões que mudaram viram tarefas (planejador, 11/12)
