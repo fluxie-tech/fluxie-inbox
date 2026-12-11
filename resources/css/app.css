@@ -855,6 +855,13 @@ html:has([data-page-layout]) {
     /* Cabeçalho dos blocos do painel de detalhes (x-disclosure): 36 -> 44. */
     summary.min-h-9 { min-height: 2.75rem; }
     [data-conversation-footer] textarea { min-height: 2.75rem; }
+    /* "Manter conectado" do Entrar: a linha toda (caixa de 18 px + rótulo) é alvo de 44; o `::before` da caixa cobre os 44 sem mudar o desenho. */
+    [data-remember-field] { min-height: 2.75rem; }
+    [data-remember-field] [data-flux-label] { min-height: 2.75rem; display: flex; align-items: center; }
+    [data-remember-field] ui-checkbox { position: relative; }
+    [data-remember-field] ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
+    /* "Limpar campo" dos campos com `clearable`: o botão xs tem 24 px; no toque, 44. */
+    [data-flux-clear-button] { width: 2.75rem; height: 2.75rem; }
     /* Abas Mensagem/Nota privada do compositor: o mesmo trilho de 44 e itens de 40 do segmentado do Flux. */
     [data-testid="composer-modes"] [role="tablist"] { height: 2.75rem; padding: 1px; }
     [data-testid="composer-modes"] [role="tab"] { min-height: 2.5rem; position: relative; }

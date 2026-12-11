@@ -28,8 +28,8 @@
                 required
             />
 
-            {{-- O rótulo leva min-h-6: alvo de 24 px (WCAG 2.5.8) sem mudar o desenho. --}}
-            <flux:field variant="inline" class="items-center">
+            {{-- No toque a linha inteira tem 44 px (regra `data-remember-field` no app.css); no mouse o rótulo leva min-h-6 (24 px, WCAG 2.5.8). --}}
+            <flux:field variant="inline" class="items-center" data-remember-field>
                 <flux:checkbox name="remember" :checked="old('remember')" class="text-sm" />
                 <flux:label class="min-h-6">Manter conectado</flux:label>
             </flux:field>
