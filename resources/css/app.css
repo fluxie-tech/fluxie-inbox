@@ -939,10 +939,11 @@ html:has([data-page-layout]) {
     .table-cards-label { display: inline; margin-inline-end: .5rem; font-size: .75rem; color: var(--color-ink-3); }
 }
 
-/* "Mais filtros" do Histórico: <details> nativo abaixo de `lg`; de `lg` para cima os campos ficam sempre à mostra (o conteúdo do <details> fechado é mostrado e o sumário some). Sem `::details-content` (navegador antigo) o sumário continua à vista para abrir. */
+/* "Mais filtros" do Histórico: <details> nativo abaixo de `lg`; de `lg` para cima os campos ficam sempre à mostra, soltos na linha dos filtros (o <details> e o conteúdo dele viram `contents`, então a ordem na tela é a do DOM) e o sumário some. Sem `::details-content` (navegador antigo) o sumário continua à vista para abrir. */
 @media (width >= 64rem) {
     @supports selector(details::details-content) {
-        .filters-more::details-content { content-visibility: visible; }
+        .filters-more { display: contents; }
+        .filters-more::details-content { content-visibility: visible; display: contents; }
         .filters-more > summary { display: none; }
     }
 }

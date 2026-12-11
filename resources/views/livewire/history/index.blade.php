@@ -26,7 +26,9 @@
                     </div>
                 @endif
 
-                <div wire:key="history-search" class="min-w-0 basis-full lg:w-80 lg:basis-auto">
+                {{-- Busca e período: uma linha só de `lg` para cima, e a dos demais campos fica logo abaixo (a mesma altura com ou sem datas); em `2xl` cabe tudo numa linha. Abaixo de `lg` os campos são soltos na coluna. --}}
+                <div class="max-lg:contents lg:flex lg:basis-full lg:flex-wrap lg:items-end lg:gap-2 2xl:contents">
+                <div wire:key="history-search" class="min-w-0 basis-full lg:w-80 lg:basis-auto 2xl:w-auto 2xl:max-w-sm 2xl:min-w-40 2xl:flex-1">
                     <flux:input class="min-w-0" icon="magnifying-glass" aria-label="Buscar no histórico" placeholder="Contato, protocolo ou texto" wire:model.live.debounce.400ms="q" clearable />
                 </div>
 
@@ -38,20 +40,21 @@
                         <flux:select.option value="custom">Personalizado</flux:select.option>
                     </flux:select>
                 </div>
+                </div>
 
-                <details wire:ignore.self class="filters-more group basis-full lg:min-w-0 lg:flex-1 lg:basis-0">
+                <details wire:ignore.self class="filters-more group basis-full">
                     <summary class="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden [@media(hover:none)]:min-h-11">
                         <flux:icon.chevron-right class="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
                         Mais filtros{{ $moreFilters > 0 ? " ({$moreFilters})" : '' }}
                     </summary>
 
-                    <div class="grid grid-cols-2 items-end gap-2 pt-2 lg:flex lg:flex-wrap lg:pt-0">
+                    <div class="grid grid-cols-2 items-end gap-2 pt-2 lg:contents">
                         @if ($period === 'custom')
                             <div class="min-w-0 lg:w-36"><flux:input type="date" size="sm" label="De" wire:model.live="from" /></div>
                             <div class="min-w-0 lg:w-36"><flux:input type="date" size="sm" label="Até" wire:model.live="to" /></div>
                         @endif
 
-                        <div class="min-w-0 lg:w-44">
+                        <div class="min-w-0 lg:w-38">
                             <flux:select size="sm" wire:model.live="sectorId" label="Setor">
                                 <flux:select.option value="">Todos</flux:select.option>
                                 @foreach ($sectors as $sector)
@@ -61,7 +64,7 @@
                         </div>
 
                         @if ($agents !== null)
-                            <div class="min-w-0 lg:w-44">
+                            <div class="min-w-0 lg:w-38">
                                 <flux:select size="sm" wire:model.live="userId" label="Atendente">
                                     <flux:select.option value="">Todos</flux:select.option>
                                     @foreach ($agents as $agent)
@@ -71,7 +74,7 @@
                             </div>
                         @endif
 
-                        <div class="min-w-0 lg:w-44 {{ $agents === null ? 'col-span-2' : '' }}">
+                        <div class="min-w-0 lg:w-38 {{ $agents === null ? 'col-span-2' : '' }}">
                             <flux:select size="sm" wire:model.live="outcome" label="Motivo">
                                 <flux:select.option value="">Todos</flux:select.option>
                                 @foreach ($outcomes as $item)
@@ -91,13 +94,13 @@
         <div class="min-h-0 flex-1 overflow-y-auto">
             <x-skeleton-rows shape="table" wire:loading.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" />
 
-            {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
+            {{-- De `lg` até `xl` o Motivo sai da tabela (cabe no painel da conversa): sem ele o Contato e o "Encerrado em" ficam inteiros sem rolar. Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
             <div wire:loading.remove.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" class="p-3 lg:m-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-0">
                 {{-- Sem tickets não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
                 @if ($tickets->isEmpty())
                     <x-empty-state icon="archive-box" title="Nenhum ticket encerrado com esses filtros." description="Ajuste o período ou os filtros." />
                 @else
-                    <flux:table data-testid="history-table" role="table" class="table-cards w-full lg:min-w-[60rem]">
+                    <flux:table data-testid="history-table" role="table" class="table-cards w-full lg:min-w-[48rem] xl:min-w-[60rem]">
                         {{-- <thead> à mão: o flux:table.columns não repassa atributos ao <tr>, e o `role="row"` precisa estar nele. --}}
                         <thead role="rowgroup" class="bg-canvas" data-flux-columns>
                             <tr role="row">
@@ -105,7 +108,7 @@
                                 <flux:table.column role="columnheader" class="w-28 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Protocolo</span></flux:table.column>
                                 <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Setor</span></flux:table.column>
                                 <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Atendente</span></flux:table.column>
-                                <flux:table.column role="columnheader" class="w-56 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Motivo</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-56 max-xl:lg:hidden lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Motivo</span></flux:table.column>
                                 <flux:table.column role="columnheader" class="w-24 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Duração</span></flux:table.column>
                                 <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrado em</span></flux:table.column>
                             </tr>
@@ -124,7 +127,7 @@
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Protocolo</span><span class="font-mono text-xs tabular-nums text-ink-2">{{ $item->protocol }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Setor</span><span class="text-xs text-ink-2">{{ $item->sector?->name ?? 'Sem setor' }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" :data-empty="$item->assignee ? null : true" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Atendente</span><span class="text-xs text-ink-2">{{ $item->assignee?->name ?? '—' }}</span></flux:table.cell>
-                                    <flux:table.cell role="cell" :data-empty="$item->closeReason || $item->closed_reason ? null : true" class="lg:px-4! lg:py-[11px] border-line!">
+                                    <flux:table.cell role="cell" :data-empty="$item->closeReason || $item->closed_reason ? null : true" class="max-xl:lg:hidden lg:px-4! lg:py-[11px] border-line!">
                                         @if ($item->closeReason)
                                             <x-status-badge tone="neutral">{{ $item->closeReason->name }}</x-status-badge>
                                         @elseif ($item->closed_reason)
