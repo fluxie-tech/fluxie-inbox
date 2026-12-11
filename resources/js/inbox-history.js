@@ -95,7 +95,10 @@ export function syncInboxHistory(source) {
     initial = false;
 
     if (plan.type === 'seed') {
-        window.history.replaceState({ ...window.history.state, ...mark(0, null) }, '', urlFor(null));
+        // A entrada é do Livewire e guarda `alpine.url` (com ?ticket=): sem reescrevê-la, o voltar depois de recarregar a busca de novo e reabre a conversa.
+        const queue = { ...window.history.state, ...mark(0, null) };
+        if (queue.alpine?.url) queue.alpine = { ...queue.alpine, url: new URL(urlFor(null), window.location.href).href };
+        window.history.replaceState(queue, '', urlFor(null));
         // Folha já aberta nesta primeira leitura (aberta logo após carregar): a conversa ganha a própria entrada antes, senão o primeiro voltar pularia da folha direto à Fila.
         window.history.pushState(mark(1, ui.ticketId), '', urlFor(ui.ticketId));
         if (ui.level === 2) window.history.pushState(mark(2, ui.ticketId), '', urlFor(ui.ticketId));

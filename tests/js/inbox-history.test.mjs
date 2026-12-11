@@ -110,6 +110,24 @@ test('link direto com ?ticket=: a Fila vira a entrada de baixo e a conversa a de
     unbindInboxHistory();
 });
 
+test('link direto aberto por wire:navigate: a entrada da Fila leva também a URL do Livewire sem ?ticket=, para o voltar depois de recarregar não reabrir a conversa', () => {
+    const win = fakeWindow({
+        state: { alpine: { url: 'http://localhost:8000/inbox?ticket=19', snapshotIdx: 'k' } },
+        href: 'http://localhost:8000/inbox?ticket=19',
+    });
+    bindInboxHistory(controller({ ticketId: 19, sheet: false }));
+
+    let queueEntry;
+    const replace = win.history.replaceState;
+    win.history.replaceState = (s, t, url) => { queueEntry = s; replace(s, t, url); };
+
+    syncInboxHistory('ticket');
+
+    assert.equal(queueEntry.alpine.url, 'http://localhost:8000/inbox');
+    assert.equal(queueEntry.alpine.snapshotIdx, 'k');
+    unbindInboxHistory();
+});
+
 test('folha aberta antes da primeira leitura (logo após carregar): a conversa ganha a própria entrada, para o primeiro voltar fechar só a folha', () => {
     const win = fakeWindow({ state: null, href: 'http://localhost:8000/inbox?ticket=11' });
     bindInboxHistory(controller({ ticketId: 11, sheet: true }));
