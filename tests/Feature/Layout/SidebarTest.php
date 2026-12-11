@@ -5,11 +5,13 @@ namespace Tests\Feature\Layout;
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Livewire\Navigation\QueueItem;
 use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -37,6 +39,14 @@ class SidebarTest extends TestCase
         return $node instanceof \DOMElement ? $node : null;
     }
 
+    /** A Fila do menu é `lazy`: o que ela mostra (selos, ponto, nome) sai do componente carregado, não do HTML inicial da página. */
+    private function queue(): \DOMXPath
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+
+        return $this->xpath(Livewire::test(QueueItem::class)->html());
+    }
+
     private function linksTo(string $html, string $route): int
     {
         // A busca Ctrl+K (o <dialog>) e a barra inferior do celular repetem as telas; aqui só contam os links da barra lateral.
@@ -51,14 +61,18 @@ class SidebarTest extends TestCase
         $this->assertSame(['Buscar Ctrl K', 'Buscar'], array_map(fn ($button) => $button->getAttribute('aria-label'), iterator_to_array($buttons)));
     }
 
-    /** O sino carrega sob demanda (`lazy`): a cópia escondida pelo breakpoint nunca carrega, então o id do aviso de som fica único em cada tela. */
+    /** O sino e a Fila carregam sob demanda (`lazy`) nas duas cópias (barra lateral ou superior, e barra inferior): só a que está à vista carrega, sem id de áudio repetido nem contagem em dobro. */
     #[DataProvider('pages')]
-    public function test_cada_pagina_tem_no_maximo_um_sino_com_os_ids_de_audio(string $url): void
+    public function test_as_copias_do_sino_e_da_fila_carregam_so_quando_vistas(string $url): void
     {
-        $html = $this->page(UserRole::ADMIN, $url);
+        preg_match_all('/wire:snapshot="([^"]*)"/', $this->page(UserRole::ADMIN, $url), $found);
 
-        foreach (['alerts-audio-enable', 'alerts-audio-status'] as $id) {
-            $this->assertLessThanOrEqual(1, substr_count($html, 'id="'.$id.'"'), $url.' '.$id);
+        $snapshots = array_map(fn (string $raw): array => json_decode(html_entity_decode($raw, ENT_QUOTES), true), $found[1]);
+        $copies = array_values(array_filter($snapshots, fn (array $snapshot): bool => in_array($snapshot['memo']['name'], ['alerts.bell', 'navigation.queue-item'], true)));
+
+        $this->assertSame(['alerts.bell', 'navigation.queue-item', 'alerts.bell', 'navigation.queue-item'], array_map(fn (array $snapshot): string => $snapshot['memo']['name'], $copies), $url);
+        foreach ($copies as $snapshot) {
+            $this->assertFalse($snapshot['memo']['lazyLoaded'] ?? 'sem lazy', $snapshot['memo']['name'].' em '.$url);
         }
     }
 
@@ -159,7 +173,7 @@ class SidebarTest extends TestCase
             'status' => TicketStatus::EM_ATENDIMENTO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $dot = $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-dot"]')->item(0);
+        $dot = $this->queue()->query('//*[@data-test="queue-dot"]')->item(0);
 
         $this->assertStringContainsString('bg-danger', (string) $dot?->getAttribute('class'));
         $this->assertSame('true', $dot?->getAttribute('aria-hidden'));
@@ -170,7 +184,7 @@ class SidebarTest extends TestCase
     {
         Ticket::factory()->count(3)->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
 
-        $dot = $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-dot"]')->item(0);
+        $dot = $this->queue()->query('//*[@data-test="queue-dot"]')->item(0);
 
         $this->assertStringContainsString('bg-accent', (string) $dot?->getAttribute('class'));
         $this->assertSame('true', $dot?->getAttribute('aria-hidden'));
@@ -182,10 +196,10 @@ class SidebarTest extends TestCase
     {
         Ticket::factory()->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
 
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
+        $sidebar = $this->xpath($this->page(UserRole::ADMIN));
 
-        $this->assertStringContainsString('bg-(--sidebar-bg)', (string) $xpath->query('//ui-sidebar')->item(0)?->getAttribute('class'));
-        $this->assertStringContainsString('ring-(--sidebar-bg)', (string) $xpath->query('//*[@data-test="queue-dot"]')->item(0)?->getAttribute('class'));
+        $this->assertStringContainsString('bg-(--sidebar-bg)', (string) $sidebar->query('//ui-sidebar')->item(0)?->getAttribute('class'));
+        $this->assertStringContainsString('ring-(--sidebar-bg)', (string) $this->queue()->query('//*[@data-test="queue-dot"]')->item(0)?->getAttribute('class'));
     }
 
     /** Fechada, o botão de expandir fica sempre à vista (o padrão do Flux só o mostra no hover, e sem mouse não haveria como reabrir). */
@@ -237,7 +251,7 @@ class SidebarTest extends TestCase
             'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $link = $this->xpath($this->page(UserRole::ADMIN))->query('//a[@data-flux-sidebar-item][1]')->item(0);
+        $link = $this->queue()->query('//a[@data-flux-sidebar-item][1]')->item(0);
 
         $this->assertSame('Fila 1 3: 3 aguardando, 1 com SLA estourado', $link?->getAttribute('aria-label'));
     }
@@ -247,7 +261,7 @@ class SidebarTest extends TestCase
     {
         $normalize = fn (string $text): string => mb_strtolower(trim((string) preg_replace('/\s+/', ' ', $text)));
         $check = function () use ($normalize): void {
-            foreach ($this->xpath($this->page(UserRole::ADMIN))->query('//a[@data-flux-sidebar-item]') as $link) {
+            foreach ($this->queue()->query('//a[@data-flux-sidebar-item]') as $link) {
                 $this->assertStringContainsString($normalize($link->textContent), $normalize($link->getAttribute('aria-label')), $link->getAttribute('aria-label'));
             }
         };
@@ -281,7 +295,7 @@ class SidebarTest extends TestCase
     {
         Ticket::factory()->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
 
-        $badge = $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-badge"]')->item(0);
+        $badge = $this->queue()->query('//*[@data-test="queue-badge"]')->item(0);
 
         $this->assertNotNull($badge);
         $this->assertFalse($badge->hasAttribute('aria-label'));
@@ -298,14 +312,14 @@ class SidebarTest extends TestCase
 
     public function test_sem_pendencia_nao_ha_ponto_da_fila(): void
     {
-        $this->assertSame(0, $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-dot"]')->length);
+        $this->assertSame(0, $this->queue()->query('//*[@data-test="queue-dot"]')->length);
     }
 
     public function test_ponto_da_fila_so_aparece_com_a_sidebar_fechada(): void
     {
         Ticket::factory()->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
 
-        $class = (string) $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-dot"]')->item(0)?->getAttribute('class');
+        $class = (string) $this->queue()->query('//*[@data-test="queue-dot"]')->item(0)?->getAttribute('class');
 
         $this->assertStringContainsString('hidden', $class);
         $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:block', $class);
@@ -319,7 +333,7 @@ class SidebarTest extends TestCase
             'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
+        $xpath = $this->queue();
 
         $this->assertSame('3', trim($xpath->query('//*[@data-test="queue-badge"]')->item(0)?->textContent ?? ''));
         $this->assertSame('1 com SLA estourado', $xpath->query('//*[@data-test="sla-badge"]')->item(0)?->getAttribute('aria-label'));
@@ -332,7 +346,7 @@ class SidebarTest extends TestCase
             'status' => TicketStatus::EM_ATENDIMENTO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
+        $xpath = $this->queue();
 
         $this->assertSame(1, $xpath->query('//*[@data-test="sla-badge"]')->length);
         $this->assertSame(0, $xpath->query('//*[@data-test="queue-badge"]')->length);
@@ -344,14 +358,14 @@ class SidebarTest extends TestCase
             'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $sla = $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="sla-badge"]')->item(0);
+        $sla = $this->queue()->query('//*[@data-test="sla-badge"]')->item(0);
 
         $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:hidden', (string) $sla?->getAttribute('class'));
     }
 
     public function test_sem_pendencia_nao_ha_selo(): void
     {
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
+        $xpath = $this->queue();
 
         $this->assertSame(0, $xpath->query('//*[@data-test="queue-badge"]')->length);
         $this->assertSame(0, $xpath->query('//*[@data-test="sla-badge"]')->length);

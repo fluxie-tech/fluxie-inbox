@@ -63,10 +63,14 @@ class QueueItem extends Component
         return $user === null ? ['waiting' => 0, 'breached' => 0] : app(SidebarState::class)->counts($user);
     }
 
-    /** Enquanto a cópia da barra (`lazy`) não chegou: o link sem selo, no mesmo lugar. */
-    public function placeholder(): View
+    /** Enquanto a cópia (`lazy`, do menu lateral ou da barra) não chegou: o link sem selo, no mesmo lugar. */
+    public function placeholder(array $params = []): View
     {
-        return view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'counts' => ['waiting' => 0, 'breached' => 0], 'current' => request()->routeIs('inbox')]);
+        $current = request()->routeIs('inbox');
+
+        return ($params['bar'] ?? false)
+            ? view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'badge' => 0, 'current' => $current])
+            : view('livewire.navigation.queue-item', ['item' => $this->item(), 'counts' => ['waiting' => 0, 'breached' => 0], 'current' => $current]);
     }
 
     private function item(): ?NavItem
@@ -82,10 +86,9 @@ class QueueItem extends Component
             $this->counts = $this->currentCounts();
         }
 
-        return view($this->bar ? 'livewire.navigation.queue-item-bar' : 'livewire.navigation.queue-item', [
-            'item' => $this->item(),
-            'counts' => $this->counts,
-            'current' => $this->current,
-        ]);
+        // A barra só tem o selo vermelho: o número é o de estourados, nunca o de aguardando (decisão 3).
+        return $this->bar
+            ? view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'badge' => $this->counts['breached'], 'current' => $this->current])
+            : view('livewire.navigation.queue-item', ['item' => $this->item(), 'counts' => $this->counts, 'current' => $this->current]);
     }
 }

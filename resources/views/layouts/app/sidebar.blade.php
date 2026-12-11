@@ -31,9 +31,9 @@
                 </flux:sidebar.item>
 
                 @foreach ($nav->primary(auth()->user()) as $item)
-                    {{-- A Fila é um componente próprio: os selos se atualizam ao vivo (Livewire), o resto do menu só ao navegar. --}}
+                    {{-- A Fila é um componente próprio: os selos se atualizam ao vivo (Livewire), o resto do menu só ao navegar. `lazy`, como a cópia da barra: só a que está à vista carrega, e cada `ticket.updated` conta uma vez só. --}}
                     @if ($item->route === 'inbox')
-                        <livewire:navigation.queue-item :current="request()->routeIs($item->match)" />
+                        <livewire:navigation.queue-item lazy :current="request()->routeIs($item->match)" />
                     @else
                         <flux:sidebar.item :href="route($item->route)" :current="request()->routeIs($item->match)" aria-label="{{ $item->label }}" wire:navigate>
                             <x-slot:icon>

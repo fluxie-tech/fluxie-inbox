@@ -67,29 +67,31 @@ class QueueItemTest extends TestCase
 
     /** Decisão 3: o selo da barra inferior é o mesmo número do menu lateral (sem os silenciados) e só o vermelho, sem o de aguardando. */
     #[DataProvider('selosDaBarra')]
-    public function test_o_selo_da_barra_inferior_e_o_mesmo_numero_do_menu_lateral(int $estourados, int $silenciados, ?string $nome): void
+    public function test_o_selo_da_barra_inferior_e_o_mesmo_numero_do_menu_lateral(int $estourados, int $silenciados, ?string $nome, int $aguardando = 0): void
     {
         $this->actingAs($user = User::factory()->create());
         $channel = Channel::factory()->connected()->create();
         $overdue = ['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5)];
         Ticket::factory()->count($estourados)->for($channel)->create($overdue);
         Ticket::factory()->count($silenciados)->for($channel)->create($overdue + ['sla_alarm_muted_at' => now()]);
+        Ticket::factory()->count($aguardando)->for($channel)->create(['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subMinute()]);
 
         $menu = Livewire::test(QueueItem::class);
         $barra = Livewire::test(QueueItem::class, ['bar' => true]);
 
         $this->assertSame($estourados, app(SidebarState::class)->counts($user)['breached']);
-        $barra->assertSet('counts.breached', $menu->get('counts.breached'))->assertDontSee('aguardando');
+        $barra->assertSet('counts.breached', $menu->get('counts.breached'))->assertViewHas('badge', $estourados)->assertDontSee('aguardando');
         $nome === null ? $barra->assertDontSee('SLA estourado') : $barra->assertSee($nome);
     }
 
-    /** @return array<string, array{int, int, ?string}> */
+    /** @return array<string, array{int, int, ?string, 2?: int}> */
     public static function selosDaBarra(): array
     {
         return [
             'sem estourado' => [0, 0, null],
             'com estourados' => [2, 0, '2 com SLA estourado'],
             'um silenciado não conta' => [1, 1, '1 com SLA estourado'],
+            'aguardando sem estourar não vira número' => [2, 0, '2 com SLA estourado', 3],
         ];
     }
 
