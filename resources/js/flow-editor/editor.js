@@ -9,7 +9,7 @@ import { ConnectionPlugin, Presets as ConnectionPresets } from 'rete-connection-
 import { LitPlugin, Presets as LitPresets } from '@retejs/lit-plugin';
 import { MinimapPlugin } from 'rete-minimap-plugin';
 import { getDOMSocketPosition } from 'rete-render-utils';
-import { LitElement, html } from 'lit';
+import { LitElement, css, html } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { History, ICONS, arrange, categoryOf, connectionPath, duplicate, fitPlan, hasPositions, insetScale, previewOf } from './appearance.js';
 import { BLOCKS, defaultData, outputsFor } from './nodes.js';
@@ -68,10 +68,14 @@ function nodeTemplate(node, emit) {
     const inputs = Object.entries(node.inputs).map(([key, input]) => (input ? socket('input', key, input.socket) : null));
     const outputs = Object.entries(node.outputs).map(([key, output]) => (output ? html`<div class="flow-out" data-testid=${`output-${key}`}><span class="flow-out-label">${output.label}</span>${socket('output', key, output.socket)}</div>` : null));
 
+    // Inválido e em execução também ganham ícone no cabeçalho (nome acessível próprio): o estado não depende só da cor da borda.
+    const state = node.invalid ? ['invalid', 'alert', 'Bloco com problema'] : node.active ? ['active', 'running', 'Em execução'] : null;
+
     return html`<div data-node-id=${node.id} class="flow-node ${node.selected ? 'is-selected' : ''} ${node.invalid ? 'is-invalid' : ''} ${node.active ? 'is-active' : ''}" data-category=${categoryOf(node.type)} data-testid="node">
         <div class="flow-head">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[BLOCKS[node.type]?.icon] ?? '')}</svg>
             <span class="flow-title" data-testid="title">${node.label}</span>
+            ${state ? html`<svg class="flow-state flow-state-${state[0]}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label=${state[2]}>${unsafeSVG(ICONS[state[1]])}</svg>` : null}
             ${inputs}
         </div>
         <div class="flow-body">${node.preview.map((line) => html`<p>${line}</p>`)}</div>
@@ -79,12 +83,12 @@ function nodeTemplate(node, emit) {
     </div>`;
 }
 
-// A espessura acompanha o zoom (`--flow-zoom`, posta no canvas): nunca menos de 2,5 px no canvas nem menos de 1,6 px na tela.
+// A espessura acompanha o zoom (`--flow-zoom`, posta no canvas): 2 px no canvas e nunca menos de 1,6 px na tela. A cor é `ink-3` (a `line-strong` fica em 1,4:1 sobre o canvas, abaixo dos 3:1 da WCAG 1.4.11); a ligação do bloco selecionado vai em `accent-content`.
 const CONNECTION_CSS = `
     .flow-conn { position: absolute; overflow: visible !important; width: 9999px; height: 9999px; pointer-events: none; color: var(--color-ink-3, #78716c); }
-    .flow-conn-line { fill: none; stroke: currentColor; stroke-width: max(2.5px, calc(1.6px / var(--flow-zoom, 1))); stroke-linecap: round; transition: stroke 0.12s; }
+    .flow-conn-line { fill: none; stroke: currentColor; stroke-width: max(2px, calc(1.6px / var(--flow-zoom, 1))); stroke-linecap: round; transition: stroke 0.12s; }
     .flow-conn-hit { fill: none; stroke: transparent; stroke-width: max(16px, calc(10px / var(--flow-zoom, 1))); pointer-events: stroke; }
-    .flow-conn:hover { color: var(--color-accent-content, #27272a); }
+    .flow-conn:hover, .flow-conn.is-selected { color: var(--color-accent-content, #27272a); }
 `;
 
 // A bolinha também vive em shadow DOM (dentro de <rete-socket>): a cor da categoria chega por variável CSS herdada.
@@ -93,6 +97,13 @@ const SOCKET_CSS = `
     .dot:hover { transform: scale(1.35); background: var(--color-accent, #27272a); }
 `;
 const socketTemplate = () => html`<style>${SOCKET_CSS}</style><div class="dot"></div>`;
+
+// O minimapa também vive em shadow DOM e nasce no canto inferior direito: aqui ele vai para o inferior esquerdo, nas cores do tema (variáveis herdadas).
+const Minimap = customElements.get('rete-minimap');
+
+if (Minimap && !Minimap.elementStyles.some((s) => s.cssText?.includes('flow-minimap'))) {
+    Minimap.elementStyles = [...Minimap.elementStyles, css`/* flow-minimap */ .minimap { right: auto; left: 16px; bottom: 16px; pointer-events: auto; background: color-mix(in srgb, var(--color-surface) 85%, transparent); border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); }`];
+}
 
 // Elemento próprio porque o Rete só atualiza (seleção, erro, prévia) as propriedades de um elemento já montado, nunca um template solto.
 class FlowNodeElement extends LitElement {
@@ -116,11 +127,11 @@ if (!customElements.get('flow-node')) {
 }
 
 /** A linha: o traço que o Rete calcula, com uma faixa invisível mais larga para o mouse acertar e uma seta no fim. */
-function connectionTemplate({ start, end, path }) {
+function connectionTemplate({ start, end, path }, connection) {
     const d = connectionPath(start, end) || path;
 
     // A linha vive no shadow DOM do wrapper do Rete: o CSS global não chega aqui, então o estilo vai junto.
-    return html`<style>${CONNECTION_CSS}</style><svg class="flow-conn" data-testid="connection">
+    return html`<style>${CONNECTION_CSS}</style><svg class="flow-conn ${connection?.selected ? 'is-selected' : ''}" data-testid="connection">
         <defs><marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L10 5L0 9z" fill="currentColor"/></marker></defs>
         <path class="flow-conn-hit" d=${d}/>
         <path class="flow-conn-line" d=${d} marker-end="url(#flow-arrow)"/>
@@ -138,6 +149,7 @@ export async function createEditor(container, graph, hooks) {
     let history = new History();
     let last = ''; // o último estado guardado no histórico (nós e ligações; as mensagens do bot ficam de fora)
     let timer = null;
+    let current = null; // o bloco selecionado (suas ligações ficam em destaque)
     const newId = () => `n${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
     const snapshot = () => JSON.stringify(api.getGraph());
     const announce = () => hooks.onHistory?.({ canUndo: history.canUndo(), canRedo: history.canRedo() });
@@ -167,7 +179,7 @@ export async function createEditor(container, graph, hooks) {
             socketPositionWatcher: getDOMSocketPosition({ offset: (position) => position }),
             customize: {
                 node: (data) => ({ emit }) => html`<flow-node .data=${data.payload} .emit=${emit}></flow-node>`,
-                connection: () => connectionTemplate,
+                connection: (data) => (props) => connectionTemplate(props, data.payload),
                 socket: () => socketTemplate,
             },
         }),
@@ -202,6 +214,11 @@ export async function createEditor(container, graph, hooks) {
             const stale = editor.getConnections().filter((c) => c.id !== made.id && c.source === made.source && c.sourceOutput === made.sourceOutput);
 
             stale.forEach((c) => queueMicrotask(() => editor.removeConnection(c.id)));
+
+            if (current !== null && (made.source === current || made.target === current)) {
+                made.selected = true;
+                queueMicrotask(() => area.update('connection', made.id));
+            }
         }
 
         if (CHANGES.includes(context.type)) {
@@ -213,6 +230,7 @@ export async function createEditor(container, graph, hooks) {
 
     area.addPipe((context) => {
         if (context.type === 'nodepicked') {
+            highlight(context.data.id);
             hooks.onSelect?.(describe(editor.getNode(context.data.id)));
         } else if (context.type === 'zoomed' || context.type === 'translated') {
             // O fundo pontilhado acompanha o zoom e o arrasto do canvas.
@@ -224,11 +242,26 @@ export async function createEditor(container, graph, hooks) {
         } else if (context.type === 'nodetranslated') {
             changed();
         } else if (context.type === 'pointerdown' && context.data.event.target === container) {
+            highlight(null);
             hooks.onSelect?.(null);
         }
 
         return context;
     });
+
+    /** As ligações do bloco selecionado (nenhum, se `id` for nulo) ficam em destaque. */
+    async function highlight(id) {
+        current = id;
+
+        for (const c of editor.getConnections()) {
+            const on = id !== null && (c.source === id || c.target === id);
+
+            if (Boolean(c.selected) !== on) {
+                c.selected = on;
+                await area.update('connection', c.id);
+            }
+        }
+    }
 
     const describe = (node) => (node ? { id: node.id, type: node.type, data: structuredClone(node.data) } : null);
 
@@ -313,6 +346,7 @@ export async function createEditor(container, graph, hooks) {
     async function restore(state) {
         await draw(JSON.parse(state), { fit: false });
         last = state;
+        current = null;
         hooks.onSelect?.(null);
         hooks.onChange?.();
         announce();
@@ -342,6 +376,7 @@ export async function createEditor(container, graph, hooks) {
             await editor.addNode(node);
             await area.translate(id, { x: (screen.x - x) / k, y: (screen.y - y) / k });
             await selection.select(id, false);
+            highlight(id);
             hooks.onSelect?.(describe(node));
 
             return id;
@@ -423,6 +458,7 @@ export async function createEditor(container, graph, hooks) {
             }
 
             await editor.removeNode(id);
+            current = null;
             hooks.onSelect?.(null);
         },
 
@@ -432,6 +468,7 @@ export async function createEditor(container, graph, hooks) {
             if (node) {
                 await AreaExtensions.zoomAt(area, [node]);
                 await selection.select(id, false);
+                highlight(id);
                 hooks.onSelect?.(describe(node));
             }
         },
@@ -479,6 +516,7 @@ export async function createEditor(container, graph, hooks) {
             await editor.addNode(clone);
             await area.translate(copy.id, { x: copy.x, y: copy.y });
             await selection.select(copy.id, false);
+            highlight(copy.id);
             hooks.onSelect?.(describe(clone));
 
             return copy.id;

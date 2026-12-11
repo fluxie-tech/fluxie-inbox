@@ -1394,8 +1394,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Estados: selecionado (borda `accent` e anel); inválido (borda `danger`, anel e ícone de alerta no cabeçalho); em execução (borda `ok` com anel pulsante, parado em reduced-motion).
 - Conexões de 2 px `line-strong`; a selecionada em `accent`. Minimapa no canto inferior esquerdo a partir de 1100 px.
 **Critérios:**
-- [ ] Os três estados aparecem com borda e ícone/anel (não só cor), nos dois temas.
-- [ ] Arrastar, ligar, desfazer e salvar funcionam como hoje.
+- [x] Os três estados aparecem com borda e ícone/anel (não só cor), nos dois temas.
+- [x] Arrastar, ligar, desfazer e salvar funcionam como hoje.
 **Verificação:** `--filter "AutomationEditor|AutomationSimulator"` + `tests/js/flow-*`; DevTools a 1280 e 1920 (simulador para o "em execução").
 **Arquivos:** `resources/js/flow-editor/editor.js`, `resources/js/flow-editor/nodes.js` (se o resumo vier de lá), `app.css`
 **Testes que mudam:** `tests/js/flow-appearance.test.mjs` (se conferir o template).

@@ -552,10 +552,10 @@ flow-node { display: block; }
     position: relative;
     width: 230px;
     border: 1.5px solid var(--color-line);
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--color-surface);
     color: var(--color-ink);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+    box-shadow: var(--shadow-1);
     font-size: 12px;
     cursor: grab;
 }
@@ -567,7 +567,10 @@ flow-node { display: block; }
 .flow-node[data-category='fim'] { --flow-cat: var(--flow-cat-fim); }
 .flow-node.is-selected { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 40%, transparent); }
 .flow-node.is-invalid { border-color: var(--color-danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 30%, transparent); }
-.flow-node.is-active { border-color: var(--color-ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-ok) 35%, transparent); }
+/* Em execução: a borda `ok` e o anel pulsam (o pulso para com reduced-motion); o ícone do cabeçalho repete o estado sem depender da cor. */
+.flow-node.is-active { border-color: var(--color-ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-ok) 35%, transparent); animation: flow-pulse 1.6s ease-in-out infinite; }
+@keyframes flow-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-ok) 10%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .flow-node.is-active { animation: none; } }
 
 .flow-head {
     position: relative;
@@ -575,7 +578,7 @@ flow-node { display: block; }
     align-items: center;
     gap: 6px;
     padding: 8px 10px;
-    border-radius: 8px 8px 0 0;
+    border-radius: calc(var(--radius-lg) - 1.5px) calc(var(--radius-lg) - 1.5px) 0 0;
     border-bottom: 1px solid var(--color-line);
     background: var(--color-canvas);
     color: var(--color-ink);
@@ -583,7 +586,12 @@ flow-node { display: block; }
 }
 /* A categoria do bloco aparece só no ícone (o SVG desenha com currentColor). */
 .flow-head svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--flow-cat); }
-.flow-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
+.flow-head svg.flow-state { width: 16px; height: 16px; }
+.flow-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
+/* Ícone do estado (alerta, em execução): o desenho, não só a cor, diz que o bloco está assim. */
+.flow-head svg.flow-state { margin-inline-start: auto; }
+.flow-head .flow-state-invalid { color: var(--color-danger); }
+.flow-head .flow-state-active { color: var(--color-ok); }
 
 .flow-body { padding: 6px 10px; color: var(--color-ink-2); overflow-wrap: anywhere; }
 .flow-body p { margin: 0; line-height: 18px; }
@@ -596,10 +604,10 @@ flow-node { display: block; }
 .flow-socket-input { left: -8px; }
 .flow-socket-output { right: -8px; }
 
-/* O minimapa do editor só aparece com largura para não cobrir o canvas nem o painel de propriedades. */
+/* O minimapa do editor só aparece com largura para não cobrir o canvas nem o painel de propriedades; o quadro dele (canto inferior esquerdo) é posto em editor.js. */
 .flow-canvas rete-minimap { display: none; }
 @media (min-width: 1100px) {
-    .flow-canvas rete-minimap { display: block; filter: grayscale(1); }
+    .flow-canvas rete-minimap { display: block; position: absolute; inset: 0; pointer-events: none; filter: grayscale(1); }
 }
 
 /* Faixa de aviso dispensada (resources/js/alert-dismiss.js): some da tela e do leitor de tela, mas fica no DOM (o som repetido depende dela). */

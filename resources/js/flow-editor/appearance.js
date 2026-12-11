@@ -24,6 +24,8 @@ export const ICONS = {
     forward: '<path d="M4 12h14M13 6l6 6-6 6"/>',
     note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+    running: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
 };
 
 const BY_TYPE = {
