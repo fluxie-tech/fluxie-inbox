@@ -27,7 +27,7 @@
 
             {{-- Os filtros aplicam na hora, como os da Auditoria; os presets do período só escolhem o "De", e "Personalizado" mostra as datas. --}}
             <div wire:key="history-filters" class="grid grid-cols-2 gap-2">
-                <flux:select size="sm" wire:model.live="period" label="Período">
+                <flux:select size="sm" wire:model.live="period" label="Período" class="pe-7!">
                     <flux:select.option value="hoje">Hoje</flux:select.option>
                     <flux:select.option value="7">7 dias</flux:select.option>
                     <flux:select.option value="30">30 dias</flux:select.option>
@@ -42,8 +42,8 @@
                 </flux:select>
 
                 @if ($period === 'custom')
-                    <flux:input type="date" size="sm" label="De" wire:model.live="from" />
-                    <flux:input type="date" size="sm" label="Até" wire:model.live="to" />
+                    <flux:input type="date" size="sm" label="De" class="min-w-0" wire:model.live="from" />
+                    <flux:input type="date" size="sm" label="Até" class="min-w-0" wire:model.live="to" />
                 @endif
 
                 @if ($agents !== null)
