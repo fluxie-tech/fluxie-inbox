@@ -276,6 +276,13 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
 /* Modais Transferir e Encerrar: fundo surface e shadow-3 (o Flux põe zinc e a sombra do tema claro; a variável troca sozinha no escuro, a utilidade do Tailwind não). */
 .inbox-modal { background-color: var(--color-surface); box-shadow: var(--shadow-3); }
 
+/* X "Fechar" dos modais e folhas do Flux: zinc-400 no claro dá 2,62:1 e o ícone precisa de 3:1 (WCAG 1.4.11); usa ink-3, que troca sozinho no escuro, e ink ao passar o mouse. */
+/* Na camada utilities: o text-zinc-400! do Flux é !important, e entre !important a camada decide antes da especificidade. */
+@layer utilities {
+    [data-flux-modal] [data-flux-button][class~="text-zinc-400!"]:not(:hover) { color: var(--color-ink-3) !important; }
+    [data-flux-modal] [data-flux-button][class~="text-zinc-400!"]:hover { color: var(--color-ink) !important; }
+}
+
 /* Folha (Transferir, Encerrar, Nova conversa e o painel de detalhes, que é um <aside> com `fixed inset-0`: a altura pelo conteúdo e a margem auto o descem para baixo): abaixo de lg o <dialog> desce para baixo, com alça, até 88 % da altura e véu black/40; de 640 a 1023 px, no máximo 640 px, centrada. Acima de lg segue o modal central. */
 @media (width < 64rem) {
     .sheet {
