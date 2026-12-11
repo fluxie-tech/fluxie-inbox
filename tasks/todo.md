@@ -1242,7 +1242,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** S
 
 ### Checkpoint U (55 a 57): instalação
-- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [x] Suíte, `tests/js`, PHPStan, Pint e build verdes.
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, **num banco descartável**: Instalar (erro e sucesso), os três passos, QR, Restauração (etapas, sucesso e falha).
 
 ## Tarefa 58: Lista de Contatos e o padrão "linha vira card"  [testes]
