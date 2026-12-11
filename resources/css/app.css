@@ -814,6 +814,7 @@ html:has([data-page-layout]) {
 @media (hover: none) {
     .inbox-modal label:has(> input[type="radio"]), .inbox-modal ul[aria-label="Contatos"] button { min-height: 2.75rem; }
     [data-message-actions] [role="menuitem"] { min-height: 2.75rem; }
+    [data-palette-option] { min-height: 2.75rem; }
     [data-message-actions] [aria-label="Reagir"] { flex-wrap: wrap; }
     [data-message-actions] [aria-label="Reagir"] [role="menuitem"] { min-width: 2.75rem; }
 }

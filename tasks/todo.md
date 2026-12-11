@@ -907,8 +907,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Rodapé com as teclas: "↑↓ navegar · Enter abrir · Esc fechar", em `ink-3`.
 - A 390, o diálogo ocupa a largura menos 2 rem, como hoje.
 **Critérios:**
-- [ ] Buscar, navegar com setas, abrir com Enter e fechar com Esc funcionam como hoje.
-- [ ] Um nome com `<` ou `&` aparece como texto, com o trecho destacado.
+- [x] Buscar, navegar com setas, abrir com Enter e fechar com Esc funcionam como hoje.
+- [x] Um nome com `<` ou `&` aparece como texto, com o trecho destacado.
 **Verificação:** `--filter "Palette"` + `tests/js/command-palette`; DevTools a 1280 e 390.
 **Arquivos:** `layouts/app/sidebar.blade.php`, `livewire/search/palette.blade.php`, `app/Livewire/Search/Palette.php` (destaque), `app.css`
 **Testes que mudam:** `PaletteTest` (cenário novo: destaque com texto escapado).
