@@ -245,9 +245,10 @@ new #[Title('Segurança')] class extends Component {
 
                             <livewire:pages::settings.two-factor.recovery-codes :$requiresConfirmation />
                         @else
-                            <flux:text variant="subtle">
+                            {{-- ink-2: o zinc-400 do variant="subtle" dá 2,6:1 no claro. --}}
+                            <p class="text-ink-2">
                                 {{ __('When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.') }}
-                            </flux:text>
+                            </p>
 
                             <flux:modal.trigger name="two-factor-setup-modal">
                                 <flux:button
