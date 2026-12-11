@@ -1100,7 +1100,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 ## Tarefa 49b: Apagar as views mortas de senha e e-mail (só com a decisão 9 = B)  [testes]
 **Descrição:** apagar `pages/auth/forgot-password.blade.php`, `reset-password.blade.php` e `verify-email.blade.php` (sem rota) e os testes que só pulam (`PasswordResetTest`, `EmailVerificationTest`). O Fortify continua sem `resetPasswords` e `emailVerification`.
 **Critérios:**
-- [ ] Nenhuma referência às views apagadas (grep) e a suíte verde.
+- [x] Nenhuma referência às views apagadas (grep) e a suíte verde.
 **Verificação:** suíte inteira; `php artisan route:list` igual ao de antes.
 **Arquivos:** as 3 views e os 2 testes
 **Tamanho:** XS
