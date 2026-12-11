@@ -3,7 +3,8 @@
 
 @php
     // "(N) " na frente: as conversas com selo de não lidas (decisão 6); some com zero. O resources/js/tab-title.js o mantém ao vivo.
-    $unread = auth()->user() ? app(\App\Support\SidebarState::class)->unread(auth()->user()) : 0;
+    // Acesso e erros (`$semFila`) não carregam nada da Fila: sem contador no título e sem o módulo de alertas.
+    $unread = ! ($semFila ?? false) && auth()->user() ? app(\App\Support\SidebarState::class)->unread(auth()->user()) : 0;
 @endphp
 <title>
     {{ $unread > 0 ? '('.($unread > 99 ? '99+' : $unread).') ' : '' }}{{ filled($title ?? null) ? $title.' · '.\App\Settings\CompanySettings::name() : \App\Settings\CompanySettings::name() }}
@@ -30,8 +31,8 @@
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-@auth
+@if (auth()->check() && ! ($semFila ?? false))
     {{-- O servidor entrega as preferências; o módulo de alertas decide no navegador (resources/js/alerts.js). --}}
     <meta name="alert-user" content="{{ auth()->id() }}">
     <meta name="alert-settings" content="{{ json_encode(auth()->user()->alertSettings()->toArray(), JSON_THROW_ON_ERROR) }}">
-@endauth
+@endif

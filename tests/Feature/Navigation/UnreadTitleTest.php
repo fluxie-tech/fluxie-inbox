@@ -132,4 +132,15 @@ class UnreadTitleTest extends TestCase
 
         $this->assertStringStartsWith('(2) ', $title());
     }
+
+    public function test_a_tela_de_acesso_nao_traz_o_n_no_titulo_mesmo_com_sessao_ativa(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $this->ticket(1);
+        $this->ticket(1);
+
+        preg_match('/<title>\s*(.*?)\s*<\/title>/s', (string) $this->get(route('password.confirm'))->assertOk()->getContent(), $m);
+
+        $this->assertStringStartsNotWith('(', $m[1]);
+    }
 }
