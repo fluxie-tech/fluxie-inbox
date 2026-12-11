@@ -235,3 +235,5 @@ Sequência (11/12): Fases 3 e 4 seguidas; PR única depois da Fase 4.
 - Foco ao fechar a folha (T28/T35): teste JS só se a lógica ficar em JS.
 - T36: os nomes acessíveis "Enviar" e "Gravar áudio" continuam.
 - SidebarTest: escopar o helper linksTo a ui-sidebar.
+- T37 também dá nome acessível "Fechar" ao X do toast do Flux (texto fixo no componente; resolver no JS do toast ou com o menor ajuste possível).
+- T34 cobre também o cabeçalho da conversa do Histórico a 390 (mesmo componente de linha).
