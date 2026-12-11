@@ -287,7 +287,13 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
         margin: auto auto 0;
         overflow-y: auto;
         border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+        box-shadow: var(--shadow-3);
     }
+    /* Entrada de baixo para cima em duration-slow (docs/redesenho/01-tokens.md): o Flux só faz fade e escala. O arrasto (sheet-drag.js) escreve o transform inline e vence esta regra. */
+    [data-flux-modal] > dialog.sheet { transform: translateY(100%); transition: all var(--duration-base) ease-out allow-discrete; }
+    [data-flux-modal] > dialog.sheet[open] { transform: translateY(0); transition: all var(--duration-slow) ease-out allow-discrete; }
+    @starting-style { [data-flux-modal] > dialog.sheet[open] { transform: translateY(100%); } }
+    aside.sheet { animation: sheet-in var(--duration-slow) ease-out; }
     .sheet::before {
         content: "";
         position: absolute;
@@ -303,6 +309,8 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     /* Com o seletor do Flux no início, para vencer o véu de 10 % dele. */
     [data-flux-modal] > dialog.sheet::backdrop { background-color: rgb(0 0 0 / .4); }
 }
+
+@keyframes sheet-in { from { transform: translateY(100%); } }
 
 /* Toast (docs/redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
 ui-toast-group { width: min(22.5rem, calc(100vw - 2rem)); }
@@ -426,12 +434,16 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
-    ::after {
+    ::after,
+    ::backdrop {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+
+    /* Folhas e diálogos entram sem transição nenhuma (o 0,01 ms acima ainda anima o Flux e o ::backdrop por um quadro). */
+    [data-flux-modal] > dialog, [data-flux-modal] > dialog::backdrop, aside.sheet { transition: none !important; animation: none !important; }
 
     /* As View Transitions animam pseudo-elementos que o `*` acima não pega. */
     ::view-transition-group(*),
@@ -761,6 +773,14 @@ html:has([data-page-layout]) {
     /* Área de toque de 44x44 sem mudar o que se vê: o `::before` transparente é do botão e recebe o toque. */
     .bubble-menu::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
     [data-float] { display: none !important; }
+}
+
+/* Cartões de rádio dos modais (Setor, Para quem, motivo) e contatos achados na Nova conversa; reações e itens do menu "Ações da mensagem" (text-xs, py-1): 44 px no toque. */
+@media (hover: none) {
+    .inbox-modal label:has(> input[type="radio"]), .inbox-modal ul[aria-label="Contatos"] button { min-height: 2.75rem; }
+    [data-message-actions] [role="menuitem"] { min-height: 2.75rem; }
+    [data-message-actions] [aria-label="Reagir"] { flex-wrap: wrap; }
+    [data-message-actions] [aria-label="Reagir"] [role="menuitem"] { min-width: 2.75rem; }
 }
 
 /* Alvos de 44 px no toque (WCAG 2.5.8 e a regra do redesenho). Fora do `@layer`, para valer sobre as classes do Flux, e só sem mouse; no desktop os botões seguem com 32 px. O blade não troca `size`: o CSS leva `sm` e os de ícone a 44 e dá aos pequenos (`xs`, `.urg-overdue`, o reenvio da bolha) a área de 44 por um `::before` transparente, sem mudar o que se vê. */
