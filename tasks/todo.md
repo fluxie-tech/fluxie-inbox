@@ -1390,8 +1390,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - O simulador (`SimulatedEffects`) usa o mesmo `assignable`: diz "entraria na Fila do setor" quando a pessoa está ausente agora.
 - Nenhuma outra entrega muda (Assumir, transferência manual, `ClaimTicket`).
 **Critérios:**
-- [ ] Cenários (data provider): ativa e em uso recebe; ativa e sem uso há 10 min vai para a fila do setor com o aviso da fila; desativada vai para a fila (como hoje); ticket sem setor segue a fila geral.
-- [ ] O simulador diz o mesmo que a entrega real para a mesma pessoa no mesmo momento.
+- [x] Cenários (data provider): ativa e em uso recebe; ativa e sem uso há 10 min vai para a fila do setor com o aviso da fila; desativada vai para a fila (como hoje); ticket sem setor segue a fila geral.
+- [x] O simulador diz o mesmo que a entrega real para a mesma pessoa no mesmo momento.
 **Verificação:** `--filter "LiveEffects|LiveQueue|AutomationSimulator"`.
 **Arquivos:** `app/Services/Bot/Effects/LiveQueue.php`, `tests/Feature/Bot/LiveEffectsTest.php`, `tests/Feature/Livewire/AutomationSimulatorTest.php` (ou `tests/Feature/Bot/BotSimulatorTest.php`)
 **Outras opções:** P1 B exige saber quem está no canal `team` pelo servidor (API HTTP do Reverb): tarefa nova antes desta.
