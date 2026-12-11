@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Hash;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Passkey;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SecurityTest extends TestCase
@@ -137,6 +138,20 @@ class SecurityTest extends TestCase
             ->assertNotDispatched('password-updated');
     }
 
+    public function test_senha_atual_errada_nao_apaga_a_senha_nova_digitada(): void
+    {
+        $this->actingAs(User::factory()->create(['password' => Hash::make('password')]));
+
+        Livewire::test('pages::settings.security')
+            ->set('current_password', 'errada')
+            ->set('password', 'new-password')
+            ->set('password_confirmation', 'new-password')
+            ->call('updatePassword')
+            ->assertSet('current_password', '')
+            ->assertSet('password', 'new-password')
+            ->assertSet('password_confirmation', 'new-password');
+    }
+
     public function test_dona_remove_a_propria_chave_de_acesso(): void
     {
         $user = User::factory()->create();
@@ -185,6 +200,39 @@ class SecurityTest extends TestCase
             ->assertSet('twoFactorEnabled', false)
             ->dispatch('two-factor-enabled')
             ->assertSet('twoFactorEnabled', true);
+    }
+
+    /** @return array<string, array{0: \Closure(): \Illuminate\Support\Carbon, 1: string}> */
+    public static function criacaoDaChave(): array
+    {
+        return [
+            'agora mesmo' => [fn () => now(), 'agora'],
+            'relógio do servidor atrasado em 30 s' => [fn () => now()->addSeconds(30), 'agora'],
+            'há três minutos' => [fn () => now()->subMinutes(3), 'há 3 minutos'],
+        ];
+    }
+
+    #[DataProvider('criacaoDaChave')]
+    public function test_chave_de_acesso_mostra_quando_foi_criada(\Closure $criadaEm, string $texto): void
+    {
+        $user = User::factory()->create();
+        $passkey = $this->passkeyDe($user, 'Notebook');
+        $passkey->forceFill(['created_at' => $criadaEm()])->save();
+        $this->actingAs($user);
+
+        Livewire::test('pages::settings.security')
+            ->assertSet('passkeys', fn (array $lista) => $lista[0]['created_at_diff'] === $texto);
+    }
+
+    public function test_remover_chave_de_acesso_avisa_com_toast(): void
+    {
+        $user = User::factory()->create();
+        $passkey = $this->passkeyDe($user, 'Notebook');
+        $this->actingAs($user);
+
+        Livewire::test('pages::settings.security')
+            ->call('deletePasskey', $passkey->id)
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Chave de acesso removida.');
     }
 
     private function passkeyDe(User $user, string $nome): Passkey

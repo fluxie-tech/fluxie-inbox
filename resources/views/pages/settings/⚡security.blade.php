@@ -79,7 +79,14 @@ new #[Title('Segurança')] class extends Component {
                 'password' => $this->passwordRules(),
             ]);
         } catch (ValidationException $e) {
-            $this->reset('current_password', 'password', 'password_confirmation');
+            // Só some o que errou: quem acertou a senha atual não precisa digitá-la de novo por causa da nova.
+            if ($e->validator->errors()->has('current_password')) {
+                $this->reset('current_password');
+            }
+
+            if ($e->validator->errors()->has('password')) {
+                $this->reset('password', 'password_confirmation');
+            }
 
             throw $e;
         }
@@ -108,8 +115,8 @@ new #[Title('Segurança')] class extends Component {
                 'id' => $passkey->id,
                 'name' => $passkey->name,
                 'authenticator' => $passkey->authenticator,
-                'created_at_diff' => $passkey->created_at->diffForHumans(),
-                'last_used_at_diff' => $passkey->last_used_at?->diffForHumans(),
+                'created_at_diff' => $this->ago($passkey->created_at),
+                'last_used_at_diff' => $passkey->last_used_at ? $this->ago($passkey->last_used_at) : null,
             ])
             ->toArray();
     }
@@ -124,6 +131,16 @@ new #[Title('Segurança')] class extends Component {
         $deletePasskey(auth()->user(), $passkey);
 
         $this->loadPasskeys();
+
+        Flux::toast(variant: 'success', text: 'Chave de acesso removida.', duration: 6000);
+        // A lixeira clicada sai da tela: o foco vai para o título do cartão.
+        $this->dispatch('focus-element', id: 'passkeys-title');
+    }
+
+    /** "agora" para menos de um minuto (também com o relógio do servidor adiantado); depois, o texto do Carbon ("há 3 minutos"). */
+    private function ago(\Carbon\CarbonInterface $moment): string
+    {
+        return $moment->diffInSeconds(now(), false) < 60 ? 'agora' : $moment->diffForHumans();
     }
     /* @end-chisel-passkeys */
 
@@ -145,6 +162,10 @@ new #[Title('Segurança')] class extends Component {
         $disableTwoFactorAuthentication(auth()->user());
 
         $this->twoFactorEnabled = false;
+
+        Flux::toast(variant: 'success', text: 'Duas etapas desligadas.', duration: 6000);
+        // O botão clicado sai da tela: o foco vai para o título do cartão.
+        $this->dispatch('focus-element', id: 'two-factor-title');
     }
     /* @end-chisel-2fa */
 }; ?>
@@ -158,6 +179,8 @@ new #[Title('Segurança')] class extends Component {
                         <form method="POST" wire:submit="updatePassword" class="grid gap-4 pt-2 pb-3">
                             <flux:input
                                 wire:model="current_password"
+                                aria-describedby="current-password-error"
+                                error:id="current-password-error"
                                 :label="__('Current password')"
                                 type="password"
                                 required
@@ -166,6 +189,8 @@ new #[Title('Segurança')] class extends Component {
                             />
                             <flux:input
                                 wire:model="password"
+                                aria-describedby="new-password-error"
+                                error:id="new-password-error"
                                 :label="__('New password')"
                                 type="password"
                                 required
@@ -195,7 +220,7 @@ new #[Title('Segurança')] class extends Component {
 
             {{-- @chisel-2fa --}}
             @if ($canManageTwoFactor)
-                <x-panel title="Duas etapas" subtitle="Além da senha, o login pede um código do seu celular.">
+                <x-panel title="Duas etapas" title-id="two-factor-title" focusable subtitle="Além da senha, o login pede um código do seu celular.">
                     <x-slot:actions>
                         {{-- O estado vai por selo e texto, nunca só pela cor. --}}
                         @if ($twoFactorEnabled)
@@ -210,7 +235,7 @@ new #[Title('Segurança')] class extends Component {
                             <p class="text-ink-2">{{ __('You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}</p>
 
                             <div class="flex justify-start">
-                                <flux:button variant="danger" size="sm" wire:click="disable">
+                                <flux:button variant="danger" size="sm" wire:click="disable" data-confirm="Desligar as duas etapas? A conta volta a pedir só a senha para entrar." data-confirm-label="Desligar" data-confirm-tone="danger">
                                     Desligar as duas etapas
                                 </flux:button>
                             </div>
@@ -237,7 +262,7 @@ new #[Title('Segurança')] class extends Component {
 
             {{-- @chisel-passkeys --}}
             @if ($canManagePasskeys)
-                <x-panel title="Chaves de acesso" subtitle="Entre sem senha, com a biometria ou o PIN do aparelho.">
+                <x-panel title="Chaves de acesso" title-id="passkeys-title" focusable subtitle="Entre sem senha, com a biometria ou o PIN do aparelho.">
                     <div class="text-sm" wire:cloak>
                         @forelse ($passkeys as $passkey)
                             <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
