@@ -6,9 +6,10 @@
 @elseif (! $compact && ! $editing)
     @include('livewire.contacts.contact-card-full')
 @else
-<form wire:key="contact-card-form" wire:submit="save" class="space-y-3 text-sm">
+{{-- `inboxModal` com `data-changes-only`: Esc, clique fora e arrastar não descartam o que foi alterado; só Cancelar e o X fecham. No painel da Inbox (sem diálogo) o hook não faz nada. --}}
+<form wire:key="contact-card-form" wire:submit="save" x-data="inboxModal" data-changes-only class="space-y-3 text-sm">
     <div>
-        <h2 class="text-xs font-semibold text-ink-3">Contato</h2>
+        <h2 id="contact-edit-title" class="text-xs font-semibold text-ink-3">Contato</h2>
         <p class="mt-1 tabular-nums text-ink">{{ $contact->phoneLabel() }}</p>
     </div>
 
@@ -45,6 +46,7 @@
 
     @include('livewire.contacts.tags')
 
+    <p role="status" x-text="warning" class="text-sm text-warn empty:hidden"></p>
     <flux:button type="submit" size="sm" variant="primary" class="w-full">Salvar contato</flux:button>
     <flux:button type="button" size="sm" variant="subtle" class="w-full" wire:click="toggleEdit">Cancelar</flux:button>
 

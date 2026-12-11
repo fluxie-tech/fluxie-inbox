@@ -26,7 +26,7 @@ const select = (fields, selector) => fields.filter((field) => selector.split(','
     return field.tag === tag && [...part.matchAll(/:not\(\[type=(\w+)\]\)/g)].every(([, type]) => field.type !== type);
 }));
 
-const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', value })), panel = 'transfer', owner = true } = {}) => {
+const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', value })), panel = 'transfer', owner = true, changesOnly = false } = {}) => {
     const listeners = {};
     const dialog = {
         attributes: {},
@@ -38,8 +38,9 @@ const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', 
     const closed = [];
     const modal = factories.inboxModal();
 
-    modal.$el = { hasAttribute: (name) => owner && name === 'data-releases-panel', addEventListener: (type, handler) => { listeners[type] = handler; }, removeEventListener: (type, handler) => { if (listeners[type] === handler) delete listeners[type]; }, closest: () => dialog, querySelector: () => ({ id: 'transfer-title' }), querySelectorAll: (selector) => select(fields, selector) };
+    modal.$el = { hasAttribute: (name) => (owner && name === 'data-releases-panel') || (changesOnly && name === 'data-changes-only'), addEventListener: (type, handler) => { listeners[type] = handler; }, removeEventListener: (type, handler) => { if (listeners[type] === handler) delete listeners[type]; }, closest: () => dialog, querySelector: () => ({ id: 'transfer-title' }), querySelectorAll: (selector) => select(fields, selector) };
     // O `$wire` do Livewire devolve uma função para qualquer nome ausente: sem `panel`/`closePanel` no componente, `$wire.panel` é verdadeiro e chamar quebra (500).
+    modal.$nextTick = (callback) => callback();
     modal.$wire = owner ? { panel, closePanel: () => closed.push(true) } : new Proxy({}, { get: () => () => { throw new Error('método inexistente no componente'); } });
     modal.init();
 
@@ -83,6 +84,20 @@ test('fechar o diálogo (Cancelar) apaga o aviso, para ele não reaparecer na pr
     listeners.close();
 
     assert.equal(modal.warning, '');
+});
+
+test('na ficha do contato (data-changes-only) o Esc só é barrado por valor alterado, não pelo que já veio preenchido', () => {
+    const fields = [{ tag: 'input', type: 'text', value: 'Maria' }];
+    const { listeners } = open({ fields, changesOnly: true });
+    let prevented = false;
+    const cancel = () => listeners.cancel({ preventDefault: () => { prevented = true; } });
+
+    cancel();
+    assert.equal(prevented, false);
+
+    fields[0].value = 'Mariana';
+    cancel();
+    assert.equal(prevented, true);
 });
 
 test('o rádio marcado (motivo, setor) não conta como texto e o Esc fecha', () => {
