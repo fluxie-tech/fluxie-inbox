@@ -160,6 +160,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Só conta tickets abertos e visíveis.
 - [x] O número não muda com aba, busca ou etiqueta.
 - [x] "Fora do SLA" não conta o alarme silenciado, igual ao sino, ao menu (`Ticket::slaBreachedFor`) e ao selo da barra inferior (decisão do dono, 11/12, que revoga a diferença intencional); o card segue com o tempo em vermelho.
+- [x] "Fora do SLA" do resumo usa `AlertRecipients::breachedFor` (a mesma contagem do menu e do sino, por usuário: atendente não conta conversa estourada de colega). Teste por papel em `TicketQueueUrgencyTest`. Conferido no Chrome (admin e atendente).
+- [x] Erros de formulário (11/12): um erro só por campo (o do `flux:input`), linha alinhada pelo topo com o botão em `mt-6.5`, erro de Feriados some ao mudar o campo, `@error('template')` na Automação, erro das ações da Automação como toast. Telas: Feriados, Horário e SLA, Usuários, Canais, cartão do canal, Contatos, Respostas rápidas, Etiquetas, Setores, Motivos, Primeiros passos.
 - [x] O passar do tempo não muda o digest.
 **Verificação:** testes novos de `urgency()` e `showOverdue()`; `--filter "Queue|Sla"`
 **Arquivos:** `Ticket.php`, `TicketQueueQuery.php`, `QueueDigest.php`, `Queue.php`
