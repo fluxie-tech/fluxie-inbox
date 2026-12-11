@@ -126,7 +126,7 @@ class TicketDetailsBlocksTest extends TestCase
         ];
     }
 
-    /** A folha de detalhes do celular só oferece Transferir e Encerrar a quem pode (as mesmas regras do cabeçalho). */
+    /** A folha de detalhes do celular só oferece Transferir e Encerrar a quem pode (as mesmas regras do menu ⋮ do cabeçalho). */
     #[DataProvider('sheetActions')]
     public function test_folha_de_detalhes_so_oferece_transferir_e_encerrar_a_quem_pode(UserRole $role, bool $isOwner, bool $hasTransferKey, TicketStatus $status, bool $seesTransfer, bool $seesClose): void
     {
@@ -139,10 +139,15 @@ class TicketDetailsBlocksTest extends TestCase
             'assigned_user_id' => $isOwner ? $viewer->id : User::factory()->create(['role' => UserRole::ATENDENTE])->id,
         ])->save();
 
-        $html = Livewire::actingAs($viewer)->test(Inbox::class)->call('select', $ticket->id)->html();
+        $screen = Livewire::actingAs($viewer)->test(Inbox::class)->call('select', $ticket->id);
+        $html = $screen->html();
 
+        // O estado que o componente entrega às duas telas e o que cada uma desenha com ele (folha e menu ⋮ do cabeçalho).
+        $screen->assertViewHas('canTransfer', $seesTransfer)->assertViewHas('canClose', $seesClose);
         $this->assertSame($seesTransfer, str_contains($html, 'data-testid="sheet-transfer"'));
         $this->assertSame($seesClose, str_contains($html, 'data-testid="sheet-close"'));
+        $this->assertSame($seesTransfer, str_contains($html, 'data-testid="header-menu-transfer"'));
+        $this->assertSame($seesClose, str_contains($html, 'data-testid="header-menu-close"'));
     }
 
     public function test_folha_de_detalhes_do_historico_e_so_leitura_sem_transferir_nem_encerrar(): void
