@@ -13,17 +13,21 @@
     $below = $measured->filter(fn (array $point): bool => $point['percent'] < $target);
     $line = $measured->map(fn (array $point): string => round($x($point['i']), 2).','.round($y($point['percent']), 2))->implode(' ');
     $labelEvery = max(1, (int) ceil($count / 8));
+    // Para o crosshair (mouse, toque e setas): a posição de cada dia em % do gráfico, o dia e o valor.
+    $days = collect($points)->map(fn (array $point, int $i): array => ['x' => $x($i), 'y' => $point['percent'] === null ? 0 : $y($point['percent']), 'label' => $point['label'], 'percent' => $point['percent']])->all();
+    $last = $measured->last();
 @endphp
 
-<div data-testid="trend-chart" {{ $attributes }}>
-    <div class="grid grid-cols-[2.5rem_1fr] gap-x-2" aria-hidden="true">
-        <div class="relative h-48 text-xs text-ink-3 tabular-nums">
+<div data-testid="trend-chart" x-data="trendCrosshair" data-days="{{ json_encode($days) }}" data-target="{{ $target }}" {{ $attributes }}>
+    <div class="grid grid-cols-[2.5rem_1fr] gap-x-2">
+        <div class="relative h-48 text-xs text-ink-3 tabular-nums" aria-hidden="true">
             @foreach (range(100, $low, -10) as $tick)
                 <span class="absolute right-0 -translate-y-1/2" style="top: {{ $y($tick) }}%">{{ $tick }}%</span>
             @endforeach
         </div>
-        <div class="relative h-48">
-            <svg data-testid="trend-svg" class="size-full" viewBox="0 0 100 100" preserveAspectRatio="none" role="presentation">
+        {{-- O gráfico é um controle deslizante (APG slider): as setas, Home e End andam entre os dias medidos e o leitor de tela lê dia e valor, os mesmos da tabela. Mouse e toque escolhem o dia mais perto; Esc esconde o balão. --}}
+        <div x-ref="plot" x-on:pointermove="point" x-on:pointerdown="point" x-on:pointerleave="leave" x-on:pointerdown.outside="hide" x-on:focus="focus" x-on:blur="hide" x-on:keydown="key" tabindex="0" role="slider" aria-label="{{ $caption }}" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="{{ $count - 1 }}" @if ($last) aria-valuenow="{{ $last['i'] }}" aria-valuetext="{{ $last['label'] }}: {{ round($last['percent']) }}%, {{ $last['percent'] < $target ? 'abaixo da meta' : 'na meta' }}" @endif x-bind:aria-valuenow="index" x-bind:aria-valuetext="text" class="relative h-48 cursor-crosshair touch-pan-y rounded-sm">
+            <svg data-testid="trend-svg" class="size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <rect x="0" y="{{ $y($target) }}" width="100" height="{{ 100 - $y($target) }}" style="fill: color-mix(in srgb, var(--color-ok) 14%, transparent)" />
                 <line x1="0" x2="100" y1="{{ $y($target) }}" y2="{{ $y($target) }}" stroke="var(--color-ok)" stroke-width="1" vector-effect="non-scaling-stroke" />
                 @if ($measured->count() > 1)
@@ -32,14 +36,24 @@
             </svg>
             @foreach ($measured as $point)
                 @php($isBelow = $point['percent'] < $target)
-                <span data-testid="trend-dot" class="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full {{ $isBelow ? 'bg-danger' : 'bg-ink' }}" style="left: {{ $x($point['i']) }}%; top: {{ $y($point['percent']) }}%" title="{{ $point['label'] }}: {{ round($point['percent']) }}%"></span>
+                <span data-testid="trend-dot" class="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full {{ $isBelow ? 'bg-danger' : 'bg-ink' }}" style="left: {{ $x($point['i']) }}%; top: {{ $y($point['percent']) }}%" aria-hidden="true"></span>
             @endforeach
+            <div x-cloak x-show="shown" class="pointer-events-none absolute inset-0" aria-hidden="true">
+                <span class="absolute inset-y-0 w-px -translate-x-1/2 bg-ink-3" x-bind:style="lineStyle"></span>
+                <span class="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2" x-bind:class="below ? 'border-danger' : 'border-ink'" x-bind:style="markStyle"></span>
+                <span class="absolute z-10 whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-xs leading-tight shadow-[var(--shadow-2)]" x-bind:style="tipStyle">
+                    <span class="block font-medium text-ink" x-text="tipDay"></span>
+                    <span class="block tabular-nums" x-bind:class="below ? 'text-danger' : 'text-ink-2'" x-text="tipValue"></span>
+                    <span class="block text-danger" x-show="below">abaixo da meta</span>
+                </span>
+            </div>
         </div>
         <span></span>
-        <div class="relative mt-3 h-4 text-xs text-ink-3 tabular-nums">
+        <div class="relative mt-3 h-4 text-xs text-ink-3 tabular-nums" aria-hidden="true">
             @foreach ($points as $i => $point)
+                {{-- Abaixo de sm o gráfico fica estreito: só um rótulo a cada dois, para as datas não se sobreporem. --}}
                 @if ($i === $count - 1 || ($i % $labelEvery === 0 && $count - 1 - $i >= $labelEvery))
-                    <span @class(['absolute', '-translate-x-full' => $i === $count - 1 && $i > 0, '-translate-x-1/2' => $i > 0 && $i < $count - 1]) style="left: {{ $x($i) }}%">{{ $point['label'] }}</span>
+                    <span @class(['absolute', 'max-sm:hidden' => $i !== $count - 1 && ($i % ($labelEvery * 2) !== 0 || $count - 1 - $i < $labelEvery * 2), '-translate-x-full' => $i === $count - 1 && $i > 0, '-translate-x-1/2' => $i > 0 && $i < $count - 1]) style="left: {{ $x($i) }}%">{{ $point['label'] }}</span>
                 @endif
             @endforeach
         </div>

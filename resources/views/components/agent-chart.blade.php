@@ -18,9 +18,10 @@
     <div class="space-y-2" aria-hidden="true">
         @foreach ($rows as $row)
             @php($above = $row['seconds'] !== null && $row['seconds'] > $slaSeconds)
-            <div class="grid grid-cols-[8rem_1fr_6.5rem] items-center gap-3 text-sm">
+            {{-- Abaixo de sm a trilha ocupa a linha de baixo, inteira: com o nome e o valor ao lado ela ficava com 20 px. --}}
+            <div class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[8rem_1fr_6.5rem]">
                 <span class="truncate text-ink-2" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
-                <div class="relative h-6">
+                <div class="relative order-last col-span-2 h-6 sm:order-none sm:col-span-1">
                     <span class="absolute inset-x-0 top-1/2 h-px bg-line"></span>
                     <span data-testid="agent-sla-mark" class="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-ok" style="left: {{ $inside($sla) }}"></span>
                     @if ($row['seconds'] !== null)
@@ -37,15 +38,15 @@
                 </span>
             </div>
         @endforeach
-        <div class="grid grid-cols-[8rem_1fr_6.5rem] gap-3 text-xs text-ink-3 tabular-nums">
-            <span></span>
+        <div class="grid grid-cols-1 gap-3 text-xs text-ink-3 tabular-nums sm:grid-cols-[8rem_1fr_6.5rem]">
+            <span class="max-sm:hidden"></span>
             <div class="relative h-4">
                 {{-- Perto do zero, o rótulo do SLA encosta nele e o "0" some, para não se sobreporem. Só o lado esquerdo colide: a escala é no mínimo SLA x 1,5, então o SLA nunca passa de 66,67 %. --}}
                 @if ($sla >= 15)<span data-testid="axis-zero" class="absolute left-0">0</span>@endif
                 <span data-testid="axis-sla" class="absolute whitespace-nowrap text-ok {{ $sla < 15 ? 'left-0' : '-translate-x-1/2' }}" @if ($sla >= 15) style="left: {{ $sla }}%" @endif>SLA {{ intdiv($slaSeconds, 60) }} min</span>
-                <span data-testid="axis-max" class="absolute right-0">{{ intdiv($scale, 60) }} min</span>
+                <span data-testid="axis-max" class="absolute right-0 whitespace-nowrap">{{ intdiv($scale, 60) }} min</span>
             </div>
-            <span></span>
+            <span class="max-sm:hidden"></span>
         </div>
     </div>
 

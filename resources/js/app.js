@@ -48,3 +48,4 @@ import './channel-qr';
 import './skip-detached-morph';
 import './avatar-cropper';
 import './system-update';
+import './trend-crosshair';

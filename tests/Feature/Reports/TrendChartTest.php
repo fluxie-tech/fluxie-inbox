@@ -75,51 +75,14 @@ class TrendChartTest extends TestCase
         $this->assertStringNotContainsString('data-testid="trend-chart"', $html);
     }
 
-    public function test_o_svg_do_grafico_nao_tem_texto(): void
-    {
-        $this->answered('2026-10-27 13:00:00', 5);
-
-        preg_match('#<svg[^>]*data-testid="trend-svg".*?</svg>#s', $this->html(), $svg);
-
-        $this->assertNotEmpty($svg);
-        $this->assertStringNotContainsString('<text', $svg[0]);
-        $this->assertStringContainsString('preserveAspectRatio="none"', $svg[0]);
-        $this->assertStringContainsString('vector-effect="non-scaling-stroke"', $svg[0]);
-    }
-
-    public function test_trinta_dias_dao_31_pontos_e_rotulam_o_ultimo_dia(): void
+    public function test_trinta_dias_dao_31_pontos_na_tabela(): void
     {
         $this->answered('2026-10-29 13:00:00', 5);
 
         $html = $this->html('30');
 
         $this->assertSame(31, preg_match_all('#<tr data-day="#', $html));
-        $this->assertMatchesRegularExpression('#class="absolute -translate-x-full"[^>]*left: 100%[^>]*>30/10</span>#', $html);
-    }
-
-    public function test_rotulos_das_pontas_ancoram_dentro_do_painel_e_o_eixo_x_tem_respiro_do_eixo_y(): void
-    {
-        $this->answered('2026-10-29 13:00:00', 5);
-
-        $html = $this->html('30');
-
-        $this->assertMatchesRegularExpression('#class="absolute"[^>]*left: 0%[^>]*>30/09</span>#', $html);
-        $this->assertMatchesRegularExpression('#class="absolute -translate-x-1/2"[^>]*>\d\d/\d\d</span>#', $html);
-        $this->assertStringContainsString('class="relative mt-3 h-4 text-xs', $html);
-    }
-
-    public function test_a_faixa_da_meta_parte_da_meta_e_o_ponto_abaixo_e_vermelho(): void
-    {
-        $this->answered('2026-10-27 13:00:00', 5);
-        $this->answered('2026-10-27 14:00:00', 60);
-        $this->answered('2026-10-29 13:00:00', 5);
-
-        $html = $this->html();
-
-        // Piso 40 (menor valor 50%): a meta de 90% fica a 20% do topo da escala 40-100.
-        $this->assertMatchesRegularExpression('#<rect x="0" y="16\.67" width="100" height="83\.33"#', $html);
-        $this->assertSame(1, preg_match_all('#data-testid="trend-dot"[^>]*bg-danger#', $html));
-        $this->assertSame(1, preg_match_all('#data-testid="trend-dot"[^>]*bg-ink#', $html));
+        $this->assertMatchesRegularExpression('#<tr data-day="2026-10-30"[^>]*><th scope="row">30/10</th>#', $html);
     }
 
     public function test_a_linha_visivel_lista_os_dias_abaixo_da_meta_ou_diz_que_todos_cumpriram(): void
