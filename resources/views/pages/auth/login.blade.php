@@ -7,6 +7,19 @@
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
+        {{-- Erro de credencial no topo do cartão: o texto não diz qual campo errou, então nenhum campo fica marcado. --}}
+        @php
+            $erro = $errors->first();
+            $errors = new \Illuminate\Support\ViewErrorBag;
+        @endphp
+
+        @if ($erro)
+            <div role="alert" class="flex items-start gap-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+                <flux:icon.exclamation-circle variant="mini" class="mt-0.5 shrink-0" />
+                <p>{{ $erro }}</p>
+            </div>
+        @endif
+
         <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-4">
             @csrf
 
@@ -26,6 +39,7 @@
                 type="password"
                 autocomplete="current-password"
                 required
+                viewable
             />
 
             {{-- No toque a linha inteira tem 44 px (regra `data-remember-field` no app.css); no mouse o rótulo leva min-h-6 (24 px, WCAG 2.5.8). --}}
@@ -38,6 +52,8 @@
                 Entrar
             </flux:button>
         </form>
+
+        <x-passkey-verify separator="ou" separator-first />
 
         <div class="flex flex-col gap-1 border-t border-line pt-5" data-auth-help>
             <p class="text-xs font-semibold text-ink">Sem acesso?</p>

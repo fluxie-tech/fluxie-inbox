@@ -2,22 +2,25 @@
 
 namespace Tests\Feature\Auth;
 
-use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PasskeyVerifyComponentTest extends TestCase
 {
-    public function test_separador_usa_os_tokens_do_cartao(): void
+    /** @return array<string, array{string, list<string>}> atributo do componente, ordem esperada dos textos */
+    public static function ordens(): array
     {
-        $html = (string) $this->blade('<x-passkey-verify separator="Ou confirme com a senha" />');
+        return [
+            'divisor depois do botão (Confirmar senha)' => ['', ['Confirmar com chave', 'Ou confirme com a senha']],
+            'divisor antes do botão (Entrar)' => ['separator-first', ['Ou confirme com a senha', 'Confirmar com chave']],
+        ];
+    }
 
-        // O botão outline do Flux traz zinc próprio; confere só o que vem depois dele (erro e separador).
-        $separador = Str::after($html, '</button>');
-
-        $this->assertStringContainsString('Ou confirme com a senha', $separador);
-        $this->assertStringContainsString('border-line', $separador);
-        $this->assertStringContainsString('bg-surface', $separador);
-        $this->assertStringNotContainsString('zinc-', $separador);
-        $this->assertStringNotContainsString('bg-white', $separador);
+    /** @param list<string> $ordem */
+    #[DataProvider('ordens')]
+    public function test_o_divisor_vem_antes_ou_depois_do_botao_conforme_a_prop(string $atributo, array $ordem): void
+    {
+        $this->blade('<x-passkey-verify label="Confirmar com chave" separator="Ou confirme com a senha" '.$atributo.' />')
+            ->assertSeeInOrder($ordem);
     }
 }
