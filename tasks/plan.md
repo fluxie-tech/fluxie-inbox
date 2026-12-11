@@ -482,3 +482,26 @@ Cada uma diz quais tarefas bloqueia. O orquestrador pergunta antes da primeira t
 - T72: ligações do editor ficam em ink-3 (line-strong da especificação dá ~1,4:1, abaixo dos 3:1 da WCAG 1.4.11); selecionar ligação sozinha fica de fora (função nova).
 - T73: a 1280 o canvas já fica estreito e o fluxo corta à direita; alargar o painel para 360 px piora — resolver junto (painel recolhível ou canvas com mínimo).
 - T73 também: ligar blocos pelo teclado (WCAG 2.1.1) com "Ligar a…" no painel do bloco (escolhe a saída e o bloco de destino); erros de saída com o nome da saída, não a porta interna; anúncio ao leitor de tela quando o bloco é movido pelo teclado.
+
+
+#### Decisões do dono (11/12, Fase 4)
+Rodadas de perguntas de 11/12. Onde não diz o contrário, vale a opção recomendada da lista acima: 2, 3, 4, 5, 6, 7, 8, 9 (apagar), 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 26, 27, 28, 29, 32, 33, 34, 35 e 36 (número em `accent` + ponto vermelho). Mudaram:
+- **1 · Faixas de aviso: saem.** Nada no topo empurra o layout. Os avisos passam para o sino, que é revisado (pesquisa em `scratchpad/sino/pesquisa.md`; protótipo aprovado no artefato "Sino e Ausente"):
+  - painel com a seção **"Agora"** (estados que valem agora: WhatsApp desconectado, conversas fora do SLA, "Sem conexão com o servidor" depois de 30 s) acima de **"Recentes"** (eventos de hoje). Estado some sozinho quando resolve; o "Dispensar" sai;
+  - **ponto vermelho** de 8 px no sino com qualquer estado de "Agora"; o número azul (`accent`) conta os não vistos (decisão 36);
+  - "Reconectando" (primeiros 30 s) não acende nada;
+  - **toast que fica** (só some quando a pessoa fecha ou quando resolve) uma vez por ocorrência, quando o WhatsApp cai ou o servidor fica fora; o som de hoje continua;
+  - **"Silenciar som" (15 min / 1 h) e "Ver canais" (só admin) na linha do estado**, dentro de "Agora";
+  - o atendente comum vê "WhatsApp caído" como hoje;
+  - "WhatsApp voltou" vira evento em "Recentes"; o "SLA estourado · Abrir" vira o estado de SLA com "Abrir na Fila";
+  - o som repetido hoje depende da faixa existir (`alerts.js:162-165`): precisa de outra fonte;
+  - a especificação (02-componentes › Faixa de aviso e Sino; 03-telas, linhas 14-15) e os testes `BannerTest`, `DismissibleBannersTest`, `AlertBannersCompactTest`, `BellTest`, `alerts-rules.test.mjs` mudam com isto.
+- **22 · Contatos:** entram "Último atendimento" e "Conectar Google Contatos" no vazio (só admin); importar em massa vira ideia (= recomendada B).
+- **25 · Equipe: tudo da especificação, nesta PR.**
+  - **Ausente automático:** app aberto e sem uso (mouse, teclado, toque) há **10 min**; volta a Online no primeiro movimento. Offline = app fechado ou sem conexão;
+  - **Ausente conta como inativo para a entrega:** o bloco Transferir da Automação que aponta para uma pessoa ausente deixa a conversa na Fila do setor (como já faz com inativo, `LiveQueue::assignable`); na transferência manual a lista mostra "Ausente" ao lado do nome e deixa transferir;
+  - **capacidade por pessoa só exibe** ("3 de 5" com barra; limite definido pelo admin por pessoa); não bloqueia nada;
+  - **SLA cumprido por pessoa** entra.
+- **30 · Automação sai do celular:** abaixo de 1024 px some do "Mais"; quem abre um link da Automação vê "A Automação abre só no computador" e um botão para a Fila. O editor só leitura deixa de existir.
+- **31 · Configuração como a especificação:** 720 px numa coluna, grupos "Atendimento", "Equipe", "Canais e integrações", "Empresa e sistema"; **Feriados e Encerramento automático viram páginas próprias**, e Motivos de encerramento fica em página separada.
+- **Fase 3 pendente · topo da Fila no celular: compactar** (resumo de urgência numa linha, menos espaço entre os blocos; nada some).
