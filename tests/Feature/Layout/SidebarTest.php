@@ -159,6 +159,28 @@ class SidebarTest extends TestCase
         $this->assertSame('Marina Souza · Supervisor', trim((string) $this->xpath($html)->query('//ui-sidebar//*[@data-test="sidebar-identity"]')->item(0)?->textContent));
     }
 
+    /** Recolhido o botão da conta só mostra o avatar: o nome acessível vem do `aria-label`, e o tooltip repete o nome para quem usa o mouse. */
+    public function test_botao_da_conta_tem_nome_acessivel_e_tooltip(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Ana Lima']);
+        $html = (string) $this->actingAs($user)->get('/inbox')->assertOk()->getContent();
+        $xpath = $this->xpath($html);
+
+        $this->assertSame('Conta de Ana Lima', $xpath->query('//ui-sidebar//button[@data-test="sidebar-menu-button"]')->item(0)?->getAttribute('aria-label'));
+        $this->assertSame(1, $xpath->query('//ui-sidebar//ui-tooltip[.//button[@data-test="sidebar-menu-button"]]//*[@data-flux-tooltip-content][contains(normalize-space(.), "Conta de Ana Lima")]')->length);
+    }
+
+    /** As duas `<nav>` do menu têm nome distinto (o leitor de tela as anuncia por ele). */
+    public function test_navegacoes_do_menu_tem_nome(): void
+    {
+        $labels = [];
+        foreach ($this->xpath($this->page(UserRole::ADMIN))->query('//ui-sidebar//nav') as $nav) {
+            $labels[] = $nav->getAttribute('aria-label');
+        }
+
+        $this->assertSame(['Menu principal', 'Configuração e conta'], $labels);
+    }
+
     public function test_automacao_esta_na_barra_para_supervisor_e_admin_e_nao_para_atendente(): void
     {
         $this->assertSame(0, $this->linksTo($this->page(UserRole::ATENDENTE), 'automacao'));

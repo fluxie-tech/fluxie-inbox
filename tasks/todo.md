@@ -944,7 +944,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 
 ## Tarefa 43: Trilho por padrão no Inbox e memória (decisão 5)  [testes] [doubt]
 **Descrição:**
-- Opção A: ao entrar no Inbox (`layouts/inbox`), o menu abre recolhido (64 px) se a pessoa nunca escolheu; a escolha (expandido ou recolhido) fica no `localStorage` e vale nas próximas visitas, em todas as telas.
+- Opção A: ao entrar no Inbox (`layouts/inbox`), o menu abre recolhido (56 px) se a pessoa nunca escolheu; a escolha (expandido ou recolhido) fica no `localStorage` e vale nas próximas visitas, em todas as telas.
 - A leitura acontece antes da primeira pintura (sem o menu "pular"), como o `details-memory` do painel de detalhes, e funciona com `wire:navigate`.
 - **Antes de escrever código:** conferir no navegador se o Flux já guarda o recolhido (no `flux.min.js` só aparece `flux.appearance` no `localStorage`) e como ele expõe o estado (`data-flux-sidebar-collapsed-desktop`).
 - Outras opções: B grava em `users` (migração e ação Livewire); C, a tarefa sai.
@@ -959,7 +959,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** S
 
 ### Checkpoint P0 (42 e 43): menu lateral
-- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [x] Suíte, `tests/js`, PHPStan, Pint e build verdes (correções do checkpoint em 11/12: 4294 testes, 643 no node).
 - [ ] Doubt-driven sobre a 43 (memória com `wire:navigate`).
 - [ ] `conferente-visual` em 1280 e 1920, claro e escuro, com os três papéis: menu lateral expandido e recolhido, trilho no Inbox, memória ao recarregar.
 

@@ -18,7 +18,7 @@ Em **toda** tela logada, cinco estados têm de existir. Os quatro primeiros apar
 
 ## Shell, `<head>` e marca
 
-- **Desktop:** menu lateral de 240 px (ver `02-componentes.md`). No Inbox ele vira trilho de 64 px por padrão. A pessoa pode expandir, e a escolha fica lembrada por pessoa.
+- **Desktop:** menu lateral de 240 px (ver `02-componentes.md`). No Inbox ele vira trilho de 56 px por padrão. A pessoa pode expandir, e a escolha fica lembrada por pessoa.
 - **Celular:** barra superior de 56 px e barra inferior de 68 px. A barra inferior some dentro da conversa e nas folhas.
 - **Marca do cliente** (Configuração › Empresa):
   - logo ou monograma (inicial do nome, `accent` sobre `accent-foreground`, `radius-md`) no topo do menu, na tela de login, na instalação e nos e-mails;

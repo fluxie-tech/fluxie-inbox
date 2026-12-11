@@ -10,25 +10,24 @@
         <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent-content">Pular para o conteúdo</a>
         {{-- --sidebar-bg: fundo da sidebar, também usado no anel do ponto da Fila (uma só fonte para as duas cores). --}}
         <flux:sidebar sticky collapsible class="w-60 max-lg:hidden border-e border-line bg-(--sidebar-bg) [--sidebar-bg:var(--color-canvas)]">
-            <flux:sidebar.header class="in-data-flux-sidebar-collapsed-desktop:flex-col in-data-flux-sidebar-collapsed-desktop:items-center in-data-flux-sidebar-collapsed-desktop:gap-3">
-                {{-- Fechada, o Flux tira a marca do fluxo no hover e só então mostra o botão de colapso: sem mouse (toque, teclado) não haveria como
+            <flux:sidebar.header class="flex-wrap in-data-flux-sidebar-collapsed-desktop:flex-col in-data-flux-sidebar-collapsed-desktop:flex-nowrap in-data-flux-sidebar-collapsed-desktop:items-center in-data-flux-sidebar-collapsed-desktop:gap-3">
+                {{-- Aberto, a marca ocupa a primeira linha inteira (nome em até 2 linhas); na segunda ficam "Pessoa · Papel", o botão e o sino. Fechada, o Flux tira a marca do fluxo no hover e só então mostra o botão de colapso: sem mouse (toque, teclado) não haveria como
                      reabrir, e o sino pulava de lugar. Aqui a marca fica fixa e o botão fica sempre à vista. A ordem do DOM é a ordem visual nos dois
                      estados (marca, botão, sino): o Tab segue o que se vê. --}}
-                <x-app-logo :sidebar="true" href="{{ route('inbox') }}" aria-label="{{ \App\Settings\CompanySettings::logoUrl() === null ? mb_strtoupper(mb_substr(trim(\App\Settings\CompanySettings::name()), 0, 1)).' ' : '' }}{{ trim(\App\Settings\CompanySettings::name()) }}" wire:navigate title="{{ trim(\App\Settings\CompanySettings::name()) }}" class="in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:static! in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:opacity-100!" />
+                <x-app-logo :sidebar="true" href="{{ route('inbox') }}" aria-label="{{ \App\Settings\CompanySettings::logoUrl() === null ? mb_strtoupper(mb_substr(trim(\App\Settings\CompanySettings::name()), 0, 1)).' ' : '' }}{{ trim(\App\Settings\CompanySettings::name()) }}" wire:navigate title="{{ trim(\App\Settings\CompanySettings::name()) }}" class="w-full in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:static! in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:opacity-100!" />
+                {{-- Quem está logado e o papel: some com o menu recolhido. --}}
+                <p data-test="sidebar-identity" title="{{ auth()->user()->name }} · {{ auth()->user()->role->label() }}" class="min-w-0 flex-1 line-clamp-2 break-words px-2 text-xs leading-4 text-ink-2 in-data-flux-sidebar-collapsed-desktop:hidden">{{ auth()->user()->name }} · {{ auth()->user()->role->label() }}</p>
                 <flux:sidebar.collapse tooltip="Recolher ou expandir menu" class="in-data-flux-sidebar-collapsed-desktop:static! in-data-flux-sidebar-collapsed-desktop:opacity-100!" />
                 {{-- Abaixo de `lg` o sino é o da barra superior; o `lazy` só carrega o que está à vista, então esta cópia escondida nunca pede nada (um sino, um id de áudio por tela). shortcut: girar o tablet (cruzar `lg` sem recarregar) carrega a outra cópia e o id duplica até a próxima navegação; atualizar quando isso incomodar. --}}
                 <div class="max-lg:hidden" data-test="bell-slot"><livewire:alerts.bell lazy /></div>
             </flux:sidebar.header>
-
-            {{-- Quem está logado e o papel: some com o menu recolhido. --}}
-            <p data-test="sidebar-identity" class="-mt-2 truncate px-3 text-xs text-ink-2 in-data-flux-sidebar-collapsed-desktop:hidden">{{ auth()->user()->name }} · {{ auth()->user()->role->label() }}</p>
 
             @php
                 $nav = app(\App\Support\Navigation::class);
                 $entry = $nav->settingsEntry(auth()->user());
             @endphp
 
-            <flux:sidebar.nav>
+            <flux:sidebar.nav aria-label="Menu principal">
                 {{-- Busca Ctrl+K (resources/js/command-palette.js): o atalho abre o mesmo modal. --}}
                 <flux:sidebar.item icon="magnifying-glass" as="button" type="button" data-palette-open aria-label="Buscar Ctrl K" aria-keyshortcuts="Control+K Meta+K" data-test="palette-open">
                     Buscar
@@ -59,7 +58,7 @@
             <flux:spacer />
 
             @if ($entry !== null)
-                <flux:sidebar.nav>
+                <flux:sidebar.nav aria-label="Configuração e conta">
                     <flux:sidebar.item icon="cog-6-tooth" :href="route($entry->route)" :current="$nav->settingsActive(auth()->user())" :aria-current="$nav->settingsActive(auth()->user()) ? 'page' : null" data-test="settings-entry" aria-label="Configuração" wire:navigate>
                         Configuração
                     </flux:sidebar.item>

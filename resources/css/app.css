@@ -173,7 +173,7 @@ input:focus[data-flux-control]:not([data-invalid]),
 textarea:focus[data-flux-control]:not([data-invalid]),
 select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-accent); }
 
-/* Nome da empresa no cabeçalho do menu: a 240 px o botão de recolher e o sino tiram espaço; o nome quebra em até 2 linhas em vez de cortar em uma. */
+/* Nome da empresa no cabeçalho do menu: a marca tem a primeira linha inteira (o botão e o sino ficam na segunda) e o nome quebra em até 2 linhas em vez de cortar em uma. */
 [data-flux-sidebar-brand] { height: auto; min-height: 2.5rem; }
 [data-flux-sidebar-brand] > div.truncate {
     display: -webkit-box;
