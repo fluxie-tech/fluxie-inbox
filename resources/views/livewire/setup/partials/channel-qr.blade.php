@@ -2,7 +2,8 @@
     $status = $channel->status;
     $inactive = ! $channel->active;
     $tone = $inactive ? 'neutral' : ($sessionMissing ? 'danger' : $status->tone());
-    $label = $inactive ? 'Desativado' : ($sessionMissing ? 'Sessão removida' : $status->label());
+    // Recém-criado, o WAHA ainda não iniciou a sessão (STOPPED): aqui o "Parado" soaria a defeito.
+    $label = $inactive ? 'Desativado' : ($sessionMissing ? 'Sessão removida' : ($status === \App\Enums\ChannelStatus::STOPPED ? 'Aguardando conexão' : $status->label()));
 @endphp
 
 {{-- QR do assistente de primeiros passos: nome e sessão, estado, QR de 240 px e instruções. É a view do ChannelCard em modo compacto, que cuida de conectar, do poll e do QR. --}}
@@ -14,7 +15,9 @@
     <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
             <p class="truncate text-sm font-semibold text-ink">{{ $channel->name }}</p>
-            <p class="truncate text-xs text-ink-3">Sessão <span class="font-mono">{{ $channel->waha_session }}</span></p>
+            @if ($channel->waha_session !== $channel->name)
+                <p class="truncate text-xs text-ink-3">Sessão <span class="font-mono">{{ $channel->waha_session }}</span></p>
+            @endif
         </div>
         {{-- Anuncia o estado quando ele muda (Aguardando QR, Conectado…). --}}
         <div role="status" class="shrink-0">
@@ -53,6 +56,9 @@
     @endif
 
     @if ($errorMessage)
-        <p class="rounded-[10px] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger" role="alert">{{ $errorMessage }}</p>
+        <div class="flex items-start gap-2 rounded-[10px] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger" role="alert">
+            <flux:icon.exclamation-circle variant="mini" class="mt-px size-4 shrink-0" />
+            <p>{{ $errorMessage }}</p>
+        </div>
     @endif
 </div>

@@ -84,6 +84,19 @@ class FirstStepsTest extends TestCase
         ];
     }
 
+    public function test_canal_recem_criado_nao_repete_a_sessao_igual_ao_nome_e_diz_que_aguarda_conexao(): void
+    {
+        SetupState::setStep('canal');
+        $channel = Channel::factory()->create(['name' => 'principal', 'waha_session' => 'principal', 'status' => ChannelStatus::STOPPED]);
+        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+
+        Livewire::actingAs($this->admin())->test(FirstSteps::class)
+            ->assertSee('principal')
+            ->assertDontSee('Sessão')
+            ->assertSee('Aguardando conexão')
+            ->assertDontSee('Parado');
+    }
+
     public function test_canal_do_assistente_mostra_so_nome_sessao_estado_e_as_instrucoes(): void
     {
         SetupState::setStep('canal');
