@@ -7,14 +7,15 @@
     $groups ??= app(\App\Support\Navigation::class)->settingsGroups(auth()->user());
 @endphp
 
-<div class="mx-auto flex w-full max-w-[120rem] flex-col gap-4 p-6 lg:flex-row lg:gap-8">
+<div class="mx-auto flex w-full max-w-[120rem] flex-col gap-4 p-6 max-lg:pt-0 lg:flex-row lg:gap-8">
     @if ($groups !== [])
         {{-- O título do grupo é nosso: o heading do flux:navlist.group pinta zinc. Item com 40 px em toda largura. --}}
         <flux:navlist :aria-label="$label" class="shrink-0 lg:w-56">
             <div x-data="currentInView" class="flex gap-6 overflow-x-auto lg:flex-col lg:gap-5 lg:overflow-visible">
                 @foreach ($groups as $group => $items)
                     <div class="shrink-0">
-                        <p data-test="settings-group-title" class="px-3 pb-1 text-xs font-semibold text-ink-3">{{ $group }}</p>
+                        {{-- Com um grupo só (Minha conta) o título repete o nome da navegação: no celular fica só para o leitor de tela, e a faixa não ganha uma linha em branco. --}}
+                        <p data-test="settings-group-title" @class(['px-3 pb-1 text-xs font-semibold text-ink-3', 'max-lg:sr-only' => count($groups) === 1])>{{ $group }}</p>
                         <ul class="flex gap-1 lg:flex-col">
                             @foreach ($items as $item)
                                 <li>
