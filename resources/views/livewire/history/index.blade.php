@@ -12,7 +12,7 @@
     {{-- Busca e lista --}}
     <section class="flex min-h-0 flex-col border-e border-line {{ $ticket ? 'hidden lg:flex' : '' }}">
         <header class="space-y-3 border-b border-line p-4">
-            <h1 class="text-base font-semibold text-ink">Histórico</h1>
+            <h1 class="text-base font-semibold text-ink max-lg:sr-only">Histórico</h1>
 
             @if ($filteredContact)
                 <flux:badge wire:key="history-contact-filter" size="sm" data-testid="history-contact-filter">
