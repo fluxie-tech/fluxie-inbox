@@ -151,7 +151,7 @@ O submenu fica à esquerda no desktop e no topo, como abas que rolam, no celular
 | Tela | Conteúdo |
 |---|---|
 | Perfil | Foto com recorte (avatar de 96 e “Trocar foto”, que abre o diálogo de recorte circular de `avatar-cropper.js`), nome e e-mail. “Salvar” só aparece depois de uma alteração. |
-| Segurança | Três cartões: Senha (“Trocar senha”), Duas etapas (estado Ligada/Desligada com selo e ação) e Passkeys (lista com nome, criada em e último uso, botão “Adicionar passkey” e remover com confirmação). |
+| Segurança | Três cartões: Senha (“Trocar senha”), Duas etapas (estado Ligada/Desligada com selo e ação) e Chaves de acesso (lista com nome, criada em e último uso, botão “Adicionar chave de acesso” e remover com confirmação). |
 | Aparência | Segmentado Claro / Escuro / Sistema com miniaturas e, abaixo, densidade da Fila (Confortável / Compacto). |
 | Meus alertas | Lista de tipos de alerta (SLA estourado, transferido para mim, menção, nova conversa no meu setor, WhatsApp desconectado), cada um com interruptores “Na tela” e “Som” (**Flux: switch**). Teste de som e estado da permissão do navegador. |
 
