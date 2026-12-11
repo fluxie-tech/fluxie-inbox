@@ -273,3 +273,26 @@ test('sem saber quando saiu ou com relógio para trás relê', () => {
     assert.equal(shouldRefreshOnReturn(null, 5000, 'connected'), true);
     assert.equal(shouldRefreshOnReturn(9000, 5000, 'connected'), true);
 });
+
+test('estados do "Agora": canal caído e SLA acendem o ponto; o som da conexão também vale com o servidor fora', async () => {
+    const { alertStates } = await import('../../resources/js/alerts-rules.js');
+    const vazio = { down: [], breached: 0 };
+
+    assert.deepEqual(alertStates(vazio, 'ok'), { whatsapp: false, sla: false, soundConnection: false, dot: false });
+    assert.deepEqual(alertStates({ down: ['Loja'], breached: 0 }, 'ok'), { whatsapp: true, sla: false, soundConnection: true, dot: true });
+    assert.deepEqual(alertStates({ down: [], breached: 2 }, 'ok'), { whatsapp: false, sla: true, soundConnection: false, dot: true });
+    // Reconectando (primeiros 30 s) não toca nem acende; servidor fora há mais de 30 s toca (o ponto dele chega na 41b).
+    assert.equal(alertStates(vazio, 'reconnecting').soundConnection, false);
+    assert.equal(alertStates(vazio, 'down').soundConnection, true);
+});
+
+test('o estado lido da página: lixo ou página sem o nó mantém o último estado válido', async () => {
+    const { parseAlertState } = await import('../../resources/js/alerts-rules.js');
+    const antes = { down: ['Loja'], breached: 3 };
+
+    assert.deepEqual(parseAlertState('{"down":["A","B"],"breached":2}', antes), { down: ['A', 'B'], breached: 2 });
+    assert.deepEqual(parseAlertState('{"down":[],"breached":0}', antes), { down: [], breached: 0 });
+    for (const lixo of [undefined, null, '', '{', '[]', '{"down":"A","breached":1}', '{"down":[],"breached":-1}', '{"down":[1],"breached":0}']) {
+        assert.equal(parseAlertState(lixo, antes), antes, String(lixo));
+    }
+});
