@@ -116,7 +116,8 @@
     {{-- Conversa --}}
     <section class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
         @if ($ticket)
-            <header class="flex items-center gap-3 border-b border-line bg-surface px-4 py-3">
+            {{-- Abaixo de `lg`: uma barra (Voltar, avatar, nome, Detalhes só com o ícone) e a linha do protocolo; as etiquetas ficam nos detalhes. --}}
+            <header class="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 lg:gap-3 lg:px-4 lg:py-3">
                 <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="$set('ticketId', null)" aria-label="Voltar para a lista" />
                 <x-avatar :src="$ticket->contact->avatarUrl()" :name="$ticket->contact->label()" shape="round" size="lg" decorative />
 
@@ -125,10 +126,11 @@
                     <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                         <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" />
                     </div>
-                    <x-contact-chips :contact="$ticket->contact" testid="history-panel-chip" class="mt-0.5" />
+                    <x-contact-chips :contact="$ticket->contact" testid="history-panel-chip" class="mt-0.5 max-lg:hidden" />
                 </div>
 
-                <flux:button size="sm" variant="subtle" icon="information-circle" class="xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
+                <flux:button size="sm" variant="subtle" icon="information-circle" class="lg:hidden" x-on:click="sheet = true" aria-controls="ticket-details" aria-label="Detalhes" title="Detalhes" />
+                <flux:button size="sm" variant="subtle" icon="information-circle" class="max-lg:hidden xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
                 <flux:button size="sm" variant="subtle" icon="information-circle" class="max-xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
             </header>
 
