@@ -1233,8 +1233,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - A barra tem `role="progressbar"` com valor e texto; a mudança de etapa é anunciada (`aria-live="polite"`).
 - Outras opções: A troca o redirecionamento por "Entrar"; C mostra "Entrar" e redireciona.
 **Critérios:**
-- [ ] A página mostra "Etapa · N de M" certo em cada etapa, no restaurar e no zerar.
-- [ ] Sucesso e falha têm ícone e texto, não só cor.
+- [x] A página mostra "Etapa · N de M" certo em cada etapa, no restaurar e no zerar.
+- [x] Sucesso e falha têm ícone e texto, não só cor.
 **Verificação:** `--filter "RestoreStatus|RestoreProgress|MaintenanceException"`; DevTools em `/restauracao` com o estado montado no Redis.
 **Arquivos:** `restore/progress.blade.php`, `resources/js/restore-progress.js`
 **Testes que mudam:** `RestoreStatusTest` (só se conferir marcação da lista).
