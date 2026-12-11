@@ -24,7 +24,7 @@
 
         <div wire:key="contacts-search" class="mt-4 flex flex-col gap-3 sm:flex-row">
             {{-- Abaixo de sm o texto longo sai cortado no meio: o placeholder é mais curto (Alpine escolhe pela largura). --}}
-            <flux:input size="sm" icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" x-data x-bind:placeholder="matchMedia('(min-width: 640px)').matches ? 'Buscar por nome, telefone, e-mail ou empresa' : 'Buscar contatos'" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
+            <flux:input size="sm" icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" x-data="responsivePlaceholder" x-bind:placeholder="placeholder" data-long="Buscar por nome, telefone, e-mail ou empresa" data-short="Buscar contatos" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
             @if ($tags->isNotEmpty())
                 <div class="sm:w-80 sm:flex-none">
                     <x-tag-picker :tags="$tags" label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />

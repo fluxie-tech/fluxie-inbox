@@ -49,3 +49,4 @@ import './skip-detached-morph';
 import './avatar-cropper';
 import './system-update';
 import './trend-crosshair';
+import './responsive-placeholder';
