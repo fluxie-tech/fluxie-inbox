@@ -100,7 +100,7 @@ final class TranscriptQuery
             ->when($to !== null, fn ($q) => $q->where('created_at', '<', $to['sent_at'] ?? null))
             ->orderBy('created_at')->orderBy('id')->get();
 
-        $events = TicketEvent::query()->where('ticket_id', $ticket->id)->whereIn('type', self::EVENTS)->with('actor')
+        $events = TicketEvent::query()->where('ticket_id', $ticket->id)->whereIn('type', self::EVENTS)
             ->when($from !== null, fn ($q) => $q->where('created_at', '>=', $from['sent_at'] ?? null))
             ->when($to !== null, fn ($q) => $q->where('created_at', '<', $to['sent_at'] ?? null))
             ->orderBy('created_at')->orderBy('id')->get();

@@ -265,7 +265,8 @@ class TicketTimelineTest extends TestCase
             $timeline->sentence($event);
         }
 
-        $this->assertSame(3, $queries, 'um select de setores, um de usuários e um de motivos, não um por evento');
+        // Sem evento de encerramento na lista, a consulta dos motivos nem sai.
+        $this->assertSame(2, $queries, 'um select de setores e um de usuários, não um por evento');
     }
 
     public function test_nota_restaurada_tem_rotulo_e_frase(): void

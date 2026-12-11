@@ -99,5 +99,8 @@ class InboxQueryCountTest extends TestCase
         $com6 = $this->queries(fn () => $abrir());
 
         $this->assertSame($com1, $com6);
+        // Medido: a página sem a Tarefa 20 fazia 6 (casco, mensagens, reações, edições, notas); os eventos somam eventos, pessoas e setores.
+        // Sem encerramento na página, nem a consulta dos motivos de encerramento.
+        $this->assertSame(9, $com6);
     }
 }

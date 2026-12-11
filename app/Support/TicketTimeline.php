@@ -61,6 +61,11 @@ final class TicketTimeline
         $userIds = [];
 
         foreach ($events as $event) {
+            // Quem fez entra na mesma consulta dos nomes de pessoa do payload (sem carregar `actor` evento a evento).
+            if ($event->actor_user_id !== null) {
+                $userIds[] = $event->actor_user_id;
+            }
+
             foreach ($event->payload ?? [] as $key => $id) {
                 if (! is_int($id)) {
                     continue;
@@ -74,9 +79,11 @@ final class TicketTimeline
             }
         }
 
-        $this->sectors = Sector::query()->whereIn('id', $sectorIds)->get()->mapWithKeys(fn (Sector $sector): array => [$sector->id => $sector->name]);
-        $this->closeReasons = CloseReason::query()->get()->mapWithKeys(fn (CloseReason $reason): array => [$reason->id => $reason->name]);
-        $this->users = User::query()->whereIn('id', $userIds)->get()->mapWithKeys(fn (User $user): array => [$user->id => $user->name]);
+        // Sem id para buscar (ou sem encerramento na lista) a consulta nem sai.
+        $closes = $events->contains(fn (TicketEvent $event): bool => $event->type === 'closed');
+        $this->sectors = $sectorIds === [] ? new Collection : Sector::query()->whereIn('id', $sectorIds)->get()->mapWithKeys(fn (Sector $sector): array => [$sector->id => $sector->name]);
+        $this->closeReasons = ! $closes ? new Collection : CloseReason::query()->get()->mapWithKeys(fn (CloseReason $reason): array => [$reason->id => $reason->name]);
+        $this->users = $userIds === [] ? new Collection : User::query()->whereIn('id', $userIds)->get()->mapWithKeys(fn (User $user): array => [$user->id => $user->name]);
     }
 
     /**
@@ -140,9 +147,9 @@ final class TicketTimeline
         }
 
         $detail = $this->detail($event);
-        $actor = $event->actor_user_id === null ? null : $event->actor;
+        $actorName = $event->actor_user_id === null ? null : ($event->relationLoaded('actor') ? $event->actor?->name : $this->users->get($event->actor_user_id));
 
-        if ($actor === null) {
+        if ($actorName === null) {
             $label = TicketEventText::label($event->type);
 
             return match (true) {
@@ -154,7 +161,7 @@ final class TicketTimeline
 
         $verb = self::VERBS[$event->type] ?? mb_strtolower(TicketEventText::label($event->type));
 
-        return trim($actor->name.' '.$verb.($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail));
+        return trim($actorName.' '.$verb.($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail));
     }
 
     /**
