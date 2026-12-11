@@ -173,6 +173,17 @@ input:focus[data-flux-control]:not([data-invalid]),
 textarea:focus[data-flux-control]:not([data-invalid]),
 select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-accent); }
 
+/* Nome da empresa no cabeçalho do menu: a 240 px o botão de recolher e o sino tiram espaço; o nome quebra em até 2 linhas em vez de cortar em uma. */
+[data-flux-sidebar-brand] { height: auto; min-height: 2.5rem; }
+[data-flux-sidebar-brand] > div.truncate {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    line-height: 1.25;
+}
+
 /* Menu lateral: o Flux pinta o texto de zinc-500 (4,49:1 sobre o canvas) e o hover de zinc-800. O item atual segue em accent-content, vindo do Flux. */
 [data-flux-sidebar-item],
 [data-flux-navlist-item] { border-radius: var(--radius-sm); }
