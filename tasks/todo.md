@@ -903,8 +903,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - O ponto vermelho (41) e a pílula podem aparecer juntos; o nome acessível do botão diz "N alertas não vistos" e, com ponto, "problema ativo".
 - "Recentes": ícone do tipo, frase e "há N min"; rodapé com o estado do som (já existe). Conteúdo pela pergunta P2 (`plan.md`), escrito para a recomendada: os mesmos 20 últimos de até 7 dias de hoje.
 **Critérios:**
-- [ ] Sem estado em "Agora", nada vermelho no sino; o número continua batendo com os não vistos.
-- [ ] O leitor de tela distingue não vistos e problema ativo.
+- [x] Sem estado em "Agora", nada vermelho no sino; o número continua batendo com os não vistos.
+- [x] O leitor de tela distingue não vistos e problema ativo.
 **Verificação:** `--filter "Bell|BackupRestoredBell"` + `tests/js/bell-*`; DevTools a 1280 e 390.
 **Arquivos:** `livewire/alerts/bell.blade.php`, `app/Livewire/Alerts/Bell.php` (só se P2 for B)
 **Testes que mudam:** `BellTest` (o que conferir a cor da pílula sai).
