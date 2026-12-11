@@ -1213,9 +1213,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - O QR do assistente não usa o cartão completo de Canais (Engine, último evento…): um partial só com nome da sessão, QR e estado, reusando `channel-qr.js`.
 - Outras opções: A funde Empresa e Segmento, para em "Conectado" e cria o passo "Pronto" (muda `SetupState::STEPS`: [doubt]); C acrescenta só o "Pronto".
 **Critérios:**
-- [ ] Os três passos, a guarda do segmento e o "Pular" funcionam como hoje.
-- [ ] O QR tem 240 px, as instruções numeradas e o estado anunciado ao mudar.
-- [ ] A 390, cada passo cabe sem rolagem horizontal.
+- [x] Os três passos, a guarda do segmento e o "Pular" funcionam como hoje.
+- [x] O QR tem 240 px, as instruções numeradas e o estado anunciado ao mudar.
+- [x] A 390, cada passo cabe sem rolagem horizontal.
 **Verificação:** `--filter "FirstSteps|SetupState|ApplySegment|CreateChannel"` + `tests/js/channel-qr-options`; DevTools num banco descartável.
 **Arquivos:** `livewire/setup/first-steps.blade.php`, `app/Livewire/Setup/FirstSteps.php` (layout), um partial do QR do assistente, `resources/js/channel-qr.js` (tamanho por atributo)
 **Testes que mudam:** `FirstStepsTest` (`test_tela_limpa…` confere o layout).
