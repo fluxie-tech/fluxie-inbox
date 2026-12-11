@@ -2,13 +2,18 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Contacts\Index;
+use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ContactsIndexTest extends TestCase
@@ -101,5 +106,83 @@ class ContactsIndexTest extends TestCase
     public function test_novo_contato_exige_nome(): void
     {
         $this->page()->set('newPhone', '16997524950')->set('newName', '')->call('createContact')->assertHasErrors(['newName']);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function ultimoAtendimento(): array
+    {
+        return [
+            'sem atendimento' => ['nenhum', 'Sem atendimento'],
+            'só encerrado: data do último' => ['encerrado', '03/12/2026'],
+            'com aberto: em atendimento' => ['aberto', 'Em atendimento'],
+        ];
+    }
+
+    #[DataProvider('ultimoAtendimento')]
+    public function test_coluna_ultimo_atendimento_mostra_a_data_certa(string $caso, string $esperado): void
+    {
+        $contact = Contact::factory()->create(['name' => 'Maria Souza']);
+        $channel = Channel::factory()->create();
+        $ticket = fn (array $attrs) => Ticket::factory()->create(['contact_id' => $contact->id, 'channel_id' => $channel->id, ...$attrs]);
+
+        if ($caso !== 'nenhum') {
+            $ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => '2026-11-20 15:00:00']);
+            $ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => '2026-12-03 15:00:00']);
+        }
+        if ($caso === 'aberto') {
+            $ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'closed_at' => null]);
+        }
+
+        $this->page()->assertSee($esperado)->assertDontSee($caso === 'encerrado' ? '20/11/2026' : '__nada__');
+    }
+
+    public function test_a_lista_faz_o_mesmo_numero_de_consultas_com_1_ou_50_contatos(): void
+    {
+        $channel = Channel::factory()->create();
+        $queries = function () {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->page();
+            $n = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $n;
+        };
+        $seed = fn (int $n) => Contact::factory()->count($n)->create()->each(fn (Contact $c) => Ticket::factory()->create([
+            'contact_id' => $c->id, 'channel_id' => $channel->id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now(),
+        ]));
+
+        $seed(1);
+        $with1 = $queries();
+        $seed(24);
+        $with25 = $queries();
+
+        $this->assertSame($with1, $with25);
+    }
+
+    /** @return array<string, array{UserRole, bool}> */
+    public static function papeisNoVazio(): array
+    {
+        return [
+            'admin vê' => [UserRole::ADMIN, true],
+            'supervisor não vê' => [UserRole::SUPERVISOR, false],
+            'atendente não vê' => [UserRole::ATENDENTE, false],
+        ];
+    }
+
+    #[DataProvider('papeisNoVazio')]
+    public function test_vazio_sem_contatos_so_oferece_conectar_google_ao_admin(UserRole $role, bool $ve): void
+    {
+        $component = Livewire::actingAs(User::factory()->create(['role' => $role]))->test(Index::class)
+            ->assertSee('Nenhum contato ainda')->assertSee('Novo contato');
+
+        $ve ? $component->assertSee('Conectar Google Contatos') : $component->assertDontSee('Conectar Google Contatos');
+    }
+
+    public function test_busca_sem_resultado_nao_oferece_conectar_google(): void
+    {
+        Contact::factory()->create(['name' => 'Maria']);
+
+        $this->page()->set('search', 'ninguém')->assertSee('Nenhum contato encontrado.')->assertDontSee('Nenhum contato ainda');
     }
 }

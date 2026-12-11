@@ -32,7 +32,20 @@
         <div wire:loading.remove.delay wire:target="search" class="mt-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
             {{-- Sem contatos não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
             @if ($contacts->isEmpty())
-                <x-empty-state icon="users" title="Nenhum contato encontrado." description="Tente outro nome ou telefone." />
+                @if ($search === '' && $tagId === null)
+                    <x-empty-state icon="users" title="Nenhum contato ainda" description="Os contatos aparecem aqui quando alguém escreve para a empresa, ou você pode cadastrar o primeiro.">
+                        <x-slot:action>
+                            <div class="flex flex-wrap items-center justify-center gap-2">
+                                <flux:button size="sm" variant="primary" icon="plus" wire:click="$set('showNew', true)">Novo contato</flux:button>
+                                @can('admin')
+                                    <flux:button size="sm" icon="link" :href="route('configuracoes.google')" wire:navigate>Conectar Google Contatos</flux:button>
+                                @endcan
+                            </div>
+                        </x-slot:action>
+                    </x-empty-state>
+                @else
+                    <x-empty-state icon="users" title="Nenhum contato encontrado." description="Tente outro nome ou telefone." />
+                @endif
             @else
             <flux:table data-testid="contacts-table" role="table" class="table-cards w-full lg:min-w-[52rem]">
                 {{-- <thead> à mão: o flux:table.columns não repassa atributos ao <tr>, e o `role="row"` precisa estar nele. --}}
@@ -41,6 +54,7 @@
                         <flux:table.column role="columnheader" class="lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Contato</span></flux:table.column>
                         <flux:table.column role="columnheader" class="w-40 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Telefone</span></flux:table.column>
                         <flux:table.column role="columnheader" class="w-60 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Etiquetas</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="w-44 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Último atendimento</span></flux:table.column>
                         <flux:table.column role="columnheader" class="relative lg:w-44 lg:px-4! border-line!"><span class="sr-only">Ações</span></flux:table.column>
                     </tr>
                 </thead>
@@ -62,6 +76,9 @@
                             <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Telefone</span><span class="tabular-nums text-xs text-ink-2">{{ $contact->phoneLabel() }}</span></flux:table.cell>
                             <flux:table.cell role="cell" :data-empty="$contact->tags->isEmpty() ? true : null" class="relative z-10 lg:px-4! lg:py-[11px] border-line!">
                                 <x-contact-chips :contact="$contact" testid="contact-chip" />
+                            </flux:table.cell>
+                            <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!">
+                                <span class="table-cards-label" aria-hidden="true">Último atendimento</span><span class="text-xs text-ink-2">{{ $contact->has_open_ticket ? 'Em atendimento' : ($contact->last_closed_at ? \Illuminate\Support\Carbon::parse($contact->last_closed_at, 'UTC')->timezone(config()->string('app.display_timezone'))->format('d/m/Y') : 'Sem atendimento') }}</span>
                             </flux:table.cell>
                             <flux:table.cell role="cell" class="relative z-10 lg:px-4! lg:py-[11px] border-line!">
                                 <div class="flex items-center justify-end gap-2">
