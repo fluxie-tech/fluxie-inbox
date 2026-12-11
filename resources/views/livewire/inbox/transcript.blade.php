@@ -83,7 +83,7 @@
         @if ($hasMore)
             {{-- Fora da ancoragem: o bloco no topo da lista não pode ser a âncora, senão o redesenho tardio (onda do áudio) depois que a ancoragem volta leva a vista até ele. --}}
             <div class="flex justify-center py-2 [overflow-anchor:none]" x-data="loadOlder">
-                <flux:button size="sm" variant="subtle" x-on:click="run()" data-testid="load-older">Ver anteriores</flux:button>
+                <flux:button size="sm" variant="subtle" x-on:click="run()" data-testid="load-older">Ver mensagens anteriores</flux:button>
             </div>
         @elseif ($capped)
             <flux:text size="sm" class="py-2 text-center" data-testid="load-older-capped">Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.</flux:text>
