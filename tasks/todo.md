@@ -1353,11 +1353,11 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Hoje o servidor não sabe quem está online: o canal `team` (`routes/channels.php`) só autoriza, e os whispers não chegam a ele. Entra um sinal novo: `POST` numa rota do grupo `auth` (com limite por minuto, como `AgentRateLimits`) que grava o "último uso" da pessoa no cache (agora, com TTL de algumas horas).
 - Um valor por pessoa, não por aba nem por aparelho: uma aba parada não derruba quem usa outra.
 - Um serviço pequeno (ex.: `App\Services\Team\UserActivity`): `touch(User)`, `away(User): bool` (sem uso há 10 min, `AWAY_AFTER_MINUTES = 10`) e a leitura de várias pessoas de uma vez (`Cache::many`) para listas.
-- Sem registro (cache limpo, deploy, quem nunca abriu): conta como sem uso. Escrito para a recomendada da pergunta P1 (`plan.md`).
+- Sem registro (cache limpo, deploy, quem nunca abriu): o uso é DESCONHECIDO (`lastUse` nulo, `away` falso), para um deploy não tirar conversa de quem trabalha. Quem decide o que fazer com "desconhecido" é a 64c (P1: offline não recebe).
 **Critérios:**
-- [ ] O sinal grava; depois de 10 min sem sinal a pessoa está sem uso; um sinal novo a devolve na hora.
-- [ ] Sinal de usuário desativado ou sem sessão é recusado; o limite por minuto vale.
-- [ ] A leitura de N pessoas é uma ida ao cache, não N.
+- [x] O sinal grava; depois de 10 min sem sinal a pessoa está sem uso; um sinal novo a devolve na hora.
+- [x] Sinal de usuário desativado ou sem sessão é recusado; o limite por minuto vale.
+- [x] A leitura de N pessoas é uma ida ao cache, não N.
 **Verificação:** `tests/Feature/Team/UserActivityTest.php` (novo; cenários com `travel`); `--filter "UserActivity"`.
 **Arquivos:** `routes/web.php`, um controller pequeno (ex.: `app/Http/Controllers/ActivityController.php`), `app/Services/Team/UserActivity.php`, `tests/Feature/Team/UserActivityTest.php`
 **Depende de:** nenhuma (pode ir logo depois da 41e: é o que mais arrisca na Equipe)

@@ -61,6 +61,9 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::none()
             : Limit::perMinute(config()->integer('security.webhook_invalid_per_minute'))->by('webhook-invalid:'.$request->ip()));
 
+        // O navegador manda um por minuto; a folga cobre várias abas e aparelhos da mesma pessoa.
+        RateLimiter::for('activity', fn (Request $request) => Limit::perMinute(config()->integer('security.activity_per_minute'))->by('activity:'.$request->user()?->id));
+
         RateLimiter::for('csp-report', fn (Request $request) => Limit::perMinute(config()->integer('security.csp_report_per_minute'))->by('csp-report:'.$request->ip()));
     }
 

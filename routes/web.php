@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\BackupDownloadController;
 use App\Http\Controllers\CspReportController;
@@ -63,6 +64,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('inbox', Inbox::class)->name('inbox');
     Route::get('contatos', ContactsIndex::class)->name('contatos');
     Route::get('historico', HistoryIndex::class)->name('historico');
+    Route::post('atividade', ActivityController::class)->middleware('throttle:activity')->name('atividade');
     Route::get('midia/{message}', MessageMediaController::class)->name('midia');
     Route::get('avatares/{type}/{id}', AvatarController::class)->whereIn('type', ['users', 'contacts'])->whereNumber('id')->name('avatar');
 });
