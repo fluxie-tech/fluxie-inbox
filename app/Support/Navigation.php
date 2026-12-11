@@ -86,6 +86,35 @@ class Navigation
         return array_values(array_filter($this->visible($user), fn (NavItem $item): bool => $item->section !== self::SECTION_CONFIGURACAO));
     }
 
+    /** As rotas que a barra inferior do celular mostra direto; o resto cai no "Mais". */
+    private const BAR_ROUTES = ['inbox', 'contatos', 'historico'];
+
+    /**
+     * O que a folha "Mais" da barra inferior lista: os destinos da barra lateral que a barra inferior não mostra, a entrada de Configuração,
+     * Minha conta e Aparência, só o que o usuário pode abrir. O "Sair" não é destino: é o botão da própria folha.
+     *
+     * @return list<NavItem>
+     */
+    public function more(User $user): array
+    {
+        $more = array_values(array_filter($this->primary($user), fn (NavItem $item): bool => ! in_array($item->route, self::BAR_ROUTES, true)));
+        $entry = $this->settingsEntry($user);
+
+        if ($entry !== null) {
+            $more[] = new NavItem('Configuração', $entry->route, $entry->gate, self::SECTION_CONFIGURACAO, '', 'cog-6-tooth', 'configuracoes.*');
+        }
+
+        $account = fn (string $label, string $route, string $icon, ?string $match = null): NavItem => new NavItem($label, $route, null, 'Minha conta', '', $icon, $match ?? $route);
+
+        return [...$more, $account('Minha conta', 'profile.edit', 'user', 'profile.edit|security.edit|alerts.edit'), $account('Aparência', 'appearance.edit', 'sun')];
+    }
+
+    /** O item é a rota aberta (`match` aceita vários padrões de `routeIs()` separados por `|`). */
+    public function isCurrent(NavItem $item): bool
+    {
+        return request()->routeIs(...explode('|', $item->match));
+    }
+
     /**
      * Grupo → itens de Configuração que o usuário pode abrir (a navegação do hub).
      *
