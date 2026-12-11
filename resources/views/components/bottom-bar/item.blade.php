@@ -10,7 +10,7 @@
         @include('components.bottom-bar.face')
     </a>
 @else
-    <button type="button" @if ($name) aria-label="{{ $name }}" @endif {{ $attributes->class($classes) }}>
+    <button type="button" @if ($current) aria-current="true" @endif @if ($name) aria-label="{{ $name }}" @endif {{ $attributes->class($classes) }}>
         @include('components.bottom-bar.face')
     </button>
 @endif

@@ -7,7 +7,7 @@
 @endphp
 
 <nav aria-label="Navegação principal" data-bottom-bar class="fixed inset-x-0 bottom-0 z-30 grid h-(--bottom-bar-h) grid-cols-4 border-t border-line bg-surface ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] lg:hidden">
-    {{-- A Fila é o mesmo componente do menu lateral, em `lazy`: só carrega onde a barra está à vista, então o desktop não conta duas vezes. --}}
+    {{-- A Fila é o mesmo componente do menu lateral, os dois em `lazy`: só carrega a cópia que está à vista, então nenhuma tela conta duas vezes. --}}
     <livewire:navigation.queue-item bar lazy :current="request()->routeIs('inbox')" />
 
     @foreach ($destinations as $item)
@@ -19,9 +19,9 @@
     </flux:modal.trigger>
 </nav>
 
-<flux:modal name="more" aria-label="Mais" class="w-[480px] max-w-[calc(100vw-2rem)] inbox-modal sheet">
-    <div class="space-y-3">
-        <flux:heading level="2" size="lg">Mais</flux:heading>
+<flux:modal name="more" class="w-[480px] max-w-[calc(100vw-2rem)] inbox-modal sheet">
+    <div class="space-y-3" x-data="inboxModal">
+        <flux:heading level="2" size="lg" id="more-title">Mais</flux:heading>
 
         <ul class="-mx-1">
             @foreach ($more as $item)
