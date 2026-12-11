@@ -45,6 +45,8 @@ new #[Title('Perfil')] class extends Component {
         $user->save();
 
         Flux::toast(variant: 'success', text: __('Profile updated.'), duration: 6000);
+        // O Salvar some depois de salvar: o foco vai para o título do cartão, e não para o body.
+        $this->dispatch('focus-element', id: 'profile-title');
     }
 
     public function saveAvatar(): void
@@ -61,7 +63,7 @@ new #[Title('Perfil')] class extends Component {
 <section class="w-full">
     <x-pages::settings.layout route="profile.edit" :heading="__('Profile')" :subheading="__('Update your name and email address')">
         <div class="space-y-5">
-            <x-panel title="Dados da conta">
+            <x-panel title="Dados da conta" title-id="profile-title" focusable>
                 <div class="border-b border-line p-4">
                     <x-avatar-uploader model="photo" action="saveAvatar" :current="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round" size="2xl">
                         @if (auth()->user()->avatar_path)

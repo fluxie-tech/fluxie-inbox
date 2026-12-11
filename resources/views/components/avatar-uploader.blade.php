@@ -16,7 +16,7 @@
         <x-avatar :src="$current" :name="$name" :shape="$shape" :single="$single" :accent="$accent" :size="$size" decorative />
 
         <div class="flex flex-wrap items-center gap-2">
-            <flux:button size="sm" type="button" icon="photo" x-on:click="$refs.file.click()">{{ $shape === 'round' ? 'Trocar foto' : 'Escolher imagem' }}</flux:button>
+            <flux:button size="sm" type="button" icon="photo" x-ref="trigger" x-on:click="$refs.file.click()">{{ $shape === 'round' ? 'Trocar foto' : 'Escolher imagem' }}</flux:button>
             {{ $slot }}
         </div>
 
@@ -29,7 +29,7 @@
         <p class="text-sm text-danger" role="alert">{{ $serverError }}</p>
     @endif
 
-    <div x-show="open" x-cloak class="w-full max-w-sm rounded-xl border border-line bg-surface p-3">
+    <div x-show="open" x-cloak x-on:keydown.escape.stop="cancel()" class="w-full max-w-sm rounded-xl border border-line bg-surface p-3">
         <div
             x-ref="stage"
             tabindex="0"
