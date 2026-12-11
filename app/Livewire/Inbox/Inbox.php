@@ -27,7 +27,7 @@ use Livewire\Component;
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods") o componente da tela é uma ação pública por interação (o Livewire exige)
  */
-#[Title('Atendimento')]
+#[Title('Fila')]
 #[Layout('layouts::inbox')]
 class Inbox extends Component
 {

@@ -14,7 +14,8 @@
                      estados (marca, botão, sino): o Tab segue o que se vê. --}}
                 <x-app-logo :sidebar="true" href="{{ route('inbox') }}" aria-label="{{ \App\Settings\CompanySettings::logoUrl() === null ? mb_strtoupper(mb_substr(trim(\App\Settings\CompanySettings::name()), 0, 1)).' ' : '' }}{{ trim(\App\Settings\CompanySettings::name()) }}" wire:navigate class="in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:static! in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:opacity-100!" />
                 <flux:sidebar.collapse tooltip="Recolher ou expandir menu" class="in-data-flux-sidebar-collapsed-desktop:static! in-data-flux-sidebar-collapsed-desktop:opacity-100!" />
-                <livewire:alerts.bell />
+                {{-- Abaixo de `lg` o sino é o da barra superior; o `lazy` só carrega o que está à vista, então esta cópia escondida nunca pede nada (um sino, um id de áudio por tela). --}}
+                <div class="max-lg:hidden" data-test="bell-slot"><livewire:alerts.bell lazy /></div>
             </flux:sidebar.header>
 
             @php
@@ -55,9 +56,15 @@
             <x-desktop-user-menu :name="auth()->user()->name" />
         </flux:sidebar>
 
-        <!-- Cabeçalho de celular: só o botão da gaveta; o menu de usuário fica na gaveta -->
-        <flux:header class="lg:hidden">
-            <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
+        {{-- Barra superior do celular (56 px): gaveta, marca, título da tela, busca e sino. A gaveta sai com a barra inferior (Tarefa 32). --}}
+        <flux:header class="h-14 gap-1 border-b border-line bg-surface px-2 lg:hidden">
+            <flux:sidebar.toggle class="lg:hidden" icon="bars-2" />
+            <a href="{{ route('inbox') }}" wire:navigate aria-label="{{ trim(\App\Settings\CompanySettings::name()) }}" class="flex size-10 shrink-0 items-center justify-center rounded-lg">
+                <x-avatar :src="\App\Settings\CompanySettings::logoUrl()" :name="\App\Settings\CompanySettings::name()" shape="rounded" size="sm" single accent decorative />
+            </a>
+            <p class="min-w-0 flex-1 truncate ps-1 text-base font-semibold text-ink">{{ $title }}</p>
+            <flux:button type="button" size="sm" variant="ghost" icon="magnifying-glass" data-palette-open aria-label="Buscar" class="shrink-0" />
+            <livewire:alerts.bell lazy />
         </flux:header>
 
         {{ $slot }}

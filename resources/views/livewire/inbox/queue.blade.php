@@ -16,7 +16,8 @@
         {{-- Linha 1: título, urgência em texto (só com alguém esperando) e as ações. O leitor de tela é avisado só quando "fora do SLA" muda; o resto (`aria-live="off"`, a espera sobe sozinha) não é anunciado. --}}
         <div class="flex items-center justify-between gap-2">
             <div class="urg-row flex min-w-0 flex-1 items-center gap-x-3">
-                <h1 class="text-base font-semibold text-ink">Fila</h1>
+                {{-- Abaixo de `lg` o título "Fila" já está na barra superior: aqui fica só para o leitor de tela. --}}
+                <h1 class="text-base font-semibold text-ink max-lg:sr-only">Fila</h1>
                 @if ($urgency['waiting'] > 0)
                     @php
                         $overdueText = $urgency['overdue'].' fora do SLA';

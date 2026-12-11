@@ -141,6 +141,12 @@ class Bell extends Component
         };
     }
 
+    /** Espaço do botão enquanto o sino (`lazy`) não chegou: a barra não pula quando ele aparece. */
+    public function placeholder(): string
+    {
+        return '<div class="size-10 shrink-0"></div>';
+    }
+
     public function render(): View
     {
         $user = Auth::user();

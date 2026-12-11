@@ -588,12 +588,13 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - **Um sino só carregado por página:** os ids `alerts-audio-enable` e `alerts-audio-status` são únicos, e não há consultas em dobro. Sugestão: `lazy` nos dois lugares, porque a cópia escondida por `display: none` nunca carrega.
 - O título vem do `$title` da página. Na Fila, o "Fila" do cabeçalho da lista fica só para leitor de tela abaixo de `lg`, para não repetir.
 **Critérios:**
-- [ ] A 390 e a 768: barra de 56 px com marca, título, busca e sino, cada alvo com 44 px; o sino abre a lista de alertas dentro da tela.
-- [ ] No HTML de qualquer tela há um só `id="alerts-audio-enable"` em uso, e um alerta novo (`BroadcastNotificationCreated`, que o `Bell` escuta) gera uma requisição de sino, não duas (no celular e no desktop).
-- [ ] A 1280, nada muda no menu lateral.
+- [x] A 390 e a 768: barra de 56 px com marca, título, busca e sino, cada alvo com 44 px; o sino abre a lista de alertas dentro da tela.
+- [x] No HTML de qualquer tela há um só `id="alerts-audio-enable"` em uso, e um alerta novo (`BroadcastNotificationCreated`, que o `Bell` escuta) gera uma requisição de sino, não duas (no celular e no desktop).
+- [x] A 1280, nada muda no menu lateral.
 **Verificação:** `--filter "Sidebar|Bell|AccountMenu|Navigation"`; DevTools a 390, 768 e 1280 (aba Rede ao chegar um alerta).
 **Arquivos:** `layouts/app/sidebar.blade.php`, `livewire/alerts/bell.blade.php` (se o painel precisar abrir de outro lugar), `livewire/inbox/queue.blade.php` (título), `app.css`
 **Testes que mudam:** `SidebarTest` (gaveta e `lg:hidden`), `BellTest` e `BackupRestoredBellTest`, se conferirem o lugar do sino.
+**Feito (11/12):** gaveta mantida até a Tarefa 32 (sem ela o celular ficaria sem navegação); `lazy` nos dois sinos, o do menu lateral escondido abaixo de `lg`; título da Fila (`#[Title]`) e `h1` só para leitor de tela abaixo de `lg`; painel do sino recua para caber na tela (`bell-position.js`).
 **Depende de:** 26
 **Tamanho:** M
 

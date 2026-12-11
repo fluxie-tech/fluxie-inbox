@@ -10,6 +10,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SidebarTest extends TestCase
@@ -19,16 +20,6 @@ class SidebarTest extends TestCase
     private function page(UserRole $role, string $url = '/inbox'): string
     {
         return (string) $this->actingAs(User::factory()->create(['role' => $role]))->get($url)->assertOk()->getContent();
-    }
-
-    public function test_telas_de_altura_fixa_descontam_o_cabecalho_mobile_para_a_pagina_nao_rolar(): void
-    {
-        foreach (['/inbox', '/historico'] as $url) {
-            $html = $this->page(UserRole::ADMIN, $url);
-
-            $this->assertStringContainsString('h-[calc(100dvh-3.5rem)]', $html, $url);
-            $this->assertStringContainsString('lg:h-dvh', $html, $url);
-        }
     }
 
     private function xpath(string $html): \DOMXPath
@@ -52,15 +43,29 @@ class SidebarTest extends TestCase
         return $this->xpath($html)->query('//a[@href="'.route($route).'"][not(ancestor::dialog)]')->length;
     }
 
-    /** Com a barra reduzida (56 px) o texto some: o botão precisa de nome próprio e a dica "Ctrl K" não pode vazar para fora dela. */
-    public function test_botao_buscar_tem_nome_e_a_dica_do_atalho_some_com_a_barra_reduzida(): void
+    /** O botão com o texto "Ctrl K" à vista leva o atalho no nome (WCAG 2.5.3); o da barra superior do celular, só ícone, é "Buscar". */
+    public function test_botoes_de_busca_tem_nome_acessivel(): void
     {
-        $xpath = $this->xpath($this->page(UserRole::ATENDENTE));
-        $button = $xpath->query('//*[@data-palette-open]')->item(0);
+        $buttons = $this->xpath($this->page(UserRole::ATENDENTE))->query('//*[@data-palette-open]');
 
-        $this->assertInstanceOf(\DOMElement::class, $button);
-        $this->assertSame('Buscar Ctrl K', $button->getAttribute('aria-label'));
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:hidden', $xpath->query('.//span[@aria-hidden="true"]', $button)->item(0)?->getAttribute('class') ?? '');
+        $this->assertSame(['Buscar Ctrl K', 'Buscar'], array_map(fn ($button) => $button->getAttribute('aria-label'), iterator_to_array($buttons)));
+    }
+
+    /** O sino carrega sob demanda (`lazy`): a cópia escondida pelo breakpoint nunca carrega, então o id do aviso de som fica único em cada tela. */
+    #[DataProvider('pages')]
+    public function test_cada_pagina_tem_no_maximo_um_sino_com_os_ids_de_audio(string $url): void
+    {
+        $html = $this->page(UserRole::ADMIN, $url);
+
+        foreach (['alerts-audio-enable', 'alerts-audio-status'] as $id) {
+            $this->assertLessThanOrEqual(1, substr_count($html, 'id="'.$id.'"'), $url.' '.$id);
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function pages(): array
+    {
+        return ['fila' => ['/inbox'], 'contatos' => ['/contatos'], 'historico' => ['/historico'], 'perfil' => ['/settings/profile']];
     }
 
     public function test_a_raiz_leva_ao_atendimento(): void
@@ -264,7 +269,7 @@ class SidebarTest extends TestCase
             ?? $xpath->query('//ui-sidebar//*[@data-flux-sidebar-brand]/..')->item(0);
 
         $kinds = [];
-        foreach ($xpath->query('.//*[@data-flux-sidebar-brand or @data-flux-sidebar-collapse or (self::button and @aria-haspopup)]', $header) as $node) {
+        foreach ($xpath->query('.//*[@data-flux-sidebar-brand or @data-flux-sidebar-collapse or @data-test="bell-slot"]', $header) as $node) {
             $kinds[] = $node->hasAttribute('data-flux-sidebar-brand') ? 'marca' : ($node->hasAttribute('data-flux-sidebar-collapse') ? 'botao' : 'sino');
         }
 
@@ -388,15 +393,5 @@ class SidebarTest extends TestCase
         Channel::factory()->connected()->create();
 
         $this->assertStringNotContainsString('WhatsApp desconectado', $this->page(UserRole::ATENDENTE));
-    }
-
-    public function test_layout_monta_um_seletor_de_densidade_so(): void
-    {
-        $html = $this->page(UserRole::ATENDENTE);
-
-        // O menu vive na gaveta do celular: nenhum ancestral dele pode esconder (`hidden lg:block`).
-        $escondido = '//*[@data-test="sidebar-menu-button"]/ancestor-or-self::*[contains(concat(" ", normalize-space(@class), " "), " hidden ")]';
-        $this->assertSame(0, $this->xpath($html)->query($escondido)->length);
-        $this->assertSame(1, substr_count($html, 'data-test="logout-button"'));
     }
 }

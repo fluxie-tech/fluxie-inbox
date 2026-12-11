@@ -289,7 +289,7 @@ class BellTest extends TestCase
 
     public function test_o_menu_mostra_o_sino(): void
     {
-        $this->actingAs(User::factory()->create())->get(route('inbox'))->assertOk()->assertSee('Alertas');
+        $this->actingAs(User::factory()->create())->get(route('inbox'))->assertOk()->assertSeeLivewire('alerts.bell');
     }
 
     public function test_clicar_no_alerta_de_sla_marca_como_lido_e_abre_o_ticket(): void
