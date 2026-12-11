@@ -1,4 +1,4 @@
-// Voltar do sistema no Inbox (e, com `wide`/`param`, o painel do Histórico de `lg` para cima), só abaixo de `lg` (decisão 6): fecha a folha de detalhes, depois a conversa (volta à Fila), depois sai do app.
+// Voltar do sistema no Inbox (e, com `wide`/`param`, o Histórico em qualquer largura), no Inbox só abaixo de `lg` (decisão 6): fecha a folha de detalhes, depois a conversa (volta à Fila), depois sai do app.
 // Cada nível aberto tem uma entrada no histórico, marcada em `history.state.inbox` (nível 0 Fila, 1 conversa, 2 folha). A conversa
 // ganha `?ticket=ID` (o `Inbox::mount` já o lê e só abre o que a pessoa pode ver). As entradas que não têm a marca são nível 0.
 // Os botões da própria tela (Voltar, Fechar, véu, Esc) desfazem a entrada em vez de empilhar outra.
@@ -46,8 +46,8 @@ let going = false;
 let returnTo = null;
 
 const isNarrow = () => window.matchMedia(NARROW).matches;
-// O painel do Histórico (`wide`) é o contrário: o voltar só vale de `lg` para cima; abaixo disso o Histórico segue a Fase 3, sem entradas.
-const isActive = () => (controller.wide ? !isNarrow() : isNarrow());
+// O Histórico (`wide`: painel de `lg` para cima, tela cheia abaixo) vale em qualquer largura; o Inbox só abaixo de `lg`.
+const isActive = () => controller.wide === true || isNarrow();
 const entryOf = (state) => ({ level: state?.inbox?.level ?? 0, ticketId: state?.inbox?.ticketId ?? null });
 const uiOf = () => {
     const ui = controller.ui();

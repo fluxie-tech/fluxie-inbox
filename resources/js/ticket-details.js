@@ -41,7 +41,7 @@ document.addEventListener('alpine:init', () => {
                 this.wide = query.matches;
                 query.addEventListener('change', (event) => { this.wide = event.matches; });
 
-                // De `lg` para cima o voltar do navegador fecha o painel (e antes a folha de detalhes); abaixo disso o Histórico não mexe no histórico.
+                // O voltar do navegador fecha a folha de detalhes e depois o painel (ou a conversa em tela cheia, abaixo de `lg`).
                 bindInboxHistory({
                     wide: true,
                     param: 'ticketId',

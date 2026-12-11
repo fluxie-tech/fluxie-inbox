@@ -262,17 +262,28 @@ test('painel do Histórico em tela larga: o voltar do navegador fecha o painel',
     assert.deepEqual(ctl.log, ['deselect']);
 });
 
-test('painel do Histórico abaixo de lg: o histórico não é tocado (a Fase 3 não muda)', () => {
-    const win = fakeWindow({ narrow: true, state: null });
-    const ctl = painel({ ticketId: 5, sheet: true });
+test('Histórico abaixo de lg: o voltar do sistema fecha a folha e depois a conversa, em vez de sair da página', () => {
+    const win = fakeWindow({ narrow: true, state: { inbox: { level: 0, ticketId: null } }, href: 'http://localhost:8000/historico' });
+    const ui = { ticketId: 5, sheet: false };
+    const ctl = painel(ui);
     bindInboxHistory(ctl);
-
     syncInboxHistory('ticket');
+
+    ui.sheet = true;
+    syncInboxHistory('sheet');
+
+    assert.deepEqual(win.calls, [
+        ['replace', { level: 0, ticketId: null }, '/historico'],
+        ['push', { level: 1, ticketId: 5 }, '/historico?ticketId=5'],
+        ['push', { level: 2, ticketId: 5 }, '/historico?ticketId=5'],
+    ]);
+
+    handleInboxPop({ state: { inbox: { level: 1, ticketId: 5 } } });
+    ui.sheet = false;
     handleInboxPop({ state: { inbox: { level: 0, ticketId: null } } });
     unbindInboxHistory();
 
-    assert.deepEqual(win.calls, []);
-    assert.deepEqual(ctl.log, []);
+    assert.deepEqual(ctl.log, ['closeSheet', 'deselect']);
 });
 
 test('painel do Histórico: abrir um ticket depois da carga tira o ?ticketId= da entrada da lista (o Livewire já o escreveu nela) antes de empilhar o painel', () => {
