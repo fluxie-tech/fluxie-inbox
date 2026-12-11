@@ -785,6 +785,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Mudar a busca, o período ou um filtro nessas telas mostra o skeleton no formato do conteúdo, sem spinner de página.
 - [x] Com reduced-motion, nada anima.
 - [x] O skeleton continua escondido do leitor de tela.
+- [x] (Correção do checkpoint N) Skeleton de Relatórios ocupa a largura toda (o `wire:loading` o deixava `inline-block`; `w-full`); Contatos usa `table`, também a 390; o Livewire só esconde `wire:loading.delay` exato, então `.block` junto de `.delay` não serve.
 **Verificação:** `--filter "SkeletonRows|ContactsIndex|HistoryFilters|AuditPage|ReportsMarkup"`; DevTools com a rede lenta (Slow 3G).
 **Arquivos:** `components/skeleton-rows.blade.php`, `app.css`, `livewire/reports/index.blade.php`, `livewire/audit/index.blade.php` (Contatos e Histórico já usam)
 **Testes que mudam:** `SkeletonRowsTest` (conferir se só confere marcação).
@@ -803,6 +804,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Nenhum texto digitado se perde (os campos ficam como estavam).
 - [x] Sem o `<template>` do aviso na página (Acesso, erros) o erro segue o tratamento padrão do Livewire (sem `preventDefault`).
 - [x] Com o aviso de reinício do sistema na página, 502/503/504, 404 do proxy e rede caída ficam com ele; o estado de erro só cobre 500 e similares.
+- [x] (Correção do checkpoint N) Depois do "Tentar de novo" o foco vai para o componente (não para o body); se falhar de novo, volta ao botão. O 419 pergunta em português ("Esta página expirou. Quer recarregar a página?") e recarrega ao confirmar.
 **Verificação:** `tests/js/load-error.test.mjs` (novo) e `tests/js/livewire-fetch`; DevTools (Network › bloquear a URL `/livewire/update`).
 **Arquivos:** `resources/js/load-error.js`, `resources/js/app.js`, `components/load-error.blade.php`, `tests/js/load-error.test.mjs`
 **Depende de:** 38
@@ -1301,6 +1303,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Cada filtro e cada preset filtram a lista; "Personalizado" com datas dá o mesmo resultado de hoje.
 - [ ] Um link com os filtros de hoje na URL abre a lista filtrada.
 - [ ] A 390 a linha de filtros cabe (quebra ou rola dentro), com alvos de 44 px.
+- [ ] (Checkpoint N) O placeholder da busca não corta em 1280 ("Contato, protoc"); o painel direito vazio do Histórico ("Escolha um ticket encerrado…") ganha a ilustração, como a lista vazia, ou fica só texto por decisão (T62/T63).
 **Verificação:** `--filter "HistoryFilters|HistoryPage|HistorySearch|HistoryContactFilter|HistoryPagination"`; DevTools.
 **Arquivos:** `livewire/history/index.blade.php`, `app/Livewire/History/Index.php` (presets)
 **Testes que mudam:** `HistoryFiltersTest` (se usar o "Aplicar" do popover); cenários novos dos presets.
@@ -1534,6 +1537,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Toda ação aparece como verbo por extenso, inclusive as de SLA.
 - [ ] Detalhe longo expande e recolhe pelo teclado.
 - [ ] A 390, cada evento é um card e as abas têm 44 px no toque.
+- [ ] (Checkpoint N) Os links de ticket (2026-000019 etc.) têm 44 px de alvo no toque (hoje 92x24); as abas Tickets e Sistema, 44 px (hoje 39).
 **Verificação:** `--filter "AuditPage|TicketsAuditBadge|SlaEventText|HistoryTimeline"`; DevTools como supervisor e admin.
 **Arquivos:** `components/audit-tabs.blade.php`, `livewire/audit/index.blade.php`, `app/Support/TicketEventText.php` (verbos)
 **Testes que mudam:** `AuditPageTest` e `SlaEventTextTest` (textos das ações); conferir `HistoryTimelineTest` (usa o mesmo texto?).
@@ -1562,7 +1566,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Critérios:**
 - [ ] Nenhum "workflow" visível na tela (grep no blade e na classe).
 - [ ] O estado de cada cartão bate com versões e canais; ativar e desativar funcionam como hoje.
-- [ ] A 1024 com toque (tablet deitado) todo alvo tem 44 px; abaixo de `lg` a tela é a mensagem da 74.
+- [ ] A 1024 com toque (tablet deitado) todo alvo tem 44 px (inclui "Ativar em Comercial · (11)…", hoje 231x35 a 390); abaixo de `lg` a tela é a mensagem da 74.
 **Verificação:** `--filter "AutomationIndex|Navigation"`; DevTools.
 **Arquivos:** `livewire/automation/index.blade.php`, `app/Livewire/Automation/Index.php` (textos e estado)
 **Testes que mudam:** `AutomationIndexTest` (textos "workflow"); `NavigationTest` (se tiver o texto).
@@ -1757,6 +1761,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Critérios:**
 - [ ] Todas as ações do cartão (renomear, desativar, importar histórico, QR, pareamento por código) funcionam como hoje.
 - [ ] Estado por selo e texto, não só cor; a 390 o cartão e o QR cabem.
+- [ ] (Checkpoint N) Checkbox "Importar histórico" (18x18) e interruptor (32x20) com alvo de 24 px ou mais (WCAG 2.5.8), por espaçamento ou área de clique maior.
 **Verificação:** `--filter "ChannelsScreen|ChannelsCalls|ChannelCardCalls|ChannelCardDesativado|InactiveChannel|GoogleConnection|GoogleAutoCreateSetting"` + `tests/js/channel-qr-options`; DevTools como admin.
 **Arquivos:** `livewire/settings/channels.blade.php`, `livewire/settings/channel-card.blade.php`, `livewire/settings/google-contacts.blade.php`
 **Depende de:** 75
