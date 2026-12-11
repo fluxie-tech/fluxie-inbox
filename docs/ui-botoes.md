@@ -21,6 +21,17 @@ Vermelho é só para SLA estourado e erro: `danger` não serve de "destaque".
 - **Sem `size` (40 px)** só nas telas de entrada (`pages/auth`), de instalação (`livewire/setup`), de erro e no compositor da
   conversa, onde o botão acompanha o campo de texto. `ViewConventionsTest::test_botao_de_40px_so_onde_a_regra_permite` trava isso.
 
+## Alvo de toque (44 px)
+
+No toque (`@media (hover: none)`, no fim do `app.css`) o CSS leva a 44 px o que o blade declara menor; **o blade não troca `size`**: escreva o tamanho de desktop e deixe o CSS cuidar do resto.
+
+- `sm` (32) e botão de ícone (`size-10`, `w-8`) passam a 44; campo `size="sm"` e de 40 px passam a 44 de altura.
+- `xs` (24), o resumo "fora do SLA" (`.urg-overdue`), "Abrir" da faixa, o menu e o reenvio da bolha, os botões do player de áudio e do cartão de documento ganham a área de 44 por um `::before` transparente: o que se vê não muda, só onde o dedo acerta. Botão pequeno novo entra na lista do `app.css` (ou usa `xs`).
+- A faixa de aviso encosta no cabeçalho (`z-10`): lá a área sobe só até o topo da linha e o resto vai para baixo.
+- Cabeçalhos de bloco do painel de detalhes (`summary.min-h-9`) e o botão do usuário no menu lateral passam a 44 com `min-height`.
+- Exceção decidida: o controle segmentado (abas da Fila, Mensagem/Nota privada) tem trilho de 44 e itens de 40; o item do Flux tem `overflow-hidden!`, então a área extra não cabe num `::before`.
+- Como conferir: emulação de toque no Chrome (a regra só vale com `pointer: coarse`) e `elementFromPoint` nas bordas dos 44 px.
+
 ## Campo na mesma linha de um botão
 
 Campo e select que dividem a linha com um botão usam `size="sm"` (32 px, `radius-md`), a altura do botão: "Criar setor", "Adicionar"

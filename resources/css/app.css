@@ -734,3 +734,28 @@ html:has([data-page-layout]) {
     .bubble-menu::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
     [data-float] { display: none !important; }
 }
+
+/* Alvos de 44 px no toque (WCAG 2.5.8 e a regra do redesenho). Fora do `@layer`, para valer sobre as classes do Flux, e só sem mouse; no desktop os botões seguem com 32 px. O blade não troca `size`: o CSS leva `sm` e os de ícone a 44 e dá aos pequenos (`xs`, `.urg-overdue`, o reenvio da bolha) a área de 44 por um `::before` transparente, sem mudar o que se vê. */
+@media (hover: none) {
+    :is(button, a).h-8, :is(button, a).h-10 { height: 2.75rem; }
+    :is(button, a).h-8.w-8, :is(button, a).h-10.w-10 { width: 2.75rem; }
+    :is(input, select).h-8, :is(input, select).h-10 { height: 2.75rem; }
+    :where(button, a).h-6, a.min-h-6, .urg-overdue, .bubble-action,
+    [data-audio-player] :is(button, [role="slider"]), [data-document-card] > :is(button, a), [data-pdf-preview] :is(button, a) { position: relative; }
+    :where(button, a).h-6::before, a.min-h-6::before, .urg-overdue::before, .bubble-action::before,
+    [data-audio-player] :is(button, [role="slider"])::before, [data-document-card] > :is(button, a)::before, [data-pdf-preview] :is(button, a)::before {
+        content: ""; position: absolute; top: 50%; left: 50%;
+        width: max(100%, 2.75rem); height: 2.75rem; transform: translate(-50%, -50%);
+    }
+    /* A linha de aviso encosta no cabeçalho (z-10): a área sobe só até o topo da linha e o resto vai para baixo. */
+    [data-alert-line] :is(button, a, span)::before { top: -.25rem; transform: translateX(-50%); z-index: 1; }
+    :is(button, a).size-10 { width: 2.75rem; height: 2.75rem; }
+    [data-test="sidebar-menu-button"] { min-height: 2.75rem; }
+    /* Cabeçalho dos blocos do painel de detalhes (x-disclosure): 36 -> 44. */
+    summary.min-h-9 { min-height: 2.75rem; }
+    [data-conversation-footer] textarea { min-height: 2.75rem; }
+    /* Abas Mensagem/Nota privada do compositor: o mesmo trilho de 44 e itens de 40 do segmentado do Flux. */
+    [data-testid="composer-modes"] [role="tablist"] { height: 2.75rem; padding: 1px; }
+    [data-testid="composer-modes"] [role="tab"] { min-height: 2.5rem; position: relative; }
+    [data-testid="composer-modes"] [role="tab"]::before { content: ""; position: absolute; inset-inline: 0; top: -.125rem; bottom: -.125rem; }
+}
