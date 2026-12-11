@@ -38,7 +38,7 @@ class ContactTagsEverywhereTest extends TestCase
         Contact::factory()->create(['name' => 'Sem Etiqueta']);
 
         $page = Livewire::actingAs($this->admin)->test(ContactsIndex::class)
-            ->assertSee('Com Etiqueta')->assertSee('Sem Etiqueta')->assertSeeHtml('data-testid="contact-chip"')
+            ->assertSee('Com Etiqueta')->assertSee('Sem Etiqueta')->assertSee('Revenda')
             ->assertDontSee('Só da conversa');
 
         $page->set('tagId', $tag->id)->assertSee('Com Etiqueta')->assertDontSee('Sem Etiqueta');

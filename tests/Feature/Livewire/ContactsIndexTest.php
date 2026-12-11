@@ -86,7 +86,7 @@ class ContactsIndexTest extends TestCase
         $this->assertSame(0, Contact::query()->count());
     }
 
-    public function test_contatos_em_tabela_com_as_colunas_do_app(): void
+    public function test_lista_mostra_nome_telefone_e_conversar(): void
     {
         $contact = Contact::factory()->create(['name' => 'Maria Souza', 'wa_id' => '5516997524950@c.us']);
 
