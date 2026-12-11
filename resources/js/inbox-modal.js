@@ -1,4 +1,4 @@
-// Modais Transferir e Encerrar (resources/views/livewire/inbox/partials/transfer.blade.php e close.blade.php). O foco preso, o Esc, o clique fora e o foco de volta ao botão
+// Modais Transferir, Encerrar e Nova conversa (resources/views/livewire/inbox/partials/transfer.blade.php, close.blade.php e new-conversation.blade.php). O foco preso, o Esc, o clique fora e o foco de volta ao botão
 // que abriu são do <dialog> nativo do Flux; aqui ficam só as duas regras nossas (o mesmo `inboxModal` serve aos dois). Fica neste arquivo, e não num `x-data` inline, porque o
 // build CSP do Alpine não aceita método dentro do atributo. O `cancel` não borbulha, por isso os ouvintes entram direto no <dialog>.
 

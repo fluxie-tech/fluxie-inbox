@@ -4,9 +4,9 @@
     {{-- Reexecuta o pedido de abrir feito antes da carga (resources/js/new-conversation-replay.js). Filho, não a raiz: nó novo é sempre iniciado pelo Alpine. --}}
     <div hidden x-data="newConversationReplay($wire)"></div>
     <flux:modal name="new-conversation" class="w-[440px] max-w-[calc(100vw-2rem)] inbox-modal sheet">
-        <form wire:submit="submit" class="space-y-4">
+        <form wire:submit="submit" x-data="inboxModal" class="space-y-4">
             <div>
-                <flux:heading size="lg">Nova conversa</flux:heading>
+                <flux:heading level="2" size="lg" id="new-conversation-title">Nova conversa</flux:heading>
                 <flux:subheading>O ticket nasce com a primeira mensagem e fica com você.</flux:subheading>
             </div>
 
@@ -66,6 +66,9 @@
             @if ($failure)
                 <p class="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{{ $failure }}</p>
             @endif
+
+            {{-- Esc, véu e arrasto não descartam o texto digitado (resources/js/inbox-modal.js): só o Cancelar fecha. --}}
+            <p role="status" x-text="warning" class="text-sm text-warn empty:hidden"></p>
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
