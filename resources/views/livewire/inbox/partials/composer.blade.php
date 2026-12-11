@@ -41,17 +41,17 @@
         @if ($canCompose)
             @if ($claimOnSend)
                 {{-- Sem dono: com colega na conversa (ou presença ainda desconhecida) fica o Assumir; sem colega, o campo e o envio assume. --}}
-                <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }}) && !(filled || $wire.attachments.length > 0)" class="flex flex-wrap items-center justify-between gap-2">
-                    <p class="text-sm text-ink-2">Sem responsável<span class="ms-1 empty:hidden before:me-1 before:content-['·']" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></span></p>
-                    <flux:button variant="primary" size="sm" icon="check" wire:click="claim" wire:target="claim" wire:loading.attr="disabled">Assumir</flux:button>
+                <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }}) && !(filled || $wire.attachments.length > 0)" class="flex flex-wrap items-center justify-between gap-2 pointer-coarse:flex-nowrap">
+                    <p class="min-w-0 truncate text-sm text-ink-2">Sem responsável<span class="ms-1 empty:hidden before:me-1 before:content-['·']" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></span></p>
+                    <flux:button variant="primary" size="sm" icon="check" class="shrink-0" wire:click="claim" wire:target="claim" wire:loading.attr="disabled">Assumir</flux:button>
                 </div>
                 {{-- Colega chegou com texto ou anexo já no campo: o campo fica (perder o foco no meio da digitação é pior); só o aviso aparece. --}}
                 <p data-claim-colleague x-cloak x-show="$store.ticketPresence.colleagueLabel({{ $ticket->id }}) && (filled || $wire.attachments.length > 0)" class="mb-1.5 text-xs text-ink-3" role="status" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></p>
             @elseif ($noteOnly)
                 {{-- Conversa de outra pessoa: o único lugar de tomá-la. A confirmação evita escrever ao cliente por cima de quem atende. --}}
-                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p class="text-sm text-ink-2">Conversa de {{ $ownerName }}</p>
-                    <flux:button variant="primary" size="sm" icon="arrow-uturn-left" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Assumir esta conversa de {{ $ticket->assignee?->name }}?" data-confirm-label="Assumir" data-confirm-tone="primary">Assumir de {{ $ownerName }}</flux:button>
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2 pointer-coarse:flex-nowrap">
+                    <p class="min-w-0 truncate text-sm text-ink-2">Conversa de {{ $ownerName }}</p>
+                    <flux:button variant="primary" size="sm" icon="arrow-uturn-left" class="shrink-0" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Assumir esta conversa de {{ $ticket->assignee?->name }}?" data-confirm-label="Assumir" data-confirm-tone="primary">Assumir de {{ $ownerName }}</flux:button>
                 </div>
             @endif
 
@@ -130,23 +130,26 @@
                     {{-- Linha 1: abas Responder/Nota. Linha 2: ferramentas, campo e mic (vira Enviar com texto ou arquivo). --}}
                     <div data-testid="composer-modes" class="flex items-center gap-3">
                         {{-- Mesmo desenho do controle segmentado do Flux (abas da fila): trilho h-8, opção escolhida em superfície; o modo Nota fica âmbar. --}}
-                        <div class="inline-flex h-8 rounded-lg bg-muted p-[3px]" role="tablist" aria-label="Tipo de envio" x-on:keydown="tabKeys($event)">
+                        <div class="inline-flex h-8 rounded-lg bg-muted p-[3px]{{ $noteOnly ? ' pointer-coarse:hidden' : '' }}" role="tablist" aria-label="Tipo de envio" x-on:keydown="tabKeys($event)">
                             <button type="button" role="tab" data-testid="mode-reply" @if ($noteOnly) hidden @endif x-bind:tabindex="mode === 'reply' ? 0 : -1" x-on:click="toggle('reply')" x-bind:aria-selected="mode === 'reply'" x-bind:class="mode === 'reply' ? 'bg-surface text-ink shadow-xs ring-1 ring-line' : 'text-ink-2 hover:text-ink'" class="flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap">Mensagem</button>
                             <button type="button" role="tab" data-testid="mode-note" x-bind:tabindex="mode === 'note' ? 0 : -1" x-on:click="toggle('note')" x-bind:aria-selected="mode === 'note'" x-bind:class="mode === 'note' ? 'bg-warn-soft text-warn shadow-xs ring-1 ring-warn-line' : 'text-ink-2 hover:text-ink'" class="flex items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap"><flux:icon.lock-closed variant="micro" class="size-3.5" />Nota privada</button>
                         </div>
                         {{-- Dica do modo, à direita do segmentado; em nota fica em warn. --}}
-                        <p class="ms-auto min-w-0 truncate text-xs text-ink-3" x-show="mode === 'reply'" x-cloak>Enter envia · Shift+Enter quebra a linha</p>
-                        <p class="ms-auto min-w-0 truncate text-xs font-semibold text-warn" x-show="mode === 'note'" x-cloak role="status">Só a equipe vê · @ avisa um colega</p>
+                        <p class="ms-auto min-w-0 truncate text-xs text-ink-3 pointer-coarse:hidden" x-show="mode === 'reply'" x-cloak>Enter envia · Shift+Enter quebra a linha</p>
+                        <p class="ms-auto min-w-0 truncate pointer-coarse:whitespace-normal pointer-coarse:text-end text-xs font-semibold text-warn" x-show="mode === 'note'" x-cloak role="status">Só a equipe vê · @ avisa um colega</p>
                     </div>
                     {{-- Coluna larga (@md): uma linha só. Coluna estreita (1280 px com o painel de contato aberto): o campo ocupa a linha de cima e as ferramentas ficam embaixo. --}}
                     {{-- Sem responsável e com colega na conversa, o Assumir da barra libera o campo de Responder; a Nota privada fica sempre à mão, sem assumir. --}}
-                    <div data-testid="composer-tools" @if ($claimOnSend) x-cloak x-show="mode === 'note' || filled || $wire.attachments.length > 0 || !$store.ticketPresence.colleagueViewing({{ $ticket->id }})" @endif class="flex flex-wrap items-end gap-2">
+                    <div data-testid="composer-tools" @if ($claimOnSend) x-cloak x-show="mode === 'note' || filled || $wire.attachments.length > 0 || !$store.ticketPresence.colleagueViewing({{ $ticket->id }})" @endif class="flex flex-wrap items-end gap-2 pointer-coarse:flex-nowrap pointer-coarse:gap-1.5">
                     {{-- Seletor de emoji: o elemento vive no Alpine (wire:ignore); ver resources/js/emoji-picker.js --}}
-                    <div class="relative" wire:ignore x-data="emojiPicker" x-on:keydown.escape.window.capture="close(true, $event)" x-on:click.outside="close()">
+                    <div class="relative pointer-coarse:hidden" wire:ignore x-data="emojiPicker" x-on:keydown.escape.window.capture="close(true, $event)" x-on:click.outside="close()">
                         <flux:button type="button" variant="subtle" icon="face-smile" aria-label="Emoji" title="Emoji" aria-haspopup="dialog" x-bind:aria-expanded="open.toString()" x-on:click="toggle()" />
                         <div x-ref="panel" x-show="open" x-cloak x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" role="dialog" aria-label="Seletor de emoji" class="origin-bottom-left absolute bottom-full start-0 z-20 mb-2 overflow-hidden rounded-lg border border-line shadow-lg"></div>
                     </div>
                     <flux:button type="button" variant="subtle" icon="paper-clip" aria-label="Anexar arquivo" title="Anexar arquivo" x-show="mode === 'reply'" x-on:click="$refs.picker.click()" />
+
+                    {{-- Só em nota: põe um "@" no cursor e abre a lista de colegas (a mesma do "@" digitado). O mousedown não tira o foco do campo, senão o focusout do form fecharia a lista antes do clique. --}}
+                    <flux:button type="button" variant="subtle" size="sm" icon="at-symbol" aria-label="Mencionar colega" title="Mencionar colega" aria-haspopup="listbox" x-cloak x-show="mode === 'note'" x-bind:aria-expanded="mentionOpen.toString()" x-on:mousedown.prevent x-on:click="mention()" />
 
                     <div class="relative" x-on:keydown.escape.window.capture="closeQuickReplies($event)" x-on:click.outside="closeQuickMenu()">
                         {{-- Coluna muito estreita (celular): o gatilho vira "+", e a lista é a mesma. Ela vem do servidor uma vez; ver resources/js/composer-mode.js. --}}
@@ -164,10 +167,7 @@
                         </div>
                     </div>
 
-                    {{-- Só em nota: põe um "@" no cursor e abre a lista de colegas (a mesma do "@" digitado). O mousedown não tira o foco do campo, senão o focusout do form fecharia a lista antes do clique. --}}
-                    <flux:button type="button" variant="subtle" size="sm" icon="at-symbol" aria-label="Mencionar colega" title="Mencionar colega" aria-haspopup="listbox" x-cloak x-show="mode === 'note'" x-bind:aria-expanded="mentionOpen.toString()" x-on:mousedown.prevent x-on:click="mention()" />
-
-                    <div class="relative min-w-0 flex-1 order-first basis-full @md:order-none @md:basis-0" x-data="typingPresence($wire, {{ $ticket->id }})" x-on:composer-mode.window="$event.detail === 'note' && stop()">
+                    <div class="relative min-w-0 flex-1 order-first basis-full @md:order-none @md:basis-0 pointer-coarse:order-none pointer-coarse:basis-0" x-data="typingPresence($wire, {{ $ticket->id }})" x-on:composer-mode.window="$event.detail === 'note' && stop()">
                         {{-- Listas do compositor: balões por cima da conversa (absolute bottom-full), sem mudar a altura do rodapé. --}}
                         {{-- Lista do `/` (os dois modos): filtra no navegador (resources/js/quick-reply-search.js). Setas e Enter só valem com ela aberta. --}}
                         <ul id="quick-reply-list" x-show="quickOpen" x-cloak role="listbox" tabindex="-1" aria-label="Respostas rápidas" x-on:keydown.escape.window.capture="closeQuickList($event)" class="absolute bottom-full inset-x-0 z-20 mb-2 max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface text-sm shadow-lg">
@@ -184,18 +184,18 @@
                         </ul>
                         <p class="sr-only" role="status" aria-live="polite" x-text="mentionStatus"></p>
                         {{-- 40 px numa linha, a altura dos botões ao lado (alinhados pela base); cresce sozinho com o texto, sem alça de redimensionar. --}}
-                        <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-bind:aria-label="mode === 'note' ? 'Nota privada' : 'Mensagem'" aria-autocomplete="list" x-bind:aria-controls="listControls" x-bind:aria-activedescendant="listActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:keydown.enter="enter($event, uploading)" />
+                        <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="placeholder" aria-label="Mensagem" x-bind:aria-label="mode === 'note' ? 'Nota privada' : 'Mensagem'" aria-autocomplete="list" x-bind:aria-controls="listControls" x-bind:aria-activedescendant="listActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:keydown.enter="enter($event, uploading)" />
                         @error('draft')
                             <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                         @enderror
                     </div>
                     @if ($attachments === [])
-                        <flux:button type="button" variant="subtle" icon="microphone" class="@max-md:ms-auto" aria-label="Gravar áudio" title="Gravar áudio" x-show="mode === 'reply' && !filled" x-on:click="$dispatch('voice-start')" />
-                        <flux:button type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply' && filled" x-bind:disabled="uploading > 0" />
+                        <flux:button wire:key="composer-mic" type="button" variant="subtle" icon="microphone" class="@max-md:ms-auto" aria-label="Gravar áudio" title="Gravar áudio" x-show="mode === 'reply' && !filled" x-on:click="$dispatch('voice-start')" />
+                        <flux:button wire:key="composer-send-filled" type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply' && filled" x-bind:disabled="uploading > 0" />
                     @else
-                        <flux:button type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply'" x-bind:disabled="uploading > 0" />
+                        <flux:button wire:key="composer-send-attached" type="submit" variant="primary" icon="paper-airplane" class="@max-md:ms-auto" aria-label="Enviar" title="Enviar" x-show="mode === 'reply'" x-bind:disabled="uploading > 0" />
                     @endif
-                    <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-lg bg-warn px-4 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
+                    <button type="submit" x-show="mode === 'note'" x-cloak class="@max-md:ms-auto inline-flex h-10 shrink-0 items-center rounded-lg bg-warn px-4 pointer-coarse:px-3 text-sm font-medium text-warn-foreground hover:brightness-95 disabled:opacity-50" x-bind:disabled="uploading > 0">Salvar nota</button>
                     </div>
                 </form>
             </div>

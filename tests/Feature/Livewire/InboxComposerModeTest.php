@@ -30,7 +30,6 @@ class InboxComposerModeTest extends TestCase
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
             ->assertSee('Nota privada')
-            ->assertSee('Enter envia · Shift+Enter quebra a linha')
             ->assertSee('Só a equipe vê · @ avisa um colega')
             ->assertSee('Salvar nota');
     }

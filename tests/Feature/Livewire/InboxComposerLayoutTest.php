@@ -17,7 +17,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** A barra de mensagem do Inbox: abas em linha própria e, embaixo, uma linha só de ferramentas, campo e mic/Enviar. */
+/** A barra de mensagem do Inbox: abas em linha própria e, embaixo, as ferramentas, o campo e o mic/Enviar (uma linha no toque e em coluna larga). */
 class InboxComposerLayoutTest extends TestCase
 {
     use RefreshDatabase;

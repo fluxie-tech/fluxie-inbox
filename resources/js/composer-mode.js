@@ -102,6 +102,15 @@ document.addEventListener('alpine:init', () => {
             return this.quickReplies !== null && this.quickReplies.length === 0;
         },
 
+        // No toque o campo é estreito (cabe ao lado de três botões de 44 px): a dica "só a equipe vê" já está na linha de cima.
+        get placeholder() {
+            if (this.mode !== 'note') {
+                return 'Escreva uma resposta';
+            }
+
+            return isTouch() ? 'Nota privada' : 'Nota privada: só a equipe vê';
+        },
+
         get listControls() {
             return this.quickOpen ? 'quick-reply-list' : (this.mode === 'note' ? 'mention-list' : null);
         },

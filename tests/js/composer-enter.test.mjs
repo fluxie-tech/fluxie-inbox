@@ -82,3 +82,21 @@ test('no toque o campo não recebe o foco ao abrir a conversa (o teclado não so
 
     assert.equal(desktop.calls.focus, 1);
 });
+
+test('o texto-guia da nota cabe no campo estreito do toque; no desktop traz a explicação inteira', () => {
+    coarse = true;
+
+    const touch = open();
+
+    touch.composer.mode = 'note';
+    assert.equal(touch.composer.placeholder, 'Nota privada');
+
+    coarse = false;
+
+    const desktop = open();
+
+    desktop.composer.mode = 'note';
+    assert.equal(desktop.composer.placeholder, 'Nota privada: só a equipe vê');
+    desktop.composer.mode = 'reply';
+    assert.equal(desktop.composer.placeholder, 'Escreva uma resposta');
+});
