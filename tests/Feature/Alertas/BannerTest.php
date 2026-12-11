@@ -93,11 +93,25 @@ class BannerTest extends TestCase
         $canal = Channel::factory()->create(['name' => 'Loja Centro', 'status' => ChannelStatus::FAILED]);
         $this->actingAs(User::factory()->create(['role' => $papel]));
 
-        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => ['Loja Centro'], 'breached' => 0]);
+        // A assinatura é a ocorrência da queda (canal e down_since): o toast que fica conta o "fechar" por ela.
+        $assinatura = $canal->id.'@'.($canal->fresh()->down_since?->timestamp ?? 0);
+        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => ['Loja Centro'], 'breached' => 0, 'signature' => $assinatura]);
 
         $canal->update(['status' => ChannelStatus::WORKING]);
 
-        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 0]);
+        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 0, 'signature' => '']);
+    }
+
+    public function test_a_assinatura_da_queda_muda_quando_o_mesmo_canal_cai_de_novo(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $canal = Channel::factory()->create(['status' => ChannelStatus::FAILED, 'down_since' => now()->subHour(), 'down_alerted_at' => now()]);
+        $primeira = Livewire::test(Banner::class)->viewData('alertState')['signature'];
+
+        $canal->update(['down_since' => now()->subMinute()]);
+        $segunda = Livewire::test(Banner::class)->viewData('alertState')['signature'];
+
+        $this->assertNotSame($primeira, $segunda);
     }
 
     public function test_publica_so_os_estourados_que_a_pessoa_recebe(): void
@@ -107,10 +121,10 @@ class BannerTest extends TestCase
         $this->estourar($dono);
 
         $this->actingAs($dono);
-        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 1]);
+        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 1, 'signature' => '']);
 
         $this->actingAs($outro);
-        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 0]);
+        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 0, 'signature' => '']);
     }
 
     public function test_faixa_mantem_os_atributos_que_o_js_le(): void

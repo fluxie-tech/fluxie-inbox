@@ -137,14 +137,56 @@ export function parseAlertState(raw, previous) {
     try {
         const state = JSON.parse(raw);
 
-        if (Array.isArray(state.down) && state.down.every((name) => typeof name === 'string') && Number.isInteger(state.breached) && state.breached >= 0) {
-            return { down: state.down, breached: state.breached };
+        // `signature`: a ocorrência de cada canal caído (id@down_since, ver Banner); o toast conta o "fechar" por ela.
+        if (Array.isArray(state.down) && state.down.every((name) => typeof name === 'string') && Number.isInteger(state.breached) && state.breached >= 0 && typeof state.signature === 'string') {
+            return { down: state.down, breached: state.breached, signature: state.signature };
         }
     } catch {
         // cai no estado anterior
     }
 
     return previous;
+}
+
+/**
+ * Quais toasts que ficam valem agora ("whatsapp", "server"), pelo estado publicado, a fase da conexão, o instante da queda (`droppedAt`)
+ * e o que a pessoa já fechou (`closed`, ver `closedAfter`). Conta pelo fechar, não pelo mostrar: enquanto a ocorrência vale e ninguém
+ * fechou, o toast aparece (F5, outra aba). WhatsApp: volta só com canal novo ou o mesmo caído de novo (assinatura nova); um canal que
+ * se recupera não reabre. Servidor: volta só se a queda começou depois do fechar.
+ */
+export function toastKinds(state, phase, droppedAt, closed = {}) {
+    const kinds = [];
+    const seen = new Set(String(closed.whatsapp ?? '').split(','));
+
+    if (state.down.length > 0 && state.signature.split(',').some((item) => !seen.has(item))) {
+        kinds.push('whatsapp');
+    }
+
+    if (phase === 'down' && !(typeof closed.server === 'number' && droppedAt !== null && closed.server >= droppedAt)) {
+        kinds.push('server');
+    }
+
+    return kinds;
+}
+
+/** O que fica guardado depois de a pessoa fechar o toast `kind`: a assinatura do WhatsApp ou a hora do fechar do servidor. */
+export function closedAfter(closed, kind, state, now) {
+    return kind === 'whatsapp' ? { ...closed, whatsapp: state.signature } : { ...closed, server: now };
+}
+
+/** O que o navegador guardou dos toasts fechados; ausente ou ilegível vale como nada fechado. */
+export function parseClosed(raw) {
+    try {
+        const closed = JSON.parse(raw);
+        const out = {};
+
+        if (typeof closed?.whatsapp === 'string') out.whatsapp = closed.whatsapp;
+        if (typeof closed?.server === 'number') out.server = closed.server;
+
+        return out;
+    } catch {
+        return {};
+    }
 }
 
 /** A entrada que o navegador guarda ao dispensar a faixa `kind`. */

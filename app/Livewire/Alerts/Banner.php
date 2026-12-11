@@ -94,16 +94,17 @@ class Banner extends Component
         }
 
         $down = ConnectionState::down();
+        $downSignature = $down->map(fn (Channel $channel): string => $channel->id.'@'.($channel->down_since->timestamp ?? 0))->sort()->values()->join(',');
 
         return view('livewire.alerts.banner', [
             'down' => $down,
             // Muda quando outro canal cai ou o mesmo cai de novo: a faixa dispensada volta (resources/js/alert-dismiss.js).
-            'downSignature' => $down->map(fn (Channel $channel): string => $channel->id.'@'.($channel->down_since->timestamp ?? 0))->sort()->values()->join(','),
+            'downSignature' => $downSignature,
             // Voltou, mas outro canal segue caído: a faixa crítica já diz isso, não mostra a confirmação por cima.
             'recovered' => $down->isEmpty() ? $this->recovered : '',
             'breached' => $this->breached,
             // O que o navegador publica no sino ("Agora") e usa para o som repetido: só nomes e número, nunca texto de cliente.
-            'alertState' => ['down' => $down->pluck('name')->values()->all(), 'breached' => $this->breached],
+            'alertState' => ['down' => $down->pluck('name')->values()->all(), 'breached' => $this->breached, 'signature' => $downSignature],
             'canSeeChannels' => Auth::user()?->isAdmin() ?? false,
         ]);
     }

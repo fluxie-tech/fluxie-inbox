@@ -288,11 +288,51 @@ test('estados do "Agora": canal caído e SLA acendem o ponto; o som da conexão 
 
 test('o estado lido da página: lixo ou página sem o nó mantém o último estado válido', async () => {
     const { parseAlertState } = await import('../../resources/js/alerts-rules.js');
-    const antes = { down: ['Loja'], breached: 3 };
+    const antes = { down: ['Loja'], breached: 3, signature: '1@10' };
 
-    assert.deepEqual(parseAlertState('{"down":["A","B"],"breached":2}', antes), { down: ['A', 'B'], breached: 2 });
-    assert.deepEqual(parseAlertState('{"down":[],"breached":0}', antes), { down: [], breached: 0 });
+    assert.deepEqual(parseAlertState('{"down":["A","B"],"breached":2,"signature":"1@10,2@20"}', antes), { down: ['A', 'B'], breached: 2, signature: '1@10,2@20' });
+    assert.deepEqual(parseAlertState('{"down":[],"breached":0,"signature":""}', antes), { down: [], breached: 0, signature: '' });
+    assert.equal(parseAlertState('{"down":[],"breached":0}', antes), antes, 'sem a assinatura não vale');
     for (const lixo of [undefined, null, '', '{', '[]', '{"down":"A","breached":1}', '{"down":[],"breached":-1}', '{"down":[1],"breached":0}']) {
         assert.equal(parseAlertState(lixo, antes), antes, String(lixo));
+    }
+});
+
+const queda = (signature, down = ['Loja']) => ({ down, breached: 0, signature });
+const vazio = { down: [], breached: 0, signature: '' };
+
+test('toast do WhatsApp: aparece na queda, fica até fechar e volta só com queda nova (canal novo ou o mesmo de novo)', async () => {
+    const { toastKinds, closedAfter } = await import('../../resources/js/alerts-rules.js');
+    const kinds = (state, closed) => toastKinds(state, 'ok', null, closed);
+
+    assert.deepEqual(kinds(queda('1@100'), {}), ['whatsapp']);
+    assert.deepEqual(kinds(vazio, {}), [], 'resolveu: some sozinho');
+
+    const fechado = closedAfter({}, 'whatsapp', queda('1@100,2@200'), 5000);
+    assert.deepEqual(kinds(queda('1@100,2@200'), fechado), [], 'fechado: não volta para a mesma ocorrência');
+    assert.deepEqual(kinds(queda('2@200', ['Matriz']), fechado), [], 'um canal que volta não reabre o toast');
+    assert.deepEqual(kinds(queda('1@100,2@200,3@300'), fechado), ['whatsapp'], 'outro canal caiu');
+    assert.deepEqual(kinds(queda('1@900'), fechado), ['whatsapp'], 'o mesmo canal caiu de novo (outro down_since)');
+});
+
+test('toast do servidor: nada nos primeiros 30 s, aparece depois, fecha ao voltar e uma queda nova mostra de novo', async () => {
+    const { toastKinds, closedAfter } = await import('../../resources/js/alerts-rules.js');
+
+    assert.deepEqual(toastKinds(vazio, 'reconnecting', 1000, {}), []);
+    assert.deepEqual(toastKinds(vazio, 'down', 1000, {}), ['server']);
+    assert.deepEqual(toastKinds(vazio, 'ok', null, {}), [], 'a conexão voltou');
+
+    const fechado = closedAfter({}, 'server', vazio, 50_000);
+    assert.deepEqual(toastKinds(vazio, 'down', 1000, fechado), [], 'fechado depois do início da queda');
+    assert.deepEqual(toastKinds(vazio, 'down', 90_000, fechado), ['server'], 'outra queda, depois do fechar');
+});
+
+test('o que foi fechado vem do armazenamento; lixo vale como nada fechado', async () => {
+    const { parseClosed, closedAfter } = await import('../../resources/js/alerts-rules.js');
+    const fechado = closedAfter(closedAfter({}, 'whatsapp', queda('1@100'), 5000), 'server', vazio, 7000);
+
+    assert.deepEqual(parseClosed(JSON.stringify(fechado)), fechado);
+    for (const lixo of [null, '', '{', '[]', '"x"', '{"whatsapp":1,"server":"a"}']) {
+        assert.deepEqual(parseClosed(lixo), {}, String(lixo));
     }
 });
