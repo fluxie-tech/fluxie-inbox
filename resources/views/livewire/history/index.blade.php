@@ -149,7 +149,7 @@
 
     {{-- Conversa. De `lg` para cima é um painel de 640 px por cima da tabela (véu clicável, foco preso, Esc fecha, o voltar do navegador também: resources/js/ticket-details.js); `contain: layout` faz dele o bloco da folha de detalhes. Abaixo de `lg` o invólucro some (`contents`) e a conversa é a tela cheia da Fase 3. --}}
     @if ($ticket)
-    <div class="max-lg:contents history-panel lg:fixed lg:inset-y-0 lg:end-0 lg:z-40 lg:flex lg:w-[640px] lg:max-w-full lg:flex-col lg:border-s lg:border-line lg:bg-surface lg:[contain:layout]" x-trap.inert="panelTrapped" x-on:keydown.escape="closePanel($event)">
+    <div class="max-lg:contents history-panel lg:fixed lg:inset-y-0 lg:end-0 lg:z-40 lg:flex lg:w-[640px] lg:max-w-full lg:flex-col lg:border-s lg:border-line lg:bg-surface lg:[contain:layout]" x-trap.inert="panelTrapped" x-on:keydown.escape="closePanel($event)" x-bind:role="panelRole" x-bind:aria-modal="panelModalAttr" x-bind:aria-labelledby="panelLabel">
     <section class="@container flex min-h-0 flex-1 flex-col bg-canvas">
         {{-- Abaixo de `lg`: uma barra (Voltar, avatar, nome, Detalhes só com o ícone) e a linha do protocolo; as etiquetas ficam nos detalhes. --}}
         <header class="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 lg:gap-3 lg:px-4 lg:py-3">
@@ -157,7 +157,7 @@
             <x-avatar :src="$ticket->contact->avatarUrl()" :name="$ticket->contact->label()" shape="round" size="lg" decorative />
 
             <div class="min-w-0 flex-1">
-                <p data-testid="header-title" class="truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
+                <p id="history-panel-title" data-testid="header-title" class="truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
                 <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                     <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" />
                 </div>

@@ -113,6 +113,19 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        // Papel e nome só valem com o painel (`lg`): abaixo disso o invólucro some (`display: contents`) e a tela cheia não é diálogo.
+        get panelRole() {
+            return this.wide ? 'dialog' : null;
+        },
+
+        get panelModalAttr() {
+            return this.wide ? 'true' : null;
+        },
+
+        get panelLabel() {
+            return this.wide ? 'history-panel-title' : null;
+        },
+
         get trapped() {
             return this.sheet && !this.modal;
         },
