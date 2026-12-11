@@ -1196,8 +1196,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Erro do código: "Código não reconhecido. Confira o código de instalação." (no lugar de "Código inválido."). O limite de 5 tentativas por minuto não muda. Sem `SETUP_CODE`, a tela continua mostrando o comando.
 - Outra opção: A separa em dois passos (código → "Continuar" → administrador), com o código guardado na sessão até criar o administrador: vira [doubt].
 **Critérios:**
-- [ ] Código errado mostra o texto novo; certo cria o administrador e segue para Primeiros passos (como hoje).
-- [ ] A 390, sem rolagem horizontal; código e senha legíveis.
+- [x] Código errado mostra o texto novo; certo cria o administrador e segue para Primeiros passos (como hoje).
+- [x] A 390, sem rolagem horizontal; código e senha legíveis.
 **Verificação:** `--filter "Install|RedirectToSetup|SetupState"`; DevTools num banco descartável.
 **Arquivos:** `livewire/setup/install.blade.php`, `app/Livewire/Setup/Install.php` (texto do erro)
 **Testes que mudam:** `InstallTest` (`assertSee('Código inválido.')` → texto novo).

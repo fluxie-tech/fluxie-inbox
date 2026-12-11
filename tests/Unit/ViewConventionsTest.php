@@ -309,6 +309,7 @@ class ViewConventionsTest extends TestCase
             'livewire/settings/channels.blade.php' => 'URL do webhook, evento e sessão',
             'livewire/settings/company.blade.php' => 'botão "Monoespaçado" da assinatura',
             'livewire/settings/system.blade.php' => 'versão e variáveis de ambiente',
+            'livewire/setup/install.blade.php' => 'código de instalação colado pelo dono',
             'pages/settings/two-factor/⚡recovery-codes.blade.php' => 'códigos de recuperação do 2FA',
         ];
 
