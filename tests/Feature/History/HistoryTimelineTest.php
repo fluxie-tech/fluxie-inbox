@@ -168,6 +168,23 @@ class HistoryTimelineTest extends TestCase
         $this->assertContains('claimed', $view['events']->pluck('type')->all());
     }
 
+    public function test_com_mais_mensagens_que_o_limite_os_eventos_de_antes_da_primeira_carregada_ficam_de_fora(): void
+    {
+        $ticket = $this->closed('Joaquim');
+        $start = now()->subDays(2)->startOfMinute();
+        foreach (range(0, HistoryTicketView::MESSAGE_LIMIT) as $i) {
+            Message::factory()->create(['ticket_id' => $ticket->id, 'sent_at' => $start->copy()->addMinutes($i)]);
+        }
+        // A mensagem 0 ficou de fora (são 201): o evento de antes da 1ª carregada some, o de depois aparece.
+        $this->ticketEvent($ticket, 'claimed', $start->copy()->addSeconds(10));
+        $this->ticketEvent($ticket, 'claimed', $start->copy()->addMinutes(100));
+
+        $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
+
+        $this->assertTrue($view['hasMore']);
+        $this->assertSame(1, count(array_filter($view['conversation'], fn ($row) => $row->kind === 'event')));
+    }
+
     public function test_ticket_pela_url_de_outro_setor_nao_abre(): void
     {
         $foreign = $this->closed('Cliente Alheio', Sector::factory()->create(['name' => 'Outro']));
