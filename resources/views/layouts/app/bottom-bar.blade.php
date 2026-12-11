@@ -26,7 +26,7 @@
         <ul class="-mx-1">
             @foreach ($more as $item)
                 <li>
-                    <a href="{{ route($item->route) }}" wire:navigate @if ($nav->isCurrent($item)) aria-current="page" @endif
+                    <a href="{{ route($item->route) }}" wire:navigate @if ($loop->first) autofocus @endif @if ($nav->isCurrent($item)) aria-current="page" @endif
                        class="flex min-h-12 items-center gap-3 rounded-lg px-3 text-base text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-content {{ $nav->isCurrent($item) ? 'bg-accent-soft font-medium text-accent-content' : '' }}">
                         <flux:icon :icon="$item->icon" class="size-5 shrink-0" />
                         {{ $item->label }}
