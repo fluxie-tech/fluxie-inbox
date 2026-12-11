@@ -3,8 +3,8 @@
 
 import { bellNewWhileOpen, bellOpenChanged } from './bell-seen';
 import { consumeEscape } from './escape-consumer.js';
+import { panelPosition } from './bell-position.js';
 
-const BELL_GAP = 8;
 const RECOVERED_MS = 10000;
 
 document.addEventListener('alpine:init', () => {
@@ -40,10 +40,10 @@ document.addEventListener('alpine:init', () => {
         },
 
         toggle(event) {
-            const rect = event.currentTarget.getBoundingClientRect();
+            const { x, y } = panelPosition(event.currentTarget.getBoundingClientRect(), window.innerWidth);
 
-            this.x = rect.left;
-            this.y = rect.bottom + BELL_GAP;
+            this.x = x;
+            this.y = y;
             this.open = !this.open;
         },
     }));
