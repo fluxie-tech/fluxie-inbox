@@ -11,7 +11,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * As faixas fixas do topo: WhatsApp fora do ar (crítico, lido do banco, então quem abre a tela depois também vê),
+ * As faixas fixas do topo (e a fonte dos estados do sino, `alertState`, lidos pelo alerts.js): WhatsApp fora do ar (crítico, lido do banco, então quem abre a tela depois também vê),
  * confirmação de que voltou (dispensada em 10 s no navegador) e SLA estourado dos tickets que o usuário vê.
  * A região `role="alert"` fica sempre na página, vazia, para o leitor de tela anunciar o texto quando ele aparecer.
  */
@@ -36,6 +36,8 @@ class Banner extends Component
             'echo-private:users.'.Auth::id().',.Illuminate\Notifications\Events\BroadcastNotificationCreated' => '$refresh',
             'echo-private:inbox,.ticket.updated' => 'onTicketUpdated',
             'alerts-refresh' => '$refresh',
+            // O "Silenciar som" do painel do sino (outro componente) chama este mesmo método.
+            'mute-critical' => 'mute',
         ];
     }
 
@@ -100,6 +102,8 @@ class Banner extends Component
             // Voltou, mas outro canal segue caído: a faixa crítica já diz isso, não mostra a confirmação por cima.
             'recovered' => $down->isEmpty() ? $this->recovered : '',
             'breached' => $this->breached,
+            // O que o navegador publica no sino ("Agora") e usa para o som repetido: só nomes e número, nunca texto de cliente.
+            'alertState' => ['down' => $down->pluck('name')->values()->all(), 'breached' => $this->breached],
             'canSeeChannels' => Auth::user()?->isAdmin() ?? false,
         ]);
     }

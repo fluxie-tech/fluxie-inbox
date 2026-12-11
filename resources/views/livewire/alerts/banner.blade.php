@@ -5,6 +5,9 @@
 
 {{-- Uma linha só (spec 4a): surface com borda de baixo; só o ponto leva a cor do estado. Sem aviso visível, o CSS esconde a linha. --}}
 <div class="{{ $edge }} flex flex-wrap items-center gap-y-0.5 border-b border-line bg-surface px-5 py-1 text-xs text-ink" data-alert-line>
+    {{-- Estado para o sino e o som (alerts.js): vive aqui porque o Banner está em todo layout e o sino é lazy. --}}
+    <i hidden data-alert-state="{{ json_encode($alertState) }}"></i>
+
     <div role="alert" aria-live="assertive" class="flex min-w-0 flex-wrap items-center">
         @if ($down->isNotEmpty())
             <div class="me-4 flex min-w-0 items-center gap-2 rounded-md bg-danger-soft px-2" data-alert="connection-down" data-dismiss="whatsapp" data-signature="{{ $downSignature }}">

@@ -16,6 +16,7 @@ use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BannerTest extends TestCase
@@ -78,6 +79,38 @@ class BannerTest extends TestCase
 
         $this->actingAs($outro);
         Livewire::test(Banner::class)->assertDontSee('SLA estourado');
+    }
+
+    /** @return array<string, array{UserRole}> */
+    public static function papeis(): array
+    {
+        return ['atendente' => [UserRole::ATENDENTE], 'supervisor' => [UserRole::SUPERVISOR], 'admin' => [UserRole::ADMIN]];
+    }
+
+    #[DataProvider('papeis')]
+    public function test_publica_o_canal_caido_para_o_sino_em_qualquer_papel_e_zera_quando_volta(UserRole $papel): void
+    {
+        $canal = Channel::factory()->create(['name' => 'Loja Centro', 'status' => ChannelStatus::FAILED]);
+        $this->actingAs(User::factory()->create(['role' => $papel]));
+
+        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => ['Loja Centro'], 'breached' => 0]);
+
+        $canal->update(['status' => ChannelStatus::WORKING]);
+
+        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 0]);
+    }
+
+    public function test_publica_so_os_estourados_que_a_pessoa_recebe(): void
+    {
+        $dono = User::factory()->create();
+        $outro = User::factory()->create();
+        $this->estourar($dono);
+
+        $this->actingAs($dono);
+        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 1]);
+
+        $this->actingAs($outro);
+        Livewire::test(Banner::class)->assertViewHas('alertState', ['down' => [], 'breached' => 0]);
     }
 
     public function test_faixa_mantem_os_atributos_que_o_js_le(): void
@@ -176,6 +209,11 @@ class BannerTest extends TestCase
         Livewire::test(Banner::class)->call('mute', 15)->assertDispatched('alert-settings-updated');
         $this->assertTrue($user->fresh()->alertSettings()->criticalMuted());
         $this->assertLessThanOrEqual(15, (int) now()->diffInMinutes($user->fresh()->alertSettings()->muteCriticalUntil, true) + 1);
+
+        // O painel do sino pede o mesmo silêncio por evento.
+        $user->forceFill(['alert_settings' => null])->save();
+        Livewire::test(Banner::class)->dispatch('mute-critical', minutes: 60)->assertDispatched('alert-settings-updated');
+        $this->assertTrue($user->fresh()->alertSettings()->criticalMuted());
     }
 
     public function test_sla_segue_a_regra_dos_destinatarios_e_nao_a_visibilidade_do_ticket(): void
