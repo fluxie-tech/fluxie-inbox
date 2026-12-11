@@ -7,7 +7,7 @@
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        {{-- Erro de credencial no topo do cartão: o texto não diz qual campo errou, então nenhum campo fica marcado. --}}
+        {{-- Erro de credencial no topo do cartão: o texto não diz qual campo errou, então nenhum campo fica marcado nem repete a mensagem (error:message vazio). --}}
         @php
             $erro = $errors->first();
             $errors = new \Illuminate\Support\ViewErrorBag;
@@ -31,6 +31,7 @@
                 autocomplete="email"
                 autofocus
                 required
+                error:message=""
             />
 
             <flux:input
@@ -40,6 +41,7 @@
                 autocomplete="current-password"
                 required
                 viewable
+                error:message=""
             />
 
             {{-- No toque a linha inteira tem 44 px (regra `data-remember-field` no app.css); no mouse o rótulo leva min-h-6 (24 px, WCAG 2.5.8). --}}

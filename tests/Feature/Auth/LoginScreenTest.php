@@ -75,6 +75,7 @@ class LoginScreenTest extends TestCase
         $xpath = new \DOMXPath($dom);
 
         $this->assertStringContainsString(__('auth.failed'), $xpath->query('//*[@role="alert"]')->item(0)?->textContent ?? '');
+        $this->assertSame(1, substr_count($html, __('auth.failed')), 'a mensagem aparece uma vez só, no topo');
         $this->assertSame(0, $xpath->query('//*[@aria-invalid]')->length);
         $this->assertSame($user->email, $xpath->query('//input[@name="email"]')->item(0)?->getAttribute('value'));
     }

@@ -33,7 +33,7 @@
                            class="text-sm text-center text-danger" role="alert"></p>
                     </div>
                 @else
-                    <div class="relative my-6">
+                    <div class="relative {{ $separatorFirst ? 'mb-6' : 'my-6' }}">
                         <div class="absolute inset-0 flex items-center">
                             <div class="w-full border-t border-line"></div>
                         </div>

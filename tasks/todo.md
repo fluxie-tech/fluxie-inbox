@@ -1075,9 +1075,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Primário "Entrar" com 40 px no desktop. "Manter conectado" e "Sem acesso?" continuam.
 - Outras opções: 10 B não põe o botão; 11 B mantém o campo marcado, C deixa como hoje.
 **Critérios:**
-- [ ] Credencial errada: um aviso no topo, anunciado pelo leitor de tela, e nenhum campo marcado como inválido.
-- [ ] "Entrar com chave de acesso" entra com uma chave cadastrada (fluxo de hoje do `auth-ui.js`).
-- [ ] O limite de tentativas e a auditoria de login não mudam.
+- [x] Credencial errada: um aviso no topo, anunciado pelo leitor de tela, e nenhum campo marcado como inválido.
+- [x] "Entrar com chave de acesso" entra com uma chave cadastrada (fluxo de hoje do `auth-ui.js`).
+- [x] O limite de tentativas e a auditoria de login não mudam.
 **Verificação:** `--filter "LoginScreen|Authentication|LoginRateLimit|AuthAudit|PasskeyVerifyComponent"`; DevTools (Tab percorre a tela; chave de acesso com o autenticador virtual do DevTools › WebAuthn).
 **Arquivos:** `pages/auth/login.blade.php`, `components/passkey-verify.blade.php`, `app/Providers/FortifyServiceProvider.php` (se o erro precisar sair do campo)
 **Testes que mudam:** `LoginScreenTest` (`test_login_com_erro_marca_o_campo` vira "o erro aparece no topo sem marcar campo"); `PasskeyVerifyComponentTest`.
