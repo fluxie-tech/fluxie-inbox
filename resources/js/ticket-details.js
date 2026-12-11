@@ -3,6 +3,7 @@
 // Fica aqui, e não num `x-data` inline, porque o build CSP do Alpine não aceita método dentro do atributo.
 
 import { consumeOwnEscape } from './escape-consumer.js';
+import { bindInboxHistory, syncInboxHistory, unbindInboxHistory } from './inbox-history.js';
 
 const KEY = 'ticketDetailsOpen';
 
@@ -20,7 +21,21 @@ document.addEventListener('alpine:init', () => {
             const presence = this.$el.dataset.clientPresence;
 
             // Folha aberta: a página por trás não rola (a classe só vale abaixo de `lg`, em app.css).
-            this.$watch('sheet', (open) => document.documentElement.classList.toggle('sheet-open', open));
+            this.$watch('sheet', (open) => {
+                document.documentElement.classList.toggle('sheet-open', open);
+                syncInboxHistory('sheet');
+            });
+
+            // Só o Inbox (o Histórico também usa a folha): o voltar do sistema fecha a folha, depois a conversa (resources/js/inbox-history.js).
+            if (this.$el.hasAttribute('data-open-ticket')) {
+                bindInboxHistory({
+                    ui: () => ({ ticketId: this.$wire.ticketId ?? null, sheet: this.sheet }),
+                    closeSheet: () => { this.sheet = false; },
+                    openSheet: () => { this.sheet = true; },
+                    deselect: () => this.$wire.deselect(),
+                    select: (id) => this.$wire.select(id),
+                });
+            }
 
             if (presence !== undefined) {
                 window.Alpine.store('clientPresence').seed(JSON.parse(presence), Number(this.$el.dataset.presenceTtl));
@@ -29,11 +44,14 @@ document.addEventListener('alpine:init', () => {
 
         destroy() {
             document.documentElement.classList.remove('sheet-open');
+            unbindInboxHistory();
         },
 
         // O ticket aberto é do servidor (`x-effect` da raiz do Inbox): o store `openTicket` destaca o card da Fila sem redesenhá-la.
         syncOpenTicket() {
             window.Alpine.store('openTicket').set(this.$wire.ticketId ?? null);
+            // Fora do efeito: ler a folha aqui faria a raiz reagir a ela e avisar duas vezes.
+            queueMicrotask(() => syncInboxHistory('ticket'));
         },
 
         get trapped() {
