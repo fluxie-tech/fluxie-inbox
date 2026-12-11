@@ -12,7 +12,9 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Alerts\AlertRecipients;
 use App\Services\Inbox\TicketQueueQuery;
+use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -74,19 +76,21 @@ class TicketQueueUrgencyTest extends TestCase
         $this->assertSame(['waiting' => 0, 'overdue' => 0, 'oldestSince' => null], app(TicketQueueQuery::class)->urgency($this->me));
     }
 
-    public function test_fora_do_sla_bate_com_o_estado_do_cartao_inclusive_com_alarme_silenciado(): void
+    public function test_fora_do_sla_e_o_mesmo_numero_da_faixa_e_do_menu(): void
     {
         $due = now()->subMinute();
-        $overdue = $this->ticket(['sla_due_at' => $due]);
-        $muted = $this->ticket(['sla_due_at' => $due, 'sla_alarm_muted_at' => now()]);
+        $this->ticket(['sla_due_at' => $due]);
+        $this->ticket(['sla_due_at' => $due, 'sla_alarm_muted_at' => now()]);
         $this->ticket(['sla_due_at' => now()->addMinute()]);
         $this->ticket(['sla_due_at' => $due, 'sector_id' => $this->other->id]);
+        $this->ticket(['sla_due_at' => $due, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()->create()->id]);
 
-        $urgency = app(TicketQueueQuery::class)->urgency($this->me);
+        $overdue = app(TicketQueueQuery::class)->urgency($this->me)['overdue'];
 
-        $this->assertSame(2, $urgency['overdue']);
-        $this->assertSame('estourou', $overdue->slaState());
-        $this->assertSame('estourou', $muted->slaState());
+        // Só o ticket do setor sem dono conta: o silenciado, o de outro setor e o de colega ficam de fora, como na faixa e no selo do menu.
+        $this->assertSame(1, $overdue);
+        $this->assertSame($overdue, app(SidebarState::class)->counts($this->me)['breached']);
+        $this->assertSame($overdue, app(AlertRecipients::class)->breachedFor($this->me)->count());
     }
 
     public function test_o_numero_nao_muda_com_aba_busca_ou_etiqueta(): void

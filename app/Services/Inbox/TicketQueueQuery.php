@@ -141,20 +141,21 @@ final class TicketQueueQuery
     }
 
     /**
-     * O resumo de urgência numa consulta só: quem espera resposta, quantos estão fora do SLA (mesma definição do cartão, com o alarme
-     * silenciado incluído) e desde quando o mais antigo espera. Não depende de aba, busca nem etiqueta.
+     * O resumo de urgência: quem espera resposta, quantos estão fora do SLA e desde quando o mais antigo espera. Os "fora do SLA" são os da
+     * faixa de alerta e do selo do menu (`Ticket::slaBreachedFor`), para os três números serem sempre o mesmo: alarme silenciado e ticket de
+     * colega não contam. Não depende de aba, busca nem etiqueta.
      *
      * @return array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}
      */
     public function urgency(User $user): array
     {
         $row = (array) Ticket::query()->awaiting()->visibleTo($user)
-            ->selectRaw('count(*) as waiting, count(*) filter (where sla_due_at <= ?) as overdue, min(waiting_since) as oldest', [now()])
+            ->selectRaw('count(*) as waiting, min(waiting_since) as oldest')
             ->toBase()->first();
 
         return [
             'waiting' => is_int($row['waiting'] ?? null) ? $row['waiting'] : 0,
-            'overdue' => is_int($row['overdue'] ?? null) ? $row['overdue'] : 0,
+            'overdue' => Ticket::query()->slaBreachedFor($user)->count(),
             'oldestSince' => is_string($row['oldest'] ?? null) ? CarbonImmutable::parse($row['oldest']) : null,
         ];
     }
