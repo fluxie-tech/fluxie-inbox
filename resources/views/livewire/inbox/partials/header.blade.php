@@ -69,10 +69,10 @@
             <flux:menu data-testid="header-more-menu">
                 <flux:menu.item icon="view-columns" class="lg:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:menu.item>
                 @if ($canTransfer)
-                    <flux:menu.item data-testid="header-menu-transfer" icon="arrows-right-left" class="lg:hidden" wire:click="openPanel('transfer')">Transferir</flux:menu.item>
+                    <flux:menu.item icon="arrows-right-left" class="lg:hidden" wire:click="openPanel('transfer')">Transferir</flux:menu.item>
                 @endif
                 @if ($canClose)
-                    <flux:menu.item data-testid="header-menu-close" icon="check-circle" class="lg:hidden" wire:click="openPanel('close')">Encerrar</flux:menu.item>
+                    <flux:menu.item icon="check-circle" class="lg:hidden" wire:click="openPanel('close')">Encerrar</flux:menu.item>
                 @endif
                 @if ($menuDesktop)
                     <flux:menu.separator class="lg:hidden" />

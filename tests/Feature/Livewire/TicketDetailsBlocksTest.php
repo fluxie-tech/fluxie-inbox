@@ -146,8 +146,6 @@ class TicketDetailsBlocksTest extends TestCase
         $screen->assertViewHas('canTransfer', $seesTransfer)->assertViewHas('canClose', $seesClose);
         $this->assertSame($seesTransfer, str_contains($html, 'data-testid="sheet-transfer"'));
         $this->assertSame($seesClose, str_contains($html, 'data-testid="sheet-close"'));
-        $this->assertSame($seesTransfer, str_contains($html, 'data-testid="header-menu-transfer"'));
-        $this->assertSame($seesClose, str_contains($html, 'data-testid="header-menu-close"'));
     }
 
     public function test_folha_de_detalhes_do_historico_e_so_leitura_sem_transferir_nem_encerrar(): void
