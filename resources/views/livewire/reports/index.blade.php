@@ -8,7 +8,7 @@
     </flux:radio.group>
 
     {{-- Troca de período: o skeleton tem o formato do que vem (números e painéis), sem spinner de página. --}}
-    <div wire:loading.delay wire:target="period" class="space-y-6">
+    <div wire:loading.delay wire:target="period" class="w-full space-y-6">
         <x-skeleton-rows shape="stats" />
         <x-skeleton-rows shape="cards" :rows="3" />
     </div>
