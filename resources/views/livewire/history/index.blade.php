@@ -171,7 +171,7 @@
 
         <div class="border-b border-line bg-surface-2 px-4 py-2 text-xs text-ink-2" role="status">
             Encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif
-            · duração {{ (int) $ticket->opened_at->diffInMinutes($ticket->closed_at, true) }} min
+            · duração {{ $ticket->durationLabel() }}
             @if ($ticket->closeReason)
                 <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
             @elseif ($ticket->closed_reason)

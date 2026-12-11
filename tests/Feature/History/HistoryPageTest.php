@@ -83,6 +83,24 @@ class HistoryPageTest extends TestCase
         ];
     }
 
+    /** A faixa do painel usa o mesmo formato curto da coluna Duração (nunca minutos puros). */
+    #[DataProvider('duracoesDoPainel')]
+    public function test_a_faixa_do_painel_mostra_a_duracao_no_formato_da_coluna(string $opened, string $closed, string $label): void
+    {
+        $ticket = $this->closed('Maria Painel', ['opened_at' => $opened, 'closed_at' => $closed]);
+
+        $this->page()->set('ticketId', $ticket->id)->assertSeeText("duração {$label}");
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function duracoesDoPainel(): array
+    {
+        return [
+            'horas' => ['2026-12-09 10:00:00', '2026-12-10 05:02:00', '19 h'],
+            'menos de um minuto' => ['2026-12-10 10:00:00', '2026-12-10 10:00:20', '< 1 min'],
+        ];
+    }
+
     public function test_a_fila_do_historico_mostra_o_motivo_manual_e_por_inatividade_num_selo(): void
     {
         $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
