@@ -213,7 +213,7 @@ class ViewConventionsTest extends TestCase
      */
     public function test_botao_de_40px_so_onde_a_regra_permite(): void
     {
-        $permitidos = ['pages/auth/', 'livewire/setup/', 'errors/', 'components/passkey-verify.blade.php'];
+        $permitidos = ['pages/auth/', 'livewire/setup/', 'errors/', 'restore/', 'components/passkey-verify.blade.php'];
         $fora = [];
 
         foreach ($this->views() as $path => $html) {

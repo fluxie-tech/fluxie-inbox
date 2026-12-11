@@ -1,43 +1,43 @@
 // Página de andamento da restauração do banco (`/restauracao`). JS puro, sem Alpine nem Livewire: a página abre com o sistema em
-// manutenção e sem banco, então só consulta o JSON de estado (Redis) a cada 2 s e desenha os passos.
+// manutenção e sem banco, então só consulta o JSON de estado (Redis) a cada 2 s e redesenha a etapa, a barra e o resultado.
+import { stage } from './restore-stage.js';
+
 const root = document.querySelector('[data-restore-progress]');
 
 if (root) {
     const stateUrl = document.querySelector('meta[name="restore-state-url"]')?.content;
     const doneUrl = document.querySelector('meta[name="restore-done-url"]')?.content;
-    const list = root.querySelector('[data-steps]');
-    const title = root.querySelector('[data-title]');
-    const message = root.querySelector('[data-message]');
-    const back = root.querySelector('[data-back]');
-
-    const markers = { done: 'feito', failed: 'falhou', running: 'em andamento…', pending: 'aguardando' };
-    const tones = { done: 'text-ok', failed: 'text-danger', running: 'text-accent-content', pending: 'text-ink-3' };
+    const part = (name) => root.querySelector(`[data-${name}]`);
+    const [title, box, count, label, bar, fill, warning, idle, ok, okMessage, failed, failedMessage, back] = [
+        'title', 'stage-box', 'stage-count', 'stage-label', 'bar', 'bar-fill', 'warning', 'idle', 'ok', 'ok-message', 'failed', 'failed-message', 'back',
+    ].map(part);
+    const fills = { running: 'bg-accent', done: 'bg-ok', failed: 'bg-danger' };
 
     const render = (state) => {
+        const etapa = stage(state);
+
         title.textContent = state.status === 'idle' ? 'Restauração do banco' : state.title;
-        message.textContent = state.status === 'idle' ? 'Nenhuma restauração em andamento.' : state.message;
-        list.replaceChildren(
-            ...state.steps.map((step) => {
-                const item = document.createElement('li');
-                item.dataset.step = step.key;
-                item.dataset.state = step.state;
-                item.className = 'flex items-center justify-between gap-4 px-4 py-3';
+        box.hidden = etapa === null;
 
-                const label = document.createElement('span');
-                label.className = 'text-ink';
-                label.textContent = step.label;
+        if (etapa) {
+            count.textContent = `Etapa · ${etapa.current} de ${etapa.total}`;
+            label.textContent = etapa.label;
+            bar.setAttribute('aria-valuemax', etapa.total);
+            bar.setAttribute('aria-valuenow', state.status === 'done' ? etapa.total : etapa.done);
+            bar.setAttribute('aria-valuetext', `Etapa ${etapa.current} de ${etapa.total}: ${etapa.label}`);
+            fill.style.width = `${((state.status === 'done' ? etapa.total : etapa.done) / etapa.total) * 100}%`;
+            fill.className = `h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${fills[state.status] ?? fills.running}`;
+        }
 
-                const marker = document.createElement('span');
-                marker.dataset.marker = '';
-                marker.className = `text-xs ${tones[step.state] ?? tones.pending}`;
-                marker.textContent = markers[step.state] ?? markers.pending;
-
-                item.append(label, marker);
-
-                return item;
-            }),
-        );
-        back.classList.toggle('hidden', state.status === 'running');
+        if (state.status !== 'running') {
+            warning?.remove(); // só enquanto roda; não volta depois
+        }
+        idle.hidden = state.status !== 'idle';
+        ok.hidden = state.status !== 'done';
+        failed.hidden = state.status !== 'failed';
+        okMessage.textContent = state.status === 'done' ? state.message : '';
+        failedMessage.textContent = state.status === 'failed' ? state.message : '';
+        back.hidden = state.status === 'running';
     };
 
     const poll = async () => {

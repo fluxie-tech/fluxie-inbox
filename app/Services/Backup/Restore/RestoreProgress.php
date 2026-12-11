@@ -96,6 +96,29 @@ class RestoreProgress
         $this->put($state, finished: $state['status'] !== 'running');
     }
 
+    /**
+     * A etapa de agora para a página ("Etapa · 2 de 8"): a em andamento, a que falhou, a seguinte à última feita, ou a última ao
+     * concluir. Mesma regra de `resources/js/restore-stage.js`. Sem passos, não há etapa.
+     *
+     * @param  array{status: string, steps: list<array{key: string, label: string, state: string}>}  $state
+     * @return array{current: int, total: int, done: int, label: string}|null
+     */
+    public function stage(array $state): ?array
+    {
+        $steps = $state['steps'];
+        $total = count($steps);
+
+        if ($total === 0) {
+            return null;
+        }
+
+        $done = count(array_filter($steps, fn (array $step): bool => $step['state'] === 'done'));
+        $active = array_find_key($steps, fn (array $step): bool => in_array($step['state'], ['running', 'failed'], true));
+        $current = $state['status'] === 'done' ? $total : ($active !== null ? $active + 1 : min($done + 1, $total));
+
+        return ['current' => $current, 'total' => $total, 'done' => $done, 'label' => $steps[$current - 1]['label']];
+    }
+
     public function isRunning(): bool
     {
         return $this->get()['status'] === 'running';
