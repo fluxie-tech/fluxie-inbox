@@ -5,10 +5,11 @@ import { after, test } from 'node:test';
 const factories = {};
 const initHandlers = [];
 let openDialogs = 0;
+let triggers = [];
 
 const originals = { document: globalThis.document, window: globalThis.window };
 
-globalThis.document = { addEventListener: (event, handler) => { if (event === 'alpine:init') initHandlers.push(handler); }, querySelector: () => (openDialogs > 0 ? {} : null) };
+globalThis.document = { addEventListener: (event, handler) => { if (event === 'alpine:init') initHandlers.push(handler); }, querySelector: () => (openDialogs > 0 ? {} : null), querySelectorAll: () => triggers };
 globalThis.window = { localStorage: { getItem: () => null }, Alpine: { data: (name, factory) => { factories[name] = factory; } } };
 
 await import('../../resources/js/ticket-details.js');
@@ -43,3 +44,28 @@ for (const [dialogs, modal] of [[0, false], [1, true]]) {
         assert.equal(details.modal, modal);
     });
 }
+
+// Transferir/Encerrar da folha: o botão tocado fica escondido com a folha; quando a folha da ação fecha, o foco vai ao gatilho visível da conversa.
+for (const [pending, dialogs, focused] of [[true, 0, true], [true, 1, false], [false, 0, false]]) {
+    test(`ao fechar a folha da ação (pendente ${pending}, ${dialogs} diálogo(s) aberto(s)): foco ${focused ? 'vai' : 'não vai'} ao gatilho`, () => {
+        const details = factories.ticketDetails();
+        let focusedTrigger = false;
+        triggers = [{ offsetParent: null, focus: () => { throw new Error('escondido'); } }, { offsetParent: {}, focus: () => { focusedTrigger = true; } }];
+
+        details.actionPending = pending;
+        openDialogs = dialogs;
+        details.modalClosed();
+
+        assert.equal(focusedTrigger, focused);
+    });
+}
+
+test('tocar na ação fecha a folha', () => {
+    const details = factories.ticketDetails();
+    details.sheet = true;
+
+    details.actionOpened();
+
+    assert.equal(details.sheet, false);
+    assert.equal(details.actionPending, true);
+});

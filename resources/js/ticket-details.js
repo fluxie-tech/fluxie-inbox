@@ -14,6 +14,9 @@ document.addEventListener('alpine:init', () => {
         details: remembered() !== '0',
         sheet: false,
 
+        // Tocou em Transferir ou Encerrar na folha: ela fecha e, quando a folha da ação fechar, o foco volta à conversa (o botão tocado ficou escondido).
+        actionPending: false,
+
         // Busca Ctrl+K ou confirmação (<dialog> modal) aberta por cima: o trap da folha brigaria com o foco do diálogo e o Tab não andaria.
         modal: false,
 
@@ -30,7 +33,7 @@ document.addEventListener('alpine:init', () => {
             if (this.$el.hasAttribute('data-open-ticket')) {
                 bindInboxHistory({
                     ui: () => ({ ticketId: this.$wire.ticketId ?? null, sheet: this.sheet }),
-                    closeSheet: () => { this.sheet = false; },
+                    closeSheet: () => { this.sheet = false; this.$nextTick(() => this.focusTrigger()); },
                     openSheet: () => { this.sheet = true; },
                     deselect: () => this.$wire.deselect(),
                     select: (id) => this.$wire.select(id),
@@ -66,6 +69,20 @@ document.addEventListener('alpine:init', () => {
         // O `close` do <dialog> não borbulha: chega pela captura da janela.
         modalClosed() {
             this.modal = document.querySelector('dialog[open]') !== null;
+            if (this.actionPending && !this.modal) {
+                this.actionPending = false;
+                this.focusTrigger();
+            }
+        },
+
+        actionOpened() {
+            this.actionPending = true;
+            this.sheet = false;
+        },
+
+        // O gatilho visível da folha na conversa (Detalhes, o nome ou o ⋮); o `x-trap` só devolve o foco quando o Esc fecha a folha.
+        focusTrigger() {
+            [...document.querySelectorAll('[aria-controls="ticket-details"]')].find((el) => el.offsetParent !== null)?.focus();
         },
 
         // Folha aberta por cima da conversa: Esc fecha só ela (o `x-trap` devolve o foco ao botão Detalhes).
