@@ -4,6 +4,9 @@
     $status = $state['status'];
     $stage = app(\App\Services\Backup\Restore\RestoreProgress::class)->stage($state);
     $filled = $stage === null ? 0 : ($status === 'done' ? $stage['total'] : $stage['done']);
+    // Mesma regra de resources/js/restore-stage.js (view): concluída, só a barra e o resultado; o número lido é o das etapas feitas.
+    $heading = in_array($status, ['running', 'failed'], true) ? $state['title'] : ($reset ? 'Zerar o sistema' : 'Restauração do banco');
+    $barText = $stage === null ? '' : ($status === 'done' ? 'Concluído' : $filled.' de '.$stage['total'].' etapas feitas. '.($status === 'failed' ? 'Falhou em' : 'Agora').': '.$stage['label']);
 @endphp
 <!DOCTYPE html>
 {{-- Sem `CompanySettings`, `@auth` ou qualquer consulta ao banco: esta página precisa abrir durante a troca do banco. A marca é o app.name (a da empresa está no banco). --}}
@@ -35,14 +38,14 @@
 
                 <div class="w-full sm:rounded-xl sm:border sm:border-line sm:bg-surface sm:p-8 sm:shadow-xs">
                     <div class="flex flex-col gap-5">
-                        <h1 data-title class="text-center text-lg font-semibold">{{ $status === 'idle' ? 'Restauração do banco' : $state['title'] }}</h1>
+                        <h1 data-title class="text-center text-lg font-semibold">{{ $heading }}</h1>
 
                         <div data-stage-box class="flex flex-col gap-3" {{ $stage === null ? 'hidden' : '' }}>
-                            <div aria-live="polite" aria-atomic="true" class="flex flex-col gap-0.5">
-                                <p data-stage-count class="text-xs text-ink-3">Etapa · {{ $stage['current'] ?? 0 }} de {{ $stage['total'] ?? 0 }}</p>
-                                <p data-stage-label class="text-sm font-medium text-ink">{{ $stage['label'] ?? '' }}</p>
+                            <div data-stage-live aria-live="polite" aria-atomic="true" class="flex flex-col gap-0.5" {{ $stage === null || $status === 'done' ? 'hidden' : '' }}>
+                                <p data-stage-count class="text-xs text-ink-3">{{ $stage !== null && $status !== 'done' ? 'Etapa · '.$stage['current'].' de '.$stage['total'] : '' }}</p>
+                                <p data-stage-label class="text-sm font-medium text-ink">{{ $stage !== null && $status !== 'done' ? $stage['label'] : '' }}</p>
                             </div>
-                            <div data-bar role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="{{ $stage['total'] ?? 0 }}" aria-valuenow="{{ $filled }}" aria-valuetext="Etapa {{ $stage['current'] ?? 0 }} de {{ $stage['total'] ?? 0 }}: {{ $stage['label'] ?? '' }}" class="h-2 overflow-hidden rounded-full bg-line">
+                            <div data-bar role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="{{ $stage['total'] ?? 0 }}" aria-valuenow="{{ $filled }}" aria-valuetext="{{ $barText }}" class="h-2 overflow-hidden rounded-full bg-line">
                                 <div data-bar-fill class="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none {{ match ($status) { 'done' => 'bg-ok', 'failed' => 'bg-danger', default => 'bg-accent' } }}" style="width: {{ $stage === null ? 0 : round($filled / $stage['total'] * 100) }}%"></div>
                             </div>
                         </div>

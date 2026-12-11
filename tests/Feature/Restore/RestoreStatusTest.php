@@ -110,9 +110,39 @@ class RestoreStatusTest extends TestCase
             'restaurar, na segunda' => ['restore', $restaurar, ['inspect'], 'safety', 'running', 'Etapa · 2 de 3', 'Backup de segurança'],
             'restaurar, entre duas etapas' => ['restore', $restaurar, ['inspect', 'safety'], null, 'running', 'Etapa · 3 de 3', 'Trocando o banco'],
             'restaurar, falha na segunda' => ['restore', $restaurar, ['inspect'], 'safety', 'failed', 'Etapa · 2 de 3', 'Backup de segurança'],
-            'restaurar, concluído' => ['restore', $restaurar, $restaurar, null, 'done', 'Etapa · 3 de 3', 'Trocando o banco'],
             'zerar, na terceira' => ['reset', $zerar, ['reset-down', 'reset-waha'], 'reset-queues', 'running', 'Etapa · 3 de 4', 'Esvaziando as filas'],
-            'zerar, concluído' => ['reset', $zerar, $zerar, null, 'done', 'Etapa · 4 de 4', 'Apagando as mídias'],
+        ];
+    }
+
+    /**
+     * @param  'running'|'failed'|'done'  $status
+     * @param  list<string>  $done
+     */
+    #[DataProvider('semEtapa')]
+    public function test_pagina_nao_fala_de_etapa_quando_concluiu_ou_falhou_antes_de_comecar(string $status, array $done, string $naoDeve): void
+    {
+        $progress = new RestoreProgress;
+        $progress->begin('Restaurando backup', ['inspect', 'safety'], 'restore');
+
+        foreach ($done as $key) {
+            $progress->done($key);
+        }
+
+        $status === 'done' ? $progress->finish('Pronto.') : $progress->fail('Parou.');
+
+        $response = $this->get('/restauracao')->assertOk()->assertDontSee('Etapa ·')->assertDontSee($naoDeve);
+
+        if ($status === 'done') {
+            $response->assertDontSee('Restaurando backup');
+        }
+    }
+
+    /** @return array<string, array{string, list<string>, string}> */
+    public static function semEtapa(): array
+    {
+        return [
+            'concluída' => ['done', ['inspect', 'safety'], 'Backup de segurança'],
+            'falha antes da primeira etapa' => ['failed', [], 'Conferindo o arquivo'],
         ];
     }
 

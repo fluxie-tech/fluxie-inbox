@@ -1,6 +1,6 @@
 // Página de andamento da restauração do banco (`/restauracao`). JS puro, sem Alpine nem Livewire: a página abre com o sistema em
 // manutenção e sem banco, então só consulta o JSON de estado (Redis) a cada 2 s e redesenha a etapa, a barra e o resultado.
-import { stage } from './restore-stage.js';
+import { view } from './restore-stage.js';
 
 const root = document.querySelector('[data-restore-progress]');
 
@@ -8,24 +8,32 @@ if (root) {
     const stateUrl = document.querySelector('meta[name="restore-state-url"]')?.content;
     const doneUrl = document.querySelector('meta[name="restore-done-url"]')?.content;
     const part = (name) => root.querySelector(`[data-${name}]`);
-    const [title, box, count, label, bar, fill, warning, idle, ok, okMessage, failed, failedMessage, back] = [
-        'title', 'stage-box', 'stage-count', 'stage-label', 'bar', 'bar-fill', 'warning', 'idle', 'ok', 'ok-message', 'failed', 'failed-message', 'back',
+    const [title, box, live, count, label, bar, fill, warning, idle, ok, okMessage, failed, failedMessage, back] = [
+        'title', 'stage-box', 'stage-live', 'stage-count', 'stage-label', 'bar', 'bar-fill', 'warning', 'idle', 'ok', 'ok-message', 'failed', 'failed-message', 'back',
     ].map(part);
     const fills = { running: 'bg-accent', done: 'bg-ok', failed: 'bg-danger' };
 
+    // Só grava o que mudou: a região viva (aria-live) não pode ser reescrita com o mesmo texto a cada consulta, senão o leitor repete.
+    const setText = (element, text) => {
+        if (element.textContent !== text) {
+            element.textContent = text;
+        }
+    };
+
     const render = (state) => {
-        const etapa = stage(state);
+        const { heading, live: ao, bar: barra } = view(state);
 
-        title.textContent = state.status === 'idle' ? 'Restauração do banco' : state.title;
-        box.hidden = etapa === null;
+        setText(title, heading);
+        box.hidden = barra === null;
+        live.hidden = ao === null;
+        setText(count, ao?.count ?? '');
+        setText(label, ao?.label ?? '');
 
-        if (etapa) {
-            count.textContent = `Etapa · ${etapa.current} de ${etapa.total}`;
-            label.textContent = etapa.label;
-            bar.setAttribute('aria-valuemax', etapa.total);
-            bar.setAttribute('aria-valuenow', state.status === 'done' ? etapa.total : etapa.done);
-            bar.setAttribute('aria-valuetext', `Etapa ${etapa.current} de ${etapa.total}: ${etapa.label}`);
-            fill.style.width = `${((state.status === 'done' ? etapa.total : etapa.done) / etapa.total) * 100}%`;
+        if (barra) {
+            bar.setAttribute('aria-valuemax', barra.max);
+            bar.setAttribute('aria-valuenow', barra.now);
+            bar.setAttribute('aria-valuetext', barra.text);
+            fill.style.width = `${barra.width}%`;
             fill.className = `h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${fills[state.status] ?? fills.running}`;
         }
 
