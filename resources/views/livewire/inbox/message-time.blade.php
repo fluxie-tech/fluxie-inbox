@@ -15,7 +15,7 @@
 ])>
     @if ($message->edited_at && $message->edits->isNotEmpty())
         {{-- Abre o "Antes:" da bolha (timeline.blade.php); o estado mora no `conversationContextMenu`, que sobrevive ao morph. --}}
-        <flux:button type="button" size="xs" variant="ghost" class="-my-1 h-5! px-1! text-ink-2!" x-on:click="toggleBefore({{ $message->id }})" x-bind:aria-expanded="isBefore({{ $message->id }})" aria-controls="before-{{ $message->id }}">editada ·</flux:button>
+        <flux:button type="button" size="xs" variant="ghost" class="-my-1 h-6! px-1! text-ink-2!" x-on:click="toggleBefore({{ $message->id }})" x-bind:aria-expanded="isBefore({{ $message->id }})" aria-controls="before-{{ $message->id }}">editada ·</flux:button>
     @elseif ($message->edited_at)
         <span>editada ·</span>
     @endif

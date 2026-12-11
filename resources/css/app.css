@@ -712,11 +712,11 @@ html:has([data-page-layout]) {
         line-height: var(--text-xs--line-height);
         font-weight: 500;
         white-space: nowrap;
-        color: var(--color-zinc-500);
+        /* ink-2: o zinc-500 dava 4,00:1 sobre a bolha azul da equipe. */
+        color: var(--color-ink-2);
         cursor: pointer;
     }
     .bubble-action:hover { background: rgb(39 39 42 / .05); color: var(--color-zinc-800); }
-    .dark .bubble-action { color: var(--color-zinc-400); }
     .dark .bubble-action:hover { background: rgb(255 255 255 / .15); color: #fff; }
     .bubble-action:disabled { opacity: .5; cursor: default; pointer-events: none; }
     .bubble-action--primary, .bubble-action--primary:hover { color: var(--color-accent-foreground); }
