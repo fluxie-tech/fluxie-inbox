@@ -33,36 +33,38 @@
 
         <x-skeleton-rows :rows="4" wire:loading.delay wire:target="search" class="mt-4 rounded-xl border border-line bg-surface" />
 
-        {{-- Células com `px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
-        <div wire:loading.remove.delay wire:target="search" class="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
-            <flux:table data-testid="contacts-table" class="w-full sm:min-w-[52rem]">
-                <flux:table.columns class="bg-canvas">
-                    <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Contato</span></flux:table.column>
-                    <flux:table.column class="hidden sm:table-cell w-40 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Telefone</span></flux:table.column>
-                    <flux:table.column class="hidden sm:table-cell w-60 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Etiquetas</span></flux:table.column>
-                    <flux:table.column class="relative sm:w-44 px-4! border-line!"><span class="sr-only">Ações</span></flux:table.column>
-                </flux:table.columns>
-                <flux:table.rows>
+        {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
+        <div wire:loading.remove.delay wire:target="search" class="mt-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
+            <flux:table data-testid="contacts-table" role="table" class="table-cards w-full lg:min-w-[52rem]">
+                {{-- <thead> à mão: o flux:table.columns não repassa atributos ao <tr>, e o `role="row"` precisa estar nele. --}}
+                <thead role="rowgroup" class="bg-canvas" data-flux-columns>
+                    <tr role="row">
+                        <flux:table.column role="columnheader" class="lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Contato</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="w-40 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Telefone</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="w-60 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Etiquetas</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="relative lg:w-44 lg:px-4! border-line!"><span class="sr-only">Ações</span></flux:table.column>
+                    </tr>
+                </thead>
+                <flux:table.rows role="rowgroup">
                     @forelse ($contacts as $contact)
-                        <flux:table.row wire:key="contact-{{ $contact->id }}" class="relative hover:bg-muted {{ $selectedId === $contact->id ? 'bg-muted' : '' }}">
-                            <flux:table.cell class="px-4! py-[11px] border-line!">
+                        <flux:table.row wire:key="contact-{{ $contact->id }}" role="row" class="relative hover:bg-muted {{ $selectedId === $contact->id ? 'bg-muted' : '' }}">
+                            <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!">
                                 {{-- Área de clique esticada: o ::after cobre a linha toda, então qualquer ponto dela abre a ficha. --}}
-                                <button type="button" wire:click="select({{ $contact->id }})" class="flex w-full min-w-0 items-center gap-3 text-start after:absolute after:inset-0">
+                                <button type="button" wire:click="select({{ $contact->id }})" class="flex min-h-9 w-full min-w-0 items-center gap-3 text-start after:absolute after:inset-0 [@media(hover:none)]:min-h-11">
                                     <x-avatar :src="$contact->avatarUrl()" :name="$contact->label()" shape="round" size="sm" decorative />
                                     <span class="min-w-0 flex-1">
                                         <span class="block truncate text-sm font-medium text-ink" title="{{ $contact->label() }}">{{ $contact->label() }}</span>
-                                        <span class="block tabular-nums text-xs text-ink-2 sm:hidden">{{ $contact->phoneLabel() }}</span>
                                         @if ($contact->company)
                                             <span class="block truncate text-xs text-ink-3" title="{{ $contact->company }}">{{ $contact->company }}</span>
                                         @endif
                                     </span>
                                 </button>
                             </flux:table.cell>
-                            <flux:table.cell class="hidden sm:table-cell px-4! py-[11px] border-line!"><span class="tabular-nums text-xs text-ink-2">{{ $contact->phoneLabel() }}</span></flux:table.cell>
-                            <flux:table.cell class="relative z-10 hidden sm:table-cell px-4! py-[11px] border-line!">
+                            <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Telefone</span><span class="tabular-nums text-xs text-ink-2">{{ $contact->phoneLabel() }}</span></flux:table.cell>
+                            <flux:table.cell role="cell" :data-empty="$contact->tags->isEmpty() ? true : null" class="relative z-10 lg:px-4! lg:py-[11px] border-line!">
                                 <x-contact-chips :contact="$contact" testid="contact-chip" />
                             </flux:table.cell>
-                            <flux:table.cell class="relative z-10 px-4! py-[11px] border-line!">
+                            <flux:table.cell role="cell" class="relative z-10 lg:px-4! lg:py-[11px] border-line!">
                                 <div class="flex items-center justify-end gap-2">
                                     @include('livewire.contacts.chat-button', ['contact' => $contact])
                                     <flux:icon.chevron-right class="size-3.5 text-ink-3" aria-hidden="true" />
@@ -70,8 +72,8 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="4" class="whitespace-normal border-line!">
+                        <flux:table.row role="row">
+                            <flux:table.cell role="cell" colspan="4" class="whitespace-normal border-line!">
                                 <x-empty-state icon="users" title="Nenhum contato encontrado." description="Tente outro nome ou telefone." />
                             </flux:table.cell>
                         </flux:table.row>
@@ -79,7 +81,7 @@
                 </flux:table.rows>
             </flux:table>
             @if ($contacts->hasPages())
-                <div class="border-t border-line px-4 py-3">{{ $contacts->links() }}</div>
+                <div class="py-3 lg:border-t lg:border-line lg:px-4">{{ $contacts->links() }}</div>
             @endif
         </div>
     </div>

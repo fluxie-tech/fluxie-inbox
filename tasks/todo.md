@@ -1157,9 +1157,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Desktop: tabela com avatar e nome, telefone e etiquetas, busca, filtro por etiqueta e "Novo contato" (primário) como hoje.
 - Sem coluna nova (a decisão 22 entra na 59).
 **Critérios:**
-- [ ] A 390 e a 768 com toque, cada contato é um card sem rolagem horizontal, e todo alvo tem 44 px.
-- [ ] A árvore de acessibilidade do DevTools mostra tabela, linhas e células também abaixo de `lg`.
-- [ ] Abrir a ficha e "Conversar" funcionam do card e da linha.
+- [x] A 390 e a 768 com toque, cada contato é um card sem rolagem horizontal, e todo alvo tem 44 px.
+- [x] A árvore de acessibilidade do DevTools mostra tabela, linhas e células também abaixo de `lg`.
+- [x] Abrir a ficha e "Conversar" funcionam do card e da linha.
 **Verificação:** `--filter "ContactsIndex|ContactsDrawer|ContactsLive|ContactTagsEverywhere|ChatButtons|PaginationColors"`; DevTools (árvore de acessibilidade).
 **Arquivos:** `livewire/contacts/index.blade.php`, `app.css`, `docs/ui-botoes.md`
 **Testes que mudam:** conferir `ContactsIndexTest` (se contar colunas ou `sm:table-cell`).

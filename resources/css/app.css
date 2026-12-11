@@ -847,3 +847,21 @@ html:has([data-page-layout]) {
     [data-testid="composer-modes"] [role="tab"] { min-height: 2.5rem; position: relative; }
     [data-testid="composer-modes"] [role="tab"]::before { content: ""; position: absolute; inset-inline: 0; top: -.125rem; bottom: -.125rem; }
 }
+
+/* Tabela que vira card abaixo de `lg` (padrão `.table-cards`, em docs/ui-botoes.md). Fora do `@layer`, para valer sobre as classes do Flux. O cabeçalho fica só para leitor de tela, cada linha vira um card (1ª célula e última na primeira linha; as do meio, na largura toda; `data-empty` esconde a célula sem conteúdo) e o rótulo da coluna (`.table-cards-label`) só aparece aqui. O blade põe `role` explícito em tabela, grupos, linhas e células: com `display` trocado o Safari perde a semântica. */
+.table-cards-label { display: none; }
+@media (width < 64rem) {
+    .table-cards, .table-cards > tbody { display: block; }
+    .table-cards > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .table-cards > tbody { display: grid; gap: .75rem; }
+    .table-cards tr[data-flux-row] {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .75rem;
+        padding: .5rem .75rem; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface);
+    }
+    .table-cards td { display: block; min-width: 0; padding: 0; border: 0; white-space: normal; }
+    .table-cards td:first-child { grid-column: 1; grid-row: 1; }
+    .table-cards td:last-child { grid-column: 2; grid-row: 1; }
+    .table-cards td:not(:first-child, :last-child) { grid-column: 1 / -1; }
+    .table-cards td[data-empty] { display: none; }
+    .table-cards-label { display: inline; margin-inline-end: .5rem; font-size: .75rem; color: var(--color-ink-3); }
+}

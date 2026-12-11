@@ -32,6 +32,19 @@ No toque (`@media (hover: none)`, no fim do `app.css`) o CSS leva a 44 px o que 
 - Exceção decidida: o controle segmentado (abas da Fila, Mensagem/Nota privada) tem trilho de 44 e itens de 40; o item do Flux tem `overflow-hidden!`, então a área extra não cabe num `::before`.
 - Como conferir: emulação de toque no Chrome (a regra só vale com `pointer: coarse`) e `elementFromPoint` nas bordas dos 44 px.
 
+## Tabela que vira card (`.table-cards`)
+
+Para listas com várias colunas que não cabem no celular (Contatos; depois Histórico, Equipe, Auditoria e Configuração). É a mesma `flux:table`, sem segunda marcação (nada de lista e tabela duplicadas). Modelo: `resources/views/livewire/contacts/index.blade.php`.
+
+- **Abaixo de `lg`** (1023 px e menos, o layout de celular) o `app.css` esconde o cabeçalho (só leitor de tela) e cada linha vira um card: 1ª célula e a última na primeira linha (título e ação), as do meio na largura toda. De `lg` para cima é a tabela de sempre.
+- **`role` explícito** em `<table>` (`table`), `<thead>`/`<tbody>` (`rowgroup`), `<tr>` (`row`) e `<th>`/`<td>` (`columnheader`/`cell`): com o `display` trocado o Safari perde a semântica. O `flux:table`, `.rows`, `.row`, `.column` e `.cell` repassam `role` ao HTML; o `flux:table.columns` não repassa ao `<tr>`, então o `<thead>` é escrito à mão (`data-flux-columns`).
+- Classes do Flux com `!important` (`px-4!`) levam o prefixo `lg:`, para não brigar com o card.
+- **Rótulo da célula**: `<span class="table-cards-label" aria-hidden="true">Telefone</span>` antes do valor; só aparece no card (o leitor de tela já tem o cabeçalho).
+- **Célula sem conteúdo** (ex.: contato sem etiqueta): `data-empty` nela, para não deixar uma linha vazia no card.
+- **Linha inteira como alvo**: botão com `after:absolute after:inset-0` na 1ª célula e `relative` na linha; ações da linha numa célula com `relative z-10`. No toque o botão leva `[@media(hover:none)]:min-h-11` (44 px).
+- A caixa da tabela (`overflow-hidden rounded-xl border`) é só de `lg` para cima (`lg:`): abaixo disso os cards têm a própria borda.
+- Conferir: árvore de acessibilidade do DevTools (`take_snapshot` com `verbose`) mostra tabela, linhas e células abaixo de `lg`, a 390 e a 768 com toque.
+
 ## Campo na mesma linha de um botão
 
 Campo e select que dividem a linha com um botão usam `size="sm"` (32 px, `radius-md`), a altura do botão: "Criar setor", "Adicionar"
