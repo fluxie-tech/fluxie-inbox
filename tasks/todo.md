@@ -743,10 +743,11 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Skills e ordem.**
 - Skills: `incremental-implementation`, `frontend-ui-engineering` e `test-driven-development`. Conferir com `browser-testing-with-devtools` e `accessibility-engineering`. [doubt] usa `doubt-driven-development` (no pedido ao `revisor`).
 - O `implementador` faz uma tarefa por chamada, em sequência: quase todas dividem `app.css`, e as de Configuração dividem `settings-page`.
-- As decisões em aberto (`plan.md` › Fase 4) dizem quais tarefas bloqueiam. O orquestrador pergunta ao dono antes da primeira tarefa bloqueada; a tarefa não começa sem a resposta. Não esperam nenhuma: 38, 45b, 46, 50, 53, 58, 60, 68 e 72.
-- Cada tarefa bloqueada está escrita para a opção recomendada; a linha "Outras opções" diz o que muda.
+- As 36 decisões estão tomadas (`plan.md` › Fase 4 › "Decisões do dono (11/12, Fase 4)"): **nenhuma tarefa espera decisão das 36.** As escritas para a recomendada valem como estão; as que a decisão mudou (1, 25, 30 e 31, e o topo da Fila da Fase 3) foram reescritas em 11/12: 41 a 41e, 45c, 45d, 64a a 65, 74, 76 a 76c.
+- Ficam as perguntas P1 a P6 (casos extremos, `plan.md` › "Perguntas em aberto da Fase 4"): cada tarefa que depende de uma está escrita para a recomendada e cita a pergunta. Elas tocam a 41, 41c, 45c, 64a, 64c, 64, 64f e 74. Só a 64c espera resposta (P1 muda quem recebe conversa); as outras podem começar.
+- Ordem sugerida: sino (41 a 41e, 45c) primeiro; a Equipe no servidor (64a a 64d) logo depois, por ser o que mais arrisca; depois a ordem do arquivo.
 
-**Índice por tela.** Globais 38–40 · Shell 41–45c · Acesso 46, 48, 49, 49b · Erros 47 · Minha conta 50–54 · Instalação 55–57 · Contatos 58–60 · Histórico 61–63 · Equipe 64–65 · Relatórios 66–68b · Auditoria 69–70 · Automação 71–74 · Configuração 75–83.
+**Índice por tela.** Globais 38–40 · Shell e sino 41–45d · Acesso 46, 48, 49, 49b · Erros 47 · Minha conta 50–54 · Instalação 55–57 · Contatos 58–60 · Histórico 61–63 · Equipe 64a–65 · Relatórios 66–68b · Auditoria 69–70 · Automação 71–74 · Configuração 75–83.
 
 **Marcas.**
 - **[testes]:** muda comportamento ou mexe em testes que já existem; o `revisor-de-testes` entra antes. Teste que só confere CSS ou marcação (classe, `data-`, estrutura) sai em vez de ser reescrito (CLAUDE.md).
@@ -808,24 +809,112 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Doubt-driven sobre a 40 (o que o gancho cancela e o que deixa passar).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: vazio em Contatos, Auditoria e Relatórios; skeleton com rede lenta; estado de erro com `/livewire/update` bloqueado; reduced-motion.
 
-## Tarefa 41: Faixas de aviso como callout (decisão 1)  [testes]
+## Tarefa 41: Sino com "Agora": estados do servidor (decisão 1)  [testes] [doubt]
 **Descrição:**
-- Opção A: `livewire/alerts/banner.blade.php` vira uma pilha de callouts no topo da área de conteúdo: ícone de 20, texto de 14 e ação em botão `xs` secundário à direita.
-  - WhatsApp desconectado (`danger`), com "Ver canais" (só admin) como botão e "Silenciar som" no menu que já existe;
-  - "Reconectando ao servidor… Pode continuar escrevendo." (`warn`, com o spinner de hoje);
-  - "Sem conexão com o servidor", "SLA estourado · Abrir" e "WhatsApp voltou" no mesmo formato, cada um na sua variante;
-  - "Dispensar avisos" continua, com alvo de 44 px no toque.
-- Os ids e `data-dismiss` que o `alerts.js` usa não mudam.
-- Outras opções: B mantém a linha compacta (só o texto novo e "Ver canais" como botão); C tira os três avisos extras (regra muda: `BannerTest`, `DismissibleBannersTest`).
+- A fonte dos estados continua no `Banner` (montado sempre nos layouts `app` e `inbox`, sem `lazy`), que já calcula canais caídos (`ConnectionState::down()`), estourados da pessoa (`AlertRecipients::breachedFor`), `canSeeChannels` e o `mute`. Ele passa a publicar isso num store do Alpine (`alertState`: canais caídos com a assinatura `downSignature`, número de estourados, `canSeeChannels`) a cada render. O sino não pode ser a fonte: é `lazy`, tem duas cópias (`sidebar.blade.php:18` e `:66`) e some dentro da conversa no celular.
+- A faixa continua desenhada nesta tarefa (sai na 41d), para o app não ficar sem aviso entre as tarefas.
+- Painel do sino: seção **"Agora"** acima da lista (que passa a se chamar "Recentes"), desenhada no navegador a partir do store:
+  - "WhatsApp desconectado: <canais>" (`danger`) com "Silenciar som" (15 min / 1 h, chama `Banner::mute`, qualquer papel) e "Ver canais" (só admin). O "Silenciar" é chamada ao servidor: só existe nesta linha;
+  - "N conversas fora do SLA" (`danger`) com "Abrir na Fila" (o mesmo destino do "Abrir" da faixa de hoje);
+  - estado some sozinho quando resolve; não tem "lido" nem "Dispensar".
+- Ponto vermelho de 8 px no botão do sino com qualquer estado de "Agora"; o nome acessível diz "problema ativo" separado do número de não vistos.
+- O som repetido (`alerts.js:162-165`, `STATES`) passa a ler o store, não `[data-alert]` da faixa.
+- A regra "quais estados valem e se o ponto acende" fica numa função pura em `alerts-rules.js`.
+- Perguntas P3 e P6 (`plan.md`): escrita para as recomendadas (o evento continua em "Recentes" junto do estado; dentro da conversa no celular não entra aviso novo).
 **Critérios:**
-- [ ] Cada faixa tem ícone e texto (não só cor), com ≥ 4,5:1 nos dois temas; "Ver canais" só para admin.
-- [ ] A 390, duas faixas juntas não escondem a lista nem o compositor, e o texto longo quebra sem rolagem horizontal.
-- [ ] Dispensar e silenciar funcionam como hoje.
-**Verificação:** `--filter "Banner|DismissibleBanners|ChannelDownGrace|AlertBannersCompact"` + `tests/js/alerts-*`; DevTools (canal desconectado; Reverb parado para o "Reconectando").
-**Arquivos:** `livewire/alerts/banner.blade.php`, `app.css`
-**Testes que mudam:** `AlertBannersCompactTest` (`test_avisos_dividem_uma_linha_compacta_em_12_px`, `test_botoes_da_linha_tem_alvo_de_24_px`: marcação, sair); `BannerTest` (`assertSee('Ver canais')` continua).
+- [ ] Com um canal caído, qualquer papel vê o estado em "Agora" e o ponto vermelho em qualquer tela; abrindo direto uma conversa a 390 (barra superior e sino escondidos), o som vale e, ao voltar à Fila, o ponto já está aceso. "Ver canais" só para admin; silenciar 15 min / 1 h cala o som e o estado continua.
+- [ ] SLA: o estado mostra os estourados que a pessoa vê (regra de `breachedFor`) e some ao zerar, sem recarregar.
+- [ ] O som repetido toca e para nas mesmas condições de hoje (canal caído, SLA estourado).
+**Verificação:** `--filter "Banner|Bell|ConnectionState|ChannelDownGrace|AlertRecipients"` + `tests/js/alerts-rules`; DevTools (canal desconectado, ticket estourado, conversa aberta a 390).
+**Arquivos:** `livewire/alerts/banner.blade.php` (publica o store), `livewire/alerts/bell.blade.php` ("Agora" e ponto), `resources/js/alerts.js` (store e `STATES`), `resources/js/alerts-rules.js`, `tests/js/alerts-rules.test.mjs`
+**Testes que mudam:** `BannerTest`: os cenários de regra (canal caído para qualquer papel, SLA só de quem toca, silenciar 15/60, "Ver canais" só admin) passam a conferir o estado do componente (`assertViewHas`, propriedades), não `data-alert`; `BellTest` não muda a regra do visto.
 **Depende de:** 38
 **Tamanho:** M
+
+## Tarefa 41b: "Sem conexão com o servidor" no sino (decisão 1)  [testes] [doubt]
+**Descrição:**
+- Com o servidor fora, o Livewire não redesenha: este estado vive só no navegador. O `alerts.js` já calcula a fase (`connectionPhase`, carência de 30 s em `RECONNECT_GRACE_MS`); passa a escrevê-la no store `alertState` em vez de mostrar `#alerts-offline`/`#alerts-reconnecting` (os dois nós saem da faixa).
+- "Reconectando" (primeiros 30 s): nada aparece (sem linha, ponto ou toast).
+- Depois de 30 s: linha "Sem conexão com o servidor" (`danger`) em "Agora" e o ponto vermelho; somem sozinhos quando a conexão volta. O `alerts-refresh`/`realtime-reconnected` da volta continua.
+**Critérios:**
+- [ ] Com o Reverb parado, nada nos primeiros 30 s; depois, a linha e o ponto; ao religar, somem sem recarregar.
+- [ ] O som do "sem conexão" segue a regra de hoje (toca na fase `down`).
+- [ ] `wire:navigate` durante a queda mantém a fase (o store vive fora do `body`).
+**Verificação:** `tests/js/alerts-rules` (cenário novo do estado de conexão no store) + `--filter "AlertsPayload|Banner"`; DevTools com o Reverb parado.
+**Arquivos:** `resources/js/alerts.js`, `resources/js/alerts-rules.js`, `livewire/alerts/bell.blade.php`, `livewire/alerts/banner.blade.php` (tira os dois nós), `tests/js/alerts-rules.test.mjs`
+**Testes que mudam:** `AlertsPayloadTest` (`assertSee('id="alerts-offline"')`: sai); `BannerTest:391-398` (nós de conexão: sai).
+**Depende de:** 41
+**Tamanho:** S
+
+### Checkpoint O (41 e 41b): "Agora" no sino
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 41 e a 41b: fonte do som sem a faixa, sino `lazy` ou escondido, quem vê cada estado, servidor fora.
+- [ ] `conferente-visual` em 1280 e 390 (toque), claro e escuro, com os três papéis: canal caído, SLA estourado, Reverb parado mais de 30 s; ponto e "Agora" abrindo direto uma conversa a 390.
+
+## Tarefa 41c: Toast que fica na queda (decisão 1)  [testes] [doubt]
+**Descrição:**
+- Quando o WhatsApp cai (assinatura nova: canal e `down_since`, a `downSignature` de hoje) ou o servidor passa de 30 s fora (`droppedAt`), aparece um toast `danger` que não some sozinho (`role="alert"`, botão "Fechar"). Fecha quando a pessoa fecha ou quando a ocorrência resolve.
+- Uma vez por ocorrência, contada pelo **fechar**, não pelo mostrar: enquanto a ocorrência vale e ninguém fechou, o toast aparece em toda aba e volta depois de F5 e `wire:navigate`. Ao fechar, a assinatura vai para o `localStorage` (a mesma ideia do `alert-dismiss.js`; reaproveitar o que der antes de a 41d apagar a dispensa) e o evento `storage` fecha o toast nas outras abas. Queda nova (outro canal, ou o mesmo de novo) mostra de novo.
+- WhatsApp: "WhatsApp desconectado: <canais>", com "Ver canais" (admin). Servidor: "Sem conexão com o servidor". O do servidor nasce no navegador (o servidor está fora).
+- Flux: `duration: 0` mantém o toast aberto (documentação do Flux, conferida no Context7). Se o Flux não fechar um toast específico por código, usar um elemento próprio no visual do toast (Fase 1) e com o `toast-position.js` (acima do compositor no celular).
+- O som de hoje não muda.
+- A regra "mostra ou não" (assinatura atual × já fechada) é função pura em `alerts-rules.js`.
+**Critérios:**
+- [ ] Canal cai: o toast fica até a pessoa fechar ou o canal voltar; F5, `wire:navigate` e outra aba continuam mostrando enquanto não fechado; fechado numa aba, fecha nas outras e não volta para a mesma queda.
+- [ ] Servidor fora há mais de 30 s: o toast aparece e fecha sozinho quando a conexão volta.
+- [ ] O leitor de tela anuncia uma vez; o foco não muda; a 390 o toast fica acima do compositor.
+**Verificação:** `tests/js/alerts-rules` (regra nova) + `tests/js/toast-position`; DevTools (canal caído, Reverb parado, F5, duas abas, 390 com o compositor).
+**Arquivos:** `resources/js/alerts.js`, `resources/js/alerts-rules.js`, `tests/js/alerts-rules.test.mjs`, `app.css` (só se o toast for próprio)
+**Depende de:** 41b
+**Tamanho:** M
+
+## Tarefa 41d: As faixas globais saem (decisão 1)  [testes]
+**Descrição:**
+- `banner.blade.php` deixa de desenhar faixas: fica o que alimenta o store e a região `role="alert"` vazia e sempre presente (para o anúncio da queda). Some o `-mx-6 -mt-6` dos layouts `app` e `inbox` e a prop `inset`.
+- Sai o "Dispensar avisos": `alert-dismiss.js` (e o import no `app.js`) e `DISMISSALS` em `alerts-rules.js`. O controle de "uma vez por ocorrência" da 41c fica.
+- "WhatsApp voltou" deixa de ser faixa: já é item `connection` (`up`) do sino, enviado a todos por `ChannelAlerts`. Saem `Banner::onChannelStatus`, `recovered` e `dismissRecovered`.
+- As faixas de dentro da conversa (`bot`, "Encerrado") não mudam.
+**Critérios:**
+- [ ] Nenhuma tela tem faixa global no topo; o conteúdo não pula quando um canal cai ou volta.
+- [ ] Os cenários de regra da 41 à 41c continuam verdes.
+- [ ] Nenhum `data-dismiss`, `alert-dismiss` ou `data-alert-line` sobra em `resources/`.
+**Verificação:** suíte inteira + `tests/js`; DevTools a 1280 e 390.
+**Arquivos:** `livewire/alerts/banner.blade.php`, `app/Livewire/Alerts/Banner.php`, `layouts/app.blade.php`, `layouts/inbox.blade.php`, `resources/js/alert-dismiss.js` (apagar) e `resources/js/app.js`
+**Testes que mudam (CLAUDE.md: confira estado, não marcação):** sair `AlertBannersCompactTest` e `DismissibleBannersTest` inteiros; de `BannerTest` saem os de marcação (uma região por tipo, um só Dispensar, linha vazia perde espaço, `data-signature`, CSS, "voltou" com `data-dismiss`) e ficam os de regra; de `alerts-rules.test.mjs` saem os de `DISMISSALS`.
+**Depende de:** 41c
+**Tamanho:** M
+
+## Tarefa 41e: Especificação e textos alinhados (decisões 1, 30 e 31)
+**Descrição:**
+- `docs/redesenho/02-componentes.md`: "Faixa de aviso" fica só para as faixas da conversa (`bot`, "Encerrado"); "Sino": seções "Agora" e "Recentes", ponto vermelho com qualquer estado de "Agora", número `accent` dos não vistos; "Toast": o que fica na queda; "Barra inferior" (linha 50): "Mais" sem Automação.
+- `docs/redesenho/03-telas.md`: linhas 14-15 (WhatsApp desconectado e Reconectando passam a ser estado no sino e toast; "Reconectando" não aparece nos primeiros 30 s); linha 217 (a Automação não abre abaixo de 1024 px, com a mensagem e o botão para a Fila); linha 223 (submenu com "Motivos de encerramento").
+- Meus alertas › "Silenciar o alerta crítico": "A faixa vermelha continua até a conexão voltar." vira "O aviso no sino continua até a conexão voltar."; o comentário de `User::muteCriticalFor` acompanha.
+**Critérios:**
+- [ ] Nenhuma linha da especificação manda faixa global, editor só leitura no celular ou Encerramento junto com Motivos.
+- [ ] O texto de Meus alertas não cita faixa.
+**Verificação:** grep "faixa" em `docs/redesenho/0[23]*.md` e em `pages/settings/⚡alerts.blade.php`; `--filter "AlertSettingsPage"`.
+**Arquivos:** `docs/redesenho/02-componentes.md`, `docs/redesenho/03-telas.md`, `resources/views/pages/settings/⚡alerts.blade.php`, `app/Models/User.php` (comentário)
+**Depende de:** 41d
+**Tamanho:** S
+
+## Tarefa 45c: Selo e lista do sino (decisões 1 e 36)  [testes]
+**Descrição:**
+- Número dos não vistos numa pílula `accent` (hoje `bg-danger`, `bell.blade.php:15`); "9+" continua; a regra do visto (3 s aberto, `bell-seen.js`) não muda.
+- O ponto vermelho (41) e a pílula podem aparecer juntos; o nome acessível do botão diz "N alertas não vistos" e, com ponto, "problema ativo".
+- "Recentes": ícone do tipo, frase e "há N min"; rodapé com o estado do som (já existe). Conteúdo pela pergunta P2 (`plan.md`), escrito para a recomendada: os mesmos 20 últimos de até 7 dias de hoje.
+**Critérios:**
+- [ ] Sem estado em "Agora", nada vermelho no sino; o número continua batendo com os não vistos.
+- [ ] O leitor de tela distingue não vistos e problema ativo.
+**Verificação:** `--filter "Bell|BackupRestoredBell"` + `tests/js/bell-*`; DevTools a 1280 e 390.
+**Arquivos:** `livewire/alerts/bell.blade.php`, `app/Livewire/Alerts/Bell.php` (só se P2 for B)
+**Testes que mudam:** `BellTest` (o que conferir a cor da pílula sai).
+**Depende de:** 41d
+**Tamanho:** S
+
+### Checkpoint O2 (41c a 45c): sino completo
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 41c (uma vez por ocorrência, entre abas e F5).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, com os três papéis: canal caído (toast, "Agora", ponto, silenciar, "Ver canais"), Reverb parado, SLA estourado, nenhuma faixa no topo no Inbox, em Contatos e em Configuração.
 
 ## Tarefa 42: Menu lateral do desktop (decisão 4)  [testes]
 **Descrição:**
@@ -844,12 +933,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Verificação:** `--filter "Sidebar|Navigation|QueueItem|AccountMenu"`; DevTools 1280 e 1920, expandido e recolhido.
 **Arquivos:** `layouts/app/sidebar.blade.php`, `app/Support/Navigation.php` (agrupar por seção, se preciso), `components/desktop-user-menu.blade.php`, `app.css`
 **Testes que mudam:** `SidebarTest` (o `assertStringNotContainsString('Acompanhamento')` vira cenário por papel); `NavigationTest` se o agrupamento sair de `Navigation`.
-**Depende de:** 41
+**Depende de:** 41e
 **Tamanho:** M
-
-### Checkpoint O (41 e 42)
-- [ ] Suíte, PHPStan, Pint e build verdes.
-- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, com os três papéis: faixas (WhatsApp desconectado, reconectando, SLA estourado) no Inbox, em Contatos e em Configuração; menu lateral expandido e recolhido.
 
 ## Tarefa 43: Trilho por padrão no Inbox e memória (decisão 5)  [testes] [doubt]
 **Descrição:**
@@ -866,6 +951,11 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Testes que mudam:** `SidebarTest` (`test_sidebar_e_recolhivel_no_desktop_para_todos_os_papeis`, se conferir o estado inicial).
 **Depende de:** 42
 **Tamanho:** S
+
+### Checkpoint P0 (42 e 43): menu lateral
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 43 (memória com `wire:navigate`).
+- [ ] `conferente-visual` em 1280 e 1920, claro e escuro, com os três papéis: menu lateral expandido e recolhido, trilho no Inbox, memória ao recarregar.
 
 ## Tarefa 44: Título da aba com "(N)" (decisão 6)  [testes] [doubt]
 **Descrição:**
@@ -888,17 +978,30 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Dentro da conversa as barras continuam sumindo (Fase 3).
 - Outra opção: B, a tarefa sai.
 **Critérios:**
-- [ ] A 390 e a 768, rolar Contatos, Configuração e Relatórios mantém a barra no topo, sem cobrir o título nem as faixas de aviso.
+- [ ] A 390 e a 768, rolar Contatos, Configuração e Relatórios mantém a barra no topo, sem cobrir o título nem o toast que fica.
 - [ ] Âncoras e o foco por Tab não ficam escondidos atrás da barra (`scroll-padding-top`).
 **Verificação:** suíte (`SidebarTest`); DevTools a 390 e 768 com toque.
 **Arquivos:** `layouts/app/sidebar.blade.php`, `app.css`
-**Depende de:** 41
+**Depende de:** 41e
 **Tamanho:** XS
 
-### Checkpoint P (43 a 45): shell
+## Tarefa 45d: Topo da Fila compacto no celular (pendência da Fase 3, decisão do dono de 11/12)
+**Descrição:**
+- Abaixo de `lg`, o cabeçalho da Fila (`livewire/inbox/queue.blade.php`, `<header class="border-b border-line p-4">`) fica mais baixo: respiro de 12 px no lugar de 16 e 8 px entre as linhas (hoje `mt-3`).
+- O resumo de urgência (`.urg`) fica numa linha só, ao lado da densidade; a "espera mais antiga" usa a forma curta que já existe (`WaitLabel::narrow`). Nada some.
+- A partir de `lg` nada muda.
+**Critérios:**
+- [ ] A 390 e a 768 o resumo ocupa uma linha (fora do SLA, esperando, mais antiga) e a busca e as abas sobem; a 320 nada vaza nem sobrepõe.
+- [ ] Alvos continuam com 44 px no toque; o "fora do SLA" continua clicável.
+**Verificação:** `--filter "QueueUrgency|InboxQueue"`; DevTools a 320, 390 e 768 com toque.
+**Arquivos:** `livewire/inbox/queue.blade.php`, `app.css` (bloco `.urg`)
+**Depende de:** 45
+**Tamanho:** XS
+
+### Checkpoint P (44 a 45d): shell
 - [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
-- [ ] Doubt-driven sobre a 43 e a 44 (memória com `wire:navigate`; contagem do título sem consulta a mais).
-- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: trilho no Inbox, memória ao recarregar, título com "(N)" mudando ao vivo, barra fixa ao rolar.
+- [ ] Doubt-driven sobre a 44 (contagem do título sem consulta a mais).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: título com "(N)" mudando ao vivo, barra fixa ao rolar, topo da Fila compacto.
 
 ## Tarefa 45b: Busca Ctrl+K  [testes]
 **Descrição:**
@@ -916,23 +1019,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Depende de:** 45
 **Tamanho:** S
 
-## Tarefa 45c: Sino de alertas (decisão 36)  [testes]
-**Descrição:**
-- Opção B: o número de não lidos continua, numa pílula `accent`; o ponto vermelho de 8 px aparece só com SLA estourado.
-- Lista com ícone do tipo, frase e "há N min"; rodapé com o estado do som (já existe).
-- Outras opções: A tira o número (só o ponto com SLA); C deixa como hoje (a tarefa sai).
-**Critérios:**
-- [ ] Sem SLA estourado não há vermelho no sino; com SLA estourado, o ponto aparece e o leitor de tela ouve "SLA estourado".
-- [ ] O número continua batendo com os alertas não lidos.
-**Verificação:** `--filter "Bell|BackupRestoredBell"` + `tests/js/bell-*`; DevTools a 1280 e 390.
-**Arquivos:** `livewire/alerts/bell.blade.php`, `app/Livewire/Alerts/Bell.php` (se o SLA estourado não estiver no estado)
-**Testes que mudam:** `BellTest` (se conferir a cor da pílula).
-**Depende de:** 45b
-**Tamanho:** S
-
-### Checkpoint P2 (45b e 45c): busca e sino
+### Checkpoint P2 (45b): busca
 - [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
-- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Ctrl+K (destaque, teclado) e sino com e sem SLA estourado.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Ctrl+K (destaque, teclado).
 
 ## Tarefa 46: Layout de Acesso
 **Descrição:**
@@ -1249,31 +1338,128 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Doubt-driven sobre a 62 e a 63 (convivência com a folha de detalhes, `data-conversation-open` e o voltar do sistema).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: filtros e presets, tabela, painel, link direto, voltar do navegador, e a 390 o fluxo da Fase 3.
 
+## Tarefa 64a: Último uso da pessoa no servidor (decisão 25)  [testes] [doubt]
+**Descrição:**
+- Hoje o servidor não sabe quem está online: o canal `team` (`routes/channels.php`) só autoriza, e os whispers não chegam a ele. Entra um sinal novo: `POST` numa rota do grupo `auth` (com limite por minuto, como `AgentRateLimits`) que grava o "último uso" da pessoa no cache (agora, com TTL de algumas horas).
+- Um valor por pessoa, não por aba nem por aparelho: uma aba parada não derruba quem usa outra.
+- Um serviço pequeno (ex.: `App\Services\Team\UserActivity`): `touch(User)`, `away(User): bool` (sem uso há 10 min, `AWAY_AFTER_MINUTES = 10`) e a leitura de várias pessoas de uma vez (`Cache::many`) para listas.
+- Sem registro (cache limpo, deploy, quem nunca abriu): conta como sem uso. Escrito para a recomendada da pergunta P1 (`plan.md`).
+**Critérios:**
+- [ ] O sinal grava; depois de 10 min sem sinal a pessoa está sem uso; um sinal novo a devolve na hora.
+- [ ] Sinal de usuário desativado ou sem sessão é recusado; o limite por minuto vale.
+- [ ] A leitura de N pessoas é uma ida ao cache, não N.
+**Verificação:** `tests/Feature/Team/UserActivityTest.php` (novo; cenários com `travel`); `--filter "UserActivity"`.
+**Arquivos:** `routes/web.php`, um controller pequeno (ex.: `app/Http/Controllers/ActivityController.php`), `app/Services/Team/UserActivity.php`, `tests/Feature/Team/UserActivityTest.php`
+**Depende de:** nenhuma (pode ir logo depois da 41e: é o que mais arrisca na Equipe)
+**Tamanho:** S
+
+## Tarefa 64b: Uso medido no navegador (decisão 25)  [testes] [doubt]
+**Descrição:**
+- `resources/js/activity.js`: mouse (`pointermove`, `pointerdown`), teclado, toque e rolagem contam como uso; requisição do Livewire não conta.
+- Manda o sinal da 64a no primeiro uso depois de 60 s ou mais do último (então "volta a Online no primeiro movimento") e nunca mais de um por minuto; aba oculta não manda.
+- Entre abas do mesmo navegador, a hora do último sinal fica no `localStorage` para não duplicar; sem `localStorage`, cada aba manda o seu.
+- A regra (manda ou não) é função pura testada.
+**Critérios:**
+- [ ] Usando o app, no máximo um sinal por minuto por navegador; parado, nenhum.
+- [ ] Depois de 10 min parado, o primeiro movimento manda o sinal na hora.
+- [ ] Com `localStorage` bloqueado o app funciona.
+**Verificação:** `tests/js/activity.test.mjs` (novo) + `tests/js/storage-blocked`; DevTools (Network: os sinais).
+**Arquivos:** `resources/js/activity.js`, `resources/js/app.js`, `tests/js/activity.test.mjs`
+**Depende de:** 64a
+**Tamanho:** S
+
+### Checkpoint W2 (64a e 64b): sinal de uso
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 64a e a 64b: o que conta como uso, várias abas e aparelhos, cache vazio depois de deploy, custo dos sinais.
+
+## Tarefa 64c: Ausente não recebe da Automação (decisão 25)  [testes] [doubt]
+**Espera a pergunta P1** (`plan.md`): muda quem recebe conversa. Escrita para a recomendada.
+**Descrição:**
+- `LiveQueue::assignable` passa a exigir também que a pessoa não esteja sem uso (`UserActivity::away`). O bloco Transferir que aponta para ela deixa a conversa na Fila do setor e toca o aviso da fila, pelo caminho que o "inativo" já usa (`enter`: `announce` quando ninguém assume).
+- Pela recomendada da P1, quem está offline (sem sinal há 10 min) também cai na fila do setor: o servidor só sabe o "último uso".
+- O simulador (`SimulatedEffects`) usa o mesmo `assignable`: diz "entraria na Fila do setor" quando a pessoa está ausente agora.
+- Nenhuma outra entrega muda (Assumir, transferência manual, `ClaimTicket`).
+**Critérios:**
+- [ ] Cenários (data provider): ativa e em uso recebe; ativa e sem uso há 10 min vai para a fila do setor com o aviso da fila; desativada vai para a fila (como hoje); ticket sem setor segue a fila geral.
+- [ ] O simulador diz o mesmo que a entrega real para a mesma pessoa no mesmo momento.
+**Verificação:** `--filter "LiveEffects|LiveQueue|AutomationSimulator"`.
+**Arquivos:** `app/Services/Bot/Effects/LiveQueue.php`, `tests/Feature/Bot/LiveEffectsTest.php`, `tests/Feature/Livewire/AutomationSimulatorTest.php` (ou `tests/Feature/Bot/BotSimulatorTest.php`)
+**Outras opções:** P1 B exige saber quem está no canal `team` pelo servidor (API HTTP do Reverb): tarefa nova antes desta.
+**Depende de:** 64a
+**Tamanho:** S
+
+## Tarefa 64d: "Ausente" na lista do Transferir (decisão 25)  [testes]
+**Descrição:**
+- `TicketPanel` (linha 198, onde nasce `$people` com `handling_count`) marca quem está sem uso, numa leitura só (64a).
+- No modal (`partials/transfer.blade.php`), ao lado do nome: "Online" (`ok`) se está no canal `team` e em uso; "Ausente" (`warn`, selo e texto) se está no canal e sem uso; nada se está offline. Ausente continua escolhível.
+**Critérios:**
+- [ ] Pessoa online e parada há 10 min aparece com "Ausente", e transferir para ela funciona e a entrega a ela.
+- [ ] Sem consulta por pessoa (teste de contagem de consultas).
+**Verificação:** `--filter "Transfer|TicketPanel|InboxQueryCount"`; DevTools com duas sessões.
+**Arquivos:** `app/Services/Inbox/TicketPanel.php`, `livewire/inbox/partials/transfer.blade.php`, `tests/Feature/Livewire/InboxRoutingTest.php` (cenário do Transferir com pessoa ausente)
+**Depende de:** 64a
+**Tamanho:** S
+
+### Checkpoint W3 (64c e 64d): entrega
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 64c (quem deixa de receber; simulador igual à entrega; cache vazio).
+- [ ] `conferente-visual` a 1280 e 390: Transferir com uma pessoa online, uma ausente e uma offline.
+
+## Tarefa 64e: Capacidade por pessoa (decisão 25)  [testes]
+**Descrição:**
+- Migração: `users.max_tickets` (inteiro pequeno, nulo = sem limite).
+- Usuários: campo "Atende até N conversas ao mesmo tempo", só para admin (a decisão diz "editado pelo admin"); o supervisor, que também edita usuários, não vê o campo e salvar não mexe no valor. Vazio ou 1 a 99. Auditado como os outros campos do `SaveUser`.
+- Só exibe: Assumir, Transferir e Automação não olham o limite.
+**Critérios:**
+- [ ] Admin grava e limpa o limite; supervisor não vê nem altera (o valor fica depois de um salvar do supervisor).
+- [ ] Pessoa no limite continua recebendo por transferência e pela Automação.
+**Verificação:** `--filter "UsersPage|SaveUser|UserAudit"`.
+**Arquivos:** migração nova, `app/Models/User.php`, `app/Actions/Users/SaveUser.php`, `app/Livewire/Settings/Users.php`, `livewire/settings/users.blade.php` (os testes em `UsersPageTest`)
+**Depende de:** nenhuma
+**Tamanho:** M
+
+## Tarefa 64f: SLA cumprido por pessoa (decisão 25)  [testes]
+**Descrição:**
+- `AttendanceReport::byAgent` ganha `sla_percent` por pessoa, das respostas que já agrupa por `agent_id` e com a regra de `slaPercent`; nenhuma consulta nova.
+- Período pela pergunta P4 (`plan.md`), escrito para a recomendada: hoje, como o cartão "SLA cumprido hoje".
+- Relatórios › Desempenho por atendente não ganha coluna (a Equipe é quem mostra).
+**Critérios:**
+- [ ] O % da pessoa bate com as respostas dela dentro do SLA; sem resposta medida, nulo.
+- [ ] O número de consultas do relatório não muda.
+**Verificação:** `--filter "AttendanceReport|ReportsSla"`.
+**Arquivos:** `app/Services/Reports/AttendanceReport.php`, `tests/Feature/Reports/AttendanceReportTest.php`
+**Depende de:** nenhuma
+**Tamanho:** XS
+
 ## Tarefa 64: Equipe em tabela (decisão 25)  [testes]
 **Descrição:**
-- Opção A: `flux:table` com o padrão `.table-cards`: avatar com ponto online, nome, setor(es), estado (Online / Offline com selo e texto, da presença de hoje), "N em atendimento" (sem "de M") e a primeira resposta mediana de hoje (do `AttendanceReport`, sem consulta por pessoa).
-- "Em qual conversa" (protocolo e contato) continua para quem está online.
-- Outras opções: B acrescenta "Ausente" (regra nova de inatividade: [doubt]); C acrescenta capacidade e SLA por pessoa (dados novos).
+- `flux:table` com o padrão `.table-cards`: avatar com ponto (Online `ok`, Ausente `warn`, Offline sem ponto), nome, setor(es), estado com selo e texto (Online / Ausente / Offline), carga, SLA cumprido hoje (número e barra; "—" sem resposta medida) e a primeira resposta mediana de hoje (`AttendanceReport`, sem consulta por pessoa).
+- Carga: "3 de 5" com barra fina `accent`; sem limite, "3 em atendimento" sem barra; acima do limite, barra cheia e o número real ("6 de 5").
+- Online/Offline vêm da presença (`teamPresence`, como hoje); Ausente = online e sem uso (64a). A tela relê a cada 60 s (`wire:poll.60s`) para o Ausente aparecer e sumir sem recarregar. "Em qual conversa" continua.
 **Critérios:**
-- [ ] Os dados batem com os de hoje (online pela presença, atendimentos abertos) e a mediana com a de Relatórios › Hoje.
-- [ ] A 390 cada pessoa é um card; o estado tem selo e texto.
-- [ ] O número de consultas não cresce com o número de pessoas.
-**Verificação:** `--filter "TeamPage|AttendanceReport"` + `tests/js/presence-state`; DevTools com duas sessões (uma online).
-**Arquivos:** `livewire/team/index.blade.php`, `app/Livewire/Team/Index.php`, `tests/Feature/Team/TeamPageTest.php`
-**Depende de:** 58
+- [ ] Online em uso: Online; online parado há 10 min: Ausente em até 1 min; app fechado: Offline.
+- [ ] Carga, SLA e mediana batem com a Fila e com Relatórios › Hoje.
+- [ ] A 390 cada pessoa é um card; as consultas não crescem com o número de pessoas.
+**Verificação:** `--filter "TeamPage|AttendanceReport|UserActivity"` + `tests/js/presence-state`; DevTools com duas sessões (o "parado há 10 min" pelo cache ajustado à mão).
+**Arquivos:** `livewire/team/index.blade.php`, `app/Livewire/Team/Index.php`, `resources/js/team-presence.js` (estado por linha), `tests/Feature/Team/TeamPageTest.php`
+**Depende de:** 58, 64a, 64e, 64f
 **Tamanho:** M
 
 ## Tarefa 65: Cartões de número da Equipe (decisão 25)  [testes]
 **Descrição:**
-- No topo, `x-stat`: Online agora (contado no navegador pela presença), Em atendimento (soma), Fila sem responsável (abertos sem dono) e SLA cumprido hoje (% do `AttendanceReport` de hoje).
-- "Online agora" muda ao vivo com a presença; os outros, ao recarregar (como a tabela hoje).
+- No topo, `x-stat`: Online agora (online e em uso, contado no navegador pela presença e pelo estado da 64; "N ausentes" abaixo quando houver), Em atendimento (soma), Fila sem responsável (abertos sem dono) e SLA cumprido hoje (% do `AttendanceReport` de hoje).
+- "Online agora" muda ao vivo com a presença e a cada releitura de 60 s; os outros, na releitura.
 **Critérios:**
 - [ ] Os quatro números batem com a tabela, com a Fila e com Relatórios › Hoje.
 - [ ] Rótulo e valor legíveis a 390 (2 por linha).
 **Verificação:** `--filter "TeamPage|Stat"`; DevTools.
-**Arquivos:** `livewire/team/index.blade.php`, `app/Livewire/Team/Index.php`, `resources/js` da presença da Equipe (se o total ficar lá)
+**Arquivos:** `livewire/team/index.blade.php`, `app/Livewire/Team/Index.php`, `resources/js/team-presence.js` (se o total ficar lá)
 **Depende de:** 64
 **Tamanho:** S
+
+### Checkpoint X (64e a 65): Equipe
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como admin e supervisor: Usuários (campo de limite só para admin), Equipe (Online, Ausente, Offline, carga, SLA, cartões ao vivo).
 
 ## Tarefa 66: Relatórios: período fixo e cartões com variação (decisão 26)  [testes]
 **Descrição:**
@@ -1289,10 +1475,6 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Testes que mudam:** `StatTest` (se conferir marcação), `ReportsMarkupTest` (rótulos).
 **Depende de:** 39
 **Tamanho:** M
-
-### Checkpoint X (64 a 66)
-- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
-- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como supervisor: Equipe (tabela, cards, números ao vivo), Relatórios (período fixo, variação).
 
 ## Tarefa 67: Gráficos de barras (decisão 27)  [testes]
 **Descrição:**
@@ -1334,9 +1516,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Depende de:** 67, 68
 **Tamanho:** M
 
-### Checkpoint Y (67 a 68b): Relatórios
+### Checkpoint Y (66 a 68b): Relatórios
 - [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
-- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: os quatro gráficos (tooltip, crosshair pelo teclado, "Ver como tabela"), sem rótulo sobreposto a 390.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como supervisor: período fixo e variação (66), os quatro gráficos (tooltip, crosshair pelo teclado, "Ver como tabela"), sem rótulo sobreposto a 390.
 
 ## Tarefa 69: Auditoria: abas e trilha (decisão 28)  [testes]
 **Descrição:**
@@ -1376,7 +1558,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Critérios:**
 - [ ] Nenhum "workflow" visível na tela (grep no blade e na classe).
 - [ ] O estado de cada cartão bate com versões e canais; ativar e desativar funcionam como hoje.
-- [ ] A 390 os cartões cabem e todo alvo tem 44 px no toque.
+- [ ] A 1024 com toque (tablet deitado) todo alvo tem 44 px; abaixo de `lg` a tela é a mensagem da 74.
 **Verificação:** `--filter "AutomationIndex|Navigation"`; DevTools.
 **Arquivos:** `livewire/automation/index.blade.php`, `app/Livewire/Automation/Index.php` (textos e estado)
 **Testes que mudam:** `AutomationIndexTest` (textos "workflow"); `NavigationTest` (se tiver o texto).
@@ -1385,7 +1567,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 
 ### Checkpoint Z (69 a 71)
 - [ ] Suíte, PHPStan, Pint e build verdes.
-- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Auditoria (supervisor e admin; abas, verbos, expandir), lista de automações.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Auditoria (supervisor e admin; abas, verbos, expandir), lista de automações a 1280, 1920 e 1024 com toque (abaixo de `lg` a Automação não abre: Tarefa 74).
 
 ## Tarefa 72: Editor: canvas, blocos e conexões  [testes]
 **Descrição:**
@@ -1404,7 +1586,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 
 ## Tarefa 73: Editor: barra superior e painel de 360 px  [testes]
 **Descrição:**
-- Barra superior: nome, "Testar", "Salvar" (hoje "Salvar rascunho") e "Publicar" (primário). O selo de estado (o da 71) entra aqui só depois da decisão 29; sem ela, a barra fica sem selo.
+- Barra superior: nome, "Testar", "Salvar" (hoje "Salvar rascunho") e "Publicar" (primário). O selo de estado da 71 (decisão 29, A) entra aqui.
 - Painel de propriedades com 360 px (hoje 288). A lista de problemas sai da faixa acima do canvas e vai para o topo do painel; clicar num problema seleciona o bloco.
 **Critérios:**
 - [ ] Salvar, Testar e Publicar funcionam como hoje; com problema, "Publicar" mostra a lista no painel.
@@ -1415,24 +1597,26 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Depende de:** 72
 **Tamanho:** M
 
-## Tarefa 74: Editor no celular só leitura (decisão 30)  [testes] [doubt]
+## Tarefa 74: Automação só no computador (decisão 30)  [testes] [doubt]
 **Descrição:**
-- Opção A, abaixo de `lg`: faixa `info` "Para editar, use um computador."; canvas só com mover e dar zoom; sem paleta, sem arrastar ou ligar blocos, sem menu de contexto; painel mostra as propriedades sem campos; sem Salvar, Publicar e Desfazer. "Testar" continua.
-- O modo vem de um `matchMedia` lido no `editor.js` (troca ao girar o tablet); o servidor não muda.
-- Corrige o achado do Checkpoint A (a barra cobre o painel a 390).
-- Outras opções: B só abaixo de `md`; C continua editável e só corrige a sobreposição.
+- `Navigation::more` deixa de listar `automacao` (a folha "Mais" só existe abaixo de `lg`); o menu lateral (a partir de `lg`) e a busca Ctrl+K continuam com ela (pergunta P5, recomendada).
+- Lista e editor: abaixo de `lg`, no lugar do conteúdo, o estado vazio "A Automação abre só no computador" com o botão "Ir para a Fila" (`route('inbox')`). O conteúdo fica escondido por CSS (`max-lg:hidden`), sem rota nova; o servidor não muda.
+- Editor (`flow-editor/editor.js`): só inicia o canvas com `matchMedia('(min-width: 1024px)')`; ao passar para 1024 ou mais (tablet girando) inicia sem recarregar; ao voltar abaixo de 1024 não é destruído (alteração não salva continua ali ao girar de volta) e os atalhos de teclado não agem com o editor escondido. Abaixo de `lg` nada grava.
+- O modo "só leitura" do plano antigo, a faixa "Para editar, use um computador" e o achado do Checkpoint A (a barra cobre o painel a 390) deixam de existir. Os textos da especificação mudam na 41e.
 **Critérios:**
-- [ ] A 390 e a 768 não há como mudar o fluxo (nem por teclado); a 1024 a edição volta sem recarregar.
-- [ ] Um rascunho aberto no computador não é alterado por abrir no celular.
-**Verificação:** `tests/js` da regra do modo (novo) + `--filter "AutomationEditor"`; DevTools a 390, 768 e 1280, girando.
-**Arquivos:** `resources/js/flow-editor/editor.js`, `livewire/automation/editor.blade.php`, `app.css`, `tests/js/flow-readonly.test.mjs`
+- [ ] A 390 e a 768, "Mais" sem Automação; abrir `/automacao` ou `/automacao/{id}` mostra a mensagem e o botão para a Fila, sem canvas.
+- [ ] Girar de 768 para 1024 mostra a lista ou o editor sem recarregar; voltar abaixo de 1024 com alteração não salva não perde nem grava nada; nenhum atalho age escondido.
+- [ ] A 1280 nada muda para supervisor e admin.
+**Verificação:** `--filter "Navigation|AutomationIndex|AutomationEditor"` + `tests/js` da regra de iniciar (se virar função pura); DevTools a 390, 768 e 1024, girando.
+**Arquivos:** `app/Support/Navigation.php`, `livewire/automation/index.blade.php`, `livewire/automation/editor.blade.php`, `resources/js/flow-editor/editor.js`, `tests/Feature/Layout/NavigationTest.php`
+**Testes que mudam:** `NavigationTest` (o cenário de `more()` por papel, linha 63, perde a Automação; `visible()` continua com ela).
 **Depende de:** 73
 **Tamanho:** M
 
 ### Checkpoint AA (72 a 74): editor
 - [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
-- [ ] Doubt-driven sobre a 74 (modo só leitura por largura, sem perder rascunho).
-- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: blocos nos três estados, conexões, painel e problemas, só leitura no celular.
+- [ ] Doubt-driven sobre a 74 (editor escondido não grava, girar o tablet não perde alteração).
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: blocos nos três estados, conexões, painel e problemas, a 390 e 768 a mensagem "A Automação abre só no computador" e o "Mais" sem Automação.
 
 ## Tarefa 75: Configuração em 720 px (decisão 31)  [testes]
 **Descrição:**
@@ -1449,18 +1633,51 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Depende de:** 50, 58
 **Tamanho:** M
 
-## Tarefa 76: Submenu de Configuração (decisão 31)  [testes]
+## Tarefa 76: Feriados em página própria (decisão 31)  [testes]
 **Descrição:**
-- Opção A: grupos "Atendimento" (Setores, Horário e SLA, Encerramento, Respostas rápidas, Etiquetas), "Equipe" (Usuários), "Canais e integrações" (Canais, Google Contatos) e "Empresa e sistema" (Empresa, Anexos e retenção, Backup, Sistema). Rótulos "Empresa" (hoje "Empresa e assinatura") e "Backup" (hoje "Backup do banco").
-- Sem páginas novas: Feriados continua em Horário e SLA; Encerramento continua com Motivos e o automático.
-- Outras opções: B cria rotas próprias para Feriados e Encerramento automático (Navigation, rotas, testes de acesso); C não mexe no submenu.
+- Rota nova `configuracoes/feriados` no grupo `can:admin`, com o componente `Holidays` (já faz `authorize('admin')`) como página: `#[Title('Feriados')]` e o `x-settings-page` na view.
+- Horário e SLA deixa de embutir `<livewire:settings.holidays>` (`business-hours-page.blade.php:45`); o subtítulo dela perde "feriados".
+- `Navigation::items`: "Feriados" (admin, ícone de calendário) no grupo Atendimento, depois de "Horário e SLA".
+- Nada que grava muda.
 **Critérios:**
-- [ ] Supervisor e admin veem os grupos com só os itens que podem abrir; nenhum grupo vazio.
-- [ ] A busca Ctrl+K encontra as telas pelos rótulos novos.
-**Verificação:** `--filter "Navigation|Sidebar|SettingsPage|AutoClosePage"`; DevTools.
-**Arquivos:** `app/Support/Navigation.php`, `tests/Feature/Layout/NavigationTest.php`
-**Testes que mudam:** `NavigationTest` (grupos e rótulos), `SidebarTest` (se tiver rótulo).
+- [ ] Admin abre Feriados pelo submenu e pela busca Ctrl+K; supervisor e atendente recebem 403.
+- [ ] Horário e SLA não mostra mais os feriados; adicionar, importar e mudar o tipo funcionam como hoje.
+**Verificação:** `--filter "Holidays|ImportHolidays|BusinessHoursPage|Navigation|Palette"`.
+**Arquivos:** `routes/web.php`, `app/Support/Navigation.php`, `app/Livewire/Settings/Holidays.php`, `livewire/settings/holidays.blade.php`, `livewire/settings/business-hours-page.blade.php`
+**Testes que mudam:** `HolidaysTest` (cenário novo: a rota dá 403 a supervisor e abre para admin); `NavigationTest` (item novo).
 **Depende de:** 75
+**Tamanho:** S
+
+## Tarefa 76b: Motivos e Encerramento automático separados (decisão 31)  [testes]
+**Descrição:**
+- Rotas novas no grupo `can:admin`: `configuracoes/motivos-de-encerramento` (`Closing`, título "Motivos de encerramento") e `configuracoes/encerramento-automatico` (`AutoClose`, que já faz `authorize('admin')`, ganha `#[Title]` e o `x-settings-page`).
+- `configuracoes/encerramento` redireciona (301) para `motivos-de-encerramento`: favorito e link antigo continuam funcionando.
+- Motivos deixa de embutir `<livewire:settings.auto-close>` (`closing.blade.php:55`).
+- `Navigation::items`: "Encerramento automático" e "Motivos de encerramento" no grupo Atendimento, depois de "Feriados" (a especificação não cita Motivos; fica junto do automático).
+**Critérios:**
+- [ ] Admin abre as duas páginas pelo submenu e pela busca; supervisor e atendente recebem 403 nas duas; `/configuracoes/encerramento` leva a Motivos.
+- [ ] Criar, ordenar e apagar motivo e salvar o automático funcionam como hoje.
+**Verificação:** `--filter "ClosingPage|AutoClosePage|AutoCloseSettings|MorphKeys|ChildKeys|Navigation"`.
+**Arquivos:** `routes/web.php`, `app/Support/Navigation.php`, `app/Livewire/Settings/Closing.php` e `closing.blade.php`, `app/Livewire/Settings/AutoClose.php` e `auto-close.blade.php`
+**Testes que mudam:** `ClosingPageTest` (URL nova; cenário do redirecionamento), `AutoClosePageTest` (cenário da rota: 403 a supervisor), `NavigationTest` (itens).
+**Depende de:** 76
+**Tamanho:** M
+
+### Checkpoint AB0 (75 a 76b): páginas de Configuração
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280 e 390 (toque), claro e escuro, como admin: 720 px em todas as telas; Feriados, Motivos de encerramento e Encerramento automático como páginas; o endereço antigo de Encerramento.
+
+## Tarefa 76c: Grupos e rótulos do submenu (decisão 31)  [testes]
+**Descrição:**
+- Grupos da especificação em `Navigation::items`: "Atendimento" (Setores, Horário e SLA, Feriados, Encerramento automático, Motivos de encerramento, Respostas rápidas, Etiquetas), "Equipe" (Usuários), "Canais e integrações" (Canais, Google Contatos; hoje "Conexões") e "Empresa e sistema" (Empresa, Anexos e retenção, Backup, Sistema; hoje "Empresa").
+- Rótulos "Empresa" (hoje "Empresa e assinatura") e "Backup" (hoje "Backup do banco").
+**Critérios:**
+- [ ] Supervisor e admin veem os grupos só com os itens que podem abrir; nenhum grupo vazio.
+- [ ] A busca Ctrl+K encontra as telas pelos rótulos novos.
+**Verificação:** `--filter "Navigation|Sidebar|SettingsPage|Palette|BackupRestoredBell|BackupAlerts|RestoreStatus"`; DevTools.
+**Arquivos:** `app/Support/Navigation.php`, `tests/Feature/Layout/NavigationTest.php`
+**Testes que mudam:** `NavigationTest` (grupos e rótulos); os textos "Configuração > Backup do banco" de `BackupRestoredBellTest`, `BackupAlertsTest` e `RestoreStatusTest` (decisão técnica do orquestrador).
+**Depende de:** 76b
 **Tamanho:** S
 
 ## Tarefa 77: Setores e Usuários (decisões 32 e 33)  [testes]
@@ -1475,18 +1692,18 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Verificação:** `--filter "SectorsCrud|SectorsPage|UsersPage|UserAvatar|UserAudit|SessoesEncerradas"`; DevTools como admin e supervisor.
 **Arquivos:** `livewire/settings/sectors.blade.php`, `app/Livewire/Settings/Sectors.php`, `livewire/settings/users.blade.php`
 **Testes que mudam:** `SectorsPageTest` (texto do aviso), `UsersPageTest` (se conferir botões soltos).
-**Depende de:** 76
+**Depende de:** 76c, 64e (o campo de limite já está no formulário)
 **Tamanho:** M
 
-### Checkpoint AB (75 a 77)
+### Checkpoint AB (76c e 77)
 - [ ] Suíte, PHPStan, Pint e build verdes.
-- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como admin e supervisor: largura de 720 px em todas as telas, submenu, Setores, Usuários.
+- [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como admin e supervisor: submenu (grupos e rótulos), Setores, Usuários.
 
-## Tarefa 78: Horário e SLA com Feriados (decisões 32 e 34)  [testes] [doubt]
+## Tarefa 78: Horário e SLA, e Feriados (decisões 32 e 34)  [testes] [doubt]
 **Descrição:**
 - Grade da semana (decisão 34, A): uma linha por dia com o interruptor "Aberto" (`flux:switch`); ligado, as faixas do dia (uma ou mais) e "+ Faixa"; desligado = dia sem faixa (o que já significa "fechado" hoje).
 - SLA de primeira resposta (global, como hoje) e a prévia "âmbar a partir de N min, vermelho depois de M" (decisão 32, B), com N = 80 % de M pela regra de `SlaClock`.
-- Feriados (dentro da mesma tela): lista agrupada por ano com selo do tipo (os 5 tipos de hoje), adicionar e importar por arquivo como hoje.
+- Feriados (página própria desde a 76): lista agrupada por ano com selo do tipo (os 5 tipos de hoje), adicionar e importar por arquivo como hoje.
 - Outras opções: 34 B força uma faixa por dia (perde o almoço); 34 C mantém o "dia sem faixa"; 32 A tira a prévia.
 **Critérios:**
 - [ ] Ligar e desligar um dia e editar faixas gravam o mesmo formato de hoje; dia com almoço continua com duas faixas.
@@ -1495,20 +1712,20 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Verificação:** `--filter "BusinessHoursPage|BusinessHours|Holidays|ImportHolidays|SettingsAudit"`; DevTools.
 **Arquivos:** `livewire/settings/business-hours-page.blade.php`, `app/Livewire/Settings/BusinessHoursPage.php` (se o interruptor precisar de ação), `livewire/settings/holidays.blade.php`
 **Testes que mudam:** `BusinessHoursPageTest` (cenário do interruptor: grava o mesmo que remover as faixas).
-**Depende de:** 75
+**Depende de:** 76
 **Tamanho:** M
 
-## Tarefa 79: Encerramento (motivos e automático) (decisão 32)  [testes]
+## Tarefa 79: Motivos de encerramento e Encerramento automático (decisão 32)  [testes]
 **Descrição:**
-- Motivos de encerramento: lista com ordem, "exige resumo" e ativo, como hoje, no visual de cartões.
-- Encerramento automático: interruptor, "depois de N horas sem resposta do cliente", só no horário de atendimento, aviso antes e mensagem de despedida, como hoje; prévia da mensagem em bolha (decisão 32, B) que acompanha o texto.
+- Motivos de encerramento (página própria desde a 76b): lista com ordem, "exige resumo" e ativo, como hoje, no visual de cartões.
+- Encerramento automático (página própria): interruptor, "depois de N horas sem resposta do cliente", só no horário de atendimento, aviso antes e mensagem de despedida, como hoje; prévia da mensagem em bolha (decisão 32, B) que acompanha o texto.
 - "Motivo usado" não entra (função nova).
 **Critérios:**
 - [ ] Tudo grava como hoje; a prévia mostra o texto digitado com as quebras de linha.
 - [ ] A 390 a prévia cabe sem rolagem horizontal.
 **Verificação:** `--filter "ClosingPage|AutoClosePage|AutoCloseSettings|ChildKeys"`; DevTools.
 **Arquivos:** `livewire/settings/closing.blade.php`, `livewire/settings/auto-close.blade.php`, um componente de prévia em bolha (`components/bubble-preview.blade.php`), `app.css`
-**Depende de:** 75
+**Depende de:** 76b
 **Tamanho:** S
 
 ## Tarefa 80: Respostas rápidas e Etiquetas (decisão 32)  [testes]
@@ -1576,7 +1793,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 
 ### Checkpoint final (fim da Fase 4)
 - [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
-- [ ] `accessibility-engineering` em 1280 e em 390 com toque: Tab percorre cada tela sem perder o foco; leitor de tela nas tabelas que viram card, nos gráficos ("Ver como tabela"), nas faixas e nos estados de erro; `prefers-reduced-motion` sem animação.
+- [ ] `accessibility-engineering` em 1280 e em 390 com toque: Tab percorre cada tela sem perder o foco; leitor de tela nas tabelas que viram card, nos gráficos ("Ver como tabela"), no sino ("Agora" e ponto), no toast que fica e nos estados de erro; `prefers-reduced-motion` sem animação.
 - [ ] `conferente-visual` em todas as telas fora do Inbox (Acesso, Erros, Minha conta, Instalação, Contatos, Histórico, Equipe, Relatórios, Auditoria, Automação, Configuração), em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, com os três papéis.
 - [ ] `revisor` (Opus) no diff da Fase 4: `git diff 7815782a..HEAD` (só esta fase).
 - [ ] Atualizar o `05-inventario.md` (o que saiu em cada fase e o que ficou como ideia).
