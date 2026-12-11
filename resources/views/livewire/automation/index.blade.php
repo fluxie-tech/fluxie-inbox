@@ -3,10 +3,6 @@
         <flux:button size="sm" variant="primary" icon="plus" wire:click="$set('showNew', true)">Novo workflow</flux:button>
     </x-page-header>
 
-    @if ($error)
-        <div class="rounded-xl border border-warn-line bg-warn-soft px-4 py-2 text-sm text-warn" role="alert">{{ $error }}</div>
-    @endif
-
     @if ($notice)
         <div class="rounded-xl border border-warn-line bg-warn-soft px-4 py-2 text-sm text-warn" role="status">{{ $notice }}</div>
     @endif
@@ -30,7 +26,7 @@
                         @endforeach
                     @endforeach
                 </fieldset>
-                @error('newName')
+                @error('template')
                     <p class="text-xs text-danger" role="alert">{{ $message }}</p>
                 @enderror
                 <div class="flex gap-2">

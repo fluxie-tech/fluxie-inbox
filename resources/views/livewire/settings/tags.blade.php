@@ -28,11 +28,9 @@
                             </div>
                         </fieldset>
 
-                        @foreach (['name', 'scope', 'color'] as $field)
-                            @error($field)
-                                <p class="text-xs text-danger" role="alert">{{ $message }}</p>
-                            @enderror
-                        @endforeach
+                        @error('color')
+                            <p class="text-xs text-danger" role="alert">{{ $message }}</p>
+                        @enderror
                     </div>
                     <div class="flex gap-2 border-t border-line px-4 py-3">
                         <flux:button size="sm" type="submit" variant="primary">Salvar</flux:button>

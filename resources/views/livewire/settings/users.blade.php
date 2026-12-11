@@ -20,12 +20,10 @@
                     <div class="grid gap-4 p-4 md:grid-cols-2">
                         <div>
                             <flux:input wire:model="name" label="Nome" maxlength="120" />
-                            @error('name') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
                             <flux:input wire:model="email" type="email" label="E-mail" maxlength="255" />
-                            @error('email') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
@@ -34,12 +32,10 @@
                                     <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
                                 @endforeach
                             </flux:select>
-                            @error('role') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
                             <flux:input wire:model="password" type="password" :label="$editingId ? 'Nova senha (deixe em branco para manter)' : 'Senha'" autocomplete="new-password" />
-                            @error('password') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
                         </div>
                     </div>
 

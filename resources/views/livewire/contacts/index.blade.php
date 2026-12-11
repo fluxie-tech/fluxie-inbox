@@ -5,16 +5,10 @@
         </x-page-header>
 
         @if ($showNew)
-            <form wire:key="contacts-new" wire:submit="createContact" class="mt-4 grid gap-3 rounded-[14px] border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <form wire:key="contacts-new" wire:submit="createContact" class="mt-4 grid gap-3 rounded-[14px] border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
                 <flux:input label="Telefone" placeholder="(16) 99752-4950" wire:model="newPhone" />
                 <flux:input label="Nome" wire:model="newName" />
-                <flux:button size="sm" type="submit" variant="primary">Cadastrar</flux:button>
-                @error('newPhone')
-                    <p class="text-xs text-danger sm:col-span-3" role="alert">{{ $message }}</p>
-                @enderror
-                @error('newName')
-                    <p class="text-xs text-danger sm:col-span-3" role="alert">{{ $message }}</p>
-                @enderror
+                <flux:button size="sm" type="submit" variant="primary" class="sm:mt-6.5">Cadastrar</flux:button>
             </form>
         @endif
 

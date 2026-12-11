@@ -18,11 +18,6 @@
                         <div class="md:col-span-2">
                             <flux:textarea rows="4" label="Texto" wire:model="body" />
                         </div>
-                        @foreach (['shortcut', 'body', 'sectorId'] as $field)
-                            @error($field)
-                                <p class="text-xs text-danger md:col-span-2" role="alert">{{ $message }}</p>
-                            @enderror
-                        @endforeach
                     </div>
                     <div class="flex gap-2 border-t border-line px-4 py-3">
                         <flux:button size="sm" type="submit" variant="primary">Salvar</flux:button>

@@ -10,6 +10,7 @@ use App\Models\WorkflowVersion;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Bot\WorkflowTemplates;
 use DomainException;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -27,8 +28,6 @@ class Index extends Component
 
     /** O workflow com a lista de versões aberta. */
     public ?int $expanded = null;
-
-    public ?string $error = null;
 
     /** Aviso depois de criar de um modelo: os setores que ele cita e esta instalação não tem. */
     public ?string $notice = null;
@@ -64,7 +63,6 @@ class Index extends Component
         $missing = WorkflowTemplates::resolve($this->template)['missing'];
         $publisher->create($this->newName, $this->user(), $this->template);
         $this->reset('showNew', 'newName', 'template');
-        $this->error = null;
         $this->notice = $missing === [] ? null : 'Criado. Estes setores do modelo não existem aqui: '.implode(', ', $missing).'. Escolha o setor nos blocos Transferir.';
     }
 
@@ -94,7 +92,6 @@ class Index extends Component
         $this->authorize('supervisor');
 
         $publisher->deactivate(Channel::query()->findOrFail($channelId));
-        $this->error = null;
     }
 
     public function toggle(int $id): void
@@ -108,17 +105,14 @@ class Index extends Component
 
         $workflow = Workflow::query()->findOrFail($workflowId);
         $publisher->restore($workflow, WorkflowVersion::query()->where('workflow_id', $workflow->id)->findOrFail($versionId), $this->user());
-        $this->error = null;
     }
 
     private function attempt(\Closure $action): void
     {
-        $this->error = null;
-
         try {
             $action();
         } catch (DomainException $e) {
-            $this->error = $e->getMessage();
+            Flux::toast(text: $e->getMessage(), variant: 'warning', duration: 8000);
         }
     }
 

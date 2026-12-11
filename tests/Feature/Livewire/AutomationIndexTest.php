@@ -224,7 +224,7 @@ class AutomationIndexTest extends TestCase
         $page = $this->page()->call('activate', $workflow->id, $channel->id);
         $this->assertSame($workflow->id, $channel->fresh()?->workflow_id);
 
-        $page->call('delete', $workflow->id)->assertSet('error', 'Desative o workflow nos canais antes de apagar.');
+        $page->call('delete', $workflow->id)->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Desative o workflow nos canais antes de apagar.');
         $this->assertNotNull(Workflow::query()->find($workflow->id));
 
         $page->call('deactivate', $channel->id);
@@ -236,9 +236,16 @@ class AutomationIndexTest extends TestCase
         $workflow = Workflow::factory()->create();
         $channel = Channel::factory()->create();
 
-        $this->page()->call('activate', $workflow->id, $channel->id)->assertSet('error', 'Publique o workflow antes de ativá-lo em um canal.');
+        $this->page()->call('activate', $workflow->id, $channel->id)->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Publique o workflow antes de ativá-lo em um canal.');
 
         $this->assertNull($channel->fresh()?->workflow_id);
+    }
+
+    public function test_modelo_fora_da_lista_nao_cria_e_aponta_o_erro_no_modelo(): void
+    {
+        $this->page()->set('newName', 'Teste')->set('template', 'nao-existe')->call('create')->assertHasErrors('template');
+
+        $this->assertSame(0, Workflow::query()->count());
     }
 
     public function test_lista_versoes_com_quem_publicou_e_restaura_no_rascunho(): void

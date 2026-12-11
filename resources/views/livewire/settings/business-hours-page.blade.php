@@ -50,15 +50,9 @@
                 <div class="flex flex-wrap items-start gap-4 p-4">
                     <div class="w-40">
                         <flux:input type="number" min="1" max="1440" label="Minutos" wire:model="slaMinutes" />
-                        @error('slaMinutes')
-                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                        @enderror
                     </div>
                     <div class="w-52">
                         <flux:input type="number" min="1" max="100" label="Meta de SLA cumprido (%)" description="De 1 a 100%." wire:model="slaTargetPercent" />
-                        @error('slaTargetPercent')
-                            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                        @enderror
                     </div>
                 </div>
 
@@ -79,9 +73,6 @@
 
                 <div class="p-4">
                     <flux:textarea wire:model="afterHoursMessage" rows="4" label="Texto (em branco usa o padrão)" />
-                    @error('afterHoursMessage')
-                        <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                    @enderror
 
                     <p class="mt-3 text-xs text-ink-3">Prévia agora</p>
                     <p class="mt-1 rounded-md bg-accent-soft px-3 py-2 text-sm whitespace-pre-wrap text-ink">{{ $preview }}</p>

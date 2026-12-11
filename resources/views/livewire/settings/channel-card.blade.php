@@ -178,14 +178,11 @@
         <summary class="cursor-pointer px-4 py-3 text-xs font-semibold text-ink-2 hover:text-ink">Mais opções</summary>
 
         <div class="space-y-5 px-4 pb-4">
-            <div wire:key="channel-card-rename" class="flex items-end gap-2">
+            <div wire:key="channel-card-rename" class="flex items-start gap-2">
                 <div class="flex-1">
                     <flux:input size="sm" wire:model="channelName" label="Nome do canal" />
-                    @error('channelName')
-                        <p class="mt-2 text-xs text-danger">{{ $message }}</p>
-                    @enderror
                 </div>
-                <flux:button wire:click="rename" size="sm">Salvar nome</flux:button>
+                <flux:button wire:click="rename" size="sm" class="mt-6.5">Salvar nome</flux:button>
             </div>
 
             @if (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE)
@@ -216,9 +213,6 @@
                                 label="Telefone do WhatsApp"
                                 placeholder="+55 (16) 99812-4477"
                             />
-                            @error('pairingPhone')
-                                <p class="text-xs text-danger">{{ $message }}</p>
-                            @enderror
 
                             <flux:button wire:key="channel-card-pairing-send" size="sm" variant="filled" wire:click="requestPairingCode" wire:loading.attr="disabled">
                                 Gerar código
@@ -246,12 +240,6 @@
                         <flux:input wire:model="testText" label="Mensagem" />
                     </div>
 
-                    @error('testPhone')
-                        <p class="mt-2 text-xs text-danger">{{ $message }}</p>
-                    @enderror
-                    @error('testText')
-                        <p class="mt-2 text-xs text-danger">{{ $message }}</p>
-                    @enderror
 
                     <div wire:key="channel-card-test-send" class="mt-3">
                         <flux:button size="sm" variant="filled" wire:click="sendTest" wire:loading.attr="disabled">
