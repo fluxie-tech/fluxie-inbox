@@ -555,9 +555,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
   - o voltar desfaz na ordem inversa: fecha a folha, fecha a conversa (`deselect`) e por fim sai.
 - O botão Voltar da tela e o "Fechar" da folha consomem a própria entrada, para o histórico não acumular.
 **Critérios:**
-- [ ] Na conversa com a folha aberta, o voltar fecha a folha; o segundo volta à Fila; o terceiro sai do Inbox.
-- [ ] Trocar de conversa pela Fila não empilha uma entrada por ticket.
-- [ ] Recarregar com `?ticket=ID` abre o ticket só se a pessoa pode vê-lo (regra de hoje), e o `wire:navigate` para outra tela e de volta não entra em laço.
+- [x] Na conversa com a folha aberta, o voltar fecha a folha; o segundo volta à Fila; o terceiro sai do Inbox.
+- [x] Trocar de conversa pela Fila não empilha uma entrada por ticket.
+- [x] Recarregar com `?ticket=ID` abre o ticket só se a pessoa pode vê-lo (regra de hoje), e o `wire:navigate` para outra tela e de volta não entra em laço.
 **Verificação:** `--filter "InboxTest|InboxHeader"` + `tests/js/open-ticket` + `tests/js` da regra de histórico (nova); DevTools a 390, com navegação real.
 **Arquivos:** um JS novo de histórico (ex.: `resources/js/inbox-history.js`) e `resources/js/app.js`, `resources/js/ticket-details.js`, `livewire/inbox/inbox.blade.php`, um teste em `tests/js`
 **Testes que mudam:** conferir `open-ticket.test.mjs` e `navigate-focus.test.mjs`.
