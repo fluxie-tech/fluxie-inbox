@@ -17,6 +17,7 @@ use App\Services\Inbox\TicketQueueQuery;
 use App\Support\SidebarState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** O resumo de urgência da Fila: quem espera resposta, quantos estão fora do SLA e desde quando o mais antigo espera. */
@@ -92,6 +93,28 @@ class TicketQueueUrgencyTest extends TestCase
         // Um número só: o card segue estourado (tempo em vermelho), mas silenciado não entra em nenhuma contagem.
         $this->assertSame(1, app(SidebarState::class)->counts($this->me)['breached']);
         $this->assertSame(1, app(AlertRecipients::class)->breachedFor($this->me)->count());
+    }
+
+    /** @return array<string, array{UserRole, int}> */
+    public static function papeis(): array
+    {
+        return ['admin' => [UserRole::ADMIN, 3], 'supervisor' => [UserRole::SUPERVISOR, 3], 'atendente' => [UserRole::ATENDENTE, 2]];
+    }
+
+    #[DataProvider('papeis')]
+    public function test_fora_do_sla_do_resumo_e_o_mesmo_numero_do_menu_por_papel(UserRole $role, int $esperado): void
+    {
+        $user = User::factory()->create(['role' => $role]);
+        $user->sectors()->attach($this->mine);
+        $colega = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $due = now()->subMinute();
+        $this->ticket(['sla_due_at' => $due]);
+        $this->ticket(['sla_due_at' => $due, 'assigned_user_id' => $user->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
+        // Conversa de colega: o atendente a vê na Fila, mas o alerta (sino e menu) não é dele.
+        $this->ticket(['sla_due_at' => $due, 'assigned_user_id' => $colega->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
+
+        $this->assertSame($esperado, app(SidebarState::class)->counts($user)['breached']);
+        $this->assertSame($esperado, app(TicketQueueQuery::class)->urgency($user)['overdue']);
     }
 
     public function test_o_numero_nao_muda_com_aba_busca_ou_etiqueta(): void
