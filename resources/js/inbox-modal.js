@@ -11,6 +11,7 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
         dialog: null,
         guard: null,
         release: null,
+        clear: null,
         // Aviso do modal quando o Esc ou o clique fora é barrado; a região viva fica no modal (`role="status"`), então o leitor de tela o anuncia.
         warning: '',
 
@@ -20,24 +21,30 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
             this.dialog.setAttribute('aria-labelledby', this.$el.querySelector('h2[id]').id);
 
             // Esc ou clique fora não descarta o que a pessoa já escreveu (a nota ou o resumo); só o Cancelar e o X fecham.
-            this.guard = (event) => {
-                const fields = [...this.$el.querySelectorAll('input:not([type=hidden]):not([type=radio]), textarea')].map((field) => field.value);
+            const typed = () => [...this.$el.querySelectorAll('input:not([type=hidden]):not([type=radio]), textarea')].map((field) => field.value);
 
-                if (! hasTypedText(fields)) return;
+            this.guard = (event) => {
+                if (! hasTypedText(typed())) return;
 
                 event.preventDefault();
                 this.warning = 'Há texto digitado. Use Cancelar para descartar.';
+            };
+            // Apagou o texto depois do aviso: o aviso não tem mais motivo e some.
+            this.clear = () => {
+                if (this.warning !== '' && ! hasTypedText(typed())) this.warning = '';
             };
             // Fechou por X, Esc ou fora: o servidor ainda tem o painel aberto. Fechado pelo servidor ($panel já nulo), não pede de novo.
             this.release = () => {
                 if (this.$wire.panel) this.$wire.closePanel();
             };
 
+            this.$el.addEventListener('input', this.clear);
             this.dialog.addEventListener('cancel', this.guard);
             this.dialog.addEventListener('close', this.release);
         },
 
         destroy() {
+            this.$el?.removeEventListener('input', this.clear);
             this.dialog?.removeAttribute('aria-labelledby');
             this.dialog?.removeEventListener('cancel', this.guard);
             this.dialog?.removeEventListener('close', this.release);

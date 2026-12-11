@@ -38,7 +38,7 @@ const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', 
     const closed = [];
     const modal = factories.inboxModal();
 
-    modal.$el = { closest: () => dialog, querySelector: () => ({ id: 'transfer-title' }), querySelectorAll: (selector) => select(fields, selector) };
+    modal.$el = { addEventListener: (type, handler) => { listeners[type] = handler; }, removeEventListener: (type, handler) => { if (listeners[type] === handler) delete listeners[type]; }, closest: () => dialog, querySelector: () => ({ id: 'transfer-title' }), querySelectorAll: (selector) => select(fields, selector) };
     modal.$wire = { panel, closePanel: () => closed.push(true) };
     modal.init();
 
@@ -59,6 +59,19 @@ for (const [nome, values, bloqueia] of [
         assert.equal(modal.warning, bloqueia ? 'Há texto digitado. Use Cancelar para descartar.' : '');
     });
 }
+
+test('apagar o texto depois do aviso apaga o aviso; com texto sobrando ele fica', () => {
+    const fields = [{ tag: 'textarea', value: 'cliente pediu retorno' }];
+    const { modal, listeners } = open({ fields });
+
+    listeners.cancel({ preventDefault: () => {} });
+    listeners.input();
+    assert.equal(modal.warning, 'Há texto digitado. Use Cancelar para descartar.');
+
+    fields[0].value = '  ';
+    listeners.input();
+    assert.equal(modal.warning, '');
+});
 
 test('o rádio marcado (motivo, setor) não conta como texto e o Esc fecha', () => {
     const { listeners } = open({ fields: [{ tag: 'input', type: 'radio', value: '3' }, { tag: 'textarea', value: '' }] });
