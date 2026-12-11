@@ -1187,8 +1187,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Dentro: dados editáveis (modo leitura/edição de hoje), etiquetas, atendimentos como linha do tempo (marcador e linha `line`, protocolo, data, motivo, quem atendeu se já existir no `ContactCardData`) e "Iniciar conversa".
 - Fechar a ficha com texto digitado segue a regra do `inboxModal` (Fase 3).
 **Critérios:**
-- [ ] Abrir, editar, salvar e fechar funcionam como hoje nas quatro larguras; a 390 a ficha é tela cheia.
-- [ ] O foco volta ao contato que abriu a ficha.
+- [x] Abrir, editar, salvar e fechar funcionam como hoje nas quatro larguras; a 390 a ficha é tela cheia.
+- [x] O foco volta ao contato que abriu a ficha.
 **Verificação:** `--filter "ContactsDrawer|ContactCard|SaveContact|ContactCardData"`; DevTools.
 **Arquivos:** `livewire/contacts/index.blade.php`, `livewire/contacts/contact-card-full.blade.php`, `app.css`
 **Decisões:** nenhuma.

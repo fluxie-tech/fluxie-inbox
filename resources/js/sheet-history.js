@@ -4,7 +4,8 @@
 import { requestClose } from './sheet-drag.js';
 
 const NARROW = '(max-width: 1023.98px)';
-const SELECTOR = 'dialog.sheet';
+// `sheet-full`: o flyout de tela cheia da ficha do contato (abaixo de lg); não é arrastável, só entra na história do voltar.
+const SELECTOR = 'dialog.sheet, dialog.sheet-full';
 
 /** O que fazer com o histórico. `type`: 'open' (a folha abriu), 'close' (a folha fechou) ou 'pop' (o navegador chegou à entrada `state`). */
 export function planDialog({ narrow, type, state, open }) {
