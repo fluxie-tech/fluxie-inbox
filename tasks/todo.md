@@ -1144,9 +1144,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Cartão Chaves de acesso (termo da decisão 12): lista com nome, criada em e último uso, "Adicionar chave de acesso" e remover com `x-confirm-dialog` (no lugar do `flux:modal` próprio de hoje).
 - O formulário de senha recolhido e a troca do modal vêm da especificação, não de decisão em aberto; se o dono preferir, o formulário fica aberto como hoje (só muda o primeiro item).
 **Critérios:**
-- [ ] Trocar a senha, ligar e desligar o 2FA e adicionar ou remover uma chave funcionam como hoje.
-- [ ] O estado do 2FA aparece por selo e texto, não só cor.
-- [ ] Remover chave pede confirmação com o nome dela.
+- [x] Trocar a senha, ligar e desligar o 2FA e adicionar ou remover uma chave funcionam como hoje.
+- [x] O estado do 2FA aparece por selo e texto, não só cor.
+- [x] Remover chave pede confirmação com o nome dela.
 **Verificação:** `--filter "Security|TwoFactor|Passkey"` + `tests/js/confirm-dialog`; DevTools (autenticador virtual).
 **Arquivos:** `pages/settings/⚡security.blade.php`, `pages/settings/⚡two-factor-setup-modal.blade.php` (textos), `lang/pt_BR.json`
 **Testes que mudam:** `SecurityTest` (se conferir o modal de remoção).

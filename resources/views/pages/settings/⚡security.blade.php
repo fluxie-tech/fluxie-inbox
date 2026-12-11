@@ -154,7 +154,7 @@ new #[Title('Segurança')] class extends Component {
         <div class="grid gap-5">
             <x-panel title="Senha" subtitle="Use uma senha longa e aleatória para manter a conta segura.">
                 <div class="px-4 py-2">
-                    <x-disclosure title="Trocar senha" :open="false" x-data x-on:password-updated.window="$el.open = false">
+                    <x-disclosure title="Trocar senha" :open="false" x-data="detailsClose" x-on:password-updated.window="close">
                         <form method="POST" wire:submit="updatePassword" class="grid gap-4 pt-2 pb-3">
                             <flux:input
                                 wire:model="current_password"

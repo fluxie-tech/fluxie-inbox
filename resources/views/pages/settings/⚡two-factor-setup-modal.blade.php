@@ -281,6 +281,7 @@ new class extends Component {
                                 <button
                                     @click="copy('{{ $manualSetupKey }}')"
                                     class="px-3 transition-colors border-l cursor-pointer border-line"
+                                    aria-label="Copiar a chave"
                                 >
                                     <flux:icon.document-duplicate x-show="!copied" variant="outline"></flux:icon>
                                     <flux:icon.check

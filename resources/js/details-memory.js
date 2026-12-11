@@ -39,4 +39,12 @@ globalThis.document?.addEventListener('alpine:init', () => {
             writeOpen(window.localStorage, key, this.current);
         },
     }));
+
+    // Bloco que se fecha por evento do servidor (ex.: senha trocada): `x-data="detailsClose" x-on:<evento>.window="close"`.
+    window.Alpine.data('detailsClose', () => ({
+        close() {
+            this.$el.open = false;
+            this.$el.querySelector('summary')?.focus();
+        },
+    }));
 });
