@@ -35,7 +35,8 @@
                     <div class="w-full border-t border-line"></div>
                 </div>
                 <div class="relative flex justify-center text-xs uppercase">
-                    <span class="px-2 text-ink-3 bg-surface">
+                    {{-- O fundo do rótulo acompanha o do cartão: abaixo de sm não há cartão (canvas). --}}
+                    <span class="px-2 text-ink-3 bg-canvas sm:bg-surface">
                         {{ $separator }}
                     </span>
                 </div>
