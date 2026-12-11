@@ -36,9 +36,10 @@
                     $closeLabel = $ticket->closeReason?->name ?? $ticket->closed_reason?->label();
                 @endphp
                 <div wire:key="conversation-closed" class="border-b border-line bg-ok-soft px-4 py-2 text-xs text-ok" role="status">
-                    <p>Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}. Se o cliente escrever de novo, abre um ticket novo.</p>
+                    {{-- No celular cada frase numa linha (motivo longo reticente), para a faixa não passar de 2; o resumo fica só nos Detalhes. --}}
+                    <p><span class="max-lg:block max-lg:truncate">Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}.</span> <span class="max-lg:block">Se o cliente escrever de novo, abre um ticket novo.</span></p>
                     @if ($ticket->close_summary)
-                        <p class="mt-0.5 max-h-16 overflow-y-auto break-words text-ink-2">{{ $ticket->close_summary }}</p>
+                        <p class="mt-0.5 max-h-16 overflow-y-auto break-words text-ink-2 max-lg:hidden">{{ $ticket->close_summary }}</p>
                     @endif
                 </div>
             @endif

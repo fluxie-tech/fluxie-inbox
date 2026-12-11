@@ -6,11 +6,13 @@
     $claimOnSend = $canCompose && ! $canReply && ! $noteOnly;
     // Em triagem da Automação não há campo: a faixa da conversa já diz o que fazer, e o rodapé fica de fora.
     $inTriage = ! $canCompose && $ticket->status === \App\Enums\TicketStatus::PENDENTE;
+    // Encerrado: a faixa "Encerrado · motivo" da conversa já diz que é só leitura; o rodapé não repete.
+    $footerHidden = $inTriage || $ticket->status === \App\Enums\TicketStatus::ENCERRADO;
     $ownerName = $ticket->assignee === null ? null : \Illuminate\Support\Str::before(trim($ticket->assignee->name), ' ');
 @endphp
 <footer
-    {{-- Escondido na triagem: o toast não sobe por um rodapé que não aparece. --}}
-    @if (! $inTriage) data-conversation-footer @endif
+    {{-- Escondido na triagem e no ticket encerrado: o toast não sobe por um rodapé que não aparece. --}}
+    @if (! $footerHidden) data-conversation-footer @endif
     wire:key="footer-{{ $ticket->id }}-{{ $noteOnly ? 'note' : ($canCompose ? 'reply' : 'read') }}"
     @if ($canCompose)
         x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }}, {{ $noteOnly ? 'true' : 'false' }})"
@@ -20,7 +22,7 @@
         x-on:attachments-changed="attachmentsChanged()"
         x-bind:class="mode === 'note' ? 'border-warn-line bg-warn-soft' : 'border-line bg-surface'"
     @endif
-    class="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] {{ $canCompose ? '' : 'border-line bg-surface' }}{{ $inTriage ? ' hidden' : '' }}"
+    class="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] {{ $canCompose ? '' : 'border-line bg-surface' }}{{ $footerHidden ? ' hidden' : '' }}"
 >
     @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
         {{-- "Maria está digitando…" de um colega da conversa (nota interna não gera aviso). --}}
@@ -197,8 +199,6 @@
                     </div>
                 </form>
             </div>
-        @elseif ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
-            <p class="text-center text-sm text-ink-3">Ticket encerrado. Somente leitura.</p>
         @elseif (! $ticket->channel->active)
             <p class="text-center text-sm text-ink-3" role="status">Canal desativado. Reative para responder.</p>
         @elseif ($inTriage)
