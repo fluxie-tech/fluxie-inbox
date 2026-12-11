@@ -1,16 +1,8 @@
 <x-panel title="Feriados" subtitle="Nas datas em que a empresa fecha o atendimento fica fechado o dia todo.">
-    <form wire:submit="addHoliday" class="flex flex-wrap items-end gap-2 border-b border-line p-4">
-        <div>
-            <flux:input size="sm" type="date" wire:model="holidayDate" label="Data" />
-            @error('holidayDate')
-                <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-            @enderror
-        </div>
+    <form wire:submit="addHoliday" class="flex flex-wrap items-start gap-2 border-b border-line p-4">
+        <flux:input size="sm" type="date" wire:model.live.blur="holidayDate" label="Data" />
         <div class="min-w-40 flex-1">
-            <flux:input size="sm" wire:model="holidayName" label="Nome" maxlength="120" />
-            @error('holidayName')
-                <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-            @enderror
+            <flux:input size="sm" wire:model.live.blur="holidayName" label="Nome" maxlength="120" />
         </div>
         <div>
             <flux:select size="sm" wire:model="holidayKind" label="Tipo">
@@ -18,11 +10,8 @@
                     <flux:select.option value="{{ $kind->value }}">{{ $kind->label() }}</flux:select.option>
                 @endforeach
             </flux:select>
-            @error('holidayKind')
-                <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-            @enderror
         </div>
-        <flux:button type="submit" size="sm">Adicionar</flux:button>
+        <flux:button type="submit" size="sm" class="sm:mt-6.5">Adicionar</flux:button>
     </form>
 
     <ul class="text-sm">

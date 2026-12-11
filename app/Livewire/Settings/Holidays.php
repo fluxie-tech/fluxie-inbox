@@ -53,6 +53,12 @@ class Holidays extends Component
         $this->authorize('admin');
     }
 
+    /** O erro do campo some quando ele muda; o próximo "Adicionar" valida de novo. */
+    public function updated(string $name): void
+    {
+        $this->resetValidation($name);
+    }
+
     public function addHoliday(): void
     {
         $this->authorize('admin');

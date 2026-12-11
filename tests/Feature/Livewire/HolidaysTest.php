@@ -45,6 +45,15 @@ class HolidaysTest extends TestCase
         $this->assertSame(0, Holiday::query()->count());
     }
 
+    public function test_erro_de_um_campo_some_quando_ele_muda_e_os_outros_ficam(): void
+    {
+        Livewire::actingAs($this->admin())->test(Holidays::class)
+            ->call('addHoliday')->assertHasErrors(['holidayDate', 'holidayName'])
+            ->set('holidayName', 'Balanço')
+            ->assertHasNoErrors('holidayName')
+            ->assertHasErrors('holidayDate');
+    }
+
     public function test_liga_e_desliga_a_empresa_fecha(): void
     {
         $holiday = Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
