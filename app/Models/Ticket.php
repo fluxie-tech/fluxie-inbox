@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Services\Inbox\TicketProtocol;
+use App\Support\WaitLabel;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\TicketFactory;
@@ -116,6 +117,18 @@ class Ticket extends Model
     public function isClosed(): bool
     {
         return $this->status === TicketStatus::ENCERRADO;
+    }
+
+    /** Da abertura ao encerramento, no formato curto da Fila ("12 min", "5 h", "4 d"); menos de um minuto é "< 1 min". Vazio se ainda não encerrou. */
+    public function durationLabel(): string
+    {
+        if ($this->closed_at === null) {
+            return '';
+        }
+
+        $label = WaitLabel::narrow($this->opened_at, $this->closed_at);
+
+        return $label === 'agora' ? '< 1 min' : $label;
     }
 
     /** Sem responsável, ou o responsável é este usuário: só então ele atende (e o cliente recebe o "visto"). */

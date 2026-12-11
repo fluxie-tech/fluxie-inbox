@@ -116,6 +116,36 @@ class HistoryFiltersTest extends TestCase
         $this->assertSame(1, $page->set('from', '2026-01-01')->viewData('activeFilters'));
     }
 
+    /** O número de "Mais filtros" conta só o que fica dentro dele (datas do Personalizado, setor, atendente, motivo): busca e preset do período não entram. */
+    #[DataProvider('maisFiltros')]
+    public function test_mais_filtros_conta_so_o_que_fica_recolhido(array $state, int $expected): void
+    {
+        $sector = Sector::factory()->create();
+        $page = $this->page();
+
+        foreach ($state as $name => $value) {
+            $page->set($name, match ($value) {
+                'setor' => $sector->id,
+                'motivo' => (string) CloseReason::query()->value('id'),
+                default => $value,
+            });
+        }
+
+        $this->assertSame($expected, $page->viewData('moreFilters'));
+    }
+
+    /** @return array<string, array{array<string, mixed>, int}> */
+    public static function maisFiltros(): array
+    {
+        return [
+            'nenhum' => [[], 0],
+            'busca e preset não contam' => [['q' => 'maria', 'period' => '7'], 0],
+            'setor' => [['sectorId' => 'setor'], 1],
+            'setor e motivo' => [['sectorId' => 'setor', 'outcome' => 'motivo'], 2],
+            'datas do personalizado contam uma vez' => [['period' => 'custom', 'from' => '2026-01-01', 'to' => '2026-01-31'], 1],
+        ];
+    }
+
     public function test_limpar_volta_ao_padrao_e_zera_o_resto_e_a_pagina(): void
     {
         $sector = Sector::factory()->create();

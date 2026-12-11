@@ -3,164 +3,194 @@
 @endphp
 
 <div
-    class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : '' }}"
+    class="grid min-h-0 flex-1 grid-cols-1 bg-surface {{ $ticket ? 'xl:grid-cols-[minmax(0,1fr)_var(--details-w,320px)]' : '' }}"
     x-data="ticketDetails"
     x-bind:style="details ? '' : '--details-w: 0px'"
     {{-- Com uma conversa aberta as barras do celular somem, como no Inbox (app.css). --}}
     @if ($ticket) data-conversation-open @endif
 >
-    {{-- Busca e lista --}}
-    <section class="flex min-h-0 flex-col border-e border-line {{ $ticket ? 'hidden lg:flex' : '' }}">
-        <header class="space-y-3 border-b border-line p-4">
-            <h1 class="text-base font-semibold text-ink max-lg:sr-only">Histórico</h1>
+    {{-- Busca e lista: a partir de `lg` é uma tabela de largura total; com um ticket aberto a lista sai de cena e a conversa ocupa a tela (o painel lateral é a tarefa seguinte). --}}
+    <section class="flex min-h-0 flex-col {{ $ticket ? 'hidden' : '' }}">
+        <header class="border-b border-line p-4">
+            <h1 class="mb-3 text-base font-semibold text-ink max-lg:sr-only">Histórico</h1>
 
-            @if ($filteredContact)
-                <flux:badge wire:key="history-contact-filter" size="sm" data-testid="history-contact-filter">
-                    Contato: {{ $filteredContact }}
-                    <flux:badge.close wire:click="$set('contactId', null)" aria-label="Remover filtro de contato" />
-                </flux:badge>
-            @endif
-
-            <div wire:key="history-search">
-                <flux:input class="min-w-0" icon="magnifying-glass" aria-label="Buscar no histórico" placeholder="Contato, protocolo ou texto" wire:model.live.debounce.400ms="q" clearable />
-            </div>
-
-            {{-- Os filtros aplicam na hora, como os da Auditoria; os presets do período só escolhem o "De", e "Personalizado" mostra as datas. --}}
-            <div wire:key="history-filters" class="grid grid-cols-2 gap-2">
-                <flux:select size="sm" wire:model.live="period" label="Período" class="pe-7!">
-                    <flux:select.option value="hoje">Hoje</flux:select.option>
-                    <flux:select.option value="7">7 dias</flux:select.option>
-                    <flux:select.option value="30">30 dias</flux:select.option>
-                    <flux:select.option value="custom">Personalizado</flux:select.option>
-                </flux:select>
-
-                <flux:select size="sm" wire:model.live="sectorId" label="Setor">
-                    <flux:select.option value="">Todos</flux:select.option>
-                    @foreach ($sectors as $sector)
-                        <flux:select.option :value="$sector->id">{{ $sector->name }}{{ $sector->trashed() ? ' (apagado)' : '' }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-
-                @if ($period === 'custom')
-                    <flux:input type="date" size="sm" label="De" class="min-w-0" wire:model.live="from" />
-                    <flux:input type="date" size="sm" label="Até" class="min-w-0" wire:model.live="to" />
+            {{-- Os filtros aplicam na hora, como os da Auditoria; os presets do período só escolhem o "De", e "Personalizado" mostra as datas. Abaixo de `lg` ficam à vista a busca e o período; o resto vai para "Mais filtros". --}}
+            <div class="flex flex-wrap items-end gap-2">
+                @if ($filteredContact)
+                    <div wire:key="history-contact-filter" class="basis-full">
+                        <flux:badge size="sm" data-testid="history-contact-filter">
+                            Contato: {{ $filteredContact }}
+                            <flux:badge.close wire:click="$set('contactId', null)" aria-label="Remover filtro de contato" />
+                        </flux:badge>
+                    </div>
                 @endif
 
-                @if ($agents !== null)
-                    <flux:select size="sm" wire:model.live="userId" label="Atendente">
-                        <flux:select.option value="">Todos</flux:select.option>
-                        @foreach ($agents as $agent)
-                            <flux:select.option :value="$agent->id">{{ $agent->name }}</flux:select.option>
-                        @endforeach
+                <div wire:key="history-search" class="min-w-0 basis-full lg:w-80 lg:basis-auto">
+                    <flux:input class="min-w-0" icon="magnifying-glass" aria-label="Buscar no histórico" placeholder="Contato, protocolo ou texto" wire:model.live.debounce.400ms="q" clearable />
+                </div>
+
+                <div class="min-w-0 basis-full lg:w-36 lg:basis-auto">
+                    <flux:select size="sm" wire:model.live="period" label="Período" class="pe-7!">
+                        <flux:select.option value="hoje">Hoje</flux:select.option>
+                        <flux:select.option value="7">7 dias</flux:select.option>
+                        <flux:select.option value="30">30 dias</flux:select.option>
+                        <flux:select.option value="custom">Personalizado</flux:select.option>
                     </flux:select>
+                </div>
+
+                <details wire:ignore.self class="filters-more group basis-full lg:min-w-0 lg:flex-1 lg:basis-0">
+                    <summary class="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden [@media(hover:none)]:min-h-11">
+                        <flux:icon.chevron-right class="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+                        Mais filtros{{ $moreFilters > 0 ? " ({$moreFilters})" : '' }}
+                    </summary>
+
+                    <div class="grid grid-cols-2 items-end gap-2 pt-2 lg:flex lg:flex-wrap lg:pt-0">
+                        @if ($period === 'custom')
+                            <div class="min-w-0 lg:w-36"><flux:input type="date" size="sm" label="De" wire:model.live="from" /></div>
+                            <div class="min-w-0 lg:w-36"><flux:input type="date" size="sm" label="Até" wire:model.live="to" /></div>
+                        @endif
+
+                        <div class="min-w-0 lg:w-44">
+                            <flux:select size="sm" wire:model.live="sectorId" label="Setor">
+                                <flux:select.option value="">Todos</flux:select.option>
+                                @foreach ($sectors as $sector)
+                                    <flux:select.option :value="$sector->id">{{ $sector->name }}{{ $sector->trashed() ? ' (apagado)' : '' }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                        </div>
+
+                        @if ($agents !== null)
+                            <div class="min-w-0 lg:w-44">
+                                <flux:select size="sm" wire:model.live="userId" label="Atendente">
+                                    <flux:select.option value="">Todos</flux:select.option>
+                                    @foreach ($agents as $agent)
+                                        <flux:select.option :value="$agent->id">{{ $agent->name }}</flux:select.option>
+                                    @endforeach
+                                </flux:select>
+                            </div>
+                        @endif
+
+                        <div class="min-w-0 lg:w-44 {{ $agents === null ? 'col-span-2' : '' }}">
+                            <flux:select size="sm" wire:model.live="outcome" label="Motivo">
+                                <flux:select.option value="">Todos</flux:select.option>
+                                @foreach ($outcomes as $item)
+                                    <flux:select.option :value="$item->id">{{ $item->name }}{{ $item->active ? '' : ' (desativado)' }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                        </div>
+                    </div>
+                </details>
+
+                @if ($activeFilters > 0)
+                    <flux:button size="sm" variant="subtle" icon="x-mark" wire:click="clearFilters">Limpar filtros</flux:button>
                 @endif
-
-                <flux:select size="sm" wire:model.live="outcome" label="Motivo" class="{{ $agents === null ? 'col-span-2' : '' }}">
-                    <flux:select.option value="">Todos</flux:select.option>
-                    @foreach ($outcomes as $item)
-                        <flux:select.option :value="$item->id">{{ $item->name }}{{ $item->active ? '' : ' (desativado)' }}</flux:select.option>
-                    @endforeach
-                </flux:select>
             </div>
-
-            @if ($activeFilters > 0)
-                <flux:button size="sm" variant="subtle" icon="x-mark" wire:click="clearFilters">Limpar filtros</flux:button>
-            @endif
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto">
-            <x-skeleton-rows wire:loading.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" />
+            <x-skeleton-rows shape="table" wire:loading.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" />
 
-            <div wire:loading.remove.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters">
-
-            @forelse ($tickets as $item)
-                <button
-                    type="button"
-                    wire:click="select({{ $item->id }})"
-                    wire:key="history-{{ $item->id }}"
-                    class="flex w-full items-start gap-3 px-4 py-3 text-start hover:bg-canvas {{ $ticketId === $item->id ? 'bg-canvas' : '' }}"
-                >
-                    <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="lg" decorative />
-
-                    <span class="min-w-0 flex-1">
-                        <span class="flex items-baseline justify-between gap-2">
-                            <span class="truncate text-sm font-semibold text-ink">{{ $item->contact->label() }}</span>
-                            <span class="tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m/Y') }}</span>
-                        </span>
-                        <x-contact-chips :contact="$item->contact" testid="history-chip" class="mt-0.5" />
-                        <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-2">
-                            <span class="min-w-0 break-words">{{ $item->protocol }} · {{ $item->sector?->name ?? 'Sem setor' }}</span>
-                            @if ($item->closeReason)
-                                <x-status-badge tone="neutral">{{ $item->closeReason->name }}</x-status-badge>
-                            @elseif ($item->closed_reason)
-                                <x-status-badge tone="neutral">{{ $item->closed_reason->label() }}</x-status-badge>
-                            @endif
-                        </span>
-                        @if ($item->assignee)
-                            <span class="block truncate text-xs text-ink-3">{{ $item->assignee->name }}</span>
-                        @endif
-                    </span>
-                </button>
-            @empty
-                <x-empty-state icon="archive-box" title="Nenhum ticket encerrado com esses filtros." description="Ajuste o período ou os filtros." />
-            @endforelse
+            {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
+            <div wire:loading.remove.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" class="p-3 lg:m-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-0">
+                {{-- Sem tickets não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
+                @if ($tickets->isEmpty())
+                    <x-empty-state icon="archive-box" title="Nenhum ticket encerrado com esses filtros." description="Ajuste o período ou os filtros." />
+                @else
+                    <flux:table data-testid="history-table" role="table" class="table-cards w-full lg:min-w-[60rem]">
+                        {{-- <thead> à mão: o flux:table.columns não repassa atributos ao <tr>, e o `role="row"` precisa estar nele. --}}
+                        <thead role="rowgroup" class="bg-canvas" data-flux-columns>
+                            <tr role="row">
+                                <flux:table.column role="columnheader" class="lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Contato</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-28 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Protocolo</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Setor</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Atendente</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-56 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Motivo</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-24 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Duração</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrado em</span></flux:table.column>
+                            </tr>
+                        </thead>
+                        <flux:table.rows role="rowgroup">
+                            @foreach ($tickets as $item)
+                                <flux:table.row wire:key="history-{{ $item->id }}" role="row" class="relative hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}">
+                                    <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!">
+                                        {{-- Área de clique esticada: o ::after cobre a linha toda, então qualquer ponto dela abre a conversa. --}}
+                                        <button type="button" wire:click="select({{ $item->id }})" class="flex min-h-9 w-full min-w-0 items-center gap-3 text-start after:absolute after:inset-0 [@media(hover:none)]:min-h-11">
+                                            <x-avatar :src="$item->contact->avatarUrl()" :name="$item->contact->label()" shape="round" size="sm" decorative />
+                                            <span class="min-w-0 flex-1 truncate text-sm font-medium text-ink" title="{{ $item->contact->label() }}">{{ $item->contact->label() }}</span>
+                                        </button>
+                                        <x-contact-chips :contact="$item->contact" testid="history-chip" class="mt-0.5" />
+                                    </flux:table.cell>
+                                    <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Protocolo</span><span class="font-mono text-xs tabular-nums text-ink-2">{{ $item->protocol }}</span></flux:table.cell>
+                                    <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Setor</span><span class="text-xs text-ink-2">{{ $item->sector?->name ?? 'Sem setor' }}</span></flux:table.cell>
+                                    <flux:table.cell role="cell" :data-empty="$item->assignee ? null : true" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Atendente</span><span class="text-xs text-ink-2">{{ $item->assignee?->name ?? '—' }}</span></flux:table.cell>
+                                    <flux:table.cell role="cell" :data-empty="$item->closeReason || $item->closed_reason ? null : true" class="lg:px-4! lg:py-[11px] border-line!">
+                                        @if ($item->closeReason)
+                                            <x-status-badge tone="neutral">{{ $item->closeReason->name }}</x-status-badge>
+                                        @elseif ($item->closed_reason)
+                                            <x-status-badge tone="neutral">{{ $item->closed_reason->label() }}</x-status-badge>
+                                        @else
+                                            <span class="text-xs text-ink-3">—</span>
+                                        @endif
+                                    </flux:table.cell>
+                                    <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Duração</span><span class="tabular-nums text-xs text-ink-2">{{ $item->durationLabel() }}</span></flux:table.cell>
+                                    <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m/Y H:i') }}</span></flux:table.cell>
+                                </flux:table.row>
+                            @endforeach
+                        </flux:table.rows>
+                    </flux:table>
+                @endif
+                @if ($tickets->hasPages())
+                    <div class="py-3 lg:border-t lg:border-line lg:px-4">{{ $tickets->links() }}</div>
+                @endif
             </div>
-
-            @if ($tickets->hasPages())
-                <div class="border-t border-line p-3">{{ $tickets->links() }}</div>
-            @endif
         </div>
     </section>
 
     {{-- Conversa --}}
-    <section class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
-        @if ($ticket)
-            {{-- Abaixo de `lg`: uma barra (Voltar, avatar, nome, Detalhes só com o ícone) e a linha do protocolo; as etiquetas ficam nos detalhes. --}}
-            <header class="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 lg:gap-3 lg:px-4 lg:py-3">
-                <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="$set('ticketId', null)" aria-label="Voltar para a lista" />
-                <x-avatar :src="$ticket->contact->avatarUrl()" :name="$ticket->contact->label()" shape="round" size="lg" decorative />
+    @if ($ticket)
+    <section class="@container flex min-h-0 flex-col bg-canvas">
+        {{-- Abaixo de `lg`: uma barra (Voltar, avatar, nome, Detalhes só com o ícone) e a linha do protocolo; as etiquetas ficam nos detalhes. --}}
+        <header class="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 lg:gap-3 lg:px-4 lg:py-3">
+            <flux:button variant="subtle" size="sm" icon="arrow-left" wire:click="$set('ticketId', null)" aria-label="Voltar para a lista" />
+            <x-avatar :src="$ticket->contact->avatarUrl()" :name="$ticket->contact->label()" shape="round" size="lg" decorative />
 
-                <div class="min-w-0 flex-1">
-                    <p data-testid="header-title" class="truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
-                    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" />
-                    </div>
-                    <x-contact-chips :contact="$ticket->contact" testid="history-panel-chip" class="mt-0.5 max-lg:hidden" />
+            <div class="min-w-0 flex-1">
+                <p data-testid="header-title" class="truncate text-base font-semibold text-ink">{{ $ticket->contact->label() }}</p>
+                <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" />
                 </div>
-
-                <flux:button size="sm" variant="subtle" icon="information-circle" class="lg:hidden" x-on:click="sheet = true" aria-controls="ticket-details" aria-label="Detalhes" title="Detalhes" />
-                <flux:button size="sm" variant="subtle" icon="information-circle" class="max-lg:hidden xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
-                <flux:button size="sm" variant="subtle" icon="information-circle" class="max-xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
-            </header>
-
-            <div class="border-b border-line bg-surface-2 px-4 py-2 text-xs text-ink-2" role="status">
-                Encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif
-                · duração {{ (int) $ticket->opened_at->diffInMinutes($ticket->closed_at, true) }} min
-                @if ($ticket->closeReason)
-                    <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
-                @elseif ($ticket->closed_reason)
-                    <x-status-badge tone="neutral">{{ $ticket->closed_reason->label() }}</x-status-badge>
-                @endif
+                <x-contact-chips :contact="$ticket->contact" testid="history-panel-chip" class="mt-0.5 max-lg:hidden" />
             </div>
 
-            @if ($hasMore)
-                <div class="border-b border-warn-line bg-warn-soft px-4 py-2 text-xs text-warn" role="status">
-                    Mostrando as últimas {{ $limit }} mensagens desta conversa.
-                </div>
+            <flux:button size="sm" variant="subtle" icon="information-circle" class="lg:hidden" x-on:click="sheet = true" aria-controls="ticket-details" aria-label="Detalhes" title="Detalhes" />
+            <flux:button size="sm" variant="subtle" icon="information-circle" class="max-lg:hidden xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
+            <flux:button size="sm" variant="subtle" icon="information-circle" class="max-xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
+        </header>
+
+        <div class="border-b border-line bg-surface-2 px-4 py-2 text-xs text-ink-2" role="status">
+            Encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif
+            · duração {{ (int) $ticket->opened_at->diffInMinutes($ticket->closed_at, true) }} min
+            @if ($ticket->closeReason)
+                <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
+            @elseif ($ticket->closed_reason)
+                <x-status-badge tone="neutral">{{ $ticket->closed_reason->label() }}</x-status-badge>
             @endif
+        </div>
 
-            <div class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-talk px-4 py-4">
-                <div data-testid="reading-column" class="w-full has-[[data-empty-state]]:flex has-[[data-empty-state]]:min-h-full has-[[data-empty-state]]:flex-col">
-                    @include('livewire.inbox.transcript', ['conversation' => $conversation, 'quoted' => $quoted, 'tz' => $tz, 'readonly' => true])
-                </div>
+        @if ($hasMore)
+            <div class="border-b border-warn-line bg-warn-soft px-4 py-2 text-xs text-warn" role="status">
+                Mostrando as últimas {{ $limit }} mensagens desta conversa.
             </div>
-        @else
-            <x-empty-state class="m-auto" title="Escolha um ticket encerrado" description="A conversa aparece aqui, só para leitura." />
         @endif
+
+        <div class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-talk px-4 py-4">
+            <div data-testid="reading-column" class="w-full has-[[data-empty-state]]:flex has-[[data-empty-state]]:min-h-full has-[[data-empty-state]]:flex-col">
+                @include('livewire.inbox.transcript', ['conversation' => $conversation, 'quoted' => $quoted, 'tz' => $tz, 'readonly' => true])
+            </div>
+        </div>
     </section>
 
     {{-- Detalhes --}}
-    @if ($ticket)
         <x-ticket-details :ticket="$ticket" :tz="$tz" :readonly="true" :events="$events" :timeline="$timeline" />
     @endif
 

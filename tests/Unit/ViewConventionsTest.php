@@ -300,6 +300,7 @@ class ViewConventionsTest extends TestCase
             'livewire/audit/index.blade.php' => 'protocolo do chamado',
             'livewire/audit/system-log.blade.php' => 'IP',
             'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
+            'livewire/history/index.blade.php' => 'protocolo da coluna da tabela do Histórico',
             'livewire/inbox/partials/summary.blade.php' => 'protocolo',
             'livewire/inbox/queue-card.blade.php' => 'protocolo do cartão de Encerrados',
             'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',

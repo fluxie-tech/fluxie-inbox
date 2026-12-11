@@ -139,6 +139,17 @@ class Index extends Component
         ]));
     }
 
+    /** Quantos dos filtros que ficam em "Mais filtros" (abaixo de `lg`) estão ativos: datas do "Personalizado", setor, atendente e motivo. */
+    private function moreFilters(): int
+    {
+        return count(array_filter([
+            $this->period === 'custom' && ($this->from !== $this->defaultFrom || $this->to !== ''),
+            $this->sectorId !== null,
+            $this->userId !== null,
+            $this->closeReasonId() !== null,
+        ]));
+    }
+
     /** Só id vale: a URL antiga com o slug do desfecho (`resolvido`) abre sem filtro. */
     private function closeReasonId(): ?int
     {
@@ -240,6 +251,7 @@ class Index extends Component
 
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),
+            'moreFilters' => $this->moreFilters(),
             'showChannel' => Channel::showsNumberInHeader(),
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),

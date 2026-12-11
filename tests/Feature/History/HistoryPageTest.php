@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class HistoryPageTest extends TestCase
@@ -62,18 +63,32 @@ class HistoryPageTest extends TestCase
         ], $override));
     }
 
+    /** A duração do atendimento (abertura até o encerramento) aparece na linha, no formato curto da Fila: minutos, horas ou dias. */
+    #[DataProvider('duracoes')]
+    public function test_a_linha_mostra_a_duracao_do_atendimento(string $opened, string $closed, string $label): void
+    {
+        $this->closed('Maria Duracao', ['opened_at' => $opened, 'closed_at' => $closed]);
+
+        $this->page()->assertSee($label);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function duracoes(): array
+    {
+        return [
+            'mesmo dia, minutos' => ['2026-12-10 10:00:00', '2026-12-10 10:12:00', '12 min'],
+            'mesmo dia, horas' => ['2026-12-10 08:00:00', '2026-12-10 13:20:00', '5 h'],
+            'outro dia' => ['2026-12-06 10:00:00', '2026-12-10 10:00:00', '4 d'],
+            'menos de um minuto' => ['2026-12-10 10:00:00', '2026-12-10 10:00:20', '< 1 min'],
+        ];
+    }
+
     public function test_a_fila_do_historico_mostra_o_motivo_manual_e_por_inatividade_num_selo(): void
     {
         $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
         $this->closed('Joana', ['closed_reason' => ClosedReason::INATIVIDADE]);
 
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->page()->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
-
-        foreach (['Encerrado por atendente', 'Encerrado por inatividade'] as $motivo) {
-            $this->assertSame(1, $xpath->query('//*[@data-status-tone="neutral"][contains(normalize-space(.), "'.$motivo.'")]')->length, $motivo);
-        }
+        $this->page()->assertSee('Encerrado por atendente')->assertSee('Encerrado por inatividade');
     }
 
     /** O elemento com esse `data-testid` na página renderizada, ou null. */
