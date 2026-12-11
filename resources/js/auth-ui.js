@@ -148,7 +148,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         init() {
-            if (!this.showRecoveryInput) {
+            if (this.showRecoveryInput) {
+                this.focus(this.$refs.recovery_code);
+            } else {
                 this.focusOtp();
             }
         },

@@ -1089,8 +1089,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Confirmar senha: "Para mexer na segurança, confirme sua senha", um campo e "Confirmar"; "Confirmar com chave de acesso" continua (termo da decisão 12).
 - Duas etapas: `flux:otp` de 6 dígitos com rótulo em português ("Código do app autenticador"), "Usar código de recuperação" alternando para o campo de texto, e o erro do código "Código inválido. Confira no app autenticador." (tradução da mensagem do Fortify, não regra nova).
 **Critérios:**
-- [ ] Código errado mostra "Código inválido. Confira no app autenticador."; código certo entra.
-- [ ] "Usar código de recuperação" e a volta ao código funcionam pelo teclado, com o foco no campo que aparece.
+- [x] Código errado mostra "Código inválido. Confira no app autenticador."; código certo entra.
+- [x] "Usar código de recuperação" e a volta ao código funcionam pelo teclado, com o foco no campo que aparece.
 **Verificação:** `--filter "TwoFactorChallenge|PasswordConfirmation"`; DevTools (usuário de teste com 2FA).
 **Arquivos:** `pages/auth/confirm-password.blade.php`, `pages/auth/two-factor-challenge.blade.php`, `lang/pt_BR.json`
 **Testes que mudam:** `TwoFactorChallengeTest` (ganha o cenário do texto do erro, se não houver).
