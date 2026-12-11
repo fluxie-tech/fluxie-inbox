@@ -16,6 +16,13 @@ const cenarios = [
     ['200 não mostra', { status: 200 }, false],
     ['500 de poll não mostra', { status: 500, poll: true }, false],
     ['rede caída em poll não mostra', { failed: true, poll: true }, false],
+    ['sem o template do aviso não mostra (deixa o Livewire tratar)', { status: 500, hasTemplate: false }, false],
+    ['rede caída sem o template não mostra', { failed: true, hasTemplate: false }, false],
+    ['503 com o aviso de reinício na página não mostra', { status: 503, hasRestartOverlay: true }, false],
+    ['502 com o aviso de reinício na página não mostra', { status: 502, hasRestartOverlay: true }, false],
+    ['404 do proxy (text/plain) com o aviso de reinício não mostra', { status: 404, contentType: 'text/plain', hasRestartOverlay: true }, false],
+    ['rede caída com o aviso de reinício não mostra', { failed: true, hasRestartOverlay: true }, false],
+    ['500 com o aviso de reinício na página ainda mostra', { status: 500, hasRestartOverlay: true }, true],
 ];
 
 for (const [nome, entrada, esperado] of cenarios) {

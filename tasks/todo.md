@@ -801,6 +801,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Com o servidor devolvendo 500 numa ação (ex.: filtro de Auditoria), a tela mostra o estado de erro e "Tentar de novo" refaz a ação quando o servidor volta.
 - [x] Erro de validação e sessão expirada (419) não caem no estado de erro.
 - [x] Nenhum texto digitado se perde (os campos ficam como estavam).
+- [x] Sem o `<template>` do aviso na página (Acesso, erros) o erro segue o tratamento padrão do Livewire (sem `preventDefault`).
+- [x] Com o aviso de reinício do sistema na página, 502/503/504, 404 do proxy e rede caída ficam com ele; o estado de erro só cobre 500 e similares.
 **Verificação:** `tests/js/load-error.test.mjs` (novo) e `tests/js/livewire-fetch`; DevTools (Network › bloquear a URL `/livewire/update`).
 **Arquivos:** `resources/js/load-error.js`, `resources/js/app.js`, `components/load-error.blade.php`, `tests/js/load-error.test.mjs`
 **Depende de:** 38
