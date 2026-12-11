@@ -1,7 +1,7 @@
 <section class="mx-auto w-full max-w-[120rem] space-y-6 p-6">
     <x-page-header title="Relatórios" :subtitle="'Atendimento e SLA de primeira resposta ('.$sla.' min), a partir de '.$from->format('d/m/Y').'.'" />
 
-    <flux:radio.group wire:model.live="period" variant="segmented" size="sm" aria-label="Período" class="w-fit">
+    <flux:radio.group wire:model.live="period" variant="segmented" size="sm" aria-label="Período" class="mb-6! w-fit">
         @foreach (\App\Livewire\Reports\Index::PERIODS as $value => $label)
             <flux:radio :value="$value" :label="$label" />
         @endforeach
