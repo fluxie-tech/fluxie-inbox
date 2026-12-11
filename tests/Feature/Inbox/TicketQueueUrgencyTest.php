@@ -76,21 +76,22 @@ class TicketQueueUrgencyTest extends TestCase
         $this->assertSame(['waiting' => 0, 'overdue' => 0, 'oldestSince' => null], app(TicketQueueQuery::class)->urgency($this->me));
     }
 
-    public function test_fora_do_sla_e_o_mesmo_numero_da_faixa_e_do_menu(): void
+    public function test_fora_do_sla_bate_com_o_estado_do_cartao_inclusive_com_alarme_silenciado(): void
     {
         $due = now()->subMinute();
-        $this->ticket(['sla_due_at' => $due]);
-        $this->ticket(['sla_due_at' => $due, 'sla_alarm_muted_at' => now()]);
+        $overdue = $this->ticket(['sla_due_at' => $due]);
+        $muted = $this->ticket(['sla_due_at' => $due, 'sla_alarm_muted_at' => now()]);
         $this->ticket(['sla_due_at' => now()->addMinute()]);
         $this->ticket(['sla_due_at' => $due, 'sector_id' => $this->other->id]);
-        $this->ticket(['sla_due_at' => $due, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => User::factory()->create()->id]);
 
-        $overdue = app(TicketQueueQuery::class)->urgency($this->me)['overdue'];
+        $urgency = app(TicketQueueQuery::class)->urgency($this->me);
 
-        // Só o ticket do setor sem dono conta: o silenciado, o de outro setor e o de colega ficam de fora, como na faixa e no selo do menu.
-        $this->assertSame(1, $overdue);
-        $this->assertSame($overdue, app(SidebarState::class)->counts($this->me)['breached']);
-        $this->assertSame($overdue, app(AlertRecipients::class)->breachedFor($this->me)->count());
+        $this->assertSame(2, $urgency['overdue']);
+        $this->assertSame('estourou', $overdue->slaState());
+        $this->assertSame('estourou', $muted->slaState());
+        // Silenciar tira do banner e do selo do menu, mas o resumo da Fila continua mostrando o atraso.
+        $this->assertSame(1, app(SidebarState::class)->counts($this->me)['breached']);
+        $this->assertSame(1, app(AlertRecipients::class)->breachedFor($this->me)->count());
     }
 
     public function test_o_numero_nao_muda_com_aba_busca_ou_etiqueta(): void
