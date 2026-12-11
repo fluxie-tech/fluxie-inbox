@@ -22,6 +22,7 @@ import './arrival-announcer';
 import './asset-version';
 import './alerts';
 import './alert-ui';
+import './alert-toast';
 import './ticket-details';
 import './inbox-events';
 import './details-memory';

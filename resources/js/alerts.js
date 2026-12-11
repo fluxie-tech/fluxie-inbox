@@ -16,10 +16,10 @@ const TONES = {
 
 // Estados do servidor que o Banner publica (canais caídos, SLA estourado): o sino e o som leem daqui, não das faixas.
 // O store vive fora do body, então sobrevive ao `wire:navigate`.
-let published = { down: [], breached: 0 };
+let published = { down: [], breached: 0, signature: '' };
 
 // `phase`: a conexão com o servidor ('ok', 'reconnecting', 'down'); nasce só no navegador (com o servidor fora o Livewire não redesenha).
-document.addEventListener('alpine:init', () => window.Alpine.store('alertState', { ...published, phase: 'ok' }));
+document.addEventListener('alpine:init', () => window.Alpine.store('alertState', { ...published, phase: 'ok', droppedAt: null }));
 
 function publish(state) {
     published = state;
@@ -202,6 +202,7 @@ function start(id) {
 
         if (store) {
             store.phase = phase;
+            store.droppedAt = droppedAt;
         }
 
         const silent = audioStripHidden(settings, audio, remembered(), STATES.some((state) => state.active()));

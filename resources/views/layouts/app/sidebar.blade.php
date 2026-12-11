@@ -82,6 +82,11 @@
             </flux:toast.group>
         @endpersist
 
+        {{-- Fora do toast do Flux: fecha por código e conta o "fechar" por ocorrência. --}}
+        @persist('alert-toast')
+            <x-alert-toast />
+        @endpersist
+
         <x-restart-overlay />
 
         @fluxScripts

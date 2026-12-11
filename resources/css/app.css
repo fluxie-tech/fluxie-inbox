@@ -344,15 +344,28 @@ body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-o
 }
 /* O toast sobe acima da barra inferior (com a conversa aberta a regra do compositor, abaixo, vale). */
 @media (width < 64rem) {
-    ui-toast-group { margin-bottom: calc(var(--bottom-bar-h) + 0.5rem); }
+    ui-toast-group, [data-alert-toast] { margin-bottom: calc(var(--bottom-bar-h) + 0.5rem); }
 }
 
 /* Toast (docs/redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
 ui-toast-group { width: min(22.5rem, calc(100vw - 2rem)); }
+/* O toast que fica (alert-toast.blade.php): mesma posição do Flux (embaixo, ao centro), em camada própria (popover). */
+[data-alert-toast] {
+    position: fixed;
+    inset: auto auto 0 50%;
+    translate: -50% 0;
+    margin: 0 0 1.5rem;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background-color: transparent;
+    width: min(22.5rem, calc(100vw - 2rem));
+}
+[data-alert-toast]:popover-open { display: flex; flex-direction: column; gap: 0.5rem; }
 /* Com uma conversa aberta o toast sobe acima do compositor (cerca de 105 px de rodapé), em vez de cobri-lo. */
-body:has([data-conversation-footer]) ui-toast-group { margin-bottom: calc(var(--conversation-footer-h, 7.5rem) + 1rem); }
+body:has([data-conversation-footer]) :is(ui-toast-group, [data-alert-toast]) { margin-bottom: calc(var(--conversation-footer-h, 7.5rem) + 1rem); }
 @media (width >= 64rem) {
-    body:has([data-conversation-footer]) ui-toast-group { margin-bottom: max(8.5rem, calc(var(--conversation-footer-h, 0px) + 1rem)); }
+    body:has([data-conversation-footer]) :is(ui-toast-group, [data-alert-toast]) { margin-bottom: max(8.5rem, calc(var(--conversation-footer-h, 0px) + 1rem)); }
 }
 ui-toast-group [data-flux-toast-dialog] { width: 100%; }
 [data-flux-toast-dialog] > div {
@@ -369,6 +382,7 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
     text-decoration: underline;
 }
 [data-flux-toast-dialog] ui-close button,
+[data-flux-toast-dialog] [data-alert-toast-close],
 [data-flux-toast-dialog] a.underline { color: var(--color-canvas); }
 /* O anel de foco usa accent-content, que sobre o fundo ink do toast ficava em 2,28:1 (claro) e 1,76:1 (escuro): dentro do toast ele vira canvas (16,09:1 e 16,70:1). */
 [data-flux-toast-dialog] { --color-accent-content: var(--color-canvas); }
@@ -377,10 +391,13 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
 .dark [data-flux-toast-dialog][data-variant="warning"] svg.shrink-0 { color: #8A4B00; }
 .dark [data-flux-toast-dialog][data-variant="danger"] svg.shrink-0 { color: #BE1E2D; }
 .dark [data-flux-toast-dialog][data-variant="info"] svg.shrink-0 { color: #006A8E; }
+/* O X do toast que fica é um botão do Flux (também tem svg.shrink-0): não leva a cor do ícone de aviso. */
+.dark [data-flux-toast-dialog][data-variant="danger"] [data-alert-toast-close] svg.shrink-0 { color: var(--color-canvas); }
 @media (hover: hover) {
     [data-flux-toast-dialog] [data-flux-toast-action-button]:hover,
     [data-flux-toast-dialog] [data-flux-toast-action-link]:hover,
-    [data-flux-toast-dialog] ui-close button:hover { background-color: color-mix(in srgb, var(--color-canvas) 15%, transparent); }
+    [data-flux-toast-dialog] ui-close button:hover,
+    [data-flux-toast-dialog] [data-alert-toast-close]:hover { background-color: color-mix(in srgb, var(--color-canvas) 15%, transparent); }
 }
 
 /* Alvo mínimo de 24 px (WCAG 2.5.8): o interruptor tem 32x20 e o checkbox nativo do editor, 13x13. O interruptor ganha 2 px de área de toque acima e abaixo; o checkbox nativo cresce. */

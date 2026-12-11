@@ -860,9 +860,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - O som de hoje não muda.
 - A regra "mostra ou não" (assinatura atual × já fechada) é função pura em `alerts-rules.js`.
 **Critérios:**
-- [ ] Canal cai: o toast fica até a pessoa fechar ou o canal voltar; F5, `wire:navigate` e outra aba continuam mostrando enquanto não fechado; fechado numa aba, fecha nas outras e não volta para a mesma queda.
-- [ ] Servidor fora há mais de 30 s: o toast aparece e fecha sozinho quando a conexão volta.
-- [ ] O leitor de tela anuncia uma vez; o foco não muda; a 390 o toast fica acima do compositor.
+- [x] Canal cai: o toast fica até a pessoa fechar ou o canal voltar; F5, `wire:navigate` e outra aba continuam mostrando enquanto não fechado; fechado numa aba, fecha nas outras e não volta para a mesma queda.
+- [x] Servidor fora há mais de 30 s: o toast aparece e fecha sozinho quando a conexão volta.
+- [x] O leitor de tela anuncia uma vez; o foco não muda; a 390 o toast fica acima do compositor.
 **Verificação:** `tests/js/alerts-rules` (regra nova) + `tests/js/toast-position`; DevTools (canal caído, Reverb parado, F5, duas abas, 390 com o compositor).
 **Arquivos:** `resources/js/alerts.js`, `resources/js/alerts-rules.js`, `tests/js/alerts-rules.test.mjs`, `app.css` (só se o toast for próprio)
 **Depende de:** 41b

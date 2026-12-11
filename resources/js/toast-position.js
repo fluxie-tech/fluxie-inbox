@@ -15,7 +15,7 @@ if (typeof document !== 'undefined') {
     });
 
     // O rodapé some e volta com o morph do Livewire: a cada toast confere qual é o atual.
-    document.addEventListener('toast-show', () => {
+    const trackFooter = () => {
         const footer = document.querySelector('[data-conversation-footer]');
 
         if (footer !== observed) {
@@ -23,8 +23,14 @@ if (typeof document !== 'undefined') {
             observed = footer;
             if (footer) resizer.observe(footer);
         }
+    };
+
+    document.addEventListener('toast-show', () => {
+        trackFooter();
 
         // O Flux monta o toast depois do evento.
         requestAnimationFrame(() => document.querySelectorAll('ui-toast-group').forEach(labelCloseButtons));
     });
+    // O toast que fica (alert-toast.js) também sobe acima do compositor.
+    document.addEventListener('alert-toast-show', trackFooter);
 }
