@@ -838,6 +838,8 @@ html:has([data-page-layout]) {
     /* A linha de aviso encosta no cabeçalho (z-10): a área sobe só até o topo da linha e o resto vai para baixo. */
     [data-alert-line] :is(button, a, span)::before { top: -.25rem; transform: translateX(-50%); z-index: 1; }
     :is(button, a).size-10 { width: 2.75rem; height: 2.75rem; }
+    /* Paginação (resources/views/vendor/livewire/tailwind.blade.php): os botões de número têm ~32 de largura; no toque vão a 44 (a altura já é 44). */
+    [data-flux-button]:is([aria-label^="Página "], [aria-label^="Ir para a página"]) { min-width: 2.75rem; }
     [data-test="sidebar-menu-button"] { min-height: 2.75rem; }
     /* Cabeçalho dos blocos do painel de detalhes (x-disclosure): 36 -> 44. */
     summary.min-h-9 { min-height: 2.75rem; }

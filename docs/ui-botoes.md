@@ -39,6 +39,7 @@ Para listas com várias colunas que não cabem no celular (Contatos; depois Hist
 - **Abaixo de `lg`** (1023 px e menos, o layout de celular) o `app.css` esconde o cabeçalho (só leitor de tela) e cada linha vira um card: 1ª célula e a última na primeira linha (título e ação), as do meio na largura toda. De `lg` para cima é a tabela de sempre.
 - **`role` explícito** em `<table>` (`table`), `<thead>`/`<tbody>` (`rowgroup`), `<tr>` (`row`) e `<th>`/`<td>` (`columnheader`/`cell`): com o `display` trocado o Safari perde a semântica. O `flux:table`, `.rows`, `.row`, `.column` e `.cell` repassam `role` ao HTML; o `flux:table.columns` não repassa ao `<tr>`, então o `<thead>` é escrito à mão (`data-flux-columns`).
 - Classes do Flux com `!important` (`px-4!`) levam o prefixo `lg:`, para não brigar com o card.
+- **Ação de linha só com ícone**: no card o botão que disputa espaço com o nome vira ícone (`livewire.contacts.chat-button` com `iconOnly`: texto em `max-lg:sr-only`, `aria-label` "Conversar com <nome>" e `title`); a partir de `lg` volta o texto.
 - **Rótulo da célula**: `<span class="table-cards-label" aria-hidden="true">Telefone</span>` antes do valor; só aparece no card (o leitor de tela já tem o cabeçalho).
 - **Célula sem conteúdo** (ex.: contato sem etiqueta): `data-empty` nela, para não deixar uma linha vazia no card.
 - **Linha inteira como alvo**: botão com `after:absolute after:inset-0` na 1ª célula e `relative` na linha; ações da linha numa célula com `relative z-10`. No toque o botão leva `[@media(hover:none)]:min-h-11` (44 px).

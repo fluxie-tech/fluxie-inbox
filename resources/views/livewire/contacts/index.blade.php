@@ -66,7 +66,7 @@
                             </flux:table.cell>
                             <flux:table.cell role="cell" class="relative z-10 lg:px-4! lg:py-[11px] border-line!">
                                 <div class="flex items-center justify-end gap-2">
-                                    @include('livewire.contacts.chat-button', ['contact' => $contact])
+                                    @include('livewire.contacts.chat-button', ['contact' => $contact, 'iconOnly' => true])
                                     <flux:icon.chevron-right class="size-3.5 text-ink-3" aria-hidden="true" />
                                 </div>
                             </flux:table.cell>
