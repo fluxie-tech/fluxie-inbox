@@ -27,8 +27,8 @@
                 @endif
 
                 {{-- Busca e período: uma linha só de `lg` para cima, e a dos demais campos fica logo abaixo (a mesma altura com ou sem datas); em `2xl` cabe tudo numa linha. Abaixo de `lg` os campos são soltos na coluna. --}}
-                <div class="max-lg:contents lg:flex lg:basis-full lg:flex-wrap lg:items-end lg:gap-2 2xl:contents">
-                <div wire:key="history-search" class="min-w-0 basis-full lg:w-80 lg:basis-auto 2xl:w-auto 2xl:max-w-sm 2xl:min-w-40 2xl:flex-1">
+                <div wire:key="history-search" class="max-lg:contents lg:flex lg:basis-full lg:flex-wrap lg:items-end lg:gap-2 2xl:contents">
+                <div class="min-w-0 basis-full lg:w-80 lg:basis-auto 2xl:w-auto 2xl:max-w-sm 2xl:min-w-40 2xl:flex-1">
                     <flux:input class="min-w-0" icon="magnifying-glass" aria-label="Buscar no histórico" placeholder="Contato, protocolo ou texto" wire:model.live.debounce.400ms="q" clearable />
                 </div>
 
