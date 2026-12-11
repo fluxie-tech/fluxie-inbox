@@ -86,6 +86,6 @@
 
     {{-- Detalhes --}}
     @if ($ticket)
-        <x-ticket-details :ticket="$ticket" :tz="$tz" />
+        <x-ticket-details :ticket="$ticket" :tz="$tz" :can-transfer="$canTransfer" :can-close="$canClose" />
     @endif
 </div>

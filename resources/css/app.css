@@ -809,6 +809,8 @@ html:has([data-page-layout]) {
 @media (hover: none) {
     :is(button, a).h-8, :is(button, a).h-10 { height: 2.75rem; }
     :is(button, a).h-8.w-8, :is(button, a).h-10.w-10 { width: 2.75rem; }
+    /* Transferir e Encerrar da folha de detalhes: 48 px (decisão 5), acima dos 44 da regra de cima. */
+    :is(button, a).h-8.sheet-action { height: 3rem; }
     :is(input, select).h-8, :is(input, select).h-10 { height: 2.75rem; }
     :where(button, a).h-6, a.min-h-6, .urg-overdue, .bubble-action,
     [data-audio-player] :is(button, [role="slider"]), [data-document-card] > :is(button, a), [data-pdf-preview] :is(button, a) { position: relative; }

@@ -114,6 +114,45 @@ class TicketDetailsBlocksTest extends TestCase
         }
     }
 
+    /** @return array<string, array{UserRole, bool, bool, TicketStatus, bool, bool}> */
+    public static function sheetActions(): array
+    {
+        return [
+            'dona sem a chave de transferir' => [UserRole::ATENDENTE, true, false, TicketStatus::EM_ATENDIMENTO, false, true],
+            'dona com a chave de transferir' => [UserRole::ATENDENTE, true, true, TicketStatus::EM_ATENDIMENTO, true, true],
+            'colega do setor' => [UserRole::ATENDENTE, false, true, TicketStatus::EM_ATENDIMENTO, false, false],
+            'supervisor numa conversa de outra pessoa' => [UserRole::SUPERVISOR, false, false, TicketStatus::EM_ATENDIMENTO, true, true],
+            'admin num ticket encerrado' => [UserRole::ADMIN, false, false, TicketStatus::ENCERRADO, false, false],
+        ];
+    }
+
+    /** A folha de detalhes do celular só oferece Transferir e Encerrar a quem pode (as mesmas regras do cabeçalho). */
+    #[DataProvider('sheetActions')]
+    public function test_folha_de_detalhes_so_oferece_transferir_e_encerrar_a_quem_pode(UserRole $role, bool $isOwner, bool $hasTransferKey, TicketStatus $status, bool $seesTransfer, bool $seesClose): void
+    {
+        $sector = Sector::factory()->create();
+        $viewer = User::factory()->create(['role' => $role, 'can_transfer' => $hasTransferKey]);
+        $viewer->sectors()->attach($sector);
+        $ticket = $this->ticket($status);
+        $ticket->forceFill([
+            'sector_id' => $sector->id,
+            'assigned_user_id' => $isOwner ? $viewer->id : User::factory()->create(['role' => UserRole::ATENDENTE])->id,
+        ])->save();
+
+        $html = Livewire::actingAs($viewer)->test(Inbox::class)->call('select', $ticket->id)->html();
+
+        $this->assertSame($seesTransfer, str_contains($html, 'data-testid="sheet-transfer"'));
+        $this->assertSame($seesClose, str_contains($html, 'data-testid="sheet-close"'));
+    }
+
+    public function test_folha_de_detalhes_do_historico_e_so_leitura_sem_transferir_nem_encerrar(): void
+    {
+        $html = $this->historyHtml();
+
+        $this->assertStringNotContainsString('data-testid="sheet-transfer"', $html);
+        $this->assertStringNotContainsString('data-testid="sheet-close"', $html);
+    }
+
     public function test_aviso_de_sla_no_painel_so_com_ticket_esperando(): void
     {
         $sla = function (array $attributes): string {

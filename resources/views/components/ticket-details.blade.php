@@ -1,4 +1,4 @@
-@props(['ticket', 'tz', 'readonly' => false, 'events' => null, 'timeline' => null, 'closer' => null])
+@props(['ticket', 'tz', 'readonly' => false, 'canTransfer' => false, 'canClose' => false, 'events' => null, 'timeline' => null, 'closer' => null])
 
 {{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Em tela pequena abre por cima da conversa: abaixo de `lg` como folha de baixo (classe `sheet`, com véu próprio que a fecha ao toque), de `lg` a `xl` em tela cheia.
      Coluna flex de rolagem com `p-4`: o rodapé de ações do cartão do contato (`sticky -bottom-4 -mx-4 -mb-4`) depende desse `p-4`; se mudar o padding, mude os negativos.
@@ -19,6 +19,18 @@
     x-on:sheet-close="sheet = false"
 >
     <flux:button size="sm" variant="subtle" icon="x-mark" class="mb-3 shrink-0 self-start xl:hidden" x-on:click="sheet = false">Fechar</flux:button>
+
+    {{-- Só abaixo de `lg`, onde o cabeçalho não tem os botões (decisão 5): tocar fecha a folha e abre a folha da ação; o foco volta à conversa em `ticketDetails.actionClosed`. Nunca no Histórico (só leitura). --}}
+    @if (! $readonly && ($canTransfer || $canClose))
+        <div class="mb-3 flex shrink-0 gap-2 lg:hidden">
+            @if ($canTransfer)
+                <flux:button data-testid="sheet-transfer" size="sm" icon="arrows-right-left" class="h-12 sheet-action flex-1" wire:click="openPanel('transfer')" x-on:click="actionOpened()">Transferir</flux:button>
+            @endif
+            @if ($canClose)
+                <flux:button data-testid="sheet-close" size="sm" icon="check-circle" class="h-12 sheet-action flex-1" wire:click="openPanel('close')" x-on:click="actionOpened()">Encerrar</flux:button>
+            @endif
+        </div>
+    @endif
 
     {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha entre a parte de cima (Contato, Etiquetas da conversa) e a de baixo (Etiquetas do contato, Atendimentos), e assim a ordem do DOM (e da tabulação) é a da tela. --}}
     <livewire:contacts.contact-card :contact-id="$ticket->contact_id" :compact="true" :readonly="$readonly" :current-ticket-id="$ticket->id" :key="'contact-'.$ticket->contact_id">
