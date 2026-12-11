@@ -11,6 +11,7 @@ import './attach-tray';
 import './voice-recorder';
 import './typing-presence';
 import './composer-mode';
+import './toast-position';
 import './emoji-picker';
 import './client-presence';
 import './open-ticket';
