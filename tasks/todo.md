@@ -1154,7 +1154,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** M
 
 ### Checkpoint S (50 a 52)
-- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [x] Suíte, `tests/js`, PHPStan, Pint e build verdes (correções do checkpoint S, 11/12).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Perfil (recorte, "Salvar"), Segurança (os três cartões).
 
 ## Tarefa 53: Aparência com miniaturas e densidade  [testes]
