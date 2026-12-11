@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Features;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -26,6 +27,7 @@ class TwoFactorChallengeTest extends TestCase
         $response->assertRedirect(route('login'));
     }
 
+    /** @return array<string, array{string, string}> */
     public static function codigosInvalidos(): array
     {
         return [
@@ -34,7 +36,7 @@ class TwoFactorChallengeTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('codigosInvalidos')]
+    #[DataProvider('codigosInvalidos')]
     public function test_codigo_errado_volta_ao_desafio_com_a_mensagem_em_portugues(string $campo, string $mensagem): void
     {
         $segredo = app(Google2FA::class)->generateSecretKey();
