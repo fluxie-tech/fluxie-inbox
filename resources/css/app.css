@@ -895,6 +895,8 @@ html:has([data-page-layout]) {
         width: max(100%, 2.75rem); height: 2.75rem; transform: translate(-50%, -50%);
     }
     :is(button, a).size-10 { width: 2.75rem; height: 2.75rem; }
+    /* Histórico e Conversar da folha de detalhes (`xs`, 24 px): ficam com o alvo inteiro de 44, não só pelo `::before`. */
+    .sheet :is(button, a).h-6 { height: 2.75rem; }
     /* Paginação (resources/views/vendor/livewire/tailwind.blade.php): os botões de número têm ~32 de largura; no toque vão a 44 (a altura já é 44). */
     [data-flux-button]:is([aria-label^="Página "], [aria-label^="Ir para a página"]) { min-width: 2.75rem; }
     [data-test="sidebar-menu-button"] { min-height: 2.75rem; }
