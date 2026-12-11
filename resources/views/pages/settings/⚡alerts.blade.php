@@ -76,20 +76,35 @@ new #[Title('Meus alertas')] class extends Component {
 <section class="w-full">
     <x-pages::settings.layout route="alerts.edit" heading="Meus alertas" subheading="Som, repetição e balão do navegador. Valem só para o seu usuário.">
         <form wire:submit="save" class="grid gap-5">
-            <x-panel title="Som por tipo">
-                <div class="border-b border-line px-4 py-3"><flux:switch wire:model="soundMessage" label="Mensagem em ticket meu" /></div>
-                <div class="border-b border-line px-4 py-3"><flux:switch wire:model="soundQueue" label="Ticket novo na minha fila" /></div>
-                <div class="border-b border-line px-4 py-3"><flux:switch wire:model="soundAssigned" label="Ticket atribuído ou transferido a mim" /></div>
-                <div class="px-4 py-3"><flux:switch wire:model="soundSla" label="SLA perto de estourar ou estourado" description="Desligar cala o som e o balão do SLA." /></div>
+            <x-panel title="Som por tipo" subtitle="Escolha o que toca para você.">
+                <div class="grid gap-3 p-4 sm:grid-cols-2">
+                    @foreach ([
+                        ['soundMessage', 'Mensagem em conversa minha', 'Toca quando o cliente escreve numa conversa que é sua.'],
+                        ['soundQueue', 'Conversa nova na minha fila', 'Toca quando entra uma conversa no setor em que você atende.'],
+                        ['soundAssigned', 'Conversa atribuída ou transferida a mim', 'Toca quando alguém passa uma conversa para você.'],
+                        ['soundSla', 'SLA perto de estourar ou estourado', 'Toca quando o prazo de uma conversa sua está acabando ou acabou. Desligar também cala o balão do SLA.'],
+                    ] as [$model, $label, $hint])
+                        <div class="rounded-lg border border-line bg-surface px-4 py-3">
+                            <flux:switch wire:model="{{ $model }}" label="{{ $label }}" description="{{ $hint }}" />
+                        </div>
+                    @endforeach
+                </div>
             </x-panel>
 
             <x-panel title="Repetição e balão">
-                <div class="border-b border-line px-4 py-3"><flux:switch wire:model="repeat" label="Repetir até resolver" description="Só SLA estourado e WhatsApp caído repetem." /></div>
-                <div
-                    class="px-4 py-3"
-                    x-data="desktopAlerts"
-                    x-on:click="ask()">
-                    <flux:switch wire:model="desktop" label="Balão do navegador" description="Só WhatsApp caído e SLA estourado, sem texto do cliente. O navegador pede permissão." />
+                <div class="grid gap-3 p-4">
+                    <div class="rounded-lg border border-line bg-surface px-4 py-3">
+                        <flux:switch wire:model="repeat" label="Repetir até resolver" description="Só SLA estourado e WhatsApp caído repetem." />
+                    </div>
+                    <div class="rounded-lg border border-line bg-surface px-4 py-3" x-data="desktopAlerts" x-on:click="ask()">
+                        <flux:switch wire:model="desktop" label="Balão do navegador" description="Só WhatsApp caído e SLA estourado, sem texto do cliente." />
+                        <p class="mt-2 text-xs text-ink-2" role="status">
+                            <span x-show="granted">Permissão do navegador: permitida.</span>
+                            <span x-show="notAsked" x-cloak>Permissão do navegador: ainda não pedida. Ao ligar a chave, o navegador pergunta.</span>
+                            <span x-show="denied" x-cloak>Permissão do navegador: bloqueada. Para liberar, clique no cadeado ao lado do endereço do site, abra as configurações do site e mude Notificações para Permitir. Depois, volte aqui e ligue a chave.</span>
+                            <span x-show="unsupported" x-cloak>Este navegador não mostra balões.</span>
+                        </p>
+                    </div>
                 </div>
             </x-panel>
 

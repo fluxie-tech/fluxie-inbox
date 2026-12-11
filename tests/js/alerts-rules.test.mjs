@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { whatsappText, mutedLabel, returnFocusTarget, closedKey, RETURN_REFRESH_MS, shouldRefreshOnReturn, GRAVE_REPEAT_MS, CRITICAL_REPEAT_MS, MAX_REPEATS, audioStripHidden, isMuted, openAudio, repeatMs, soundFor, wantsBalloon } from '../../resources/js/alerts-rules.js';
+import { whatsappText, mutedLabel, returnFocusTarget, closedKey, RETURN_REFRESH_MS, shouldRefreshOnReturn, GRAVE_REPEAT_MS, CRITICAL_REPEAT_MS, MAX_REPEATS, audioStripHidden, isMuted, openAudio, repeatMs, soundFor, wantsBalloon, balloonPermission, balloonOn } from '../../resources/js/alerts-rules.js';
 
 const base = () => ({
     sound: { message: true, queue: true, assigned: true, sla: true },
@@ -274,4 +274,19 @@ test('o texto do WhatsApp caído só repete o nome do canal quando ele diz algo 
     assert.equal(whatsappText(['Loja Centro']), 'WhatsApp desconectado: Loja Centro');
     assert.equal(whatsappText(['WhatsApp', 'Loja Centro']), 'WhatsApp desconectado: WhatsApp, Loja Centro');
     assert.equal(whatsappText([]), 'WhatsApp desconectado');
+});
+
+test('estado da permissão do navegador: três casos e sem suporte', () => {
+    assert.equal(balloonPermission(undefined), 'unsupported');
+    assert.equal(balloonPermission('granted'), 'granted');
+    assert.equal(balloonPermission('denied'), 'denied');
+    assert.equal(balloonPermission('default'), 'default');
+});
+
+test('o balão só fica ligado com a permissão concedida', () => {
+    assert.equal(balloonOn(true, 'granted'), true);
+    for (const state of ['denied', 'default', 'unsupported']) {
+        assert.equal(balloonOn(true, state), false);
+    }
+    assert.equal(balloonOn(false, 'granted'), false);
 });

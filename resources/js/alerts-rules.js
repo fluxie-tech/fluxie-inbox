@@ -65,6 +65,16 @@ export function wantsBalloon(kind, settings, permission) {
  * (`running`) ou ainda bloqueia (`suspended`). Sem isso a faixa "Som desligado" aparecia a cada refresh, antes de alguém perguntar.
  * `null` quando não há Web Audio ou o navegador recusa criar.
  */
+// Permissão do balão do navegador: 'granted' | 'denied' | 'default' (não pedida) | 'unsupported' (sem Notification).
+export function balloonPermission(permission) {
+    return ['granted', 'denied', 'default'].includes(permission) ? permission : 'unsupported';
+}
+
+// O interruptor do balão só fica ligado com a permissão concedida.
+export function balloonOn(desktop, state) {
+    return desktop === true && state === 'granted';
+}
+
 export function openAudio(AudioContextClass) {
     try {
         return AudioContextClass ? new AudioContextClass() : null;

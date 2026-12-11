@@ -1178,8 +1178,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
   - o estado da permissão do navegador (Permitida, Bloqueada com o caminho para desbloquear, Não pedida), lido do `Notification.permission`.
 - Outras opções: A troca as preferências por 5 tipos × "Na tela"/"Som" (muda `AlertSettings`, o JSON e `alerts-rules.js`, com migração: vira tarefa [doubt] própria); C acrescenta só as chaves de menção e WhatsApp desconectado.
 **Critérios:**
-- [ ] Salvar grava o mesmo JSON de hoje (nenhuma chave nova ou removida).
-- [ ] Com a permissão bloqueada, a tela diz isso e como liberar; o interruptor do balão não fica ligado sem permissão.
+- [x] Salvar grava o mesmo JSON de hoje (nenhuma chave nova ou removida).
+- [x] Com a permissão bloqueada, a tela diz isso e como liberar; o interruptor do balão não fica ligado sem permissão.
 **Verificação:** `--filter "AlertSettings"` + `tests/js/alerts-rules`; DevTools (permissão de notificação nos três estados).
 **Arquivos:** `pages/settings/⚡alerts.blade.php`, `resources/js/settings-ui.js`
 **Testes que mudam:** `AlertSettingsPageTest` (se conferir rótulos).
