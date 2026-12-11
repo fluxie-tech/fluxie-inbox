@@ -679,6 +679,15 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Suíte, PHPStan, Pint e build verdes.
 - [ ] `conferente-visual` a 390 e 768, claro e escuro, com toque: Fila, os 5 estados do cabeçalho, o menu "Mais ações e detalhes" e a folha de detalhes com Transferir e Encerrar.
 
+#### Correções dos Checkpoints K e L (11/12)
+- [x] X "Fechar" dos modais e folhas do Flux: ink-3 (claro 6,02:1, escuro 6,39:1; era 2,62:1), ink ao passar o mouse.
+- [x] Folha "Mais": o foco abre no primeiro item e o fechamento devolve o foco ao botão "Mais".
+- [x] Ticket encerrado: só a faixa "Encerrado" (o rodapé "Somente leitura" saiu); a 390 a faixa tem 2 linhas, e o resumo fica só nos Detalhes.
+- [x] Histórico a 390: o `<h1>` fica só para leitor de tela abaixo de `lg`.
+- [x] Minha conta › Aparência a 390: sem os ~45 px em branco antes das abas.
+- [x] `InboxHeaderTest`: o teste de Transferir/Encerrar (assertSee) saiu; a regra fica provada em `TicketDetailsBlocksTest` (a mutação de abrir `canTransfer`/`canClose` derruba 3 cenários).
+- Aguardam decisão do dono (não mexidos): barra superior fixa ao rolar e o topo da Fila no celular.
+
 ## Tarefa 36: Compositor de uma linha (decisões 7 e 8)  [testes]
 **Descrição:**
 - Abaixo de `lg`, o compositor fica em uma linha: anexar, texto, respostas rápidas (o "+" de hoje) e microfone, que vira um enviar redondo quando há texto.
