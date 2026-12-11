@@ -481,3 +481,4 @@ Cada uma diz quais tarefas bloqueia. O orquestrador pergunta antes da primeira t
 - Textos "Configuração > Backup do banco" fixos em BackupRestoredBellTest, BackupAlertsTest e RestoreStatusTest mudam junto com a Tarefa 76.
 - T72: ligações do editor ficam em ink-3 (line-strong da especificação dá ~1,4:1, abaixo dos 3:1 da WCAG 1.4.11); selecionar ligação sozinha fica de fora (função nova).
 - T73: a 1280 o canvas já fica estreito e o fluxo corta à direita; alargar o painel para 360 px piora — resolver junto (painel recolhível ou canvas com mínimo).
+- T73 também: ligar blocos pelo teclado (WCAG 2.1.1) com "Ligar a…" no painel do bloco (escolhe a saída e o bloco de destino); erros de saída com o nome da saída, não a porta interna; anúncio ao leitor de tela quando o bloco é movido pelo teclado.
