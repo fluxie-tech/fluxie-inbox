@@ -295,6 +295,7 @@ class ViewConventionsTest extends TestCase
             'components/conversation-header-line.blade.php' => 'protocolo na linha do cabeçalho da conversa',
             'components/ticket-details.blade.php' => 'protocolo na linha do Ticket',
             'components/link-card.blade.php' => 'título do cartão é o protocolo',
+            'errors/layout.blade.php' => 'código do erro ("Erro 404") em mono, como a especificação',
             'layouts/app/sidebar.blade.php' => 'atalho "Ctrl K"',
             'livewire/audit/index.blade.php' => 'protocolo do chamado',
             'livewire/audit/system-log.blade.php' => 'IP',
