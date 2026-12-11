@@ -348,6 +348,8 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
 @keyframes sheet-in { from { transform: translateY(100%); } }
 
 /* Barras do celular (Tarefa 32): as telas descontam estas duas alturas (a barra inferior leva a área segura do aparelho). No desktop não há barra; dentro da conversa (Inbox e Histórico) o cabeçalho dela é o topo e o compositor fica colado embaixo, então as duas somem. */
+/* A barra superior é fixa (sticky): âncoras e o foco por Tab param abaixo dela. */
+@media (width < 64rem) { html { scroll-padding-top: 3.5rem; } }
 body {
     --top-bar-h: 3.5rem;
     --bottom-bar-h: calc(4.25rem + env(safe-area-inset-bottom, 0px));

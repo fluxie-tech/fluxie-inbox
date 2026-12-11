@@ -1,4 +1,4 @@
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+<div class="mx-auto flex w-full max-w-3xl flex-col gap-6 max-lg:p-0 p-6">
     <div>
         <h1 class="text-xl font-semibold tracking-tight">Primeiros passos</h1>
         <p class="mt-1 text-sm text-ink-2">Três passos rápidos para deixar a instalação pronta.</p>

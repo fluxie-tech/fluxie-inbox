@@ -9,12 +9,12 @@
     $single = count($groups) === 1;
 @endphp
 
-<div class="mx-auto flex w-full max-w-[120rem] flex-col gap-4 p-6 max-lg:pt-0 lg:flex-row lg:gap-8">
+<div class="mx-auto flex w-full max-w-[120rem] flex-col gap-4 max-lg:p-0 p-6 lg:flex-row lg:gap-8">
     @if ($groups !== [])
-        {{-- Abaixo de `lg` a faixa rola na horizontal, sem a barra de rolagem, e vai até a borda da tela à direita (-me-12 pe-12 são os dois p-6 da página): o item que não cabe aparece cortado na borda, sinal de que rola. --}}
+        {{-- Abaixo de `lg` a faixa rola na horizontal, sem a barra de rolagem, e vai até a borda da tela à direita (-me-4 pe-4 é o p-4 da página): o item que não cabe aparece cortado na borda, sinal de que rola. --}}
         {{-- O título do grupo é nosso: o heading do flux:navlist.group pinta zinc. Item com 40 px em toda largura. --}}
         <flux:navlist :aria-label="$label" class="shrink-0 lg:w-56">
-            <div x-data="currentInView" class="flex gap-6 overflow-x-auto max-lg:-me-12 {{ $single ? 'max-lg:pe-2' : 'max-lg:pe-12' }} max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden lg:flex-col lg:gap-5 lg:overflow-visible">
+            <div x-data="currentInView" class="flex gap-6 overflow-x-auto max-lg:-me-4 {{ $single ? 'max-lg:pe-2' : 'max-lg:pe-4' }} max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden lg:flex-col lg:gap-5 lg:overflow-visible">
                 @foreach ($groups as $group => $items)
                     <div class="shrink-0">
                         {{-- Com um grupo só (Minha conta) o título repete o nome da navegação: no celular fica só para o leitor de tela, e a faixa não ganha uma linha em branco. --}}

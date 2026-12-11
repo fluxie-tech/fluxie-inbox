@@ -1,4 +1,4 @@
-<section class="mx-auto w-full max-w-[120rem] space-y-4 p-6" data-team-board x-data="teamBoard" data-team-tickets="{{ $openTickets->toJson() }}">
+<section class="mx-auto w-full max-w-[120rem] space-y-4 max-lg:p-0 p-6" data-team-board x-data="teamBoard" data-team-tickets="{{ $openTickets->toJson() }}">
     <x-page-header class="mb-6" title="Equipe" subtitle="Quem está online agora, em qual conversa e quantos atendimentos tem em aberto." />
 
     <ul data-panel class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" aria-label="Equipe">

@@ -69,7 +69,7 @@
         </flux:sidebar>
 
         {{-- Barra superior do celular (56 px): marca, título da tela, busca e sino. A navegação é a barra inferior; abaixo de `lg` a barra lateral fica escondida. Dentro da conversa as duas somem (app.css). --}}
-        <flux:header data-top-bar class="h-14 gap-1 border-b border-line bg-surface px-2! lg:hidden">
+        <flux:header data-top-bar class="sticky top-0 h-14 gap-1 border-b border-line bg-surface px-2! lg:hidden">
             <a href="{{ route('inbox') }}" wire:navigate aria-label="{{ trim(\App\Settings\CompanySettings::name()) }}" class="flex size-10 shrink-0 items-center justify-center rounded-lg">
                 <x-avatar :src="\App\Settings\CompanySettings::logoUrl()" :name="\App\Settings\CompanySettings::name()" shape="rounded" size="sm" single accent decorative />
             </a>

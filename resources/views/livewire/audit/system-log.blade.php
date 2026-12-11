@@ -1,4 +1,4 @@
-<section class="mx-auto w-full max-w-[120rem] space-y-4 p-6">
+<section class="mx-auto w-full max-w-[120rem] space-y-4 max-lg:p-0 p-6">
     <x-page-header class="mb-6" title="Auditoria" subtitle="Eventos do sistema: acesso, usuários, backup e restauração e configurações. Nunca se edita; os registros ficam por 365 dias.">
         <x-slot:tabs><x-audit-tabs active="sistema" /></x-slot:tabs>
     </x-page-header>

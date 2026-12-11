@@ -984,8 +984,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Dentro da conversa as barras continuam sumindo (Fase 3).
 - Outra opção: B, a tarefa sai.
 **Critérios:**
-- [ ] A 390 e a 768, rolar Contatos, Configuração e Relatórios mantém a barra no topo, sem cobrir o título nem o toast que fica.
-- [ ] Âncoras e o foco por Tab não ficam escondidos atrás da barra (`scroll-padding-top`).
+- [x] A 390 e a 768, rolar Contatos, Configuração e Relatórios mantém a barra no topo, sem cobrir o título nem o toast que fica.
+- [x] Âncoras e o foco por Tab não ficam escondidos atrás da barra (`scroll-padding-top`).
+- [x] Margem lateral só uma (16 px, `max-lg:p-4` no main e `max-lg:p-0` nas páginas) em todas as telas, incluindo Contatos.
 **Verificação:** suíte (`SidebarTest`); DevTools a 390 e 768 com toque.
 **Arquivos:** `layouts/app/sidebar.blade.php`, `app.css`
 **Depende de:** 41e

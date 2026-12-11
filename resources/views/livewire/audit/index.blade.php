@@ -1,4 +1,4 @@
-<section class="mx-auto w-full max-w-[120rem] space-y-4 p-6">
+<section class="mx-auto w-full max-w-[120rem] space-y-4 max-lg:p-0 p-6">
     <x-page-header class="mb-6" title="Auditoria" subtitle="Trilha dos eventos de ticket: assumir, transferir, encerrar e mais. Nunca se edita nem se apaga.">
         <x-slot:tabs><x-audit-tabs active="tickets" /></x-slot:tabs>
     </x-page-header>
