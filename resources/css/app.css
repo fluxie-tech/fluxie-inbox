@@ -324,6 +324,11 @@ body {
 }
 body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open])) { --top-bar-h: 0px; --bottom-bar-h: 0px; }
 body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open])) :is([data-top-bar], [data-bottom-bar]) { display: none; }
+/* "Nova conversa" da Fila no celular (Tarefa 33): 56 px, radius 18, acima da barra inferior e da área segura; a lista reserva o espaço (56 + 16 de margem + 16 de folga) para o botão não cobrir o último card. */
+@media (width < 64rem) {
+    .queue-fab { position: fixed; inset-inline-end: 1rem; bottom: calc(var(--bottom-bar-h) + 1rem); z-index: 20; width: 3.5rem !important; height: 3.5rem !important; border-radius: 18px !important; box-shadow: var(--shadow-3); }
+    .queue-list { padding-bottom: 5.5rem; }
+}
 /* O toast sobe acima da barra inferior (com a conversa aberta a regra do compositor, abaixo, vale). */
 @media (width < 64rem) {
     ui-toast-group { margin-bottom: var(--bottom-bar-h); }

@@ -630,9 +630,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - A linha 1 fica com a urgência e a densidade; a busca, a etiqueta, a Automação e a ordem ficam na linha 2, com 44 px no toque (tarefa 26).
 - O card a 390: a linha 3 (estado, setor, etiquetas, responsável) não vaza nem corta; até 6 etiquetas e depois "+N" (regra da Fase 2).
 **Critérios:**
-- [ ] A 390, um só "Nova conversa" visível (o flutuante), que não cobre o último card (a lista reserva o espaço) e abre a folha da Nova conversa.
-- [ ] O cabeçalho da Fila cabe em 3 linhas a 390, sem rolagem horizontal.
-- [ ] A 1280, o cabeçalho é o da tarefa 13b.
+- [x] A 390, um só "Nova conversa" visível (o flutuante), que não cobre o último card (a lista reserva o espaço) e abre a folha da Nova conversa.
+- [x] O cabeçalho da Fila cabe em 3 linhas a 390, sem rolagem horizontal.
+- [x] A 1280, o cabeçalho é o da tarefa 13b.
 **Verificação:** `--filter "Queue|NewConversation|DeferredWindows"` + `tests/js/new-conversation-replay`; DevTools a 390 e 768.
 **Arquivos:** `livewire/inbox/queue.blade.php`, `livewire/inbox/queue-card.blade.php`, `app.css`
 **Testes que mudam:** conferir `NewConversationModalTest` e `DeferredWindowsTest` (contam o gatilho "Nova conversa"?).

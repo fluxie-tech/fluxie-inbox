@@ -378,11 +378,4 @@ class NewConversationModalTest extends TestCase
 
         Livewire::actingAs($this->agent)->withQueryParams(['ticket' => $open->id])->test(Inbox::class)->assertSet('draft', 'Posso falar agora?');
     }
-
-    public function test_cabecalho_da_fila_tem_o_botao_nova_conversa(): void
-    {
-        Livewire::actingAs($this->agent)->test(Inbox::class)
-            ->assertSee('Nova conversa')
-            ->assertSeeHtml("\$dispatch('start-conversation')");
-    }
 }

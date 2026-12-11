@@ -38,7 +38,7 @@
             </div>
             <div class="flex shrink-0 items-center gap-1">
                 <livewire:account.queue-density />
-                <flux:button size="sm" variant="primary" icon="pencil-square" aria-label="Nova conversa" tooltip="Nova conversa" x-on:click="$dispatch('start-conversation')" />
+                <flux:button size="sm" variant="primary" icon="pencil-square" class="max-lg:hidden" aria-label="Nova conversa" tooltip="Nova conversa" x-on:click="$dispatch('start-conversation')" />
             </div>
         </div>
 
@@ -89,7 +89,10 @@
         </div>
     </header>
 
-    <div class="vt-queue-list relative min-h-0 flex-1 overflow-y-auto">
+    {{-- Abaixo de `lg` o "Nova conversa" do cabeçalho some (`hidden`: o leitor de tela vê um só) e este botão flutua acima da barra inferior; a lista reserva o espaço do fim para ele não cobrir o último card. --}}
+    <flux:button variant="primary" icon="pencil-square" class="queue-fab lg:hidden" aria-label="Nova conversa" x-on:click="$dispatch('start-conversation')" />
+
+    <div class="vt-queue-list queue-list relative min-h-0 flex-1 overflow-y-auto">
         @php
             $searching = trim($search) !== '';
         @endphp
