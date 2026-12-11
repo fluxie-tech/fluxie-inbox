@@ -177,6 +177,7 @@ class ContactsIndexTest extends TestCase
             ->assertSee('Nenhum contato ainda')->assertSee('Novo contato');
 
         $ve ? $component->assertSee('Conectar Google Contatos') : $component->assertDontSee('Conectar Google Contatos');
+        $this->assertSame(1, substr_count($component->html(), 'Novo contato'), 'um botão "Novo contato" só: o do cabeçalho');
     }
 
     public function test_busca_sem_resultado_nao_oferece_conectar_google(): void

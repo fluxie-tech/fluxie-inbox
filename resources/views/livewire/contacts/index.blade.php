@@ -34,14 +34,12 @@
             @if ($contacts->isEmpty())
                 @if ($search === '' && $tagId === null)
                     <x-empty-state icon="users" title="Nenhum contato ainda" description="Os contatos aparecem aqui quando alguém escreve para a empresa, ou você pode cadastrar o primeiro.">
-                        <x-slot:action>
-                            <div class="flex flex-wrap items-center justify-center gap-2">
-                                <flux:button size="sm" variant="primary" icon="plus" wire:click="$set('showNew', true)">Novo contato</flux:button>
-                                @can('admin')
-                                    <flux:button size="sm" icon="link" :href="route('configuracoes.google')" wire:navigate>Conectar Google Contatos</flux:button>
-                                @endcan
-                            </div>
-                        </x-slot:action>
+                        {{-- O "Novo contato" é o do cabeçalho: um botão primário só na tela. --}}
+                        @can('admin')
+                            <x-slot:action>
+                                <flux:button size="sm" icon="link" :href="route('configuracoes.google')" wire:navigate>Conectar Google Contatos</flux:button>
+                            </x-slot:action>
+                        @endcan
                     </x-empty-state>
                 @else
                     <x-empty-state icon="users" title="Nenhum contato encontrado." description="Tente outro nome ou telefone." />
