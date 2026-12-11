@@ -76,7 +76,7 @@ class TicketQueueUrgencyTest extends TestCase
         $this->assertSame(['waiting' => 0, 'overdue' => 0, 'oldestSince' => null], app(TicketQueueQuery::class)->urgency($this->me));
     }
 
-    public function test_fora_do_sla_bate_com_o_estado_do_cartao_inclusive_com_alarme_silenciado(): void
+    public function test_fora_do_sla_nao_conta_alarme_silenciado_igual_ao_menu_e_ao_sino(): void
     {
         $due = now()->subMinute();
         $overdue = $this->ticket(['sla_due_at' => $due]);
@@ -86,10 +86,10 @@ class TicketQueueUrgencyTest extends TestCase
 
         $urgency = app(TicketQueueQuery::class)->urgency($this->me);
 
-        $this->assertSame(2, $urgency['overdue']);
+        $this->assertSame(1, $urgency['overdue']);
         $this->assertSame('estourou', $overdue->slaState());
         $this->assertSame('estourou', $muted->slaState());
-        // Silenciar tira do banner e do selo do menu, mas o resumo da Fila continua mostrando o atraso.
+        // Um número só: o card segue estourado (tempo em vermelho), mas silenciado não entra em nenhuma contagem.
         $this->assertSame(1, app(SidebarState::class)->counts($this->me)['breached']);
         $this->assertSame(1, app(AlertRecipients::class)->breachedFor($this->me)->count());
     }

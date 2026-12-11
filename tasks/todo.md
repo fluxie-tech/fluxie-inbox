@@ -159,7 +159,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Critérios:**
 - [x] Só conta tickets abertos e visíveis.
 - [x] O número não muda com aba, busca ou etiqueta.
-- [x] "Fora do SLA" bate com o estado do card, inclusive com o alarme silenciado (decisão do dono); o banner e o selo do menu (`Ticket::slaBreachedFor`) não contam o silenciado, e a diferença é intencional.
+- [x] "Fora do SLA" não conta o alarme silenciado, igual ao sino, ao menu (`Ticket::slaBreachedFor`) e ao selo da barra inferior (decisão do dono, 11/12, que revoga a diferença intencional); o card segue com o tempo em vermelho.
 - [x] O passar do tempo não muda o digest.
 **Verificação:** testes novos de `urgency()` e `showOverdue()`; `--filter "Queue|Sla"`
 **Arquivos:** `Ticket.php`, `TicketQueueQuery.php`, `QueueDigest.php`, `Queue.php`
