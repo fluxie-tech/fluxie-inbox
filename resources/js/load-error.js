@@ -35,12 +35,17 @@ function show(component) {
     const box = template.content.firstElementChild.cloneNode(true);
 
     box.querySelector('[data-load-error-retry]').addEventListener('click', () => {
-        // O botão some: o foco vai para o próprio componente (não para o body). Se falhar de novo, o aviso devolve o foco ao botão.
-        root.tabIndex = -1;
-        root.style.outline = 'none';
-        root.focus({ preventScroll: true });
         box.remove();
-        component.$wire.$refresh();
+        // O botão some: terminado o refresh, o foco vai para o próprio componente (não para o body). Se falhar de novo, o aviso devolve o foco ao botão.
+        component.$wire.$refresh().then(() => {
+            if (!root.isConnected || root.querySelector(':scope > [data-load-error]')) {
+                return;
+            }
+
+            root.tabIndex = -1; // o morph tira o atributo, que o servidor não conhece
+            root.style.outline = 'none';
+            root.focus({ preventScroll: true });
+        }, () => {}); // a falha já é tratada pelo aviso
     });
     root.prepend(box);
     box.querySelector('[data-load-error-retry]').focus({ preventScroll: true });
