@@ -173,13 +173,16 @@
         </header>
 
         <div class="border-b border-line bg-surface-2 px-4 py-2 text-xs text-ink-2" role="status">
-            Encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif
-            · duração {{ $ticket->durationLabel() }}
-            @if ($ticket->closeReason)
-                <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
-            @elseif ($ticket->closed_reason)
-                <x-status-badge tone="neutral">{{ $ticket->closed_reason->label() }}</x-status-badge>
-            @endif
+            {{-- Cada parte é inteira (`flex-wrap`); o "·" fica pendurado à esquerda da duração e é cortado quando ela desce para a segunda linha (`overflow-x-clip`). --}}
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 overflow-x-clip">
+                <span>Encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif</span>
+                <span class="relative whitespace-nowrap before:absolute before:end-[calc(100%+0.3125rem)] before:content-['·']">duração {{ $ticket->durationLabel() }}</span>
+                @if ($ticket->closeReason)
+                    <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
+                @elseif ($ticket->closed_reason)
+                    <x-status-badge tone="neutral">{{ $ticket->closed_reason->label() }}</x-status-badge>
+                @endif
+            </div>
         </div>
 
         @if ($hasMore)

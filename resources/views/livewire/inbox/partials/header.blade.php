@@ -100,7 +100,7 @@
         @endif
     </div>
 </div>
-    <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" class="lg:mt-0.5 lg:ps-15">
+    <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" class="lg:mt-0.5 lg:ms-15">
         @if ($waiting)
             @php
                 $waitIcon = $slaState === 'estourou' ? 'exclamation-triangle' : 'clock';
