@@ -3,7 +3,7 @@
 @endphp
 
 <div
-    class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? '2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : '' }}"
+    class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : '' }}"
     x-data="ticketDetails"
     x-bind:style="details ? '' : '--details-w: 0px'"
 >
@@ -126,8 +126,8 @@
                     <x-contact-chips :contact="$ticket->contact" testid="history-panel-chip" class="mt-0.5" />
                 </div>
 
-                <flux:button size="sm" variant="subtle" icon="information-circle" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
-                <flux:button size="sm" variant="subtle" icon="information-circle" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
+                <flux:button size="sm" variant="subtle" icon="information-circle" class="xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
+                <flux:button size="sm" variant="subtle" icon="information-circle" class="max-xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-expanded="details.toString()" x-bind:aria-label="details ? 'Recolher detalhes' : 'Mostrar detalhes'" />
             </header>
 
             <div class="border-b border-line bg-surface-2 px-4 py-2 text-xs text-ink-2" role="status">

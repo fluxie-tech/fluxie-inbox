@@ -9,13 +9,13 @@
     id="ticket-details"
     aria-label="Detalhes do ticket"
     class="overflow-y-auto border-s border-line bg-surface p-4"
-    x-bind:class="sheet ? 'flex flex-col fixed inset-0 z-40' : (details ? 'hidden 2xl:flex 2xl:flex-col' : 'hidden')"
+    x-bind:class="sheet ? 'flex flex-col fixed inset-0 z-40' : (details ? 'hidden xl:flex xl:flex-col' : 'hidden')"
     x-trap="trapped"
     x-on:modal-open.window="modal = true"
     x-on:close.window.capture="modalClosed"
     x-on:keydown.escape="closeSheet($event)"
 >
-    <flux:button size="sm" variant="subtle" icon="arrow-left" class="mb-3 self-start 2xl:hidden" x-on:click="sheet = false">Voltar à conversa</flux:button>
+    <flux:button size="sm" variant="subtle" icon="arrow-left" class="mb-3 shrink-0 self-start xl:hidden" x-on:click="sheet = false">Voltar à conversa</flux:button>
 
     {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha entre a parte de cima (Contato, Etiquetas da conversa) e a de baixo (Etiquetas do contato, Atendimentos), e assim a ordem do DOM (e da tabulação) é a da tela. --}}
     <livewire:contacts.contact-card :contact-id="$ticket->contact_id" :compact="true" :readonly="$readonly" :current-ticket-id="$ticket->id" :key="'contact-'.$ticket->contact_id">

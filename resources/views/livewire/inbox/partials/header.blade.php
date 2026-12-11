@@ -40,8 +40,8 @@
     @endif
 
     <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
-        <flux:button size="sm" variant="subtle" icon="view-columns" class="2xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
-        <flux:button size="sm" variant="subtle" icon="view-columns" class="max-2xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-pressed="details.toString()" aria-label="Detalhes" title="Detalhes" />
+        <flux:button size="sm" variant="subtle" icon="view-columns" class="xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
+        <flux:button size="sm" variant="subtle" icon="view-columns" class="max-xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-pressed="details.toString()" aria-label="Detalhes" title="Detalhes" />
 
         @if ($canTransfer)
             <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" wire:click="openPanel('transfer')">Transferir</flux:button>
