@@ -94,22 +94,22 @@
         <div class="min-h-0 flex-1 overflow-y-auto">
             <x-skeleton-rows shape="table" wire:loading.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" />
 
-            {{-- De `lg` até `xl` o Motivo sai da tabela (cabe no painel da conversa): sem ele o Contato e o "Encerrado em" ficam inteiros sem rolar. Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
-            <div wire:loading.remove.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" class="p-3 lg:m-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-0">
+            {{-- A tabela responde à largura do contêiner (`@container`), não à da tela: com a barra lateral aberta ou o painel da conversa ao lado, o Motivo sai abaixo de 68rem e depois a Duração abaixo de 54rem (a duração segue no painel), para o Contato ficar legível (mínimo de 12rem). Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
+            <div wire:loading.remove.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" class="@container p-3 lg:m-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-0">
                 {{-- Sem tickets não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
                 @if ($tickets->isEmpty())
                     <x-empty-state icon="archive-box" title="Nenhum ticket encerrado com esses filtros." description="Ajuste o período ou os filtros." />
                 @else
-                    <flux:table data-testid="history-table" role="table" class="table-cards w-full lg:min-w-[48rem] xl:min-w-[60rem]">
+                    <flux:table data-testid="history-table" role="table" class="table-cards w-full">
                         {{-- <thead> à mão: o flux:table.columns não repassa atributos ao <tr>, e o `role="row"` precisa estar nele. --}}
                         <thead role="rowgroup" class="bg-canvas" data-flux-columns>
                             <tr role="row">
-                                <flux:table.column role="columnheader" class="lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Contato</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="lg:min-w-48 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Contato</span></flux:table.column>
                                 <flux:table.column role="columnheader" class="w-28 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Protocolo</span></flux:table.column>
                                 <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Setor</span></flux:table.column>
                                 <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Atendente</span></flux:table.column>
-                                <flux:table.column role="columnheader" class="w-56 max-xl:lg:hidden lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Motivo</span></flux:table.column>
-                                <flux:table.column role="columnheader" class="w-24 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Duração</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-56 @max-[68rem]:lg:hidden lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Motivo</span></flux:table.column>
+                                <flux:table.column role="columnheader" class="w-24 @max-[54rem]:lg:hidden lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Duração</span></flux:table.column>
                                 <flux:table.column role="columnheader" class="w-36 lg:px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Encerrado em</span></flux:table.column>
                             </tr>
                         </thead>
@@ -127,7 +127,7 @@
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Protocolo</span><span class="font-mono text-xs tabular-nums text-ink-2">{{ $item->protocol }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Setor</span><span class="text-xs text-ink-2">{{ $item->sector?->name ?? 'Sem setor' }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" :data-empty="$item->assignee ? null : true" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Atendente</span><span class="text-xs text-ink-2">{{ $item->assignee?->name ?? '—' }}</span></flux:table.cell>
-                                    <flux:table.cell role="cell" :data-empty="$item->closeReason || $item->closed_reason ? null : true" class="max-xl:lg:hidden lg:px-4! lg:py-[11px] border-line!">
+                                    <flux:table.cell role="cell" :data-empty="$item->closeReason || $item->closed_reason ? null : true" class="@max-[68rem]:lg:hidden lg:px-4! lg:py-[11px] border-line!">
                                         @if ($item->closeReason)
                                             <x-status-badge tone="neutral">{{ $item->closeReason->name }}</x-status-badge>
                                         @elseif ($item->closed_reason)
@@ -136,7 +136,7 @@
                                             <span class="text-xs text-ink-3">—</span>
                                         @endif
                                     </flux:table.cell>
-                                    <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Duração</span><span class="tabular-nums text-xs text-ink-2">{{ $item->durationLabel() }}</span></flux:table.cell>
+                                    <flux:table.cell role="cell" class="@max-[54rem]:lg:hidden lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Duração</span><span class="tabular-nums text-xs text-ink-2">{{ $item->durationLabel() }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m/Y H:i') }}</span></flux:table.cell>
                                 </flux:table.row>
                             @endforeach
