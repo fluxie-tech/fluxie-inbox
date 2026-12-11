@@ -82,7 +82,7 @@ class User extends Authenticatable implements PasskeyUser
         return 'users.'.$this->id;
     }
 
-    /** Cala o som do alerta crítico por 15 min ou 1 h; qualquer outro prazo é recusado. A faixa visual não depende disto. */
+    /** Cala o som do alerta crítico por 15 min ou 1 h; qualquer outro prazo é recusado. O aviso no sino não depende disto. */
     public function muteCriticalFor(int $minutes): bool
     {
         if (! in_array($minutes, [15, 60], true)) {

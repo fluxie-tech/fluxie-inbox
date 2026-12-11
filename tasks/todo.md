@@ -890,8 +890,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - `docs/redesenho/03-telas.md`: linhas 14-15 (WhatsApp desconectado e Reconectando passam a ser estado no sino e toast; "Reconectando" não aparece nos primeiros 30 s); linha 217 (a Automação não abre abaixo de 1024 px, com a mensagem e o botão para a Fila); linha 223 (submenu com "Motivos de encerramento").
 - Meus alertas › "Silenciar o alerta crítico": "A faixa vermelha continua até a conexão voltar." vira "O aviso no sino continua até a conexão voltar."; o comentário de `User::muteCriticalFor` acompanha.
 **Critérios:**
-- [ ] Nenhuma linha da especificação manda faixa global, editor só leitura no celular ou Encerramento junto com Motivos.
-- [ ] O texto de Meus alertas não cita faixa.
+- [x] Nenhuma linha da especificação manda faixa global, editor só leitura no celular ou Encerramento junto com Motivos.
+- [x] O texto de Meus alertas não cita faixa.
 **Verificação:** grep "faixa" em `docs/redesenho/0[23]*.md` e em `pages/settings/⚡alerts.blade.php`; `--filter "AlertSettingsPage"`.
 **Arquivos:** `docs/redesenho/02-componentes.md`, `docs/redesenho/03-telas.md`, `resources/views/pages/settings/⚡alerts.blade.php`, `app/Models/User.php` (comentário)
 **Depende de:** 41d

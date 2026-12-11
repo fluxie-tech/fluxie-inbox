@@ -11,8 +11,8 @@ Em **toda** tela logada, cinco estados têm de existir. Os quatro primeiros apar
 | Vazio | Componente de estado vazio, com uma frase do que vai acontecer e a ação, só se houver |
 | Carregando | Skeleton no formato do conteúdo, sem spinner de página inteira |
 | Erro | Estado vazio com ícone `danger-soft`, “Não deu para carregar…”, “Nada se perdeu.” e o botão “Tentar de novo” |
-| WhatsApp desconectado | Faixa `danger` no topo da área de conteúdo, igual em todas as telas. Administrador vê “Ver canais” |
-| Tempo real reconectando | Faixa `warn` com spinner, “Reconectando ao servidor… Pode continuar escrevendo.” |
+| WhatsApp desconectado | Estado em “Agora” no sino, com ponto vermelho, e toast que fica até ser fechado, igual em todas as telas. Administrador vê “Ver canais” |
+| Tempo real reconectando | Nos primeiros 30 s nada aparece; depois vira “Sem conexão com o servidor” em “Agora” e no toast |
 
 ---
 
@@ -80,8 +80,7 @@ A lista:
     O botão de detalhes (`view-columns`, `aria-pressed`) fica sempre à direita.
 - **Faixas** abaixo do cabeçalho:
   - Automação atendendo (`bot`): “Se você responder, assume a conversa.”;
-  - Encerrado (`ok`): “Encerrado · motivo. Se o cliente escrever de novo, abre um ticket novo.”;
-  - as faixas globais.
+  - Encerrado (`ok`): “Encerrado · motivo. Se o cliente escrever de novo, abre um ticket novo.”.
 - **Mensagens:** fundo `talk`, a primeira página com as 50 mais recentes e “Ver mensagens anteriores” no topo (botão `xs`), como hoje. Divisor de dia, eventos de sistema e bolhas conforme `02-componentes.md`. “Fulano está digitando…” fica no fim da lista.
 - **Compositor** conforme `02-componentes.md`.
 
@@ -214,13 +213,13 @@ Mesmo layout do Acesso, com um indicador de passos (“1 de 3”) acima do cart�
   - Conexões de 2 px `line-strong`; a selecionada em `accent`.
   - Painel de propriedades de 360 px à direita e minimapa no canto inferior esquerdo (≥ 1100 px).
   - Barra superior com nome, estado, “Testar”, “Salvar” e “Publicar” (primário).
-  - **Celular:** só leitura, com faixa “Para editar, use um computador”.
+  - **Abaixo de 1024 px:** a Automação não abre (nem a lista nem o editor): mostra “A Automação abre só no computador” e o botão “Ir para a Fila”. Não está no “Mais”; a busca Ctrl+K ainda a lista e abre com o aviso.
 
 ## Configuração
 
 A página de configuração tem um padrão só (`settings-page`). Ele resolve os “dois padrões” de hoje:
 
-- submenu à esquerda (grupos **Atendimento**: Setores, Horário e SLA, Feriados, Encerramento automático, Respostas rápidas, Etiquetas; **Equipe**: Usuários; **Canais e integrações**: Canais, Google Contatos; **Empresa e sistema**: Empresa, Anexos e retenção, Backup, Sistema);
+- submenu à esquerda (grupos **Atendimento**: Setores, Horário e SLA, Feriados, Encerramento automático, Motivos de encerramento, Respostas rápidas, Etiquetas; **Equipe**: Usuários; **Canais e integrações**: Canais, Google Contatos; **Empresa e sistema**: Empresa, Anexos e retenção, Backup, Sistema);
 - conteúdo em 720 px, com título, uma frase de explicação e seções em cartões;
 - salvar por seção, sem botão global perdido no fim.
 

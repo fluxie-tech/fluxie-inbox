@@ -113,7 +113,7 @@ new #[Title('Meus alertas')] class extends Component {
                 </div>
             </x-panel>
 
-            <x-panel title="Silenciar o alerta crítico" subtitle="Cala só o som do WhatsApp caído. A faixa vermelha continua até a conexão voltar.">
+            <x-panel title="Silenciar o alerta crítico" subtitle="Cala só o som do WhatsApp caído. O aviso no sino continua até a conexão voltar.">
                 <div class="flex flex-wrap items-center gap-2 px-4 py-3">
                     <flux:button type="button" wire:click="mute(15)" icon="bell-slash" size="sm">15 minutos</flux:button>
                     <flux:button type="button" wire:click="mute(60)" icon="bell-slash" size="sm">1 hora</flux:button>
