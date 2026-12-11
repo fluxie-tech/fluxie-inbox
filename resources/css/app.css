@@ -825,6 +825,8 @@ html:has([data-page-layout]) {
     /* Transferir e Encerrar da folha de detalhes: 48 px (decisão 5), acima dos 44 da regra de cima. */
     :is(button, a).h-8.sheet-action { height: 3rem; }
     :is(input, select).h-8, :is(input, select).h-10 { height: 2.75rem; }
+    /* Código de duas etapas: a célula do Flux tem 32 px de largura (`w-8!`, que o `!important` em camada deixa acima de qualquer largura nossa; por isso `min-width`); no toque vai a 44, encolhendo só em telas de 320 px para os 6 caberem sob 16 px de margem. */
+    [data-flux-otp] > div { min-width: clamp(2rem, calc((100vw - 4.5rem) / 6), 2.75rem); }
     :where(button, a).h-6, a.min-h-6, .urg-overdue, .bubble-action,
     [data-audio-player] :is(button, [role="slider"]), [data-document-card] > :is(button, a), [data-pdf-preview] :is(button, a) { position: relative; }
     :where(button, a).h-6::before, a.min-h-6::before, .urg-overdue::before, .bubble-action::before,

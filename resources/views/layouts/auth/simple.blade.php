@@ -4,17 +4,25 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-canvas text-ink antialiased">
-        <div class="flex min-h-svh flex-col items-center justify-center gap-8 p-6 md:justify-between md:px-12 md:py-10">
-            <a href="{{ route('home') }}" class="flex items-center gap-2.5 md:self-start" wire:navigate data-auth-brand>
-                <x-avatar :src="\App\Settings\CompanySettings::logoUrl()" :name="\App\Settings\CompanySettings::name()" shape="rounded" size="sm" single accent decorative />
-                <span class="text-sm font-semibold tracking-tight">{{ \App\Settings\CompanySettings::name() }}</span>
-            </a>
+        <div class="flex min-h-svh flex-col items-center gap-8 px-4 py-8 sm:py-12">
+            <div class="flex w-full max-w-[400px] flex-1 flex-col justify-center gap-6">
+                <a href="{{ route('home') }}" class="flex flex-col items-center gap-3 self-center" wire:navigate data-auth-brand>
+                    <x-avatar :src="\App\Settings\CompanySettings::logoUrl()" :name="\App\Settings\CompanySettings::name()" shape="rounded" size="lg" single accent decorative />
+                    <span class="text-base font-semibold tracking-tight">{{ \App\Settings\CompanySettings::name() }}</span>
+                </a>
 
-            <div class="w-full max-w-[400px] rounded-xl border border-line bg-surface p-7 shadow-xs" data-auth-card>
-                {{ $slot }}
+                {{-- Indicador de passos ("1 de 3"), opcional: <x-slot:steps>. --}}
+                @isset($steps)
+                    <div class="text-center text-xs text-ink-3" data-auth-steps>{{ $steps }}</div>
+                @endisset
+
+                {{-- Abaixo de sm não há cartão: o conteúdo cai direto sobre o canvas. --}}
+                <div class="w-full sm:rounded-xl sm:border sm:border-line sm:bg-surface sm:p-8 sm:shadow-xs" data-auth-card>
+                    {{ $slot }}
+                </div>
             </div>
 
-            <footer class="text-center text-xs leading-relaxed text-ink-3 md:flex md:justify-between md:self-stretch" data-auth-footer>
+            <footer class="text-center text-xs leading-relaxed text-ink-3" data-auth-footer>
                 <p>{{ \App\Settings\CompanySettings::name() }}</p>
                 <p>Todo acesso é registrado na auditoria</p>
             </footer>

@@ -941,8 +941,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - O rodapé "Todo acesso é registrado na auditoria" continua (não é função nova).
 - `layouts/auth/card.blade.php` e `split.blade.php` não são usados: ficam como estão.
 **Critérios:**
-- [ ] Entrar, Confirmar senha, Duas etapas e Instalar mostram o layout novo a 1280 e a 390.
-- [ ] A 390 não há cartão nem rolagem horizontal; os campos e o botão têm 44 px no toque.
+- [x] Entrar, Confirmar senha, Duas etapas e Instalar mostram o layout novo a 1280 e a 390. (Instalar: pelo mesmo layout e testes verdes; não conferido no Chrome, pede banco descartável.)
+- [x] A 390 não há cartão nem rolagem horizontal; os campos e o botão têm 44 px no toque. (Inclui as células do código de duas etapas, 44 px; a 320 px encolhem a 41.)
 **Verificação:** `--filter "LoginScreen|TwoFactorChallenge|PasswordConfirmation|Install"`; DevTools.
 **Arquivos:** `layouts/auth/simple.blade.php`, `app.css` (se precisar)
 **Decisões:** nenhuma.
