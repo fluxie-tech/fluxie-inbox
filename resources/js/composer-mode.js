@@ -12,6 +12,9 @@ import { createQuickReplyCache, filterQuickReplies, quickReplyQuery } from './qu
 import { isReloadingForVersion } from './reload-marker.js';
 import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, newSendKey, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
+// Toque (ponteiro grosso): o Enter quebra a linha e o envio é pelo botão; o teclado do celular não tem Shift+Enter. A mesma regra decide o foco ao abrir.
+const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches === true;
+
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // O último ticket aberto por um `init`: o footer é recriado em tempo real (colega assume ou devolve) e aí o foco não salta.
@@ -144,7 +147,8 @@ document.addEventListener('alpine:init', () => {
 
                 lastOpenedTicket = ticketId;
 
-                if (firstOpen && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
+                // No toque o foco abriria o teclado por cima da conversa: o campo só ganha foco por toque.
+                if (firstOpen && !isTouch() && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
                     this.focusField();
                 }
             });
@@ -479,7 +483,7 @@ document.addEventListener('alpine:init', () => {
             this.field()?.focus();
         },
 
-        // Enter envia (Shift+Enter quebra a linha); não envia enquanto há arquivo subindo.
+        // Enter envia (Shift+Enter quebra a linha; no toque o Enter também quebra); não envia enquanto há arquivo subindo.
         enter(event, uploading) {
             // Com a lista do @ aberta, Enter escolhe a pessoa e não envia a nota.
             if (this.mentionOpen) {
@@ -497,7 +501,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            if (event.shiftKey) {
+            if (event.shiftKey || isTouch()) {
                 return;
             }
 
