@@ -822,9 +822,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - A regra "quais estados valem e se o ponto acende" fica numa função pura em `alerts-rules.js`.
 - Perguntas P3 e P6 (`plan.md`): escrita para as recomendadas (o evento continua em "Recentes" junto do estado; dentro da conversa no celular não entra aviso novo).
 **Critérios:**
-- [ ] Com um canal caído, qualquer papel vê o estado em "Agora" e o ponto vermelho em qualquer tela; abrindo direto uma conversa a 390 (barra superior e sino escondidos), o som vale e, ao voltar à Fila, o ponto já está aceso. "Ver canais" só para admin; silenciar 15 min / 1 h cala o som e o estado continua.
-- [ ] SLA: o estado mostra os estourados que a pessoa vê (regra de `breachedFor`) e some ao zerar, sem recarregar.
-- [ ] O som repetido toca e para nas mesmas condições de hoje (canal caído, SLA estourado).
+- [x] Com um canal caído, qualquer papel vê o estado em "Agora" e o ponto vermelho em qualquer tela; abrindo direto uma conversa a 390 (barra superior e sino escondidos), o som vale e, ao voltar à Fila, o ponto já está aceso. "Ver canais" só para admin; silenciar 15 min / 1 h cala o som e o estado continua.
+- [x] SLA: o estado mostra os estourados que a pessoa vê (regra de `breachedFor`) e some ao zerar, sem recarregar.
+- [x] O som repetido toca e para nas mesmas condições de hoje (canal caído, SLA estourado).
 **Verificação:** `--filter "Banner|Bell|ConnectionState|ChannelDownGrace|AlertRecipients"` + `tests/js/alerts-rules`; DevTools (canal desconectado, ticket estourado, conversa aberta a 390).
 **Arquivos:** `livewire/alerts/banner.blade.php` (publica o store), `livewire/alerts/bell.blade.php` ("Agora" e ponto), `resources/js/alerts.js` (store e `STATES`), `resources/js/alerts-rules.js`, `tests/js/alerts-rules.test.mjs`
 **Testes que mudam:** `BannerTest`: os cenários de regra (canal caído para qualquer papel, SLA só de quem toca, silenciar 15/60, "Ver canais" só admin) passam a conferir o estado do componente (`assertViewHas`, propriedades), não `data-alert`; `BellTest` não muda a regra do visto.

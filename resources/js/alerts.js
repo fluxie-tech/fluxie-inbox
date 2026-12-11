@@ -1,9 +1,9 @@
 // Som e balão dos alertas, um módulo só (o "olhar" fica nas faixas do servidor; aqui só se decide tocar ou não).
 // As regras puras estão em alerts-rules.js. Dois tipos de gatilho:
-//   - estado: a faixa visível na página (`[data-alert=…]`) liga e desliga o som repetido, então quem abre a tela no meio
-//     de uma queda também ouve, e a repetição para sozinha quando a faixa some;
+//   - estado: o que o Banner publica (canal caído, SLA estourado, `data-alert-state`) liga e desliga o som repetido, então quem abre
+//     a tela no meio de uma queda também ouve, e a repetição para sozinha quando o estado some;
 //   - evento: mensagem, fila, atribuição e SLA chegam pelo canal privado do usuário e tocam uma vez.
-import { MAX_REPEATS, RECONNECT_GRACE_MS, audioStripHidden, connectionPhase, nextOffline, openAudio, repeatMs, shouldRefreshOnReturn, soundFor, wantsBalloon } from './alerts-rules';
+import { MAX_REPEATS, RECONNECT_GRACE_MS, alertStates, audioStripHidden, connectionPhase, parseAlertState, nextOffline, openAudio, repeatMs, shouldRefreshOnReturn, soundFor, wantsBalloon } from './alerts-rules';
 
 const DEFAULTS = { sound: {}, volume: 70, repeat: true, desktop_notifications: false, mute_critical_until: null };
 
@@ -13,6 +13,22 @@ const TONES = {
     sla: [[660, 0.16], [880, 0.16]],
     critico: [[988, 0.2], [740, 0.2], [988, 0.2]],
 };
+
+// Estados do servidor que o Banner publica (canais caídos, SLA estourado): o sino e o som leem daqui, não das faixas.
+// O store vive fora do body, então sobrevive ao `wire:navigate`.
+let published = { down: [], breached: 0 };
+
+document.addEventListener('alpine:init', () => window.Alpine.store('alertState', { ...published }));
+
+function publish(state) {
+    published = state;
+
+    const store = window.Alpine?.store('alertState');
+
+    if (store) {
+        Object.assign(store, state);
+    }
+}
 
 const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content;
 
@@ -34,6 +50,19 @@ function start(id) {
     let droppedAt = null; // o instante da queda atual da conexão com o servidor; também é a assinatura do aviso (uma queda nova tem outra)
     let graceTimer = null;
     const loops = new Map();
+    let rawState = null;
+
+    // O nó do Banner some e volta no meio de um `wire:navigate`: sem ele vale o último estado, para o som não parar e recomeçar.
+    function readState() {
+        const raw = document.querySelector('[data-alert-state]')?.dataset.alertState;
+
+        if (raw !== undefined && raw !== rawState) {
+            rawState = raw;
+            publish(parseAlertState(raw, published));
+        }
+    }
+
+    const states = () => alertStates(published, connectionPhase(offline, droppedAt, Date.now()));
 
     const openTicket = () => {
         const value = document.querySelector('[data-open-ticket]')?.dataset.openTicket;
@@ -160,8 +189,8 @@ function start(id) {
     }
 
     const STATES = [
-        { key: 'connection', kind: 'connection_down', active: () => connectionPhase(offline, droppedAt, Date.now()) === 'down' || document.querySelector('[data-alert="connection-down"]') !== null },
-        { key: 'sla', kind: 'sla_breached', active: () => document.querySelector('[data-alert="sla-breached"]') !== null },
+        { key: 'connection', kind: 'connection_down', active: () => states().soundConnection },
+        { key: 'sla', kind: 'sla_breached', active: () => states().sla },
     ];
 
     function render() {
@@ -195,6 +224,8 @@ function start(id) {
     }
 
     function sync() {
+        readState();
+
         for (const state of STATES) {
             state.active() ? loop(state.key, state.kind) : stop(state.key);
         }

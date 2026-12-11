@@ -4,6 +4,10 @@
 import { bellNewWhileOpen, bellOpenChanged } from './bell-seen';
 import { consumeEscape } from './escape-consumer.js';
 import { panelPosition } from './bell-position.js';
+import { alertStates } from './alerts-rules.js';
+
+// "Agora" do sino: os estados vêm do store que o alerts.js alimenta a partir do Banner.
+const alertState = () => window.Alpine.store('alertState');
 
 const RECOVERED_MS = 10000;
 
@@ -26,6 +30,37 @@ document.addEventListener('alpine:init', () => {
 
             this.$watch('open', (open) => bellOpenChanged(open, this.seenState, deps));
             this.$wire.on('bell-new-while-open', () => bellNewWhileOpen(this.seenState, deps));
+        },
+
+        get states() {
+            return alertStates(alertState(), 'ok');
+        },
+
+        get hasProblem() {
+            return this.states.dot;
+        },
+
+        get showWhatsapp() {
+            return this.states.whatsapp;
+        },
+
+        get showSla() {
+            return this.states.sla;
+        },
+
+        get whatsappText() {
+            return `WhatsApp desconectado: ${alertState().down.join(', ')}`;
+        },
+
+        get slaText() {
+            const count = alertState().breached;
+
+            return count === 1 ? '1 conversa fora do SLA' : `${count} conversas fora do SLA`;
+        },
+
+        // O silêncio é do Banner (grava a preferência e avisa o alerts.js): aqui só se pede.
+        mute(minutes) {
+            window.Livewire.dispatchTo('alerts.banner', 'mute-critical', { minutes });
         },
 
         get menuStyle() {
