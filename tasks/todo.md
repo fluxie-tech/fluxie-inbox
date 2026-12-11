@@ -696,9 +696,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - No toque, o Enter segue a decisão 7 (opção A: quebra a linha, e o envio é pelo botão). As listas do `/` e do `@` continuam escolhendo com Enter.
 - A barra de assumir ("Sem responsável · Assumir", "Conversa de Paula · Assumir de Paula") cabe em uma linha a 390, com o botão de 44 px.
 **Critérios:**
-- [ ] No toque, o Enter quebra a linha (opção A) e o botão envia; no desktop, o Enter envia como hoje.
-- [ ] Com uma lista do `/` ou do `@` aberta, o Enter escolhe o item nos dois.
-- [ ] A 390, a linha do compositor tem todos os alvos de 44 px e o campo com pelo menos 160 px de largura; o modo nota continua `warn-soft` com "Salvar nota".
+- [x] No toque, o Enter quebra a linha (opção A) e o botão envia; no desktop, o Enter envia como hoje.
+- [x] Com uma lista do `/` ou do `@` aberta, o Enter escolhe o item nos dois.
+- [x] A 390, a linha do compositor tem todos os alvos de 44 px e o campo com pelo menos 160 px de largura; o modo nota continua `warn-soft` com "Salvar nota".
 **Verificação:** `--filter "InboxComposerLayout|InboxComposerMode|InboxQuickReplies|ClaimOnReply"` + `tests/js/composer-*`; DevTools a 390 e 768.
 **Arquivos:** `partials/composer.blade.php`, `resources/js/composer-mode.js`, `app.css`, `tests/js/composer-*.test.mjs`
 **Testes que mudam:** `InboxComposerLayoutTest`, `InboxComposerModeTest` (dica e emoji) e o teste de Enter em `tests/js`.
