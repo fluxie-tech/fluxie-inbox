@@ -299,6 +299,7 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
         border-radius: 9999px;
         background-color: var(--color-line-strong);
     }
+    html.sheet-open { overflow: hidden; }
     /* Com o seletor do Flux no início, para vencer o véu de 10 % dele. */
     [data-flux-modal] > dialog.sheet::backdrop { background-color: rgb(0 0 0 / .4); }
 }

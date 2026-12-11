@@ -19,9 +19,16 @@ document.addEventListener('alpine:init', () => {
         init() {
             const presence = this.$el.dataset.clientPresence;
 
+            // Folha aberta: a página por trás não rola (a classe só vale abaixo de `lg`, em app.css).
+            this.$watch('sheet', (open) => document.documentElement.classList.toggle('sheet-open', open));
+
             if (presence !== undefined) {
                 window.Alpine.store('clientPresence').seed(JSON.parse(presence), Number(this.$el.dataset.presenceTtl));
             }
+        },
+
+        destroy() {
+            document.documentElement.classList.remove('sheet-open');
         },
 
         // O ticket aberto é do servidor (`x-effect` da raiz do Inbox): o store `openTicket` destaca o card da Fila sem redesenhá-la.
