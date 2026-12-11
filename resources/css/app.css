@@ -338,7 +338,7 @@ body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-o
 }
 /* O toast sobe acima da barra inferior (com a conversa aberta a regra do compositor, abaixo, vale). */
 @media (width < 64rem) {
-    ui-toast-group { margin-bottom: var(--bottom-bar-h); }
+    ui-toast-group { margin-bottom: calc(var(--bottom-bar-h) + 0.5rem); }
 }
 
 /* Toast (docs/redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */

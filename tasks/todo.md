@@ -713,8 +713,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
   - o de hoje, no desktop.
 - Largura até 360 px, menos 2 rem de margem.
 **Critérios:**
-- [ ] A 390, o toast "Transferido para…" e o "Nota apagada." (com "Desfazer") não cobrem o campo nem a barra inferior.
-- [ ] A 1280, nada muda.
+- [x] A 390, o toast "Transferido para…" e o "Nota apagada." (com "Desfazer") não cobrem o campo nem a barra inferior. (Altura real do rodapé por ResizeObserver em `toast-position.js`; o X ganha "Fechar".)
+- [x] A 1280, nada muda. (Exceção: o rodapé real tem 153 px, não 105; o toast sobe 17 px a mais e deixa de tocar o compositor.)
 **Verificação:** DevTools a 390 (transferir, apagar nota), 768 e 1280.
 **Arquivos:** `app.css`
 **Depende de:** 36
