@@ -2,19 +2,23 @@
 
 namespace Tests\Feature\History;
 
+use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\History\Index;
+use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\Sector;
+use App\Models\Ticket;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Os filtros do Histórico moram num popover "Filtros": o padrão não conta como ativo, "Limpar" volta ao padrão. */
+/** Os filtros do Histórico ficam numa linha visível e aplicam na hora: o padrão não conta como ativo, "Limpar filtros" volta ao padrão. */
 class HistoryFiltersTest extends TestCase
 {
     use RefreshDatabase;
@@ -29,46 +33,13 @@ class HistoryFiltersTest extends TestCase
         return CarbonImmutable::now(config()->string('app.display_timezone'))->subDays(30)->toDateString();
     }
 
-    public function test_a_tela_tem_a_busca_e_um_botao_filtros_com_os_campos_dentro_do_dialogo(): void
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->page()->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
-
-        $this->assertSame(1, $xpath->query('//input[@aria-label="Buscar no histórico"]')->length);
-        $this->assertSame(1, $xpath->query('//button[@data-popover-trigger and contains(normalize-space(.), "Filtros")]')->length);
-
-        foreach (['De', 'Até', 'Setor', 'Motivo', 'Atendente'] as $label) {
-            $found = $xpath->query('//*[@role="dialog"]//label[contains(normalize-space(.), "'.$label.'")] | //*[@role="dialog"]//*[normalize-space(text())="'.$label.'"]');
-
-            $this->assertGreaterThan(0, $found->length, "campo {$label} fora do diálogo de filtros");
-        }
-    }
-
-    /**
-     * Os campos são `wire:model` adiado: o valor só vai ao servidor numa requisição. Para ele não vazar numa requisição qualquer (a busca, um
-     * clique numa linha), o popover aplica ao fechar com mudança (Esc, clique fora ou Aplicar) e "Limpar" descarta.
-     */
-    public function test_campos_adiados_e_o_popover_aplica_ao_fechar_com_mudanca(): void
-    {
-        $html = $this->page()->html();
-
-        foreach (['from', 'to', 'sectorId', 'outcome', 'userId'] as $field) {
-            $this->assertStringContainsString('wire:model="'.$field.'"', $html, $field);
-            $this->assertStringNotContainsString('wire:model.live="'.$field.'"', $html, $field);
-        }
-
-        $this->assertStringContainsString('x-on:click="apply"', $html);
-        $this->assertStringContainsString('x-on:click="reset"', $html);
-    }
-
     public function test_com_os_padroes_nao_ha_filtro_ativo(): void
     {
         $page = $this->page();
 
         $this->assertSame($this->defaultFrom(), $page->get('from'));
         $this->assertSame(0, $page->viewData('activeFilters'));
-        $page->assertDontSee('Filtros ·');
+        $page->assertDontSee('Limpar filtros');
     }
 
     public function test_cada_campo_fora_do_padrao_conta_um(): void
@@ -81,11 +52,57 @@ class HistoryFiltersTest extends TestCase
         $this->assertSame(3, $this->page()->set('sectorId', $sector->id)->set('outcome', (string) CloseReason::query()->value('id'))->set('userId', User::factory()->create()->id)->viewData('activeFilters'));
     }
 
-    public function test_o_botao_mostra_a_contagem_quando_ha_filtros(): void
+    public function test_limpar_filtros_so_aparece_com_filtro_ativo(): void
     {
         $sector = Sector::factory()->create();
 
-        $this->page()->set('to', '2026-11-30')->set('sectorId', $sector->id)->assertSee('Filtros · 2');
+        $this->page()->assertDontSee('Limpar filtros')->set('sectorId', $sector->id)->assertSee('Limpar filtros');
+    }
+
+    /** Cada preset filtra a lista; "Personalizado" com datas dá o mesmo resultado do De/Até de antes. */
+    #[DataProvider('periodos')]
+    public function test_o_periodo_filtra_a_lista(string $period, array $visible): void
+    {
+        $channel = Channel::factory()->create();
+        $dias = ['Bia Agora' => 0, 'Tres Dias' => 3, 'Vinte Dias' => 20, 'Quarenta Dias' => 40];
+
+        foreach ($dias as $name => $ago) {
+            Ticket::factory()->create([
+                'channel_id' => $channel->id,
+                'contact_id' => Contact::factory()->create(['name' => $name])->id,
+                'status' => TicketStatus::ENCERRADO,
+                'closed_at' => now()->subDays($ago)->subMinute(),
+            ]);
+        }
+
+        $page = $this->page()->set('period', $period);
+
+        if ($period === 'custom') {
+            $page->set('from', now()->subDays(25)->toDateString())->set('to', now()->subDays(2)->toDateString());
+        }
+
+        foreach (array_keys($dias) as $name) {
+            in_array($name, $visible, true) ? $page->assertSee($name) : $page->assertDontSee($name);
+        }
+    }
+
+    /** @return array<string, array{string, list<string>}> */
+    public static function periodos(): array
+    {
+        return [
+            'hoje' => ['hoje', ['Bia Agora']],
+            '7 dias' => ['7', ['Bia Agora', 'Tres Dias']],
+            '30 dias' => ['30', ['Bia Agora', 'Tres Dias', 'Vinte Dias']],
+            'personalizado' => ['custom', ['Tres Dias', 'Vinte Dias']],
+        ];
+    }
+
+    /** Link antigo (De e Até na URL) abre filtrado e o seletor mostra "Personalizado"; sem datas, mostra o preset. */
+    public function test_o_link_com_as_datas_na_url_abre_filtrado_e_em_personalizado(): void
+    {
+        $this->assertSame('custom', $this->page(params: ['from' => '2026-01-01', 'to' => '2026-01-31'])->get('period'));
+        $this->assertSame('30', $this->page()->get('period'));
+        $this->assertSame('hoje', $this->page(params: ['from' => now(config()->string('app.display_timezone'))->toDateString()])->get('period'));
     }
 
     /** Vindo de "Ver todos" de um contato não há janela padrão: `De` vazio é o padrão e qualquer data conta. */
@@ -119,9 +136,23 @@ class HistoryFiltersTest extends TestCase
             ->assertSet('contactId', $contact->id)->assertSet('q', 'maria')->assertSet('from', '');
     }
 
-    public function test_o_filtro_de_atendente_so_existe_para_quem_ve_todos_os_setores(): void
+    public function test_o_filtro_de_atendente_so_vale_para_quem_ve_todos_os_setores(): void
     {
-        $this->assertStringContainsString('Atendente', $this->page(UserRole::SUPERVISOR)->html());
-        $this->assertStringNotContainsString('wire:model="userId"', $this->page(UserRole::ATENDENTE)->html());
+        $sector = Sector::factory()->create();
+        $channel = Channel::factory()->create();
+        $mine = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $mine->sectors()->attach($sector);
+        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+
+        foreach ([['Do Outro', $other], ['Do Meu', $mine]] as [$name, $assignee]) {
+            Ticket::factory()->create([
+                'channel_id' => $channel->id, 'sector_id' => $sector->id, 'assigned_user_id' => $assignee->id,
+                'contact_id' => Contact::factory()->create(['name' => $name])->id,
+                'status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour(),
+            ]);
+        }
+
+        Livewire::actingAs($mine)->test(Index::class)->set('userId', $other->id)->assertSee('Do Outro')->assertSee('Do Meu');
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('userId', $other->id)->assertSee('Do Outro')->assertDontSee('Do Meu');
     }
 }

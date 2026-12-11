@@ -21,58 +21,57 @@
                 </flux:badge>
             @endif
 
-            <div wire:key="history-search" class="flex items-start gap-2">
-                <flux:input class="min-w-0 flex-1" icon="magnifying-glass" aria-label="Buscar no histórico" placeholder="Contato, protocolo ou texto" wire:model.live.debounce.400ms="q" clearable />
-
-                {{-- Os filtros moram num popover: ficam só a busca e o botão. Os campos só valem ao aplicar: "Aplicar", Esc ou clique fora com mudança enviam tudo de uma vez; "Limpar" volta ao padrão. --}}
-                <x-popover id="history-filters" label="Filtros do histórico" class="shrink-0">
-                    <x-slot:trigger>
-                        @php
-                            $filtersLabel = $activeFilters > 0 ? 'Filtros · '.$activeFilters : 'Filtros';
-                        @endphp
-                        <flux:button size="base" :variant="$filtersLabel === 'Filtros' ? 'subtle' : 'filled'" icon="adjustments-horizontal" data-popover-trigger x-on:click="toggle" x-bind:aria-expanded="open" aria-controls="history-filters">{{ $filtersLabel }}</flux:button>
-                    </x-slot:trigger>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <flux:input type="date" size="sm" label="De" wire:model="from" />
-                        <flux:input type="date" size="sm" label="Até" wire:model="to" />
-
-                        <flux:select size="sm" wire:model="sectorId" label="Setor">
-                            <flux:select.option value="">Todos</flux:select.option>
-                            @foreach ($sectors as $sector)
-                                <flux:select.option :value="$sector->id">{{ $sector->name }}{{ $sector->trashed() ? ' (apagado)' : '' }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-
-                        <flux:select size="sm" wire:model="outcome" label="Motivo">
-                            <flux:select.option value="">Todos</flux:select.option>
-                            @foreach ($outcomes as $item)
-                                <flux:select.option :value="$item->id">{{ $item->name }}{{ $item->active ? '' : ' (desativado)' }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-
-                        @if ($agents !== null)
-                            <flux:select size="sm" wire:model="userId" label="Atendente" class="col-span-2">
-                                <flux:select.option value="">Todos</flux:select.option>
-                                @foreach ($agents as $agent)
-                                    <flux:select.option :value="$agent->id">{{ $agent->name }}</flux:select.option>
-                                @endforeach
-                            </flux:select>
-                        @endif
-                    </div>
-
-                    <div class="mt-3 flex justify-end gap-2">
-                        <flux:button size="sm" variant="subtle" wire:click="clearFilters" x-on:click="reset">Limpar</flux:button>
-                        <flux:button size="sm" variant="primary" x-on:click="apply">Aplicar</flux:button>
-                    </div>
-                </x-popover>
+            <div wire:key="history-search">
+                <flux:input class="min-w-0" icon="magnifying-glass" aria-label="Buscar no histórico" placeholder="Contato, protocolo ou texto" wire:model.live.debounce.400ms="q" clearable />
             </div>
+
+            {{-- Os filtros aplicam na hora, como os da Auditoria; os presets do período só escolhem o "De", e "Personalizado" mostra as datas. --}}
+            <div wire:key="history-filters" class="grid grid-cols-2 gap-2">
+                <flux:select size="sm" wire:model.live="period" label="Período">
+                    <flux:select.option value="hoje">Hoje</flux:select.option>
+                    <flux:select.option value="7">7 dias</flux:select.option>
+                    <flux:select.option value="30">30 dias</flux:select.option>
+                    <flux:select.option value="custom">Personalizado</flux:select.option>
+                </flux:select>
+
+                <flux:select size="sm" wire:model.live="sectorId" label="Setor">
+                    <flux:select.option value="">Todos</flux:select.option>
+                    @foreach ($sectors as $sector)
+                        <flux:select.option :value="$sector->id">{{ $sector->name }}{{ $sector->trashed() ? ' (apagado)' : '' }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                @if ($period === 'custom')
+                    <flux:input type="date" size="sm" label="De" wire:model.live="from" />
+                    <flux:input type="date" size="sm" label="Até" wire:model.live="to" />
+                @endif
+
+                @if ($agents !== null)
+                    <flux:select size="sm" wire:model.live="userId" label="Atendente">
+                        <flux:select.option value="">Todos</flux:select.option>
+                        @foreach ($agents as $agent)
+                            <flux:select.option :value="$agent->id">{{ $agent->name }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                @endif
+
+                <flux:select size="sm" wire:model.live="outcome" label="Motivo" class="{{ $agents === null ? 'col-span-2' : '' }}">
+                    <flux:select.option value="">Todos</flux:select.option>
+                    @foreach ($outcomes as $item)
+                        <flux:select.option :value="$item->id">{{ $item->name }}{{ $item->active ? '' : ' (desativado)' }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+
+            @if ($activeFilters > 0)
+                <flux:button size="sm" variant="subtle" icon="x-mark" wire:click="clearFilters">Limpar filtros</flux:button>
+            @endif
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto">
-            <x-skeleton-rows wire:loading.delay wire:target="q,$refresh,clearFilters" />
+            <x-skeleton-rows wire:loading.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" />
 
-            <div wire:loading.remove.delay wire:target="q,$refresh,clearFilters">
+            <div wire:loading.remove.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters">
 
             @forelse ($tickets as $item)
                 <button
@@ -156,7 +155,7 @@
                 </div>
             </div>
         @else
-            <p class="m-auto p-6 text-center text-sm text-ink-3">Escolha um ticket encerrado para ver a conversa.</p>
+            <x-empty-state class="m-auto" title="Escolha um ticket encerrado" description="A conversa aparece aqui, só para leitura." />
         @endif
     </section>
 

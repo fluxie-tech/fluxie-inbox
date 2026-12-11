@@ -126,13 +126,6 @@ class HistoryPageTest extends TestCase
         $this->assertStringContainsString('tabular-nums', $this->node($html, 'header-line')?->getAttribute('class') ?? '');
     }
 
-    public function test_o_texto_da_busca_cabe_na_coluna_da_lista(): void
-    {
-        $html = $this->page()->html();
-
-        $this->assertStringContainsString('placeholder="Contato, protocolo ou texto"', $html);
-    }
-
     public function test_a_transcricao_do_historico_nao_manda_o_aviso_de_aba_visivel_do_inbox(): void
     {
         // O aviso grava `$wire.visible`, que só existe no componente Transcript do Inbox; no Histórico o parcial roda dentro de
@@ -224,6 +217,11 @@ class HistoryPageTest extends TestCase
         $this->page()->set('from', '')->assertSee('Resolvido Antigo');
         $this->page()->set('outcome', (string) $this->reasonId('Sem resposta'))->assertSee('Sem Resposta')->assertDontSee('Resolvido Recente');
         $this->page()->set('sectorId', $this->mine->id)->assertDontSee('Sem Resposta')->assertSee('Resolvido Recente');
+    }
+
+    public function test_lista_vazia_com_filtros_diz_que_nao_ha_ticket_encerrado(): void
+    {
+        $this->page()->assertSee('Nenhum ticket encerrado com esses filtros.');
     }
 
     public function test_url_antiga_com_slug_no_motivo_abre_sem_filtro(): void
