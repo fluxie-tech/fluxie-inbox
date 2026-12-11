@@ -1,6 +1,6 @@
 // Falha de carregamento (500 ou sem rede) numa ação do Livewire: troca o aviso padrão por um estado de erro
 // dentro do componente, sem tocar nos campos. "Tentar de novo" só faz $refresh: nunca repete a ação que falhou.
-// O 419 e o 422 seguem o caminho do Livewire (sessão expirada, erro de validação).
+// O 422 segue o caminho do Livewire (erro de validação). O 419 (sessão expirada) também, mas com a pergunta em português.
 // Sem o <template> do aviso na página (Acesso, erros) o erro segue o tratamento padrão; com o aviso de reinício do sistema
 // (system-update.js) presente, as quedas que ele cobre (502/503/504, 404 do proxy, rede) ficam com ele.
 
@@ -20,6 +20,8 @@ const page = () => ({
     hasRestartOverlay: !!document.querySelector('[data-restart-overlay]'),
 });
 
+let sessionExpired = false;
+
 const isPoll = (message) => [...message.actions].every((action) => action.metadata?.type === 'poll');
 
 function show(component) {
@@ -33,6 +35,10 @@ function show(component) {
     const box = template.content.firstElementChild.cloneNode(true);
 
     box.querySelector('[data-load-error-retry]').addEventListener('click', () => {
+        // O botão some: o foco vai para o próprio componente (não para o body). Se falhar de novo, o aviso devolve o foco ao botão.
+        root.tabIndex = -1;
+        root.style.outline = 'none';
+        root.focus({ preventScroll: true });
         box.remove();
         component.$wire.$refresh();
     });
@@ -44,6 +50,17 @@ if (typeof document !== 'undefined') {
     document.addEventListener('livewire:init', () => {
         window.Livewire.interceptMessage(({ message, onError, onFailure }) => {
             onError(({ response, preventDefault }) => {
+                // No lugar do confirm() em inglês do Livewire; uma pergunta só, mesmo com várias mensagens na requisição.
+                if (response.status === 419) {
+                    preventDefault();
+                    if (!sessionExpired) {
+                        sessionExpired = true;
+                        window.confirm('Esta página expirou.\nQuer recarregar a página?') && window.location.reload();
+                    }
+
+                    return;
+                }
+
                 if (showsLoadError({ status: response.status, contentType: response.headers.get('content-type'), poll: isPoll(message), ...page() })) {
                     preventDefault();
                     show(message.component);
