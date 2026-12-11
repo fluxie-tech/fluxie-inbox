@@ -237,3 +237,5 @@ Sequência (11/12): Fases 3 e 4 seguidas; PR única depois da Fase 4.
 - SidebarTest: escopar o helper linksTo a ui-sidebar.
 - T37 também dá nome acessível "Fechar" ao X do toast do Flux (texto fixo no componente; resolver no JS do toast ou com o menor ajuste possível).
 - T34 cobre também o cabeçalho da conversa do Histórico a 390 (mesmo componente de linha).
+- Para a Fase 4 (vistos no Checkpoint K/L a 390): alvos < 44 px no toque em Contatos (botão do nome 36/32 px), abas de Configuração (40), seletor de período de Relatórios (40), abas de Auditoria (38), "Ativar em…" da Automação (24); rótulos sobrepostos em Relatórios › Desempenho por atendente.
+- Abas da Fila (segmentado do Flux) ficam com 40 px dentro do trilho de 44 — exceção aceita (T26).
