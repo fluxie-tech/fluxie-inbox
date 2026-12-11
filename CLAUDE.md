@@ -26,6 +26,8 @@ If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is 
 
 ## Quem implementa (custo)
 
+- Todo agente (sessão principal e subagentes) localiza código pelo CodeGraph antes de ler arquivo inteiro ou rodar grep: `codegraph explore "<símbolos>"` primeiro; ler arquivo só para o que ele não cobriu. Todo pedido a subagente repete essa regra, e o relatório lista as consultas feitas.
+
 - Skills do agent-skills rodam nos subagentes, não na sessão principal: cada agente de `.claude/agents/` já começa com as skills do seu papel (`implementador`: incremental/TDD/frontend; `planejador`: planning; `revisor`: code-review/acessibilidade; `conferente-visual`: browser/acessibilidade; `revisor-de-testes`: TDD). `doubt-driven-development` vai no pedido ao `revisor`. Na sessão principal fica só o que exige falar com o dono (entender o pedido, `interview-me`, decisões por AskUserQuestion) e a escolha da skill/agente pelo roteiro de `using-agent-skills` deste arquivo, sem carregar a skill inteira.
 
 - A sessão principal (Opus) só planeja, pergunta ao dono, delega e revisa. Código de implementação vai para o subagente `implementador` (`.claude/agents/`, Sonnet, esforço medium), uma tarefa do `tasks/todo.md` por chamada, em sequência quando mexem no mesmo arquivo.
