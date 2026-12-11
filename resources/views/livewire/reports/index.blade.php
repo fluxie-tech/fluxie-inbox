@@ -7,6 +7,13 @@
         @endforeach
     </flux:radio.group>
 
+    {{-- Troca de período: o skeleton tem o formato do que vem (números e painéis), sem spinner de página. --}}
+    <div wire:loading.delay wire:target="period" class="space-y-6">
+        <x-skeleton-rows shape="stats" />
+        <x-skeleton-rows shape="cards" :rows="3" />
+    </div>
+
+    <div wire:loading.remove.delay wire:target="period" class="space-y-6">
     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-stat label="Tickets abertos" :value="number_format($data['opened'], 0, ',', '.')" :note="$notes['opened']" />
         <x-stat label="1ª resposta mediana (horário de expediente)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" :note="$notes['median']" />
@@ -130,5 +137,6 @@
                 </div>
             @endif
         </x-panel>
+    </div>
     </div>
 </section>

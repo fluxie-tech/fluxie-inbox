@@ -23,7 +23,9 @@
         </flux:select>
     </div>
 
-    <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
+    <x-skeleton-rows shape="table" :rows="8" wire:loading.delay wire:target="period,userId,type,page,gotoPage,nextPage,previousPage" class="overflow-hidden rounded-xl border border-line bg-surface" />
+
+    <div data-panel wire:loading.remove.delay wire:target="period,userId,type,page,gotoPage,nextPage,previousPage" class="overflow-hidden rounded-xl border border-line bg-surface">
         {{-- Sem eventos não há tabela: o estado vazio ocupa a largura do painel, inclusive no celular. --}}
         @if ($events->isEmpty())
             <x-empty-state icon="clipboard-document-list" title="Nenhum evento no período." description="Ajuste os filtros para ampliar a busca." />

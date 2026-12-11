@@ -782,9 +782,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Aplicar (opção A) onde já há `wire:loading`: Contatos (`table`), Histórico (`list`), período de Relatórios (`stats` e `cards`) e filtros da Auditoria (`table`).
 - Outras opções: B acrescenta `lazy` em Equipe, Relatórios e Auditoria (com o skeleton como `placeholder`); C para no componente.
 **Critérios:**
-- [ ] Mudar a busca, o período ou um filtro nessas telas mostra o skeleton no formato do conteúdo, sem spinner de página.
-- [ ] Com reduced-motion, nada anima.
-- [ ] O skeleton continua escondido do leitor de tela.
+- [x] Mudar a busca, o período ou um filtro nessas telas mostra o skeleton no formato do conteúdo, sem spinner de página.
+- [x] Com reduced-motion, nada anima.
+- [x] O skeleton continua escondido do leitor de tela.
 **Verificação:** `--filter "SkeletonRows|ContactsIndex|HistoryFilters|AuditPage|ReportsMarkup"`; DevTools com a rede lenta (Slow 3G).
 **Arquivos:** `components/skeleton-rows.blade.php`, `app.css`, `livewire/reports/index.blade.php`, `livewire/audit/index.blade.php` (Contatos e Histórico já usam)
 **Testes que mudam:** `SkeletonRowsTest` (conferir se só confere marcação).
