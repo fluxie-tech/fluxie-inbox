@@ -12,7 +12,7 @@ use Livewire\Component;
 
 /**
  * A fonte dos estados do sino e do toast (`alertState`, lidos pelo alerts.js): WhatsApp fora do ar (lido do banco, então quem abre a tela depois também vê)
- * e SLA estourado dos tickets que o usuário vê. Não desenha faixa: a região `role="alert"` fica sempre na página, vazia.
+ * e SLA estourado dos tickets que o usuário vê. Não desenha nada: o anúncio ao leitor de tela é do toast (`role="alert"`, alert-toast.blade.php) e o texto do sino é do `alertBell`.
  */
 class Banner extends Component
 {
