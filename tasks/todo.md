@@ -1129,8 +1129,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Nome e e-mail. "Salvar" aparece só depois de uma alteração (decisão 17, A), com o foco mantido no campo.
 - Outras opções: B deixa o "Salvar" sempre visível; C sempre visível e desabilitado até alterar.
 **Critérios:**
-- [ ] Sem alteração não há "Salvar"; ao digitar, ele aparece; salvar mostra o toast de hoje e o botão some de novo.
-- [ ] O recorte mostra o círculo e a foto salva aparece no menu e no avatar das telas.
+- [x] Sem alteração não há "Salvar"; ao digitar, ele aparece; salvar mostra o toast de hoje e o botão some de novo.
+- [x] O recorte mostra o círculo e a foto salva aparece no menu e no avatar das telas.
 **Verificação:** `--filter "ProfileUpdate|AvatarUploader|UserAvatar"` + `tests/js` do cropper (se houver); DevTools.
 **Arquivos:** `pages/settings/⚡profile.blade.php`, `components/avatar-uploader.blade.php`, `resources/js/avatar-cropper.js` (máscara), `app.css`
 **Testes que mudam:** `AvatarUploaderTest` (texto "Escolher imagem" → "Trocar foto").

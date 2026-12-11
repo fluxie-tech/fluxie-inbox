@@ -63,7 +63,7 @@ new #[Title('Perfil')] class extends Component {
         <div class="space-y-5">
             <x-panel title="Dados da conta">
                 <div class="border-b border-line p-4">
-                    <x-avatar-uploader model="photo" action="saveAvatar" :current="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round">
+                    <x-avatar-uploader model="photo" action="saveAvatar" :current="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round" size="2xl">
                         @if (auth()->user()->avatar_path)
                             <flux:button size="sm" type="button" variant="ghost" icon="trash" wire:click="removeAvatar" data-confirm="Remover a sua foto?" data-confirm-label="Remover" data-confirm-tone="danger" class="hover:text-danger! focus-visible:text-danger!">Remover</flux:button>
                         @endif
@@ -77,7 +77,8 @@ new #[Title('Perfil')] class extends Component {
                         <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
                     </div>
 
-                    <div data-panel-footer class="flex items-center gap-3 border-t border-line px-4 py-3">
+                    {{-- Só aparece depois de uma alteração (wire:dirty); o foco fica no campo. --}}
+                    <div data-panel-footer wire:dirty.class.remove="hidden" wire:target="name,email" class="hidden border-t border-line px-4 py-3">
                         <flux:button variant="primary" type="submit" size="sm" data-test="update-profile-button">
                             {{ __('Save') }}
                         </flux:button>
