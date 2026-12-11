@@ -564,6 +564,14 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Depende de:** 29
 **Tamanho:** M
 
+### Correções dos checkpoints I e J (11/12)
+- [x] Nova conversa fecha (X, Cancelar, Esc, véu, arrasto; vazia e com texto; 390 e 1280) sem 500: `inboxModal` só chama `closePanel` no form marcado `data-releases-panel` (Transferir e Encerrar). Teste JS visto falhar antes.
+- [x] Alvos de 44 px no toque: cartões de rádio dos modais, contatos da Nova conversa, reações e itens do menu "Ações da mensagem".
+- [x] Nova conversa abre com o foco na busca; ao fechar o foco volta ao botão "Nova conversa".
+- [x] Voltar do sistema até a Fila devolve o foco ao card da conversa que estava aberta. Corrida achada e coberta por teste: folha aberta antes da primeira leitura do histórico gravava uma só entrada (nível 2) e o primeiro voltar caía na Fila.
+- [x] Folha: shadow-3, entrada de baixo para cima em 320 ms; em reduced-motion nenhuma transição (inclusive `::backdrop`).
+- [ ] Gaveta lateral no celular não fecha com Esc (o Flux não trata Esc nela); a gaveta sai na T32 (decisão 1), não mexi.
+
 ### Checkpoint J (29 e 30)
 - [ ] Suíte e `tests/js` verdes.
 - [ ] Doubt-driven sobre a tarefa 30.
