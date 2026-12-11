@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Fortify\Features;
+use Laravel\Passkeys\Passkey;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -110,6 +111,85 @@ class SecurityTest extends TestCase
         $response->assertHasNoErrors();
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+    }
+
+    public function test_senha_trocada_avisa_a_tela_para_fechar_o_formulario(): void
+    {
+        $this->actingAs(User::factory()->create(['password' => Hash::make('password')]));
+
+        Livewire::test('pages::settings.security')
+            ->set('current_password', 'password')
+            ->set('password', 'new-password')
+            ->set('password_confirmation', 'new-password')
+            ->call('updatePassword')
+            ->assertDispatched('password-updated');
+    }
+
+    public function test_senha_recusada_nao_fecha_o_formulario(): void
+    {
+        $this->actingAs(User::factory()->create(['password' => Hash::make('password')]));
+
+        Livewire::test('pages::settings.security')
+            ->set('current_password', 'errada')
+            ->set('password', 'new-password')
+            ->set('password_confirmation', 'new-password')
+            ->call('updatePassword')
+            ->assertNotDispatched('password-updated');
+    }
+
+    public function test_dona_remove_a_propria_chave_de_acesso(): void
+    {
+        $user = User::factory()->create();
+        $passkey = $this->passkeyDe($user, 'Notebook');
+        $outra = $this->passkeyDe($user, 'Celular');
+        $this->actingAs($user);
+
+        Livewire::test('pages::settings.security')
+            ->call('deletePasskey', $passkey->id)
+            ->assertSet('passkeys', fn (array $lista) => array_column($lista, 'name') === ['Celular']);
+
+        $this->assertDatabaseMissing('passkeys', ['id' => $passkey->id]);
+        $this->assertDatabaseHas('passkeys', ['id' => $outra->id]);
+    }
+
+    public function test_nao_remove_chave_de_acesso_de_outra_pessoa(): void
+    {
+        $alheia = $this->passkeyDe(User::factory()->create(), 'Da outra');
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test('pages::settings.security')
+            ->call('deletePasskey', $alheia->id)
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('passkeys', ['id' => $alheia->id]);
+    }
+
+    public function test_desligar_as_duas_etapas_apaga_o_segredo(): void
+    {
+        $user = User::factory()->withTwoFactor()->create();
+        $this->actingAs($user);
+
+        Livewire::test('pages::settings.security')
+            ->assertSet('twoFactorEnabled', true)
+            ->call('disable')
+            ->assertSet('twoFactorEnabled', false);
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'two_factor_secret' => null, 'two_factor_confirmed_at' => null]);
+    }
+
+    public function test_duas_etapas_confirmadas_aparecem_como_ligadas(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test('pages::settings.security')
+            ->assertSet('twoFactorEnabled', false)
+            ->dispatch('two-factor-enabled')
+            ->assertSet('twoFactorEnabled', true);
+    }
+
+    private function passkeyDe(User $user, string $nome): Passkey
+    {
+        return $user->passkeys()->create(['name' => $nome, 'credential_id' => 'cred-'.$nome.$user->id, 'credential' => ['id' => 'x']]);
     }
 
     public function test_correct_password_must_be_provided_to_update_password(): void

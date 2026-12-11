@@ -39,13 +39,6 @@ new #[Title('Segurança')] class extends Component {
     #[Locked]
     public array $passkeys = [];
 
-    public bool $showDeleteModal = false;
-
-    #[Locked]
-    public ?int $deletingPasskeyId = null;
-
-    #[Locked]
-    public string $deletingPasskeyName = '';
     /* @end-chisel-passkeys */
 
     /**
@@ -98,6 +91,7 @@ new #[Title('Segurança')] class extends Component {
         $this->reset('current_password', 'password', 'password_confirmation');
 
         Flux::toast(variant: 'success', text: __('Password updated.'), duration: 6000);
+        $this->dispatch('password-updated');
     }
 
     /* @chisel-passkeys */
@@ -121,42 +115,15 @@ new #[Title('Segurança')] class extends Component {
     }
 
     /**
-     * Show the delete confirmation modal.
+     * Delete one of the user's passkeys (the confirmation comes from the page, before the click is sent).
      */
-    public function confirmDelete(int $passkeyId): void
+    public function deletePasskey(int $passkeyId, DeletePasskey $deletePasskey): void
     {
         $passkey = auth()->user()->passkeys()->findOrFail($passkeyId);
 
-        $this->deletingPasskeyId = $passkey->id;
-        $this->deletingPasskeyName = $passkey->name;
-        $this->showDeleteModal = true;
-    }
-
-    /**
-     * Delete the passkey.
-     */
-    public function deletePasskey(DeletePasskey $deletePasskey): void
-    {
-        if (! $this->deletingPasskeyId) {
-            return;
-        }
-
-        $passkey = auth()->user()->passkeys()->findOrFail($this->deletingPasskeyId);
-
         $deletePasskey(auth()->user(), $passkey);
 
-        $this->closeDeleteModal();
         $this->loadPasskeys();
-    }
-
-    /**
-     * Close the delete confirmation modal.
-     */
-    public function closeDeleteModal(): void
-    {
-        $this->showDeleteModal = false;
-        $this->deletingPasskeyId = null;
-        $this->deletingPasskeyName = '';
     }
     /* @end-chisel-passkeys */
 
@@ -185,61 +152,66 @@ new #[Title('Segurança')] class extends Component {
 <section class="w-full">
     <x-pages::settings.layout route="security.edit" :heading="__('Security settings')" subheading="Senha e formas de entrar na sua conta.">
         <div class="grid gap-5">
-            <x-panel title="Atualizar senha" :subtitle="__('Ensure your account is using a long, random password to stay secure')">
-                <form method="POST" wire:submit="updatePassword">
-                    <div class="grid gap-4 p-4">
-                        <flux:input
-                            wire:model="current_password"
-                            :label="__('Current password')"
-                            type="password"
-                            required
-                            autocomplete="current-password"
-                            viewable
-                        />
-                        <flux:input
-                            wire:model="password"
-                            :label="__('New password')"
-                            type="password"
-                            required
-                            autocomplete="new-password"
-                            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                            viewable
-                        />
-                        <flux:input
-                            wire:model="password_confirmation"
-                            :label="__('Confirm password')"
-                            type="password"
-                            required
-                            autocomplete="new-password"
-                            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                            viewable
-                        />
-                    </div>
+            <x-panel title="Senha" subtitle="Use uma senha longa e aleatória para manter a conta segura.">
+                <div class="px-4 py-2">
+                    <x-disclosure title="Trocar senha" :open="false" x-data x-on:password-updated.window="$el.open = false">
+                        <form method="POST" wire:submit="updatePassword" class="grid gap-4 pt-2 pb-3">
+                            <flux:input
+                                wire:model="current_password"
+                                :label="__('Current password')"
+                                type="password"
+                                required
+                                autocomplete="current-password"
+                                viewable
+                            />
+                            <flux:input
+                                wire:model="password"
+                                :label="__('New password')"
+                                type="password"
+                                required
+                                autocomplete="new-password"
+                                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+                                viewable
+                            />
+                            <flux:input
+                                wire:model="password_confirmation"
+                                :label="__('Confirm password')"
+                                type="password"
+                                required
+                                autocomplete="new-password"
+                                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+                                viewable
+                            />
 
-                    <div data-panel-footer class="flex items-center gap-3 border-t border-line px-4 py-3">
-                        <flux:button variant="primary" type="submit" size="sm" data-test="update-password-button">
-                            {{ __('Save') }}
-                        </flux:button>
-                    </div>
-                </form>
+                            <div class="flex items-center gap-3">
+                                <flux:button variant="primary" type="submit" size="sm" data-test="update-password-button">
+                                    {{ __('Save') }}
+                                </flux:button>
+                            </div>
+                        </form>
+                    </x-disclosure>
+                </div>
             </x-panel>
 
             {{-- @chisel-2fa --}}
             @if ($canManageTwoFactor)
-                <x-panel :title="__('Two-factor authentication')" :subtitle="__('Manage your two-factor authentication settings')">
+                <x-panel title="Duas etapas" subtitle="Além da senha, o login pede um código do seu celular.">
+                    <x-slot:actions>
+                        {{-- O estado vai por selo e texto, nunca só pela cor. --}}
+                        @if ($twoFactorEnabled)
+                            <x-status-badge tone="ok">Ligada</x-status-badge>
+                        @else
+                            <x-status-badge tone="neutral">Desligada</x-status-badge>
+                        @endif
+                    </x-slot:actions>
+
                     <div class="space-y-4 p-4 text-sm" wire:cloak>
                         @if ($twoFactorEnabled)
-                            <flux:text>
-                                {{ __('You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}
-                            </flux:text>
+                            <p class="text-ink-2">{{ __('You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.') }}</p>
 
                             <div class="flex justify-start">
-                                <flux:button
-                                    variant="danger"
-                                    size="sm"
-                                    wire:click="disable"
-                                >
-                                    {{ __('Disable 2FA') }}
+                                <flux:button variant="danger" size="sm" wire:click="disable">
+                                    Desligar as duas etapas
                                 </flux:button>
                             </div>
 
@@ -251,12 +223,8 @@ new #[Title('Segurança')] class extends Component {
                             </p>
 
                             <flux:modal.trigger name="two-factor-setup-modal">
-                                <flux:button
-                                    variant="primary"
-                                    size="sm"
-                                    wire:click="$dispatch('start-two-factor-setup')"
-                                >
-                                    {{ __('Enable 2FA') }}
+                                <flux:button variant="primary" size="sm" wire:click="$dispatch('start-two-factor-setup')">
+                                    Ligar as duas etapas
                                 </flux:button>
                             </flux:modal.trigger>
 
@@ -269,7 +237,7 @@ new #[Title('Segurança')] class extends Component {
 
             {{-- @chisel-passkeys --}}
             @if ($canManagePasskeys)
-                <x-panel :title="__('Passkeys')" :subtitle="__('Manage your passkeys for passwordless sign-in')">
+                <x-panel title="Chaves de acesso" subtitle="Entre sem senha, com a biometria ou o PIN do aparelho.">
                     <div class="text-sm" wire:cloak>
                         @forelse ($passkeys as $passkey)
                             <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -285,11 +253,9 @@ new #[Title('Segurança')] class extends Component {
                                             @endif
                                         </div>
                                         <p class="text-xs text-ink-3">
-                                            {{ __('Added :time', ['time' => $passkey['created_at_diff']]) }}
-                                            @if ($passkey['last_used_at_diff'])
-                                                <span class="mx-1">/</span>
-                                                {{ __('Last used :time', ['time' => $passkey['last_used_at_diff']]) }}
-                                            @endif
+                                            Criada {{ $passkey['created_at_diff'] }}
+                                            <span class="mx-1">/</span>
+                                            {{ $passkey['last_used_at_diff'] ? 'Último uso '.$passkey['last_used_at_diff'] : 'Nunca usada' }}
                                         </p>
                                     </div>
                                 </div>
@@ -299,12 +265,16 @@ new #[Title('Segurança')] class extends Component {
                                     size="sm"
                                     icon="trash"
                                     icon:variant="outline"
-                                    wire:click="confirmDelete({{ $passkey['id'] }})"
+                                    wire:click="deletePasskey({{ $passkey['id'] }})"
+                                    data-confirm="Remover a chave de acesso &quot;{{ $passkey['name'] }}&quot;? Você não poderá mais usá-la para entrar."
+                                    data-confirm-label="Remover"
+                                    data-confirm-tone="danger"
+                                    aria-label="Remover a chave de acesso {{ $passkey['name'] }}"
                                     class="hover:text-danger! focus-visible:text-danger!"
                                 />
                             </div>
                         @empty
-                            <x-empty-state compact icon="key" :title="__('No passkeys yet')" :description="__('Add a passkey to sign in without a password')" class="border-b border-line" />
+                            <x-empty-state compact icon="key" title="Nenhuma chave de acesso ainda" description="Adicione uma para entrar sem senha." class="border-b border-line" />
                         @endforelse
 
                         <div class="px-4 py-3">
@@ -316,37 +286,4 @@ new #[Title('Segurança')] class extends Component {
             {{-- @end-chisel-passkeys --}}
         </div>
     </x-pages::settings.layout>
-
-    {{-- @chisel-passkeys --}}
-    <flux:modal
-        name="delete-passkey-modal"
-        class="max-w-md md:min-w-md"
-        @close="closeDeleteModal"
-        wire:model="showDeleteModal"
-    >
-        <div class="space-y-6">
-            <div class="space-y-2">
-                <flux:heading size="lg">{{ __('Remove passkey') }}</flux:heading>
-                <flux:text>
-                    {{ __('Are you sure you want to remove the passkey ":name"? You will no longer be able to use it to sign in.', ['name' => $deletingPasskeyName]) }}
-                </flux:text>
-            </div>
-
-            <div class="flex gap-3 justify-end">
-                <flux:button size="sm"
-                    variant="outline"
-                    wire:click="closeDeleteModal"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button size="sm"
-                    variant="danger"
-                    wire:click="deletePasskey"
-                >
-                    {{ __('Remove passkey') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-    {{-- @end-chisel-passkeys --}}
 </section>
