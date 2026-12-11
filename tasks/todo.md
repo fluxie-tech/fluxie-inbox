@@ -1825,3 +1825,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] 9. Ficha a 1280: foco no título ao abrir; "Dia Dia"/"Mês Mês" é do Chrome (confirmado numa página em branco), não se corrige no app.
 - [x] 10. Contatos, busca no celular: placeholder "Buscar contatos" abaixo de sm; "Limpar campo" com 44 px no toque.
 - [x] 11. Busca Ctrl+K: destaque com fundo `accent-soft` e texto `ink` (13:1 ou mais nos dois temas).
+
+### Correções do checkpoint V/W, segunda rodada (11/12)
+
+- [x] 1. Histórico: a tabela responde à largura do contêiner (`@container`), não à da tela: Motivo sai abaixo de 68rem e a Duração abaixo de 54rem; Contato com mínimo de 12rem. Conferido com a barra expandida a 1024 (Contato 191 px), 1100 (267), 1280 (351) e 1920 (767), sem rolagem horizontal.
+- [x] 2. Folha de Detalhes a 390 com toque: "Histórico" e "Conversar" com 44 px (`.sheet .h-6` no CSS do toque).
+- [x] 3. Alvos de toque a 390: player de áudio, "Abrir"/"Baixar", `.bubble-menu` e `.urg-overdue` já têm o `::before` de 44 px e ele vale (conferido com `elementFromPoint` acima e abaixo de cada alvo); sem mudança. Abas do compositor e rádio "Todos": exceção aceita (segmentados do Flux).
+- [x] 4. `echo.js`: o meta "csrf-token" não existe; o `/broadcasting/auth` responde 200 porque o Laravel 13 aceita o mesmo site pelo `Sec-Fetch-Site`. O token passa a vir do `[data-csrf]` do Livewire (navegador sem esse cabeçalho não leva 419).
