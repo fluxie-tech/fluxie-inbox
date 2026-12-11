@@ -2,10 +2,17 @@
 @php
     $closedCard = $closedCard ?? false;
     // O visto do usuário zera este selo ao abrir: o navegador o esconde no clique (`openTicket.open` põe `data-read`; o próximo redesenho da Fila apaga o atributo).
+    // O `content-visibility: auto` do card tira o conteúdo dele da árvore de acessibilidade enquanto está fora da tela: o nome do botão não pode depender dos filhos.
+    $cardLabel = $item->contact->label().', '.mb_strtolower($item->status->label());
+    $unreadCount = $closedCard ? 0 : (int) $item->getAttribute('unread');
+    $slaNow = $closedCard || $item->status === \App\Enums\TicketStatus::PENDENTE || $item->waiting_since === null ? null : $item->slaState();
+    $cardLabel .= match ($slaNow) { 'estourou' => ', SLA estourado', 'perto' => ', perto de estourar o SLA', default => '' };
+    $cardLabel .= $unreadCount > 0 ? ', '.$unreadCount.' '.($unreadCount === 1 ? 'mensagem não lida' : 'mensagens não lidas') : '';
     $seenOnOpen = ! $closedCard && (int) $item->getAttribute('unread') > 0 && $item->isMineOrUnassigned(auth()->user());
 @endphp
 <button
     type="button"
+    aria-label="{{ $cardLabel }}"
     wire:click="$parent.select({{ $item->id }})"
     x-on:click="$store.openTicket.open({{ $item->id }}, $el)"
     x-bind:aria-current="$store.openTicket.is({{ $item->id }})"
