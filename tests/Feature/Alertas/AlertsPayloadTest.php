@@ -28,7 +28,6 @@ class AlertsPayloadTest extends TestCase
         $this->get(route('login'))->assertOk()->assertDontSee('alert-settings');
 
         $this->actingAs(User::factory()->create())->get(route('contatos'))->assertOk()
-            ->assertSee('id="alerts-offline"', false)
             ->assertDontSee('id="alerts-audio"', false);
     }
 }

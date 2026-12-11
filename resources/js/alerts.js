@@ -18,7 +18,8 @@ const TONES = {
 // O store vive fora do body, então sobrevive ao `wire:navigate`.
 let published = { down: [], breached: 0 };
 
-document.addEventListener('alpine:init', () => window.Alpine.store('alertState', { ...published }));
+// `phase`: a conexão com o servidor ('ok', 'reconnecting', 'down'); nasce só no navegador (com o servidor fora o Livewire não redesenha).
+document.addEventListener('alpine:init', () => window.Alpine.store('alertState', { ...published, phase: 'ok' }));
 
 function publish(state) {
     published = state;
@@ -196,15 +197,11 @@ function start(id) {
     function render() {
         const phase = connectionPhase(offline, droppedAt, Date.now());
 
-        // Âmbar nos primeiros 30 s, vermelho depois. O `wire:navigate` troca o body e o aviso novo nasce com assinatura "0": reaplica a da queda atual.
-        for (const [id, shown] of [['alerts-reconnecting', 'reconnecting'], ['alerts-offline', 'down']]) {
-            const node = document.getElementById(id);
+        // Nos primeiros 30 s ("reconnecting") nada aparece; depois o sino mostra a linha e o ponto (lê `phase` do store).
+        const store = window.Alpine?.store('alertState');
 
-            if (node) {
-                node.hidden = phase !== shown;
-                // Assinaturas diferentes: dispensar o âmbar não esconde o vermelho que vem depois.
-                node.dataset.signature = shown === 'down' ? `${droppedAt ?? 0}:down` : String(droppedAt ?? 0);
-            }
+        if (store) {
+            store.phase = phase;
         }
 
         const silent = audioStripHidden(settings, audio, remembered(), STATES.some((state) => state.active()));

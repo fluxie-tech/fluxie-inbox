@@ -67,18 +67,6 @@ class DismissibleBannersTest extends TestCase
         $this->assertSame('3', $this->signature($html, 'sla'));
     }
 
-    public function test_faixas_do_navegador_tem_tipo_e_assinatura_inicial(): void
-    {
-        $this->actingAs(User::factory()->create());
-        $html = Livewire::test(Banner::class)->html();
-
-        $this->assertStringContainsString('data-dismiss="offline"', $html);
-        $this->assertStringContainsString('data-signature="0"', $html);
-        $this->assertStringNotContainsString('id="alerts-audio"', $html);
-        $this->assertStringNotContainsString('data-dismiss="audio"', $html);
-        $this->assertStringNotContainsString('data-dismiss-button', $html);
-    }
-
     private function signature(string $html, string $kind): string
     {
         preg_match('/data-dismiss="'.$kind.'"[^>]*data-signature="([^"]*)"/', $html, $match) || preg_match('/data-signature="([^"]*)"[^>]*data-dismiss="'.$kind.'"/', $html, $match);

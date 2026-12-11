@@ -33,7 +33,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get states() {
-            return alertStates(alertState(), 'ok');
+            return alertStates(alertState(), alertState().phase);
         },
 
         get hasProblem() {
@@ -42,6 +42,10 @@ document.addEventListener('alpine:init', () => {
 
         get showWhatsapp() {
             return this.states.whatsapp;
+        },
+
+        get showConnection() {
+            return this.states.connection;
         },
 
         get showSla() {

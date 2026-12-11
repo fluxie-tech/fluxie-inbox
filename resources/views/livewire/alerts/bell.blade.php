@@ -11,7 +11,7 @@
         <span data-audio-icon hidden wire:ignore aria-hidden="true" class="absolute -start-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-warn-soft text-warn">
             <flux:icon.speaker-x-mark variant="micro" class="size-3" />
         </span>
-        {{-- Qualquer estado de "Agora" (canal caído, SLA estourado): ponto vermelho de 8 px, fora do número dos não vistos. --}}
+        {{-- Qualquer estado de "Agora" (canal caído, SLA estourado, sem conexão): ponto vermelho de 8 px, fora do número dos não vistos. --}}
         <span x-show="hasProblem" x-cloak wire:ignore aria-hidden="true" class="absolute -start-0.5 -top-0.5 size-2 rounded-full bg-danger"></span>
         {{-- Nome acessível: "problema ativo" separado do número de não vistos. --}}
         <span class="sr-only">Alertas{{ $unread > 0 ? ', '.$unread.' não lidos' : '' }}<span x-show="hasProblem" x-cloak wire:ignore>, problema ativo</span></span>
@@ -49,6 +49,14 @@
                         @if (auth()->user()?->isAdmin())
                             <flux:button size="xs" variant="subtle" :href="route('configuracoes.canais')" wire:navigate>Ver canais</flux:button>
                         @endif
+                    </div>
+                </li>
+                <li x-show="showConnection" x-cloak class="px-3.5 py-2.5">
+                    <div class="flex items-start gap-2.5">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger">
+                            <flux:icon.exclamation-triangle variant="micro" class="size-3.5" />
+                        </span>
+                        <span class="min-w-0 flex-1 pt-1 text-sm font-semibold">Sem conexão com o servidor</span>
                     </div>
                 </li>
                 <li x-show="showSla" x-cloak class="px-3.5 py-2.5">

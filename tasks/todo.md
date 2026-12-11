@@ -837,9 +837,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - "Reconectando" (primeiros 30 s): nada aparece (sem linha, ponto ou toast).
 - Depois de 30 s: linha "Sem conexão com o servidor" (`danger`) em "Agora" e o ponto vermelho; somem sozinhos quando a conexão volta. O `alerts-refresh`/`realtime-reconnected` da volta continua.
 **Critérios:**
-- [ ] Com o Reverb parado, nada nos primeiros 30 s; depois, a linha e o ponto; ao religar, somem sem recarregar.
-- [ ] O som do "sem conexão" segue a regra de hoje (toca na fase `down`).
-- [ ] `wire:navigate` durante a queda mantém a fase (o store vive fora do `body`).
+- [x] Com o Reverb parado, nada nos primeiros 30 s; depois, a linha e o ponto; ao religar, somem sem recarregar.
+- [x] O som do "sem conexão" segue a regra de hoje (toca na fase `down`).
+- [x] `wire:navigate` durante a queda mantém a fase (o store vive fora do `body`).
 **Verificação:** `tests/js/alerts-rules` (cenário novo do estado de conexão no store) + `--filter "AlertsPayload|Banner"`; DevTools com o Reverb parado.
 **Arquivos:** `resources/js/alerts.js`, `resources/js/alerts-rules.js`, `livewire/alerts/bell.blade.php`, `livewire/alerts/banner.blade.php` (tira os dois nós), `tests/js/alerts-rules.test.mjs`
 **Testes que mudam:** `AlertsPayloadTest` (`assertSee('id="alerts-offline"')`: sai); `BannerTest:391-398` (nós de conexão: sai).

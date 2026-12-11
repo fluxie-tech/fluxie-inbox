@@ -421,22 +421,6 @@ class BannerTest extends TestCase
         $this->assertStringContainsString('WhatsApp voltou: Comercial', preg_replace('/\s+/', ' ', $item->item(0)->textContent));
     }
 
-    public function test_avisos_do_navegador_ficam_na_linha_escondidos_e_fora_do_morph(): void
-    {
-        $this->actingAs(User::factory()->create());
-        $xpath = $this->xpath(Livewire::test(Banner::class)->html());
-
-        $offline = $xpath->query('//*[@role="alert"]//*[@id="alerts-offline"]');
-        $reconnecting = $xpath->query('//*[@role="status"]//*[@id="alerts-reconnecting"]');
-
-        foreach ([$offline, $reconnecting] as $nodes) {
-            $this->assertSame(1, $nodes->length);
-            $this->assertTrue($nodes->item(0)->hasAttribute('hidden'));
-            $this->assertTrue($nodes->item(0)->hasAttribute('wire:ignore'));
-            $this->assertSame('offline', $nodes->item(0)->getAttribute('data-dismiss'));
-        }
-    }
-
     public function test_layout_nao_inclui_mais_o_alerts_local(): void
     {
         $this->assertFileDoesNotExist(resource_path('views/components/alerts-local.blade.php'));

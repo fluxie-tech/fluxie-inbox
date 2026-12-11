@@ -121,13 +121,15 @@ export function connectionPhase(offline, droppedAt, now) {
 /**
  * Quais estados valem agora, a partir do que o servidor publica (`down`: nomes dos canais caídos; `breached`: estourados que a pessoa
  * recebe) e da fase da conexão com o servidor. `soundConnection`: o som repetido da conexão (canal caído ou servidor fora há mais de 30 s);
- * `dot`: o ponto vermelho do sino (o "sem conexão" entra nele na 41b).
+ * `connection`: a linha "Sem conexão com o servidor"; `dot`: o ponto vermelho do sino.
  */
 export function alertStates(state, phase) {
     const whatsapp = state.down.length > 0;
     const sla = state.breached > 0;
 
-    return { whatsapp, sla, soundConnection: whatsapp || phase === 'down', dot: whatsapp || sla };
+    const connection = phase === 'down';
+
+    return { whatsapp, sla, connection, soundConnection: whatsapp || connection, dot: whatsapp || sla || connection };
 }
 
 /** O estado publicado pelo Banner (JSON no nó da página); ausente ou ilegível mantém o `previous` (o nó some no meio de um `wire:navigate`). */

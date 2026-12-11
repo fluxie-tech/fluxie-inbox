@@ -278,12 +278,12 @@ test('estados do "Agora": canal caído e SLA acendem o ponto; o som da conexão 
     const { alertStates } = await import('../../resources/js/alerts-rules.js');
     const vazio = { down: [], breached: 0 };
 
-    assert.deepEqual(alertStates(vazio, 'ok'), { whatsapp: false, sla: false, soundConnection: false, dot: false });
-    assert.deepEqual(alertStates({ down: ['Loja'], breached: 0 }, 'ok'), { whatsapp: true, sla: false, soundConnection: true, dot: true });
-    assert.deepEqual(alertStates({ down: [], breached: 2 }, 'ok'), { whatsapp: false, sla: true, soundConnection: false, dot: true });
-    // Reconectando (primeiros 30 s) não toca nem acende; servidor fora há mais de 30 s toca (o ponto dele chega na 41b).
-    assert.equal(alertStates(vazio, 'reconnecting').soundConnection, false);
-    assert.equal(alertStates(vazio, 'down').soundConnection, true);
+    assert.deepEqual(alertStates(vazio, 'ok'), { whatsapp: false, sla: false, connection: false, soundConnection: false, dot: false });
+    assert.deepEqual(alertStates({ down: ['Loja'], breached: 0 }, 'ok'), { whatsapp: true, sla: false, connection: false, soundConnection: true, dot: true });
+    assert.deepEqual(alertStates({ down: [], breached: 2 }, 'ok'), { whatsapp: false, sla: true, connection: false, soundConnection: false, dot: true });
+    // Reconectando (primeiros 30 s) não toca nem acende; servidor fora há mais de 30 s mostra a linha, acende o ponto e toca.
+    assert.deepEqual(alertStates(vazio, 'reconnecting'), { whatsapp: false, sla: false, connection: false, soundConnection: false, dot: false });
+    assert.deepEqual(alertStates(vazio, 'down'), { whatsapp: false, sla: false, connection: true, soundConnection: true, dot: true });
 });
 
 test('o estado lido da página: lixo ou página sem o nó mantém o último estado válido', async () => {
