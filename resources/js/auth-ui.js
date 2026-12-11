@@ -164,12 +164,27 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // O servidor tira da tela o botão que a pessoa clicou (remover, desligar, salvar): ele manda o foco para um título, e não para o body.
+    window.addEventListener('focus-element', (event) => document.getElementById(event.detail?.id)?.focus());
+
     // Foca o primeiro campo do bloco assim que ele aparece (modal de ativação do 2FA).
     window.Alpine.data('focusFirstInput', () => ({
         async init() {
             await this.$nextTick();
             await shown(this.$el);
             this.$el.querySelector('input')?.focus();
+        },
+    }));
+
+    // Modal de ativação das duas etapas: o Flux põe o nome e o foco só no próprio <ui-modal>; aqui o <dialog> ganha o nome (o título)
+    // e, ao abrir, o foco vai para a ação principal.
+    window.Alpine.data('twoFactorModal', () => ({
+        init() {
+            const dialog = this.$el.closest('dialog');
+
+            dialog.setAttribute('aria-labelledby', 'two-factor-modal-title');
+
+            new MutationObserver(() => dialog.open && dialog.querySelector('[data-modal-autofocus]')?.focus()).observe(dialog, { attributes: true, attributeFilter: ['open'] });
         },
     }));
 
