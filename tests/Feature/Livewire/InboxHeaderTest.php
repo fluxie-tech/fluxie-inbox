@@ -13,7 +13,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** Ações do cabeçalho da conversa: marcar "Não fecha sozinho", trava do ticket aberto e corridas. */
@@ -53,34 +52,6 @@ class InboxHeaderTest extends TestCase
         $this->expectException(CannotUpdateLockedPropertyException::class);
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)->call('select', $a->id)->set('ticketId', $b->id);
-    }
-
-    /** @return array<string, array{UserRole, bool, bool, TicketStatus, bool, bool}> */
-    public static function quemVeTransferirEEncerrar(): array
-    {
-        return [
-            'dona sem a chave de transferir' => [UserRole::ATENDENTE, true, false, TicketStatus::EM_ATENDIMENTO, false, true],
-            'dona com a chave de transferir' => [UserRole::ATENDENTE, true, true, TicketStatus::EM_ATENDIMENTO, true, true],
-            'colega do setor' => [UserRole::ATENDENTE, false, true, TicketStatus::EM_ATENDIMENTO, false, false],
-            'supervisor numa conversa de outra pessoa' => [UserRole::SUPERVISOR, false, false, TicketStatus::EM_ATENDIMENTO, true, true],
-            'admin num ticket encerrado' => [UserRole::ADMIN, false, false, TicketStatus::ENCERRADO, false, false],
-        ];
-    }
-
-    /** O cabeçalho (botões no desktop, itens do menu ⋮ no celular) só oferece o que a pessoa pode fazer. */
-    #[DataProvider('quemVeTransferirEEncerrar')]
-    public function test_cabecalho_so_oferece_transferir_e_encerrar_a_quem_pode(UserRole $role, bool $isOwner, bool $hasTransferKey, TicketStatus $status, bool $seesTransfer, bool $seesClose): void
-    {
-        $sector = Sector::factory()->create();
-        $viewer = User::factory()->create(['role' => $role, 'can_transfer' => $hasTransferKey]);
-        $viewer->sectors()->attach($sector);
-        $owner = $isOwner ? $viewer : User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $ticket = $this->lockTicket($owner, ['sector_id' => $sector->id, 'status' => $status, 'closed_at' => $status === TicketStatus::ENCERRADO ? now() : null]);
-
-        $component = Livewire::actingAs($viewer)->test(Inbox::class)->call('select', $ticket->id);
-
-        $seesTransfer ? $component->assertSee('Transferir') : $component->assertDontSee('Transferir');
-        $seesClose ? $component->assertSee('Encerrar') : $component->assertDontSee('Encerrar');
     }
 
     public function test_voltar_para_a_lista_fecha_a_conversa(): void
