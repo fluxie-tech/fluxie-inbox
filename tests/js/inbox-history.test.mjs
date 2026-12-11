@@ -274,3 +274,19 @@ test('painel do Histórico abaixo de lg: o histórico não é tocado (a Fase 3 n
     assert.deepEqual(win.calls, []);
     assert.deepEqual(ctl.log, []);
 });
+
+test('painel do Histórico: abrir um ticket depois da carga tira o ?ticketId= da entrada da lista (o Livewire já o escreveu nela) antes de empilhar o painel', () => {
+    const win = fakeWindow({ narrow: false, state: { alpine: { url: 'http://localhost:8000/historico?ticketId=5' } }, href: 'http://localhost:8000/historico?ticketId=5' });
+    const ui = { ticketId: null, sheet: false };
+    bindInboxHistory(painel(ui));
+    syncInboxHistory('ticket');
+
+    ui.ticketId = 5;
+    syncInboxHistory('ticket');
+    unbindInboxHistory();
+
+    assert.deepEqual(win.calls, [
+        ['replace', { level: 0, ticketId: null }, '/historico'],
+        ['push', { level: 1, ticketId: 5 }, '/historico?ticketId=5'],
+    ]);
+});
