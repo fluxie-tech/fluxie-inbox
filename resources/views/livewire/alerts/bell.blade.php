@@ -1,4 +1,5 @@
 @php
+    $unreadLabel = $unread.' '.($unread === 1 ? 'alerta não visto' : 'alertas não vistos');
     $tones = ['danger' => 'bg-danger/10 text-danger', 'warn' => 'bg-warn-soft text-warn', 'accent' => 'bg-accent/10 text-accent-content'];
 @endphp
 
@@ -14,14 +15,14 @@
         {{-- Qualquer estado de "Agora" (canal caído, SLA estourado, sem conexão): ponto vermelho de 8 px, fora do número dos não vistos. --}}
         <span x-show="hasProblem" x-cloak wire:ignore aria-hidden="true" class="absolute -start-0.5 -top-0.5 size-2 rounded-full bg-danger"></span>
         {{-- Nome acessível: "problema ativo" separado do número de não vistos. --}}
-        <span class="sr-only">Alertas{{ $unread > 0 ? ', '.$unread.' não lidos' : '' }}<span x-show="hasProblem" x-cloak wire:ignore>, problema ativo</span></span>
+        <span class="sr-only">Alertas{{ $unread > 0 ? ', '.$unreadLabel : '' }}<span x-show="hasProblem" x-cloak wire:ignore>, problema ativo</span></span>
         @if ($unread > 0)
-            <span class="absolute -end-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-xs leading-4 font-bold text-danger-foreground" aria-hidden="true">{{ $unread > 9 ? '9+' : $unread }}</span>
+            <span class="absolute -end-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs leading-4 font-bold text-accent-foreground" aria-hidden="true">{{ $unread > 9 ? '9+' : $unread }}</span>
         @endif
     </button>
     {{-- Anuncia "Som desligado" ao aparecer o ícone (o `aria-label` do botão venceria um texto dentro dele); o alerts.js escreve o texto. --}}
     {{-- O `aria-label` do botão não é anunciado quando muda: este texto, dentro do componente (o morph o troca), é o que o leitor de tela lê. --}}
-    <span role="status" class="sr-only">@if ($unread > 0){{ $unread }} {{ $unread === 1 ? 'alerta não lido' : 'alertas não lidos' }}@endif</span>
+    <span role="status" class="sr-only">@if ($unread > 0){{ $unreadLabel }}@endif</span>
     <span id="alerts-audio-status" role="status" aria-live="polite" class="sr-only" wire:ignore></span>
 
     <div x-show="open" x-cloak x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" :style="menuStyle" class="origin-top-left fixed z-50 w-96 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-xl" role="dialog" aria-label="Alertas">

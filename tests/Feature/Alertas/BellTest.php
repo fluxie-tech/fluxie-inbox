@@ -20,6 +20,7 @@ use App\Notifications\UpdateFinished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BellTest extends TestCase
@@ -78,6 +79,30 @@ class BellTest extends TestCase
 
         Livewire::test(Bell::class)->assertSee('Sistema atualizado para 0.2.0')->assertSee('Atualização para 0.2.0 desfeita')
             ->assertSee('Atualização para 0.2.0 falhou')->assertSee('Configuração > Sistema');
+    }
+
+    /** O nome do botão diz quantos alertas não foram vistos (o leitor de tela lê o texto, não a pílula). */
+    #[DataProvider('naoVistos')]
+    public function test_nome_do_sino_diz_quantos_alertas_nao_foram_vistos(int $total, string $texto): void
+    {
+        $eu = User::factory()->create();
+        $ticket = Ticket::factory()->create();
+
+        for ($i = 0; $i < $total; $i++) {
+            $eu->notify(new ChannelDown($ticket->channel));
+        }
+
+        $this->actingAs($eu);
+
+        $teste = Livewire::test(Bell::class);
+
+        $total === 0 ? $teste->assertDontSee('não visto') : $teste->assertSee($texto);
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function naoVistos(): array
+    {
+        return ['nenhum' => [0, ''], 'um' => [1, '1 alerta não visto'], 'vários' => [3, '3 alertas não vistos']];
     }
 
     public function test_lista_so_as_do_usuario_logado_e_conta_as_nao_lidas(): void
