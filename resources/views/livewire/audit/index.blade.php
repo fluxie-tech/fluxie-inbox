@@ -24,6 +24,10 @@
     </div>
 
     <div data-panel class="overflow-hidden rounded-xl border border-line bg-surface">
+        {{-- Sem eventos não há tabela: o estado vazio ocupa a largura do painel, inclusive no celular. --}}
+        @if ($events->isEmpty())
+            <x-empty-state icon="clipboard-document-list" title="Nenhum evento no período." description="Ajuste os filtros para ampliar a busca." />
+        @else
         <div class="overflow-x-auto">
             <flux:table class="w-full min-w-[56rem]">
                 <caption class="sr-only">Eventos de tickets</caption>
@@ -35,7 +39,7 @@
                     <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Detalhe</span></flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
-                    @forelse ($events as $event)
+                    @foreach ($events as $event)
                         <flux:table.row wire:key="event-{{ $event->id }}">
                             <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm whitespace-nowrap text-ink-2">{{ $event->created_at->timezone(config()->string('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink" title="{{ $event->actor?->name ?? 'Sistema' }}">{{ $event->actor?->name ?? 'Sistema' }}</span></flux:table.cell>
@@ -50,16 +54,11 @@
                             </flux:table.cell>
                             <flux:table.cell class="px-4! py-[11px] whitespace-normal border-line!"><span class="text-sm break-words text-ink-2">{{ $timeline->detail($event) }}</span></flux:table.cell>
                         </flux:table.row>
-                    @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="5" class="whitespace-normal border-line!">
-                                <x-empty-state icon="clipboard-document-list" title="Nenhum evento no período." description="Ajuste os filtros para ampliar a busca." />
-                            </flux:table.cell>
-                        </flux:table.row>
-                    @endforelse
+                    @endforeach
                 </flux:table.rows>
             </flux:table>
         </div>
+        @endif
 
         @if ($events->hasPages())
             <div class="border-t border-line px-4 py-3">{{ $events->links() }}</div>
