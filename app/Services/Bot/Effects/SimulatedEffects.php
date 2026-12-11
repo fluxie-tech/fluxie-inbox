@@ -79,7 +79,7 @@ final class SimulatedEffects implements BotEffects
         $assigned = LiveQueue::assignable($assignTo, $sector);
 
         $this->state->outcome = SimulationState::IN_QUEUE;
-        $this->state->add('efeito', 'entraria na fila de '.($sector !== null ? $sector->name : 'fila geral').($assigned !== null ? ", atribuído a {$assigned->name}" : ''));
+        $this->state->add('efeito', 'entraria na '.($sector !== null ? "fila de {$sector->name}" : 'Fila geral').($assigned !== null ? ", atribuído a {$assigned->name}" : ''));
 
         return $assigned?->id;
     }
