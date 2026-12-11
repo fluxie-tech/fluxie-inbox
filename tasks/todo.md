@@ -1052,9 +1052,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Ações: 403 e 404 "Voltar para a Fila" (`route('inbox')`); 419 "Entrar de novo" (`route('login')`); 500 "Tentar de novo" (link para a mesma URL; a CSP bloqueia script inline); 503 sem ação e com a recarga por `meta` de hoje.
 - 503 (decisão 15, A): "Estamos em manutenção" e "Voltamos em alguns minutos. Esta página se atualiza sozinha."; com restauração em andamento, o texto de restauração de hoje.
 **Critérios:**
-- [ ] O 500 renderiza com o banco fora do ar (marca cai no `app.name`).
-- [ ] Cada código tem título, frase, ação e o código em mono, como a tabela da especificação (com os ajustes decididos).
-- [ ] O 503 da restauração continua distinto do de manutenção.
+- [x] O 500 renderiza com o banco fora do ar (marca cai no `app.name`).
+- [x] Cada código tem título, frase, ação e o código em mono, como a tabela da especificação (com os ajustes decididos).
+- [x] O 503 da restauração continua distinto do de manutenção.
 **Verificação:** `--filter "ErrorPages|MaintenanceException|RestoreStatus"`; DevTools com o Postgres parado (500), `php artisan down` (503), URL inexistente (404), atendente em `/relatorios` (403), cookie de sessão apagado (419).
 **Arquivos:** `errors/layout.blade.php`, `errors/403.blade.php`, `errors/404.blade.php`, `errors/419.blade.php`, `errors/500.blade.php` (o `503` só muda o texto de manutenção)
 **Testes que mudam:** `ErrorPagesTest` (textos e o `href` do 404; `test_500_renderiza_sem_banco` continua e ganha o cenário da marca).
@@ -1064,7 +1064,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 
 ### Checkpoint Q (46 e 47)
 - [ ] Suíte, PHPStan, Pint e build verdes.
-- [ ] Doubt-driven sobre a 47 (500 com o banco fora).
+- [x] Doubt-driven sobre a 47 (500 com o banco fora): prova em ErrorPagesTest (banco fora → app.name).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Entrar e os cinco erros (como chegar: `plan.md`).
 
 ## Tarefa 48: Entrar (decisões 10, 11 e 12)  [testes]
