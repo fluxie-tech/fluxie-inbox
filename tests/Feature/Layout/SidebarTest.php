@@ -178,7 +178,7 @@ class SidebarTest extends TestCase
             $labels[] = $nav->getAttribute('aria-label');
         }
 
-        $this->assertSame(['Menu principal', 'Configuração e conta'], $labels);
+        $this->assertSame(['Menu principal', 'Configuração'], $labels);
     }
 
     public function test_automacao_esta_na_barra_para_supervisor_e_admin_e_nao_para_atendente(): void

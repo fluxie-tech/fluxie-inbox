@@ -58,7 +58,7 @@
             <flux:spacer />
 
             @if ($entry !== null)
-                <flux:sidebar.nav aria-label="Configuração e conta">
+                <flux:sidebar.nav aria-label="Configuração">
                     <flux:sidebar.item icon="cog-6-tooth" :href="route($entry->route)" :current="$nav->settingsActive(auth()->user())" :aria-current="$nav->settingsActive(auth()->user()) ? 'page' : null" data-test="settings-entry" aria-label="Configuração" wire:navigate>
                         Configuração
                     </flux:sidebar.item>
