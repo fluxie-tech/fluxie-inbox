@@ -20,12 +20,12 @@ class QueueItem extends Component
     public bool $bar = false;
 
     /**
-     * Os últimos números desenhados: o `ticket.updated` só redesenha se algum mudou.
+     * Os últimos números desenhados: o `ticket.updated` só redesenha se algum mudou. `unread` é o "(N)" do título da aba (vai ao navegador, não ao menu).
      *
-     * @var array{waiting: int, breached: int}
+     * @var array{waiting: int, breached: int, unread: int}
      */
     #[Locked]
-    public array $counts = ['waiting' => 0, 'breached' => 0];
+    public array $counts = ['waiting' => 0, 'breached' => 0, 'unread' => 0];
 
     /** Marca "os números mudaram nesta requisição": `onTicketUpdated` a liga para o `render()` da mesma requisição não contar de novo (não persiste). */
     private bool $counted = false;
@@ -35,6 +35,9 @@ class QueueItem extends Component
     {
         return [
             'echo-private:inbox,.ticket.updated' => 'onTicketUpdated',
+            // Zerar as não lidas muda o "(N)": noutra aba vem pelo websocket; nesta, o painel avisa (`ticket-seen`).
+            'echo-private:inbox,.ticket.seen' => 'onTicketUpdated',
+            'ticket-seen' => 'onTicketUpdated',
             'echo-private:users.'.Auth::id().',.Illuminate\Notifications\Events\BroadcastNotificationCreated' => '$refresh',
             'realtime-reconnected' => '$refresh',
             'alerts-refresh' => '$refresh',
@@ -55,12 +58,12 @@ class QueueItem extends Component
         $this->counted = true;
     }
 
-    /** @return array{waiting: int, breached: int} */
+    /** @return array{waiting: int, breached: int, unread: int} */
     private function currentCounts(): array
     {
         $user = Auth::user();
 
-        return $user === null ? ['waiting' => 0, 'breached' => 0] : app(SidebarState::class)->counts($user);
+        return $user === null ? ['waiting' => 0, 'breached' => 0, 'unread' => 0] : app(SidebarState::class)->counts($user);
     }
 
     /**
@@ -74,7 +77,7 @@ class QueueItem extends Component
 
         return ($params['bar'] ?? false)
             ? view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'badge' => 0, 'current' => $current])
-            : view('livewire.navigation.queue-item', ['item' => $this->item(), 'counts' => ['waiting' => 0, 'breached' => 0], 'current' => $current]);
+            : view('livewire.navigation.queue-item', ['item' => $this->item(), 'counts' => ['waiting' => 0, 'breached' => 0, 'unread' => 0], 'current' => $current]);
     }
 
     private function item(): ?NavItem
@@ -89,6 +92,9 @@ class QueueItem extends Component
         if (! $this->counted) {
             $this->counts = $this->currentCounts();
         }
+
+        // O título da aba (resources/js/tab-title.js) mostra o "(N)" em qualquer tela; só chega aqui quando os números mudaram.
+        $this->dispatch('queue-unread', count: $this->counts['unread']);
 
         // A barra só tem o selo vermelho: o número é o de estourados, nunca o de aguardando (decisão 3).
         return $this->bar

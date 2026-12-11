@@ -1,8 +1,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
+@php
+    // "(N) " na frente: as conversas com selo de não lidas (decisão 6); some com zero. O resources/js/tab-title.js o mantém ao vivo.
+    $unread = auth()->user() ? app(\App\Support\SidebarState::class)->unread(auth()->user()) : 0;
+@endphp
 <title>
-    {{ filled($title ?? null) ? $title.' · '.\App\Settings\CompanySettings::name() : \App\Settings\CompanySettings::name() }}
+    {{ $unread > 0 ? '('.($unread > 99 ? '99+' : $unread).') ' : '' }}{{ filled($title ?? null) ? $title.' · '.\App\Settings\CompanySettings::name() : \App\Settings\CompanySettings::name() }}
 </title>
 
 <meta name="description" content="Atendimento via WhatsApp da {{ \App\Settings\CompanySettings::name() }}">

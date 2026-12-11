@@ -53,7 +53,7 @@ class QueueItemTest extends TestCase
         $listeners = Livewire::test(QueueItem::class)->instance()->getListeners();
 
         $this->assertSame([
-            'echo-private:inbox,.ticket.updated', 'echo-private:users.'.$user->id.',.Illuminate\Notifications\Events\BroadcastNotificationCreated',
+            'echo-private:inbox,.ticket.updated', 'echo-private:inbox,.ticket.seen', 'ticket-seen', 'echo-private:users.'.$user->id.',.Illuminate\Notifications\Events\BroadcastNotificationCreated',
             'realtime-reconnected', 'alerts-refresh',
         ], array_keys($listeners));
     }

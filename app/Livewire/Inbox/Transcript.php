@@ -190,8 +190,8 @@ class Transcript extends Component
 
         $ticket = $this->readable();
 
-        if ($ticket !== null) {
-            app(MarkTicketSeenByAgent::class)($ticket, $user);
+        if ($ticket !== null && app(MarkTicketSeenByAgent::class)($ticket, $user)) {
+            $this->dispatch('ticket-seen');
         }
     }
 

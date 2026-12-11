@@ -89,7 +89,10 @@ class Inbox extends Component
     /** O corpo do `select`, para quem já leu o ticket e sabe que o usuário pode vê-lo. */
     private function open(Ticket $ticket): void
     {
-        app(OpenTicketForAgent::class)($ticket, $this->user());
+        // O "(N)" do título da aba (menu) não ouve o visto desta aba: o websocket não o devolve a quem o gerou.
+        if (app(OpenTicketForAgent::class)($ticket, $this->user())) {
+            $this->dispatch('ticket-seen');
+        }
 
         if ($this->ticketId !== $ticket->id) {
             // Abrir um encerrado (do histórico ou de "Atendimentos anteriores") não pode fazer o atual sumir sem volta. Trocar de card na
