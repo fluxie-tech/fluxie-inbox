@@ -491,9 +491,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Nova conversa passa a 440 px no desktop (especificação). Abaixo de `sm`, as duplas de campos (telefone/nome, canal/setor) viram uma coluna.
 - Sem JS novo. O arrasto vem na tarefa 29.
 **Critérios:**
-- [ ] A 390, Transferir, Encerrar e Nova conversa abrem embaixo, sem rolagem horizontal (`scrollWidth = clientWidth`), com os botões de ação visíveis ao rolar até o fim.
-- [ ] Esc, toque no véu e o X fecham; com texto digitado no Transferir ou no Encerrar, Esc e véu não fecham e mostram o aviso (regra de hoje).
-- [ ] A 1280, os três continuam modais centrais (480, 440 e 440 px).
+- [x] A 390, Transferir, Encerrar e Nova conversa abrem embaixo, sem rolagem horizontal (`scrollWidth = clientWidth`), com os botões de ação visíveis ao rolar até o fim.
+- [x] Esc, toque no véu e o X fecham; com texto digitado no Transferir ou no Encerrar, Esc e véu não fecham e mostram o aviso (regra de hoje).
+- [x] A 1280, os três continuam modais centrais (480, 440 e 440 px).
 **Verificação:** `--filter "NewConversationModal|InboxPanelSelects|InboxRouting|CloseWithSummary"` + `tests/js/inbox-modal`; DevTools a 390, 768 e 1280.
 **Arquivos:** `app.css`, `partials/transfer.blade.php`, `partials/close.blade.php`, `livewire/inbox/new-conversation.blade.php`
 **Depende de:** 26
