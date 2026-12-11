@@ -161,6 +161,22 @@ class AttendanceReportTest extends TestCase
         $this->assertSame([1800, 1200], array_column($report['by_agent'], 'median_seconds'));
     }
 
+    public function test_sla_cumprido_por_atendente_usa_as_respostas_dele_e_e_nulo_sem_resposta_medida(): void
+    {
+        $this->weekdayWindows();
+        $this->waited('2026-10-30 09:00', '2026-10-30 09:10', $this->ana);
+        $this->waited('2026-10-30 17:30', '2026-11-02 08:20', $this->ana);
+        $this->waited('2026-10-30 11:00', '2026-10-30 11:20', $this->bia);
+        $cris = User::factory()->create(['name' => 'Cris']);
+        $this->ticket($this->a, '10:00', null, TicketStatus::EM_ATENDIMENTO, $cris);
+
+        $byAgent = $this->reportFor('2026-10-30 00:00', '2026-11-02 23:00', 15)['by_agent'];
+
+        $this->assertSame(['Ana', 'Bia', 'Cris'], array_column($byAgent, 'name'));
+        $this->assertSame([$this->ana->id, $this->bia->id, $cris->id], array_column($byAgent, 'id'));
+        $this->assertSame([50.0, 0.0, null], array_column($byAgent, 'sla_percent'));
+    }
+
     public function test_mediana_com_numero_par_e_a_media_dos_dois_do_meio_arredondada(): void
     {
         $this->weekdayWindows();
@@ -238,8 +254,8 @@ class AttendanceReportTest extends TestCase
 
         $this->assertSame([['name' => 'Financeiro', 'count' => 3], ['name' => 'Comercial', 'count' => 2]], $report['by_sector']);
         $this->assertSame([
-            ['name' => 'Ana', 'assigned' => 2, 'closed' => 1, 'median_seconds' => 750],
-            ['name' => 'Bia', 'assigned' => 1, 'closed' => 1, 'median_seconds' => 120],
+            ['id' => $this->ana->id, 'name' => 'Ana', 'assigned' => 2, 'closed' => 1, 'median_seconds' => 750, 'sla_percent' => 50.0],
+            ['id' => $this->bia->id, 'name' => 'Bia', 'assigned' => 1, 'closed' => 1, 'median_seconds' => 120, 'sla_percent' => 100.0],
         ], $report['by_agent']);
     }
 

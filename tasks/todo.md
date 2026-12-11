@@ -1434,8 +1434,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Período pela pergunta P4 (`plan.md`), escrito para a recomendada: hoje, como o cartão "SLA cumprido hoje".
 - Relatórios › Desempenho por atendente não ganha coluna (a Equipe é quem mostra).
 **Critérios:**
-- [ ] O % da pessoa bate com as respostas dela dentro do SLA; sem resposta medida, nulo.
-- [ ] O número de consultas do relatório não muda.
+- [x] O % da pessoa bate com as respostas dela dentro do SLA; sem resposta medida, nulo.
+- [x] O número de consultas do relatório não muda.
 **Verificação:** `--filter "AttendanceReport|ReportsSla"`.
 **Arquivos:** `app/Services/Reports/AttendanceReport.php`, `tests/Feature/Reports/AttendanceReportTest.php`
 **Depende de:** nenhuma
