@@ -4,7 +4,7 @@
 import { bellNewWhileOpen, bellOpenChanged } from './bell-seen';
 import { consumeEscape } from './escape-consumer.js';
 import { panelPosition } from './bell-position.js';
-import { alertStates } from './alerts-rules.js';
+import { alertStates, mutedLabel, whatsappText } from './alerts-rules.js';
 
 // "Agora" do sino: os estados vêm do store que o alerts.js alimenta a partir do Banner.
 const alertState = () => window.Alpine.store('alertState');
@@ -52,7 +52,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         get whatsappText() {
-            return `WhatsApp desconectado: ${alertState().down.join(', ')}`;
+            return whatsappText(alertState().down);
+        },
+
+        // Confirma o "Silenciar som" (a linha é uma região `status`: o leitor de tela anuncia quando o texto aparece).
+        get mutedText() {
+            return mutedLabel({ mute_critical_until: alertState().muteUntil }, Date.now());
         },
 
         get slaText() {
@@ -73,6 +78,11 @@ document.addEventListener('alpine:init', () => {
         // Esc na captura da janela: fecha o sino só se estava aberto (o painel da conversa não fecha junto).
         escape(event) {
             if (consumeEscape(this.open, event)) {
+                // O foco estava num botão do painel, que vai esconder: devolve ao sino em vez de deixá-lo cair no <body>.
+                if (this.$el.contains(document.activeElement)) {
+                    this.$refs.trigger.focus();
+                }
+
                 this.open = false;
             }
         },

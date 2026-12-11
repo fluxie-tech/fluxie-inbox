@@ -17,9 +17,11 @@ const TONES = {
 // Estados do servidor que o Banner publica (canais caídos, SLA estourado): o sino e o som leem daqui, não das faixas.
 // O store vive fora do body, então sobrevive ao `wire:navigate`.
 let published = { down: [], breached: 0, signature: '' };
+// Até quando o som crítico está silenciado (ISO ou null); o sino mostra a confirmação. Fica fora de `published`: não vem do Banner.
+let muteUntil = null;
 
 // `phase`: a conexão com o servidor ('ok', 'reconnecting', 'down'); nasce só no navegador (com o servidor fora o Livewire não redesenha).
-document.addEventListener('alpine:init', () => window.Alpine.store('alertState', { ...published, phase: 'ok', droppedAt: null }));
+document.addEventListener('alpine:init', () => window.Alpine.store('alertState', { ...published, phase: 'ok', droppedAt: null, muteUntil }));
 
 function publish(state) {
     published = state;
@@ -28,6 +30,16 @@ function publish(state) {
 
     if (store) {
         Object.assign(store, state);
+    }
+}
+
+function publishMute(value) {
+    muteUntil = value ?? null;
+
+    const store = window.Alpine?.store('alertState');
+
+    if (store) {
+        store.muteUntil = muteUntil;
     }
 }
 
@@ -43,6 +55,7 @@ function parse(raw) {
 
 function start(id) {
     let settings = parse(meta('alert-settings'));
+    publishMute(settings.mute_critical_until);
     const AudioClass = window.AudioContext || window.webkitAudioContext;
     // Aberto já aqui: o estado dele diz se o navegador libera o som; a faixa acompanha as mudanças (`statechange`).
     let audio = openAudio(AudioClass);
@@ -288,6 +301,7 @@ function start(id) {
 
         if (next) {
             settings = parse(JSON.stringify(next));
+            publishMute(settings.mute_critical_until);
             sync();
         }
     });

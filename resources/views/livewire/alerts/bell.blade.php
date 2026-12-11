@@ -5,15 +5,15 @@
 
 <div class="relative" x-data="alertBell" @keydown.escape.window.capture="escape" @click.outside="open = false">
     {{-- O menu lateral rola (overflow) e cortaria o painel: ele é `fixed`, posicionado pelo botão. --}}
-    <button type="button" @click="toggle($event)" :aria-expanded="open" aria-haspopup="true" aria-describedby="alerts-audio-status"
+    <button type="button" x-ref="trigger" @click="toggle($event)" :aria-expanded="open" aria-haspopup="true" aria-describedby="alerts-audio-status"
         class="relative flex size-10 items-center justify-center rounded-lg text-ink-2 hover:bg-muted hover:text-ink">
         <flux:icon.bell variant="micro" class="size-4" />
         {{-- `wire:ignore`: o alerts.js manda no `hidden` (som do navegador); o morph do Livewire não pode devolver o do servidor. --}}
-        <span data-audio-icon hidden wire:ignore aria-hidden="true" class="absolute -start-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-warn-soft text-warn">
+        <span data-audio-icon hidden wire:ignore aria-hidden="true" class="absolute -end-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-warn-soft text-warn">
             <flux:icon.speaker-x-mark variant="micro" class="size-3" />
         </span>
         {{-- Qualquer estado de "Agora" (canal caído, SLA estourado, sem conexão): ponto vermelho de 8 px, fora do número dos não vistos. --}}
-        <span x-show="hasProblem" x-cloak wire:ignore aria-hidden="true" class="absolute -start-0.5 -top-0.5 size-2 rounded-full bg-danger"></span>
+        <span x-show="hasProblem" x-cloak wire:ignore aria-hidden="true" class="absolute start-2 top-2 size-2 rounded-full bg-danger ring-2 ring-canvas"></span>
         {{-- Nome acessível: "problema ativo" separado do número de não vistos. --}}
         <span class="sr-only">Alertas{{ $unread > 0 ? ', '.$unreadLabel : '' }}<span x-show="hasProblem" x-cloak wire:ignore>, problema ativo</span></span>
         @if ($unread > 0)
@@ -45,12 +45,13 @@
                         <span class="min-w-0 flex-1 pt-1 text-sm font-semibold" x-text="whatsappText"></span>
                     </div>
                     <div class="mt-2 flex flex-wrap gap-2 ps-9.5">
-                        <flux:button type="button" size="xs" variant="subtle" @click="mute(15)">Silenciar som 15 min</flux:button>
-                        <flux:button type="button" size="xs" variant="subtle" @click="mute(60)">Silenciar som 1 h</flux:button>
+                        <flux:button type="button" size="xs" variant="filled" @click="mute(15)">Silenciar som 15 min</flux:button>
+                        <flux:button type="button" size="xs" variant="filled" @click="mute(60)">Silenciar som 1 h</flux:button>
                         @if (auth()->user()?->isAdmin())
-                            <flux:button size="xs" variant="subtle" :href="route('configuracoes.canais')" wire:navigate>Ver canais</flux:button>
+                            <flux:button size="xs" variant="filled" :href="route('configuracoes.canais')" wire:navigate>Ver canais</flux:button>
                         @endif
                     </div>
+                    <p role="status" class="mt-1.5 ps-9.5 text-xs text-ink-2" x-text="mutedText"></p>
                 </li>
                 <li x-show="showConnection" x-cloak class="px-3.5 py-2.5">
                     <div class="flex items-start gap-2.5">
@@ -68,7 +69,7 @@
                         <span class="min-w-0 flex-1 pt-1 text-sm font-semibold" x-text="slaText"></span>
                     </div>
                     <div class="mt-2 ps-9.5">
-                        <flux:button size="xs" variant="subtle" :href="route('inbox')" wire:navigate>Abrir na Fila</flux:button>
+                        <flux:button size="xs" variant="filled" :href="route('inbox')" wire:navigate>Abrir na Fila</flux:button>
                     </div>
                 </li>
             </ul>
