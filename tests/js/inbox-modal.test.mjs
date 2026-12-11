@@ -26,7 +26,7 @@ const select = (fields, selector) => fields.filter((field) => selector.split(','
     return field.tag === tag && [...part.matchAll(/:not\(\[type=(\w+)\]\)/g)].every(([, type]) => field.type !== type);
 }));
 
-const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', value })), panel = 'transfer' } = {}) => {
+const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', value })), panel = 'transfer', owner = true } = {}) => {
     const listeners = {};
     const dialog = {
         attributes: {},
@@ -38,8 +38,9 @@ const open = ({ values = [], fields = values.map((value) => ({ tag: 'textarea', 
     const closed = [];
     const modal = factories.inboxModal();
 
-    modal.$el = { addEventListener: (type, handler) => { listeners[type] = handler; }, removeEventListener: (type, handler) => { if (listeners[type] === handler) delete listeners[type]; }, closest: () => dialog, querySelector: () => ({ id: 'transfer-title' }), querySelectorAll: (selector) => select(fields, selector) };
-    modal.$wire = { panel, closePanel: () => closed.push(true) };
+    modal.$el = { hasAttribute: (name) => owner && name === 'data-releases-panel', addEventListener: (type, handler) => { listeners[type] = handler; }, removeEventListener: (type, handler) => { if (listeners[type] === handler) delete listeners[type]; }, closest: () => dialog, querySelector: () => ({ id: 'transfer-title' }), querySelectorAll: (selector) => select(fields, selector) };
+    // O `$wire` do Livewire devolve uma função para qualquer nome ausente: sem `panel`/`closePanel` no componente, `$wire.panel` é verdadeiro e chamar quebra (500).
+    modal.$wire = owner ? { panel, closePanel: () => closed.push(true) } : new Proxy({}, { get: () => () => { throw new Error('método inexistente no componente'); } });
     modal.init();
 
     return { modal, listeners, closed, dialog };
@@ -94,6 +95,12 @@ for (const [nome, panel, avisa] of [
         assert.equal(closed.length, avisa ? 1 : 0);
     });
 }
+
+test('modal de componente sem painel (Nova conversa) fecha sem chamar closePanel', () => {
+    const { listeners } = open({ owner: false });
+
+    assert.doesNotThrow(() => listeners.close());
+});
 
 test('o diálogo ganha o nome do título do modal e o perde ao sair', () => {
     const { modal, dialog } = open();
