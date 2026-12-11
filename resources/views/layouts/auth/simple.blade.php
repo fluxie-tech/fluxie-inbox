@@ -7,6 +7,11 @@
         <main class="flex min-h-svh flex-col items-center gap-8 px-4 py-8 sm:py-12">
             {{-- Conteúdo no topo, com o mesmo respiro em todas as telas de Acesso e de erro (não centraliza na vertical). --}}
             <div class="flex w-full max-w-[400px] flex-col gap-6">
+                {{-- Ação no topo (ex.: "Sair" dos Primeiros passos), opcional: <x-slot:actions>. --}}
+                @isset($actions)
+                    <div class="-mb-2 flex justify-end" data-auth-actions>{{ $actions }}</div>
+                @endisset
+
                 <a href="{{ route('home') }}" class="flex flex-col items-center gap-3 self-center" wire:navigate data-auth-brand>
                     <x-avatar :src="\App\Settings\CompanySettings::logoUrl()" :name="\App\Settings\CompanySettings::name()" shape="rounded" size="lg" single accent decorative />
                     <span class="text-base font-semibold tracking-tight">{{ \App\Settings\CompanySettings::name() }}</span>
