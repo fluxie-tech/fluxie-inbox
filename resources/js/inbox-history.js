@@ -1,4 +1,4 @@
-// Voltar do sistema no Inbox, só abaixo de `lg` (decisão 6): fecha a folha de detalhes, depois a conversa (volta à Fila), depois sai do app.
+// Voltar do sistema no Inbox (e, com `wide`/`param`, o painel do Histórico de `lg` para cima), só abaixo de `lg` (decisão 6): fecha a folha de detalhes, depois a conversa (volta à Fila), depois sai do app.
 // Cada nível aberto tem uma entrada no histórico, marcada em `history.state.inbox` (nível 0 Fila, 1 conversa, 2 folha). A conversa
 // ganha `?ticket=ID` (o `Inbox::mount` já o lê e só abre o que a pessoa pode ver). As entradas que não têm a marca são nível 0.
 // Os botões da própria tela (Voltar, Fechar, véu, Esc) desfazem a entrada em vez de empilhar outra.
@@ -46,6 +46,8 @@ let going = false;
 let returnTo = null;
 
 const isNarrow = () => window.matchMedia(NARROW).matches;
+// O painel do Histórico (`wide`) é o contrário: o voltar só vale de `lg` para cima; abaixo disso o Histórico segue a Fase 3, sem entradas.
+const isActive = () => (controller.wide ? !isNarrow() : isNarrow());
 const entryOf = (state) => ({ level: state?.inbox?.level ?? 0, ticketId: state?.inbox?.ticketId ?? null });
 const uiOf = () => {
     const ui = controller.ui();
@@ -54,8 +56,9 @@ const uiOf = () => {
 const mark = (level, ticketId) => ({ inbox: { level, ticketId } });
 const urlFor = (ticketId) => {
     const url = new URL(window.location.href);
-    if (ticketId == null) url.searchParams.delete('ticket');
-    else url.searchParams.set('ticket', ticketId);
+    const param = controller.param ?? 'ticket';
+    if (ticketId == null) url.searchParams.delete(param);
+    else url.searchParams.set(param, ticketId);
     return url.pathname + url.search + url.hash;
 };
 
@@ -91,7 +94,7 @@ export function syncInboxHistory(source) {
         returnTo = null;
     }
 
-    const plan = planSync({ narrow: isNarrow(), entry: entryOf(window.history.state), ui, initial });
+    const plan = planSync({ narrow: isActive(), entry: entryOf(window.history.state), ui, initial });
     initial = false;
 
     if (plan.type === 'seed') {
@@ -118,7 +121,7 @@ export function handleInboxPop(event) {
     if (controller === null) return;
 
     const target = entryOf(event.state);
-    const actions = planPop({ narrow: isNarrow(), target, ui: uiOf() });
+    const actions = planPop({ narrow: isActive(), target, ui: uiOf() });
 
     if (actions.includes('deselect')) {
         expected = target.level;

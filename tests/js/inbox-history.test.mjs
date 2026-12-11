@@ -235,3 +235,42 @@ test('em tela larga o Inbox não mexe no histórico', () => {
     assert.deepEqual(win.calls, []);
     unbindInboxHistory();
 });
+
+// Histórico (decisão 23): a transcrição é um painel de `lg` para cima, e é nessa largura que o voltar do navegador a fecha. O parâmetro da URL é `ticketId`.
+const painel = (ui) => ({ ...controller(ui), wide: true, param: 'ticketId' });
+
+test('painel do Histórico em tela larga: abrir o ticket empilha uma entrada com ?ticketId=', () => {
+    const win = fakeWindow({ narrow: false, state: { inbox: { level: 0, ticketId: null } }, href: 'http://localhost:8000/history?q=ana' });
+    bindInboxHistory(painel({ ticketId: 5, sheet: false }));
+    syncInboxHistory('ticket');
+    unbindInboxHistory();
+
+    assert.deepEqual(win.calls, [
+        ['replace', { level: 0, ticketId: null }, '/history?q=ana'],
+        ['push', { level: 1, ticketId: 5 }, '/history?q=ana&ticketId=5'],
+    ]);
+});
+
+test('painel do Histórico em tela larga: o voltar do navegador fecha o painel', () => {
+    fakeWindow({ narrow: false, state: { inbox: { level: 0, ticketId: null } } });
+    const ctl = painel({ ticketId: 5, sheet: false });
+    bindInboxHistory(ctl);
+
+    handleInboxPop({ state: { inbox: { level: 0, ticketId: null } } });
+    unbindInboxHistory();
+
+    assert.deepEqual(ctl.log, ['deselect']);
+});
+
+test('painel do Histórico abaixo de lg: o histórico não é tocado (a Fase 3 não muda)', () => {
+    const win = fakeWindow({ narrow: true, state: null });
+    const ctl = painel({ ticketId: 5, sheet: true });
+    bindInboxHistory(ctl);
+
+    syncInboxHistory('ticket');
+    handleInboxPop({ state: { inbox: { level: 0, ticketId: null } } });
+    unbindInboxHistory();
+
+    assert.deepEqual(win.calls, []);
+    assert.deepEqual(ctl.log, []);
+});
