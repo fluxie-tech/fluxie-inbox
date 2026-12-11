@@ -26,7 +26,10 @@ If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is 
 
 ## Quem implementa (custo)
 
+- Skills do agent-skills rodam nos subagentes, não na sessão principal: cada agente de `.claude/agents/` já começa com as skills do seu papel (`implementador`: incremental/TDD/frontend; `planejador`: planning; `revisor`: code-review/acessibilidade; `conferente-visual`: browser/acessibilidade; `revisor-de-testes`: TDD). `doubt-driven-development` vai no pedido ao `revisor`. Na sessão principal fica só o que exige falar com o dono (entender o pedido, `interview-me`, decisões por AskUserQuestion) e a escolha da skill/agente pelo roteiro de `using-agent-skills` deste arquivo, sem carregar a skill inteira.
+
 - A sessão principal (Opus) só planeja, pergunta ao dono, delega e revisa. Código de implementação vai para o subagente `implementador` (`.claude/agents/`, Sonnet, esforço medium), uma tarefa do `tasks/todo.md` por chamada, em sequência quando mexem no mesmo arquivo.
 - Pesquisa pontual só leitura: subagente `pesquisador` (Haiku). Tarefa mecânica já decidida (copiar, trocar texto, rodar comando): `auxiliar` (Haiku). Varredura grande só leitura: `Explore`. Sem `model`, todo subagente usa Sonnet (`CLAUDE_CODE_SUBAGENT_MODEL` em `.claude/settings.json`).
+- Plano de cada fase: `planejador` (Opus), que grava em `tasks/`.
 - Revisão independente do diff antes de cada PR: `revisor` (Opus). Conferência no Chrome nos checkpoints: `conferente-visual` (Sonnet). Testes afetados por mudança de comportamento: `revisor-de-testes` (Sonnet). Todos só relatam, em arquivo de relatório.
 - Agent teams só para frentes independentes que rodam juntas (ex.: telas diferentes), com `isolation: worktree`, 3 a 5 colegas e "use Sonnet" no pedido. Cada colega é uma sessão inteira: custa mais que subagente. Com teams ligado, não dê `name` a um subagente comum (ele vira colega).
