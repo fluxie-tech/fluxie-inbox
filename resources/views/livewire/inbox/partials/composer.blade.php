@@ -9,7 +9,8 @@
     $ownerName = $ticket->assignee === null ? null : \Illuminate\Support\Str::before(trim($ticket->assignee->name), ' ');
 @endphp
 <footer
-    data-conversation-footer
+    {{-- Escondido na triagem: o toast não sobe por um rodapé que não aparece. --}}
+    @if (! $inTriage) data-conversation-footer @endif
     wire:key="footer-{{ $ticket->id }}-{{ $noteOnly ? 'note' : ($canCompose ? 'reply' : 'read') }}"
     @if ($canCompose)
         x-data="composerMode($wire, {{ $ticket->id }}, {{ auth()->id() }}, {{ $noteOnly ? 'true' : 'false' }})"
@@ -181,7 +182,7 @@
                         </ul>
                         <p class="sr-only" role="status" aria-live="polite" x-text="mentionStatus"></p>
                         {{-- 40 px numa linha, a altura dos botões ao lado (alinhados pela base); cresce sozinho com o texto, sem alça de redimensionar. --}}
-                        <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" aria-autocomplete="list" x-bind:aria-controls="listControls" x-bind:aria-activedescendant="listActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:keydown.enter="enter($event, uploading)" />
+                        <flux:textarea wire:model="draft" rows="auto" resize="none" class="py-[9px]!" placeholder="Escreva uma resposta" x-bind:placeholder="mode === 'note' ? 'Nota privada: só a equipe vê' : 'Escreva uma resposta'" aria-label="Mensagem" x-bind:aria-label="mode === 'note' ? 'Nota privada' : 'Mensagem'" aria-autocomplete="list" x-bind:aria-controls="listControls" x-bind:aria-activedescendant="listActiveId" x-on:keydown="mentionKey($event)" x-on:input="$event.isTrusted && mode === 'reply' && input($event.target.value)" x-on:blur="stop()" x-on:keydown.enter="enter($event, uploading)" />
                         @error('draft')
                             <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                         @enderror
