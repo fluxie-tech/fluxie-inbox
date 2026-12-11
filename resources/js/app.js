@@ -53,3 +53,4 @@ import './responsive-placeholder';
 import './focus-on-render';
 import './load-error';
 import './tab-title';
+import './activity';

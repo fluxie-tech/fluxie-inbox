@@ -1370,9 +1370,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Entre abas do mesmo navegador, a hora do último sinal fica no `localStorage` para não duplicar; sem `localStorage`, cada aba manda o seu.
 - A regra (manda ou não) é função pura testada.
 **Critérios:**
-- [ ] Usando o app, no máximo um sinal por minuto por navegador; parado, nenhum.
-- [ ] Depois de 10 min parado, o primeiro movimento manda o sinal na hora.
-- [ ] Com `localStorage` bloqueado o app funciona.
+- [x] Usando o app, no máximo um sinal por minuto por navegador; parado, nenhum.
+- [x] Depois de 10 min parado, o primeiro movimento manda o sinal na hora.
+- [x] Com `localStorage` bloqueado o app funciona.
 **Verificação:** `tests/js/activity.test.mjs` (novo) + `tests/js/storage-blocked`; DevTools (Network: os sinais).
 **Arquivos:** `resources/js/activity.js`, `resources/js/app.js`, `tests/js/activity.test.mjs`
 **Depende de:** 64a
