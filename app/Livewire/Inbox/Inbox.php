@@ -305,9 +305,21 @@ class Inbox extends Component
             default => null,
         };
 
+        if ($result === ResendTicketMessage::CONFIRM) {
+            // O navegador abre o diálogo e, se a pessoa confirma, volta por `resend-confirmed`.
+            $this->dispatch('resend-confirmation', messageId: $messageId, question: 'Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de tentar de novo. Tentar de novo mesmo assim?');
+        }
+
         if ($result === ResendTicketMessage::SENT || $result === ResendTicketMessage::PENDING) {
             $this->dispatch('transcript-refresh');
         }
+    }
+
+    /** O "sim" do diálogo aberto por `resend-confirmation`. */
+    #[On('resend-confirmed')]
+    public function resendConfirmed(int $messageId): void
+    {
+        $this->resend($messageId, true);
     }
 
     /** Eventos raros que mudam o cabeçalho e o compositor: só pedem nova leitura do banco. */

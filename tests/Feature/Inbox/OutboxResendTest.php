@@ -172,10 +172,22 @@ class OutboxResendTest extends TestCase
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->call('resend', $unknown->id)
-            ->assertSee('Confirme antes de tentar de novo');
+            ->assertSee('Confirme antes de tentar de novo')
+            ->assertDispatched('resend-confirmation', messageId: $unknown->id);
         Queue::assertNotPushed(SendTicketMessageJob::class);
 
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->call('resend', $unknown->id, true);
+        // O diálogo do navegador devolve o "sim" por este evento: aí sim enfileira.
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)->dispatch('resend-confirmed', messageId: $unknown->id);
+        Queue::assertPushedOn('outbound', SendTicketMessageJob::class);
+    }
+
+    public function test_falha_segura_reenvia_sem_pedir_confirmacao(): void
+    {
+        $expired = $this->failed(SendFailure::EXPIRED);
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
+            ->call('resend', $expired->id)
+            ->assertNotDispatched('resend-confirmation');
         Queue::assertPushedOn('outbound', SendTicketMessageJob::class);
     }
 

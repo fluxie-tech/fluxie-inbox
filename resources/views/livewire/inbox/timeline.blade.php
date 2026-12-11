@@ -133,11 +133,11 @@
 
             @if ($v->resend === 'safe')
                 <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }}, true)">Tentar de novo</button>
+                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }})">Tentar de novo</button>
                 </div>
             @elseif ($v->resend === 'confirm')
                 <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de tentar de novo. Tentar de novo mesmo assim?" data-confirm-label="Tentar de novo" data-confirm-tone="primary">Tentar de novo</button>
+                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }})">Tentar de novo</button>
                 </div>
             @endif
 
