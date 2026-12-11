@@ -875,9 +875,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - "WhatsApp voltou" deixa de ser faixa: já é item `connection` (`up`) do sino, enviado a todos por `ChannelAlerts`. Saem `Banner::onChannelStatus`, `recovered` e `dismissRecovered`.
 - As faixas de dentro da conversa (`bot`, "Encerrado") não mudam.
 **Critérios:**
-- [ ] Nenhuma tela tem faixa global no topo; o conteúdo não pula quando um canal cai ou volta.
-- [ ] Os cenários de regra da 41 à 41c continuam verdes.
-- [ ] Nenhum `data-dismiss`, `alert-dismiss` ou `data-alert-line` sobra em `resources/`.
+- [x] Nenhuma tela tem faixa global no topo; o conteúdo não pula quando um canal cai ou volta.
+- [x] Os cenários de regra da 41 à 41c continuam verdes.
+- [x] Nenhum `data-dismiss`, `alert-dismiss` ou `data-alert-line` sobra em `resources/`.
 **Verificação:** suíte inteira + `tests/js`; DevTools a 1280 e 390.
 **Arquivos:** `livewire/alerts/banner.blade.php`, `app/Livewire/Alerts/Banner.php`, `layouts/app.blade.php`, `layouts/inbox.blade.php`, `resources/js/alert-dismiss.js` (apagar) e `resources/js/app.js`
 **Testes que mudam (CLAUDE.md: confira estado, não marcação):** sair `AlertBannersCompactTest` e `DismissibleBannersTest` inteiros; de `BannerTest` saem os de marcação (uma região por tipo, um só Dispensar, linha vazia perde espaço, `data-signature`, CSS, "voltou" com `data-dismiss`) e ficam os de regra; de `alerts-rules.test.mjs` saem os de `DISMISSALS`.
