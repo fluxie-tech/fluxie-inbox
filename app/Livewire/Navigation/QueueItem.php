@@ -16,6 +16,9 @@ class QueueItem extends Component
     /** Se a página aberta é a Fila: o layout diz ao montar (no pedido de atualização do Livewire a rota não é a da página). */
     public bool $current = false;
 
+    /** A cópia da barra inferior do celular (`lazy`, só carrega onde está à vista): só o selo vermelho de estourados, o mesmo número do menu lateral. */
+    public bool $bar = false;
+
     /**
      * Os últimos números desenhados: o `ticket.updated` só redesenha se algum mudou.
      *
@@ -60,18 +63,29 @@ class QueueItem extends Component
         return $user === null ? ['waiting' => 0, 'breached' => 0] : app(SidebarState::class)->counts($user);
     }
 
-    public function render(): View
+    /** Enquanto a cópia da barra (`lazy`) não chegou: o link sem selo, no mesmo lugar. */
+    public function placeholder(): View
+    {
+        return view('livewire.navigation.queue-item-bar', ['item' => $this->item(), 'counts' => ['waiting' => 0, 'breached' => 0], 'current' => request()->routeIs('inbox')]);
+    }
+
+    private function item(): ?NavItem
     {
         $user = Auth::user();
+
+        return $user === null ? null : collect(app(Navigation::class)->primary($user))->first(fn (NavItem $nav): bool => $nav->route === 'inbox');
+    }
+
+    public function render(): View
+    {
         if (! $this->counted) {
             $this->counts = $this->currentCounts();
         }
 
-        $item = $user === null ? null : collect(app(Navigation::class)->primary($user))->first(fn (NavItem $nav): bool => $nav->route === 'inbox');
-
-        return view('livewire.navigation.queue-item', [
-            'item' => $item,
+        return view($this->bar ? 'livewire.navigation.queue-item-bar' : 'livewire.navigation.queue-item', [
+            'item' => $this->item(),
             'counts' => $this->counts,
+            'current' => $this->current,
         ]);
     }
 }
