@@ -307,7 +307,7 @@ class Inbox extends Component
 
         if ($result === ResendTicketMessage::CONFIRM) {
             // O navegador abre o diálogo e, se a pessoa confirma, volta por `resend-confirmed`.
-            $this->dispatch('resend-confirmation', messageId: $messageId, question: 'Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de tentar de novo. Tentar de novo mesmo assim?');
+            $this->dispatch('resend-confirmation', messageId: $messageId, question: 'Tentar de novo mesmo assim? Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de tentar de novo.');
         }
 
         if ($result === ResendTicketMessage::SENT || $result === ResendTicketMessage::PENDING) {
