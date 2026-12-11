@@ -2,6 +2,8 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         @include('partials.head')
+        {{-- Antes do flux.js: o menu lê o recolhido ao montar (public/js/sidebar-memory.js). --}}
+        <script src="{{ asset('js/sidebar-memory.js') }}?v={{ \App\Support\AssetVersion::current() }}"></script>
     </head>
     <body class="min-h-screen bg-surface">
         {{-- Primeiro foco da página: pula a barra lateral (WCAG 2.4.1). --}}
@@ -12,7 +14,7 @@
                 {{-- Fechada, o Flux tira a marca do fluxo no hover e só então mostra o botão de colapso: sem mouse (toque, teclado) não haveria como
                      reabrir, e o sino pulava de lugar. Aqui a marca fica fixa e o botão fica sempre à vista. A ordem do DOM é a ordem visual nos dois
                      estados (marca, botão, sino): o Tab segue o que se vê. --}}
-                <x-app-logo :sidebar="true" href="{{ route('inbox') }}" aria-label="{{ \App\Settings\CompanySettings::logoUrl() === null ? mb_strtoupper(mb_substr(trim(\App\Settings\CompanySettings::name()), 0, 1)).' ' : '' }}{{ trim(\App\Settings\CompanySettings::name()) }}" wire:navigate class="in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:static! in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:opacity-100!" />
+                <x-app-logo :sidebar="true" href="{{ route('inbox') }}" aria-label="{{ \App\Settings\CompanySettings::logoUrl() === null ? mb_strtoupper(mb_substr(trim(\App\Settings\CompanySettings::name()), 0, 1)).' ' : '' }}{{ trim(\App\Settings\CompanySettings::name()) }}" wire:navigate title="{{ trim(\App\Settings\CompanySettings::name()) }}" class="in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:static! in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:opacity-100!" />
                 <flux:sidebar.collapse tooltip="Recolher ou expandir menu" class="in-data-flux-sidebar-collapsed-desktop:static! in-data-flux-sidebar-collapsed-desktop:opacity-100!" />
                 {{-- Abaixo de `lg` o sino é o da barra superior; o `lazy` só carrega o que está à vista, então esta cópia escondida nunca pede nada (um sino, um id de áudio por tela). shortcut: girar o tablet (cruzar `lg` sem recarregar) carrega a outra cópia e o id duplica até a próxima navegação; atualizar quando isso incomodar. --}}
                 <div class="max-lg:hidden" data-test="bell-slot"><livewire:alerts.bell lazy /></div>

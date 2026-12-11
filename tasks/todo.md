@@ -949,11 +949,11 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - **Antes de escrever código:** conferir no navegador se o Flux já guarda o recolhido (no `flux.min.js` só aparece `flux.appearance` no `localStorage`) e como ele expõe o estado (`data-flux-sidebar-collapsed-desktop`).
 - Outras opções: B grava em `users` (migração e ação Livewire); C, a tarefa sai.
 **Critérios:**
-- [ ] Primeira visita ao Inbox: trilho; nas outras telas, expandido.
-- [ ] Recolher ou expandir é lembrado depois de recarregar e de navegar.
-- [ ] Sem `localStorage` (navegador bloqueado), o app funciona com o padrão.
+- [x] Primeira visita ao Inbox: trilho; nas outras telas, expandido.
+- [x] Recolher ou expandir é lembrado depois de recarregar e de navegar.
+- [x] Sem `localStorage` (navegador bloqueado), o app funciona com o padrão.
 **Verificação:** `tests/js` da regra (novo), `tests/js/storage-blocked`; `--filter "Sidebar"`; DevTools 1280.
-**Arquivos:** um JS novo (ex.: `resources/js/sidebar-memory.js`), `resources/js/app.js`, `layouts/inbox.blade.php`, `tests/js/sidebar-memory.test.mjs`
+**Arquivos:** `public/js/sidebar-memory.js` (script clássico no `<head>`: um módulo do Vite roda depois do `flux.js`, que já montou o menu), `layouts/app/sidebar.blade.php`, `app.css` (nome em 2 linhas), `tests/js/sidebar-memory.test.mjs`
 **Testes que mudam:** `SidebarTest` (`test_sidebar_e_recolhivel_no_desktop_para_todos_os_papeis`, se conferir o estado inicial).
 **Depende de:** 42
 **Tamanho:** S
