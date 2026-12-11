@@ -536,9 +536,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Com `prefers-reduced-motion`, não há animação de volta.
 - A regra de decisão (distância, velocidade, altura → fecha ou volta) fica numa função pura, testada em `tests/js`.
 **Critérios:**
-- [ ] Arrastar além do limite fecha as três folhas e a dos detalhes.
-- [ ] Com texto digitado no Transferir ou no Encerrar, a folha volta e mostra o aviso.
-- [ ] Rolar o conteúdo da folha não a arrasta: só a faixa da alça arrasta.
+- [x] Arrastar além do limite fecha as três folhas e a dos detalhes.
+- [x] Com texto digitado no Transferir ou no Encerrar, a folha volta e mostra o aviso.
+- [x] Rolar o conteúdo da folha não a arrasta: só a faixa da alça arrasta.
 **Verificação:** `tests/js/sheet-drag` (novo) e `tests/js/inbox-modal`; DevTools a 390 com toque.
 **Arquivos:** `resources/js/sheet-drag.js`, `resources/js/app.js`, `tests/js/sheet-drag.test.mjs`, `resources/js/ticket-details.js`
 **Depende de:** 28
