@@ -1333,9 +1333,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Fecha por "Fechar", Esc e clique fora; o foco volta à linha. O `ticketId` continua na URL (link direto abre o painel).
 - Abaixo de `lg`, a conversa em tela cheia da Fase 3, sem mudança.
 **Critérios:**
-- [ ] A 1280 e a 1920, abrir, rolar as mensagens antigas, abrir os detalhes e fechar funcionam; a tabela continua atrás.
-- [ ] Link direto com `ticketId` abre o painel; o voltar do navegador fecha o painel antes de sair da tela.
-- [ ] A 390, o fluxo da Fase 3 (conversa, folha de detalhes, voltar do sistema) não muda.
+- [x] A 1280 e a 1920, abrir, rolar as mensagens antigas, abrir os detalhes e fechar funcionam; a tabela continua atrás.
+- [x] Link direto com `ticketId` abre o painel; o voltar do navegador fecha o painel antes de sair da tela.
+- [x] A 390, o fluxo da Fase 3 (conversa, folha de detalhes, voltar do sistema) não muda.
 **Verificação:** `--filter "HistoryPage|HistoryLive|HistoryTimeline|TicketDetailsBlocks|Transcript"` + `tests/js/inbox-history`, `ticket-details-trap`, `storage-blocked`; DevTools a 1280, 1100 e 390.
 **Arquivos:** `livewire/history/index.blade.php`, `resources/js/ticket-details.js` (se o painel precisar), `app.css`
 **Testes que mudam:** `HistoryPageTest`, `HistoryLiveTest` (se conferirem a coluna).
