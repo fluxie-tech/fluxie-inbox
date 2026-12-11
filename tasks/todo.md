@@ -1301,10 +1301,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Os parâmetros de URL de hoje continuam valendo (links antigos abrem com os mesmos filtros).
 - Outras opções: A acrescenta filtro por etiqueta (consulta nova em `HistoryResults`); C mantém o popover.
 **Critérios:**
-- [ ] Cada filtro e cada preset filtram a lista; "Personalizado" com datas dá o mesmo resultado de hoje.
-- [ ] Um link com os filtros de hoje na URL abre a lista filtrada.
-- [ ] A 390 a linha de filtros cabe (quebra ou rola dentro), com alvos de 44 px.
-- [ ] (Checkpoint N) O placeholder da busca não corta em 1280 ("Contato, protoc"); o painel direito vazio do Histórico ("Escolha um ticket encerrado…") ganha a ilustração, como a lista vazia, ou fica só texto por decisão (T62/T63).
+- [x] Cada filtro e cada preset filtram a lista; "Personalizado" com datas dá o mesmo resultado de hoje.
+- [x] Um link com os filtros de hoje na URL abre a lista filtrada.
+- [x] A 390 a linha de filtros cabe (quebra ou rola dentro), com alvos de 44 px.
+- [x] (Checkpoint N) O placeholder da busca não corta em 1280 ("Contato, protoc"); o painel direito vazio do Histórico ("Escolha um ticket encerrado…") ganha a ilustração, como a lista vazia, ou fica só texto por decisão (T62/T63).
 **Verificação:** `--filter "HistoryFilters|HistoryPage|HistorySearch|HistoryContactFilter|HistoryPagination"`; DevTools.
 **Arquivos:** `livewire/history/index.blade.php`, `app/Livewire/History/Index.php` (presets)
 **Testes que mudam:** `HistoryFiltersTest` (se usar o "Aplicar" do popover); cenários novos dos presets.
