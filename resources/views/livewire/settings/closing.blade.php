@@ -1,11 +1,11 @@
 <x-settings-page route="configuracoes.encerramento" title="Encerramento" subtitle="Os motivos aparecem no Encerrar, nesta ordem. Desativado sai do Encerrar e continua no histórico. Só dá para apagar um motivo que nunca foi usado.">
     <div class="mt-6 space-y-5">
         <x-panel title="Novo motivo">
-            <form wire:submit="create($wire.newName)" class="flex flex-wrap items-end gap-2 p-4">
+            <form wire:submit="create($wire.newName)" class="flex flex-wrap items-start gap-2 p-4">
                 <div class="min-w-48 flex-1">
                     <flux:input size="sm" wire:model="newName" label="Nome" placeholder="Ex.: Orçamento enviado" maxlength="60" autocomplete="off" />
                 </div>
-                <flux:button type="submit" variant="primary" size="sm" icon="plus">Criar motivo</flux:button>
+                <flux:button type="submit" variant="primary" size="sm" icon="plus" class="sm:mt-6.5">Criar motivo</flux:button>
             </form>
         </x-panel>
 

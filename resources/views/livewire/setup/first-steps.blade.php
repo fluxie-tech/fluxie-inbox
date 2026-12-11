@@ -57,11 +57,11 @@
                     <p class="text-xs text-ink-3">Cada número tem uma sessão no WAHA. Depois de criar, use Conectar no cartão do número.</p>
                 </div>
 
-                <form wire:submit="createChannel" class="flex items-end gap-2">
+                <form wire:submit="createChannel" class="flex items-start gap-2">
                     <div class="flex-1">
                         <flux:input wire:model="sessionName" name="sessionName" label="Nome da sessão" placeholder="principal" />
                     </div>
-                    <flux:button type="submit" variant="primary" wire:loading.attr="disabled">Criar canal</flux:button>
+                    <flux:button type="submit" variant="primary" class="mt-6.5" wire:loading.attr="disabled">Criar canal</flux:button>
                 </form>
             </div>
         @else

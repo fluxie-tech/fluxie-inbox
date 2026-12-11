@@ -1,11 +1,11 @@
 <x-settings-page route="configuracoes.setores" title="Setores" subtitle="Ativo aparece no menu e recebe tickets. Fora do menu não aparece no menu, mas continua recebendo transferências. Desativado não recebe nada novo; o histórico permanece. Só dá para apagar um setor sem uso." width="wide">
     <div class="mt-6 space-y-5">
         <x-panel title="Novo setor">
-            <form wire:submit="create($wire.newName)" class="flex flex-wrap items-end gap-2 p-4">
+            <form wire:submit="create($wire.newName)" class="flex flex-wrap items-start gap-2 p-4">
                 <div class="min-w-48 flex-1">
                     <flux:input size="sm" wire:model="newName" label="Nome" placeholder="Ex.: Logística" maxlength="60" autocomplete="off" />
                 </div>
-                <flux:button type="submit" variant="primary" size="sm" icon="plus">Criar setor</flux:button>
+                <flux:button type="submit" variant="primary" size="sm" icon="plus" class="sm:mt-6.5">Criar setor</flux:button>
             </form>
         </x-panel>
 

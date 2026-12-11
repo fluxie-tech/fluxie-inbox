@@ -11,7 +11,7 @@
                 @endforeach
             </flux:select>
         </div>
-        <flux:button type="submit" size="sm" class="sm:mt-6.5">Adicionar</flux:button>
+        <flux:button type="submit" size="sm" class="mt-6.5">Adicionar</flux:button>
     </form>
 
     <ul class="text-sm">

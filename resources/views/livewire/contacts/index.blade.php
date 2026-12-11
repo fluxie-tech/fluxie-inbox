@@ -8,7 +8,7 @@
             <form wire:key="contacts-new" wire:submit="createContact" class="mt-4 grid gap-3 rounded-[14px] border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
                 <flux:input label="Telefone" placeholder="(16) 99752-4950" wire:model="newPhone" />
                 <flux:input label="Nome" wire:model="newName" />
-                <flux:button size="sm" type="submit" variant="primary" class="sm:mt-6.5">Cadastrar</flux:button>
+                <flux:button type="submit" variant="primary" class="sm:mt-6.5">Cadastrar</flux:button>
             </form>
         @endif
 
