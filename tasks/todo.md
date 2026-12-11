@@ -970,9 +970,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - O número vem do servidor no `<title>` (`partials/head`) e é atualizado ao vivo pelo mesmo evento que já redesenha o `QueueItem` (`ticket.updated`), em qualquer tela.
 - Outras opções: B troca o critério para "esperando resposta"; C, a tarefa sai.
 **Critérios:**
-- [ ] O N do título bate com a soma de conversas com selo de não lidas na Fila da pessoa e muda ao vivo quando chega mensagem ou a conversa é lida.
-- [ ] Ao navegar com `wire:navigate`, o título mantém o "(N)" e troca a tela.
-- [ ] No máximo uma consulta agregada a mais por evento, numa instância só (teste de contagem de consultas).
+- [x] O N do título bate com a soma de conversas com selo de não lidas na Fila da pessoa e muda ao vivo quando chega mensagem ou a conversa é lida.
+- [x] Ao navegar com `wire:navigate`, o título mantém o "(N)" e troca a tela.
+- [x] No máximo uma consulta agregada a mais por evento, numa instância só (teste de contagem de consultas): zero a mais, não lidas dividem a consulta de "aguardando".
 **Verificação:** `--filter "QueueItem|Sidebar|InboxQueryCount|QueueRenderCount"` + `tests/js` da formatação do título (novo); DevTools.
 **Arquivos:** `partials/head.blade.php`, `app/Livewire/Navigation/QueueItem.php` (ou o contador escolhido), um JS de título, `resources/js/app.js`
 **Depende de:** 43
