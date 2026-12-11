@@ -1318,8 +1318,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Nenhuma mudança em `data-conversation-open`, `ticket-details` e no voltar do sistema nesta tarefa.
 - Outra opção: B mantém o mestre-detalhe com a duração na linha (esta tarefa vira só visual).
 **Critérios:**
-- [ ] A 1280 e a 1920 a tabela mostra as 7 colunas, com paginação e o vazio de hoje.
-- [ ] A 390 nada muda no fluxo da Fase 3 (abrir, voltar do sistema, folha de detalhes).
+- [x] A 1280 e a 1920 a tabela mostra as 7 colunas, com paginação e o vazio de hoje.
+- [x] A 390 nada muda no fluxo da Fase 3 (abrir, voltar do sistema, folha de detalhes).
+- [x] (Pedido do dono, T61) Abaixo de `lg`, à vista só busca e período; setor, atendente, motivo e datas em "Mais filtros (N)" (`<details>` nativo; N = filtros ativos ali dentro).
 **Verificação:** `--filter "HistoryPage|HistoryPagination|HistoryLive|AccessibleNames|MorphKeys|ChildKeys"` + `tests/js/inbox-history`; DevTools.
 **Arquivos:** `livewire/history/index.blade.php`, `app/Livewire/History/Index.php` (duração na consulta da lista, se faltar)
 **Testes que mudam:** `HistoryPageTest` (se conferir a estrutura da lista).
