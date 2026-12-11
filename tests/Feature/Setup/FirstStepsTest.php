@@ -64,6 +64,16 @@ class FirstStepsTest extends TestCase
         $this->actingAs($this->admin())->get('/primeiros-passos')->assertOk()->assertSee($texto);
     }
 
+    #[DataProvider('passos')]
+    public function test_o_titulo_da_aba_inclui_o_passo(string $step, string $texto): void
+    {
+        SetupState::setStep($step);
+        $channel = Channel::factory()->create(['waha_session' => 'principal']);
+        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+
+        $this->actingAs($this->admin())->get('/primeiros-passos')->assertOk()->assertSee('Primeiros passos · '.$texto.' · ', false);
+    }
+
     /** @return array<string, array{string, string}> */
     public static function passos(): array
     {
