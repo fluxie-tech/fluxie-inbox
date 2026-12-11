@@ -32,7 +32,7 @@
             @endif
         </div>
 
-        {{-- "Agora": o que continua errado neste instante; vem do store do navegador, some sozinho ao resolver e não tem "lido" nem "Dispensar". --}}
+        {{-- "Agora": o que continua errado neste instante; vem do store do navegador, some sozinho ao resolver e não tem "lido" nem botão de fechar. --}}
         <section x-show="hasProblem" x-cloak wire:ignore aria-label="Agora" class="border-b border-line">
             <p class="px-3.5 pt-2.5 text-xs font-semibold text-ink-3">Agora</p>
             <ul class="divide-y divide-line">

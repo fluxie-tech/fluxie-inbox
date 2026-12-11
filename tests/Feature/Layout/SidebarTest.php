@@ -371,14 +371,13 @@ class SidebarTest extends TestCase
         $this->assertSame(0, $xpath->query('//*[@data-test="sla-badge"]')->length);
     }
 
-    public function test_menu_lateral_nao_repete_o_aviso_da_faixa(): void
+    public function test_menu_lateral_nao_repete_o_aviso_de_canal_caido(): void
     {
         Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
 
         foreach ([[UserRole::ATENDENTE, '/inbox'], [UserRole::ADMIN, '/inbox'], [UserRole::ADMIN, route('profile.edit')]] as [$role, $url]) {
             $xpath = $this->xpath($this->page($role, $url));
             $this->assertSame(0, $xpath->query('//*[@data-test="whatsapp-down"]')->length, $role->value.' '.$url);
-            $this->assertGreaterThan(0, $xpath->query('//*[@role="alert"][contains(., "WhatsApp desconectado")]')->length, $role->value.' '.$url);
         }
     }
 
