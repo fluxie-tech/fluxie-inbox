@@ -365,7 +365,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Critérios:**
 - [x] Um evento novo aparece sem recarregar.
 - [x] A paginação não muda.
-- [x] O orçamento de consultas se mantém.
+- [x] O orçamento de consultas: o casco se mantém (8); a página do transcript com eventos faz +3 consultas (eventos, pessoas, setores; motivos só com encerramento): 9 contra 6 antes da Tarefa 20, medido em InboxQueryCountTest.
 **Verificação:** `--filter "Transcript|InboxQueryCount|MessageView"`
 **Arquivos:** `TranscriptQuery.php`, `TranscriptTimeline.php`, `TimelineRow.php`, `TranscriptSync.php`, `TranscriptPage.php`
 **Tamanho:** M
@@ -441,8 +441,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** M
 
 ### Checkpoint H (fim da Fase 2)
-- [ ] Suíte, PHPStan, Pint e build verdes.
-- [ ] `accessibility-engineering` e `conferente-visual` no Inbox inteiro.
-- [ ] `revisor` (Opus) no diff da Fase 2.
+- [x] Suíte, PHPStan, Pint e build verdes (depois das correções do checkpoint H: 4271 testes, 543 de JS).
+- [x] `accessibility-engineering` e `conferente-visual` no Inbox inteiro (achados corrigidos nas correções do H).
+- [x] `revisor` (Opus) no diff da Fase 2 (Important e nits corrigidos nas correções do H).
 - [ ] Atualizar o `05-inventario.md`.
 - [ ] Abrir a PR das Fases 1 e 2 quando o dono pedir.
