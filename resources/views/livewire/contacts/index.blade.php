@@ -87,7 +87,7 @@
     </div>
 
     {{-- A ficha abre numa gaveta lateral de 480 px (a lista fica com a largura toda); abaixo de `lg` ocupa a tela inteira (`sheet-full`: o voltar do sistema a fecha, sheet-history.js). --}}
-    <flux:modal wire:model.self.live="showCard" variant="flyout" position="right" class="sheet-full w-full bg-surface! max-lg:max-w-none max-lg:p-4 lg:max-w-[30rem]" data-testid="contact-drawer">
+    <flux:modal wire:model.self.live="showCard" variant="flyout" position="right" class="sheet-full w-full max-lg:max-w-none max-lg:p-4 lg:max-w-[30rem]" data-testid="contact-drawer">
         @if ($selectedId)
             <livewire:contacts.contact-card :contact-id="$selectedId" :key="'contact-'.$selectedId" />
         @endif

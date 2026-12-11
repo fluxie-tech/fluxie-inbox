@@ -273,8 +273,11 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     padding: .625rem .75rem;
 }
 
-/* Modais Transferir e Encerrar: fundo surface e shadow-3 (o Flux põe zinc e a sombra do tema claro; a variável troca sozinha no escuro, a utilidade do Tailwind não). */
-.inbox-modal { background-color: var(--color-surface); box-shadow: var(--shadow-3); }
+/* Todo modal e flyout do Flux usa o fundo surface (o Flux põe zinc-800 no escuro; a variável troca sozinha com o tema, a utilidade do Tailwind não). Regra única: não precisa de classe em cada modal. */
+[data-flux-modal] > dialog { background-color: var(--color-surface); }
+
+/* Modais Transferir, Encerrar, Nova conversa e Mais: shadow-3 (o Flux põe a sombra do tema claro). */
+.inbox-modal { box-shadow: var(--shadow-3); }
 
 /* X "Fechar" dos modais e folhas do Flux: zinc-400 no claro dá 2,62:1 e o ícone precisa de 3:1 (WCAG 1.4.11); usa ink-3, que troca sozinho no escuro, e ink ao passar o mouse. */
 /* Na camada utilities: o text-zinc-400! do Flux é !important, e entre !important a camada decide antes da especificidade. */
