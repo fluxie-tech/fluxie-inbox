@@ -1006,7 +1006,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** XS
 
 ### Checkpoint P (44 a 45d): shell
-- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [x] Suíte, `tests/js`, PHPStan, Pint e build verdes. (11/12, após as correções: 4292 passaram, 10 ignorados; 650 de `node --test`; só CSS mudou.)
 - [ ] Doubt-driven sobre a 44 (contagem do título sem consulta a mais).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: título com "(N)" mudando ao vivo, barra fixa ao rolar, topo da Fila compacto.
 
@@ -1698,6 +1698,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Criar, editar, ordenar, desativar e apagar setor funcionam como hoje; o aviso de exclusão bloqueada traz o número de tickets.
 - [ ] Criar, editar, desativar e reativar usuário funcionam como hoje; a 390 cada usuário é um card.
 - [ ] As contagens de pessoas não fazem uma consulta por setor.
+- [ ] (Checkpoint P) Os botões "Editar" e "Desativar" da linha de Usuários têm 44 px de alvo no toque (hoje 68x24 e 69x24); com o botão de ícone com menu da descrição isso já se resolve.
 **Verificação:** `--filter "SectorsCrud|SectorsPage|UsersPage|UserAvatar|UserAudit|SessoesEncerradas"`; DevTools como admin e supervisor.
 **Arquivos:** `livewire/settings/sectors.blade.php`, `app/Livewire/Settings/Sectors.php`, `livewire/settings/users.blade.php`
 **Testes que mudam:** `SectorsPageTest` (texto do aviso), `UsersPageTest` (se conferir botões soltos).
