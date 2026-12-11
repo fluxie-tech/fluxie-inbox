@@ -1,21 +1,23 @@
 @props(['ticket', 'tz', 'readonly' => false, 'events' => null, 'timeline' => null, 'closer' => null])
 
-{{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Em tela pequena abre por cima da conversa.
+{{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Em tela pequena abre por cima da conversa: abaixo de `lg` como folha de baixo (classe `sheet`, com véu próprio que a fecha ao toque), de `lg` a `xl` em tela cheia.
      Coluna flex de rolagem com `p-4`: o rodapé de ações do cartão do contato (`sticky -bottom-4 -mx-4 -mb-4`) depende desse `p-4`; se mudar o padding, mude os negativos.
      Bloco Ticket nos dois (protocolo, setor, responsável, canal e aberto em), mesmo repetindo a linha do cabeçalho da conversa; Encerrado em, Motivo e Resumo só quando existem.
      Ele fica entre as Etiquetas da conversa e as do contato: o `contact-card` desenha a parte de cima, o slot e a parte de baixo.
      Aviso de SLA no fim do bloco, só na Inbox, com a mesma condição e o mesmo texto do cabeçalho. --}}
+{{-- Véu da folha: irmão do painel (fora do `overflow` dele), só abaixo de `lg`; o toque nele fecha a folha. --}}
+<div x-show="sheet" x-cloak aria-hidden="true" class="fixed inset-0 z-40 bg-black/40 lg:hidden" x-on:click="sheet = false"></div>
 <aside
     id="ticket-details"
     aria-label="Detalhes do ticket"
-    class="overflow-y-auto border-s border-line bg-surface p-4"
-    x-bind:class="sheet ? 'flex flex-col fixed inset-0 z-40' : (details ? 'hidden xl:flex xl:flex-col' : 'hidden')"
+    class="overflow-y-auto bg-surface p-4"
+    x-bind:class="sheet ? 'sheet flex flex-col fixed inset-0 z-40' : (details ? 'hidden border-s border-line xl:flex xl:flex-col' : 'hidden')"
     x-trap="trapped"
     x-on:modal-open.window="modal = true"
     x-on:close.window.capture="modalClosed"
     x-on:keydown.escape="closeSheet($event)"
 >
-    <flux:button size="sm" variant="subtle" icon="arrow-left" class="mb-3 shrink-0 self-start xl:hidden" x-on:click="sheet = false">Voltar à conversa</flux:button>
+    <flux:button size="sm" variant="subtle" icon="x-mark" class="mb-3 shrink-0 self-start xl:hidden" x-on:click="sheet = false">Fechar</flux:button>
 
     {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha entre a parte de cima (Contato, Etiquetas da conversa) e a de baixo (Etiquetas do contato, Atendimentos), e assim a ordem do DOM (e da tabulação) é a da tela. --}}
     <livewire:contacts.contact-card :contact-id="$ticket->contact_id" :compact="true" :readonly="$readonly" :current-ticket-id="$ticket->id" :key="'contact-'.$ticket->contact_id">
