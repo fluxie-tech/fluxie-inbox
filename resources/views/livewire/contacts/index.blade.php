@@ -1,4 +1,4 @@
-<section class="mx-auto grid w-full max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-6 p-0 sm:p-6">
+<section class="mx-auto grid w-full max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-6 p-6">
     <div>
         <x-page-header title="Contatos" subtitle="Quem fala com a empresa. Edite o nome e os dados; contatos editados vão para o Google Contacts.">
             <flux:button size="sm" variant="primary" icon="plus" wire:click="$toggle('showNew')">Novo contato</flux:button>
