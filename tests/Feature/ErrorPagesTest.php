@@ -7,10 +7,17 @@ use App\Models\User;
 use App\Services\Backup\Restore\RestoreProgress;
 use App\Settings\CompanySettings;
 use App\Support\SettingsMemo;
+use Exception;
+use Illuminate\Database\LostConnectionException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
+use Throwable;
 
 class ErrorPagesTest extends TestCase
 {
@@ -63,33 +70,42 @@ class ErrorPagesTest extends TestCase
             ->get('/auditoria/sistema')->assertForbidden()->assertSee('Você não tem acesso a esta tela');
     }
 
-    /** @return array<string, array{bool}> */
+    /** @return array<string, array{bool, Throwable|null}> banco no ar, exceção que gerou o 500 */
     public static function bancos(): array
     {
-        return ['banco no ar: nome da empresa' => [true], 'banco fora: app.name' => [false]];
+        return [
+            'banco no ar: nome da empresa' => [true, null],
+            'erro comum com banco no ar: nome da empresa' => [true, new RuntimeException('falha qualquer')],
+            'banco fora: app.name' => [false, null],
+            'QueryException: app.name sem tentar o banco' => [true, new QueryException('pgsql', 'select 1', [], new Exception('x'))],
+            'PDOException: app.name sem tentar o banco' => [true, new PDOException('x')],
+            'conexão perdida: app.name sem tentar o banco' => [true, new LostConnectionException('x')],
+        ];
     }
 
     #[DataProvider('bancos')]
-    public function test_500_renderiza_com_a_marca_da_empresa_ou_sem_banco_com_app_name(bool $bancoNoAr): void
+    public function test_500_renderiza_com_a_marca_da_empresa_ou_com_app_name_quando_o_banco_falha(bool $bancoNoAr, ?Throwable $erro): void
     {
         config(['app.name' => 'NomeDoApp']);
         CompanySettings::save(['name' => 'Acme Ltda']);
         app(SettingsMemo::class)->forget('company.name');
         $padrao = config('database.default');
 
+        $usaBanco = $bancoNoAr && ($erro === null || ! ($erro instanceof PDOException || $erro instanceof LostConnectionException));
+
         if (! $bancoNoAr) {
             config(['database.default' => 'nada']);
         }
 
         try {
-            $html = view('errors.500')->render();
+            $html = view('errors.500', $erro ? ['exception' => new HttpException(500, '', $erro)] : [])->render();
         } finally {
             config(['database.default' => $padrao]); // o rollback do RefreshDatabase precisa da conexão de volta
         }
 
         $this->assertStringContainsString('Algo deu errado do nosso lado', $html);
-        $this->assertStringContainsString($bancoNoAr ? 'Acme Ltda' : 'NomeDoApp', $html);
-        $this->assertStringNotContainsString($bancoNoAr ? 'NomeDoApp' : 'Acme Ltda', $html);
+        $this->assertStringContainsString($usaBanco ? 'Acme Ltda' : 'NomeDoApp', $html);
+        $this->assertStringNotContainsString($usaBanco ? 'NomeDoApp' : 'Acme Ltda', $html);
     }
 
     public function test_503_distingue_restauracao_de_manutencao(): void

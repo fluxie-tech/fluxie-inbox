@@ -4,7 +4,16 @@
     $marca = config('app.name');
     $logo = null;
 
-    if (! View::hasSection('sem_banco')) {
+    // Erro de banco (consulta, PDO ou conexão perdida): nem tenta ler a marca, para não esperar o timeout de conexão de novo.
+    $erroDeBanco = false;
+    for ($e = $exception ?? null; $e; $e = $e->getPrevious()) {
+        if ($e instanceof \PDOException || $e instanceof \Illuminate\Database\LostConnectionException) {
+            $erroDeBanco = true;
+            break;
+        }
+    }
+
+    if (! $erroDeBanco && ! View::hasSection('sem_banco')) {
         try {
             $marca = \App\Settings\CompanySettings::name();
             $logo = \App\Settings\CompanySettings::logoUrl();
