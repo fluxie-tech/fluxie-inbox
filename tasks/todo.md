@@ -998,8 +998,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - O resumo de urgência (`.urg`) fica numa linha só, ao lado da densidade; a "espera mais antiga" usa a forma curta que já existe (`WaitLabel::narrow`). Nada some.
 - A partir de `lg` nada muda.
 **Critérios:**
-- [ ] A 390 e a 768 o resumo ocupa uma linha (fora do SLA, esperando, mais antiga) e a busca e as abas sobem; a 320 nada vaza nem sobrepõe.
-- [ ] Alvos continuam com 44 px no toque; o "fora do SLA" continua clicável.
+- [x] A 390 e a 768 o resumo ocupa uma linha (fora do SLA, esperando, mais antiga) e a busca e as abas sobem; a 320 nada vaza nem sobrepõe.
+- [x] Alvos continuam com 44 px no toque; o "fora do SLA" continua clicável.
 **Verificação:** `--filter "QueueUrgency|InboxQueue"`; DevTools a 320, 390 e 768 com toque.
 **Arquivos:** `livewire/inbox/queue.blade.php`, `app.css` (bloco `.urg`)
 **Depende de:** 45

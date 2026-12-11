@@ -8,7 +8,7 @@
     data-client-presence="{{ json_encode($clientPresence, JSON_THROW_ON_ERROR) }}"
     data-presence-ttl="{{ config('presence.state_ttl_seconds') }}"
 >
-    <header class="border-b border-line p-4">
+    <header class="border-b border-line p-3 lg:p-4">
         @php
             $closedTab = $tab === 'encerrados';
             $oldest = $urgency['oldestSince'];
@@ -53,7 +53,7 @@
             $botCount = $tabCounts['automacao'];
             $botLabel = 'Mostrar só os '.$botCount.' na Automação';
         @endphp
-        <div class="mt-3 flex items-center gap-2">
+        <div class="mt-2 flex items-center gap-2 lg:mt-3">
             <div class="min-w-0 flex-1" x-data="queueSearch" x-on:keydown.escape="escape">
                 <flux:input data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" aria-label="Buscar por nome, telefone ou protocolo" autocomplete="off" maxlength="100" />
             </div>
@@ -79,7 +79,7 @@
             <flux:button size="xs" variant="filled" icon="x-mark" class="mt-2 max-w-full" wire:click="$set('tagId', null)" aria-label="Remover filtro: {{ $activeTag->name }}"><span class="truncate">{{ $activeTag->name }}</span></flux:button>
         @endif
 
-        <div class="mt-3">
+        <div class="mt-2 lg:mt-3">
             <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" aria-label="Visão da fila">
                 <flux:radio value="todos" data-testid="tab-todos" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Todos</flux:radio>
                 <flux:radio value="aguardando" data-testid="tab-aguardando" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Aguardando @if (! empty($tabCounts['aguardando']))<span data-testid="tab-count-aguardando" class="tabular-nums text-ink-2">{{ $tabCounts['aguardando'] }}</span>@endif</flux:radio>
