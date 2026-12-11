@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { RETURN_REFRESH_MS, shouldRefreshOnReturn, GRAVE_REPEAT_MS, CRITICAL_REPEAT_MS, MAX_REPEATS, audioStripHidden, isMuted, openAudio, repeatMs, soundFor, wantsBalloon } from '../../resources/js/alerts-rules.js';
+import { whatsappText, mutedLabel, returnFocusTarget, closedKey, RETURN_REFRESH_MS, shouldRefreshOnReturn, GRAVE_REPEAT_MS, CRITICAL_REPEAT_MS, MAX_REPEATS, audioStripHidden, isMuted, openAudio, repeatMs, soundFor, wantsBalloon } from '../../resources/js/alerts-rules.js';
 
 const base = () => ({
     sound: { message: true, queue: true, assigned: true, sla: true },
@@ -240,4 +240,38 @@ test('o que foi fechado vem do armazenamento; lixo vale como nada fechado', asyn
     for (const lixo of [null, '', '{', '[]', '"x"', '{"whatsapp":1,"server":"a"}']) {
         assert.deepEqual(parseClosed(lixo), {}, String(lixo));
     }
+});
+
+test('"Som silenciado até HH:MM" só enquanto o silêncio vale', () => {
+    const ate = new Date(NOW + 15 * 60_000);
+    const hora = ate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+    assert.equal(mutedLabel({ mute_critical_until: ate.toISOString() }, NOW), `Som silenciado até ${hora}`);
+    assert.equal(mutedLabel({ mute_critical_until: ate.toISOString() }, NOW + 16 * 60_000), '');
+    assert.equal(mutedLabel({ mute_critical_until: null }, NOW), '');
+});
+
+test('fechar o toast devolve o foco a quem tinha, e só cai no conteúdo sem ele', () => {
+    const conteudo = { name: 'conteudo' };
+    const toast = { contains: (el) => el.inToast === true };
+    const compositor = { isConnected: true, inToast: false };
+
+    assert.equal(returnFocusTarget(compositor, toast, conteudo), compositor);
+    assert.equal(returnFocusTarget({ isConnected: false }, toast, conteudo), conteudo, 'saiu da página');
+    assert.equal(returnFocusTarget({ isConnected: true, inToast: true }, toast, conteudo), conteudo, 'estava no próprio toast');
+    assert.equal(returnFocusTarget(null, toast, conteudo), conteudo);
+});
+
+test('o "fechado" do toast é guardado por pessoa', () => {
+    assert.notEqual(closedKey(7), closedKey(8));
+    assert.equal(closedKey(7), closedKey('7'));
+    assert.notEqual(closedKey(null), closedKey(7));
+});
+
+test('o texto do WhatsApp caído só repete o nome do canal quando ele diz algo a mais', () => {
+    assert.equal(whatsappText(['WhatsApp']), 'WhatsApp desconectado');
+    assert.equal(whatsappText(['whatsapp']), 'WhatsApp desconectado');
+    assert.equal(whatsappText(['Loja Centro']), 'WhatsApp desconectado: Loja Centro');
+    assert.equal(whatsappText(['WhatsApp', 'Loja Centro']), 'WhatsApp desconectado: WhatsApp, Loja Centro');
+    assert.equal(whatsappText([]), 'WhatsApp desconectado');
 });

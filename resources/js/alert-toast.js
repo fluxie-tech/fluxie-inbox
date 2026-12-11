@@ -1,14 +1,15 @@
 // Toast que fica na queda (WhatsApp desconectado, servidor fora há mais de 30 s): não some sozinho, só quando a pessoa fecha ou a ocorrência
 // resolve. O Flux não devolve um toast que se possa fechar por código nem avisa quando a pessoa o fecha, então este é um elemento próprio
 // no visual do toast (resources/views/components/alert-toast.blade.php). A regra de quando mostrar é pura (alerts-rules.js, `toastKinds`).
-import { closedAfter, parseClosed, toastKinds } from './alerts-rules.js';
+import { closedAfter, closedKey, parseClosed, returnFocusTarget, toastKinds, whatsappText } from './alerts-rules.js';
 
-const KEY = 'fluxie-alert-toast-closed';
+// Por pessoa: quem entra depois no mesmo navegador não herda o "fechado" do outro.
+const key = () => closedKey(document.querySelector('meta[name="alert-user"]')?.content);
 const alertState = () => window.Alpine.store('alertState');
 
 function read() {
     try {
-        return parseClosed(window.localStorage.getItem(KEY));
+        return parseClosed(window.localStorage.getItem(key()));
     } catch {
         return {};
     }
@@ -19,10 +20,18 @@ document.addEventListener('alpine:init', () => {
         // O que a pessoa já fechou; vem do localStorage (vale entre abas e F5). Sem armazenamento, vale só nesta aba.
         closed: read(),
 
+        // Onde a pessoa estava antes de ir ao toast (o X, com o mouse, tira o foco de lá): para onde o foco volta ao fechar.
+        previous: null,
+
         init() {
+            document.addEventListener('focusin', (event) => {
+                if (event.target !== document.body && !this.$el.contains(event.target)) {
+                    this.previous = event.target;
+                }
+            });
             // Fechado noutra aba: o evento `storage` fecha este também.
             window.addEventListener('storage', (event) => {
-                if (event.key === KEY || event.key === null) {
+                if (event.key === key() || event.key === null) {
                     this.closed = read();
                 }
             });
@@ -45,7 +54,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get whatsappText() {
-            return `WhatsApp desconectado: ${alertState().down.join(', ')}`;
+            return whatsappText(alertState().down);
         },
 
         // Camada superior (`popover`): fica acima do toast do Flux e de diálogos que abrem depois; sem nada a mostrar, fecha.
@@ -68,13 +77,13 @@ document.addEventListener('alpine:init', () => {
             this.closed = closedAfter(this.closed, kind, alertState(), Date.now());
 
             try {
-                window.localStorage.setItem(KEY, JSON.stringify(this.closed));
+                window.localStorage.setItem(key(), JSON.stringify(this.closed));
             } catch {
                 // sem armazenamento: o fechar vale só enquanto a aba não recarrega
             }
 
-            // O botão some com o toast: o foco vai para o conteúdo em vez de cair no início da página.
-            document.getElementById('conteudo')?.focus({ preventScroll: true });
+            // O botão some com o toast: o foco volta a onde a pessoa estava e, sem isso, vai para o conteúdo (em vez de cair no início da página).
+            returnFocusTarget(this.previous, this.$el, document.getElementById('conteudo'))?.focus({ preventScroll: true });
         },
     }));
 });

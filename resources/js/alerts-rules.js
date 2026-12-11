@@ -187,3 +187,31 @@ export function shouldRefreshOnReturn(hiddenAt, now, socketState) {
 
     return socketState !== undefined && socketState !== 'connected';
 }
+
+/** A confirmação do "Silenciar som": "Som silenciado até HH:MM" enquanto o silêncio vale, vazio depois. */
+export function mutedLabel(settings, now = Date.now()) {
+    if (!isMuted(settings, now)) {
+        return '';
+    }
+
+    const hora = new Date(Date.parse(settings.mute_critical_until)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+    return `Som silenciado até ${hora}`;
+}
+
+/** Para onde o foco volta ao fechar o toast: o elemento em que a pessoa estava, se ainda está na página e fora do toast; senão o conteúdo. */
+export function returnFocusTarget(previous, toast, fallback) {
+    return previous?.isConnected && !toast.contains(previous) ? previous : fallback;
+}
+
+/** A chave do localStorage do "fechado": por pessoa, para quem entra depois no mesmo navegador não herdar o fechar do outro. */
+export function closedKey(userId) {
+    return `fluxie-alert-toast-closed:${userId ?? ''}`;
+}
+
+/** "WhatsApp desconectado", com os nomes dos canais só quando dizem algo (um canal chamado só "WhatsApp" não repete o título). */
+export function whatsappText(names) {
+    const only = names.length === 1 && names[0].trim().toLowerCase() === 'whatsapp';
+
+    return names.length === 0 || only ? 'WhatsApp desconectado' : `WhatsApp desconectado: ${names.join(', ')}`;
+}
