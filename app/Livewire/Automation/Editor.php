@@ -185,6 +185,23 @@ class Editor extends Component
     }
 
     /**
+     * Os erros do grafo do canvas sem gravar nada (o JS o chama depois de desfazer/refazer, com a lista de erros na tela).
+     *
+     * @param  array<string, mixed>  $graph
+     * @return array<string, mixed>
+     */
+    public function checkDraft(array $graph, WorkflowPublisher $publisher): array
+    {
+        $this->authorize('supervisor');
+
+        if (! $this->accept($graph)) {
+            return $this->result;
+        }
+
+        return $this->result = ['ok' => true, 'errors' => $publisher->checkGraph($graph)];
+    }
+
+    /**
      * @param  array<string, mixed>  $graph
      * @return array<string, mixed>
      */

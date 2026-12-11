@@ -16,6 +16,8 @@ import { BLOCKS, defaultData, outputsFor } from './nodes.js';
 import { fromGraph, toGraph } from './serialize.js';
 
 const socket = new ClassicPreset.Socket('fluxo');
+const NUDGE = 10;
+const NUDGE_BIG = 50;
 const CHANGES = ['nodecreated', 'noderemoved', 'connectioncreated', 'connectionremoved'];
 
 class FlowNode extends ClassicPreset.Node {
@@ -71,7 +73,10 @@ function nodeTemplate(node, emit) {
     // Inválido e em execução também ganham ícone no cabeçalho (nome acessível próprio): o estado não depende só da cor da borda.
     const state = node.invalid ? ['invalid', 'alert', 'Bloco com problema'] : node.active ? ['active', 'running', 'Em execução'] : null;
 
-    return html`<div data-node-id=${node.id} class="flow-node ${node.selected ? 'is-selected' : ''} ${node.invalid ? 'is-invalid' : ''} ${node.active ? 'is-active' : ''}" data-category=${categoryOf(node.type)} data-testid="node">
+    // Alcançável pelo teclado (WCAG 2.1.1): o bloco é um botão com nome (tipo, conteúdo e estado); Enter, Delete e setas vêm do `keydown` do canvas (createEditor).
+    const name = [node.label, ...node.preview, state?.[2]].filter(Boolean).join('. ');
+
+    return html`<div data-node-id=${node.id} class="flow-node ${node.selected ? 'is-selected' : ''} ${node.invalid ? 'is-invalid' : ''} ${node.active ? 'is-active' : ''}" data-category=${categoryOf(node.type)} data-testid="node" tabindex="0" role="button" aria-label=${name} aria-pressed=${node.selected ? 'true' : 'false'} aria-describedby="flow-keys-help">
         <div class="flow-head">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${unsafeSVG(ICONS[BLOCKS[node.type]?.icon] ?? '')}</svg>
             <span class="flow-title" data-testid="title">${node.label}</span>
@@ -265,6 +270,17 @@ export async function createEditor(container, graph, hooks) {
 
     const describe = (node) => (node ? { id: node.id, type: node.type, data: structuredClone(node.data) } : null);
 
+    /** Seleciona o bloco (painel e ligações em destaque) sem mexer no zoom. */
+    async function pick(id) {
+        const node = editor.getNode(id);
+
+        if (node && current !== id) {
+            await selection.select(id, false);
+            highlight(id);
+            hooks.onSelect?.(describe(node));
+        }
+    }
+
     async function draw(source, { fit = true } = {}) {
         loading = true;
 
@@ -453,6 +469,8 @@ export async function createEditor(container, graph, hooks) {
         },
 
         async removeNode(id) {
+            const hadFocus = container.contains(document.activeElement);
+
             for (const c of editor.getConnections().filter((c) => c.source === id || c.target === id)) {
                 await editor.removeConnection(c.id);
             }
@@ -460,6 +478,20 @@ export async function createEditor(container, graph, hooks) {
             await editor.removeNode(id);
             current = null;
             hooks.onSelect?.(null);
+
+            // O bloco apagado levava o foco: sem isto o teclado cairia no body.
+            if (hadFocus || document.activeElement === document.body) {
+                container.focus({ preventScroll: true });
+            }
+        },
+
+        /** Move o bloco `dx`/`dy` px (no espaço do grafo); as ligações o seguem e conta como alteração. */
+        async nudge(id, dx, dy) {
+            const position = area.nodeViews.get(id)?.position;
+
+            if (position) {
+                await area.translate(id, { x: position.x + dx, y: position.y + dy });
+            }
         },
 
         async focus(id) {
@@ -529,6 +561,33 @@ export async function createEditor(container, graph, hooks) {
     };
 
     await load(graph);
+
+    // Teclado nos blocos (os `.flow-node` são botões focáveis): o foco seleciona o bloco, Enter abre o painel dele, as setas o movem (Shift: 5x mais). Delete é do atalho do Alpine (flow-editor.js).
+    container.tabIndex = -1;
+    container.addEventListener('focusin', (event) => {
+        if (event.target.classList?.contains('flow-node')) {
+            pick(event.target.dataset.nodeId);
+        }
+    });
+    container.addEventListener('keydown', (event) => {
+        const el = event.target;
+
+        if (!el.classList?.contains('flow-node') || event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+
+        const id = el.dataset.nodeId;
+        const step = event.shiftKey ? NUDGE_BIG : NUDGE;
+        const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+
+        if (move) {
+            event.preventDefault();
+            api.nudge(id, ...move);
+        } else if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            pick(id).then(() => hooks.onOpen?.(describe(editor.getNode(id))));
+        }
+    });
 
     // Clique direito: o menu é do Alpine; aqui só se diz onde e sobre qual bloco.
     container.addEventListener('contextmenu', (event) => {

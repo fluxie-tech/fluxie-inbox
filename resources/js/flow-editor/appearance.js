@@ -125,6 +125,46 @@ export function errorNodeIds(errors, nodeIds) {
     return found;
 }
 
+const NAMED_BY_TEXT = ['mensagem', 'pergunta', 'nota', 'midia'];
+
+/**
+ * O nome com que a pessoa conhece cada bloco: o rótulo do tipo e, nos blocos de texto, o começo do texto ("Pergunta “Qual é o seu nome?”").
+ * Blocos de mesmo nome ganham "(1º)", "(2º)"… na ordem do grafo. `labelOf(type)` é o rótulo do tipo.
+ *
+ * @returns {Map<string, string>} id do bloco -> nome
+ */
+export function blockNames(nodes, labelOf) {
+    const base = (node) => {
+        const label = labelOf(node.type);
+        const line = NAMED_BY_TEXT.includes(node.type) ? previewOf(node.type, node.data)[0] : null;
+
+        if (!line || line === '(sem texto)') return label;
+
+        return `${label} “${line.length > 32 ? `${line.slice(0, 31)}…` : line}”`;
+    };
+    const names = (nodes ?? []).map((node) => [node.id, base(node)]);
+    const seen = new Map();
+
+    return new Map(
+        names.map(([id, name]) => {
+            const total = names.filter(([, other]) => other === name).length;
+            const index = (seen.get(name) ?? 0) + 1;
+            seen.set(name, index);
+
+            return [id, total > 1 ? `${name} (${index}º)` : name];
+        }),
+    );
+}
+
+/** "<id>: mensagem" vira "<nome do bloco>: mensagem"; erro que não cita um bloco do canvas fica como veio. */
+export function errorText(error, names) {
+    const text = String(error);
+    const cut = text.indexOf(': ');
+    const name = cut === -1 ? undefined : names.get(text.slice(0, cut));
+
+    return name === undefined ? text : `${name}${text.slice(cut)}`;
+}
+
 /** Algum bloco tem posição (`x` e `y` numéricos, `0` inclusive). Grafo de modelo vem sem nenhuma: o editor o organiza ao abrir. */
 export function hasPositions(nodes) {
     return (nodes ?? []).some((n) => Number.isFinite(n.x) && Number.isFinite(n.y));

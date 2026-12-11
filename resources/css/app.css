@@ -559,6 +559,8 @@ flow-node { display: block; }
     font-size: 12px;
     cursor: grab;
 }
+/* Foco do teclado no bloco e no canvas (Tab, Enter, setas): o anel único do app, em accent-content. */
+.flow-node:focus-visible, .flow-canvas:focus-visible { outline: 2px solid var(--color-accent-content); outline-offset: 2px; }
 .flow-node[data-category='inicio'] { --flow-cat: var(--flow-cat-inicio); }
 .flow-node[data-category='fala'] { --flow-cat: var(--flow-cat-fala); }
 .flow-node[data-category='espera'] { --flow-cat: var(--flow-cat-espera); }

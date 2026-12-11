@@ -35,7 +35,7 @@
         <p class="font-semibold">Corrija antes de publicar:</p>
         <ul class="mt-1 list-disc ps-5">
             <template x-for="error in errors" x-bind:key="error">
-                <li><button type="button" class="text-start underline" x-on:click="focus(error)" x-text="error"></button></li>
+                <li><button type="button" class="text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
             </template>
         </ul>
     </div>
@@ -54,6 +54,7 @@
 
         {{-- O canvas é do Rete: o Livewire não pode reescrever o que está aqui dentro. --}}
         <div class="relative min-w-0 flex-1">
+            <p id="flow-keys-help" class="sr-only">Enter abre as propriedades do bloco, Delete o apaga e as setas o movem (com Shift, mais longe).</p>
             <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" aria-label="Canvas do workflow"></div>
 
             <div class="absolute start-3 top-3 z-10 flex flex-wrap gap-1" role="toolbar" aria-label="Controles do canvas">
@@ -117,7 +118,7 @@
                 <p class="font-semibold">Corrija o fluxo antes de testar:</p>
                 <ul class="mt-1 list-disc ps-4">
                     <template x-for="error in $wire.simErrors" x-bind:key="error">
-                        <li><button type="button" class="text-start underline" x-on:click="focus(error)" x-text="error"></button></li>
+                        <li><button type="button" class="text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
                     </template>
                 </ul>
             </div>
@@ -247,7 +248,7 @@
                 </div>
             </template>
             <div x-show="! selected" class="space-y-3">
-                <p class="text-xs text-ink-3">Clique em um bloco para editar. Arraste da bolinha de saída até a entrada de outro bloco para ligar.</p>
+                <p class="text-xs text-ink-3">Clique em um bloco para editar (ou use Tab até ele e Enter). Arraste da bolinha de saída até a entrada de outro bloco para ligar.</p>
 
                 <hr class="border-line">
 

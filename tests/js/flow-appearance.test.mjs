@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CATEGORIES, History, ICONS, arrange, categoryOf, clampToViewport, connectionPath, duplicate, errorNodeIds, hasPositions, previewOf } from '../../resources/js/flow-editor/appearance.js';
+import { CATEGORIES, History, ICONS, arrange, categoryOf, clampToViewport, connectionPath, duplicate, blockNames, errorNodeIds, errorText, hasPositions, previewOf } from '../../resources/js/flow-editor/appearance.js';
 import { BLOCKS } from '../../resources/js/flow-editor/nodes.js';
 
 const lookups = { sectors: [{ id: 1, name: 'Vendas' }], tags: [{ id: 7, name: 'VIP' }] };
@@ -209,4 +209,21 @@ test('fitPlan: fluxo alto cai no piso e ancora o Início abaixo da barra', async
     const positions = () => [{ type: 'inicio', x: 100, y: 50 }];
 
     assert.deepEqual(fitPlan({ k: 0.5, x: 7, y: 9, inset: 56, positions }), { scale: 0.9, x: 24 - 100 * 0.9, y: 56 + 24 - 50 * 0.9 });
+});
+
+test('os erros citam o nome do bloco, não o id interno; blocos de mesmo nome são numerados', () => {
+    const nodes = [
+        { id: 'n1', type: 'inicio', data: {} },
+        { id: 'nmxiu6nj4fs', type: 'pergunta', data: { texto: 'Qual é o seu nome?' } },
+        { id: 'n3', type: 'etiquetar', data: {} },
+        { id: 'n4', type: 'etiquetar', data: {} },
+        { id: 'n5', type: 'mensagem', data: { texto: '' } },
+    ];
+    const names = blockNames(nodes, (type) => BLOCKS[type].label);
+
+    assert.equal(errorText('nmxiu6nj4fs: saída "out" sem ligação.', names), 'Pergunta “Qual é o seu nome?”: saída "out" sem ligação.');
+    assert.equal(errorText('n4: escolha a etiqueta.', names), 'Etiquetar (2º): escolha a etiqueta.');
+    assert.equal(errorText('n5: escreva o texto.', names), 'Mensagem: escreva o texto.');
+    assert.equal(errorText('fantasma: não é alcançado.', names), 'fantasma: não é alcançado.');
+    assert.equal(errorText('O fluxo precisa de um bloco Encerrar.', names), 'O fluxo precisa de um bloco Encerrar.');
 });

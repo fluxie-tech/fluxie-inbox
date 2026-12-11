@@ -1,7 +1,7 @@
 // Alpine do editor de workflows (/automacao/{id}). O canvas (Rete) só é baixado quando a tela abre; o estado fica aqui
 // e a gravação vai para o Livewire (`$wire`), que valida no servidor. Ver flow-editor/editor.js.
 
-import { CATEGORIES, categoryOf, clampToViewport, errorNodeIds } from './flow-editor/appearance.js';
+import { CATEGORIES, blockNames, categoryOf, clampToViewport, errorNodeIds, errorText } from './flow-editor/appearance.js';
 import { BLOCKS, PALETTE_SHORTCUTS } from './flow-editor/nodes.js';
 import { messagesOf, withMessages } from './flow-editor/serialize.js';
 import { token, variableChoices } from './flow-editor/variables.js';
@@ -67,6 +67,7 @@ whenAlpineInit(() => {
                             this.refreshVariables();
                         },
                         onChange: () => (this.dirty = true),
+                        onOpen: (node) => this.openPanel(node),
                         onHistory: (state) => Object.assign(this, state),
                         onContextMenu: (info) => {
                             this.menu = info;
@@ -219,12 +220,39 @@ whenAlpineInit(() => {
                 }
             },
 
-            undo() {
-                api?.undo();
+            // Depois de desfazer/refazer o grafo mudou: a lista de erros na tela (se há) é conferida de novo, sem gravar.
+            async undo() {
+                await api?.undo();
+                await this.recheck();
             },
 
-            redo() {
-                api?.redo();
+            async redo() {
+                await api?.redo();
+                await this.recheck();
+            },
+
+            async recheck() {
+                if (this.errors.length === 0 || !api) {
+                    return;
+                }
+
+                const result = await $wire.checkDraft(withMessages(api.getGraph(), this.messages));
+
+                this.errors = result.errors ?? [];
+                this.markErrors();
+            },
+
+            /** O erro com o nome do bloco no lugar do id interno ("n8x2k: saída…" vira "Pergunta “Qual…”: saída…"). */
+            errorLabel(error) {
+                return errorText(error, blockNames(api?.getGraph().nodes ?? [], (type) => BLOCKS[type]?.label ?? type));
+            },
+
+            /** Enter num bloco: mostra as propriedades dele e leva o foco ao primeiro campo. */
+            openPanel(node) {
+                this.selected = node;
+                this.panel = 'props';
+                this.refreshVariables();
+                this.$nextTick(() => this.$el.querySelector('[data-flow-props] :is(textarea, input:not([type="checkbox"]), select)')?.focus());
             },
 
             duplicate(id) {
@@ -341,7 +369,12 @@ whenAlpineInit(() => {
                 this.dirty = !result.saved;
                 this.errors = result.errors ?? [];
                 this.markErrors();
-                this.status = result.saved ? 'Rascunho salvo.' : '';
+                this.status = result.saved ? `Rascunho salvo às ${this.now()}.` : '';
+            },
+
+            /** HH:MM de agora, para dizer quando o rascunho foi gravado. */
+            now() {
+                return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
             },
 
             async validate() {
@@ -350,7 +383,10 @@ whenAlpineInit(() => {
                 this.dirty = !result.saved;
                 this.errors = result.errors ?? [];
                 this.markErrors();
-                this.status = this.errors.length === 0 ? 'Tudo certo: o workflow pode ser publicado.' : '';
+                // Validar grava o rascunho antes de conferir (validateDraft): a tela diz isso.
+                const saved = result.saved ? `Rascunho salvo às ${this.now()}. ` : '';
+
+                this.status = this.errors.length === 0 ? `${saved}Tudo certo: o workflow pode ser publicado.` : saved.trim();
             },
 
             async publish() {
