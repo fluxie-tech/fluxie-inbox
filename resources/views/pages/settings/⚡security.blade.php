@@ -183,8 +183,8 @@ new #[Title('Segurança')] class extends Component {
 }; ?>
 
 <section class="w-full">
-    <x-pages::settings.layout route="security.edit" width="split" :heading="__('Security settings')" subheading="Senha e formas de entrar na sua conta.">
-        <div data-testid="split-grid" class="grid gap-5 2xl:grid-cols-2 2xl:items-start">
+    <x-pages::settings.layout route="security.edit" :heading="__('Security settings')" subheading="Senha e formas de entrar na sua conta.">
+        <div class="grid gap-5">
             <x-panel title="Atualizar senha" :subtitle="__('Ensure your account is using a long, random password to stay secure')">
                 <form method="POST" wire:submit="updatePassword">
                     <div class="grid gap-4 p-4">
@@ -268,7 +268,7 @@ new #[Title('Segurança')] class extends Component {
 
             {{-- @chisel-passkeys --}}
             @if ($canManagePasskeys)
-                <x-panel class="2xl:col-span-2" :title="__('Passkeys')" :subtitle="__('Manage your passkeys for passwordless sign-in')">
+                <x-panel :title="__('Passkeys')" :subtitle="__('Manage your passkeys for passwordless sign-in')">
                     <div class="text-sm" wire:cloak>
                         @forelse ($passkeys as $passkey)
                             <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">

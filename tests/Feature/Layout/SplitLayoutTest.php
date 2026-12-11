@@ -24,8 +24,6 @@ class SplitLayoutTest extends TestCase
             'backups' => ['/configuracoes/backups', false],
             'canais' => ['/configuracoes/canais', false],
             'horario' => ['/configuracoes/horario', true],
-            'alertas' => ['/settings/alerts', true],
-            'seguranca' => ['/settings/security', true],
             'relatorios' => ['/relatorios', false],
         ];
     }

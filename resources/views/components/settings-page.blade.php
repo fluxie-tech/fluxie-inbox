@@ -2,7 +2,7 @@
 
 {{-- A rota vem do chamador: numa ação do Livewire a requisição é `livewire/update`, e o nome da rota atual não serve.
      Abas de lista usam `width="wide"` (largura toda); as de formulário param em max-w-4xl; `split` (painéis em duas
-     colunas em 2xl) é max-w-4xl e passa a max-w-7xl em 2xl. --}}
+     colunas em 2xl) é max-w-4xl e passa a max-w-7xl em 2xl; `account` (Minha conta) é uma coluna de 640 px. --}}
 @php
     $groups ??= app(\App\Support\Navigation::class)->settingsGroups(auth()->user());
 @endphp
@@ -26,7 +26,7 @@
                                         :current="$item->route === $route"
                                         :aria-current="$item->route === $route ? 'page' : null"
                                         wire:navigate
-                                        class="my-0! h-10! gap-2! text-ink-2! transition-colors duration-(--duration-base) ease-(--ease-out) not-data-current:hover:bg-canvas! not-data-current:hover:text-ink! data-current:bg-accent-soft! data-current:text-accent-content!"
+                                        class="my-0! h-10! [@media(hover:none)]:h-11! gap-2! text-ink-2! transition-colors duration-(--duration-base) ease-(--ease-out) not-data-current:hover:bg-canvas! not-data-current:hover:text-ink! data-current:bg-accent-soft! data-current:text-accent-content!"
                                     >{{ $item->label }}</flux:navlist.item>
                                 </li>
                             @endforeach
@@ -37,7 +37,7 @@
         </flux:navlist>
     @endif
 
-    <section @class(['w-full min-w-0 flex-1', 'max-w-4xl' => $width !== 'wide', '2xl:max-w-7xl' => $width === 'split'])>
+    <section @class(['w-full min-w-0 flex-1', 'max-w-4xl' => ! in_array($width, ['wide', 'account']), 'max-w-160' => $width === 'account', '2xl:max-w-7xl' => $width === 'split'])>
         <x-page-header :title="$title" :subtitle="$subtitle">@isset($actions){{ $actions }}@endisset</x-page-header>
 
         {{ $slot }}

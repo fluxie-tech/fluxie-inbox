@@ -1019,8 +1019,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Segurança e Meus alertas deixam as duas colunas (`split`) e empilham os cartões.
 - O submenu continua à esquerda no desktop e em abas que rolam no celular (já existe), com alvos de 44 px no toque.
 **Critérios:**
-- [ ] Perfil, Segurança, Aparência e Meus alertas com conteúdo de no máximo 640 px a 1280 e a 1920.
-- [ ] A 390, sem rolagem horizontal e sem o espaço em branco antes das abas (correção da Fase 3 continua).
+- [x] Perfil, Segurança, Aparência e Meus alertas com conteúdo de no máximo 640 px a 1280 e a 1920.
+- [x] A 390, sem rolagem horizontal e sem o espaço em branco antes das abas (correção da Fase 3 continua).
 **Verificação:** `--filter "SplitLayout|SettingsPage|Appearance"`; DevTools.
 **Arquivos:** `components/settings-page.blade.php`, `pages/settings/layout.blade.php`, `pages/settings/⚡security.blade.php`, `pages/settings/⚡alerts.blade.php`
 **Testes que mudam:** `SplitLayoutTest` (os cenários de Segurança e Alertas conferem a classe do `split`: marcação, sair).
