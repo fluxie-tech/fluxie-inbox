@@ -11,10 +11,8 @@ export function planDialog({ narrow, type, state, open }) {
     if (! narrow) return 'none';
     if (type === 'open') return state?.sheetDialog ? 'none' : 'push';
     if (type === 'close') return state?.sheetDialog ? 'back' : 'none';
-    // Voltar de outra tela cai numa entrada de folha que já não existe (a tela foi trocada): pula para a de baixo.
-    if (state?.sheetDialog) return open ? 'none' : 'skip';
-
-    return open ? 'close' : 'none';
+    // Chegar a uma entrada de folha (vinda de outra tela ou do avançar) só mostra a tela; a folha não reabre.
+    return open && ! state?.sheetDialog ? 'close' : 'none';
 }
 
 const isNarrow = () => window.matchMedia(NARROW).matches;
@@ -30,13 +28,21 @@ export function closedDialog() {
     if (planDialog({ narrow: isNarrow(), type: 'close', state: window.history.state, open: false }) === 'back') window.history.back();
 }
 
+// A tela vai trocar (`wire:navigate` por um link da folha): a entrada da folha deixa de ser dela e a folha fecha antes de o Livewire guardar a página, senão a volta a mostraria aberta.
+export function leaveDialog(dialog) {
+    if (dialog === null) return;
+
+    const { sheetDialog, ...rest } = window.history.state ?? {};
+    if (sheetDialog) window.history.replaceState(rest, '', window.location.href);
+    dialog.close();
+}
+
 export function handleDialogPop(event, dialogs = { open: openSheet, close: requestClose }) {
     const dialog = dialogs.open();
     const plan = planDialog({ narrow: isNarrow(), type: 'pop', state: event.state, open: dialog !== null });
 
-    if (plan === 'skip') window.history.back();
     // Com texto digitado a folha não fecha (inbox-modal.js): a entrada é reposta, senão a próxima volta já sairia da tela.
-    else if (plan === 'close' && ! dialogs.close(dialog)) window.history.pushState({ ...window.history.state, sheetDialog: true }, '', window.location.href);
+    if (plan === 'close' && ! dialogs.close(dialog)) window.history.pushState({ ...window.history.state, sheetDialog: true }, '', window.location.href);
 }
 
 // Sem `document` (testes em node) os ouvintes não rodam.
@@ -54,4 +60,5 @@ if (typeof document !== 'undefined') {
     // `close` não borbulha, mas a captura pega.
     document.addEventListener('close', (event) => { if (event.target.matches?.(SELECTOR)) closedDialog(); }, true);
     window.addEventListener('popstate', (event) => handleDialogPop(event));
+    document.addEventListener('livewire:navigate', () => leaveDialog(openSheet()));
 }

@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 // Voltar do sistema com uma folha de diálogo aberta (Transferir, Encerrar, Nova conversa, Mais), abaixo de lg: o voltar fecha a folha antes de sair da tela (decisão 6).
 // A regra é pura (planDialog); o resto liga essa regra ao histórico do navegador (aqui, um histórico de mentira).
 const originalWindow = globalThis.window;
-const { planDialog, openDialog, closedDialog, handleDialogPop } = await import('../../resources/js/sheet-history.js');
+const { planDialog, openDialog, closedDialog, handleDialogPop, leaveDialog } = await import('../../resources/js/sheet-history.js');
 
 after(() => {
     if (originalWindow === undefined) delete globalThis.window;
@@ -35,7 +35,7 @@ const planCases = {
     'fechar pelo próprio voltar (a entrada já saiu) não desfaz de novo': ['close', {}, false, 'none'],
     'voltar com a folha aberta fecha a folha': ['pop', {}, true, 'close'],
     'voltar sem folha aberta: nada': ['pop', {}, false, 'none'],
-    'chegar a uma entrada de folha que já não existe (voltar de outra tela): pula': ['pop', { sheetDialog: true }, false, 'skip'],
+    'chegar a uma entrada de folha sem a folha aberta (voltar de outra tela): só mostra a tela': ['pop', { sheetDialog: true }, false, 'none'],
     'chegar a uma entrada de folha com a folha aberta: nada': ['pop', { sheetDialog: true }, true, 'none'],
 };
 for (const [nome, [type, state, open, esperado]] of Object.entries(planCases)) {
@@ -82,10 +82,11 @@ test('o voltar com texto digitado na folha: ela continua aberta e a entrada é r
     assert.deepEqual(win.calls, [['push', { inbox: { level: 1, ticketId: 5 }, sheetDialog: true }]]);
 });
 
-test('chegar a uma entrada de folha que já não está aberta volta mais uma', () => {
-    const win = fakeWindow({ state: { sheetDialog: true } });
+test('sair da tela por um link da folha tira a marca da entrada antes de fechar a folha, sem desfazer a entrada', () => {
+    const win = fakeWindow({ state: { inbox: { level: 0, ticketId: null }, sheetDialog: true } });
+    const dialog = { close: () => win.calls.push(['close']) };
 
-    handleDialogPop({ state: win.history.state }, { open: () => null, close: () => true });
+    leaveDialog(dialog);
 
-    assert.deepEqual(win.calls, [['back']]);
+    assert.deepEqual(win.calls, [['replace', { inbox: { level: 0, ticketId: null } }], ['close']]);
 });
