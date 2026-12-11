@@ -103,9 +103,9 @@
     <div data-testid="contact-actions" class="sticky -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] lg:-bottom-8 lg:-mx-8 lg:-mb-8 lg:px-8 lg:pb-8">
         <flux:separator class="mb-3" />
         <flux:button.group>
-            @include('livewire.contacts.chat-button', ['contact' => $contact, 'class' => 'flex-1', 'variant' => 'filled', 'size' => 'xs', 'text' => 'Iniciar conversa'])
+            @include('livewire.contacts.chat-button', ['contact' => $contact, 'class' => 'flex-1', 'variant' => 'filled', 'size' => 'sm', 'text' => 'Iniciar conversa'])
             @unless ($readonly)
-                <flux:button size="xs" variant="filled" icon="pencil-square" class="flex-1" wire:click="toggleEdit">Editar contato</flux:button>
+                <flux:button size="sm" variant="filled" icon="pencil-square" class="flex-1" wire:click="toggleEdit">Editar contato</flux:button>
             @endunless
         </flux:button.group>
     </div>

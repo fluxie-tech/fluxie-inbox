@@ -23,7 +23,8 @@
         @endif
 
         <div wire:key="contacts-search" class="mt-4 flex flex-col gap-3 sm:flex-row">
-            <flux:input size="sm" icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
+            {{-- Abaixo de sm o texto longo sai cortado no meio: o placeholder é mais curto (Alpine escolhe pela largura). --}}
+            <flux:input size="sm" icon="magnifying-glass" aria-label="Buscar contatos" placeholder="Buscar por nome, telefone, e-mail ou empresa" x-data x-bind:placeholder="matchMedia('(min-width: 640px)').matches ? 'Buscar por nome, telefone, e-mail ou empresa' : 'Buscar contatos'" wire:model.live.debounce.300ms="search" clearable class="sm:flex-1" />
             @if ($tags->isNotEmpty())
                 <div class="sm:w-80 sm:flex-none">
                     <x-tag-picker :tags="$tags" label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />
@@ -35,6 +36,10 @@
 
         {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
         <div wire:loading.remove.delay wire:target="search" class="mt-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
+            {{-- Sem contatos não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
+            @if ($contacts->isEmpty())
+                <x-empty-state icon="users" title="Nenhum contato encontrado." description="Tente outro nome ou telefone." />
+            @else
             <flux:table data-testid="contacts-table" role="table" class="table-cards w-full lg:min-w-[52rem]">
                 {{-- <thead> à mão: o flux:table.columns não repassa atributos ao <tr>, e o `role="row"` precisa estar nele. --}}
                 <thead role="rowgroup" class="bg-canvas" data-flux-columns>
@@ -46,7 +51,7 @@
                     </tr>
                 </thead>
                 <flux:table.rows role="rowgroup">
-                    @forelse ($contacts as $contact)
+                    @foreach ($contacts as $contact)
                         <flux:table.row wire:key="contact-{{ $contact->id }}" role="row" class="relative hover:bg-muted {{ $selectedId === $contact->id ? 'bg-muted' : '' }}">
                             <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!">
                                 {{-- Área de clique esticada: o ::after cobre a linha toda, então qualquer ponto dela abre a ficha. --}}
@@ -71,15 +76,10 @@
                                 </div>
                             </flux:table.cell>
                         </flux:table.row>
-                    @empty
-                        <flux:table.row role="row">
-                            <flux:table.cell role="cell" colspan="4" class="whitespace-normal border-line!">
-                                <x-empty-state icon="users" title="Nenhum contato encontrado." description="Tente outro nome ou telefone." />
-                            </flux:table.cell>
-                        </flux:table.row>
-                    @endforelse
+                    @endforeach
                 </flux:table.rows>
             </flux:table>
+            @endif
             @if ($contacts->hasPages())
                 <div class="py-3 lg:border-t lg:border-line lg:px-4">{{ $contacts->links() }}</div>
             @endif
