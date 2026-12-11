@@ -912,7 +912,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** S
 
 ### Checkpoint O2 (41c a 45c): sino completo
-- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [x] Suíte, `tests/js`, PHPStan, Pint e build verdes (após as correções do conferente e do revisor, 11/12: 4281 passaram e 10 pulados; tests/js 617).
 - [ ] Doubt-driven sobre a 41c (uma vez por ocorrência, entre abas e F5).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, com os três papéis: canal caído (toast, "Agora", ponto, silenciar, "Ver canais"), Reverb parado, SLA estourado, nenhuma faixa no topo no Inbox, em Contatos e em Configuração.
 
