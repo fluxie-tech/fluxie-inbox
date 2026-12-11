@@ -720,6 +720,16 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Depende de:** 36
 **Tamanho:** XS
 
+### Correções do Checkpoint M (11/12)
+- [x] Voltar depois de recarregar uma conversa aberta por `wire:navigate`: o `seed` reescreve também `alpine.url` (`inbox-history.js`, teste JS novo).
+- [x] Fila do menu lateral também `lazy` (uma instância por página no celular; `alerts-refresh` caiu de 2 para 1 instância de `queue-item`); selo da barra é o de estourados (`badge`); prova do `lazy` do sino e do menu ⋮ do cabeçalho.
+- [x] Nova conversa: o aviso "Há texto digitado…" some ao fechar o modal (teste JS).
+- [x] Folha "Mais" com nome (`aria-labelledby`) e botão "Mais" com `aria-current` quando uma tela dele está ativa.
+- [x] O título dos modais e folhas reserva o lugar do X.
+- [x] O voltar do sistema fecha a folha aberta (Transferir, Encerrar, Nova conversa, Mais) abaixo de `lg` (`sheet-history.js`, testes JS); desktop intocado.
+- [x] Abas de Configuração a 390: rolam na horizontal, sem a barra de rolagem solta.
+- [x] Botão de recolher o menu lateral: já tem nome ("Recolher ou expandir menu", via tooltip `aria-labelledby`), conferido no Chrome; nada a mudar.
+
 ### Checkpoint M (fim da Fase 3)
 - [ ] Suíte, PHPStan, Pint e build verdes.
 - [ ] `accessibility-engineering` a 390 com toque: leitor de tela na barra inferior, no "Mais", nas folhas e no cabeçalho da conversa; `prefers-reduced-motion` sem animação de folha.

@@ -63,7 +63,11 @@ class QueueItem extends Component
         return $user === null ? ['waiting' => 0, 'breached' => 0] : app(SidebarState::class)->counts($user);
     }
 
-    /** Enquanto a cópia (`lazy`, do menu lateral ou da barra) não chegou: o link sem selo, no mesmo lugar. */
+    /**
+     * Enquanto a cópia (`lazy`, do menu lateral ou da barra) não chegou: o link sem selo, no mesmo lugar.
+     *
+     * @param  array<string, mixed>  $params  os parâmetros do mount (`bar`)
+     */
     public function placeholder(array $params = []): View
     {
         $current = request()->routeIs('inbox');
