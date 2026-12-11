@@ -665,13 +665,14 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Tocar num deles fecha a folha de detalhes e abre a folha da ação.
 - Ordem abaixo: etiquetas, ticket (com telefone, setor e responsável, que saíram do cabeçalho na tarefa 34) e atendimentos anteriores.
 **Critérios:**
-- [ ] Os botões só aparecem com `$canTransfer`/`$canClose` e nunca no Histórico.
-- [ ] Ao fechar a folha da ação, o foco vai para um elemento visível da conversa.
-- [ ] A 1280 (coluna de detalhes), os botões não aparecem: o cabeçalho já os tem.
+- [x] Os botões só aparecem com `$canTransfer`/`$canClose` e nunca no Histórico.
+- [x] Ao fechar a folha da ação, o foco vai para um elemento visível da conversa.
+- [x] A 1280 (coluna de detalhes), os botões não aparecem: o cabeçalho já os tem.
 **Verificação:** `--filter "TicketDetailsBlocks|InboxPanelSelects|InboxRouting|HistoryPage"`; DevTools a 390.
 **Arquivos:** `components/ticket-details.blade.php`, `livewire/inbox/inbox.blade.php` (passar `$canTransfer` e `$canClose`), `resources/js/ticket-details.js`
 **Testes que mudam:** `TicketDetailsBlocksTest` (ordem dos blocos).
 **Depende de:** 34
+**Notas (11/12):** botões de 48 px só abaixo de `lg` (`.sheet-action` no app.css); foco volta ao gatilho visível pelo `modalClosed` (ação) e pelo `closeSheet` do voltar do sistema (`ticket-details.js`); ordem dos blocos e telefone em Contato não mudaram.
 **Tamanho:** S
 
 ### Checkpoint L (33 a 35)
