@@ -36,6 +36,7 @@ import './queue-focus';
 import './queue-search';
 import './inbox-modal';
 import './sheet-drag';
+import './sheet-history';
 import './conversation-context-menu';
 import './load-older';
 import './settings-ui';
