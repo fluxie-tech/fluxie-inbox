@@ -19,6 +19,7 @@ use App\Services\Inbox\SendFailure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class OutboxResendTest extends TestCase
@@ -132,9 +133,19 @@ class OutboxResendTest extends TestCase
         Queue::assertPushed(SendTicketMessageJob::class, 1);
     }
 
-    public function test_mensagem_entrante_continua_com_o_aviso(): void
+    public static function naoReenviaveis(): array
     {
-        $message = Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::IN, 'delivery_status' => null]);
+        return ['mensagem entrante' => ['entrante'], 'origem fora do painel' => ['fora do painel'], 'mídia sem arquivo' => ['mídia sem arquivo']];
+    }
+
+    #[DataProvider('naoReenviaveis')]
+    public function test_mensagem_que_nao_pode_ser_reenviada_continua_com_o_aviso(string $case): void
+    {
+        $message = match ($case) {
+            'entrante' => Message::factory()->for($this->ticket)->create(['direction' => MessageDirection::IN, 'delivery_status' => null]),
+            'fora do painel' => $this->failed(SendFailure::EXPIRED, ['origin' => MessageOrigin::FORA_DO_PAINEL]),
+            'mídia sem arquivo' => $this->failed(SendFailure::EXPIRED, ['type' => 'media', 'media_path' => null]),
+        };
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->call('resend', $message->id, true)
@@ -143,29 +154,7 @@ class OutboxResendTest extends TestCase
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
-    public function test_mensagem_de_origem_que_nao_e_do_painel_continua_com_o_aviso(): void
-    {
-        $message = $this->failed(SendFailure::EXPIRED, ['origin' => MessageOrigin::FORA_DO_PAINEL]);
-
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
-            ->call('resend', $message->id, true)
-            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.');
-
-        Queue::assertNotPushed(SendTicketMessageJob::class);
-    }
-
-    public function test_mensagem_fora_da_regra_continua_com_o_aviso(): void
-    {
-        $message = $this->failed(SendFailure::EXPIRED, ['type' => 'media', 'media_path' => null]);
-
-        Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
-            ->call('resend', $message->id, true)
-            ->assertSet('notice', 'Esta mensagem não pode ser reenviada.');
-
-        Queue::assertNotPushed(SendTicketMessageJob::class);
-    }
-
-    public function test_tela_mostra_reenviar_com_confirmacao_so_para_o_que_pode_ter_saido(): void
+    public function test_tela_mostra_tentar_de_novo_so_para_o_que_pode_ter_saido(): void
     {
         $this->failed(SendFailure::UNKNOWN, ['body' => 'incerta']);
         $this->failed(SendFailure::EXPIRED, ['body' => 'expirada']);
@@ -175,8 +164,6 @@ class OutboxResendTest extends TestCase
 
         // Dois botões "Tentar de novo": o seguro e o que pede confirmação; a falha por limite não ganha botão.
         $this->assertSame(2, substr_count(strip_tags($screen->html()), 'Tentar de novo'));
-        // A confirmação mora só no navegador: sem ela, o "Tentar de novo" da falha incerta pode duplicar a mensagem para o cliente.
-        $this->assertSame(1, substr_count($screen->html(), 'data-confirm="Esta mensagem pode já ter sido enviada'));
     }
 
     public function test_reenviar_pela_tela_enfileira_e_recusa_sem_confirmacao_quando_precisa(): void

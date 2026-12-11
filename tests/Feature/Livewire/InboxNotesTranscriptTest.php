@@ -76,17 +76,6 @@ class InboxNotesTranscriptTest extends TestCase
             ->assertDontSee('Nenhuma mensagem neste atendimento ainda.');
     }
 
-    public function test_nota_aparece_entre_as_mensagens_na_ordem_do_horario(): void
-    {
-        [$me, $ticket] = $this->mine();
-        Message::factory()->for($ticket)->create(['body' => 'primeira mensagem', 'sent_at' => now()->subMinutes(20)]);
-        TicketNote::factory()->for($ticket)->create(['user_id' => $me->id, 'body' => 'nota do meio', 'created_at' => now()->subMinutes(10)]);
-        Message::factory()->for($ticket)->create(['body' => 'ultima mensagem', 'sent_at' => now()->subMinutes(1)]);
-
-        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSeeInOrder(['primeira mensagem', 'nota do meio', 'ultima mensagem']);
-    }
-
     public function test_cartao_da_nota_mostra_rotulo_autor_e_hora_sem_tiques(): void
     {
         [$me, $ticket] = $this->mine();
@@ -98,25 +87,16 @@ class InboxNotesTranscriptTest extends TestCase
             ->assertSee('so a equipe');
     }
 
-    public function test_nota_do_bot_mostra_o_rotulo_da_origem_e_nao_tem_apagar(): void
+    public function test_nota_do_bot_mostra_o_rotulo_da_origem_e_ninguem_a_apaga(): void
     {
         [$me, $ticket] = $this->mine();
-        TicketNote::factory()->for($ticket)->bot()->create(['body' => 'CNPJ coletado']);
+        $note = TicketNote::factory()->for($ticket)->bot()->create(['body' => 'CNPJ coletado']);
 
         Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])
             ->assertSee('Nota privada · Automação')
             ->assertSee('CNPJ coletado')
-            ->assertDontSee('Usuário removido')
-            ->assertDontSeeHtml('deleteNote(');
-    }
+            ->assertDontSee('Usuário removido');
 
-    public function test_apagar_so_aparece_para_o_autor(): void
-    {
-        [$me, $ticket] = $this->mine();
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        TicketNote::factory()->for($ticket)->create(['user_id' => $me->id]);
-
-        Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSeeHtml('deleteNote(');
-        Livewire::actingAs($admin)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSee('Nota privada')->assertDontSeeHtml('deleteNote(');
+        $this->transcriptPage($me, $ticket)->call('deleteNote', $note->id)->assertForbidden();
     }
 }

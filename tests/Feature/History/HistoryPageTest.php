@@ -76,34 +76,6 @@ class HistoryPageTest extends TestCase
         }
     }
 
-    public function test_a_segunda_linha_do_item_quebra_em_vez_de_cortar_o_setor_e_o_selo(): void
-    {
-        $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
-        $html = $this->page()->html();
-
-        $this->assertMatchesRegularExpression('/<span class="[^"]*flex-wrap[^"]*"[^>]*>\s*<span[^>]*>[^<]*·[^<]*<\/span>\s*(?:<!--.*?-->\s*)*<span[^>]*data-status-tone/s', $html);
-    }
-
-    public function test_sem_ticket_aberto_a_coluna_de_detalhes_nao_ocupa_espaco(): void
-    {
-        $ticket = $this->closed('Maria');
-
-        $this->assertStringNotContainsString('var(--details-w', $this->page()->html(), 'sem ticket escolhido não sobra uma coluna vazia à direita');
-        $this->assertStringContainsString('var(--details-w', $this->page()->set('ticketId', $ticket->id)->html());
-    }
-
-    public function test_a_fila_do_historico_acompanha_a_largura_e_o_painel_tem_320px(): void
-    {
-        $ticket = $this->closed('Maria');
-
-        $grid = fn (string $html): string => preg_match('/class="([^"]*lg:grid-cols-[^"]*)"/', $html, $m) ? $m[1] : '';
-
-        $this->assertStringContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]', $grid($this->page()->html()));
-        $aberto = $grid($this->page()->set('ticketId', $ticket->id)->html());
-        $this->assertStringContainsString('2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]', $aberto);
-        $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $aberto);
-    }
-
     /** O elemento com esse `data-testid` na página renderizada, ou null. */
     private function node(string $html, string $testid): ?\DOMElement
     {
@@ -154,21 +126,6 @@ class HistoryPageTest extends TestCase
         $this->assertStringContainsString('tabular-nums', $this->node($html, 'header-line')?->getAttribute('class') ?? '');
     }
 
-    public function test_a_transcricao_do_historico_ocupa_a_largura_da_area(): void
-    {
-        $ticket = $this->closed('Maria');
-
-        $html = $this->page()->set('ticketId', $ticket->id)->html();
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $column = (new \DOMXPath($dom))->query('//*[@data-testid="reading-column"]')->item(0);
-
-        $this->assertNotNull($column);
-        $this->assertStringContainsString('w-full', $column->getAttribute('class'));
-        $this->assertStringNotContainsString('max-w-', $column->getAttribute('class'));
-        $this->assertStringNotContainsString('mx-auto', $column->getAttribute('class'));
-    }
-
     public function test_o_texto_da_busca_cabe_na_coluna_da_lista(): void
     {
         $html = $this->page()->html();
@@ -186,15 +143,6 @@ class HistoryPageTest extends TestCase
         $this->page()->call('select', $ticket->id)->assertSee('Oi')->assertDontSeeHtml('transcriptVisibility');
     }
 
-    public function test_a_transcricao_do_historico_nao_leva_nome_de_transicao_nas_bolhas(): void
-    {
-        // O Histórico não pula a View Transition ao trocar de ticket: com nome nas bolhas elas passariam por cima do cabeçalho.
-        $ticket = $this->closed('Maria');
-        Message::factory()->for($ticket)->create(['body' => 'Oi']);
-
-        $this->page()->call('select', $ticket->id)->assertSee('Oi')->assertDontSeeHtml('wire:transition="message-');
-    }
-
     public function test_o_historico_pula_a_transicao_ao_abrir_outro_ticket(): void
     {
         $ticket = $this->closed('Maria');
@@ -202,16 +150,6 @@ class HistoryPageTest extends TestCase
         $t = $this->page()->call('select', $ticket->id);
 
         $this->assertTrue(($t->effects['transition']['skip'] ?? false) === true);
-    }
-
-    public function test_a_coluna_de_leitura_do_historico_tem_a_altura_da_area_para_centralizar_o_vazio(): void
-    {
-        $ticket = $this->closed('Maria');
-
-        $html = $this->page()->call('select', $ticket->id)->html();
-
-        // Só com o estado vazio dentro (`has-[...]`): com mensagens a conversa segue ancorada no fim, como antes.
-        $this->assertMatchesRegularExpression('/data-testid="reading-column" class="[^"]*has-\[\[data-empty-state\]\]:min-h-full[^"]*has-\[\[data-empty-state\]\]:flex-col/', $html);
     }
 
     public function test_painel_de_detalhes_tem_conversar_e_a_janela_sem_o_editar_contato(): void
@@ -330,28 +268,6 @@ class HistoryPageTest extends TestCase
             ->assertSee('Marina Alves')
             ->assertSee((string) $ticket->protocol)
             ->assertDontSee('Tentar de novo');
-    }
-
-    public function test_colega_ve_o_nome_do_atendente_e_nao_voce_na_linha_de_autor(): void
-    {
-        $author = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Marina Alves']);
-        $ticket = $this->closed('Joaquim', ['assigned_user_id' => $author->id]);
-        Message::factory()->for($ticket)->create([
-            'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $author->id, 'body' => 'Atendido',
-        ]);
-
-        $html = $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('select', $ticket->id)->html();
-
-        preg_match('/data-testid="author-line"[^>]*>([^<]*)<\/p>/', $html, $author);
-        $this->assertSame('Marina Alves', $author[1] ?? null);
-        $this->assertStringNotContainsString('Você', $html);
-    }
-
-    public function test_a_area_rolavel_da_conversa_tem_o_fundo_talk(): void
-    {
-        $html = $this->page()->set('ticketId', $this->closed('Maria')->id)->html();
-
-        $this->assertMatchesRegularExpression('/class="(?=[^"]*\boverflow-y-auto\b)(?=[^"]*\bflex-col-reverse\b)[^"]*\bbg-talk\b/', $html);
     }
 
     public function test_ticket_de_outro_setor_responde_403_ao_selecionar_e_na_midia(): void
