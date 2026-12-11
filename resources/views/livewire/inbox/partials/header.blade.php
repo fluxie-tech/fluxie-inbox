@@ -7,15 +7,18 @@
     $slaState = $waiting && $ticket->sla_due_at !== null ? $ticket->slaState() : null;
 @endphp
 
-{{-- Duas linhas: a de cima tem avatar, nome, estado e as ações à direita; a de baixo (`x-conversation-header-line`) tem protocolo, telefone, canal, setor, responsável e a espera. Em coluna estreita as ações descem para a linha de baixo do nome (`flex-wrap`), nunca para dentro dos dados da conversa. --}}
-<header wire:key="conversation-header" class="border-b border-line bg-surface px-4 py-2">
-<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+{{-- Duas linhas: a de cima tem avatar, nome, estado e as ações à direita; a de baixo (`x-conversation-header-line`) tem protocolo, telefone, canal, setor, responsável e a espera. Em coluna estreita as ações descem para a linha de baixo do nome (`flex-wrap`), nunca para dentro dos dados da conversa.
+     Abaixo de `lg` (celular e tablet) é uma barra de uma linha só: Voltar, avatar, nome com estado (tocar abre os detalhes), Encerrar (primário, só para a dona) e o menu ⋮ com Detalhes, Transferir, Encerrar e as ações do desktop; a linha de baixo fica com a espera e o protocolo (telefone, setor e responsável ficam nos detalhes). O que muda de lugar só abaixo de `lg` tem a cópia escondida com `hidden` (`max-lg:hidden`/`lg:hidden`), para o leitor de tela não ler duas vezes. --}}
+<header wire:key="conversation-header" class="border-b border-line bg-surface px-3 py-1.5 lg:px-4 lg:py-2">
+<div class="flex items-center gap-x-2 max-lg:flex-nowrap lg:flex-wrap lg:gap-x-3 lg:gap-y-1">
     <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="deselect" aria-label="Voltar para a lista" />
-    <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative />
+    <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative class="max-sm:hidden" />
 
-    <div class="min-w-0 flex-1 basis-56">
-        <div data-testid="header-title" class="flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink">
-            <span class="max-w-full min-w-0 truncate" title="{{ $name }}">{{ $name }}</span>
+    <div class="relative min-w-0 flex-1 basis-56 max-lg:grid max-lg:min-h-11 max-lg:basis-0 max-lg:grid-cols-[minmax(0,1fr)] max-lg:content-center">
+        {{-- Tocar no nome abre os detalhes (abaixo de `lg`); o mesmo caminho está no menu ⋮, para quem usa teclado ou leitor de tela. --}}
+        <button type="button" class="absolute inset-0 rounded-md lg:hidden" aria-label="Ver os detalhes de {{ $name }}" aria-controls="ticket-details" x-on:click="sheet = true"></button>
+        <div data-testid="header-title" class="flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink max-sm:flex-wrap max-sm:gap-y-0">
+            <span class="max-w-full min-w-0 truncate max-sm:basis-full max-sm:leading-5" title="{{ $name }}">{{ $name }}</span>
             <x-status-badge :status="$ticket->status" class="shrink-0" />
             @if ($ticket->auto_close_paused_at)
                 <x-keep-open-lock />
@@ -29,7 +32,7 @@
     @if ($ticket->status !== \App\Enums\TicketStatus::ENCERRADO)
         {{-- O invólucro (`contents`) e a região viva ficam sempre no DOM: o leitor de tela só anuncia o texto que muda numa região que já existia; o `x-show` fica no grupo visível. --}}
         <div wire:key="presence-viewers-{{ $ticket->id }}" data-presence-viewers="{{ $ticket->id }}" x-data="ticketViewers({{ $ticket->id }})" class="contents">
-            <div x-cloak x-show="any" class="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
+            <div x-cloak x-show="any" class="flex shrink-0 max-lg:hidden items-center -space-x-1.5" role="group" aria-label="Vendo esta conversa">
                 <template x-for="viewer in shown" x-bind:key="viewer.id">
                     <span class="inline-flex size-6 items-center justify-center rounded-full border border-surface bg-accent-soft text-xs font-semibold text-accent-content" x-bind:title="viewer.name" x-text="viewer.initials"></span>
                 </template>
@@ -39,12 +42,12 @@
         </div>
     @endif
 
-    <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
-        <flux:button size="sm" variant="subtle" icon="view-columns" class="xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
+    <div class="ms-auto flex shrink-0 items-center justify-end gap-2 lg:flex-wrap">
+        <flux:button size="sm" variant="subtle" icon="view-columns" class="max-lg:hidden xl:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:button>
         <flux:button size="sm" variant="subtle" icon="view-columns" class="max-xl:hidden" x-on:click="toggle()" aria-controls="ticket-details" x-bind:aria-pressed="details.toString()" aria-label="Detalhes" title="Detalhes" />
 
         @if ($canTransfer)
-            <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" wire:click="openPanel('transfer')">Transferir</flux:button>
+            <flux:button data-testid="header-transfer" size="sm" icon="arrows-right-left" class="max-lg:hidden" wire:click="openPanel('transfer')">Transferir</flux:button>
         @endif
 
         {{-- Ações menos frequentes num menu, só para quem pode encerrar: "Não fecha sozinho" (com a rotina ligada) e "Silenciar alarme" (com o SLA estourado, ou já silenciado, para poder religar). --}}
@@ -53,36 +56,51 @@
             $slaMuted = $ticket->isSlaAlarmMuted();
             $canMuteSla = $canClose && ($slaMuted || $ticket->slaState() === 'estourou');
         @endphp
-        @if ($canPauseAutoClose || $canMuteSla)
-            <flux:dropdown position="bottom" align="end">
-                <flux:button size="sm" icon="ellipsis-horizontal" aria-label="Mais ações" title="Mais ações" />
+        {{-- O menu existe sempre abaixo de `lg` (tem Detalhes); no desktop só aparece se houver "Não fecha sozinho" ou "Silenciar alarme". --}}
+        @php $menuDesktop = $canPauseAutoClose || $canMuteSla; @endphp
+        <flux:dropdown position="bottom" align="end">
+            <flux:button size="sm" square title="Mais ações" :class="$menuDesktop ? '' : 'lg:hidden'">
+                <flux:icon.ellipsis-vertical variant="mini" class="lg:hidden" />
+                <flux:icon.ellipsis-horizontal variant="mini" class="max-lg:hidden" />
+                <span class="sr-only lg:hidden">Mais ações e detalhes</span>
+                <span class="sr-only max-lg:hidden">Mais ações</span>
+            </flux:button>
 
-                <flux:menu data-testid="header-more-menu">
-                    @if ($canPauseAutoClose)
-                        <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
-                            @if ($ticket->auto_close_paused_at)
-                                <span class="sr-only">(ligado)</span>
-                            @endif
-                        </flux:menu.item>
-                    @endif
-                    @if ($canMuteSla)
-                        <flux:menu.item icon="bell-slash" :icon-trailing="$slaMuted ? 'check' : null" wire:click="toggleSlaAlarm({{ $slaMuted ? 'false' : 'true' }})">Silenciar alarme
-                            @if ($slaMuted)
-                                <span class="sr-only">(ligado)</span>
-                            @endif
-                        </flux:menu.item>
-                    @endif
-                </flux:menu>
-            </flux:dropdown>
-        @endif
+            <flux:menu data-testid="header-more-menu">
+                <flux:menu.item icon="view-columns" class="lg:hidden" x-on:click="sheet = true" aria-controls="ticket-details">Detalhes</flux:menu.item>
+                @if ($canTransfer)
+                    <flux:menu.item icon="arrows-right-left" class="lg:hidden" wire:click="openPanel('transfer')">Transferir</flux:menu.item>
+                @endif
+                @if ($canClose)
+                    <flux:menu.item icon="check-circle" class="lg:hidden" wire:click="openPanel('close')">Encerrar</flux:menu.item>
+                @endif
+                @if ($menuDesktop)
+                    <flux:menu.separator class="lg:hidden" />
+                @endif
+                @if ($canPauseAutoClose)
+                    <flux:menu.item icon="lock-closed" :icon-trailing="$ticket->auto_close_paused_at ? 'check' : null" wire:click="toggleAutoClosePause({{ $ticket->auto_close_paused_at ? 'false' : 'true' }})">Não fecha sozinho
+                        @if ($ticket->auto_close_paused_at)
+                            <span class="sr-only">(ligado)</span>
+                        @endif
+                    </flux:menu.item>
+                @endif
+                @if ($canMuteSla)
+                    <flux:menu.item icon="bell-slash" :icon-trailing="$slaMuted ? 'check' : null" wire:click="toggleSlaAlarm({{ $slaMuted ? 'false' : 'true' }})">Silenciar alarme
+                        @if ($slaMuted)
+                            <span class="sr-only">(ligado)</span>
+                        @endif
+                    </flux:menu.item>
+                @endif
+            </flux:menu>
+        </flux:dropdown>
 
         @if ($canClose)
-            {{-- Um primário só: Encerrar é o primário de quem é a dona da conversa; para os outros, o primário é o Assumir da barra do compositor. --}}
-            <flux:button size="sm" :variant="$isOwner ? 'primary' : 'outline'" class="ms-3" wire:click="openPanel('close')">Encerrar</flux:button>
+            {{-- Um primário só: Encerrar é o primário de quem é a dona da conversa; para os outros, o primário é o Assumir da barra do compositor (e, abaixo de `lg`, o Encerrar deles fica só no menu ⋮). --}}
+            <flux:button size="sm" :variant="$isOwner ? 'primary' : 'outline'" :class="$isOwner ? 'lg:ms-3 max-lg:order-first' : 'max-lg:hidden lg:ms-3'" wire:click="openPanel('close')">Encerrar</flux:button>
         @endif
     </div>
 </div>
-    <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" class="mt-0.5 lg:ps-15">
+    <x-conversation-header-line :ticket="$ticket" :tz="$tz" :show-channel="$showChannel" class="lg:mt-0.5 lg:ps-15">
         @if ($waiting)
             @php
                 $waitIcon = $slaState === 'estourou' ? 'exclamation-triangle' : 'clock';

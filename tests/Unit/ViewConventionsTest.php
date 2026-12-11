@@ -197,6 +197,7 @@ class ViewConventionsTest extends TestCase
             'livewire/inbox/media.blade.php' => 4, // abrir a foto e o PDF e fechar as prévias (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
             'livewire/inbox/partials/composer.blade.php' => 4, // abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
+            'livewire/inbox/partials/header.blade.php' => 1, // o nome do cabeçalho abre os detalhes no celular (alvo de toque sobre o título; o menu ⋮ tem o mesmo caminho)
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
             'livewire/inbox/queue.blade.php' => 1, // "fora do SLA" do resumo de urgência (a coluna inteira é o botão)
             'livewire/inbox/timeline.blade.php' => 6, // botão mínimo da bolha, citação, Reenviar e edição (o laço da conversa, extraído do transcript)
