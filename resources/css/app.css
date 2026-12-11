@@ -925,3 +925,7 @@ html:has([data-page-layout]) {
     .table-cards td[data-empty] { display: none; }
     .table-cards-label { display: inline; margin-inline-end: .5rem; font-size: .75rem; color: var(--color-ink-3); }
 }
+
+/* Recorte da foto de pessoa: máscara circular sobre o quadrado (o arquivo salvo continua quadrado). */
+.avatar-stage--round { position: relative; }
+.avatar-stage--round::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle closest-side at 50% 50%, transparent calc(100% - 1.5px), var(--color-surface) calc(100% - 1.5px), rgb(0 0 0 / .55) calc(100% - .5px)); }
