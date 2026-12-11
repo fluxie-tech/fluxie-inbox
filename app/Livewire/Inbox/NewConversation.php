@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Inbox\ConversationHandoff;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\NewConversationChoices;
+use App\Services\Inbox\TicketLookup;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -126,7 +127,7 @@ class NewConversation extends Component
         if (! $result['created']) {
             // Quem não pode responder a esse ticket não perde o texto em silêncio: a janela fica aberta com ele e o aviso.
             if (! $this->user()->can('reply', $result['ticket'])) {
-                $this->failure = ConversationHandoff::blocked($result['ticket']);
+                $this->failure = ConversationHandoff::blocked($result['ticket'], app(TicketLookup::class)->canSee($this->user(), $result['ticket']->id));
 
                 return;
             }
