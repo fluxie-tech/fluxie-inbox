@@ -2297,3 +2297,167 @@ Achados da revisão em `scratchpad/ideia1/revisao.md`. I2 (prazo do toast) fica 
 - [x] M-d: `$undoableEventIds` (lista `#[Locked]`, até 10) no lugar de `$lastUndoableEventId`; clicar no aviso antigo não invalida o novo.
 - [x] Nits feitos: 1 (`Sector::lockForReceiving`) e 2 (aviso conferido no provider; cenários e teste duplicados saíram).
 - Nits pulados: 3 (bool da ação separado do id do evento), 4 (policy e ação repetem "mesmo ator e ativo") e 5 (duas abas): mexem em assinaturas e fora do que é barato.
+
+
+# Tarefas: Ideia 2 — Reabrir ticket encerrado
+
+Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tarefas escritas para as recomendações de R1 (SLA recomeça na reabertura), R2 (só o mais recente do par) e R3 (sem métrica nova). Toda chamada ao `implementador` repete a regra do CodeGraph; o índice está no #218, então o que mudou depois (Ideia 1, PR A) se lê do worktree.
+
+## Tarefa 97: Janela "Reabrir até N horas" em Configuração › Encerramento automático  [testes]
+**Descrição:**
+- `AutoCloseSettings::reopenHours(): int` lê `auto_close.reopen_hours` com leitor próprio: inteiro de 0 a 168, padrão 24 (o `minutes()` recusa menos de 15 e não serve). `reopen_hours` entra em `KEYS`. Fica fora do `snapshot()`: a rodada do encerramento automático não o usa.
+- A tela ganha uma seção própria, depois da despedida: campo numérico "Reabrir até (horas)", com a ajuda "0 desliga o botão Reabrir. Vale mesmo com o encerramento automático desligado." A validação vai de 0 a 168, com a mensagem "Use de 0 a 168 horas.". O campo não fica escondido nem desabilitado pelo switch "Encerrar chamados parados".
+**Critérios:**
+- [ ] Cenários de leitura (data provider): sem valor → 24; 0 → 0; 168 → 168; 169, -1, texto → 24.
+- [ ] Salvar pela tela grava a chave; valor fora da faixa dá erro de validação e não grava.
+- [ ] Os campos atuais da tela não mudam (os testes de `AutoClosePageTest` passam sem ajuste).
+**Verificação:** `php artisan test --filter='AutoCloseSettings|AutoClosePage|SettingsForms'`, PHPStan e Pint
+**Arquivos:** `app/Settings/AutoCloseSettings.php`, `app/Livewire/Settings/AutoClose.php`, `resources/views/livewire/settings/auto-close.blade.php`, `tests/Feature/AutoClose/AutoCloseSettingsTest.php`, `tests/Feature/Livewire/AutoClosePageTest.php`
+**Testes que mudam:** os dois ganham cenários; nenhum é apagado.
+**Depende de:** nada
+**Tamanho:** M
+
+## Tarefa 98: Coluna `reopened_at` e piso do encerramento automático  [testes] [doubt]
+**Descrição:**
+- Migration `add_reopened_at_to_tickets`: `timestamp('reopened_at')->nullable()`, sem índice (coluna nula em Postgres é instantânea). `Ticket`: cast `datetime`, `@property` e `fillable` se o model usar lista.
+- `AutoCloseClock::step`: a base é `max(última mensagem que conta, reopened_at)`. O aviso vale só se `auto_close_warned_at` for posterior a essa base; o prazo X conta dela.
+- `AutoCloseCandidates::ids`: o mesmo corte em SQL, com `greatest(lm.sent_at, coalesce(tickets.reopened_at, lm.sent_at))` nos dois ramos do `case`. O pré-filtro continua nunca deixando de fora um vencido.
+- Nada grava `reopened_at` ainda (é a 100); com a coluna nula, o comportamento é o de hoje.
+**Critérios:**
+- [ ] Cenários (data provider, relógio e pré-filtro juntos), com a última mensagem nossa e velha:
+  - `reopened_at` recente: `NONE` e fora dos candidatos;
+  - `reopened_at` mais velho que o prazo X: entra e avisa ou encerra como hoje;
+  - marca de aviso anterior à reabertura: não vale (conta X desde a reabertura);
+  - `reopened_at` nulo: igual a hoje.
+- [ ] Os testes atuais de `AutoCloseClockTest` e `AutoCloseCandidatesTest` passam sem ajuste.
+**Verificação:** `php artisan test --filter='AutoCloseClock|AutoCloseCandidates|AutoCloseEcho|PauseAutoClose|CloseInactive'`, `php artisan migrate` num banco de teste, PHPStan e Pint
+**Arquivos:** `database/migrations/2026_12_12_000001_add_reopened_at_to_tickets.php` (novo), `app/Models/Ticket.php`, `app/Services/AutoClose/AutoCloseClock.php`, `app/Services/AutoClose/AutoCloseCandidates.php`, `tests/Feature/AutoClose/AutoCloseClockTest.php` (e o cenário do pré-filtro em `AutoCloseCandidatesTest.php`)
+**Testes que mudam:** ganham cenários; nenhum é apagado.
+**Depende de:** nada
+**Tamanho:** M
+
+### Checkpoint AJ (97 e 98)
+- [ ] Suíte inteira, PHPStan e Pint verdes.
+- [ ] `revisor` (Opus) com `doubt-driven-development` na 98. Pontos a conferir:
+  - o pré-filtro nunca exclui quem o relógio daria como vencido;
+  - o expediente (`businessHoursOnly`) conta da nova base.
+
+## Tarefa 99: Evento `reopened` na Auditoria e na conversa  [testes]
+**Descrição:**
+- `TicketEventText::TYPES['reopened'] = 'Reaberto'` e `VERBS['reopened'] = 'reabriu o ticket'`. O rótulo lê bem sem ator, para quando o autor não for pessoa.
+- `TranscriptQuery::EVENTS` ganha `reopened`, para a linha aparecer na conversa (como `close_undone`).
+- O `detail()` não muda: o payload não vira texto.
+- Vem antes da ação, para o teste "todo tipo gravado pelo app tem rótulo" nunca ficar vermelho entre as tarefas.
+**Critérios:**
+- [ ] O selo da Auditoria e o filtro por tipo listam "Reabriu o ticket".
+- [ ] Cenário novo no provider de `TranscriptQueryTest`: o evento `reopened` entra na conversa.
+- [ ] A frase da linha do tempo é "Ana reabriu o ticket"; sem ator, "Reaberto".
+**Verificação:** `php artisan test --filter='TicketEventVerb|TicketTimeline|TranscriptQuery|AuditPage'`, PHPStan e Pint
+**Arquivos:** `app/Support/TicketEventText.php`, `app/Services/Inbox/TranscriptQuery.php`, `tests/Feature/Inbox/TranscriptQueryTest.php` (ou onde está o provider) e, se precisar, `tests/Feature/Timeline/TicketTimelineTest.php`
+**Testes que mudam:**
+- `TicketEventVerbTest` e `TicketTimelineTest::test_todo_tipo_gravado_pelo_app_tem_rotulo` exigem a lista completa e devem passar só com as entradas novas.
+- O `revisor-de-testes` confere antes.
+**Depende de:** nada
+**Tamanho:** S
+
+## Tarefa 100: Ação `ReopenTicket` e `TicketPolicy::reopen`  [testes] [doubt]
+**Descrição:**
+- **Novo `app/Actions/Inbox/ReopenTicket.php`:** `__invoke(Ticket $ticket, User $by): bool`. A regra está no plano, seção "Arquitetura".
+- **Transação, nesta ordem:** `Ticket::lockOpening(contato, canal)` → `Sector::lockForReceiving(sector_id)` (se houver setor; nulo recusa) → ticket com `lockForUpdate`. A ação não toca a `BotSession`.
+- **Recusa (falso, sem mudar nada):**
+  - não está encerrado;
+  - `closed_reason` `importado`/`mesclado`;
+  - `reopenHours()` é 0 ou `closed_at` < `now() - N h`;
+  - existe ticket do par contato e canal com `id` maior ou com status ≠ `encerrado` (R2);
+  - setor não recebe;
+  - `$by` inativo ou `! $by->canHandleSector(sector_id)`.
+- **Grava (um `forceFill`):**
+  - `status = em_atendimento` e `assigned_user_id = $by->id`;
+  - `closed_at`, `closed_reason`, `close_reason_id`, `close_summary`, `auto_close_warned_at` nulos;
+  - `reopened_at = now()`;
+  - SLA (R1-A): `sla_warn_at`, `sla_due_at`, `sla_warned_at`, `sla_breached_at`, `sla_alarm_muted_at` nulos e `waiting_since` = `now()` se `last_inbound_at > last_outbound_at` (ou sem saída), senão nulo.
+- **Evento e aviso:** evento `reopened` com ator `$by` e `payload.previous` (`closed_at`, `closed_reason`, `close_reason_id`, `close_summary`, `assigned_user_id`). `TicketUpdated` sai depois do commit.
+- **`TicketPolicy::reopen(User $user, Ticket $ticket): bool`:** a mesma regra sem as travas (ativo, encerrado, motivo, janela, setor, nenhum ticket mais novo nem aberto no par).
+**Critérios:**
+- [ ] Reabre dentro da janela: o estado gravado e o evento conferidos no banco, em cenários (data provider) de atendente do setor, supervisor e admin.
+- [ ] Recusa, em cenários (data provider), sem mudar o ticket:
+  - fora da janela;
+  - janela 0;
+  - ticket mais novo aberto;
+  - ticket mais novo encerrado (R2);
+  - outro aberto do par;
+  - `importado`;
+  - `mesclado`;
+  - setor apagado;
+  - atendente de outro setor;
+  - usuário inativo;
+  - já reaberto (segundo clique).
+- [ ] O ticket aberto em outro canal do mesmo contato não bloqueia.
+- [ ] SLA (R1-A):
+  - reaberto com o cliente sem resposta: depois de rodar o `SlaClock`, não há `sla_breached` e o `sla_due_at` conta da reabertura;
+  - reaberto com a última mensagem nossa: sem espera.
+- [ ] Mensagem depois da reabertura: a ingestão (`InboundTicket`) põe a mensagem no ticket reaberto e não abre outro.
+- [ ] Encerramento automático: depois da reabertura de um ticket fechado por inatividade, a rodada (`AutoCloseRun`) não o fecha de novo.
+- [ ] Desfazer: encerrar, reabrir e tentar desfazer o encerramento é recusado (cenário novo no provider `recusas` de `UndoTicketChangeTest`).
+- [ ] `TicketPolicyTest` ganha os cenários de `reopen`.
+**Verificação:** `php artisan test --filter='ReopenTicket|TicketPolicy|UndoTicketChange|SlaClock|AutoCloseRun|InboundTicket'`, PHPStan e Pint
+**Arquivos:** `app/Actions/Inbox/ReopenTicket.php` (novo), `app/Policies/TicketPolicy.php`, `tests/Feature/Inbox/ReopenTicketTest.php` (novo), `tests/Feature/Inbox/TicketPolicyTest.php`, `tests/Feature/Inbox/UndoTicketChangeTest.php`
+**Testes que mudam:** só ganham cenários.
+**Depende de:** 97, 98 e 99
+**Tamanho:** M
+
+### Checkpoint AK (99 e 100)
+- [ ] Suíte inteira, PHPStan e Pint verdes.
+- [ ] `revisor` (Opus) com `doubt-driven-development` no diff de 98 a 100. Pontos a conferir:
+  - ordem das travas contra a ingestão, o `DeleteSector` e o Desfazer;
+  - a corrida com mensagem do cliente;
+  - a policy e a ação dizem a mesma regra;
+  - nada além das colunas listadas muda;
+  - a espera do SLA não volta pela "adoção" do `SlaClock`.
+- [ ] O dono respondeu R1, R2 e R3 (se mudou alguma, ajustar a 100 antes de seguir).
+
+## Tarefa 101: Botão "Reabrir" na faixa do encerrado (Inbox)  [testes] [doubt]
+**Descrição:**
+- **Concern `app/Livewire/Inbox/Concerns/ReopensTicket.php` com `reopen()`:**
+  - pega o `selected()`;
+  - `can('reopen')` falso ou a ação recusando dá o toast `warning` "Não dá para reabrir: o prazo acabou ou o cliente já tem outro atendimento.", não 403;
+  - deu certo: toast `success` "Ticket {protocolo} reaberto.", `dispatch('ticket-moved')`, a conversa continua aberta e `notice` nulo.
+- **`Inbox::render`:** passa `canReopen` (policy) só quando o ticket aberto está encerrado.
+- **Faixa `ok`** (`inbox.blade.php:38`): `flux:button size="xs"` "Reabrir", com `wire:click="reopen"` (uma instrução; build CSP) e `wire:loading.attr="disabled"`. Fica na mesma linha da frase no desktop; no celular, a faixa não passa de 2 linhas.
+- **Texto:** sem `canReopen` (fora da janela, outro atendimento), a faixa fica como hoje.
+**Critérios:**
+- [ ] Cenários (Livewire, data provider):
+  - reabrir pelo Inbox: o ticket volta em atendimento com o usuário como dono e o compositor pode responder (`can('reply')`);
+  - `canReopen` falso fora da janela e com ticket mais novo (conferido nos dados da view, não no HTML);
+  - janela vencida com a tela aberta: o toast de aviso, sem 403 e sem mudar o ticket.
+- [ ] Os fluxos de encerrar, desfazer e "Voltar ao ticket anterior" não mudam (`InboxUndoTest`, `InboxTest` verdes).
+**Verificação:** `php artisan test --filter='InboxReopen|InboxUndo|InboxTest|CloseWithSummary'`, PHPStan, Pint e `npm run build`
+**Arquivos:** `app/Livewire/Inbox/Concerns/ReopensTicket.php` (novo), `app/Livewire/Inbox/Inbox.php`, `resources/views/livewire/inbox/inbox.blade.php`, `tests/Feature/Livewire/InboxReopenTest.php` (novo)
+**Testes que mudam:** nenhum; o `revisor-de-testes` confere se algum teste do Inbox lê a faixa encerrada.
+**Depende de:** 100
+**Tamanho:** M
+
+## Tarefa 102: Relatórios e Histórico com o reaberto  [testes]
+**Descrição:** nenhuma mudança de código esperada, só testes que travam o comportamento. Se um deles falhar, corrigir na menor mudança.
+- `AttendanceReport`: ticket encerrado, reaberto e encerrado de novo conta uma vez em `opened` e em `by_agent.assigned`/`closed` (no nome de quem ficou com ele), e a 1ª resposta é a original.
+- Histórico: com o painel aberto num ticket que é reaberto, o redesenho pelo `ticket.updated` fecha o painel sem erro, e o ticket sai da lista. Ao encerrar de novo, volta.
+**Critérios:**
+- [ ] Cenário novo em `AttendanceReportTest` (no provider existente, se houver).
+- [ ] Cenário novo no teste da página do Histórico.
+**Verificação:** `php artisan test --filter='AttendanceReport|History'`
+**Arquivos:** `tests/Feature/Reports/AttendanceReportTest.php`, o teste da página do Histórico (`tests/Feature/History/…`)
+**Testes que mudam:** só ganham cenários.
+**Depende de:** 100
+**Tamanho:** S
+
+### Checkpoint AL (101 e 102), final da Ideia 2
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `conferente-visual` a 1280 e a 390 (toque), claro e escuro:
+  - aba "Encerrados" → abrir → Reabrir → responder;
+  - segunda aba de outro atendente vendo o ticket sair de "Encerrados" em tempo real;
+  - Auditoria com "reabriu o ticket";
+  - Configuração com o campo novo;
+  - console limpo (CSP).
+- [ ] `accessibility-engineering` no botão da faixa (nome, foco, alvo de 44 px no toque).
+- [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` nas tarefas [doubt].
+- [ ] Abrir a PR quando o dono pedir.
