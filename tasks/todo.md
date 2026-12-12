@@ -1618,9 +1618,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Editor (`flow-editor/editor.js`): só inicia o canvas com `matchMedia('(min-width: 1024px)')`; ao passar para 1024 ou mais (tablet girando) inicia sem recarregar; ao voltar abaixo de 1024 não é destruído (alteração não salva continua ali ao girar de volta) e os atalhos de teclado não agem com o editor escondido. Abaixo de `lg` nada grava.
 - O modo "só leitura" do plano antigo, a faixa "Para editar, use um computador" e o achado do Checkpoint A (a barra cobre o painel a 390) deixam de existir. Os textos da especificação mudam na 41e.
 **Critérios:**
-- [ ] A 390 e a 768, "Mais" sem Automação; abrir `/automacao` ou `/automacao/{id}` mostra a mensagem e o botão para a Fila, sem canvas.
-- [ ] Girar de 768 para 1024 mostra a lista ou o editor sem recarregar; voltar abaixo de 1024 com alteração não salva não perde nem grava nada; nenhum atalho age escondido.
-- [ ] A 1280 nada muda para supervisor e admin.
+- [x] A 390 e a 768, "Mais" sem Automação; abrir `/automacao` ou `/automacao/{id}` mostra a mensagem e o botão para a Fila, sem canvas.
+- [x] Girar de 768 para 1024 mostra a lista ou o editor sem recarregar; voltar abaixo de 1024 com alteração não salva não perde nem grava nada; nenhum atalho age escondido.
+- [x] A 1280 nada muda para supervisor e admin.
 **Verificação:** `--filter "Navigation|AutomationIndex|AutomationEditor"` + `tests/js` da regra de iniciar (se virar função pura); DevTools a 390, 768 e 1024, girando.
 **Arquivos:** `app/Support/Navigation.php`, `livewire/automation/index.blade.php`, `livewire/automation/editor.blade.php`, `resources/js/flow-editor/editor.js`, `tests/Feature/Layout/NavigationTest.php`
 **Testes que mudam:** `NavigationTest` (o cenário de `more()` por papel, linha 63, perde a Automação; `visible()` continua com ela).
