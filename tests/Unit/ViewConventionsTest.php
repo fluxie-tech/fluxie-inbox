@@ -33,6 +33,16 @@ class ViewConventionsTest extends TestCase
         }
     }
 
+    /** O build CSP do Alpine/Livewire aceita uma expressão só por atributo: duas instruções separadas por `;` dão "CSP Parser Error" e o gatilho morre calado. Vira método num `Alpine.data`. */
+    public function test_expressao_de_evento_so_tem_uma_instrucao(): void
+    {
+        foreach ($this->views() as $path => $html) {
+            preg_match_all('/(?:x-on:|@|wire:)[\w.:-]*="([^"]*;\s*[^"\s][^"]*)"/', $html, $expressoes);
+
+            $this->assertSame([], $expressoes[1], "{$path}: expressão com `;` não passa no parser CSP; use um método do Alpine.data");
+        }
+    }
+
     public function test_views_nao_usam_mais_status_color_nem_selo_a_mao(): void
     {
         // Contadores numéricos (não são estado): o selo de SLA da sidebar e o contador do sino.

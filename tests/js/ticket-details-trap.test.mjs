@@ -69,3 +69,15 @@ test('tocar na ação fecha a folha', () => {
     assert.equal(details.sheet, false);
     assert.equal(details.actionPending, true);
 });
+
+test('abrir o atendimento anterior baixa o foco preso e pede a folha pelo nome', () => {
+    const details = factories.ticketDetails();
+    const pedidos = [];
+    details.$dispatch = (evento, detalhe) => pedidos.push([evento, detalhe]);
+    details.sheet = true;
+
+    details.openPrevious();
+
+    assert.equal(details.trapped, false);
+    assert.deepEqual(pedidos, [['modal-show', { name: 'previous-ticket' }]]);
+});
