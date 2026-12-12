@@ -37,6 +37,15 @@ export function afterContent(root, run, Watcher = MutationObserver) {
     watcher.observe(root, { childList: true, subtree: true });
 }
 
+/** O que a ação da paleta dispara na janela; `theme` não é evento (troca o tema direto) e nada mais é reconhecido. */
+export function actionEvent(action, phone) {
+    if (action === 'claim' || action === 'close') {
+        return { name: 'ticket-shortcut', detail: { action } };
+    }
+
+    return action === 'new' ? { name: 'start-conversation', detail: phone ? { phone } : {} } : null;
+}
+
 /** Esc fecha a busca aberta de qualquer lugar da página, não só com o foco dentro dela. */
 export function escapeCloses(open, key) {
     return open === true && key === 'Escape';
@@ -122,6 +131,34 @@ if (typeof document !== 'undefined') {
     applyHint();
     document.addEventListener('livewire:navigated', applyHint);
 
+    // O ticket aberto na tela vai ao servidor a cada abertura (a lista de ações depende dele) e a busca é refeita junto: a lista desenhada no carregamento
+    // (`defer`) ou na abertura anterior não tem o ticket de agora. A store `openTicket` sobra de uma visita ao Inbox: só vale com o Inbox na página.
+    const refresh = (root) => {
+        const input = root.querySelector('input[type="search"]');
+        const wire = window.Livewire?.find(root.querySelector('[wire\\:id]')?.getAttribute('wire:id'));
+
+        if (!wire) {
+            return;
+        }
+
+        input.value = '';
+        pending = true;
+        wire.$set('q', '', false);
+        wire.$set('ticketId', document.querySelector('[data-open-ticket]') ? (window.Alpine.store('openTicket')?.confirmed ?? null) : null, false);
+        wire.$refresh();
+    };
+
+    // O clique já fechou a busca; a ação ouve na janela (o Inbox, a janela Nova conversa) ou troca o tema.
+    const fire = (trigger) => {
+        const spec = actionEvent(trigger.dataset.paletteAction, trigger.dataset.phone);
+
+        if (spec) {
+            document.dispatchEvent(new CustomEvent(spec.name, { bubbles: true, detail: spec.detail }));
+        } else if (trigger.dataset.paletteAction === 'theme') {
+            window.Flux.dark = !window.Flux.dark;
+        }
+    };
+
     const open = () => {
         const root = dialog();
 
@@ -130,18 +167,11 @@ if (typeof document !== 'undefined') {
             return;
         }
 
-        const input = root.querySelector('input[type="search"]');
-
-        if (input && input.value !== '') {
-            input.value = '';
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-            pending = true;
-        }
-
         window.dispatchEvent(new Event('modal-open'));
         root.showModal();
         afterContent(root, () => {
             watch(root);
+            refresh(root);
             markFirst(root);
             root.querySelector('input[type="search"]').focus();
         });
@@ -207,7 +237,13 @@ if (typeof document !== 'undefined') {
         if (event.target instanceof Element && event.target.closest('[data-palette-open]')) {
             open();
         } else if (root?.open && (event.target === root || event.target.closest?.('[data-palette-option]'))) {
+            const trigger = event.target.closest?.('[data-palette-action]');
+
             root.close();
+
+            if (trigger) {
+                fire(trigger);
+            }
         }
     });
 }

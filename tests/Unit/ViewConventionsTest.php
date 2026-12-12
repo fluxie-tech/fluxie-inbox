@@ -163,6 +163,7 @@ class ViewConventionsTest extends TestCase
             'livewire/inbox/partials/header.blade.php' => 1, // o nome do cabeçalho abre os detalhes no celular (alvo de toque sobre o título; o menu ⋮ tem o mesmo caminho)
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
             'livewire/inbox/queue.blade.php' => 1, // "fora do SLA" do resumo de urgência (a coluna inteira é o botão)
+            'livewire/search/palette.blade.php' => 1, // ação da paleta Ctrl+K: opção de listbox que o command-palette.js trata (não navega)
             'livewire/inbox/timeline.blade.php' => 6, // botão mínimo da bolha, citação, Reenviar e edição (o laço da conversa, extraído do transcript)
             'livewire/inbox/transcript.blade.php' => 9, // itens do menu e emojis (peso do HTML por bolha, decisão do dono 06/12)
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento

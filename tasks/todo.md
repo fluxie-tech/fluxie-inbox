@@ -2636,9 +2636,9 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
   - **todo** `open()` manda `ticketId = Alpine.store('openTicket')?.confirmed ?? null` e pede a lista de novo, no mesmo pedido que limpa o texto, com `pending = true` (a lista do carregamento `defer` foi desenhada sem ticket; sem isso Assumir/Encerrar nunca aparecem com o campo vazio, nem depois de trocar de card). Se o componente ainda não chegou, o envio vai no `afterContent`;
   - clique em `[data-palette-action]`: `claim`/`close` → `CustomEvent('ticket-shortcut', { detail: { action } })` na janela; `new` → `CustomEvent('start-conversation', { detail: { phone } })`; `theme` → `window.Flux.dark = ! window.Flux.dark`. O clique já fecha o diálogo.
 **Critérios:**
-- [ ] `PaletteTest`: a ordem dos grupos é Tickets, Contatos, Ações; o protocolo exato vem primeiro; os testes de "Telas" passam a conferir "Ir para" dentro de Ações (o `revisor-de-testes` aponta quais mudam e quais repetem o `PaletteActionsTest` e saem).
-- [ ] `ticketId` de ticket que o usuário não vê não lista Assumir/Encerrar.
-- [ ] No navegador, com o campo vazio: Ctrl+K no Inbox com ticket sem dono → "Assumir" assume; trocar de card e abrir de novo → as ações são do card novo; com a dona → "Encerrar" abre o diálogo; "Nova conversa com (16) …" abre a janela com o telefone; "Trocar tema" troca; Enter e setas funcionam nos botões como nos links.
+- [x] `PaletteTest`: a ordem dos grupos é Tickets, Contatos, Ações; o protocolo exato vem primeiro; os testes de "Telas" passam a conferir "Ir para" dentro de Ações (o `revisor-de-testes` aponta quais mudam e quais repetem o `PaletteActionsTest` e saem).
+- [x] `ticketId` de ticket que o usuário não vê não lista Assumir/Encerrar.
+- [x] No navegador, com o campo vazio: Ctrl+K no Inbox com ticket sem dono → "Assumir" assume; trocar de card e abrir de novo → as ações são do card novo; com a dona → "Encerrar" abre o diálogo; "Nova conversa com (16) …" abre a janela com o telefone; "Trocar tema" troca; Enter e setas funcionam nos botões como nos links.
 **Verificação:** `php artisan test --filter='Palette|InboxShortcut|NewConversationModal|ViewConventions'`, `node --test tests/js/command-palette.test.mjs`, PHPStan, Pint e `npm run build`; `revisor` com `doubt-driven-development` (id do ticket vindo do navegador).
 **Arquivos:** `app/Livewire/Search/Palette.php`, `resources/views/livewire/search/palette.blade.php`, `resources/js/command-palette.js`, `tests/Feature/Search/PaletteTest.php`, `tests/Unit/ViewConventionsTest.php`
 **Testes que mudam:** `test_sem_busca_so_as_telas_que_o_papel_abre`, `test_a_busca_filtra_telas_sem_acento_nem_caixa`, `test_sem_resultado_mostra_nada_encontrado_e_cada_grupo_tem_no_maximo_5`, talvez `test_o_markup_e_um_combobox_com_listbox_e_opcoes_com_id` (o `revisor-de-testes` antes).
@@ -2646,13 +2646,13 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 **Tamanho:** M
 
 ### Checkpoint AP (111), final da PR B
-- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
-- [ ] `conferente-visual` a 1280 e a 390 (toque), claro e escuro:
+- [x] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [x] `conferente-visual` a 1280 e a 390 (toque), claro e escuro:
   - Ctrl+K vazio: Ações com Nova conversa, Ir para (por papel: atendente, supervisor, admin) e Trocar tema;
   - Ctrl+K com protocolo exato: o ticket em primeiro; com telefone: "Nova conversa com (16) …";
   - no Inbox com ticket aberto: Assumir/Encerrar só quando o botão também apareceria;
   - Nova conversa pela paleta em Relatórios, Contatos e Histórico;
   - console limpo (CSP).
-- [ ] `accessibility-engineering`: opções-botão dentro do listbox (`role=option`, `aria-activedescendant`), leitura dos grupos.
+- [x] `accessibility-engineering`: opções-botão dentro do listbox (`role=option`, `aria-activedescendant`), leitura dos grupos.
 - [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` nas tarefas [doubt] (106, 108, 111).
 - [ ] Abrir a PR quando o dono pedir.
