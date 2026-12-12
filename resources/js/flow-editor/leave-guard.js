@@ -85,6 +85,8 @@ export function createLeaveGuard({ win, isDirty, ask }) {
             this.disarm();
 
             if (history) {
+                // O Livewire guardou o documento da página de trás mesmo com o Voltar cancelado: sem recarregar, o go(-1) só restaura a rolagem e deixa o editor na tela.
+                win.addEventListener('popstate', () => win.location.reload(), { once: true });
                 win.history.go(-1);
             } else {
                 win.Alpine.navigate(url);

@@ -12,7 +12,7 @@ const janela = () => {
         ouvintes,
         chamadas,
         history: { state: { alpine: { snapshotIdx: 'editor' } }, pushState: (...args) => chamadas.push(['push', ...args]), go: (n) => chamadas.push(['go', n]) },
-        location: { href: 'http://localhost/automacao/3' },
+        location: { href: 'http://localhost/automacao/3', reload: () => chamadas.push(['reload']) },
         Alpine: { navigate: (url) => chamadas.push(['navigate', url]) },
         addEventListener: (tipo, fn) => (ouvintes[tipo] ??= new Set()).add(fn),
         removeEventListener: (tipo, fn) => ouvintes[tipo]?.delete(fn),
@@ -121,6 +121,17 @@ for (const [nome, opcoes, esperado] of [
         assert.equal(guard.pending, null);
     });
 }
+
+test('sair sem salvar pelo Voltar recarrega a página de destino quando a volta termina', () => {
+    const { win, guard, navegar } = montar();
+
+    navegar(navegacao('/inbox', { history: true }));
+    win.chamadas.length = 0;
+    guard.leave();
+    win.ouvintes.popstate.forEach((fn) => fn());
+
+    assert.deepEqual(win.chamadas, [['go', -1], ['reload']]);
+});
 
 test('continuar editando: o Voltar seguinte pergunta de novo', () => {
     const { win, estado, guard, navegar } = montar();
