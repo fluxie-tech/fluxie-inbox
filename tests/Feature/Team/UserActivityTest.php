@@ -5,6 +5,7 @@ namespace Tests\Feature\Team;
 use App\Models\User;
 use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class UserActivityTest extends TestCase
@@ -27,6 +28,18 @@ class UserActivityTest extends TestCase
         $this->assertTrue($activity->away($user));
 
         $this->actingAs($user)->postJson(route('atividade'))->assertNoContent();
+        $this->assertFalse($activity->away($user));
+    }
+
+    public function test_entrar_conta_como_uso_sem_esperar_o_primeiro_gesto(): void
+    {
+        $user = User::factory()->create();
+        $activity = app(UserActivity::class);
+        $this->assertNull($activity->lastUse($user));
+
+        Auth::login($user);
+
+        $this->assertNotNull($activity->lastUse($user));
         $this->assertFalse($activity->away($user));
     }
 
