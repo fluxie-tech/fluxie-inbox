@@ -49,6 +49,7 @@ import './skip-detached-morph';
 import './avatar-cropper';
 import './system-update';
 import './trend-crosshair';
+import './chart-tip';
 import './responsive-placeholder';
 import './focus-on-render';
 import './load-error';

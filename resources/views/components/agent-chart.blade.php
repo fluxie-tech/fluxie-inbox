@@ -15,13 +15,13 @@
     $situation = fn (int $seconds): string => ($seconds > $slaSeconds ? 'acima' : 'dentro').' do SLA de '.$slaMinutes.' min';
 @endphp
 
-<div data-testid="agent-chart" {{ $attributes->class('pt-4') }}>
+<div data-testid="agent-chart" {{ $attributes->class('pt-3') }}>
     <ul class="space-y-2" aria-label="{{ $caption }} (SLA {{ $slaMinutes }} min)">
         @foreach ($rows as $row)
             @php($above = $row['seconds'] !== null && $row['seconds'] > $slaSeconds)
             @php($summary = $row['name'].': '.($row['seconds'] === null ? 'sem resposta medida' : $duration($row['seconds']).', '.$situation($row['seconds'])))
-            <li x-data="{ tip: false }" class="relative">
-                <div tabindex="0" role="img" aria-label="{{ $summary }}" x-on:mouseenter="tip = true" x-on:mouseleave="tip = false" x-on:focus="tip = true" x-on:blur="tip = false" x-on:keydown.escape="if (tip) { tip = false; $event.stopPropagation() }" class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm text-sm sm:grid-cols-[8rem_1fr_6.5rem]">
+            <li x-data="chartTip" class="relative">
+                <div tabindex="0" role="img" aria-label="{{ $summary }}" x-on:mouseenter="show" x-on:mouseleave="hide" x-on:focus="show" x-on:blur="hide" x-on:keydown.escape="escape" class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm text-sm sm:grid-cols-[8rem_1fr_6.5rem]">
                     <span class="truncate text-ink-2" aria-hidden="true">{{ $row['name'] }}</span>
                     <div class="relative order-last col-span-2 h-4 sm:order-none sm:col-span-1" aria-hidden="true">
                         <span class="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-[4px] bg-line"></span>

@@ -8,12 +8,12 @@
     $total = (int) collect($rows)->sum('value');
 @endphp
 
-<div {{ $attributes->class('pt-4') }}>
+<div {{ $attributes->class('pt-3') }}>
     <ul class="space-y-2" aria-label="{{ $caption }}">
         @foreach ($rows as $row)
             @php($share = $total > 0 ? (int) round($row['value'] / $total * 100) : 0)
-            <li x-data="{ tip: false }" class="relative">
-                <div tabindex="0" role="img" aria-label="{{ $row['label'] }}: {{ $row['value'] }}, {{ $share }}% do total" x-on:mouseenter="tip = true" x-on:mouseleave="tip = false" x-on:focus="tip = true" x-on:blur="tip = false" x-on:keydown.escape="if (tip) { tip = false; $event.stopPropagation() }" class="grid grid-cols-[8rem_1fr_3rem] items-center gap-3 rounded-sm text-sm">
+            <li x-data="chartTip" class="relative">
+                <div tabindex="0" role="img" aria-label="{{ $row['label'] }}: {{ $row['value'] }}, {{ $share }}% do total" x-on:mouseenter="show" x-on:mouseleave="hide" x-on:focus="show" x-on:blur="hide" x-on:keydown.escape="escape" class="grid grid-cols-[8rem_1fr_3rem] items-center gap-3 rounded-sm text-sm">
                     <span class="truncate text-ink-2" aria-hidden="true">{{ $row['label'] }}</span>
                     <span class="h-2 w-full rounded-[4px] bg-line" aria-hidden="true">
                         <span class="block h-2 rounded-[4px] bg-chart-1" style="width: {{ $row['value'] > 0 ? max(1, round($row['value'] / $max * 100)) : 0 }}%; min-width: {{ $row['value'] > 0 ? '4px' : '0' }}"></span>

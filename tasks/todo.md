@@ -1492,8 +1492,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Corrigir os rótulos sobrepostos de "Desempenho por atendente" a 390 (pendência): nome acima da barra ou truncado com `title`.
 - Outras opções: B colore por `chart-*` na ordem do setor; C depende de cor no setor (decisão 32).
 **Critérios:**
-- [ ] A 390 nenhum rótulo se sobrepõe, com 1 e com 10 atendentes.
-- [ ] Tooltip aparece com mouse e com Tab; cores ≥ 3:1 sobre `surface` nos dois temas.
+- [x] A 390 nenhum rótulo se sobrepõe, com 1 e com 10 atendentes (conferido com 13 atendentes e nome de 40 letras: o nome trunca e o valor fica à direita).
+- [x] Tooltip aparece com mouse e com Tab (Esc fecha); `chart-1` já validado ≥ 3:1 nos dois temas (comentário em `app.css`).
 **Verificação:** `--filter "BarChart|AgentChart"`; DevTools a 390 e 1280.
 **Arquivos:** `components/bar-chart.blade.php`, `components/agent-chart.blade.php`, `app.css`
 **Testes que mudam:** `BarChartTest`, `AgentChartTest` (os que conferem `fill-accent` ou estrutura).
