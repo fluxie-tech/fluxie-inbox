@@ -1,0 +1,103 @@
+// Sair do editor com mudança não salva. O Livewire dispara `livewire:navigate` (cancelável) em link, Ctrl+K e Voltar/Avançar;
+// fechar ou recarregar a aba só tem o `beforeunload`. O diálogo próprio ("Salvar e sair") fica no editor.blade.php.
+
+/** 'pass' deixa o Livewire seguir; 'ask' e 'ask-history' cancelam e perguntam (no Voltar a URL já trocou, e a entrada do editor volta). */
+export function planLeave({ dirty, defaultPrevented = false, history = false }) {
+    if (!dirty || defaultPrevented) {
+        return 'pass';
+    }
+
+    return history ? 'ask-history' : 'ask';
+}
+
+/** 'save' só sai se o servidor gravou (grafo recusado fica no editor, com os erros). */
+export function planChoice({ choice, saved }) {
+    if (choice === 'discard' || (choice === 'save' && saved)) {
+        return 'leave';
+    }
+
+    return 'stay';
+}
+
+export function createLeaveGuard({ win, isDirty, ask }) {
+    let armed = false;
+    let entry = null;
+    let pending = null;
+
+    const onNavigate = (event) => {
+        const plan = planLeave({ dirty: isDirty(), defaultPrevented: event.defaultPrevented, history: event.detail?.history });
+
+        if (plan === 'pass') {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (plan === 'ask-history') {
+            win.history.pushState(entry.state, '', entry.url);
+        }
+
+        if (pending === null) {
+            pending = { url: String(event.detail.url), history: plan === 'ask-history' };
+            ask();
+        }
+    };
+
+    const onUnload = (event) => {
+        if (isDirty()) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    };
+
+    return {
+        get pending() {
+            return pending;
+        },
+
+        arm() {
+            if (armed) {
+                return;
+            }
+
+            armed = true;
+            entry = { state: win.history.state, url: win.location.href };
+            // Captura na janela: roda antes do history-fresh.js (que recarrega no Voltar) e antes de qualquer ouvinte do document.
+            win.addEventListener('livewire:navigate', onNavigate, true);
+            win.addEventListener('beforeunload', onUnload);
+        },
+
+        disarm() {
+            armed = false;
+            win.removeEventListener('livewire:navigate', onNavigate, true);
+            win.removeEventListener('beforeunload', onUnload);
+        },
+
+        /** Confirmada a saída: desarma (o aviso nativo também) e só então segue. No Voltar, o destino está uma entrada atrás da que foi reposta. */
+        leave() {
+            if (pending === null) {
+                return;
+            }
+
+            const { url, history } = pending;
+
+            pending = null;
+            this.disarm();
+
+            if (history) {
+                win.history.go(-1);
+            } else {
+                win.Alpine.navigate(url);
+            }
+        },
+
+        /** Continuar editando: devolve se havia saída pendente (o `close` do diálogo chama de novo depois do botão). */
+        stay() {
+            const had = pending !== null;
+
+            pending = null;
+
+            return had;
+        },
+    };
+}
