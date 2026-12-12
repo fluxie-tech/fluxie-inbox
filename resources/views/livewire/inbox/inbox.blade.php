@@ -84,6 +84,7 @@
 
         {{-- Espera da conversa clicada: a de antes fica esmaecida na hora e o esqueleto entra depois do atraso (celular: na hora, a Fila já saiu). --}}
         <x-conversation-skeleton />
+        <p role="status" class="sr-only" x-text="pendingText"></p>
     </section>
 
     <livewire:inbox.new-conversation defer :key="'new-conversation'" />

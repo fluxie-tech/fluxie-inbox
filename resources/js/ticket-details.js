@@ -33,6 +33,11 @@ document.addEventListener('alpine:init', () => {
             return this.pending ? 'true' : null;
         },
 
+        // O texto da região `role="status"` da coluna (sempre no DOM): o leitor de tela só o anuncia enquanto a conversa carrega.
+        get pendingText() {
+            return this.pending ? 'Carregando a conversa…' : '';
+        },
+
         // Abaixo de `lg` a Fila já saiu e a coluna está `hidden` até o ticket chegar: o esqueleto a mostra.
         get pendingClass() {
             return this.pending ? 'max-lg:flex!' : '';

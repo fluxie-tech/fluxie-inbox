@@ -58,7 +58,7 @@
                 </thead>
                 <flux:table.rows role="rowgroup">
                     @foreach ($contacts as $contact)
-                        <flux:table.row wire:key="contact-{{ $contact->id }}" role="row" class="relative hover:bg-muted {{ $selectedId === $contact->id ? 'bg-muted' : '' }}">
+                        <flux:table.row wire:key="contact-{{ $contact->id }}" role="row" class="relative has-data-loading:pointer-events-none has-data-loading:opacity-60 hover:bg-muted {{ $selectedId === $contact->id ? 'bg-muted' : '' }}">
                             <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!">
                                 {{-- Área de clique esticada: o ::after cobre a linha toda, então qualquer ponto dela abre a ficha. --}}
                                 <button type="button" wire:click="select({{ $contact->id }})" class="flex min-h-9 w-full min-w-0 items-center gap-3 text-start after:absolute after:inset-0 [@media(hover:none)]:min-h-11">
@@ -96,7 +96,8 @@
     </div>
 
     {{-- A ficha abre numa gaveta lateral de 480 px (a lista fica com a largura toda); abaixo de `lg` ocupa a tela inteira (`sheet-full`: o voltar do sistema a fecha, sheet-history.js). --}}
-    <flux:modal wire:model.self.live="showCard" variant="flyout" position="right" class="sheet-full w-full max-lg:max-w-none max-lg:p-4 lg:max-w-[30rem]" data-testid="contact-drawer" :closable="false">
+    {{-- Sem `.live`: o servidor abre a ficha (`select`) e o modal, ao abrir, mandava um segundo pedido só para repetir o valor. O fechar avisa o servidor à mão. --}}
+    <flux:modal wire:model.self="showCard" x-on:close="$wire.$set('showCard', false)" variant="flyout" position="right" class="sheet-full w-full max-lg:max-w-none max-lg:p-4 lg:max-w-[30rem]" data-testid="contact-drawer" :closable="false">
         <x-flyout-close />
         @if ($selectedId)
             <livewire:contacts.contact-card :contact-id="$selectedId" :key="'contact-'.$selectedId" />

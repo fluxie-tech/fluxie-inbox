@@ -533,6 +533,8 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
     background-repeat: no-repeat;
     animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
+/* Modo de alto contraste: o fundo some, então o bloco ganha contorno. O contraste do bloco com o fundo é baixo de propósito (1,1 a 1,3 : 1, decorativo, aria-hidden). */
+@media (forced-colors: active) { .skeleton { outline: 1px solid GrayText; outline-offset: -1px; } }
 @keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 /* Abrir ou trocar a conversa (store `openTicket.pending`): o que estava na coluna esmaece na hora; o esqueleto só aparece passados 300 ms
