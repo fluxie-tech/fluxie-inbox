@@ -3,17 +3,15 @@
 namespace App\Livewire\Automation;
 
 use App\Models\Channel;
-use App\Models\Sector;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowVersion;
+use App\Services\Bot\WorkflowCards;
 use App\Services\Bot\WorkflowPublisher;
 use App\Services\Bot\WorkflowTemplates;
 use DomainException;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -125,54 +123,15 @@ class Index extends Component
         return $user;
     }
 
-    /**
-     * Resumo do rascunho para o cartão: quantos blocos e quantos setores ele cita (os fixos dos blocos Transferir; com
-     * Menu de setores, a união deles com os setores que o menu mostra).
-     *
-     * @param  array<string, mixed>  $draft
-     * @param  Collection<array-key, mixed>  $menuIds  ids dos setores visíveis no menu, consultados uma vez por render
-     * @param  Collection<array-key, mixed>  $existingIds  ids dos setores não apagados (qualquer status), consultados uma vez por render
-     * @return array{nodes: int, sectors: int}
-     */
-    private function summary(array $draft, Collection $menuIds, Collection $existingIds): array
-    {
-        $raw = $draft['nodes'] ?? [];
-        $nodes = collect(is_array($raw) ? $raw : []);
-        // O JSON do rascunho traz o id como int ou texto de inteiro ("1e3" e "5.7" não valem); setor apagado não conta.
-        $rawIds = $nodes->where('type', 'transferir')->pluck('data.setor_id');
-        $validIds = $rawIds->map(fn ($id): int|false => filter_var($id, FILTER_VALIDATE_INT))->filter(fn ($id): bool => $id !== false);
-        $fixed = $validIds->filter(fn (int $id): bool => $existingIds->contains($id));
-        $ids = $nodes->contains('type', 'menu_setores') ? $fixed->merge($menuIds) : $fixed;
-
-        return ['nodes' => $nodes->count(), 'sectors' => $ids->unique()->count()];
-    }
-
     public function render(): View
     {
         $workflows = Workflow::query()->withCount('versions')->with(['versions' => fn ($q) => $q->select(['id', 'workflow_id', 'number', 'published_by', 'published_at'])->with('publisher')->orderByDesc('number')])->orderBy('name')->get();
 
-        $menuIds = Sector::query()->visibleInMenu()->pluck('id');
-        $existingIds = Sector::query()->pluck('id');
-
-        // Estado e gatilho vêm das versões e dos canais já lidos: nenhuma consulta por cartão.
         $channels = Channel::query()->orderBy('name')->get();
-        $linked = $channels->whereNotNull('workflow_id')->groupBy('workflow_id');
 
         return view('livewire.automation.index', [
             'workflows' => $workflows,
-            'states' => $workflows->mapWithKeys(fn (Workflow $workflow): array => [$workflow->id => match (true) {
-                $workflow->versions_count === 0 => 'Rascunho',
-                $linked->has($workflow->id) => 'Ativo',
-                default => 'Publicado',
-            }]),
-            'triggers' => $workflows->mapWithKeys(function (Workflow $workflow) use ($linked): array {
-                $on = $linked->get($workflow->id);
-
-                return [$workflow->id => $on === null
-                    ? 'Sem canal: não atende nenhuma conversa nova'
-                    : 'Toda conversa nova no WhatsApp '.Arr::join($on->pluck('name')->all(), ', ', ' e ')];
-            }),
-            'summaries' => $workflows->mapWithKeys(fn (Workflow $workflow): array => [$workflow->id => $this->summary($workflow->draft, $menuIds, $existingIds)]),
+            ...WorkflowCards::for($workflows, $channels),
             'channels' => $channels,
             'templates' => WorkflowTemplates::all(),
         ]);
