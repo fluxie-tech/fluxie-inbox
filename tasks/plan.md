@@ -1,3 +1,119 @@
+# Ideia 1 — Desfazer transferir/encerrar
+
+Branch `feat/desfazer-transferir-encerrar` (a partir de `origin/main`). Uma PR só, quando o dono pedir. Tarefas 92 a 96 em `tasks/todo.md` (seção "Ideia 1"). A 96 só entra se a pergunta D1 for respondida com a opção B. Especificação: `docs/redesenho/04-ideias.md`, seção 1.
+
+## Decisões do dono (12/12)
+
+1. Segue a especificação: toast "Desfazer" por 6 s e prazo de 10 s no servidor. Volta status, setor, responsável, `closed_*`, `close_reason_id` e `close_summary`. Recusa se chegou mensagem nova, se o ticket mudou de novo ou se outra pessoa mexeu nele. O desfazer grava um evento novo e aparece na Auditoria. Só quem fez pode desfazer.
+2. **IA depois da v1** (`docs/automacao-e-ia.md`): o evento e a Auditoria guardam o autor de um jeito que aceite, no futuro, um autor que não é pessoa. Nada de IA é criado agora.
+3. **Toast com ação:** usar o Flux toast, se a versão grátis tiver o botão (tem; ver abaixo).
+
+## O que o código mostra (base das tarefas)
+
+- **Ações (os nomes do documento ainda valem).**
+  - `TicketPanel::transfer()` chama `TransferTicket` (sem pessoa: evento `transferred`) ou `HandOverTicket`. Com pessoa e outro setor, o `HandOverTicket` grava `transferred`; com pessoa no mesmo setor, grava `reassigned`. O painel "Transferir" produz os dois tipos.
+  - `TicketPanel::close()` chama `CloseTicket`.
+  - As três ações devolvem `bool` e têm de 27 a 33 chamadores (Automação, encerramento automático, seeders, testes). **A assinatura não muda.** O id do evento sai de uma consulta no `TicketPanel`.
+- **O que cada ação muda.**
+  - `TransferTicket`: `sector_id`, `assigned_user_id` e `status`. Se o ticket estava `PENDENTE` (triagem), também zera `waiting_since` e `sla_*`, abandona a `BotSession` e grava `bot_ended_by_team` **depois** do `transferred`.
+  - `HandOverTicket`: o mesmo, com a pessoa.
+  - `CloseTicket`: `status`, `closed_at`, `closed_reason`, `close_reason_id` e `close_summary`. Também zera `auto_close_paused_at` (o "Não fecha sozinho"; o documento não cita, mas o retrato precisa cobrir) e, se o ticket estava em triagem, fecha a `BotSession` ativa.
+  - Só o `PENDENTE` tem sessão viva. Os dois `lockBotSession` dizem: "nada devolve um ticket a pendente; quem criar uma reabertura para pendente revisa esta trava". O desfazer de uma ação feita na triagem seria essa reabertura (pergunta D1).
+- **Um aberto por contato e canal.**
+  - Índice `tickets_one_open_per_contact_channel`, com `WHERE status <> 'encerrado'`.
+  - Mensagem que chega depois do encerramento **abre outro ticket** (`InboundTicket::openFor`, sob `Ticket::lockOpening`). Por isso a mensagem nova não aparece no ticket encerrado, e reabri-lo bateria no índice.
+  - O desfazer do encerramento usa a mesma trava (`lockOpening`) e confere duas coisas pelo par contato e canal: nenhuma mensagem depois do retrato e nenhum outro aberto.
+- **Mensagens e eventos.**
+  - `AnnounceInbound` grava `message_in`/`message_out` para toda mensagem ao vivo ou recuperada (a importada não grava).
+  - A conferência de mensagem nova olha a tabela `messages` (contato + canal, `id > before.last_message_id`), não só os eventos. Assim cobre a mensagem que foi para um ticket novo e qualquer envio ao cliente, de entrada ou de saída.
+  - Uma resposta que já estava na fila antes de encerrar continua saindo depois do encerramento (`SendTicketMessage::closedBeforeSending` só barra o aviso automático). Ela foi criada antes do retrato e não bloqueia o desfazer.
+- **Mensagem ao cliente no encerramento (despedida, pesquisa).**
+  - O encerramento manual não manda nada ao cliente. A despedida só existe no encerramento automático (`AutoCloseMessages`, ator nulo), e não há pesquisa de satisfação no código.
+  - Encerramento automático e da Automação têm ator nulo e nunca são desfazíveis, porque o desfazer exige o mesmo ator humano. **Não é pergunta ao dono.**
+  - Fica uma guarda para o futuro: se um dia o encerramento manual mandar algo, a mensagem criada depois do retrato já faz o desfazer recusar.
+- **Avisos que não voltam.**
+  - A transferência para a fila dispara `TicketQueued` (o som da fila do setor).
+  - A entrega a uma pessoa dispara `TicketAssigned`, uma notificação ao colega no sino.
+  - O desfazer não apaga esses avisos (pergunta D2). A lista se corrige pelo `TicketUpdated`.
+- **Tempo real.** As ações disparam `TicketUpdated` (broadcast depois do commit). O desfazer dispara o mesmo, e a Fila e a conversa se redesenham sem evento novo.
+- **SLA e encerramento automático.**
+  - Fora da triagem, transferir e encerrar não mexem em `waiting_since` nem em `sla_*`, então não há relógio a restaurar.
+  - Se o SLA estourar (`sla_breached`) ou o encerramento automático agir (`closed`, ator nulo) dentro dos 10 s, surge um evento posterior, e o desfazer recusa.
+  - O `auto_close_paused_at` volta pelo retrato.
+- **Relatórios.** O `AttendanceReport` lê o estado atual do ticket (`status`, `closed_at`, `closed_reason`), não os eventos. O desfazer restaura o estado, e o relatório fica certo. Histórico e "atendimentos anteriores" também leem o status.
+- **Auditoria.**
+  - A tela Auditoria (`App\Livewire\Audit\Index`) lista `TicketEvent`, com o selo `TicketEventText::verb($type)` e o ator `actor?->name ?? 'Sistema'`.
+  - O `Auditor`/`AuditLog` é o "Log do sistema" e não entra aqui.
+  - O `verb()` só recebe o tipo. Por isso são **dois tipos novos**, `transfer_undone` ("desfez a transferência") e `close_undone` ("desfez o encerramento"), e não um `undone` só como diz o documento. As frases saem exatas, o filtro da Auditoria separa os dois e não entra lógica nova no `verb()`.
+- **Flux toast com botão.**
+  - O `livewire/flux` v2.22.0 grátis serve o `flux-lite.min.js`, que tem `hydrateAction`. O `Flux::toast(action: [...])` existe em `InteractsWithComponents`.
+  - O Context7 (fluxui.dev, "toast actions") confirma o formato `action: ['label' => 'Desfazer', 'event' => 'ticket-undo', 'params' => ['eventId' => …]]`. O componente o recebe com `#[On('ticket-undo')]`.
+  - Com Livewire 4.4.10 (≥ 4.4.4), o botão mostra o spinner durante o pedido e fecha o toast no fim.
+  - O `<flux:toast />` fica em `@persist('toast')` (`layouts/app/sidebar.blade.php:93`).
+  - O botão do Flux tem 32 px (`h-8`).
+
+## O ator hoje e a porta para a IA
+
+- **`ticket_events`:** só tem `actor_user_id` (FK para `users`, `nullOnDelete`). Nulo é lido como sistema, Automação ou cliente. O tipo do evento (`bot_*`) e o payload (`reason: bot`/`inatividade`) dizem qual. A Auditoria mostra "Sistema", e o `TicketTimeline::sentence` usa o rótulo de `TYPES` quando não há ator.
+- **`audit_logs`:** já tem `actor_user_id` + `actor_label` (texto livre), que serve para quem não é usuário.
+- **Convenção da casa para autor que não é pessoa:** enum de origem com valor gravado (`MessageOrigin::PAINEL|BOT|CONTATO|FORA_DO_PAINEL`, `NoteOrigin::EQUIPE|BOT`, `ClosedReason::BOT`).
+- **Mudança mínima que não fecha a porta (feita nesta PR, sem coluna nova):**
+  - o "mesmo ator" do desfazer é `actor_user_id !== null && actor_user_id === $by->id`. Nulo nunca casa com nulo, e ação da Automação (ou da IA) não é desfazível pelo toast de uma pessoa;
+  - os tipos novos têm rótulo em `TYPES` que lê bem sem ator ("Transferência desfeita", "Encerramento desfeito"), para quando o autor não for pessoa;
+  - o payload do evento novo guarda só ids (`undone_event_id`), nada de nome.
+- **Quando a IA vier (não agora):** uma coluna `actor_origin` em `ticket_events` no mesmo molde do `MessageOrigin` (`equipe`/`bot`/`ia`), nula nas linhas antigas. Nada desta PR precisa mudar para isso.
+
+## Arquitetura
+
+- **Retrato `before` (92).**
+  - Gravado dentro da transação de cada ação, a partir da linha travada.
+  - Transferir e reatribuir: `status`, `sector_id`, `assigned_user_id` e `last_message_id`. Este último é o maior `messages.id` do par contato e canal.
+  - Encerrar: o mesmo, mais `closed_at`, `closed_reason`, `close_reason_id`, `close_summary` e `auto_close_paused_at`.
+  - O `CloseTicket` passa a ler a linha com `lockForUpdate` depois da trava da sessão, sem mudar a ordem sessão → ticket.
+  - O `TicketTimeline::referencedIds` ignora o `before` (só lê inteiros no primeiro nível).
+- **`App\Actions\Inbox\UndoTicketChange` (93).** `__invoke(TicketEvent $event, User $by): bool`.
+  - Falso quer dizer recusado. Os motivos não vão para a tela: o toast é um só.
+  - Numa transação, as travas vão na ordem da casa:
+    - encerrar: `Ticket::lockOpening(contato, canal)`, depois o ticket;
+    - transferir: o setor de origem (`lockForUpdate`, recusa se apagado), depois o ticket.
+  - Restaura com um `update` das colunas do retrato, grava `transfer_undone`/`close_undone` com ator `$by` e `undone_event_id` e dispara `TicketUpdated`.
+  - O original não é apagado.
+- **`TicketPolicy::undo(User, TicketEvent)` (93):** usuário ativo e ator do evento igual a ele. Não exige `view`: quem transferiu para um setor que não vê ainda pode desfazer.
+- **Inbox (94).**
+  - `TicketPanel::transfer()`/`close()` passam a devolver `?int`, o id do evento. Ele vem do último evento do tipo, feito por esse ator nesse ticket, consultado logo depois do sucesso.
+  - O `Inbox` guarda `#[Locked] ?int $lastUndoableEventId` e põe a ação no toast.
+  - `#[On('ticket-undo')] undo(int $eventId)` confere o id contra o guardado e busca o evento **pelo id, não pelo `selected()`**. Motivo: o `ticketId` foi zerado ao encerrar, e quem transferiu pode ter perdido o `view`.
+  - Chama a ação. Se o desfazer do encerramento der certo, reabre a conversa.
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Desfazer volta um ticket a `PENDENTE` e quebra a ordem de travas do bot | Alto | Recusar quando `before.status` é `pendente` (D1, opção A). A opção B é a tarefa 96, com revisão das travas |
+| Mensagem do cliente chega no meio e cai num ticket novo | Alto | Conferir `messages` por contato e canal e "nenhum outro aberto", sob `lockOpening` |
+| Setor de origem apagado ou dono anterior inativo nos 10 s | Médio | Recusar (setor com `deleted_at`, usuário `!active`) |
+| Testes que comparam o payload inteiro quebram com o `before` | Médio | 92 marcada [testes]: `RoutingActionsTest` (linhas 76, 177, 192, 297) e o que o revisor-de-testes achar |
+| Clique em "Desfazer" depois de sair do Inbox (toast em `@persist`) | Baixo | Conferir no DevTools (95). Se o botão ficar girando sem ouvinte, fechar o toast de ação no `livewire:navigate` |
+| 6 s é pouco para quem usa teclado ou leitor de tela | Médio | 95: conferir alcance por teclado e anúncio; o prazo do servidor continua 10 s |
+
+## Perguntas em aberto
+
+- **D1. Ação feita durante a triagem da Automação** (ticket `PENDENTE`: qualquer um transfere; supervisor encerra). O documento pede restaurar a `BotSession` quando o encerramento a fechou.
+  - Isso devolve o ticket a pendente, o que o código hoje garante que nunca acontece (travas do bot).
+  - Também reacende o prazo da sessão (`expires_at`) e o relógio do SLA.
+  - **Recomendação: opção A.** Nesse caso o toast sai sem "Desfazer", e o servidor recusa. O caso é raro (tirar da triagem é escolha deliberada), e a conversa do bot não retoma com segurança.
+  - A opção B é a tarefa 96.
+- **D2. Avisos já entregues na transferência:** o som da fila do setor e a notificação "atribuído a você" no sino do colega.
+  - **Recomendação: deixar como estão.** O sino leva ao ticket, que mostra o dono atual, e apagar notificação alheia é código e risco a mais.
+
+## Consultas ao CodeGraph (checkout `C:/Projetos/chatbot`)
+
+`TicketPanel transfer close CloseTicket TicketEvent`; `Auditor TicketPolicy AuditLog`; `Inbox Livewire transfer close toast`; `Auditor record AuditLog actor`; `farewell survey closing message sent to customer on ticket close`; `TicketUpdated listener broadcast ticket closed`; `BotSession abandonByTeam active CLOSED state`; `inbound message open ticket for contact create new ticket when closed`; `TicketAlerts queued assigned notification`; `TicketEventText VERBS TYPES label Audit Index`; `lockOpening ingest inbound`. O que o CodeGraph cortou foi lido direto, assim como migrations, vendor do Flux e testes.
+
+Doubt: este plano foi feito por um subagente, sem revisor de contexto limpo, e a revisão cruzada entre modelos foi pulada (contexto não interativo). As tarefas [doubt] levam `doubt-driven-development` no pedido ao `revisor`.
+
+---
+
 # PR A — folha do atendimento anterior, aviso de rascunho, Conectado de novo
 
 Branch `feat/folha-anterior-rascunho-reconectado` (a partir de `origin/main`). Uma PR só, quando o dono pedir. Tarefas 84 a 91 em `tasks/todo.md` (seção "PR A"). Ela cobre os dois itens de "Para depois (anotado pelo dono em 12/12)" do `todo.md`. Aqueles `[ ]` ficam como estão e só se marcam depois do merge.

@@ -2124,3 +2124,165 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
 - [x] 3: sair pelo Voltar recarrega o destino no `popstate` (não depende mais do `history-fresh`). Teste JS novo.
 - [x] 4: cenários "encerrado que o usuário não lê" no provider de `ContactCardDataTest` (substituem o teste solto).
 - [x] Nits feitos: comentário do X do Flux, `try/finally` no `saveAndLeave`, h2 da folha com "Atendimento anterior" só para leitor de tela. Pulados: juntar os dois textos do "Conectado de novo" (decisão de texto/UX) e enxugar a tabela do `planLeave` (mexe em testes que passam; fora do escopo barato).
+
+# Tarefas: Ideia 1 — Desfazer transferir/encerrar
+
+Plano em `tasks/plan.md` (seção "Ideia 1"). Branch `feat/desfazer-transferir-encerrar`. Tarefas escritas para a recomendação A da pergunta D1 (ação feita na triagem não se desfaz). A 96 só entra se o dono escolher B.
+
+## Tarefa 92: Retrato do estado anterior nos eventos de transferir, reatribuir e encerrar  [testes] [doubt]
+**Descrição:** `TransferTicket`, `HandOverTicket` e `CloseTicket` gravam `payload['before']` no evento que já criam (`transferred`, `reassigned`, `closed`).
+- O retrato vem da linha travada dentro da transação.
+- Transferir e reatribuir guardam `status`, `sector_id`, `assigned_user_id` e `last_message_id` (maior `messages.id` do par contato e canal, ou nulo).
+- Encerrar guarda o mesmo, mais `closed_at`, `closed_reason`, `close_reason_id`, `close_summary` e `auto_close_paused_at`.
+- No `CloseTicket`, a linha passa a ser lida com `lockForUpdate` **depois** da trava da `BotSession`, mantendo a ordem sessão → ticket.
+**Critérios:**
+- [ ] Cenários (data provider), cada um conferindo o `before` gravado:
+  - transferir para a fila;
+  - entregar a uma pessoa em outro setor (`transferred`);
+  - entregar no mesmo setor (`reassigned`);
+  - encerrar um ticket marcado "Não fecha sozinho" (o `before` traz o `auto_close_paused_at`).
+- [ ] Assinaturas e retorno `bool` iguais; nenhum outro efeito muda (os testes atuais de roteamento, encerramento, Automação e encerramento automático passam, ajustados só no payload).
+- [ ] O `before` não aparece em texto na Auditoria nem no Histórico.
+**Verificação:** `php artisan test --filter='RoutingActions|HandOverTicket|ClaimAndClose|CloseWithSummary|PauseAutoClose|BotLockOrder|HistoryTimeline|AuditPage'`, PHPStan e Pint
+**Arquivos:** `app/Actions/Inbox/TransferTicket.php`, `app/Actions/Inbox/HandOverTicket.php`, `app/Actions/Inbox/CloseTicket.php`, `tests/Feature/Inbox/RoutingActionsTest.php`, `tests/Feature/Inbox/HandOverTicketTest.php`
+**Testes que mudam:**
+- `RoutingActionsTest` compara o payload inteiro (linhas 76, 177, 192, 297) e passa a comparar sem o `before`, ou com ele.
+- O `revisor-de-testes` confere, antes, os demais `assertSame` de payload (`HandOverTicketTest`, `ClaimAndCloseTest`, `CloseWithSummaryTest`).
+**Depende de:** nada
+**Tamanho:** M
+
+## Tarefa 93: Ação UndoTicketChange e TicketPolicy::undo  [testes] [doubt]
+**Descrição:** novo `app/Actions/Inbox/UndoTicketChange.php`, `__invoke(TicketEvent $event, User $by): bool`. Falso quer dizer recusado.
+- **Numa transação, nesta ordem:**
+  - encerrar: `Ticket::lockOpening(contato, canal)`;
+  - transferir com setor de origem: o setor (`lockForUpdate`, incluindo apagados);
+  - depois, o ticket com `lockForUpdate`.
+- **Recusa quando:**
+  1. o tipo não é `transferred`/`reassigned`/`closed` ou não há `before`;
+  2. `actor_user_id` é nulo ou diferente de `$by->id`, ou `$by` está inativo;
+  3. passaram mais de 10 s (`WINDOW_SECONDS = 10`, `created_at` contra `now()`);
+  4. existe qualquer `TicketEvent` do ticket com `id` maior;
+  5. existe `Message` do par contato e canal com `id > before.last_message_id`;
+  6. o estado atual não é o que o evento diz que deixou: setor e dono de destino, ou status `encerrado`;
+  7. `before.status` é `pendente` (D1-A);
+  8. encerramento: já existe outro ticket aberto do par contato e canal;
+  9. o setor de origem foi apagado ou o dono anterior está inativo.
+- **Restaura:** um `update` das colunas do retrato, mais `updated_at`. Grava `transfer_undone` (para `transferred`/`reassigned`) ou `close_undone`, com ator `$by` e payload `['undone_event_id' => id]`. Dispara `TicketUpdated`.
+- **`TicketEventText`:**
+  - `TYPES`: "Transferência desfeita" e "Encerramento desfeito";
+  - `VERBS`: "desfez a transferência" e "desfez o encerramento".
+- **`TicketPolicy::undo(User $user, TicketEvent $event)`:** `$user->active && $event->actor_user_id !== null && $event->actor_user_id === $user->id`.
+**Critérios:**
+- [ ] Desfaz (data provider: transferir para a fila, entregar em outro setor, reatribuir, encerrar):
+  - o ticket volta a status, setor, responsável, `closed_*`, `close_reason_id`, `close_summary` e `auto_close_paused_at` de antes;
+  - o evento novo é gravado com o ator;
+  - o original continua lá.
+- [ ] Recusa (data provider), sem mudar o ticket nem gravar evento:
+  - 11 s depois;
+  - mensagem nova do cliente no ticket;
+  - mensagem que abriu um ticket novo depois do encerramento;
+  - mensagem de saída nova;
+  - outro usuário;
+  - evento posterior (ex.: etiqueta);
+  - ação feita em ticket pendente;
+  - setor de origem apagado;
+  - dono anterior inativo;
+  - evento sem ator (encerramento automático).
+- [ ] `TicketPolicy::undo` só para quem fez (cenário no `TicketPolicyTest`).
+- [ ] O selo da Auditoria mostra os dois verbos, e o filtro por tipo os lista.
+**Verificação:** `php artisan test --filter='UndoTicketChange|TicketPolicy|TicketEventVerb|AuditPage'`, PHPStan e Pint
+**Arquivos:** `app/Actions/Inbox/UndoTicketChange.php` (novo), `app/Policies/TicketPolicy.php`, `app/Support/TicketEventText.php`, `tests/Feature/Inbox/UndoTicketChangeTest.php` (novo), `tests/Feature/Inbox/TicketPolicyTest.php`
+**Testes que mudam:**
+- `TicketPolicyTest` ganha cenários.
+- `TicketEventVerbTest` só muda se exigir a lista fechada de tipos.
+**Depende de:** 92
+**Tamanho:** M
+
+### Checkpoint AH (92 e 93)
+- [ ] Suíte inteira, PHPStan e Pint verdes.
+- [ ] `revisor` (Opus) com `doubt-driven-development` no diff de 92 e 93. Pontos a conferir:
+  - ordem das travas contra a ingestão (`lockOpening`), o `DeleteSector` e o bot;
+  - "nulo nunca casa com nulo";
+  - nada restaurado fora do retrato.
+
+## Tarefa 94: Inbox: toast com "Desfazer" e o método undo  [testes] [doubt]
+**Descrição:**
+- **`TicketPanel`:** `transfer()` e `close()` devolvem `?int`, o id do evento criado. Depois do sucesso, é o último `TicketEvent` do ticket com esse ator e tipo `transferred`/`reassigned` ou `closed`; nulo quando nada mudou.
+- **`Inbox`:**
+  - guarda `#[Locked] public ?int $lastUndoableEventId`;
+  - nos toasts atuais de transferir e encerrar (6 s), acrescenta `action: ['label' => 'Desfazer', 'event' => 'ticket-undo', 'params' => ['eventId' => $id]]`, só quando o ticket não estava `PENDENTE` antes da ação (D1-A).
+- **`#[On('ticket-undo')] undo(int $eventId)`:**
+  - confere o id contra `lastUndoableEventId` e busca o `TicketEvent` pelo id, **sem** `selected()`;
+  - `can('undo', $event)` falso dá aviso, não 403;
+  - chama `UndoTicketChange` e zera `lastUndoableEventId`.
+- **Se deu certo:**
+  - toast `success`: "Transferência desfeita." / "Encerramento desfeito.";
+  - `dispatch('ticket-moved')`;
+  - no encerramento, reabre a conversa (`open()`), já que o `ticketId` foi zerado.
+- **Se recusou:** toast `warning` "Não dá mais para desfazer: o ticket mudou."
+**Critérios:**
+- [ ] Cenários (Livewire, data provider):
+  - transferir e desfazer: o ticket volta e a conversa segue aberta;
+  - encerrar e desfazer: o ticket volta aberto e selecionado;
+  - id diferente do guardado: recusa;
+  - outro usuário (componente de outra sessão): recusa;
+  - depois de 10 s: recusa com o toast de aviso.
+- [ ] Transferir ou encerrar um ticket pendente não oferece a ação (o evento `toast-show` sai sem `action`).
+- [ ] Os fluxos atuais de transferir e encerrar não mudam (avisos de corrida, `notice`, fechar o painel).
+**Verificação:** `php artisan test --filter='InboxRouting|InboxTest|InboxUndo|CloseWithSummary'`, PHPStan e Pint
+**Arquivos:** `app/Services/Inbox/TicketPanel.php`, `app/Livewire/Inbox/Inbox.php`, `tests/Feature/Livewire/InboxUndoTest.php` (novo) e, se o teste de toast atual quebrar, `tests/Feature/Livewire/InboxRoutingTest.php`
+**Testes que mudam:** `InboxRoutingTest`/`InboxTest` só se conferirem o `toast-show` inteiro, e o `revisor-de-testes` confere antes. Fora isso, nenhum: `TicketPanel::transfer()/close()` só é chamado pelo `Inbox`.
+**Depende de:** 93
+**Tamanho:** M
+
+## Tarefa 95: "Desfazer" no celular, no teclado e fora do Inbox
+**Descrição:** o botão de ação do toast do Flux tem 32 px.
+- No toque (`pointer: coarse`), ganha alvo de 44 px em `app.css`, com tokens, sem copiar o componente.
+- Conferir se o botão tem nome acessível ("Desfazer") e se o toast continua acima do compositor no celular (`toast-position.js`).
+- Se clicar em "Desfazer" depois de um `wire:navigate` para fora do Inbox deixar o botão girando, o `toast-position.js` fecha o toast de ação no `livewire:navigate`.
+**Critérios:**
+- [ ] Alvo de 44 px no toque; no desktop o visual do Flux continua.
+- [ ] Teclado: o botão é alcançável e acionável dentro dos 6 s, e o leitor de tela anuncia o texto e a ação. Se o Flux pausa no foco ou no hover, registrar; se não pausa, levar ao dono como achado, sem mudar o prazo.
+- [ ] Nada fica girando nem quebra ao clicar depois de sair do Inbox.
+**Verificação:**
+- `npm run build`.
+- DevTools a 1280 e a 390 (toque), claro e escuro:
+  - transferir, desfazer; encerrar, desfazer;
+  - esperar 7 s;
+  - sair para Contatos e clicar;
+  - reduced-motion;
+  - console limpo.
+**Arquivos:** `resources/css/app.css` e, se preciso, `resources/js/toast-position.js`
+**Testes que mudam:** nenhum (visual e acessibilidade, conferidos no DevTools).
+**Depende de:** 94
+**Tamanho:** S
+
+### Checkpoint AI (94 e 95)
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `conferente-visual` a 1280 e a 390 (toque), claro e escuro:
+  - desfazer transferência e encerramento;
+  - recusa depois de mensagem do cliente (mandar pelo WhatsApp de teste nos 10 s);
+  - Auditoria com "desfez a transferência" e "desfez o encerramento";
+  - segunda aba vendo o ticket voltar em tempo real.
+- [ ] `accessibility-engineering` no toast com ação.
+
+## Tarefa 96 (só se D1 = B): desfazer ação feita durante a triagem  [testes] [doubt]
+**Descrição:**
+- **Retrato:** o `before` de transferir, entregar e encerrar a partir de `PENDENTE` inclui a sessão (`state`, `waiting`, `expires_at`) e os campos `waiting_since`/`sla_*`.
+- **`UndoTicketChange`:**
+  - trava a `BotSession` antes de tudo e restaura sessão, status `pendente` e relógio;
+  - aceita como posterior só o `bot_ended_by_team` gravado pela própria ação.
+- **Travas:** revisar o `lockBotSession` de `TransferTicket`/`HandOverTicket`. O `$pending` é lido antes da transação, e com volta a pendente a leitura pode ficar velha. A trava passa a valer sempre que houver sessão, conforme o comentário pede.
+**Critérios:**
+- [ ] Cenários: desfazer transferência e encerramento feitos na triagem devolvem a sessão ativa, com `waiting` e `expires_at`, e o SLA de antes.
+- [ ] Teste de corrida no molde do `BotLockOrderTest`: transferir e desfazer não se travam em ciclo.
+**Verificação:** `php artisan test --filter='UndoTicketChange|BotLockOrder|RoutingActions|ExpireSessions'`
+**Arquivos:** `app/Actions/Inbox/TransferTicket.php`, `app/Actions/Inbox/HandOverTicket.php`, `app/Actions/Inbox/CloseTicket.php`, `app/Actions/Inbox/UndoTicketChange.php`, `tests/Feature/Inbox/UndoTicketChangeTest.php`
+**Testes que mudam:** `BotLockOrderTest` ganha o cenário de corrida; os de 92 e 93 ganham o caso pendente.
+**Depende de:** 93 (e 94, para tirar o filtro de pendente do toast)
+**Tamanho:** M
+
+### Checkpoint final da Ideia 1
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` nas tarefas [doubt].
+- [ ] Abrir a PR quando o dono pedir.
