@@ -325,9 +325,9 @@
         </aside>
     </div>
 
-    {{-- Saída com mudança não salva (link, Ctrl+K, Voltar): resources/js/flow-editor/leave-guard.js abre este diálogo. Esc e o X do Flux valem "Continuar editando"; o clique fora não fecha. --}}
-    <flux:modal name="leave-editor" :closable="false" :dismissible="false" x-on:close="keepEditing()" class="w-[calc(100vw-2rem)] max-w-[440px]" aria-labelledby="leave-editor-title">
-        <div class="space-y-4">
+    {{-- Saída com mudança não salva (link, Ctrl+K, Voltar): resources/js/flow-editor/leave-guard.js abre este diálogo. Esc vale "Continuar editando"; o clique fora não fecha. O `inboxModal` dá ao diálogo o nome do h2 (o `aria-labelledby` no flux:modal iria para o ui-modal, não para o dialog). --}}
+    <flux:modal name="leave-editor" :closable="false" :dismissible="false" x-on:close="keepEditing()" class="w-[calc(100vw-2rem)] max-w-[440px]">
+        <div x-data="inboxModal" class="space-y-4">
             <div class="space-y-1">
                 <h2 id="leave-editor-title" class="text-base font-semibold text-ink">Sair sem salvar?</h2>
                 <p class="text-sm text-ink-3">As alterações deste rascunho ainda não foram salvas e se perdem se você sair agora.</p>
