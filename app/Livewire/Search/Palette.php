@@ -5,19 +5,20 @@ namespace App\Livewire\Search;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Support\Navigation;
-use App\Support\NavItem;
+use App\Services\Search\PaletteActions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 use Livewire\Component;
 
-/** A busca Ctrl+K: telas, contatos e protocolos de ticket, sempre pelo que o usuário já pode ver (nada aqui amplia acesso). */
+/** A busca Ctrl+K: protocolos de ticket, contatos e ações (ir para uma tela, assumir, encerrar, nova conversa), sempre pelo que o usuário já pode ver (nada aqui amplia acesso). */
 class Palette extends Component
 {
     private const LIMIT = 5;
 
     public string $q = '';
+
+    /** O ticket aberto na tela, dito pelo navegador: não é confiável, `PaletteActions` só o usa se o usuário o lê. */
+    public ?int $ticketId = null;
 
     /** Texto colado além do limite é cortado no servidor: o termo vai num ILIKE. */
     public function updatedQ(): void
@@ -38,7 +39,7 @@ class Palette extends Component
         )));
     }
 
-    /** @return array{screens: list<array{label: string, url: string}>, contacts: list<array{label: string, detail: string, url: string}>, tickets: list<array{label: string, detail: string, url: string}>} */
+    /** @return array{tickets: list<array{label: string, detail: string, url: string}>, contacts: list<array{label: string, detail: string, url: string}>, actions: list<array{label: string, url?: string, action?: string, phone?: string, ticket?: int}>} */
     public function results(): array
     {
         $user = auth()->user();
@@ -47,21 +48,10 @@ class Palette extends Component
         $term = trim($this->q);
 
         return [
-            'screens' => $this->screens($user, $term),
-            'contacts' => $term === '' || ! $user->active ? [] : $this->contacts($term),
             'tickets' => $term === '' ? [] : $this->tickets($user, $term),
+            'contacts' => $term === '' || ! $user->active ? [] : $this->contacts($term),
+            'actions' => app(PaletteActions::class)->for($user, $term, $this->ticketId),
         ];
-    }
-
-    /** @return list<array{label: string, url: string}> */
-    private function screens(User $user, string $term): array
-    {
-        $fold = fn (string $text): string => Str::lower(Str::ascii($text));
-
-        return array_values(array_map(
-            fn (NavItem $item): array => ['label' => $item->label, 'url' => route($item->route)],
-            array_filter(app(Navigation::class)->visible($user), fn (NavItem $item): bool => $term === '' || str_contains($fold($item->label), $fold($term))),
-        ));
     }
 
     /** @return list<array{label: string, detail: string, url: string}> */
@@ -77,7 +67,7 @@ class Palette extends Component
     {
         $like = '%'.addcslashes($term, '%_\\').'%';
 
-        return array_values(Ticket::query()->readableBy($user)->whereRaw('protocol ilike ?', [$like])->with('contact')->latest('opened_at')->limit(self::LIMIT)->get()
+        return array_values(Ticket::query()->readableBy($user)->whereRaw('protocol ilike ?', [$like])->with('contact')->orderByRaw('lower(protocol) = lower(?) desc', [$term])->latest('opened_at')->limit(self::LIMIT)->get()
             ->map(fn (Ticket $ticket) => ['label' => (string) $ticket->protocol, 'detail' => $ticket->contact?->label() ?? '', 'url' => route('inbox', ['ticket' => $ticket->id])])
             ->all());
     }

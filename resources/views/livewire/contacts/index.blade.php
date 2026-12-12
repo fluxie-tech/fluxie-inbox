@@ -105,6 +105,4 @@
             <livewire:contacts.contact-card :contact-id="$selectedId" :key="'contact-'.$selectedId" />
         @endif
     </flux:modal>
-
-    <livewire:inbox.new-conversation defer :key="'new-conversation'" />
 </section>

@@ -5,6 +5,7 @@
 
 <div
     data-open-ticket="{{ $ticketId }}"
+    @if ($shortcuts) data-queue-keys @endif
     class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]' }}"
     x-data="ticketDetails"
     x-bind:style="details ? '' : '--details-w: 0px'"
@@ -97,7 +98,9 @@
     {{-- Fora da coluna: ela fica `inert` na espera (sem `aria-busy`: as regiões vivas dela, o digitando e as mensagens novas, seriam seguradas), e o leitor de tela precisa ouvir este aviso. --}}
     <p role="status" class="sr-only" x-text="pendingText"></p>
 
-    <livewire:inbox.new-conversation defer :key="'new-conversation'" />
+    @if ($shortcuts)
+        @include('livewire.inbox.partials.shortcuts-help')
+    @endif
 
     {{-- A folha do atendimento anterior (aberta pelo cartão de "Atendimentos anteriores"): fora do <aside> dos detalhes, que some e volta com a conversa. --}}
     <livewire:inbox.previous-ticket :key="'previous-ticket'" />

@@ -172,18 +172,13 @@ class HistoryPageTest extends TestCase
         $this->assertTrue(($t->effects['transition']['skip'] ?? false) === true);
     }
 
-    public function test_painel_de_detalhes_tem_conversar_e_a_janela_sem_o_editar_contato(): void
+    public function test_painel_de_detalhes_tem_conversar_sem_o_editar_contato(): void
     {
         $ticket = $this->closed('Maria');
 
-        $page = $this->page()->assertSeeLivewire('inbox.new-conversation');
-        $child = $page->snapshot['memo']['children']['new-conversation'][1];
-
-        $page->call('select', $ticket->id)
+        $this->page()->call('select', $ticket->id)
             ->assertSee('Conversar')
             ->assertDontSee('Editar contato');
-
-        $this->assertSame($child, $page->snapshot['memo']['children']['new-conversation'][1]);
     }
 
     public function test_painel_de_contato_so_com_lid_mostra_o_conversar_desabilitado(): void

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { escapeCloses, isShortcut, stepActive } from '../../resources/js/command-palette.js';
+import { actionEvent, escapeCloses, isShortcut, stepActive } from '../../resources/js/command-palette.js';
 
 test('stepActive: circular nos dois sentidos', () => {
     assert.equal(stepActive(0, 3, 'ArrowDown'), 1);
@@ -80,4 +80,13 @@ test('afterContent: sem o campo espera o conteúdo chegar e roda uma vez', async
     notify();
     assert.equal(ran, 1);
     assert.equal(disconnected, true);
+});
+
+test('actionEvent: assumir e encerrar avisam o Inbox, nova conversa leva o telefone, o resto não vira evento', () => {
+    assert.deepEqual(actionEvent('claim', undefined, '15'), { name: 'ticket-shortcut', detail: { action: 'claim', ticketId: 15 } });
+    assert.deepEqual(actionEvent('close', undefined, '15'), { name: 'ticket-shortcut', detail: { action: 'close', ticketId: 15 } });
+    assert.deepEqual(actionEvent('close', undefined), { name: 'ticket-shortcut', detail: { action: 'close' } });
+    assert.deepEqual(actionEvent('new', '(16) 99752-4950'), { name: 'start-conversation', detail: { phone: '(16) 99752-4950' } });
+    assert.deepEqual(actionEvent('new', undefined), { name: 'start-conversation', detail: {} });
+    assert.equal(actionEvent('theme', undefined), null);
 });

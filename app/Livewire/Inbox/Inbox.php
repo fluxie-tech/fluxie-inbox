@@ -6,6 +6,7 @@ use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Enums\TicketStatus;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
+use App\Livewire\Inbox\Concerns\AnswersShortcuts;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\ReopensTicket;
 use App\Livewire\Inbox\Concerns\TakesNotes;
@@ -33,6 +34,7 @@ use Livewire\Component;
 class Inbox extends Component
 {
     use ActsOnMessages;
+    use AnswersShortcuts;
     use ComposesMessages;
     use ReopensTicket;
     use TakesNotes;
@@ -364,6 +366,7 @@ class Inbox extends Component
         return view('livewire.inbox.inbox', [
             ...app(TicketQueueQuery::class)->conversation($user, $ticket),
             'ticket' => $ticket,
+            'shortcuts' => $user->keyboard_shortcuts,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),
             'canReopen' => $ticket?->status === TicketStatus::ENCERRADO && $user->can('reopen', $ticket),

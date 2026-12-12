@@ -157,7 +157,7 @@ document.addEventListener('alpine:init', () => {
                 lastOpenedTicket = ticketId;
 
                 // No toque o foco abriria o teclado por cima da conversa: o campo só ganha foco por toque.
-                if (firstOpen && !isTouch() && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
+                if (firstOpen && !isTouch() && !document.body?.hasAttribute('data-key-nav') && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
                     this.focusField();
                 }
             });

@@ -38,6 +38,12 @@ new #[Title('Aparência')] class extends Component {
                     <livewire:account.queue-density variant="segmented" />
                 </div>
             </x-panel>
+
+            <x-panel title="Atalhos de teclado" subtitle="J e K trocam de conversa, E encerra, A assume e R vai para a resposta. Aperte ? na Fila para ver todos.">
+                <div class="p-4">
+                    <livewire:account.keyboard-shortcuts />
+                </div>
+            </x-panel>
         </div>
     </x-pages::settings.layout>
 </section>

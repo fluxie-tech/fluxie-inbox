@@ -301,6 +301,33 @@ class NewConversationModalTest extends TestCase
             ->assertDispatched('modal-show', name: 'new-conversation');
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function telefonesDoEvento(): array
+    {
+        return [
+            'preenche o campo' => ['(16) 99999-9999', '(16) 99999-9999'],
+            'sem telefone fica vazio' => ['', ''],
+            'texto acima de 32 é cortado' => [str_repeat('9', 40), str_repeat('9', 32)],
+        ];
+    }
+
+    #[DataProvider('telefonesDoEvento')]
+    public function test_start_conversation_com_telefone_abre_a_janela_com_o_campo_preenchido(string $sent, string $expected): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation', phone: $sent)
+            ->assertSet('phone', $expected)
+            ->assertDispatched('modal-show', name: 'new-conversation');
+    }
+
+    public function test_contato_escolhido_ignora_o_telefone_do_evento(): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation', contactId: $this->contact->id, phone: '(16) 99999-9999')
+            ->assertSet('contactId', $this->contact->id)
+            ->assertSet('phone', '');
+    }
+
     public function test_ticket_encerrado_nao_desvia_para_o_inbox(): void
     {
         Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);

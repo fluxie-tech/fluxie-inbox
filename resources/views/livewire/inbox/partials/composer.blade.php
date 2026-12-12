@@ -43,7 +43,7 @@
                 {{-- Sem dono: com colega confirmado na conversa fica o Assumir (presença ainda desconhecida conta como sem colega); sem colega, o campo e o envio assume. --}}
                 <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }}) && !(filled || $wire.attachments.length > 0)" class="flex flex-wrap items-center justify-between gap-2 pointer-coarse:flex-nowrap">
                     <p class="min-w-0 truncate text-sm text-ink-2">Sem responsável<span class="ms-1 empty:hidden before:me-1 before:content-['·']" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></span></p>
-                    <flux:button variant="primary" size="sm" icon="check" class="shrink-0" wire:click="claim" wire:target="claim" wire:loading.attr="disabled">Assumir</flux:button>
+                    <flux:button variant="primary" size="sm" icon="check" class="shrink-0" data-shortcut="a" :tooltip="$shortcuts ? 'Assumir' : null" :tooltip:kbd="$shortcuts ? 'A' : null" :aria-keyshortcuts="$shortcuts ? 'A' : null" wire:click="claim" wire:target="claim" wire:loading.attr="disabled">Assumir</flux:button>
                 </div>
                 {{-- Colega chegou com texto ou anexo já no campo: o campo fica (perder o foco no meio da digitação é pior); só o aviso aparece. --}}
                 <p data-claim-colleague x-cloak x-show="$store.ticketPresence.colleagueLabel({{ $ticket->id }}) && (filled || $wire.attachments.length > 0)" class="mb-1.5 text-xs text-ink-3" role="status" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></p>
@@ -51,7 +51,7 @@
                 {{-- Conversa de outra pessoa: o único lugar de tomá-la. A confirmação evita escrever ao cliente por cima de quem atende. --}}
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2 pointer-coarse:flex-nowrap">
                     <p class="min-w-0 truncate text-sm text-ink-2">Conversa de {{ $ownerName }}</p>
-                    <flux:button variant="primary" size="sm" icon="arrow-uturn-left" class="shrink-0" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Assumir esta conversa de {{ $ticket->assignee?->name }}?" data-confirm-label="Assumir" data-confirm-tone="primary">Assumir de {{ $ownerName }}</flux:button>
+                    <flux:button variant="primary" size="sm" icon="arrow-uturn-left" class="shrink-0" data-shortcut="a" :tooltip="$shortcuts ? 'Assumir' : null" :tooltip:kbd="$shortcuts ? 'A' : null" :aria-keyshortcuts="$shortcuts ? 'A' : null" wire:click="takeover({{ $ticket->assigned_user_id }})" data-confirm="Assumir esta conversa de {{ $ticket->assignee?->name }}?" data-confirm-label="Assumir" data-confirm-tone="primary">Assumir de {{ $ownerName }}</flux:button>
                 </div>
             @endif
 

@@ -68,22 +68,43 @@ class PaletteTest extends TestCase
         return array_column($palette->instance()->results()[$group], 'label');
     }
 
-    public function test_sem_busca_so_as_telas_que_o_papel_abre(): void
+    public function test_os_grupos_vem_na_ordem_tickets_contatos_acoes(): void
     {
-        $admin = $this->labels($this->palette(User::factory()->create(['role' => UserRole::ADMIN])), 'screens');
-        $atendente = $this->labels($this->palette($this->atendente()), 'screens');
+        Contact::factory()->create(['name' => 'Tema Silva']);
+        Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'TEMA-1']);
+        $results = $this->palette(User::factory()->create(['role' => UserRole::ADMIN]), 'tema')->instance()->results();
 
-        $this->assertContains('Relatórios', $admin);
-        $this->assertContains('Fila', $atendente);
-        $this->assertNotContains('Relatórios', $atendente);
-        $this->assertNotContains('Setores', $atendente);
+        $this->assertSame(['tickets', 'contacts', 'actions'], array_keys($results));
+        $this->assertNotSame([], $results['tickets']);
+        $this->assertNotSame([], $results['contacts']);
+        $this->assertNotSame([], $results['actions']);
     }
 
-    public function test_a_busca_filtra_telas_sem_acento_nem_caixa(): void
+    public function test_o_protocolo_igual_ao_termo_vem_antes_dos_parciais_mais_novos(): void
     {
-        $palette = $this->palette(User::factory()->create(['role' => UserRole::ADMIN]), 'RELATORIOS');
+        $channel = Channel::factory()->create();
+        $exact = Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-1', 'opened_at' => now()->subDay()]);
+        Ticket::factory()->create(['channel_id' => $channel->id, 'status' => TicketStatus::AGUARDANDO, 'protocol' => 'PROT-12', 'opened_at' => now()]);
 
-        $this->assertSame(['Relatórios'], $this->labels($palette, 'screens'));
+        $found = $this->palette(User::factory()->create(['role' => UserRole::ADMIN]), 'prot-1');
+
+        $this->assertSame(['PROT-1', 'PROT-12'], $this->labels($found, 'tickets'));
+        $this->assertSame(route('inbox', ['ticket' => $exact->id]), $found->instance()->results()['tickets'][0]['url']);
+    }
+
+    public function test_o_ticket_aberto_vindo_do_navegador_chega_ao_servico_das_acoes(): void
+    {
+        $mine = Sector::factory()->create();
+        $ticket = Ticket::factory()->create([
+            'channel_id' => Channel::factory()->create()->id,
+            'sector_id' => $mine->id,
+            'status' => TicketStatus::AGUARDANDO,
+            'protocol' => 'PROT-3333',
+        ]);
+
+        $palette = $this->palette($this->atendente($mine))->set('ticketId', $ticket->id);
+
+        $this->assertContains('Assumir PROT-3333', $this->labels($palette, 'actions'));
     }
 
     public function test_acha_contato_por_nome_e_por_telefone_e_porcento_nao_e_curinga(): void

@@ -38,7 +38,7 @@ class NewConversation extends Component
     public ?string $failure = null;
 
     #[On('start-conversation')]
-    public function open(?int $contactId = null): void
+    public function open(?int $contactId = null, string $phone = ''): void
     {
         $this->reset('search', 'phone', 'name', 'text', 'failure', 'channelId', 'sectorId');
         $this->resetErrorBag();
@@ -61,6 +61,8 @@ class NewConversation extends Component
             return;
         }
 
+        // Telefone vindo do navegador (paleta Ctrl+K): só vale sem contato escolhido e com o teto do campo.
+        $this->phone = mb_substr(trim($phone), 0, 32);
         $this->preselect(null);
         $this->dispatch('modal-show', name: 'new-conversation');
     }
