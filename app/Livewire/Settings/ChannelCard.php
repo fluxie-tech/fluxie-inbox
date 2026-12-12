@@ -7,7 +7,6 @@ use App\Enums\TicketStatus;
 use App\Livewire\Settings\Concerns\RecoversHistory;
 use App\Livewire\Settings\Concerns\SendsTestMessage;
 use App\Models\Channel;
-use App\Models\Ticket;
 use App\Services\Audit\Auditor;
 use App\Services\Waha\ChannelLink;
 use App\Services\Waha\ChannelSession;
@@ -173,7 +172,7 @@ class ChannelCard extends Component
     /** Remove a linha do canal, só se ele nunca atendeu ninguém (ticket e mensagem apontam para o canal). */
     public function deleteChannel(): void
     {
-        if (Ticket::query()->where('channel_id', $this->channel->id)->exists()) {
+        if ($this->channel->tickets()->exists()) {
             $this->errorMessage = 'Este canal tem histórico de atendimento e não pode ser apagado.';
             $this->confirming = null;
 
@@ -258,7 +257,7 @@ class ChannelCard extends Component
 
     public function render(): View
     {
-        $tickets = Ticket::query()->where('channel_id', $this->channel->id);
+        $tickets = $this->channel->tickets();
 
         return view($this->compact ? 'livewire.setup.partials.channel-qr' : 'livewire.settings.channel-card', [
             'hasHistory' => $tickets->exists(),
