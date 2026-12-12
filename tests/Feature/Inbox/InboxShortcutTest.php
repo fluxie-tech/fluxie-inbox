@@ -74,6 +74,7 @@ class InboxShortcutTest extends TestCase
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $ticket->id)
             ->call('shortcut', 'claim')
+            ->assertOk()
             ->assertSet('notice', null);
 
         $this->assertSame($other->id, $ticket->fresh()->assigned_user_id);
@@ -107,6 +108,7 @@ class InboxShortcutTest extends TestCase
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $ticket->id)
             ->call('shortcut', $case === 'unknown' ? 'delete' : ($case === 'stale' ? 'claim' : 'close'), $shown)
+            ->assertOk()
             ->assertSet('panel', null)
             ->assertNotDispatched('modal-show');
 
