@@ -2241,9 +2241,9 @@ Plano em `tasks/plan.md` (seção "Ideia 1"). Branch `feat/desfazer-transferir-e
 - Conferir se o botão tem nome acessível ("Desfazer") e se o toast continua acima do compositor no celular (`toast-position.js`).
 - Se clicar em "Desfazer" depois de um `wire:navigate` para fora do Inbox deixar o botão girando, o `toast-position.js` fecha o toast de ação no `livewire:navigate`.
 **Critérios:**
-- [ ] Alvo de 44 px no toque; no desktop o visual do Flux continua.
-- [ ] Teclado: o botão é alcançável e acionável dentro dos 6 s, e o leitor de tela anuncia o texto e a ação. Se o Flux pausa no foco ou no hover, registrar; se não pausa, levar ao dono como achado, sem mudar o prazo.
-- [ ] Nada fica girando nem quebra ao clicar depois de sair do Inbox.
+- [x] Alvo de 44 px no toque (`pointer: coarse` em `app.css`); no desktop o visual do Flux continua. Não conferido no DevTools (sem `.env`/app no ambiente do agente).
+- [x] Teclado (lido no JS do Flux 2.22, não no navegador): o botão tem nome acessível (o rótulo "Desfazer" é texto do botão) e o toast é `aria-atomic`. O prazo só pausa no hover (`mouseenter`) e com a aba escondida; **não pausa no foco**. Achado para o dono: quem navega só por teclado pode perder a janela de 6 s.
+- [x] Nada fica girando ao clicar depois de sair do Inbox: o Flux fecha o toast 150 ms depois do clique se nenhuma requisição Livewire começou (`dismissAfterLoading`); sem mudança no `toast-position.js`.
 **Verificação:**
 - `npm run build`.
 - DevTools a 1280 e a 390 (toque), claro e escuro:

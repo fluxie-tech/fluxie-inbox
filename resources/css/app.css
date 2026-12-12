@@ -416,6 +416,11 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
     color: var(--color-canvas);
     text-decoration: underline;
 }
+/* No toque o botão de ação ("Desfazer") tem o alvo de 44 px; no desktop fica o 32 px do Flux. O X do aviso fica como está. */
+@media (pointer: coarse) {
+    [data-flux-toast-dialog] [data-flux-toast-action-button],
+    [data-flux-toast-dialog] [data-flux-toast-action-link] { min-height: 2.75rem; min-width: 2.75rem; }
+}
 [data-flux-toast-dialog] ui-close button,
 [data-flux-toast-dialog] [data-alert-toast-close],
 [data-flux-toast-dialog] a.underline { color: var(--color-canvas); }
