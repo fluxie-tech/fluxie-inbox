@@ -45,7 +45,7 @@
                     </div>
                     @if ($canReopen)
                         {{-- Uma instrução só no wire:click (build CSP); o foco do campo vem do evento composer-focus da ação. --}}
-                        <flux:button type="button" size="xs" icon="arrow-uturn-left" class="shrink-0" wire:click="reopen" wire:loading.attr="disabled">Reabrir</flux:button>
+                        <flux:button type="button" size="xs" icon="arrow-uturn-left" class="shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11" wire:click="reopen" wire:loading.attr="disabled">Reabrir</flux:button>
                     @endif
                 </div>
             @endif
