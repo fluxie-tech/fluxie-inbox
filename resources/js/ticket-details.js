@@ -97,6 +97,9 @@ document.addEventListener('alpine:init', () => {
         destroy() {
             document.documentElement.classList.remove('sheet-open');
             unbindInboxHistory();
+
+            // O store sobrevive ao `wire:navigate`: uma abertura sem resposta ficaria em espera na tela seguinte (o painel do Histórico esmaeceria).
+            if (this.$el.hasAttribute('data-open-ticket')) window.Alpine.store('openTicket').set(null);
         },
 
         // O ticket aberto é do servidor (`x-effect` da raiz do Inbox): o store `openTicket` destaca o card da Fila sem redesenhá-la.
