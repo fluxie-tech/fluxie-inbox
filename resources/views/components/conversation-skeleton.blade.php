@@ -1,7 +1,7 @@
-{{-- Esqueleto da conversa (cabeçalho, bolhas e rodapé) e dos Detalhes (`details`): cobre a coluna enquanto o ticket clicado não chega (store `openTicket.pending`). Aparece depois do atraso do app.css; abaixo de `lg` a Fila já saiu, então aparece na hora. Escondido do leitor de tela: quem avisa é o `role="status"` da conversa (`pendingText`), irmão da coluna. Na espera a coluna fica `inert` (o Tab não chega ao que o esqueleto cobre). --}}
+{{-- Esqueleto da conversa (cabeçalho, bolhas e rodapé) e dos Detalhes (`details`): cobre a coluna enquanto o ticket clicado não chega (store `openTicket.pending`). Aparece depois do atraso do app.css; o `x-bind:hidden` (e não `x-show`, que mostra só no `requestAnimationFrame` seguinte) o põe no mesmo quadro da coluna; abaixo de `lg` a Fila já saiu, então aparece na hora. Escondido do leitor de tela: quem avisa é o `role="status"` da conversa (`pendingText`), irmão da coluna. Na espera a coluna fica `inert` (o Tab não chega ao que o esqueleto cobre). --}}
 @props(['details' => false])
 
-<div x-cloak x-show="pending" data-skeleton data-pending-skeleton aria-hidden="true" {{ $attributes->class(['pending-skeleton absolute inset-0 z-10 flex flex-col overflow-hidden', $details ? 'bg-surface p-4' : 'bg-canvas']) }}>
+<div x-cloak x-bind:hidden="! pending" data-skeleton data-pending-skeleton aria-hidden="true" {{ $attributes->class(['pending-skeleton absolute inset-0 z-10 flex flex-col overflow-hidden', $details ? 'bg-surface p-4' : 'bg-canvas']) }}>
     @if ($details)
         <div class="flex items-center gap-3">
             <div class="skeleton size-12 shrink-0 rounded-full"></div>
