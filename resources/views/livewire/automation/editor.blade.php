@@ -53,7 +53,7 @@
         {{-- O canvas é do Rete: o Livewire não pode reescrever o que está aqui dentro. --}}
         <div class="relative min-w-0 flex-1">
             <p id="flow-keys-help" class="sr-only">Enter abre as propriedades do bloco, Delete o apaga e as setas o movem (com Shift, mais longe).</p>
-            <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" aria-label="Canvas do workflow"></div>
+            <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" aria-label="Canvas da automação"></div>
 
             <div class="absolute start-3 top-3 z-10 flex flex-wrap gap-1" role="toolbar" aria-label="Controles do canvas">
                 <flux:button size="xs" x-on:click="undo()" x-bind:disabled="failed || !canUndo">Desfazer</flux:button>

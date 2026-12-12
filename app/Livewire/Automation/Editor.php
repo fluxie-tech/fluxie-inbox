@@ -25,7 +25,7 @@ use Livewire\Component;
  * @phpstan-import-type StateShape from SimulationState
  */
 #[Layout('layouts::inbox')]
-#[Title('Editor de workflow')]
+#[Title('Editor de automação')]
 class Editor extends Component
 {
     private const SIM_TEXT_MAX = 1000;
