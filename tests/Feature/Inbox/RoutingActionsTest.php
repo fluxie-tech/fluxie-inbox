@@ -15,6 +15,7 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -73,7 +74,7 @@ class RoutingActionsTest extends TestCase
             'to_sector' => $this->financeiro->id,
             'from_user' => $owner->id,
             'note' => 'cliente quer boleto',
-        ], $event->payload);
+        ], Arr::except($event->payload, 'before'));
     }
 
     public function test_nota_zero_segue_gravada_na_transferencia(): void
@@ -174,7 +175,7 @@ class RoutingActionsTest extends TestCase
 
         $this->assertTrue((new TransferTicket)($ticket, User::factory()->create(), $this->vendas));
 
-        $this->assertSame(['to_sector' => $this->vendas->id], $ticket->events()->where('type', 'transferred')->sole()->payload);
+        $this->assertSame(['to_sector' => $this->vendas->id], Arr::except($ticket->events()->where('type', 'transferred')->sole()->payload, 'before'));
     }
 
     public function test_transferir_com_modelo_velho_grava_o_dono_e_o_setor_reais(): void
@@ -189,7 +190,7 @@ class RoutingActionsTest extends TestCase
 
         $this->assertSame(
             ['from_sector' => $this->financeiro->id, 'to_sector' => $destino->id, 'from_user' => $real->id],
-            $ticket->events()->where('type', 'transferred')->sole()->payload,
+            Arr::except($ticket->events()->where('type', 'transferred')->sole()->payload, 'before'),
         );
     }
 
@@ -294,7 +295,7 @@ class RoutingActionsTest extends TestCase
         (new CloseTicket)($auto, $user, ClosedReason::INATIVIDADE);
 
         $this->assertSame(ClosedReason::MANUAL, $manual->closed_reason);
-        $this->assertSame(['reason' => 'manual'], $manual->events()->where('type', 'closed')->sole()->payload);
+        $this->assertSame(['reason' => 'manual'], Arr::except($manual->events()->where('type', 'closed')->sole()->payload, 'before'));
         $this->assertSame(ClosedReason::INATIVIDADE, $auto->closed_reason);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\User;
 
 class TicketPolicy
@@ -46,6 +47,12 @@ class TicketPolicy
         return $user->active
             && $ticket->status !== TicketStatus::ENCERRADO
             && ($ticket->assigned_user_id === $user->id || $user->canSeeAllSectors());
+    }
+
+    /** Desfazer a transferência ou o encerramento: só quem fez a ação, e enquanto estiver ativo. */
+    public function undo(User $user, TicketEvent $event): bool
+    {
+        return $user->active && $event->actor_user_id !== null && $event->actor_user_id === $user->id;
     }
 
     /**

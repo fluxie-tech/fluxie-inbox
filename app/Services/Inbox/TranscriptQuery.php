@@ -32,7 +32,7 @@ final class TranscriptQuery
     public const SEAL = 30;
 
     /** Os eventos que viram linha central na conversa; o resto (SLA, etiqueta, nota apagada…) fica só na auditoria e no Histórico. */
-    public const EVENTS = ['claimed', 'transferred', 'reassigned', 'taken_over', 'closed'];
+    public const EVENTS = ['claimed', 'transferred', 'reassigned', 'taken_over', 'closed', 'transfer_undone', 'close_undone'];
 
     private const WITH = ['reactions', 'edits', 'author'];
 

@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Policies\TicketPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -18,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $created_at
  */
 #[Fillable(['ticket_id', 'type', 'actor_user_id', 'payload'])]
+#[UsePolicy(TicketPolicy::class)]
 class TicketEvent extends Model
 {
     public const UPDATED_AT = null;

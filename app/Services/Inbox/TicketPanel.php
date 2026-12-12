@@ -14,6 +14,7 @@ use App\Enums\UserRole;
 use App\Models\CloseReason;
 use App\Models\Sector;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Team\UserActivity;
 use Illuminate\Database\Eloquent\Builder;
@@ -103,18 +104,30 @@ final class TicketPanel
     }
 
     /** Sem pessoa, o ticket vai para a fila do setor; com pessoa, fica com ela na hora (setor nulo mantém o atual). */
-    public function transfer(Ticket $ticket, User $by, ?int $sectorId, ?int $userId, string $note): bool
+    public function transfer(Ticket $ticket, User $by, ?int $sectorId, ?int $userId, string $note): ?int
     {
-        if ($userId === null) {
-            return (new TransferTicket)($ticket, $by, Sector::findOrFail($sectorId), $note);
-        }
+        $done = $userId === null
+            ? (new TransferTicket)($ticket, $by, Sector::findOrFail($sectorId), $note)
+            : (new HandOverTicket)($ticket, $by, $sectorId === null ? null : Sector::findOrFail($sectorId), User::findOrFail($userId), $note);
 
-        return (new HandOverTicket)($ticket, $by, $sectorId === null ? null : Sector::findOrFail($sectorId), User::findOrFail($userId), $note);
+        return $done ? $this->lastEventId($ticket, $by) : null;
     }
 
-    public function close(Ticket $ticket, User $by, int $closeReasonId, string $summary): bool
+    /** Devolve o id do evento do encerramento, ou nulo quando nada mudou. */
+    public function close(Ticket $ticket, User $by, int $closeReasonId, string $summary): ?int
     {
-        return (new CloseTicket)($ticket, $by, ClosedReason::MANUAL, CloseReason::findOrFail($closeReasonId), $summary === '' ? null : $summary);
+        $done = (new CloseTicket)($ticket, $by, ClosedReason::MANUAL, CloseReason::findOrFail($closeReasonId), $summary === '' ? null : $summary);
+
+        return $done ? $this->lastEventId($ticket, $by) : null;
+    }
+
+    /** O evento que a ação acabou de gravar: o último do ticket com este ator (o "Desfazer" do aviso aponta para ele). */
+    private function lastEventId(Ticket $ticket, User $by): ?int
+    {
+        $id = TicketEvent::query()->where('ticket_id', $ticket->id)->where('actor_user_id', $by->id)
+            ->whereIn('type', ['transferred', 'reassigned', 'closed'])->latest('id')->value('id');
+
+        return is_int($id) ? $id : null;
     }
 
     /** Leva o "Não fecha sozinho" ao estado que estava na tela de quem clicou; falso se já estava nele. */
