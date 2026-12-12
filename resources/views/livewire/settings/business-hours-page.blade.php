@@ -10,9 +10,10 @@
                 @foreach (\App\Livewire\Settings\BusinessHoursPage::WEEKDAYS as $weekday => $label)
                     @php($isOpen = $this->isDayOpen($weekday))
                     <div class="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-t-0" wire:key="day-{{ $weekday }}">
-                        <label data-switch-row class="flex min-h-8 w-44 shrink-0 cursor-pointer items-center gap-3 pointer-coarse:min-h-11">
+                        <label data-switch-row class="flex min-h-8 w-60 shrink-0 cursor-pointer items-center gap-3 pointer-coarse:min-h-11">
                             <flux:switch :checked="$isOpen" wire:change="setDayOpen({{ $weekday }}, $event.target.checked)" aria-label="{{ $label }}: aberto" />
                             <span data-day-name class="text-sm font-medium text-ink">{{ $label }}</span>
+                            <span class="text-xs text-ink-2">{{ $isOpen ? 'Aberto' : 'Fechado' }}</span>
                         </label>
 
                         <div data-day-windows class="order-last w-full min-w-0 space-y-2 sm:order-none sm:w-auto sm:flex-1">
@@ -54,7 +55,8 @@
                         <flux:input type="number" min="1" max="1440" label="Minutos" wire:model.live.debounce.400ms="slaMinutes" />
                     </div>
                     <div class="w-52">
-                        <flux:input type="number" min="1" max="100" label="Meta de SLA cumprido (%)" description="De 1 a 100%." wire:model="slaTargetPercent" />
+                        <flux:input type="number" min="1" max="100" label="Meta de SLA cumprido (%)" wire:model="slaTargetPercent" />
+                        <p class="mt-1 text-xs text-ink-3">De 1 a 100%.</p>
                     </div>
                 </div>
 
