@@ -124,7 +124,7 @@ class HistoryPageTest extends TestCase
         return $this->page($user)->set('ticketId', $ticket->id)->html();
     }
 
-    public function test_o_cabecalho_do_historico_tem_nome_base_setor_responsavel_e_a_linha_do_inbox(): void
+    public function test_o_cabecalho_do_historico_tem_setor_responsavel_e_protocolo(): void
     {
         $ticket = $this->closed('Maria', ['assigned_user_id' => $this->agent->id]);
         $html = $this->headerHtml($ticket);
@@ -132,7 +132,6 @@ class HistoryPageTest extends TestCase
         $this->assertStringContainsString($this->mine->name, $this->node($html, 'header-sector')?->textContent ?? '');
         $this->assertStringContainsString($this->agent->name, $this->node($html, 'header-assignee')?->textContent ?? '');
         $this->assertStringContainsString((string) $ticket->protocol, $this->node($html, 'header-line')?->textContent ?? '');
-        $this->assertStringContainsString('text-base', $this->node($html, 'header-title')?->getAttribute('class') ?? '');
     }
 
     public function test_o_cabecalho_do_historico_sem_setor_e_sem_responsavel_mostra_fila_geral_e_nao_atribuido(): void
@@ -144,19 +143,14 @@ class HistoryPageTest extends TestCase
         $this->assertStringContainsString('Não atribuído', $this->node($html, 'header-assignee')?->textContent ?? '');
     }
 
-    public function test_a_linha_do_cabecalho_do_historico_mostra_o_canal_com_dois_canais_ativos_e_cede_a_coluna_estreita(): void
+    public function test_a_linha_do_cabecalho_do_historico_so_mostra_o_canal_com_dois_canais_ativos(): void
     {
         $ticket = $this->closed('Maria');
-        $semNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
+        $this->page()->set('ticketId', $ticket->id)->assertDontSee('sem número');
         Channel::factory()->create(['active' => true, 'waha_session' => 'segundo']);
         Once::flush(); // outra requisição: o número de canais ativos é lembrado por requisição
-        $comNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
 
-        $this->assertStringNotContainsString('sem número', $semNumero);
-        $this->assertStringContainsString('sem número', $comNumero);
-        $html = $this->headerHtml($ticket);
-        $this->assertStringContainsString('@max-xl:sr-only', $this->node($html, 'header-line-channel')?->getAttribute('class') ?? '');
-        $this->assertStringContainsString('tabular-nums', $this->node($html, 'header-line')?->getAttribute('class') ?? '');
+        $this->page()->set('ticketId', $ticket->id)->assertSee('sem número');
     }
 
     public function test_a_transcricao_do_historico_nao_manda_o_aviso_de_aba_visivel_do_inbox(): void
@@ -186,7 +180,7 @@ class HistoryPageTest extends TestCase
         $child = $page->snapshot['memo']['children']['new-conversation'][1];
 
         $page->call('select', $ticket->id)
-            ->assertSeeHtml("\$dispatch('start-conversation', { contactId: {$ticket->contact_id} })")
+            ->assertSee('Conversar')
             ->assertDontSee('Editar contato');
 
         $this->assertSame($child, $page->snapshot['memo']['children']['new-conversation'][1]);

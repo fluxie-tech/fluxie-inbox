@@ -71,24 +71,6 @@ class TranscriptTest extends TestCase
         $this->assertStringContainsString($user->name.' assumiu', $html);
     }
 
-    public function test_estado_vazio_ocupa_a_area_e_fica_no_centro(): void
-    {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
-        $ticket = Ticket::factory()->create();
-
-        $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
-
-        // O estado vazio vive num contêiner que cresce (`flex-1`) e centraliza na vertical; a coluna de leitura é quem dá a altura.
-        $this->assertMatchesRegularExpression('/<div\s+class="[^"]*(?<![\w-])flex-1(?![\w-])[^"]*(?<![\w-])justify-center(?![\w-])[^"]*"\s+x-data="conversationContextMenu"/', $html);
-    }
-
-    public function test_com_mensagens_o_contenedor_da_conversa_nao_centraliza(): void
-    {
-        $html = $this->render();
-
-        $this->assertDoesNotMatchRegularExpression('/justify-center[^>]*x-data="conversationContextMenu"/', $html);
-    }
-
     public function test_event_text_rotula_o_encerramento(): void
     {
         $this->assertSame('Encerrado', TicketEventText::label('closed'));

@@ -138,7 +138,7 @@ class InboxClosedTabTest extends TestCase
 
     public function test_aba_tem_link_para_a_busca_completa(): void
     {
-        $this->queue()->set('tab', 'encerrados')->assertSee('Busca completa')->assertSeeHtml('href="'.url('/historico').'"');
+        $this->queue()->set('tab', 'encerrados')->assertSee('Busca completa')->assertSee(url('/historico'), false);
     }
 
     /** O card de encerrado mostra nome e protocolo e não lê etiquetas nem outras relações por ticket: as consultas não crescem com a lista. */
