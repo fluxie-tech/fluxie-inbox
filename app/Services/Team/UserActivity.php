@@ -49,11 +49,6 @@ final class UserActivity
     }
 
     /** Com registro e sem uso há `AWAY_AFTER_MINUTES` ou mais; sem registro é falso (desconhecido). */
-    public function away(User $user): bool
-    {
-        return self::isAway($this->lastUse($user));
-    }
-
     public static function isAway(?CarbonImmutable $lastUse): bool
     {
         return $lastUse !== null && $lastUse->lte(now()->subMinutes(self::AWAY_AFTER_MINUTES));

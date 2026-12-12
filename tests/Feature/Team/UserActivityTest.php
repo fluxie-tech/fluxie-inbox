@@ -21,16 +21,16 @@ class UserActivityTest extends TestCase
 
         $this->actingAs($user)->postJson(route('atividade'))->assertNoContent();
 
-        $this->assertFalse($activity->away($user));
+        $this->assertFalse(UserActivity::isAway($activity->lastUse($user)));
 
         $this->travel(UserActivity::AWAY_AFTER_MINUTES - 1)->minutes();
-        $this->assertFalse($activity->away($user));
+        $this->assertFalse(UserActivity::isAway($activity->lastUse($user)));
 
         $this->travel(2)->minutes();
-        $this->assertTrue($activity->away($user));
+        $this->assertTrue(UserActivity::isAway($activity->lastUse($user)));
 
         $this->actingAs($user)->postJson(route('atividade'))->assertNoContent();
-        $this->assertFalse($activity->away($user));
+        $this->assertFalse(UserActivity::isAway($activity->lastUse($user)));
     }
 
     public function test_entrar_conta_como_uso_sem_esperar_o_primeiro_gesto(): void
@@ -42,7 +42,7 @@ class UserActivityTest extends TestCase
         Auth::login($user);
 
         $this->assertNotNull($activity->lastUse($user));
-        $this->assertFalse($activity->away($user));
+        $this->assertFalse(UserActivity::isAway($activity->lastUse($user)));
     }
 
     public function test_sem_sinal_a_pessoa_e_desconhecida_e_nao_conta_como_sem_uso(): void
@@ -51,7 +51,7 @@ class UserActivityTest extends TestCase
         $activity = app(UserActivity::class);
 
         $this->assertNull($activity->lastUse($user));
-        $this->assertFalse($activity->away($user));
+        $this->assertFalse(UserActivity::isAway($activity->lastUse($user)));
     }
 
     public function test_leitura_de_varias_pessoas_devolve_cada_uma_com_o_seu_ultimo_uso(): void
