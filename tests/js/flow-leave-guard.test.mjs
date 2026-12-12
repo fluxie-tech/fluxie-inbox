@@ -159,6 +159,26 @@ test('fechar a aba com mudança mostra o aviso do navegador; sem mudança, não'
     assert.equal(semAviso.prevented, false);
 });
 
+test('clique num link guarda o link para devolver o foco; o teclado e o "continuar editando" o esquecem', () => {
+    const { win, guard } = montar();
+    const link = { closest: (seletor) => (seletor === 'a[href]' ? link : null) };
+    const botao = { closest: () => null };
+    const disparar = (tipo, evento) => [...win.ouvintes[tipo]].forEach((fn) => fn(evento));
+
+    disparar('pointerdown', { target: botao });
+    assert.equal(guard.pressed, null);
+
+    disparar('pointerdown', { target: link });
+    assert.equal(guard.pressed, link);
+
+    disparar('keydown', {});
+    assert.equal(guard.pressed, null);
+
+    disparar('pointerdown', { target: link });
+    guard.stay();
+    assert.equal(guard.pressed, null);
+});
+
 test('armar e desarmar 3 vezes não deixa ouvinte para trás', () => {
     const { win, guard } = montar();
 
@@ -171,4 +191,6 @@ test('armar e desarmar 3 vezes não deixa ouvinte para trás', () => {
 
     assert.equal(win.ouvintes['livewire:navigate'].size, 0);
     assert.equal(win.ouvintes.beforeunload.size, 0);
+    assert.equal(win.ouvintes.pointerdown.size, 0);
+    assert.equal(win.ouvintes.keydown.size, 0);
 });
