@@ -14,6 +14,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -120,7 +121,7 @@ class CloseWithSummaryTest extends TestCase
         $this->assertSame(ClosedReason::MANUAL, $closed?->closed_reason);
         $this->assertSame(
             ['reason' => 'manual', 'close_reason_id' => $motivo->id, 'summary' => 'Cliente vai aprovar com o socio.'],
-            $this->ticket->events()->where('type', 'closed')->sole()->payload,
+            Arr::except($this->ticket->events()->where('type', 'closed')->sole()->payload, 'before'),
         );
     }
 
@@ -216,6 +217,6 @@ class CloseWithSummaryTest extends TestCase
         $closed = $this->ticket->fresh();
         $this->assertNull($closed?->close_reason_id);
         $this->assertNull($closed?->close_summary);
-        $this->assertSame(['reason' => 'inatividade'], $this->ticket->events()->where('type', 'closed')->sole()->payload);
+        $this->assertSame(['reason' => 'inatividade'], Arr::except($this->ticket->events()->where('type', 'closed')->sole()->payload, 'before'));
     }
 }

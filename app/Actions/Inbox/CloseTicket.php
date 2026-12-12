@@ -10,6 +10,7 @@ use App\Models\CloseReason;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Support\TicketUndoSnapshot;
 use Illuminate\Support\Facades\DB;
 
 class CloseTicket
@@ -22,6 +23,8 @@ class CloseTicket
         $closed = DB::transaction(function () use ($ticket, $user, $reason, $closeReason, $summary): bool {
             // Ordem do bot: sessão antes do ticket (como `HandOverTicket`), para os dois não se esperarem em ciclo.
             BotSession::query()->where('ticket_id', $ticket->id)->lockForUpdate()->first();
+
+            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first();
 
             $closed = Ticket::query()
                 ->whereKey($ticket->id)
@@ -43,7 +46,7 @@ class CloseTicket
                     'ticket_id' => $ticket->id,
                     'type' => 'closed',
                     'actor_user_id' => $user?->id,
-                    'payload' => array_filter(['reason' => $reason->value, 'close_reason_id' => $closeReason?->id, 'summary' => $summary]),
+                    'payload' => array_filter(['reason' => $reason->value, 'close_reason_id' => $closeReason?->id, 'summary' => $summary, 'before' => $locked === null || $user === null ? null : TicketUndoSnapshot::of($locked, closing: true)]),
                 ]);
                 TicketUpdated::dispatch($ticket->refresh());
             }

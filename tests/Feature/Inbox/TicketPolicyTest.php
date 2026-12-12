@@ -6,6 +6,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -88,6 +89,33 @@ class TicketPolicyTest extends TestCase
         $this->assertTrue($u->can('claim', $this->ticket(TicketStatus::AGUARDANDO)));
         $this->assertFalse($u->can('claim', $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create())));
         $this->assertFalse($u->can('claim', $this->ticket(TicketStatus::ENCERRADO)));
+    }
+
+    /** @return array<string, array{bool, bool, bool}> */
+    public static function desfazedores(): array
+    {
+        return [
+            'quem fez, ativo' => [true, true, true],
+            'quem fez, inativo' => [true, false, false],
+            'outra pessoa' => [false, true, false],
+        ];
+    }
+
+    #[DataProvider('desfazedores')]
+    public function test_undo_so_para_quem_fez_a_acao(bool $isActor, bool $active, bool $expected): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => $active]);
+        $actor = $isActor ? $user : User::factory()->create();
+        $event = TicketEvent::create(['ticket_id' => $this->ticket(TicketStatus::AGUARDANDO)->id, 'type' => 'closed', 'actor_user_id' => $actor->id]);
+
+        $this->assertSame($expected, $user->can('undo', $event));
+    }
+
+    public function test_undo_nao_vale_para_evento_sem_ator(): void
+    {
+        $event = TicketEvent::create(['ticket_id' => $this->ticket(TicketStatus::AGUARDANDO)->id, 'type' => 'closed']);
+
+        $this->assertFalse(User::factory()->create(['role' => UserRole::ADMIN])->can('undo', $event));
     }
 
     public function test_close_pelo_responsavel_ou_supervisor(): void

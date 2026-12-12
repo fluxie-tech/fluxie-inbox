@@ -39,6 +39,8 @@ final class TicketEventText
         'auto_close_resumed' => 'Voltou a fechar sozinho',
         'sla_alarm_muted' => 'Alarme do SLA silenciado',
         'sla_alarm_unmuted' => 'Alarme do SLA religado',
+        'transfer_undone' => 'Transferência desfeita',
+        'close_undone' => 'Encerramento desfeito',
     ];
 
     /** A ação como verbo no passado, para ler depois do nome de quem fez ("Ana transferiu"); uma entrada por tipo de `TYPES`. */
@@ -72,6 +74,8 @@ final class TicketEventText
         'auto_close_resumed' => 'voltou a fechar sozinho',
         'sla_alarm_muted' => 'silenciou o alarme do SLA',
         'sla_alarm_unmuted' => 'religou o alarme do SLA',
+        'transfer_undone' => 'desfez a transferência',
+        'close_undone' => 'desfez o encerramento',
     ];
 
     public static function verb(string $type): string

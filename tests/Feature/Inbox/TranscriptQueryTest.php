@@ -350,6 +350,7 @@ class TranscriptQueryTest extends TestCase
     {
         return [
             'assumiu' => ['claimed', true], 'transferiu' => ['transferred', true], 'reatribuiu' => ['reassigned', true], 'tomou' => ['taken_over', true], 'encerrou' => ['closed', true],
+            'desfez a transferência' => ['transfer_undone', true], 'desfez o encerramento' => ['close_undone', true],
             'a automação encaminhou' => ['bot_handoff', false], 'abriu' => ['opened', false], 'mensagem enviada' => ['message_out', false], 'SLA estourou' => ['sla_breached', false],
         ];
     }

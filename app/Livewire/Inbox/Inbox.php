@@ -8,6 +8,7 @@ use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Livewire\Inbox\Concerns\TogglesTicketOptions;
+use App\Livewire\Inbox\Concerns\UndoesTicketChange;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ReplyClaim;
@@ -15,7 +16,6 @@ use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketPanel;
 use App\Services\Inbox\TicketQueueQuery;
-use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -34,6 +34,7 @@ class Inbox extends Component
     use ComposesMessages;
     use TakesNotes;
     use TogglesTicketOptions;
+    use UndoesTicketChange;
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
 
@@ -230,11 +231,13 @@ class Inbox extends Component
 
         $this->validate($this->ticketPanel()->transferRules($ticket, $this->user(), $this->transferSectorId, $this->transferUserId), TicketPanel::transferMessages($ticket, $this->transferSectorId));
 
-        $moved = $this->ticketPanel()->transfer($ticket, $this->user(), $this->transferSectorId, $this->transferUserId, $this->transferNote);
+        $wasPending = $ticket->isPending();
+        $eventId = $this->ticketPanel()->transfer($ticket, $this->user(), $this->transferSectorId, $this->transferUserId, $this->transferNote);
+        $moved = $eventId !== null;
 
         if ($moved) {
             $this->dispatch('ticket-moved');
-            Flux::toast(text: TicketPanel::transferToast($this->transferSectorId ?? $ticket->sector_id, $this->transferUserId), duration: 6000);
+            $this->toast(TicketPanel::transferToast($this->transferSectorId ?? $ticket->sector_id, $this->transferUserId), null, $wasPending ? null : $eventId);
         }
 
         $this->notice = match (true) {
@@ -261,17 +264,18 @@ class Inbox extends Component
         $this->closeSummary = trim($this->closeSummary);
         $this->validate(TicketPanel::closeRules((int) $this->closeReasonId), TicketPanel::CLOSE_MESSAGES);
 
-        $closed = $this->ticketPanel()->close($ticket, $this->user(), (int) $this->closeReasonId, $this->closeSummary);
+        $wasPending = $ticket->isPending();
+        $eventId = $this->ticketPanel()->close($ticket, $this->user(), (int) $this->closeReasonId, $this->closeSummary);
         $this->closePanel();
 
-        if (! $closed) {
+        if ($eventId === null) {
             $this->notice = self::ALREADY_CLOSED;
 
             return;
         }
 
         // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
-        Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success', duration: 6000);
+        $this->toast('Ticket '.$ticket->protocol.' encerrado.', 'success', $wasPending ? null : $eventId);
         $this->dispatch('ticket-moved');
         $this->notice = null;
         $this->reset('ticketId', 'draft', 'replyToId');
