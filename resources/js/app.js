@@ -15,6 +15,7 @@ import './toast-position';
 import './emoji-picker';
 import './client-presence';
 import './open-ticket';
+import './history-fresh';
 import './ticket-presence';
 import './team-presence';
 import './quote-jump';

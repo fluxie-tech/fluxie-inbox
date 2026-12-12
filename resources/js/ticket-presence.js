@@ -218,9 +218,10 @@ document.addEventListener('alpine:init', () => {
         typist: (ticketId) => Alpine.store('ticketPresence').read(ticketId, (p, now) => p.typist(now)),
         typingText: (ticketId) => typingLabel(Alpine.store('ticketPresence').typist(ticketId)),
         known: (ticketId) => Alpine.store('ticketPresence').read(ticketId, (p) => p.known()) ?? false,
-        // Sem a lista dos membros ainda, ou com alguém vendo: trata como "há colega" (as Tarefas 6 a 8 decidem com isto).
+        // Só colega confirmado conta. Presença ainda desconhecida vale "sem colega": o campo de resposta aparece direto, sem piscar o Assumir
+        // (a corrida de dois envios quem resolve é o servidor, `ReplyClaim`).
         colleagueViewing(ticketId) {
-            return !this.known(ticketId) || this.viewers(ticketId).length > 0;
+            return this.known(ticketId) && this.viewers(ticketId).length > 0;
         },
         // "Maria também está aqui" (primeiro nome do primeiro colega), ou '' sem colega conhecido: o Blade só chama (build CSP do Alpine).
         colleagueLabel(ticketId) {

@@ -40,7 +40,7 @@
 
         @if ($canCompose)
             @if ($claimOnSend)
-                {{-- Sem dono: com colega na conversa (ou presença ainda desconhecida) fica o Assumir; sem colega, o campo e o envio assume. --}}
+                {{-- Sem dono: com colega confirmado na conversa fica o Assumir (presença ainda desconhecida conta como sem colega); sem colega, o campo e o envio assume. --}}
                 <div data-claim-prompt x-cloak x-show="$store.ticketPresence.colleagueViewing({{ $ticket->id }}) && !(filled || $wire.attachments.length > 0)" class="flex flex-wrap items-center justify-between gap-2 pointer-coarse:flex-nowrap">
                     <p class="min-w-0 truncate text-sm text-ink-2">Sem responsável<span class="ms-1 empty:hidden before:me-1 before:content-['·']" x-text="$store.ticketPresence.colleagueLabel({{ $ticket->id }})"></span></p>
                     <flux:button variant="primary" size="sm" icon="check" class="shrink-0" wire:click="claim" wire:target="claim" wire:loading.attr="disabled">Assumir</flux:button>

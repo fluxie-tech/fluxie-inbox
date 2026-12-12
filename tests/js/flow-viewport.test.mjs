@@ -39,3 +39,15 @@ test('tela estreita só inicia ao ficar larga, uma vez, e voltar a estreitar nã
     assert.equal(started, 1);
     assert.equal(query.count(), 0);
 });
+
+test('sair da tela antes de ficar larga cancela a espera (navegação SPA não deixa ouvinte nem inicia editor morto)', () => {
+    const query = fakeQuery(false);
+    let started = 0;
+
+    const cancel = startWhenDesktop(query, () => started++);
+    cancel();
+    query.set(true);
+
+    assert.equal(started, 0);
+    assert.equal(query.count(), 0);
+});

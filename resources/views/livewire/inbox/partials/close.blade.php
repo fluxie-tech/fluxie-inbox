@@ -4,7 +4,7 @@
         @php
             $card = 'flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';
         @endphp
-        <form wire:submit="close" x-data="inboxModal" data-releases-panel class="space-y-5">
+        <form wire:submit="close" x-data="inboxModal" data-releases-panel class="space-y-5 transition-opacity data-loading:pointer-events-none data-loading:opacity-60">
             <div>
                 <flux:heading level="2" size="lg" id="close-title">Encerrar a conversa com {{ $ticket->contact->label() }}?</flux:heading>
                 <flux:subheading>{{ $ticket->protocol }}</flux:subheading>
@@ -36,5 +36,7 @@
                 <flux:button type="submit" size="sm" variant="primary" :disabled="$closeReasonId === ''">Encerrar</flux:button>
             </div>
         </form>
+        {{-- Irmão do formulário, que não tem `aria-busy`: ele guarda regiões vivas (o aviso de rascunho) e o leitor de tela poderia segurar os avisos. --}}
+        <p role="status" class="sr-only"><span wire:loading wire:target="close">Encerrando…</span></p>
     @endif
 </flux:modal>

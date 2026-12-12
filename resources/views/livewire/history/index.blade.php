@@ -92,10 +92,11 @@
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto">
-            <x-skeleton-rows shape="table" wire:loading.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" />
+            <x-loading-region target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" busy="select" class="min-h-[22rem] lg:m-4">
+            <x-slot:skeleton><x-skeleton-rows shape="table" :rows="14" class="lg:rounded-xl lg:border lg:border-line lg:bg-surface" /></x-slot:skeleton>
 
             {{-- A tabela responde à largura do contêiner (`@container`), não à da tela: com a barra lateral aberta ou o painel da conversa ao lado, o Motivo sai abaixo de 68rem e depois a Duração abaixo de 54rem (a duração segue no painel), para o Contato ficar legível (mínimo de 12rem). Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
-            <div wire:loading.remove.delay wire:target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" class="@container p-3 lg:m-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-0">
+            <div class="@container p-3 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-0">
                 {{-- Sem tickets não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
                 @if ($tickets->isEmpty())
                     <x-empty-state icon="archive-box" title="Nenhum ticket encerrado com esses filtros." description="Ajuste o período ou os filtros." />
@@ -115,7 +116,7 @@
                         </thead>
                         <flux:table.rows role="rowgroup">
                             @foreach ($tickets as $item)
-                                <flux:table.row wire:key="history-{{ $item->id }}" role="row" class="relative hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}">
+                                <flux:table.row wire:key="history-{{ $item->id }}" role="row" class="relative has-data-loading:pointer-events-none has-data-loading:opacity-60 hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}">
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!">
                                         {{-- Área de clique esticada: o ::after cobre a linha toda, então qualquer ponto dela abre a conversa. --}}
                                         <button type="button" wire:click="select({{ $item->id }})" class="flex min-h-9 w-full min-w-0 items-center gap-3 text-start after:absolute after:inset-0 [@media(hover:none)]:min-h-11">
@@ -147,6 +148,7 @@
                     <div class="py-3 lg:border-t lg:border-line lg:px-4">{{ $tickets->links() }}</div>
                 @endif
             </div>
+            </x-loading-region>
         </div>
     </section>
 

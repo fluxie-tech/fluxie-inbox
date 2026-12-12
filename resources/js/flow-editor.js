@@ -19,6 +19,8 @@ whenAlpineInit(() => {
         // Fora do objeto reativo do Alpine: o canvas é grande e não deve virar proxy.
         let api = null;
         let config = null;
+        let cancelWait = () => {};
+        let gone = false; // a tela saiu (navegação SPA) antes de o canvas terminar de montar
 
         return {
             palette: [
@@ -48,6 +50,7 @@ whenAlpineInit(() => {
             dirty: false,
             busy: false,
             failed: false,
+            ready: false, // o canvas (Rete) terminou de montar: até lá a tela mostra o esqueleto
             menu: null,
             canUndo: false,
             canRedo: false,
@@ -67,7 +70,7 @@ whenAlpineInit(() => {
                 this.messages = messagesOf(config.graph);
 
                 // Abaixo de 1024 px a tela mostra o aviso e o editor nem é iniciado; ao girar o tablet ele inicia sem recarregar.
-                startWhenDesktop(window.matchMedia(DESKTOP), () => this.boot());
+                cancelWait = startWhenDesktop(window.matchMedia(DESKTOP), () => this.boot());
             },
 
             async boot() {
@@ -96,6 +99,15 @@ whenAlpineInit(() => {
                         },
                         lookups: { sectors: config.sectors, tags: config.tags, users: config.users },
                     });
+
+                    if (gone) {
+                        api.destroy();
+                        api = null;
+
+                        return;
+                    }
+
+                    this.ready = true;
                 } catch (error) {
                     this.failed = true;
                     console.error(error);
@@ -103,7 +115,13 @@ whenAlpineInit(() => {
             },
 
             destroy() {
+                gone = true;
+                cancelWait();
                 api?.destroy();
+            },
+
+            get loading() {
+                return !this.ready && !this.failed;
             },
 
             // O que as telas leem do simulador (`$wire.sim`, nulo antes de começar): getters, porque o build CSP do Alpine não tem `?.` nem `??`.

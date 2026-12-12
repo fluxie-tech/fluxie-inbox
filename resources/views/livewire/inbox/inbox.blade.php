@@ -27,7 +27,7 @@
 
     {{-- Conversa --}}
     {{-- `@container`: o cabeçalho e o compositor mudam pela largura desta coluna (muda com a sidebar aberta ou fechada e com o painel de detalhes), não pela da janela. --}}
-    <section id="conversa" aria-label="Conversa" data-testid="conversation-column" class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
+    <section id="conversa" aria-label="Conversa" data-testid="conversation-column" class="@container relative flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}" x-bind:class="pendingClass" x-bind:data-pending="pendingAttr" x-bind:inert="pending">
         @if ($ticket)
             @include('livewire.inbox.partials.header')
 
@@ -81,7 +81,14 @@
         @else
             @include('livewire.inbox.partials.summary')
         @endif
+
+        {{-- Espera da conversa clicada: a de antes fica esmaecida na hora e o esqueleto entra depois do atraso (celular: na hora, a Fila já saiu). --}}
+        <div wire:key="conversation-wait" class="contents">
+            <x-conversation-skeleton />
+        </div>
     </section>
+    {{-- Fora da coluna: ela fica `inert` na espera (sem `aria-busy`: as regiões vivas dela, o digitando e as mensagens novas, seriam seguradas), e o leitor de tela precisa ouvir este aviso. --}}
+    <p role="status" class="sr-only" x-text="pendingText"></p>
 
     <livewire:inbox.new-conversation defer :key="'new-conversation'" />
 

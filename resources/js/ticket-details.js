@@ -24,6 +24,25 @@ document.addEventListener('alpine:init', () => {
         // Tocou em Transferir ou Encerrar na folha: ela fecha e, quando a folha da ação fechar, o foco volta à conversa (o botão tocado ficou escondido).
         actionPending: false,
 
+        // Clicou numa conversa e o servidor ainda não respondeu (store `openTicket`): a coluna esmaece e o esqueleto aparece (app.css).
+        get pending() {
+            return window.Alpine.store('openTicket').pending;
+        },
+
+        get pendingAttr() {
+            return this.pending ? 'true' : null;
+        },
+
+        // O texto da região `role="status"` da coluna (sempre no DOM): o leitor de tela só o anuncia enquanto a conversa carrega.
+        get pendingText() {
+            return this.pending ? 'Carregando a conversa…' : '';
+        },
+
+        // Abaixo de `lg` a Fila já saiu e a coluna está `hidden` até o ticket chegar: o esqueleto a mostra.
+        get pendingClass() {
+            return this.pending ? 'max-lg:flex!' : '';
+        },
+
         // Busca Ctrl+K ou confirmação (<dialog> modal) aberta por cima: o trap da folha brigaria com o foco do diálogo e o Tab não andaria.
         modal: false,
 
@@ -78,6 +97,9 @@ document.addEventListener('alpine:init', () => {
         destroy() {
             document.documentElement.classList.remove('sheet-open');
             unbindInboxHistory();
+
+            // O store sobrevive ao `wire:navigate`: uma abertura sem resposta ficaria em espera na tela seguinte (o painel do Histórico esmaeceria).
+            if (this.$el.hasAttribute('data-open-ticket')) window.Alpine.store('openTicket').set(null);
         },
 
         // O ticket aberto é do servidor (`x-effect` da raiz do Inbox): o store `openTicket` destaca o card da Fila sem redesenhá-la.

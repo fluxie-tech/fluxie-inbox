@@ -1,7 +1,7 @@
 @props(['href' => null, 'title'])
 
 {{-- Cartão-link próprio (visual inspirado no cartão do Flux Pro; código próprio — o Flux free não tem cartão que seja link).
-     Com `href`: link com `wire:navigate`; com `wire:click` nos atributos: botão; sem destino: estático, sem seta nem hover.
+     Com `href`: link com `wire:navigate` (sem `.hover`: o destino é `/inbox?ticket=ID`, e abrir o ticket marca a conversa como vista, então o GET só vale no clique); com `wire:click` nos atributos: botão; sem destino: estático, sem seta nem hover.
      O cartão inteiro é o alvo do clique. O slot (linha secundária e selos) só leva elementos de frase (`span`), pois pode cair num `<button>`. --}}
 @php
     $tag = $href !== null ? 'a' : (filled($attributes->get('wire:click')) ? 'button' : 'div');

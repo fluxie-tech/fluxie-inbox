@@ -13,11 +13,16 @@
     class="overflow-y-auto bg-surface p-4"
     x-bind:class="sheet ? 'sheet flex flex-col fixed inset-0 z-40' : {{ $panel ? "'hidden'" : "(details ? 'hidden border-s border-line xl:flex xl:flex-col' : 'hidden')" }}"
     x-trap="trapped"
+    x-bind:data-pending="pendingAttr"
     x-on:modal-open.window="modal = true"
     x-on:close.window.capture="modalClosed"
     x-on:keydown.escape="closeSheet($event)"
     x-on:sheet-close="sheet = false"
 >
+    @unless ($panel)
+        <x-conversation-skeleton details />
+    @endunless
+
     <flux:button size="sm" variant="subtle" icon="x-mark" :class="$panel ? 'mb-3 shrink-0 self-start' : 'mb-3 shrink-0 self-start xl:hidden'" x-on:click="sheet = false">Fechar</flux:button>
 
     {{-- Só abaixo de `lg`, onde o cabeçalho não tem os botões (decisão 5): tocar fecha a folha e abre a folha da ação; o foco volta à conversa em `ticketDetails.actionClosed`. Nunca no Histórico (só leitura). --}}

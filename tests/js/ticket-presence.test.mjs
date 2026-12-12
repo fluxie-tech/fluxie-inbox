@@ -130,6 +130,28 @@ test('colleagueLabel diz o primeiro nome de quem está vendo', () => {
     delete globalThis.window.Echo;
 });
 
+test('colleagueViewing: presença ainda desconhecida conta como sem colega; só colega confirmado conta', () => {
+    listeners['alpine:init']();
+    const store = stores.ticketPresence;
+    const chain = new Proxy({}, { get: () => () => chain });
+
+    globalThis.window.Echo = { join: () => chain, leaveChannel() {} };
+    store.watch(4);
+
+    try {
+        assert.equal(store.colleagueViewing(4), false); // lista dos membros ainda não chegou
+
+        store.entries[4].presence.members([{ id: 3, name: 'Maria Souza' }]);
+        assert.equal(store.colleagueViewing(4), false); // presença conhecida, ninguém vendo
+
+        store.entries[4].presence.viewing(3, 'x', Date.now());
+        assert.equal(store.colleagueViewing(4), true);
+    } finally {
+        clearInterval(store.clock);
+        delete globalThis.window.Echo;
+    }
+});
+
 test('pagehide avisa que saiu e pageshow persistido volta a anunciar', () => {
     listeners['alpine:init']();
     const store = stores.ticketPresence;

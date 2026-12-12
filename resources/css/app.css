@@ -362,7 +362,7 @@ html { scroll-padding-bottom: var(--alert-toast-h, 0px); }
 @media (width < 64rem) {
     html { scroll-padding-top: 3.5rem; }
     /* O mesmo para baixo: o foco por Tab não fica sob a barra inferior (que some com a conversa aberta). Mesma altura de --bottom-bar-h, que mora no body. */
-    html:not(:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open]))) { scroll-padding-bottom: max(calc(4.25rem + env(safe-area-inset-bottom, 0px)), var(--alert-toast-h, 0px)); }
+    html:not(:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open], #conversa[data-pending]))) { scroll-padding-bottom: max(calc(4.25rem + env(safe-area-inset-bottom, 0px)), var(--alert-toast-h, 0px)); }
 }
 body {
     --top-bar-h: 3.5rem;
@@ -371,8 +371,8 @@ body {
 @media (width >= 64rem) {
     body { --top-bar-h: 0px; --bottom-bar-h: 0px; }
 }
-body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open])) { --top-bar-h: 0px; --bottom-bar-h: 0px; }
-body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open])) :is([data-top-bar], [data-bottom-bar]) { display: none; }
+body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open], #conversa[data-pending])) { --top-bar-h: 0px; --bottom-bar-h: 0px; }
+body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open], #conversa[data-pending])) :is([data-top-bar], [data-bottom-bar]) { display: none; }
 /* "Nova conversa" da Fila no celular (Tarefa 33): 56 px, radius 18, acima da barra inferior e da área segura; a lista reserva o espaço (56 + 16 de margem + 16 de folga) para o botão não cobrir o último card. */
 @media (width < 64rem) {
     .queue-fab { position: fixed; inset-inline-end: 1rem; bottom: calc(var(--bottom-bar-h) + 1rem); z-index: 20; width: 3.5rem !important; height: 3.5rem !important; border-radius: 18px !important; box-shadow: var(--shadow-3); }
@@ -533,7 +533,21 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
     background-repeat: no-repeat;
     animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
+/* Modo de alto contraste: o fundo some, então o bloco ganha contorno. O contraste do bloco com o fundo é baixo de propósito (1,1 a 1,3 : 1, decorativo, aria-hidden). */
+@media (forced-colors: active) { .skeleton { outline: 1px solid GrayText; outline-offset: -1px; } }
 @keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Abrir ou trocar a conversa (store `openTicket.pending`): o que estava na coluna esmaece na hora; o esqueleto só aparece passados 300 ms
+   (resposta rápida não pisca). Abaixo de `lg` a Fila já saiu e o esqueleto entra na hora. O atraso fica em animation-delay: o reduced-motion
+   só encurta a duração, então o atraso (que não é movimento) continua valendo. */
+[data-pending] > :not([data-pending-skeleton]) { opacity: 0.6; }
+#ticket-details[data-pending]:not(.sheet) { position: relative; }
+.pending-skeleton { animation: pending-skeleton-in 1ms linear 300ms backwards; }
+@keyframes pending-skeleton-in { from { visibility: hidden; } }
+@media (max-width: 63.999rem) { .pending-skeleton { animation: none; } }
+
+/* Barra de progresso do wire:navigate na cor de destaque do tema (o Livewire a lê desta variável; `html:root` vence o `:root` do style dele). O movimento já é zerado pelo reduced-motion abaixo. */
+html:root { --livewire-progress-bar-color: var(--color-accent); }
 
 @media (prefers-reduced-motion: reduce) {
     .skeleton { animation: none !important; background-image: none; }

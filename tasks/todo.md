@@ -1879,3 +1879,43 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] 2. Folha de Detalhes a 390 com toque: "Histórico" e "Conversar" com 44 px (`.sheet .h-6` no CSS do toque).
 - [x] 3. Alvos de toque a 390: player de áudio, "Abrir"/"Baixar", `.bubble-menu` e `.urg-overdue` já têm o `::before` de 44 px e ele vale (conferido com `elementFromPoint` acima e abaixo de cada alvo); sem mudança. Abas do compositor e rádio "Todos": exceção aceita (segmentados do Flux).
 - [x] 4. `echo.js`: o meta "csrf-token" não existe; o `/broadcasting/auth` responde 200 porque o Laravel 13 aceita o mesmo site pelo `Sec-Fetch-Site`. O token passa a vir do `[data-csrf]` do Livewire (navegador sem esse cabeçalho não leva 419).
+
+### Rodapé da conversa sem piscar o Assumir (12/12, fix/rodape-assumir)
+- [x] Presença ainda desconhecida conta como sem colega: campo de resposta direto; o Assumir só aparece com colega confirmado e campo vazio (`ticket-presence.js`, teste em `tests/js/ticket-presence.test.mjs`). A corrida de dois envios segue no servidor (`ReplyClaim`).
+- [x] Skeleton: conferido no Chrome (390 com toque e 1280, inclusive Slow 4G com CPU 6x). Não há quadro vazio nem quebrado entre o clique e a conversa pronta (troca num quadro só, rodapé já na altura final), então nenhum skeleton foi adicionado.
+
+
+## Skeleton A: conversa e Fila (estados de carregamento)
+- [x] Celular: tocar num card mostra na hora o esqueleto da conversa (cabeçalho, bolhas, rodapé na altura final); barras do celular somem no clique, sem pulo na troca.
+- [x] Desktop: a conversa antiga esmaece na hora; passados 300 ms entra o esqueleto de bolhas; idem Detalhes (xl).
+- [x] Transferir e Encerrar: cabeçalho esmaece enquanto o painel abre; formulário esmaece no envio. Ficha de Contatos: 2 idas viraram 1 e a linha esmaece. Histórico: linha esmaece.
+- [x] Abas, busca e filtros da Fila: lista esmaece (100 ms) com aviso para leitor de tela. "Todos": o segundo passo é a inicialização do Alpine nos ~200 cards (sem mudança visível); não eliminado sem limitar a lista (fora do escopo).
+- [x] aria-busy e região role="status" sempre presente; reduced-motion sem brilho (o atraso de 300 ms continua).
+
+## Skeleton B: tabelas e páginas (estados de carregamento)
+- [x] Auditoria, Histórico, Relatórios e Contatos: conteúdo de antes esmaece a partir de 100 ms; passados 300 ms o esqueleto o cobre (a região mantém a altura do conteúdo, sem pulo) e há altura mínima; resposta rápida não mostra esqueleto (componente `x-loading-region`).
+- [x] aria-busy na região e `role="status"` sempre renderizado, com "Carregando…" só durante a carga (cai também em erro); abrir a ficha (Contatos, Histórico) e Transferir/Encerrar também avisam.
+- [x] Respostas rápidas e Etiquetas: abrir o formulário é 1 pedido (antes 2).
+
+## Skeleton C: navegação e editor (estados de carregamento)
+- [x] Menu lateral (menos a Fila), Configuração e abas de Auditoria usam `wire:navigate.hover` (pré-carrega a página ao passar o mouse e também no foco por Tab, aceito: as páginas com `.hover` não gravam nada, auditado); a barra inferior do celular não (toque). Os cartões de ligação (atendimento anterior) e a Fila voltaram a `wire:navigate` simples (ver as correções da revisão). Clicar depois do hover navega sem pedido novo.
+- [x] Barra de progresso do navigate na cor de destaque do tema (`--livewire-progress-bar-color: var(--color-accent)`, claro e escuro); o reduced-motion global já zera as transições.
+- [x] Automação: o link Editar passa a usar `wire:navigate`. O módulo do editor vai para o `<head>` (`@push('head')`), que o Livewire espera antes de trocar o `<body>`. Ida e volta 3 vezes sem erro; `accumulateOnCtrl().destroy()` e o cancelamento do `matchMedia` evitam vazamento; sair no meio da montagem não deixa editor morto.
+- [x] Esqueleto do canvas enquanto o editor monta (entra depois de 300 ms), `aria-busy` e `role="status"` "Carregando o editor…".
+- [x] Contatos: fechar a ficha manda 1 pedido (`$set`), guardado por `selectedId` (ver as correções da revisão).
+
+### Correções da revisão de fix/rodape-assumir (12/12)
+- [x] I1: o cartão de ligação (atendimento anterior) volta a `wire:navigate` sem `.hover` (abrir `/inbox?ticket=ID` marca a conversa como vista). Auditoria dos outros `.hover`: nenhum `mount()`/`render()` das telas do menu, de Configuração e da Auditoria grava nada.
+- [x] I2: Contatos, a guarda do `x-on:close` é `$wire.selectedId !== null`; fechar (X, Esc) limpa `?contato=` e F5 não reabre (Chrome, 1280 e 390).
+- [x] M0: `role="status"` fora de qualquer elemento com `aria-busy` (loading-region, Fila, editor, Encerrar, Transferir, coluna da conversa); o cabeçalho, a coluna da conversa e os formulários de Encerrar e Transferir perderam o `aria-busy` porque guardam regiões vivas.
+- [x] M3: a Fila sem `.hover` (página viva). O foco por Tab pré-carrega as páginas do menu: aceito, sem efeito colateral; `navigate-prefetch.js` foi removido (dependia de detalhe interno do Livewire).
+- [x] M4: a coluna da conversa fica `inert` enquanto o esqueleto a cobre.
+- [x] Editor/lista da Automação: o Voltar do navegador recarrega do servidor (`history-fresh.js`, evento `livewire:navigate` com `history` e `cached`), em vez de restaurar o HTML guardado (grafo e status velhos).
+- [x] M2: o store `openTicket` zera ao sair do Inbox (o painel do Histórico não herda a espera).
+- [x] M5: `x-on:close` morto removido de Etiquetas e Respostas rápidas, comentário corrigido.
+- [ ] M1 (dois cliques rápidos em cards: o esqueleto some na segunda espera; o Livewire 4.4.10 adia a ação, não cancela) fora desta rodada: não corrigido.
+- Editor da Automação, Salvar, "← Automação", Voltar: reabre com o grafo de antes do Salvar (8 blocos em vez de 9). Anterior à branch (o "← Automação" já usava `wire:navigate` e o Voltar do Livewire restaura o HTML guardado ao sair); só relatado.
+
+## Para depois (anotado pelo dono em 12/12; não começar sem pedido)
+- [ ] Atendimento anterior aberto pela coluna da direita da conversa (ex.: ticket 15 no staging): hoje sai da Fila, vai para o Histórico e abre lá a folha do ticket anterior. Deve abrir só a folha/painel lateral com o histórico do atendimento anterior por cima da conversa atual; ao fechar, continua na Fila com a mesma conversa aberta (sem trocar de página nem perder rascunho/rolagem).
+- [ ] Editor da Automação: avisar ao sair com alterações não salvas (antes e depois do wire:navigate o rascunho não salvo some sem aviso).

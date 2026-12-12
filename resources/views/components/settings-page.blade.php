@@ -26,7 +26,7 @@
                                         :icon="$item->icon"
                                         :current="$item->route === $route"
                                         :aria-current="$item->route === $route ? 'page' : null"
-                                        wire:navigate
+                                        wire:navigate.hover
                                         class="{{ $single ? 'max-sm:px-2! max-sm:gap-0! max-sm:[&>div:first-child]:hidden' : '' }} my-0! h-10! [@media(hover:none)]:h-11! gap-2! text-ink-2! transition-colors duration-(--duration-base) ease-(--ease-out) not-data-current:hover:bg-canvas! not-data-current:hover:text-ink! data-current:bg-accent-soft! data-current:text-accent-content!"
                                     >{{ $item->label }}</flux:navlist.item>
                                 </li>

@@ -149,7 +149,9 @@ export async function createEditor(container, graph, hooks) {
     const connection = new ConnectionPlugin();
     const render = new LitPlugin();
     const selector = AreaExtensions.selector();
-    const selection = AreaExtensions.selectableNodes(area, selector, { accumulating: AreaExtensions.accumulateOnCtrl() });
+    // Ouve o Ctrl/Cmd no `document`: `destroy()` o solta (sem isso, cada ida e volta pelo wire:navigate deixava mais dois ouvintes).
+    const accumulating = AreaExtensions.accumulateOnCtrl();
+    const selection = AreaExtensions.selectableNodes(area, selector, { accumulating });
     let loading = false;
     let history = new History();
     let last = ''; // o último estado guardado no histórico (nós e ligações; as mensagens do bot ficam de fora)
@@ -568,6 +570,7 @@ export async function createEditor(container, graph, hooks) {
 
         destroy() {
             clearTimeout(timer);
+            accumulating.destroy();
             area.destroy();
         },
     };

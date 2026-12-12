@@ -109,7 +109,8 @@ class MorphKeysTest extends TestCase
 
         $html = Livewire::actingAs($me)->test(Inbox::class)->html();
         $this->assertSame([], $this->unkeyedChildren($html));
-        $this->assertSame(['conversation-summary'], $this->keysOfColumn($html));
+        // `conversation-wait`: o esqueleto e a região de status da espera, sempre presentes.
+        $this->assertSame(['conversation-summary', 'conversation-wait'], $this->keysOfColumn($html));
     }
 
     public function test_midia_da_bolha_tem_chave(): void
