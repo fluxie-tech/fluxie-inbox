@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Enums\AccentPalette;
 use App\Enums\AuditAction;
 use App\Enums\UserRole;
 use App\Livewire\Concerns\ReceivesAvatar;
@@ -35,6 +36,8 @@ class Company extends Component
     /** Vem do select como texto: '' é o automático, senão o id do admin. */
     public string $accessContactUserId = '';
 
+    public string $accentPalette = '';
+
     public bool $saved = false;
 
     public function saveLogo(): void
@@ -42,6 +45,17 @@ class Company extends Component
         $this->authorize('admin');
 
         CompanySettings::setLogo($this->avatarWebp(AvatarImage::SIZE_LOGO));
+    }
+
+    /** Grava ao escolher; o ouvinte do bundle troca o `data-accent` do <html> sem recarregar. */
+    public function updatedAccentPalette(): void
+    {
+        $this->authorize('admin');
+
+        $this->validateOnly('accentPalette', ['accentPalette' => [Rule::enum(AccentPalette::class)]], ['accentPalette.*' => 'Escolha uma das cores.']);
+
+        CompanySettings::setAccentPalette(AccentPalette::from($this->accentPalette));
+        $this->dispatch('accent-changed', palette: $this->accentPalette);
     }
 
     public function removeLogo(): void
@@ -56,6 +70,7 @@ class Company extends Component
         $this->authorize('admin');
 
         $this->name = CompanySettings::name();
+        $this->accentPalette = CompanySettings::accentPalette()->value;
         $this->signatureEnabled = CompanySettings::signatureEnabled();
         $this->signatureTemplate = CompanySettings::signatureTemplate();
         $this->signaturePosition = CompanySettings::signaturePosition();

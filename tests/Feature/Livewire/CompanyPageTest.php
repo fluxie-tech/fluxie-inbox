@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\AccentPalette;
 use App\Enums\UserRole;
 use App\Livewire\Settings\Company;
 use App\Models\AuditLog;
+use App\Models\Setting;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -156,6 +158,48 @@ class CompanyPageTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/configuracoes/empresa')->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/configuracoes/empresa')->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/configuracoes/empresa')->assertOk();
+    }
+
+    /** @return array<string, array{AccentPalette}> */
+    public static function paletas(): array
+    {
+        return array_combine(array_column(AccentPalette::cases(), 'value'), array_map(fn (AccentPalette $p) => [$p], AccentPalette::cases()));
+    }
+
+    #[DataProvider('paletas')]
+    public function test_escolher_a_cor_grava_avisa_a_pagina_e_a_tela_reabre_com_ela(AccentPalette $palette): void
+    {
+        $this->page()->set('accentPalette', $palette->value)
+            ->assertHasNoErrors()
+            ->assertDispatched('accent-changed', palette: $palette->value);
+
+        $this->assertSame($palette, CompanySettings::accentPalette());
+        $this->page()->assertSet('accentPalette', $palette->value);
+    }
+
+    public function test_cor_fora_da_lista_e_recusada_e_nada_e_gravado(): void
+    {
+        CompanySettings::setAccentPalette(AccentPalette::ROXO);
+
+        $this->page()->set('accentPalette', 'verde')->assertHasErrors(['accentPalette'])->assertSee('Escolha uma das cores.');
+
+        $this->assertSame(AccentPalette::ROXO, CompanySettings::accentPalette());
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function coresSalvasInvalidas(): array
+    {
+        return ['nada salvo' => [null], 'texto fora da lista' => ['verde'], 'numero' => [42]];
+    }
+
+    #[DataProvider('coresSalvasInvalidas')]
+    public function test_sem_cor_valida_salva_o_sistema_fica_no_oceano(mixed $saved): void
+    {
+        if ($saved !== null) {
+            Setting::put('company.accent_palette', $saved);
+        }
+
+        $this->assertSame(AccentPalette::OCEANO, CompanySettings::accentPalette());
     }
 
     /** @return array<string, array{string, mixed}> */

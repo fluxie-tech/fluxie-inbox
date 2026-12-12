@@ -2711,10 +2711,10 @@ Plano: `tasks/plan.md`, seção "Ideia 5" (tabela de valores e contraste lá). E
 - `Company`: `public string $accentPalette` lido no `mount`; `updatedAccentPalette()` com `authorize('admin')`, valida com `Rule::enum(AccentPalette::class)` (mensagem "Escolha uma das cores."), grava e `dispatch('accent-changed', palette: …)`.
 - `company.blade.php`: painel "Cor do sistema" entre Logotipo e "Nome e assinatura", subtítulo "Vale para todos. Muda a cor dos botões, da seleção e das suas mensagens; avisos e a Automação mantêm as cores próprias." Grade de 4 cartões no padrão do Tema (Aparência): `role="radiogroup" aria-label="Cor do sistema"`, `<label>` + `<input type="radio" class="peer sr-only" wire:model.live="accentPalette">`, nome visível, miniatura SVG `aria-hidden` com metade clara (`<g data-accent="x">`) e metade escura (`<g class="dark" data-accent="x">`): botão primário (`fill-accent` + barra `fill-accent-foreground`), bolha da equipe (`fill-bubble-out` + linhas de texto em hex fixo do `ink` de cada tema) e selo de não lidas (`fill-accent`); fundos em hex fixo como nas miniaturas do Tema. Oceano marcado "(padrão)".
 **Critérios:**
-- [ ] `CompanyPageTest`: escolher cada cor grava e a tela reabre com ela (data provider pelos casos do enum) e despacha `accent-changed` com o valor.
-- [ ] Valor fora da lista: erro de validação, nada gravado, `accentPalette()` segue a anterior.
-- [ ] `CompanySettings::accentPalette()` devolve Oceano sem nada salvo e com lixo salvo (data provider: nada, `'verde'`, `42`).
-- [ ] Teclado: setas trocam o cartão e gravam; anel de foco visível no cartão.
+- [x] `CompanyPageTest`: escolher cada cor grava e a tela reabre com ela (data provider pelos casos do enum) e despacha `accent-changed` com o valor.
+- [x] Valor fora da lista: erro de validação, nada gravado, `accentPalette()` segue a anterior.
+- [x] `CompanySettings::accentPalette()` devolve Oceano sem nada salvo e com lixo salvo (data provider: nada, `'verde'`, `42`).
+- [x] Teclado: setas trocam o cartão e gravam; anel de foco visível no cartão.
 **Verificação:** `php artisan test --filter='CompanyPage|SettingsForms|AccessibleNames|ViewConventions'`, PHPStan, Pint, `npm run build`.
 **Arquivos:** `app/Settings/CompanySettings.php`, `app/Livewire/Settings/Company.php`, `resources/views/livewire/settings/company.blade.php`, `tests/Feature/Livewire/CompanyPageTest.php`
 **Testes que mudam:** nenhum; casos novos no `CompanyPageTest`.
