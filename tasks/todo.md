@@ -1903,3 +1903,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Automação: o link Editar passa a usar `wire:navigate`. O módulo do editor vai para o `<head>` (`@push('head')`), que o Livewire espera antes de trocar o `<body>`. Ida e volta 3 vezes sem erro; `accumulateOnCtrl().destroy()` e o cancelamento do `matchMedia` evitam vazamento; sair no meio da montagem não deixa editor morto.
 - [x] Esqueleto do canvas enquanto o editor monta (entra depois de 300 ms), `aria-busy` e `role="status"` "Carregando o editor…".
 - [x] Contatos: fechar a ficha mandava 1 pedido (`$set`); com a mesma guarda das Etiquetas, 0.
+
+## Para depois (anotado pelo dono em 12/12; não começar sem pedido)
+- [ ] Atendimento anterior aberto pela coluna da direita da conversa (ex.: ticket 15 no staging): hoje sai da Fila, vai para o Histórico e abre lá a folha do ticket anterior. Deve abrir só a folha/painel lateral com o histórico do atendimento anterior por cima da conversa atual; ao fechar, continua na Fila com a mesma conversa aberta (sem trocar de página nem perder rascunho/rolagem).
+- [ ] Editor da Automação: avisar ao sair com alterações não salvas (antes e depois do wire:navigate o rascunho não salvo some sem aviso).
