@@ -1635,6 +1635,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
   - [x] Painel Testar: "Enviar" desabilitado depois do desfecho não mostra spinner (`:loading="false"`).
   - [x] Lista "Corrija antes de publicar/testar": itens de 24 px (44 no toque) com marcador alinhado.
   - [x] Ao abrir e em "Centralizar", o fluxo inteiro cabe na parte visível do canvas a 1024, 1280 e 1920 (sem o piso de zoom de 0,9: a 1024 e 1280 o zoom fica pequeno).
+  - [x] Ao abrir (e em "Organizar blocos"), se o fit der zoom < 0,7 usa 0,7 com o Início no canto superior esquerdo da área livre (`openingView`); "Centralizar" continua sem piso.
   - [x] Selo "Alterações não publicadas" quando o rascunho salvo difere da última versão (`Workflow::hasUnpublishedChanges`); checkbox "Fila geral" alinhado ao texto; "id:" técnico escondido; select da Condição chama "Verificar".
   - [x] Barra Testar, Salvar, Publicar; Testar com rascunho inválido marca os blocos; minimapa continua só a partir de 1536 px e `03-telas.md` diz isso.
 

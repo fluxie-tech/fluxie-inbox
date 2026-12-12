@@ -296,6 +296,11 @@ export function insetScale(height, inset, base = 0.9) {
     return height > inset ? base * (1 - inset / height) : base;
 }
 
+/** A vista ao abrir: o fit se der zoom legível (>= `min`); senão zoom `min` com o Início (`start`, no plano) no canto superior esquerdo da área livre abaixo da barra (`inset` px). */
+export function openingView(fit, start, inset, min = 0.7, margin = 24) {
+    return fit.k >= min ? fit : { k: min, x: margin - start.x * min, y: inset + margin - start.y * min };
+}
+
 /** Cópia do bloco para o ponto 40 px abaixo e à direita, sem ligações; o Início não se duplica. */
 export function duplicate(node, id) {
     if (node.type === 'inicio') return null;

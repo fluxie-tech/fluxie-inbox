@@ -156,6 +156,18 @@ test('insetScale: o enquadramento cabe na área livre abaixo da barra', async ()
     assert.equal(insetScale(0, 56), 0.9);
 });
 
+for (const [nome, fit, esperado] of [
+    ['o fit legível fica como está', { k: 0.8, x: 10, y: 20 }, { k: 0.8, x: 10, y: 20 }],
+    ['o fit no limite fica como está', { k: 0.7, x: 10, y: 20 }, { k: 0.7, x: 10, y: 20 }],
+    ['o fit pequeno vira zoom 0,7 com o Início no canto livre', { k: 0.3, x: 10, y: 20 }, { k: 0.7, x: 24 - 100 * 0.7, y: 70 + 24 - 50 * 0.7 }],
+]) {
+    test(`openingView: ${nome}`, async () => {
+        const { openingView } = await import('../../resources/js/flow-editor/appearance.js');
+
+        assert.deepEqual(openingView(fit, { x: 100, y: 50 }, 70), esperado);
+    });
+}
+
 test('os erros citam o nome do bloco, não o id interno; blocos de mesmo nome são numerados', () => {
     const nodes = [
         { id: 'n1', type: 'inicio', data: {} },

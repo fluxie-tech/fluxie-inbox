@@ -11,7 +11,7 @@ import { MinimapPlugin } from 'rete-minimap-plugin';
 import { getDOMSocketPosition } from 'rete-render-utils';
 import { LitElement, css, html } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
-import { History, ICONS, arrange, categoryOf, connectionPath, duplicate, hasPositions, insetScale, previewOf } from './appearance.js';
+import { History, ICONS, arrange, categoryOf, connectionPath, duplicate, hasPositions, insetScale, openingView, previewOf } from './appearance.js';
 import { BLOCKS, defaultData, outputsFor } from './nodes.js';
 import { fromGraph, toGraph } from './serialize.js';
 
@@ -291,12 +291,12 @@ export async function createEditor(container, graph, hooks) {
         }
 
         if (fit) {
-            await fitView();
+            await fitView(true);
         }
     }
 
-    /** Enquadra o fluxo todo na parte do canvas que a barra flutuante não cobre (o zoom mínimo é o do `restrictor`). */
-    async function fitView() {
+    /** Enquadra o fluxo todo na parte do canvas que a barra flutuante não cobre; com `legible` (ao abrir), zoom pequeno demais vira 0,7 com o Início no canto. */
+    async function fitView(legible = false) {
         // A barra flutuante cobre o topo do canvas (altura varia se quebrar linha): mede-se, não se fixa.
         const toolbar = container.parentElement?.querySelector('[role="toolbar"]');
         const inset = toolbar ? toolbar.offsetTop + toolbar.offsetHeight : 0;
@@ -307,6 +307,18 @@ export async function createEditor(container, graph, hooks) {
         const { x, y } = area.area.transform;
 
         await area.area.translate(x, y + inset / 2);
+
+        if (legible) {
+            const start = editor.getNodes().find((n) => n.type === 'inicio');
+            const position = start && area.nodeViews.get(start.id)?.position;
+            const view = position ? openingView({ k: area.area.transform.k, x: area.area.transform.x, y: area.area.transform.y }, position, inset) : null;
+
+            if (view && view.k !== area.area.transform.k) {
+                area.area.transform.x = view.x;
+                area.area.transform.y = view.y;
+                await area.area.zoom(view.k, 0, 0);
+            }
+        }
     }
 
     async function drawNodes(source) {
@@ -423,7 +435,7 @@ export async function createEditor(container, graph, hooks) {
                 await area.translate(id, position);
             }
 
-            await this.fit();
+            await fitView(true);
         },
 
         /** Marca em vermelho os blocos citados por erros de validação. */
