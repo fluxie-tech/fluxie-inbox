@@ -131,13 +131,14 @@ class TicketPolicyTest extends TestCase
             'mesclado' => ['mesclado', false],
             'ticket mais novo do par' => ['mais_novo', false],
             'atendente de outro setor' => ['outro_setor', false],
+            'setor desativado' => ['setor_desativado', false],
         ];
     }
 
     #[DataProvider('reabrir')]
     public function test_reopen_segue_a_regra_da_janela_do_par_e_do_setor(string $cenario, bool $expected): void
     {
-        $vendas = Sector::factory()->create();
+        $vendas = $cenario === 'setor_desativado' ? Sector::factory()->desativado()->create() : Sector::factory()->create();
         $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => $cenario !== 'inativo']);
 
         if ($cenario !== 'outro_setor') {
