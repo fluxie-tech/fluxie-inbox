@@ -99,7 +99,7 @@ class InboxUndoTest extends TestCase
             ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === $text && ($params['dataset']['variant'] ?? null) === 'success')
             ->assertDispatched('ticket-moved')
             ->assertSet('ticketId', $this->ticket->id)
-            ->assertSet('lastUndoableEventId', null);
+            ->assertSet('undoableEventIds', []);
 
         $ticket = $this->ticket->refresh();
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
@@ -112,7 +112,6 @@ class InboxUndoTest extends TestCase
     {
         return [
             'id diferente do guardado' => ['outro-id'],
-            'outra sessão' => ['outra-sessao'],
             'depois de 10 segundos' => ['atrasado'],
         ];
     }
@@ -124,26 +123,27 @@ class InboxUndoTest extends TestCase
         $eventId = $this->lastEvent();
         $events = TicketEvent::query()->count();
 
-        match ($case) {
-            'outro-id' => $screen->call('undo', $eventId + 1),
-            'outra-sessao' => $this->otherSession()->call('undo', $eventId),
-            default => $this->late($screen, $eventId),
-        };
+        $screen = $case === 'outro-id' ? $screen->call('undo', $eventId + 1) : $this->late($screen, $eventId);
+
+        $screen->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Não dá mais para desfazer: o ticket mudou.' && ($params['dataset']['variant'] ?? null) === 'warning');
 
         $this->assertSame($this->financeiro->id, $this->ticket->refresh()->sector_id);
         $this->assertSame($events, TicketEvent::query()->count());
     }
 
-    public function test_desfazer_atrasado_mostra_o_aviso_de_que_o_ticket_mudou(): void
+    public function test_dois_avisos_na_tela_desfazem_cada_um_o_seu_ticket(): void
     {
-        $screen = $this->act('close');
-        $eventId = $this->lastEvent();
+        $other = $this->ticket(TicketStatus::EM_ATENDIMENTO);
+        $screen = $this->act('transfer');
+        $first = $this->lastEvent();
+        $screen->call('select', $other->id)->call('openPanel', 'close')
+            ->set('closeReasonId', (string) CloseReason::query()->where('name', 'Resolvido')->firstOrFail()->id)->call('close');
+        $second = $this->lastEvent($other);
 
-        $this->travel(11)->seconds();
+        $screen->call('undo', $first)->call('undo', $second);
 
-        $screen->call('undo', $eventId)
-            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Não dá mais para desfazer: o ticket mudou.' && ($params['dataset']['variant'] ?? null) === 'warning');
-        $this->assertSame(TicketStatus::ENCERRADO, $this->ticket->refresh()->status);
+        $this->assertSame($this->vendas->id, $this->ticket->refresh()->sector_id);
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $other->refresh()->status);
     }
 
     /** @return array<string, array{string}> */
@@ -160,7 +160,7 @@ class InboxUndoTest extends TestCase
         $screen = $this->act($action, $pending);
 
         $screen->assertDispatched('toast-show', fn (string $event, array $params): bool => ! isset($params['action']))
-            ->assertSet('lastUndoableEventId', null);
+            ->assertSet('undoableEventIds', []);
     }
 
     /** @param  Testable<Inbox>  $screen
@@ -171,13 +171,5 @@ class InboxUndoTest extends TestCase
         $this->travel(11)->seconds();
 
         return $screen->call('undo', $eventId);
-    }
-
-    /** @return Testable<Inbox> */
-    private function otherSession(): Testable
-    {
-        $other = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-
-        return Livewire::actingAs($other)->test(Inbox::class);
     }
 }

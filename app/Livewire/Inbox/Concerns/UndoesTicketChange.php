@@ -13,14 +13,17 @@ use Livewire\Attributes\On;
  */
 trait UndoesTicketChange
 {
-    /** O evento da última transferência ou encerramento que ofereceu "Desfazer"; o aviso só vale para ele. */
+    /** Os eventos das últimas transferências e encerramentos que ofereceram "Desfazer" (avisos empilhados); o clique só vale para um deles. */
     #[Locked]
-    public ?int $lastUndoableEventId = null;
+    /** @var list<int> */
+    public array $undoableEventIds = [];
 
     /** O aviso de 6 s; com `$undoEventId`, traz o "Desfazer" que chama `undo` (ação feita na triagem da Automação não se desfaz: sem id). */
     private function toast(string $text, ?string $variant, ?int $undoEventId): void
     {
-        $this->lastUndoableEventId = $undoEventId;
+        if ($undoEventId !== null) {
+            $this->undoableEventIds = array_slice([...$this->undoableEventIds, $undoEventId], -10);
+        }
 
         Flux::toast(
             text: $text,
@@ -30,12 +33,13 @@ trait UndoesTicketChange
         );
     }
 
-    /** Só vale para o último aviso desta tela e para quem fez a ação; recusado vira aviso, não erro 403. */
+    /** Só vale para um aviso desta tela e para quem fez a ação; recusado vira aviso, não erro 403. */
     #[On('ticket-undo')]
     public function undo(int $eventId): void
     {
-        $event = $eventId === $this->lastUndoableEventId ? TicketEvent::query()->find($eventId) : null;
-        $this->lastUndoableEventId = null;
+        $known = in_array($eventId, $this->undoableEventIds, true);
+        $event = $known ? TicketEvent::query()->find($eventId) : null;
+        $this->undoableEventIds = array_values(array_diff($this->undoableEventIds, [$eventId]));
 
         if ($event === null || ! $this->user()->can('undo', $event) || ! app(UndoTicketChange::class)($event, $this->user())) {
             Flux::toast(text: 'Não dá mais para desfazer: o ticket mudou.', variant: 'warning', duration: 6000);
