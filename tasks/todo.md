@@ -2324,12 +2324,12 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - `AutoCloseCandidates::ids`: o mesmo corte em SQL, com `greatest(lm.sent_at, coalesce(tickets.reopened_at, lm.sent_at))` nos dois ramos do `case`. O pré-filtro continua nunca deixando de fora um vencido.
 - Nada grava `reopened_at` ainda (é a 100); com a coluna nula, o comportamento é o de hoje.
 **Critérios:**
-- [ ] Cenários (data provider, relógio e pré-filtro juntos), com a última mensagem nossa e velha:
+- [x] Cenários (data provider, relógio e pré-filtro juntos), com a última mensagem nossa e velha:
   - `reopened_at` recente: `NONE` e fora dos candidatos;
   - `reopened_at` mais velho que o prazo X: entra e avisa ou encerra como hoje;
   - marca de aviso anterior à reabertura: não vale (conta X desde a reabertura);
   - `reopened_at` nulo: igual a hoje.
-- [ ] Os testes atuais de `AutoCloseClockTest` e `AutoCloseCandidatesTest` passam sem ajuste.
+- [x] Os testes atuais de `AutoCloseClockTest` e `AutoCloseCandidatesTest` passam sem ajuste.
 **Verificação:** `php artisan test --filter='AutoCloseClock|AutoCloseCandidates|AutoCloseEcho|PauseAutoClose|CloseInactiveTickets'`, `php artisan migrate` num banco de teste, PHPStan e Pint
 **Arquivos:** `database/migrations/2026_12_12_000001_add_reopened_at_to_tickets.php` (novo), `app/Models/Ticket.php`, `app/Services/AutoClose/AutoCloseClock.php`, `app/Services/AutoClose/AutoCloseCandidates.php`, `tests/Feature/AutoClose/AutoCloseClockTest.php` (e o cenário do pré-filtro em `AutoCloseCandidatesTest.php`)
 **Testes que mudam:** ganham cenários; nenhum é apagado.

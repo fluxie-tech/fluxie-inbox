@@ -34,22 +34,29 @@ class AutoCloseClock
             return AutoCloseStep::NONE;
         }
 
+        $from = $this->countFrom($ticket, $last);
         $open = $this->hours->isOpen($now);
         $farewellWaits = $canMessage && $this->config->farewellEnabled && ! $open;
         $warnedAt = $ticket->auto_close_warned_at;
 
         // Com marca válida só vale o Y a partir do aviso, mesmo com o aviso desligado depois ou o canal parado (decisão do controlador).
-        if ($warnedAt !== null && $warnedAt->gt($last->sent_at)) {
+        if ($warnedAt !== null && $warnedAt->gt($from)) {
             return $this->closeWhen($now >= $this->due($warnedAt, $this->config->closeAfterWarnMinutes), $farewellWaits);
         }
 
-        $idle = $now >= $this->due($last->sent_at, $this->config->idleMinutes);
+        $idle = $now >= $this->due($from, $this->config->idleMinutes);
 
         if ($canMessage && $this->config->warnEnabled) {
             return $idle && $open ? AutoCloseStep::WARN : AutoCloseStep::NONE;
         }
 
         return $this->closeWhen($idle, $farewellWaits);
+    }
+
+    /** Reaberto, o prazo recomeça: conta da reabertura se ela for posterior à última mensagem. */
+    private function countFrom(Ticket $ticket, Message $last): CarbonInterface
+    {
+        return $ticket->reopened_at !== null && $ticket->reopened_at->gt($last->sent_at) ? $ticket->reopened_at : $last->sent_at;
     }
 
     /** Encerra se venceu, a não ser que a despedida ligada esteja esperando o horário de atendimento. */
