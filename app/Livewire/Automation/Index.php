@@ -165,9 +165,13 @@ class Index extends Component
                 $linked->has($workflow->id) => 'Ativo',
                 default => 'Publicado',
             }]),
-            'triggers' => $workflows->mapWithKeys(fn (Workflow $workflow): array => [$workflow->id => $linked->has($workflow->id)
-                ? 'Toda conversa nova no WhatsApp '.Arr::join($linked[$workflow->id]->pluck('name')->all(), ', ', ' e ')
-                : 'Sem canal: não atende nenhuma conversa nova']),
+            'triggers' => $workflows->mapWithKeys(function (Workflow $workflow) use ($linked): array {
+                $on = $linked->get($workflow->id);
+
+                return [$workflow->id => $on === null
+                    ? 'Sem canal: não atende nenhuma conversa nova'
+                    : 'Toda conversa nova no WhatsApp '.Arr::join($on->pluck('name')->all(), ', ', ' e ')];
+            }),
             'summaries' => $workflows->mapWithKeys(fn (Workflow $workflow): array => [$workflow->id => $this->summary($workflow->draft, $menuIds, $existingIds)]),
             'channels' => $channels,
             'templates' => WorkflowTemplates::all(),
