@@ -1,3 +1,127 @@
+# PR A — folha do atendimento anterior, aviso de rascunho, Conectado de novo
+
+Branch `feat/folha-anterior-rascunho-reconectado` (a partir de `origin/main`). Uma PR só, quando o dono pedir. Tarefas 84 a 91 em `tasks/todo.md` (seção "PR A"). Ela cobre os dois itens de "Para depois (anotado pelo dono em 12/12)" do `todo.md`. Aqueles `[ ]` ficam como estão e só se marcam depois do merge.
+
+## Decisões do dono (12/12, fechadas)
+
+1. **Atendimento anterior (Inbox, coluna Detalhes).**
+   - Clicar num atendimento anterior encerrado abre uma folha sobre a conversa atual: flyout à direita no desktop e folha de baixo no celular (`dialog.sheet`, `sheet-history.js`).
+   - Mostra a conversa só leitura, o protocolo, as datas, o setor e o motivo, mais um link discreto "Abrir no Histórico".
+   - Ao fechar (X, Esc, véu, Voltar no celular), a pessoa continua na Fila, na mesma conversa, sem recarregar.
+   - Reusa a transcrição do Histórico.
+2. **Editor da Automação com mudança não salva.**
+   - Ao sair por link (`wire:navigate`) ou pelo Voltar do navegador, abre o diálogo "Sair sem salvar?" com "Salvar e sair", "Sair sem salvar" e "Continuar editando".
+   - Ao fechar ou recarregar a aba, aparece o aviso do navegador (`beforeunload`).
+   - Sem mudança, nada aparece.
+3. **Ideia 6 ("Conectado de novo"):** segue `docs/redesenho/04-ideias.md` sem empurrar o layout, no mesmo lugar do aviso de problema de hoje.
+4. **Contatos:** a paginação esmaece e põe `aria-busy`, alinhada com a Auditoria.
+5. **`?ticket=` velho no desktop:** investigar; corrigir só se for bug.
+6. **IA depois da v1** (`docs/automacao-e-ia.md`): nada aqui fecha portas. A folha mostra o autor de cada mensagem pelo mesmo componente da conversa.
+
+## O que o código mostra (base das tarefas)
+
+- **Atendimento anterior hoje.**
+  - O cartão é `x-link-card` em `livewire/contacts/contact-card-compact-more.blade.php:23`.
+  - O destino vem de `ContactCardData::links()` (`app/Services/Contacts/ContactCardData.php:59-75`): encerrado vai a `historico?ticketId=`, aberto faz `$parent.select` e o resto vai a `/inbox?ticket=`.
+  - O `x-link-card` já vira `<button>` quando recebe `wire:click`, então o componente não muda.
+  - O Histórico monta a conversa com `HistoryTicketView::for()` (filtra por `inHistoryOf`, até 200 mensagens) e `@include('livewire.inbox.transcript', [..., 'readonly' => true])` (`history/index.blade.php:198`). O autor sai de `TranscriptTimeline`/`MessageAuthor` e a bolha da Automação tem selo próprio (`timeline.blade.php:53`). É o mesmo caminho que a IA vai usar.
+- **Transcrição no modo só leitura:** o `@include` precisa de `$conversation`, `$quoted`, `$tz`, `readonly` e `$ticketId` (`ticketChannel` em `transcript.blade.php`). O aviso "Mostrando as últimas 200 mensagens" e a coluna rolável (`flex-col-reverse`, `reading-column`) ficam em `history/index.blade.php:190-198`, fora do `@include`: a folha os repete.
+- **Ficha de Contatos:** é `flux:modal variant="flyout"` com `sheet-full` (`contacts/index.blade.php:102`).
+- **Painel do Histórico:** tem 640 px (`history/index.blade.php:157`).
+- **Inbox::open():** zera rascunho, anexos e painel e pode marcar como visto (`app/Livewire/Inbox/Inbox.php:89-109`). Por isso a folha **não** passa por ele.
+- **Editor da Automação.**
+  - Já existe `dirty` (`resources/js/flow-editor.js:50`, ligado no `onChange` e desligado por `save`, `publish` e `restore`) e o texto "Alterações não salvas" (`automation/editor.blade.php:30`).
+  - Ainda não há guarda de saída.
+  - O `history-fresh.js` faz `preventDefault` + `location.reload()` no Voltar/Avançar para `/automacao(/id)`. Com `beforeunload` armado, isso mostraria o aviso nativo em vez do diálogo.
+  - O `confirm-dialog.js` só tem dois botões.
+- **Aviso de problema hoje.**
+  - Não há faixa: o `livewire/alerts/banner.blade.php` só publica o estado e não ocupa altura (decisão 1 de 11/12, tarefas 41 a 41d).
+  - "Reconectando" (primeiros 30 s) não mostra nada (`alerts.js:213`).
+  - Depois disso, e com WhatsApp caído, aparece o **toast que fica** (`components/alert-toast.blade.php`, `popover="manual"` na camada de cima, `@persist` em `layouts/app/sidebar.blade.php:100`), que não empurra o layout.
+  - A regra está em `alerts-rules.js` (`toastKinds`, `closedAfter`).
+  - O `alert-dismiss.js` e a faixa que a ideia 6 cita já não existem.
+  - O `down` (WhatsApp) esvazia numa aba aberta pelo evento que já existe: o Banner se redesenha com `.channel.status` (`app/Livewire/Alerts/Banner.php:30`). O servidor não ganha evento novo, e o teste que o documento previa não se aplica.
+  - "WhatsApp voltou" já é um evento em "Recentes" do sino (`app/Livewire/Alerts/Bell.php:230`).
+- **Paginação.**
+  - Contatos (`target="search"`, `contacts/index.blade.php:29`) e Histórico (`target="q,period,…,clearFilters"`, `history/index.blade.php:95`) usam `->links()` do Livewire sem os métodos de página no `target`.
+  - A Auditoria tem `page,gotoPage,nextPage,previousPage` (`audit/index.blade.php:26`).
+  - O Histórico tem o mesmo defeito e entra na mesma tarefa.
+  - O Log do sistema não tem `loading-region` (fica de fora).
+- **`?ticket=` no desktop.**
+  - O `Inbox` não tem `#[Url]`: o `mount()` só lê o `?ticket=` de quem chega por link.
+  - Quem escreve a URL é o `inbox-history.js`, só abaixo de `lg`: `planSync` devolve `none` quando `!narrow`.
+  - Isso é a **decisão 6 da Fase 3**: o Voltar fecha folha, depois conversa, só no celular (todo.md, tarefa 30).
+  - **Não é decidido** o efeito colateral: quem chega por link (Ctrl+K, cartão de ligação, alerta) fica com o `?ticket=` do primeiro ticket. O F5 reabre esse ticket, não o da tela, e copiar a URL compartilha o ticket errado. É bug; a correção não muda o Voltar (tarefa 85, pergunta A1).
+
+## Arquitetura
+
+- **Folha do atendimento anterior (86 e 87).**
+  - É um componente Livewire pequeno e separado: `App\Livewire\Inbox\PreviousTicket`, montado uma vez em `inbox.blade.php`, **fora** do `<aside id="ticket-details">`.
+  - O cartão dispara `$dispatch('previous-ticket', { id })`. O componente lê por `HistoryTicketView::for()` e desenha um `flux:modal variant="flyout" position="right"` com classe `sheet`: abaixo de `lg` é a folha da Fase 3, e o `sheet-history.js` já cuida do Voltar e da saída por `wire:navigate`.
+  - Largura de 640 px no desktop, a mesma do painel do Histórico.
+  - O `Inbox` não recebe nenhum pedido: `ticketId`, rascunho, anexos e visto ficam intactos.
+  - **Não** aninhar `x-ticket-details`: o id é fixo e a ficha listaria os anteriores de novo. O cabeçalho da folha tem só protocolo, datas, setor, motivo e resumo.
+- **Escopo do link.**
+  - Muda só "Inbox (ficha compacta, não só leitura), encerrado que a pessoa lê": vira `preview`, sem `href`.
+  - Aberto (`select`), a ficha de Contatos e o painel do Histórico ficam como estão.
+- **Guarda de saída do editor (88 e 89).**
+  - Um módulo `resources/js/flow-editor/leave-guard.js`: uma regra pura (`planLeave`, testável no node) e os ouvintes.
+  - Ouve `livewire:navigate` (link e Voltar) **antes** do `history-fresh.js`, que passa a ignorar um evento já cancelado.
+  - O `beforeunload` fica ligado só enquanto `dirty` e é desarmado antes de qualquer saída confirmada.
+  - O diálogo de três botões fica no próprio `editor.blade.php`, porque o `confirm-dialog` tem dois.
+  - **Antes de codar:** conferir no Context7 (Livewire 4, eventos de navegação) que `livewire:navigate` é cancelável e o que traz em `detail` (`url`, `history`, `cached`). O `history-fresh.js` já depende disso.
+- **Conectado de novo (90 e 91).**
+  - Adaptação explícita da ideia 6: "faixa de problema" passa a ser "toast que fica de queda" e "o mesmo lugar" é o `x-alert-toast`.
+  - O aviso `ok` troca o de queda no mesmo popover. Não empilha e não empurra nada.
+  - A regra de quando mostrar fica pura em `alerts-rules.js`.
+  - O anúncio sai por uma região `role="status"` que já está no DOM e fica fora do popover fechado. Um popover fechado não anuncia.
+- **URL do desktop (85):** `replaceState` (nunca `pushState`) para o `?ticket=` acompanhar a conversa da tela, acertando também o estado que o Livewire guarda (`alpine.url`, como o `seed` de todo.md:726). Abaixo de `lg` e o Histórico não mudam.
+
+## Tarefas
+
+Ver `tasks/todo.md`, seção "PR A".
+
+- 84 Paginação de Contatos e do Histórico esmaece (XS)
+- 85 URL do desktop acompanha a conversa [testes] [doubt]
+- Checkpoint AE
+- 86 Atendimento anterior: componente e permissão [testes] [doubt]
+- 87 Atendimento anterior: a folha no Inbox e o cartão que a abre [testes] [doubt]
+- Checkpoint AF
+- 88 Editor: aviso ao sair por link e ao fechar a aba [testes] [doubt]
+- 89 Editor: Voltar do navegador com mudança não salva [testes] [doubt]
+- Checkpoint AG
+- 90 Conectado de novo: a regra [testes]
+- 91 Conectado de novo: o aviso no toast
+- Checkpoint final da PR A
+
+Ordem pelos arquivos em comum: 86 → 87 (componente), 88 → 89 (`leave-guard.js`) e 90 → 91 (`alert-toast`). Os grupos são independentes entre si. O link do cartão muda junto com o gatilho, na 87; assim o cartão nunca fica sem abrir entre as duas tarefas.
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| A 390 o gatilho fica dentro da folha de detalhes (`<aside>` com `x-trap`): o trap pode brigar com o foco do `<dialog>`, e o Voltar precisa fechar primeiro a folha nova, depois a de detalhes | Alto | 87 com [doubt]; o `ticket-details.js` já baixa o trap com `modal-open`, então conferir se o `flux:modal` o dispara; `tests/js/ticket-details-trap`, `inbox-history` e `sheet-history` verdes; conferente a 390 com toque |
+| Duas transcrições na mesma página | Médio | O `@include` da transcrição traz `ticketChannel($ticketId)`, que segura o canal `private-ticket.N` do ticket anterior enquanto a folha existe (o store conta `hold`/`release`, então o canal da conversa atual não cai), e um `conversationContextMenu` com ouvintes em `window` (o Esc só é consumido com menu aberto; no só leitura não há menu). Os ids de mensagem são de tickets diferentes (`quote-jump.js` usa `getElementById('message-N')`). Na 87: console sem erro de autorização de canal, "sem ids repetidos" e o Esc fechando só a folha |
+| `links()` usa `readableBy`, e a folha usa `inHistoryOf` | Médio | Critério da 86: ticket nulo vira "Este atendimento não está disponível", sem 403 e sem derrubar a Fila |
+| Guarda × `history-fresh.js` × `beforeunload`: aviso nativo no lugar do diálogo, ou laço no Voltar | Alto | Ordem dos ouvintes e desarme antes de sair (89); cenários puros em `tests/js`; conferir ida e volta 3 vezes |
+| Toast `ok` sem anúncio (região dentro de popover fechado) ou anunciado duas vezes | Médio | Região `role="status"` persistente fora do popover; o sino não fala o "WhatsApp voltou" |
+| `replaceState` no desktop dessincroniza o estado do Livewire e o `wire:navigate` de volta reabre o ticket velho | Médio | 85 com [doubt]; acertar `alpine.url`; testes de `planSync` |
+
+## Perguntas em aberto
+
+- **A1. `?ticket=` no desktop** (tarefa 85, escrita para A):
+  - A. Acompanha a conversa da tela com `replaceState`, sem entrada nova no histórico, e sai quando a conversa fecha. **Recomendado:** o F5 e a URL copiada levam ao que está na tela, igual ao celular, e o Voltar continua como a decisão 6.
+  - B. Some depois do `mount()`: a URL do desktop fica sempre `/inbox`.
+- **A2. "Conectado de novo" depois de a pessoa fechar o toast de queda** (tarefa 90, escrita para A):
+  - A. Mostra, porque o aviso de problema chegou a aparecer nesta aba. **Recomendado:** fechar o toast não tira o valor de saber que voltou.
+  - B. Só mostra se o toast de queda ainda estava aberto.
+- **A3. Reduced-motion** (tarefa 91, escrita para A). O texto da decisão ("some na hora com reduced-motion") e o do documento ("some em 4 s, ou na hora com reduced-motion e sem animação") são ambíguos:
+  - A. Fica os 4 s e sai sem transição. **Recomendado:** quem pede menos movimento continua vendo o aviso. É uma interpretação.
+  - B. Com reduced-motion o aviso some na hora: não aparece na tela e fica só o anúncio do leitor de tela. É a leitura literal.
+- **A4. Confirmação: "Conectado de novo" só depois de queda longa** (tarefas 90 e 91, escritas para A). O documento parte de uma faixa "Reconectando" que aparecia na hora. Ela não existe mais: hoje os primeiros 30 s não mostram nada (decisão 1 de 11/12, `alerts.js:213`). Com a regra "só se o aviso de problema apareceu", uma queda curta, que era o caso principal do documento, não gera aviso.
+  - A. Só depois de o toast de queda ter aparecido, ou seja, queda do servidor com mais de 30 s ou WhatsApp caído. **Recomendado:** é a regra do documento aplicada ao que existe, e não aparece um "voltou" para um problema que a pessoa não viu.
+  - B. Também depois de "Reconectando" curto, sem aviso anterior. Contradiz a regra do documento e pede outra decisão sobre mostrar algo nos primeiros 30 s.
+
 # Plano de implementação: Redesenho 2026-12 · Fase 1 (Fundação)
 
 Especificação: `design-system-novo/` (vai para `docs/redesenho/` na tarefa 2). Inventário das telas: `docs/redesenho/05-inventario.md`.

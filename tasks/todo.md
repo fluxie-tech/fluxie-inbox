@@ -1924,3 +1924,195 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Esqueleto de Auditoria, Histórico, Relatórios e Contatos só depois de 1 s (`.delay.longest` no `loading-region`); esmaecido, `aria-busy` e `role="status"` seguem em 100 ms.
 - [x] Abas da Fila (`data-test="queue-tabs"`) ganham os 44 px no toque pelo mesmo `::before` do segmentado de Relatórios e da densidade; no desktop nada muda.
 - [x] Celular: o esqueleto da conversa entra no mesmo quadro da coluna (`x-bind:hidden` no lugar de `x-show`, que mostra só no `requestAnimationFrame` seguinte).
+
+# Tarefas: PR A — folha do atendimento anterior, aviso de rascunho, Conectado de novo
+
+Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental-implementation` + `frontend-ui-engineering` + `test-driven-development`; `doubt-driven-development` no pedido ao `revisor` nas tarefas [doubt]; `revisor-de-testes` antes das tarefas [testes]. Comandos: `php artisan test --filter …`, `node --test tests/js/<arquivo>.test.mjs`, `npm run build`. Cobre os dois itens de "Para depois (12/12)" (não marcar aqui; só depois do merge).
+
+## Tarefa 84: Paginação de Contatos e do Histórico esmaece (XS)
+**Descrição:** acrescentar `page,gotoPage,nextPage,previousPage` ao `target` do `x-loading-region`, como na Auditoria (`audit/index.blade.php:26`). Contatos (`contacts/index.blade.php:29`) foi achado no staging. O Histórico (`history/index.blade.php:95`) tem o mesmo defeito e entra junto. O Log do sistema não tem `loading-region` e fica de fora.
+**Critérios:**
+- [ ] Em Contatos e no Histórico, ir para as páginas 2 e 3 (números, "Próxima" e "Anterior") esmaece a lista a partir de 100 ms e põe `aria-busy`, com "Carregando…" no `role="status"`. Passado 1 s, entra o esqueleto, como na busca.
+- [ ] A busca, os filtros e o abrir da ficha continuam como hoje.
+**Verificação:** suíte verde; DevTools com Network em Slow 4G a 1280 e a 390. Sem teste novo: `wire:target` é marcação (CLAUDE.md).
+**Arquivos:** `resources/views/livewire/contacts/index.blade.php`, `resources/views/livewire/history/index.blade.php`
+**Testes que mudam:** nenhum.
+**Depende de:** nada
+**Tamanho:** XS
+
+## Tarefa 85: URL do desktop acompanha a conversa  [testes] [doubt]
+**Descrição:** pergunta A1, escrita para a opção A. A partir de `lg` no Inbox, o `planSync` de `inbox-history.js` passa a devolver `replace` quando o `?ticket=` da URL difere da conversa da tela. Ele nunca devolve `push` (o Voltar continua como a decisão 6 da Fase 3). O `replace` acerta também o estado do Livewire (`alpine.url`, como o `seed` de todo.md:726). Com B, a tarefa vira "remover `?ticket=` depois do `mount()`" nos mesmos arquivos.
+**Critérios:**
+- [ ] A 1280, abrir uma conversa a partir de `/inbox` sem parâmetro põe `?ticket=ID` sem entrada nova.
+- [ ] Chegar por `/inbox?ticket=A` e abrir B troca a URL para `?ticket=B` sem entrada nova. O Voltar sai do Inbox como hoje, e o F5 reabre B.
+- [ ] Redimensionar de 1280 para 390 com a conversa aberta, e de volta, não empilha entradas nem fecha a conversa: o Voltar segue a regra da largura em que está.
+- [ ] Fechar a conversa tira o parâmetro. Ir a outra tela por `wire:navigate` e voltar não reabre A.
+- [ ] Abaixo de `lg` e no Histórico (`wide`), nada muda: os cenários atuais de `tests/js/inbox-history.test.mjs` continuam passando.
+**Verificação:** `node --test tests/js/inbox-history.test.mjs`, com cenários novos de `planSync` no desktop (data provider: mesma conversa, outra conversa, conversa fechada, primeira leitura); suíte JS inteira; DevTools a 1280 e a 390.
+**Arquivos:** `resources/js/inbox-history.js`, `tests/js/inbox-history.test.mjs`
+**Testes que mudam:** só os cenários novos; os de `narrow` e `wide` não mudam.
+**Depende de:** nada
+**Tamanho:** S
+
+### Checkpoint AE (84 e 85)
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 85 (estado do histórico do navegador × Livewire).
+
+## Tarefa 86: Atendimento anterior: componente e permissão  [testes] [doubt]
+**Descrição:**
+- **Componente novo:** `App\Livewire\Inbox\PreviousTicket`, com `$ticketId` público (a transcrição incluída precisa dele).
+- **Leitura:** ouve `previous-ticket` (`{ id }`) e lê por `HistoryTicketView::for($user, $id)`, que já filtra por `inHistoryOf`.
+- **A view entra mínima,** só com o que o teste precisa; o visual é a 87.
+- **Fica de fora desta tarefa:** nenhum cartão aponta para o componente ainda. O link e o gatilho mudam juntos na 87, então a tela de hoje não muda aqui.
+- **Nada passa por `Inbox::open()`:** ele zera rascunho e anexos e marca como visto.
+**Critérios:**
+- [ ] O componente recebe o ticket só quando a pessoa o lê no histórico. Ticket de outro setor para o atendente, ticket ainda aberto ou id inexistente dão "Este atendimento não está disponível": sem 403 e sem derrubar a Fila (data provider com os papéis).
+- [ ] Abrir a folha não grava nada: o visto (`agent_seen_at`), os `ticket_events` e o ticket aberto no Inbox continuam como estavam.
+**Verificação:** `--filter PreviousTicket`; suíte inteira.
+**Arquivos:** `app/Livewire/Inbox/PreviousTicket.php` (novo), `resources/views/livewire/inbox/previous-ticket.blade.php` (novo), `tests/Feature/Inbox/PreviousTicketTest.php` (novo)
+**Testes que mudam:** só o novo `PreviousTicketTest`: um teste de permissão com data provider e um de "não grava nada".
+**Depende de:** nada
+**Tamanho:** S
+
+## Tarefa 87: Atendimento anterior: a folha no Inbox e o cartão que a abre  [testes] [doubt]
+**Descrição:**
+- **Link:** `ContactCardData::links()` passa a dar `preview: true` e `href` nulo no Inbox (ficha compacta e não só leitura) para o encerrado que a pessoa lê. O aberto (`select`), a ficha de Contatos e o painel do Histórico não mudam.
+- **Desenho:** `flux:modal variant="flyout" position="right"` com classe `sheet`. No desktop tem 640 px, a mesma largura do painel do Histórico; abaixo de `lg` é a folha da Fase 3, com o `sheet-history.js` como está.
+- **Onde monta:** o componente da 86 entra uma vez em `inbox.blade.php`, fora do `<aside id="ticket-details">`.
+- **Gatilho:** em `contact-card-compact-more.blade.php`, o `x-link-card` do item com `preview` recebe `wire:click="$dispatch('previous-ticket', { id: … })"` e vira `<button>`.
+- **Cabeçalho:** protocolo (mono), aberto e encerrado em, setor, motivo e, se houver, o resumo.
+- **Corpo:** `@include('livewire.inbox.transcript', [..., 'readonly' => true])`, o mesmo do Histórico, dentro da mesma coluna rolável (`flex-col-reverse`, `reading-column`, `history/index.blade.php:190-198`). O aviso "Mostrando as últimas 200 mensagens" (`$hasMore`/`$limit`) fica fora do `@include` e é repetido. O autor de cada mensagem e o selo da Automação vêm de lá, e é por esse caminho que a IA vai entrar.
+- **Rodapé:** link discreto "Abrir no Histórico" (`route('historico', ['ticketId' => …])`, `wire:navigate`).
+- **O que não fazer:** não aninhar `x-ticket-details` nem duplicar a transcrição.
+**Critérios:**
+- [ ] No `ContactCardDataTest::modos`, só o cenário "inbox, encerrado" muda (de `historico` para a folha); os outros cinco ficam iguais.
+- [ ] Clicar num anterior encerrado abre a folha sobre a conversa atual, com retorno em até 100 ms (esqueleto ou cartão esmaecido com `aria-busy`) e sem quadro vazio. A Fila e a conversa não recarregam.
+- [ ] Fechar (X, Esc, véu, arrastar; Voltar a 390) volta à mesma conversa, com rascunho, anexos e rolagem intactos e o foco no cartão que abriu.
+  - A 390, com a folha de detalhes aberta, a folha nova abre por cima.
+  - O Voltar fecha primeiro a nova, depois a de detalhes.
+- [ ] Acessibilidade:
+  - título da folha como nome acessível;
+  - foco preso na folha;
+  - X e "Abrir no Histórico" com 44 px no toque e foco visível.
+- [ ] Sem ids repetidos na página com as duas transcrições. O console fica sem erro de autorização de canal: o `ticketChannel` do `@include` segura o `private-ticket.N` do anterior enquanto a folha existe, e o canal da conversa atual continua.
+- [ ] "Abrir no Histórico" fecha a folha antes de navegar (`leaveDialog`).
+**Verificação:**
+- `node --test tests/js/ticket-details-trap.test.mjs tests/js/inbox-history.test.mjs tests/js/sheet-history.test.mjs` e a suíte.
+- DevTools a 1280 e a 390 com toque, claro e escuro.
+- Conferir se o `flux:modal` dispara `modal-open`, que baixa o trap da folha de detalhes (`ticket-details.js`, `modal`). Se não disparar, o gatilho o dispara.
+**Arquivos:** `resources/views/livewire/inbox/previous-ticket.blade.php`, `resources/views/livewire/inbox/inbox.blade.php`, `resources/views/livewire/contacts/contact-card-compact-more.blade.php`, `app/Services/Contacts/ContactCardData.php`, `tests/Feature/Contacts/ContactCardDataTest.php` e, só se a `.sheet` precisar de ajuste no flyout, `resources/css/app.css`
+**Testes que mudam:**
+- `ContactCardDataTest`: cenário "inbox, encerrado".
+- `ContactCardCompactTest::test_mostra_so_os_5_ultimos_e_o_link_ao_historico`: o `revisor-de-testes` vê se ele confere o `href` do encerrado.
+- O foco e a folha ficam no DevTools e nos `tests/js` existentes.
+**Depende de:** 86
+**Tamanho:** M
+
+### Checkpoint AF (86 e 87)
+- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [ ] Doubt-driven sobre a 86 (permissão) e a 87 (folha sobre folha a 390).
+- [ ] `conferente-visual` a 1280 e a 390 (toque), claro e escuro:
+  - abrir e fechar a folha pelos cinco caminhos;
+  - o foco volta ao cartão;
+  - o rascunho fica;
+  - conversa com mensagens da equipe e da Automação;
+  - "Abrir no Histórico".
+
+## Tarefa 88: Editor: aviso ao sair por link e ao fechar a aba  [testes] [doubt]
+**Descrição:**
+- **Módulo novo:** `resources/js/flow-editor/leave-guard.js`, com uma regra pura (`planLeave`) e os ouvintes.
+- **Liga e desliga:** o `flow-editor.js` liga a guarda quando `dirty` muda e a solta no `destroy()`.
+- **Diálogo:** "Sair sem salvar?" fica no `editor.blade.php`, com três botões. O `confirm-dialog` tem só dois.
+- **Antes de codar:** conferir no Context7 (Livewire 4, eventos de navegação) que `livewire:navigate` é cancelável e o que vem em `detail`.
+**Critérios:**
+- [ ] Com mudança não salva, qualquer saída por `wire:navigate` abre o diálogo: menu, "← Automação", Ctrl+K, link do sino. Sem mudança, nada aparece, inclusive logo depois de Salvar, Validar, Publicar e Restaurar versão.
+- [ ] Os botões do diálogo:
+  - **"Salvar e sair"** usa o mesmo `save()`. Com `result.saved` falso, fica no editor, fecha o diálogo e mostra os erros; com sucesso, segue para o destino.
+  - **"Sair sem salvar"** segue sem gravar.
+  - **"Continuar editando"** é o foco inicial e também vale para o Esc. Fica no editor e devolve o foco ao gatilho, ou ao canvas se o gatilho sumiu.
+- [ ] Fechar ou recarregar a aba com mudança mostra o aviso do navegador. O ouvinte `beforeunload` só existe enquanto há mudança, é desarmado antes de uma saída confirmada e não sobra depois de ir e voltar 3 vezes.
+**Verificação:** `node --test tests/js/flow-leave-guard.test.mjs` (novo; data provider: com e sem mudança, cada origem, cada escolha, salvar recusado) e `tests/js/flow-editor-register.test.mjs`; DevTools a 1280.
+**Arquivos:** `resources/js/flow-editor/leave-guard.js` (novo), `resources/js/flow-editor.js`, `resources/views/livewire/automation/editor.blade.php`, `tests/js/flow-leave-guard.test.mjs` (novo)
+**Testes que mudam:** só o novo `flow-leave-guard.test.mjs`; o `flow-editor-register.test.mjs` tem de continuar passando.
+**Depende de:** nada
+**Tamanho:** M
+
+## Tarefa 89: Editor: Voltar do navegador com mudança não salva  [testes] [doubt]
+**Descrição:**
+- **O problema:** no Voltar e no Avançar a URL já trocou quando o `livewire:navigate` chega (comentário do `history-fresh.js`).
+- **O que a guarda faz:** cancela, repõe a entrada do editor uma vez e abre o mesmo diálogo da 88.
+- **Ordem dos ouvintes:** a guarda decide antes do `history-fresh.js`, que passa a ignorar um evento já cancelado (`defaultPrevented`).
+- **Ao confirmar a saída:** a guarda é desarmada (`beforeunload` incluído) e só então segue para o destino. Para `/automacao(/id)`, segue recarregando do servidor como hoje, sem o aviso nativo.
+**Critérios:**
+- [ ] Com mudança, Voltar ou Avançar abre o diálogo, e a página e a URL continuam no editor.
+  - "Continuar editando" fica no editor, e o Voltar seguinte abre o diálogo de novo, sem laço e sem empilhar entradas.
+  - "Sair sem salvar" e "Salvar e sair" (que respeita o salvar recusado) vão ao destino do Voltar.
+- [ ] Sem mudança, o Voltar é igual a hoje: `/automacao` recarrega do servidor e o `tests/js/history-fresh.test.mjs` continua passando.
+- [ ] Nunca aparecem os dois avisos (o diálogo e o nativo) para a mesma saída.
+**Verificação:** `node --test tests/js/history-fresh.test.mjs tests/js/flow-leave-guard.test.mjs` (cenário novo: evento já cancelado é ignorado); DevTools a 1280, ida e volta 3 vezes com e sem mudança.
+**Arquivos:** `resources/js/flow-editor/leave-guard.js`, `resources/js/history-fresh.js`, `tests/js/history-fresh.test.mjs`, `tests/js/flow-leave-guard.test.mjs`
+**Testes que mudam:** `history-fresh.test.mjs` ganha o cenário "evento já cancelado é ignorado"; os cenários de hoje não mudam.
+**Depende de:** 88
+**Tamanho:** S
+
+### Checkpoint AG (88 e 89)
+- [ ] Suíte, `tests/js` e build verdes.
+- [ ] Doubt-driven sobre a 88 e a 89 (ordem dos ouvintes, desarme, Voltar sem laço).
+- [ ] `conferente-visual` a 1280 (o editor só abre de 1024 para cima), claro e escuro: o diálogo nas três saídas (link, Voltar, aba) e o teclado (Tab, Esc, foco de volta).
+
+## Tarefa 90: Conectado de novo: a regra  [testes]
+**Descrição:** perguntas A2 e A4, escritas para a opção A. Em `alerts-rules.js`, uma função pura (ex.: `recoveredKinds`) diz quando mostrar o aviso `ok`. "Apareceu" quer dizer que o `toastKinds` incluiu o tipo **neste carregamento da página** e nesta ocorrência; depois de um F5, conta só o que o `toastKinds` incluiu de novo (ele já considera o `closed` guardado):
+- **`server`:** a fase volta a `ok` depois de o toast "Sem conexão com o servidor" ter aparecido nesta queda, mesmo que a pessoa o tenha fechado depois.
+- **`whatsapp`:** `down` fica vazio depois de o toast do WhatsApp ter aparecido nesta ocorrência.
+- **Sem aviso:**
+  - "Reconectando" (menos de 30 s, nenhum toast) não gera aviso;
+  - um canal que volta com outro ainda caído também não: o texto do toast de queda é que muda.
+**Critérios:**
+- [ ] Cenários (data provider):
+  - queda curta → nada;
+  - queda longa e volta → `server`;
+  - queda longa com toast fechado e volta → `server`;
+  - WhatsApp cai e volta → `whatsapp`;
+  - dois canais, um volta → nada; o segundo volta → `whatsapp`;
+  - F5 durante a queda, mais de 30 s fora e volta → `server`. Uma página que abre com o socket fora entra em `down` pelo `nextOffline`/`connectionPhase`, sem precisar ter conectado antes;
+  - toast fechado, F5, volta antes de 30 s → nada (não apareceu neste carregamento).
+- [ ] O `toastKinds` e o `closedAfter` não mudam de regra (os testes atuais passam).
+**Verificação:** `node --test tests/js/alerts-rules.test.mjs`
+**Arquivos:** `resources/js/alerts-rules.js`, `tests/js/alerts-rules.test.mjs`
+**Testes que mudam:** `alerts-rules.test.mjs` ganha os cenários novos; os de `toastKinds` e `closedAfter` não mudam.
+**Depende de:** nada
+**Tamanho:** S
+
+## Tarefa 91: Conectado de novo: o aviso no toast
+**Descrição:** pergunta A3, escrita para a opção A. A ideia 6 é seguida com a adaptação do plano: o `alert-toast.js` usa a regra da 90 e troca o toast de queda pelo aviso `ok` no mesmo popover `x-alert-toast`, na camada de cima. Textos do documento: "Conectado de novo. As mensagens estão em dia." e "WhatsApp conectado de novo". Visual `ok` com `check-circle`, nas cores de token. Sem botão e sem roubar o foco.
+**Critérios:**
+- [ ] O aviso aparece no lugar do toast de queda, sem empurrar nada e sem empilhar com outro toast. Some em 4 s; com reduced-motion também fica 4 s e sai sem transição.
+- [ ] O leitor de tela anuncia uma vez:
+  - por uma região `role="status"` que já está no DOM, fora do popover fechado;
+  - o texto é escrito uma vez e limpo ao sumir;
+  - o de queda continua `role="alert"`;
+  - o "WhatsApp voltou" de "Recentes" no sino não é falado de novo.
+- [ ] O `--alert-toast-h` acompanha o aviso, e o foco por Tab não fica sob ele.
+**Verificação:**
+- `tests/js` e build.
+- DevTools a 1280 e a 390 (toque), claro e escuro:
+  - parar o Reverb por mais de 30 s e religar;
+  - derrubar a sessão do WAHA e religar;
+  - repetir com reduced-motion emulado;
+  - console limpo.
+**Arquivos:** `resources/js/alert-toast.js`, `resources/views/components/alert-toast.blade.php` e, se faltar a variante `ok`, `resources/css/app.css`
+**Testes que mudam:** nenhum (a regra é testada na 90; o resto é visual e leitor de tela, conferidos no DevTools).
+**Depende de:** 90
+**Tamanho:** S
+
+### Checkpoint final da PR A
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `accessibility-engineering` a 1280 e a 390 (toque):
+  - folha do anterior (foco, Esc, Voltar, 44 px);
+  - diálogo do editor (teclado);
+  - aviso `ok` (anúncio único, reduced-motion).
+- [ ] `conferente-visual` a 1280 e a 390 (toque), claro e escuro:
+  - as cinco frentes (84 a 91);
+  - "sem ids repetidos" e console limpo.
+- [ ] `revisor` (Opus) no diff da PR A, com `doubt-driven-development` nas tarefas [doubt].
+- [ ] Marcar os dois itens de "Para depois (12/12)" e abrir a PR quando o dono pedir.
