@@ -21,7 +21,7 @@
             <div class="space-y-3 border-t border-line pt-4">
                 <flux:switch wire:model="warnEnabled" label="Avisar antes de encerrar" />
                 <flux:textarea wire:model.live.debounce.400ms="warnMessage" rows="3" label="Texto do aviso" />
-                <p class="text-end text-xs tabular-nums {{ mb_strlen($warnMessage) > AutoCloseSettings::MAX_MESSAGE ? 'text-danger' : 'text-ink-3' }}">{{ mb_strlen($warnMessage) }} / {{ AutoCloseSettings::MAX_MESSAGE }}</p>
+                <x-char-counter :value="$warnMessage" :max="AutoCloseSettings::MAX_MESSAGE" />
                 <p class="text-xs text-ink-3">Use @{{nome}} e @{{protocolo}} no texto.</p>
                 <p class="text-xs text-ink-3">Prévia</p>
                 <x-bubble-preview :text="$warnPreview" />
@@ -36,7 +36,7 @@
             <div class="space-y-3 border-t border-line pt-4">
                 <flux:switch wire:model="farewellEnabled" label="Enviar despedida ao encerrar" />
                 <flux:textarea wire:model.live.debounce.400ms="farewellMessage" rows="3" label="Texto da despedida" />
-                <p class="text-end text-xs tabular-nums {{ mb_strlen($farewellMessage) > AutoCloseSettings::MAX_MESSAGE ? 'text-danger' : 'text-ink-3' }}">{{ mb_strlen($farewellMessage) }} / {{ AutoCloseSettings::MAX_MESSAGE }}</p>
+                <x-char-counter :value="$farewellMessage" :max="AutoCloseSettings::MAX_MESSAGE" />
                 <p class="text-xs text-ink-3">Use @{{nome}} e @{{protocolo}} no texto.</p>
                 <p class="text-xs text-ink-3">Prévia</p>
                 <x-bubble-preview :text="$farewellPreview" />
