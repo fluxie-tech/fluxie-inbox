@@ -335,7 +335,7 @@ class AttendanceReportTest extends TestCase
 
         $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
 
-        $this->assertSame(['sem mudança sobre os 7 dias anteriores', null, null], [$notes['opened']['text'], $notes['median'], $notes['sla']]);
+        $this->assertSame(['igual aos 7 dias anteriores', null, null], [$notes['opened']['text'], $notes['median'], $notes['sla']]);
         $this->assertNull($notes['opened']['direction']);
     }
 
@@ -363,12 +363,12 @@ class AttendanceReportTest extends TestCase
         $this->assertSame(['−50 % sobre os 7 dias anteriores', '−50 % sobre os 7 dias anteriores', '+100 pontos sobre os 7 dias anteriores'], [$notes['opened']['text'], $notes['median']['text'], $notes['sla']['text']]);
     }
 
-    public function test_sem_diferenca_a_nota_diz_sem_mudanca(): void
+    public function test_sem_diferenca_a_nota_diz_igual(): void
     {
         $this->answered(24, 10);
         $this->answered(192, 10);
 
-        $this->assertSame(array_fill(0, 3, 'sem mudança sobre os 7 dias anteriores'), array_column($this->notesFor(), 'text'));
+        $this->assertSame(array_fill(0, 3, 'igual aos 7 dias anteriores'), array_column($this->notesFor(), 'text'));
     }
 
     public function test_um_ponto_de_diferenca_no_singular(): void

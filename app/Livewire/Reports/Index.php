@@ -54,7 +54,7 @@ class Index extends Component
     }
 
     /**
-     * Atendimentos e mediana em % relativa, SLA em pontos; sem base (anterior nulo ou zero) fica sem nota. `direction` é a seta do cartão (sem mudança, nenhuma).
+     * Atendimentos e mediana em % relativa, SLA em pontos; sem base (anterior nulo ou zero) fica sem nota. `direction` é a seta do cartão (igual, nenhuma).
      *
      * @param  array{opened: int, median_seconds: int|null, sla_percent: float|null}  $data
      * @param  array{opened: int, median_seconds: int|null, sla_percent: float|null}  $previous
@@ -73,7 +73,7 @@ class Index extends Component
     }
 
     /**
-     * "+12 % sobre os 7 dias anteriores", "−5 % ..." (sinal de menos de verdade) ou, sem diferença, "sem mudança sobre ...".
+     * "+12 % sobre os 7 dias anteriores", "−5 % ..." (sinal de menos de verdade) ou, sem diferença, "igual aos 7 dias anteriores" / "igual a ontem até agora".
      *
      * @return array{text: string, direction: 'up'|'down'|null}
      */
@@ -81,7 +81,10 @@ class Index extends Component
     {
         $text = $delta > 0 ? "+{$delta}" : '−'.abs($delta);
 
-        return ['text' => ($delta === 0 ? 'sem mudança' : $text.$unit).' sobre '.$label, 'direction' => $delta === 0 ? null : ($delta > 0 ? 'up' : 'down')];
+        // $label vem com o artigo ("os 7 dias anteriores", "ontem até agora"): "sobre os ..." com diferença, "aos ..." / "a ..." sem ela.
+        $same = 'igual '.(str_starts_with($label, 'os ') ? 'aos '.substr($label, 3) : 'a '.$label);
+
+        return ['text' => $delta === 0 ? $same : $text.$unit.' sobre '.$label, 'direction' => $delta === 0 ? null : ($delta > 0 ? 'up' : 'down')];
     }
 
     /** A rotina de SLA grava a batida a cada minuto; sem batida nos últimos 3 minutos (ou nunca), os alertas podem estar parados. */
