@@ -15,6 +15,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\TicketAssigned;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
@@ -71,7 +72,7 @@ class HandOverTicketTest extends TestCase
         $this->assertSame($after->id, $ticket->assigned_user_id);
         $this->assertSame($this->vendas->id, $ticket->sector_id);
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->status);
-        $this->assertSame(['from_user' => $before->id, 'to_user' => $after->id, 'note' => 'cliente VIP'], $ticket->events()->where('type', 'reassigned')->sole()->payload);
+        $this->assertSame(['from_user' => $before->id, 'to_user' => $after->id, 'note' => 'cliente VIP'], Arr::except($ticket->events()->where('type', 'reassigned')->sole()->payload, 'before'));
         $this->assertSame(0, $ticket->events()->where('type', 'transferred')->count());
     }
 
@@ -95,7 +96,7 @@ class HandOverTicketTest extends TestCase
             'from_user' => $before->id,
             'to_user' => $person->id,
             'note' => 'boleto',
-        ], $ticket->events()->where('type', 'transferred')->sole()->payload);
+        ], Arr::except($ticket->events()->where('type', 'transferred')->sole()->payload, 'before'));
         Notification::assertSentTo($person, TicketAssigned::class);
         Event::assertDispatchedTimes(TicketQueued::class, 0);
         Event::assertDispatchedTimes(TicketUpdated::class, 1);
@@ -235,7 +236,7 @@ class HandOverTicketTest extends TestCase
 
         $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $person));
 
-        $this->assertSame(['from_user' => $real->id, 'to_user' => $person->id], $ticket->events()->where('type', 'reassigned')->sole()->payload);
+        $this->assertSame(['from_user' => $real->id, 'to_user' => $person->id], Arr::except($ticket->events()->where('type', 'reassigned')->sole()->payload, 'before'));
     }
 
     public function test_modelo_velho_nao_avisa_quando_a_pessoa_ja_era_a_responsavel_no_banco(): void
@@ -281,6 +282,6 @@ class HandOverTicketTest extends TestCase
 
         $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $after, '   '));
 
-        $this->assertSame(['from_user' => $before->id, 'to_user' => $after->id], $ticket->events()->where('type', 'reassigned')->sole()->payload);
+        $this->assertSame(['from_user' => $before->id, 'to_user' => $after->id], Arr::except($ticket->events()->where('type', 'reassigned')->sole()->payload, 'before'));
     }
 }

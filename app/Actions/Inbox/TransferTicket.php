@@ -10,6 +10,7 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Alerts\TicketAlerts;
+use App\Support\TicketUndoSnapshot;
 use Illuminate\Support\Facades\DB;
 
 class TransferTicket
@@ -39,7 +40,7 @@ class TransferTicket
             }
 
             // Dono e setor de antes vêm da linha travada, não do modelo recebido (que pode estar velho).
-            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'status', 'sector_id', 'assigned_user_id']);
+            $locked = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'contact_id', 'channel_id', 'status', 'sector_id', 'assigned_user_id']);
             $wasPending = $locked?->status === TicketStatus::PENDENTE;
 
             $moved = Ticket::query()
@@ -102,6 +103,7 @@ class TransferTicket
                 'to_sector' => $to->id,
                 'from_user' => $locked?->assigned_user_id,
                 'note' => $note,
+                'before' => $locked === null ? null : TicketUndoSnapshot::of($locked),
             ], fn ($value) => $value !== null),
         ]);
     }

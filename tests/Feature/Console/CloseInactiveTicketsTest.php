@@ -22,6 +22,7 @@ use App\Settings\AutoCloseSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -107,7 +108,7 @@ class CloseInactiveTicketsTest extends TestCase
 
         $event = $ticket->events()->where('type', 'closed')->sole();
         $this->assertNull($event->actor_user_id);
-        $this->assertSame(['reason' => 'inatividade'], $event->payload);
+        $this->assertSame(['reason' => 'inatividade'], Arr::except($event->payload, 'before'));
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
@@ -180,7 +181,7 @@ class CloseInactiveTicketsTest extends TestCase
         $this->assertSame(2, $this->autoReplies($ticket));
         Queue::assertPushed(SendTicketMessageJob::class, 2);
         $this->assertSame(1, $ticket->events()->where('type', 'auto_close_warned')->count());
-        $this->assertSame(['reason' => 'inatividade', 'farewell' => true], $ticket->events()->where('type', 'closed')->sole()->payload);
+        $this->assertSame(['reason' => 'inatividade', 'farewell' => true], Arr::except($ticket->events()->where('type', 'closed')->sole()->payload, 'before'));
         $this->assertStringContainsString('Encerramos o atendimento', (string) $ticket->messages()->where('auto_reply', true)->latest('id')->value('body'));
     }
 
@@ -228,7 +229,7 @@ class CloseInactiveTicketsTest extends TestCase
         $this->assertSame(TicketStatus::ENCERRADO, $stopped->fresh()?->status);
         $this->assertSame(TicketStatus::ENCERRADO, $inactive->fresh()?->status);
         $this->assertSame(0, Message::query()->where('auto_reply', true)->count());
-        $this->assertSame(['reason' => 'inatividade'], $stopped->events()->where('type', 'closed')->sole()->payload);
+        $this->assertSame(['reason' => 'inatividade'], Arr::except($stopped->events()->where('type', 'closed')->sole()->payload, 'before'));
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 

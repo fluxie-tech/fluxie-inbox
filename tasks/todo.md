@@ -2136,13 +2136,13 @@ Plano em `tasks/plan.md` (seção "Ideia 1"). Branch `feat/desfazer-transferir-e
 - Encerrar guarda o mesmo, mais `closed_at`, `closed_reason`, `close_reason_id`, `close_summary` e `auto_close_paused_at`.
 - No `CloseTicket`, a linha passa a ser lida com `lockForUpdate` **depois** da trava da `BotSession`, mantendo a ordem sessão → ticket.
 **Critérios:**
-- [ ] Cenários (data provider), cada um conferindo o `before` gravado:
+- [x] Cenários (data provider), cada um conferindo o `before` gravado:
   - transferir para a fila;
   - entregar a uma pessoa em outro setor (`transferred`);
   - entregar no mesmo setor (`reassigned`);
   - encerrar um ticket marcado "Não fecha sozinho" (o `before` traz o `auto_close_paused_at`).
-- [ ] Assinaturas e retorno `bool` iguais; nenhum outro efeito muda (os testes atuais de roteamento, encerramento, Automação e encerramento automático passam, ajustados só no payload).
-- [ ] O `before` não aparece em texto na Auditoria nem no Histórico.
+- [x] Assinaturas e retorno `bool` iguais; nenhum outro efeito muda (os testes atuais de roteamento, encerramento, Automação e encerramento automático passam, ajustados só no payload).
+- [x] O `before` não aparece em texto na Auditoria nem no Histórico.
 **Verificação:** `php artisan test --filter='RoutingActions|HandOverTicket|ClaimAndClose|CloseWithSummary|PauseAutoClose|BotLockOrder|HistoryTimeline|AuditPage'`, PHPStan e Pint
 **Arquivos:** `app/Actions/Inbox/TransferTicket.php`, `app/Actions/Inbox/HandOverTicket.php`, `app/Actions/Inbox/CloseTicket.php`, `tests/Feature/Inbox/RoutingActionsTest.php`, `tests/Feature/Inbox/HandOverTicketTest.php`
 **Testes que mudam:**
