@@ -1,6 +1,6 @@
-<x-settings-page route="configuracoes.feriados" title="Feriados" subtitle="Datas em que o atendimento fica fechado, cadastro à mão e importação">
+<x-settings-page route="configuracoes.feriados" title="Feriados" subtitle="Nas datas em que a empresa fecha, o atendimento fica fechado o dia todo.">
 <div class="mt-6">
-<x-panel title="Feriados" subtitle="Nas datas em que a empresa fecha o atendimento fica fechado o dia todo.">
+<x-panel>
     <form wire:submit="addHoliday" class="flex flex-wrap items-start gap-2 border-b border-line p-4">
         <flux:input size="sm" type="date" wire:model.live.blur="holidayDate" label="Data" />
         <div class="min-w-40 flex-1">

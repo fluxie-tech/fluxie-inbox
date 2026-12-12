@@ -1,6 +1,6 @@
-<x-settings-page route="configuracoes.encerramento-automatico" title="Encerramento automático" subtitle="Encerra o chamado parado quando a última mensagem foi nossa">
+<x-settings-page route="configuracoes.encerramento-automatico" title="Encerramento automático" subtitle="Encerra o chamado parado quando a última mensagem foi nossa. Chamado na fila e cliente esperando resposta nunca encerram sozinhos.">
 <div class="mt-6">
-<x-panel title="Encerramento automático" subtitle="Encerra o chamado parado quando a última mensagem foi nossa. Chamado na fila e cliente esperando resposta nunca encerram sozinhos.">
+<x-panel>
     <form wire:submit="save">
         <div data-switch-row class="border-b border-line px-4 py-3">
             <flux:switch wire:model="enabled" label="Encerrar chamados parados" />
