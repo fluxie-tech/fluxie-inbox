@@ -1754,9 +1754,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Feriados (página própria desde a 76): lista agrupada por ano com selo do tipo (os 5 tipos de hoje), adicionar e importar por arquivo como hoje.
 - Outras opções: 34 B força uma faixa por dia (perde o almoço); 34 C mantém o "dia sem faixa"; 32 A tira a prévia.
 **Critérios:**
-- [ ] Ligar e desligar um dia e editar faixas gravam o mesmo formato de hoje; dia com almoço continua com duas faixas.
-- [ ] A prévia acompanha o valor digitado e bate com o âmbar do card da Fila.
-- [ ] Feriados agrupados por ano; adicionar e importar funcionam como hoje.
+- [x] Ligar e desligar um dia e editar faixas gravam o mesmo formato de hoje; dia com almoço continua com duas faixas.
+- [x] A prévia acompanha o valor digitado e bate com o âmbar do card da Fila.
+- [x] Feriados agrupados por ano; adicionar e importar funcionam como hoje.
 **Verificação:** `--filter "BusinessHoursPage|BusinessHours|Holidays|ImportHolidays|SettingsAudit"`; DevTools.
 **Arquivos:** `livewire/settings/business-hours-page.blade.php`, `app/Livewire/Settings/BusinessHoursPage.php` (se o interruptor precisar de ação), `livewire/settings/holidays.blade.php`
 **Testes que mudam:** `BusinessHoursPageTest` (cenário do interruptor: grava o mesmo que remover as faixas).
