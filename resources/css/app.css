@@ -324,6 +324,8 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
         padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); /* `viewport-fit=cover`: o fim da folha não fica sob o indicador do aparelho */
     }
     aside.sheet { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+    /* Painel lateral (flyout do Flux: `min-h-dvh`, `m-0`) vira folha embaixo: altura pelo conteúdo, até 90 % da tela, rolagem por dentro. A especificidade vence as utilidades do Flux. */
+    [data-flux-modal] > dialog.sheet[data-flux-flyout] { min-height: 0; max-height: 90dvh; max-width: 40rem; margin: auto auto 0; }
     /* Entrada de baixo para cima em duration-slow (docs/redesenho/01-tokens.md): o Flux só faz fade e escala. O arrasto (sheet-drag.js) escreve o transform inline e vence esta regra. */
     [data-flux-modal] > dialog.sheet { transform: translateY(100%); transition: all var(--duration-base) ease-out allow-discrete; }
     [data-flux-modal] > dialog.sheet[open] { transform: translateY(0); transition: all var(--duration-slow) ease-out allow-discrete; }

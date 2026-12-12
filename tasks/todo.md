@@ -1793,6 +1793,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Suíte, PHPStan, Pint e build verdes.
 - [ ] Doubt-driven sobre a 78 (o interruptor grava o mesmo que hoje).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: Horário (dia com almoço), prévia do SLA, Feriados, Encerramento, Respostas rápidas (painel e folha), Etiquetas.
+- [x] Correções do checkpoint: área de toque dos botões de 24 px já é 44 px por `::before` (medida com elementFromPoint, nada mudou); paleta de Etiquetas com 44 px e um grupo de rádio (setas); nomes com contexto em Motivos, Horário e Encerramento (fieldset); prévia vazia sem bolha; Fechar primeiro na ordem de Tab; painel lateral abaixo de `lg` vira folha embaixo (altura pelo conteúdo, até 90dvh).
 
 ## Tarefa 81: Canais e Google Contatos (decisão 32)  [testes]
 **Descrição:**

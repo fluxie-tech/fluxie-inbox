@@ -58,7 +58,8 @@
     </div>
 
     {{-- Painel lateral de 480 px (folha abaixo de `lg`). Fechar por X, Esc ou clique fora não descarta o que foi digitado (`inboxModal`, só o que mudou desde a abertura). --}}
-    <flux:modal wire:model.self.live="showForm" variant="flyout" position="right" class="sheet w-full max-lg:max-w-none lg:max-w-[30rem]" data-testid="tag-panel">
+    <flux:modal wire:model.self.live="showForm" variant="flyout" position="right" class="sheet w-full max-lg:max-w-none lg:max-w-[30rem]" data-testid="tag-panel" :closable="false">
+        <x-flyout-close />
         @if ($showForm)
             <form wire:submit="save" x-data="inboxModal" data-changes-only class="space-y-5">
                 <flux:heading level="2" size="lg" id="tag-title">{{ $editingId ? 'Editar etiqueta' : 'Nova etiqueta' }}</flux:heading>
@@ -75,8 +76,8 @@
                     <legend class="mb-2 text-sm font-medium text-ink">Cor</legend>
                     <div class="flex flex-wrap gap-2">
                         @foreach ($palette as $tone)
-                            <label class="tag-{{ $tone->value }} cursor-pointer" title="{{ $tone->label() }}">
-                                <input type="radio" wire:model.live="color" value="{{ $tone->value }}" class="peer sr-only" aria-label="{{ $tone->label() }}">
+                            <label class="tag-{{ $tone->value }} flex cursor-pointer items-center justify-center pointer-coarse:size-11" title="{{ $tone->label() }}">
+                                <input type="radio" name="tag-color" wire:model.live="color" value="{{ $tone->value }}" class="peer sr-only" aria-label="{{ $tone->label() }}">
                                 <span class="block size-7 rounded-full bg-[var(--tag-line)] ring-offset-2 ring-offset-surface peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:ring-2 peer-focus-visible:ring-ink" aria-hidden="true"></span>
                             </label>
                         @endforeach

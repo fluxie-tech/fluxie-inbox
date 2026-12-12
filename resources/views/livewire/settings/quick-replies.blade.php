@@ -46,7 +46,8 @@
     </div>
 
     {{-- Painel lateral de 480 px (folha abaixo de `lg`). Fechar por X, Esc ou clique fora não descarta o que foi digitado (`inboxModal`, só o que mudou desde a abertura). --}}
-    <flux:modal wire:model.self.live="showForm" variant="flyout" position="right" class="sheet w-full max-lg:max-w-none lg:max-w-[30rem]" data-testid="quick-reply-panel">
+    <flux:modal wire:model.self.live="showForm" variant="flyout" position="right" class="sheet w-full max-lg:max-w-none lg:max-w-[30rem]" data-testid="quick-reply-panel" :closable="false">
+        <x-flyout-close />
         @if ($showForm)
             <form wire:submit="save" x-data="inboxModal" data-changes-only class="space-y-5">
                 <flux:heading level="2" size="lg" id="quick-reply-title">{{ $editingId ? 'Editar resposta' : 'Nova resposta' }}</flux:heading>

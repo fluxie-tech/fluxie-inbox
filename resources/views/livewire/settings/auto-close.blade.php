@@ -8,13 +8,13 @@
         </div>
 
         <div class="space-y-5 p-4">
-            <div>
-                <p class="text-sm font-medium text-ink">Tempo parado até avisar (ou encerrar, sem aviso)</p>
+            <fieldset>
+                <legend class="text-sm font-medium text-ink">Tempo parado até avisar (ou encerrar, sem aviso)</legend>
                 <div class="mt-2 flex max-w-xs gap-2">
                     <flux:input type="number" min="0" wire:model="idleHours" label="Horas" />
                     <flux:input type="number" min="0" wire:model="idleMinutes" label="Minutos" />
                 </div>
-            </div>
+            </fieldset>
 
             <flux:switch wire:model="businessHoursOnly" label="Contar só o horário de atendimento" description="Conta só o tempo dentro do horário de atendimento; o aviso e a despedida também só saem nesse horário." />
 
@@ -26,11 +26,13 @@
                 <p class="text-xs text-ink-3">Prévia</p>
                 <x-bubble-preview :text="$warnPreview" />
 
-                <p class="text-sm font-medium text-ink">Espera entre o aviso e o encerramento</p>
-                <div wire:key="auto-close-after-warn" class="flex max-w-xs gap-2">
-                    <flux:input type="number" min="0" wire:model="afterWarnHours" label="Horas" />
-                    <flux:input type="number" min="0" wire:model="afterWarnMinutes" label="Minutos" />
-                </div>
+                <fieldset wire:key="auto-close-after-warn">
+                    <legend class="text-sm font-medium text-ink">Espera entre o aviso e o encerramento</legend>
+                    <div class="mt-2 flex max-w-xs gap-2">
+                        <flux:input type="number" min="0" wire:model="afterWarnHours" label="Horas" />
+                        <flux:input type="number" min="0" wire:model="afterWarnMinutes" label="Minutos" />
+                    </div>
+                </fieldset>
             </div>
 
             <div class="space-y-3 border-t border-line pt-4">

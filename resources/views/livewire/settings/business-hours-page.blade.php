@@ -11,7 +11,7 @@
                     @php($isOpen = $this->isDayOpen($weekday))
                     <div class="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-t-0" wire:key="day-{{ $weekday }}">
                         <label data-switch-row class="flex min-h-8 w-60 shrink-0 cursor-pointer items-center gap-3 pointer-coarse:min-h-11">
-                            <flux:switch :checked="$isOpen" wire:change="setDayOpen({{ $weekday }}, $event.target.checked)" aria-label="{{ $label }}: aberto" />
+                            <flux:switch :checked="$isOpen" wire:change="setDayOpen({{ $weekday }}, $event.target.checked)" aria-label="{{ $label }}" />
                             <span data-day-name class="text-sm font-medium text-ink">{{ $label }}</span>
                             <span class="text-xs text-ink-2">{{ $isOpen ? 'Aberto' : 'Fechado' }}</span>
                         </label>
@@ -19,9 +19,9 @@
                         <div data-day-windows class="order-last w-full min-w-0 space-y-2 sm:order-none sm:w-auto sm:flex-1">
                             @foreach ($isOpen ? ($days[$weekday] ?? []) : [] as $index => $window)
                                 <div class="flex items-center gap-2" wire:key="day-{{ $weekday }}-{{ $index }}">
-                                    <flux:input size="sm" type="time" wire:model="days.{{ $weekday }}.{{ $index }}.opens" aria-label="{{ $label }}: abre às" />
+                                    <flux:input size="sm" type="time" wire:model="days.{{ $weekday }}.{{ $index }}.opens" aria-label="{{ $label }}, faixa {{ $index + 1 }}, abre" />
                                     <span class="text-xs text-ink-3">até</span>
-                                    <flux:input size="sm" type="time" wire:model="days.{{ $weekday }}.{{ $index }}.closes" aria-label="{{ $label }}: fecha às" />
+                                    <flux:input size="sm" type="time" wire:model="days.{{ $weekday }}.{{ $index }}.closes" aria-label="{{ $label }}, faixa {{ $index + 1 }}, fecha" />
                                     <flux:button type="button" size="xs" variant="subtle" icon="x-mark" class="shrink-0" wire:click="removeWindow({{ $weekday }}, {{ $index }})" aria-label="Remover faixa" title="Remover faixa" />
                                 </div>
                             @endforeach
