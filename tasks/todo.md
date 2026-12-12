@@ -1631,6 +1631,12 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
 - [ ] Doubt-driven sobre a 74 (editor escondido não grava, girar o tablet não perde alteração).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro: blocos nos três estados, conexões, painel e problemas, a 390 e 768 a mensagem "A Automação abre só no computador" e o "Mais" sem Automação.
+- Correções dos achados do checkpoint (11/12):
+  - [x] Painel Testar: "Enviar" desabilitado depois do desfecho não mostra spinner (`:loading="false"`).
+  - [x] Lista "Corrija antes de publicar/testar": itens de 24 px (44 no toque) com marcador alinhado.
+  - [x] Ao abrir e em "Centralizar", o fluxo inteiro cabe na parte visível do canvas a 1024, 1280 e 1920 (sem o piso de zoom de 0,9: a 1024 e 1280 o zoom fica pequeno).
+  - [x] Selo "Alterações não publicadas" quando o rascunho salvo difere da última versão (`Workflow::hasUnpublishedChanges`); checkbox "Fila geral" alinhado ao texto; "id:" técnico escondido; select da Condição chama "Verificar".
+  - [x] Barra Testar, Salvar, Publicar; Testar com rascunho inválido marca os blocos; minimapa continua só a partir de 1536 px e `03-telas.md` diz isso.
 
 ## Tarefa 75: Configuração em 720 px (decisão 31)  [testes]
 **Descrição:**

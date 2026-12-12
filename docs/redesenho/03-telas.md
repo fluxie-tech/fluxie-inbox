@@ -208,8 +208,9 @@ Mesmo layout do Acesso, com um indicador de passos (“1 de 3”) acima do cart�
     - **inválido:** borda `danger` com anel e um ícone de alerta no cabeçalho; a lista de problemas fica no painel;
     - **em execução** (teste): borda `ok` com anel pulsante, que para com reduced-motion.
   - Conexões de 2 px `line-strong`; a selecionada em `accent`.
-  - Painel de propriedades de 360 px à direita e minimapa no canto inferior esquerdo (≥ 1100 px).
-  - Barra superior com nome, estado, “Testar”, “Salvar” e “Publicar” (primário).
+  - Painel de propriedades de 360 px à direita e minimapa no canto inferior esquerdo (≥ 1536 px: a 1280 o canvas tem só ~540 px e o minimapa o espremeria).
+  - Barra superior com nome, estado, “Testar”, “Salvar” e “Publicar” (primário), nessa ordem. O estado é Rascunho, Publicado ou Ativo; com rascunho salvo diferente da última versão, ganha o selo “Alterações não publicadas” (a regra de publicação não muda).
+  - Ao abrir (e em “Centralizar”), o fluxo inteiro é enquadrado na parte visível do canvas, sem bloco cortado, mesmo que o zoom fique pequeno; “Testar” com rascunho inválido marca os blocos com a borda de erro, como “Publicar”.
   - **Abaixo de 1024 px:** a Automação não abre (nem a lista nem o editor): mostra “A Automação abre só no computador” e o botão “Ir para a Fila”. Não está no “Mais”; a busca Ctrl+K ainda a lista e abre com o aviso.
 
 ## Configuração

@@ -118,7 +118,7 @@
                 <p class="font-semibold">Corrija o fluxo antes de testar:</p>
                 <ul role="list" class="mt-1 space-y-0.5">
                     <template x-for="error in $wire.simErrors" x-bind:key="error">
-                        <li class="flex items-start gap-2"><span aria-hidden="true" class="leading-6">•</span><button type="button" class="min-h-6 pointer-coarse:min-h-11 text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
+                        <li class="flex items-start gap-2"><span aria-hidden="true" class="flex min-h-6 pointer-coarse:min-h-11 items-center">•</span><button type="button" class="min-h-6 pointer-coarse:min-h-11 text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
                     </template>
                 </ul>
             </div>
@@ -177,7 +177,7 @@
                 <p class="font-semibold">Corrija antes de publicar:</p>
                 <ul role="list" class="mt-1 space-y-0.5">
                     <template x-for="error in errors" x-bind:key="error">
-                        <li class="flex items-start gap-2"><span aria-hidden="true" class="leading-6">•</span><button type="button" class="min-h-6 pointer-coarse:min-h-11 text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
+                        <li class="flex items-start gap-2"><span aria-hidden="true" class="flex min-h-6 pointer-coarse:min-h-11 items-center">•</span><button type="button" class="min-h-6 pointer-coarse:min-h-11 text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
                     </template>
                 </ul>
             </div>
