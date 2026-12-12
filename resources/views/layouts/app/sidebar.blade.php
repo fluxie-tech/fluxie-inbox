@@ -87,11 +87,11 @@
         <template data-load-error-template><x-load-error /></template>
 
         <dialog id="command-palette" aria-label="Busca" class="m-auto mt-[12vh] w-[calc(100vw-2rem)] max-w-[35rem] overflow-hidden rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40">
-            <livewire:search.palette defer />
+            <livewire:search.palette defer.bundle />
         </dialog>
 
-        {{-- A janela "Nova conversa" (evento `start-conversation`): uma vez no layout, para abrir de qualquer tela e pela paleta Ctrl+K. --}}
-        <livewire:inbox.new-conversation defer />
+        {{-- A janela "Nova conversa" (evento `start-conversation`): uma vez no layout, para abrir de qualquer tela e pela paleta Ctrl+K. `defer.bundle`: carrega junto com a paleta, numa requisição só. --}}
+        <livewire:inbox.new-conversation defer.bundle />
 
         @persist('toast')
             <flux:toast.group position="bottom center">
