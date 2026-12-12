@@ -7,6 +7,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\QuickRepliesChanged;
 use App\Livewire\Settings\Sectors;
+use App\Models\Channel;
 use App\Models\QuickReply;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SectorsCrudTest extends TestCase
@@ -124,6 +126,23 @@ class SectorsCrudTest extends TestCase
 
         $this->page()->call('remove', $sector->id)->assertHasNoErrors();
         $this->assertSoftDeleted($sector);
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function ticketsAbertos(): array
+    {
+        return ['um' => [1, 'há 1 ticket aberto neste setor'], 'tres' => [3, 'há 3 tickets abertos neste setor']];
+    }
+
+    #[DataProvider('ticketsAbertos')]
+    public function test_o_aviso_de_exclusao_bloqueada_diz_quantos_tickets_estao_abertos(int $abertos, string $texto): void
+    {
+        $sector = Sector::factory()->create();
+        $channel = Channel::factory()->create();
+        Ticket::factory()->count($abertos)->create(['channel_id' => $channel->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
+        Ticket::factory()->create(['channel_id' => $channel->id, 'sector_id' => $sector->id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
+
+        $this->page()->call('remove', $sector->id)->assertHasErrors('remove.'.$sector->id)->assertSee($texto);
     }
 
     public function test_apagar_com_no_transferir_no_rascunho_e_recusado(): void

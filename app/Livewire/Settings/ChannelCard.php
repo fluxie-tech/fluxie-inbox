@@ -7,7 +7,6 @@ use App\Enums\TicketStatus;
 use App\Livewire\Settings\Concerns\RecoversHistory;
 use App\Livewire\Settings\Concerns\SendsTestMessage;
 use App\Models\Channel;
-use App\Models\Ticket;
 use App\Services\Audit\Auditor;
 use App\Services\Waha\ChannelLink;
 use App\Services\Waha\ChannelSession;
@@ -15,6 +14,7 @@ use App\Services\Waha\WahaRequestException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\RateLimiter;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Throwable;
@@ -31,6 +31,10 @@ class ChannelCard extends Component
     use SendsTestMessage;
 
     public Channel $channel;
+
+    /** Primeiros passos: só o nome, o QR e o estado, sem o resto do cartão de Canais. */
+    #[Locked]
+    public bool $compact = false;
 
     private const ACTIONS = ['disconnect', 'deactivate', 'delete-session', 'delete-channel'];
 
@@ -168,7 +172,7 @@ class ChannelCard extends Component
     /** Remove a linha do canal, só se ele nunca atendeu ninguém (ticket e mensagem apontam para o canal). */
     public function deleteChannel(): void
     {
-        if (Ticket::query()->where('channel_id', $this->channel->id)->exists()) {
+        if ($this->channel->tickets()->exists()) {
             $this->errorMessage = 'Este canal tem histórico de atendimento e não pode ser apagado.';
             $this->confirming = null;
 
@@ -253,9 +257,9 @@ class ChannelCard extends Component
 
     public function render(): View
     {
-        $tickets = Ticket::query()->where('channel_id', $this->channel->id);
+        $tickets = $this->channel->tickets();
 
-        return view('livewire.settings.channel-card', [
+        return view($this->compact ? 'livewire.setup.partials.channel-qr' : 'livewire.settings.channel-card', [
             'hasHistory' => $tickets->exists(),
             // A contagem só importa na janela de confirmação.
             'openTickets' => $this->confirming === null || $this->confirming === 'delete-channel'

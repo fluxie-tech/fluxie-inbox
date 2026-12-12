@@ -1,5 +1,5 @@
-<x-settings-page route="configuracoes.backups" title="Backup do banco" subtitle="Cópia diária do banco (conversas, tickets, contatos e configuração), guardada no RustFS. Os anexos têm cópia à parte." width="wide">
-<div data-testid="split-grid" class="mt-6 grid gap-5 2xl:grid-cols-2 2xl:items-start" @if ($manual['status'] === 'running') wire:poll.3s @endif>
+<x-settings-page route="configuracoes.backups" title="Backup" subtitle="Cópia diária do banco (conversas, tickets, contatos e configuração), guardada no RustFS. Os anexos têm cópia à parte.">
+<div class="mt-6 grid gap-5" @if ($manual['status'] === 'running') wire:poll.3s @endif>
     <x-panel title="Situação">
         <dl class="text-sm">
             <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
@@ -28,22 +28,22 @@
     </x-panel>
 
     @if ($lastError !== null)
-        <div wire:key="backups-last-error" role="alert" class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4">
+        <div wire:key="backups-last-error" role="alert" class="rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="danger">Última tentativa falhou</x-status-badge>
             <p class="mt-2 text-sm break-words text-ink-2">{{ $lastError }}</p>
         </div>
     @endif
 
     @if ($restoring)
-        <div wire:key="backups-restoring" role="status" class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4">
+        <div wire:key="backups-restoring" role="status" class="rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="warn">Restauração em andamento</x-status-badge>
             <p class="mt-2 text-sm text-ink-2"><a href="{{ route('restauracao') }}" class="font-medium text-accent-content underline">Acompanhar o andamento</a></p>
         </div>
     @endif
 
-    <x-panel wire:key="backups-run-now" title="Fazer um backup agora" subtitle="Guarda os {{ $keep['manual'] }} últimos manuais, à parte dos diários e semanais.">
+    <x-panel wire:key="backups-run-now" title="Criar backup agora" subtitle="Guarda os {{ $keep['manual'] }} últimos manuais, à parte dos diários e semanais.">
         <div class="p-4">
-            <flux:button size="sm" variant="primary" wire:click="runNow" wire:loading.attr="disabled" wire:target="runNow" :disabled="$manual['status'] === 'running'">Fazer backup agora</flux:button>
+            <flux:button size="sm" variant="primary" wire:click="runNow" wire:loading.attr="disabled" wire:target="runNow" :disabled="$manual['status'] === 'running'">Criar backup agora</flux:button>
             @if ($manual['status'] === 'running')
                 <p class="mt-3 text-sm text-ink-2" role="status">Backup em andamento. Esta tela atualiza sozinha quando terminar.</p>
             @elseif ($manual['status'] === 'done')
@@ -55,21 +55,21 @@
     </x-panel>
 
     @if ($unreadable)
-        <div wire:key="backups-unreadable" role="alert" class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4">
+        <div wire:key="backups-unreadable" role="alert" class="rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="warn">Bucket ilegível</x-status-badge>
             <p class="mt-2 text-sm text-ink-2">Não foi possível ler o bucket de backups. Confira `BACKUP_BUCKET` e as chaves do RustFS; o motivo está no log do app.</p>
         </div>
     @endif
 
     @if ($problem !== null)
-        <div wire:key="backups-problem" role="alert" data-restore-problem class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4">
+        <div wire:key="backups-problem" role="alert" data-restore-problem class="rounded-xl border border-line bg-surface p-4">
             <x-status-badge tone="danger">Não foi possível seguir</x-status-badge>
             <p class="mt-2 text-sm break-words text-ink-2">{{ $problem }}</p>
         </div>
     @endif
 
     @if ($source !== null || $target !== null)
-        <x-panel wire:key="backups-restore" class="2xl:col-span-2" :title="$target !== null ? 'Voltar para o banco guardado' : 'Conferência antes de restaurar'" title-id="restore-check" role="region" aria-labelledby="restore-check">
+        <x-panel wire:key="backups-restore" :title="$target !== null ? 'Voltar para o banco guardado' : 'Conferência antes de restaurar'" title-id="restore-check" role="region" aria-labelledby="restore-check">
             <div class="p-4">
                 <dl class="divide-y divide-line text-sm">
                     <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">{{ $target !== null ? 'Banco' : 'Arquivo' }}</dt><dd class="font-mono break-all text-ink">{{ $info['name'] ?? '' }}</dd></div>
@@ -81,6 +81,8 @@
                     @endif
                     <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">Tamanho</dt><dd class="tabular-nums text-ink">{{ $info['size'] ?? '' }}</dd></div>
                 </dl>
+
+                <p role="alert" class="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-ink">Tudo o que foi feito depois de {{ $info['created'] ?? '' }} se perde. Isso não pode ser desfeito.</p>
 
                 <div class="mt-4 rounded-lg bg-canvas p-3 text-xs text-ink-2">
                     <p class="font-medium text-ink">O que vai acontecer</p>
@@ -111,7 +113,7 @@
     @endif
 
     @if (count($files) > 0 || ! $unreadable)
-        <x-panel wire:key="backups-files" class="2xl:col-span-2" title="Backups guardados">
+        <x-panel wire:key="backups-files" title="Backups guardados">
             @forelse ($files as $file)
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0">
                     <div class="min-w-0">
@@ -127,13 +129,13 @@
                     </div>
                 </div>
             @empty
-                <x-empty-state icon="circle-stack" title="Nenhum backup ainda." description="O primeiro sai no horário automático, ou use Fazer backup agora." />
+                <x-empty-state icon="circle-stack" title="Nenhum backup ainda." description="O primeiro sai no horário automático, ou use Criar backup agora." />
             @endforelse
         </x-panel>
     @endif
 
     @if ($allowUpload)
-        <x-panel wire:key="backups-upload" title="Restaurar de um arquivo do seu computador" subtitle="Um backup deste sistema (`.dump`, até {{ $uploadMaxMb }} MB), por exemplo vindo da cópia da empresa. O arquivo é conferido antes de qualquer coisa.">
+        <x-panel wire:key="backups-upload" title="Restaurar de um arquivo do seu computador" subtitle="Um backup deste sistema (arquivo .dump, até {{ $uploadMaxMb }} MB), por exemplo vindo da cópia da empresa. O arquivo é conferido antes de qualquer coisa.">
             <div class="p-4">
                 <p class="text-xs font-medium text-warn">Só envie arquivos de origem confiável: ao restaurar, o PostgreSQL executa o conteúdo do arquivo, e a conferência não protege contra um arquivo forjado de propósito.</p>
                 <x-file-picker class="mt-3" wire:model="upload" accept=".dump" aria-label="Arquivo de backup (.dump)" label="Escolher backup" />

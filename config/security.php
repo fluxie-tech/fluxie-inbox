@@ -35,6 +35,9 @@ return [
     /** Teto global de violações gravadas por hora (todos os IPs); o excedente é descartado e o log avisa uma vez. */
     'csp_report_per_hour' => 200,
 
+    /** Sinal de "último uso" (`POST /atividade`): por pessoa; o navegador manda no máximo um por minuto, o resto é folga para várias abas e aparelhos. */
+    'activity_per_minute' => 6,
+
     'send_message_per_minute' => 30,
 
     /** Reagir, editar e apagar mensagem pelo painel: por usuário, junto (cada ação chama o WhatsApp). */

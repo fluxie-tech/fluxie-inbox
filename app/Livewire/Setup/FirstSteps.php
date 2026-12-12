@@ -13,12 +13,10 @@ use Illuminate\Contracts\View\View;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
-use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /** Os três passos do admin recém-criado: empresa, segmento e canal. Concluir leva à fila. */
-#[Title('Primeiros passos')]
-#[Layout('layouts::setup')]
+#[Layout('layouts::auth')]
 class FirstSteps extends Component
 {
     use ReceivesAvatar;
@@ -30,6 +28,8 @@ class FirstSteps extends Component
     public ?int $channelId = null;
 
     public string $step = 'empresa';
+
+    public string $segmentChoice = ApplySegment::DISTRIBUIDORA;
 
     public function mount(): void
     {
@@ -65,7 +65,9 @@ class FirstSteps extends Component
 
         CompanySettings::save(['name' => $this->name]);
         SetupState::setStep('segmento');
-        $this->step = 'segmento';
+
+        // Recarrega a tela: o "Passo N de 3" mora no layout, que o Livewire não redesenha.
+        $this->redirectRoute('primeiros-passos', navigate: true);
     }
 
     public function chooseSegment(string $segment): void
@@ -86,7 +88,7 @@ class FirstSteps extends Component
             return;
         }
 
-        $this->step = SetupState::step();
+        $this->redirectRoute('primeiros-passos', navigate: true);
     }
 
     public function createChannel(CreateSetupChannel $create): void
@@ -128,9 +130,12 @@ class FirstSteps extends Component
 
     public function render(): View
     {
+        // O passo no título da aba: quem usa leitor de tela ouve a troca de passo ao navegar.
+        $number = ['empresa' => 1, 'segmento' => 2, 'canal' => 3][$this->step];
+
         return view('livewire.setup.first-steps', [
             'channel' => $this->channelId === null ? null : Channel::query()->find($this->channelId),
-        ]);
+        ])->title("Primeiros passos · Passo {$number} de 3");
     }
 
     private function finish(): void

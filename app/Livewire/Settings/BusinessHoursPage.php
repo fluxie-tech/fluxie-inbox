@@ -7,9 +7,11 @@ use App\Models\BusinessHour;
 use App\Models\Setting;
 use App\Services\Audit\Auditor;
 use App\Services\Inbox\AfterHoursReply;
+use App\Services\Inbox\SlaClock;
 use App\Settings\CompanySettings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -24,6 +26,13 @@ class BusinessHoursPage extends Component
 
     /** @var array<int, array<int, array{opens: string, closes: string}>> */
     public array $days = [];
+
+    /**
+     * Interruptor "Aberto" de cada dia. Desligado, as faixas ficam na tela (religar traz o almoço de volta) mas não são gravadas.
+     *
+     * @var array<int, bool>
+     */
+    public array $open = [];
 
     public bool $afterHoursEnabled = true;
 
@@ -43,6 +52,7 @@ class BusinessHoursPage extends Component
             ];
         }
 
+        $this->open = array_map(fn (): bool => true, $this->days);
         $this->slaMinutes = CompanySettings::slaMinutes();
         $this->slaTargetPercent = CompanySettings::slaTargetPercent();
         $this->afterHoursEnabled = (bool) Setting::get('after_hours_enabled', true);
@@ -57,6 +67,21 @@ class BusinessHoursPage extends Component
         }
 
         $this->days[$weekday][] = ['opens' => '08:00', 'closes' => '12:00'];
+        $this->open[$weekday] = true;
+    }
+
+    /** Liga ou desliga o dia; ligar um dia sem faixa já traz uma faixa de expediente. */
+    public function setDayOpen(int $weekday, bool $open): void
+    {
+        if (! array_key_exists($weekday, self::WEEKDAYS)) {
+            return;
+        }
+
+        $this->open[$weekday] = $open;
+
+        if ($open && ($this->days[$weekday] ?? []) === []) {
+            $this->days[$weekday] = [['opens' => '08:00', 'closes' => '18:00']];
+        }
     }
 
     public function removeWindow(int $weekday, int $index): void
@@ -66,6 +91,7 @@ class BusinessHoursPage extends Component
 
         if ($this->days[$weekday] === []) {
             unset($this->days[$weekday]);
+            $this->open[$weekday] = false;
         }
     }
 
@@ -75,7 +101,10 @@ class BusinessHoursPage extends Component
 
         // A propriedade é pública e vem do navegador: a forma do array é conferida no servidor antes de qualquer uso.
         $time = ['required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'];
-        $this->validate([
+        // Só os dias ligados são conferidos e gravados: uma faixa guardada de um dia desligado não trava o salvar.
+        $openDays = array_filter($this->days, fn (mixed $windows, int|string $weekday): bool => $this->isDayOpen((int) $weekday), ARRAY_FILTER_USE_BOTH);
+
+        Validator::make(['days' => $openDays], [
             'days' => ['array'],
             'days.*' => ['array', 'max:'.self::MAX_WINDOWS_PER_DAY],
             'days.*.*.opens' => $time,
@@ -84,11 +113,11 @@ class BusinessHoursPage extends Component
             'days.*.max' => 'No máximo '.self::MAX_WINDOWS_PER_DAY.' faixas por dia.',
             'days.*.*.opens.*' => 'Use horários no formato HH:MM.',
             'days.*.*.closes.*' => 'Use horários no formato HH:MM.',
-        ]);
+        ])->validate();
 
         $rows = [];
 
-        foreach ($this->days as $weekday => $windows) {
+        foreach ($openDays as $weekday => $windows) {
             $this->assertDay((int) $weekday, array_values($windows));
 
             foreach ($windows as $window) {
@@ -96,15 +125,36 @@ class BusinessHoursPage extends Component
             }
         }
 
-        DB::transaction(function () use ($rows): void {
-            BusinessHour::query()->delete();
+        // Salvar sem mudar nada não toca no banco: as faixas, os ids e as datas ficam como estão.
+        if ($this->describe($rows) !== $this->describe(BusinessHour::query()->get()->map(fn (BusinessHour $hour): array => ['weekday' => $hour->weekday, 'opens_at' => $hour->opens_at, 'closes_at' => $hour->closes_at])->all())) {
+            DB::transaction(function () use ($rows): void {
+                BusinessHour::query()->delete();
 
-            foreach ($rows as $row) {
-                BusinessHour::create($row);
-            }
-        });
+                foreach ($rows as $row) {
+                    BusinessHour::create($row);
+                }
+            });
+        }
 
         session()->flash('saved', 'Horário salvo.');
+    }
+
+    /** Ligado quando o navegador mandou ligado ou, sem o aviso, quando o dia tem faixa. */
+    public function isDayOpen(int $weekday): bool
+    {
+        return (bool) ($this->open[$weekday] ?? ($this->days[$weekday] ?? []) !== []);
+    }
+
+    /**
+     * @param  array<int, array{weekday: int, opens_at: string, closes_at: string}>  $rows
+     * @return list<string>
+     */
+    private function describe(array $rows): array
+    {
+        $lines = array_map(fn (array $row): string => $row['weekday'].' '.substr($row['opens_at'], 0, 5).' '.substr($row['closes_at'], 0, 5), $rows);
+        sort($lines);
+
+        return $lines;
     }
 
     public function saveSla(): void
@@ -174,10 +224,36 @@ class BusinessHoursPage extends Component
         }
     }
 
+    /**
+     * "Âmbar a partir de N, vermelho depois de M", com o N da regra do `SlaClock`; sem prazo válido digitado, nada.
+     *
+     * @return array{warn: string, due: string}|null
+     */
+    private function slaPreview(): ?array
+    {
+        $minutes = $this->slaMinutes;
+
+        if (! is_int($minutes) && ! (is_string($minutes) && ctype_digit($minutes))) {
+            return null;
+        }
+
+        $minutes = (int) $minutes;
+
+        if ($minutes < 1 || $minutes > 1440) {
+            return null;
+        }
+
+        $seconds = SlaClock::warnSeconds($minutes);
+        $label = intdiv($seconds, 60) === 0 ? $seconds.' s' : intdiv($seconds, 60).' min'.($seconds % 60 === 0 ? '' : ' '.($seconds % 60).' s');
+
+        return ['warn' => $label, 'due' => $minutes.' min'];
+    }
+
     public function render(): View
     {
         return view('livewire.settings.business-hours-page', [
             'preview' => app(AfterHoursReply::class)->render($this->afterHoursMessage, now()),
+            'slaPreview' => $this->slaPreview(),
         ]);
     }
 }

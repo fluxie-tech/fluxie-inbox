@@ -26,6 +26,28 @@ class HolidaysTest extends TestCase
         return User::factory()->create(['role' => UserRole::ADMIN]);
     }
 
+    public function test_pagina_de_feriados_so_abre_para_admin(): void
+    {
+        foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/feriados')->assertForbidden();
+        }
+
+        $this->actingAs($this->admin())->get('/configuracoes/feriados')->assertOk()->assertSeeLivewire(Holidays::class);
+    }
+
+    public function test_lista_agrupa_os_feriados_por_ano_em_ordem(): void
+    {
+        Holiday::create(['date' => '2027-01-01', 'name' => 'Confraternização', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
+        Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
+        Holiday::create(['date' => '2026-04-21', 'name' => 'Tiradentes', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
+
+        $component = Livewire::actingAs($this->admin())->test(Holidays::class);
+
+        $this->assertSame([2026, 2027], $component->viewData('holidaysByYear')->keys()->all());
+        $this->assertSame(['Tiradentes', 'Natal'], $component->viewData('holidaysByYear')[2026]->pluck('name')->all());
+        $component->assertSeeInOrder(['2026', 'Tiradentes', 'Natal', '2027', 'Confraternização']);
+    }
+
     public function test_cadastra_e_remove_feriado_com_data_unica(): void
     {
         $component = Livewire::actingAs($this->admin())->test(Holidays::class)
@@ -43,6 +65,15 @@ class HolidaysTest extends TestCase
 
         $component->call('removeHoliday', $holiday->id);
         $this->assertSame(0, Holiday::query()->count());
+    }
+
+    public function test_erro_de_um_campo_some_quando_ele_muda_e_os_outros_ficam(): void
+    {
+        Livewire::actingAs($this->admin())->test(Holidays::class)
+            ->call('addHoliday')->assertHasErrors(['holidayDate', 'holidayName'])
+            ->set('holidayName', 'Balanço')
+            ->assertHasNoErrors('holidayName')
+            ->assertHasErrors('holidayDate');
     }
 
     public function test_liga_e_desliga_a_empresa_fecha(): void
@@ -192,6 +223,9 @@ class HolidaysTest extends TestCase
 
     public function test_arquivo_enviado_que_sumiu_do_disco_temporario_mostra_aviso_e_nao_grava(): void
     {
+        // Disco só deste teste (por processo, em paralelo): apagar o diretório não leva junto o envio de outro teste.
+        Storage::fake(FileUploadConfiguration::disk());
+
         $component = Livewire::actingAs($this->admin())->test(Holidays::class)
             ->set('importFile', $this->arquivo());
 

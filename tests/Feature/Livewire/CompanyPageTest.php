@@ -133,12 +133,11 @@ class CompanyPageTest extends TestCase
         $admin = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Jessé']);
         $signature = 'Jessé @ Fluxie Distribuidora:';
 
-        Livewire::actingAs($admin)->test(Company::class)
-            ->set('name', 'Fluxie Distribuidora')
-            ->set('signaturePosition', 'fim')
-            ->assertSeeHtmlInOrder(['Bom dia! Tudo bem?', $signature])
-            ->set('signaturePosition', 'inicio')
-            ->assertSeeHtmlInOrder([$signature, 'Bom dia! Tudo bem?']);
+        $screen = Livewire::actingAs($admin)->test(Company::class)->set('name', 'Fluxie Distribuidora');
+        $ordem = fn (string $html): bool => strpos($html, 'Bom dia! Tudo bem?') < strpos($html, $signature);
+
+        $this->assertTrue($ordem($screen->set('signaturePosition', 'fim')->html()), 'no fim: a mensagem vem antes da assinatura');
+        $this->assertFalse($ordem($screen->set('signaturePosition', 'inicio')->html()), 'no início: a assinatura vem antes da mensagem');
     }
 
     public function test_a_previa_nao_mostra_a_assinatura_com_ela_desligada(): void

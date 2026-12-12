@@ -15,8 +15,8 @@ export default defineConfig({
             ],
             refresh: true,
             fonts: [
-                bunny('Inter', {
-                    weights: [400, 500, 600],
+                bunny('Onest', {
+                    weights: [400, 500, 600, 700],
                 }),
                 bunny('JetBrains Mono', {
                     weights: [400, 500],

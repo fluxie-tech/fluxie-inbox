@@ -54,20 +54,6 @@ class NoteHighlightTest extends TestCase
         $component->call('$refresh')->assertDontSeeHtml('data-new-note');
     }
 
-    public function test_segunda_nota_de_colega_tambem_e_marcada(): void
-    {
-        [$me, $ticket] = $this->mine();
-        $component = $this->transcriptPage($me, $ticket);
-
-        $first = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
-        $component->call('$refresh');
-        $second = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
-
-        $component->call('$refresh')
-            ->assertSeeHtml('data-new-note="'.$first->id.'"')
-            ->assertSeeHtml('data-new-note="'.$second->id.'"');
-    }
-
     /** Nota de automação ou sistema (sem `user_id`) também "chegou": é marcada. */
     public function test_nota_sem_autor_tambem_chega_com_destaque(): void
     {

@@ -23,7 +23,7 @@ final class FlowValidator
         $errors = [];
 
         if (count(array_filter($flow->ids(), fn (string $id): bool => $flow->type($id) === NodeType::Inicio)) !== 1) {
-            $errors[] = 'O workflow precisa de um bloco Início, e só um.';
+            $errors[] = 'A automação precisa de um bloco Início, e só um.';
         }
 
         foreach ($flow->ids() as $id) {

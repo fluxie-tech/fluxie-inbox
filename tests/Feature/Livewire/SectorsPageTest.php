@@ -46,6 +46,26 @@ class SectorsPageTest extends TestCase
         $this->assertSame(SectorStatus::ATIVO, $sector->fresh()?->status);
     }
 
+    public function test_a_lista_traz_quantas_pessoas_tem_cada_setor_sem_consulta_por_setor(): void
+    {
+        $queries = function (int $sectors): int {
+            Sector::query()->delete();
+            $pessoas = User::factory()->count(2)->create();
+            Sector::factory()->count($sectors)->create()->each(fn (Sector $s) => $s->users()->attach($pessoas));
+
+            \DB::flushQueryLog();
+            \DB::enableQueryLog();
+            Livewire::actingAs($this->admin())->test(Sectors::class)
+                ->assertViewHas('sectors', fn ($lista) => $lista->every(fn (Sector $s) => $s->users_count === 2));
+            $total = count(\DB::getQueryLog());
+            \DB::disableQueryLog();
+
+            return $total;
+        };
+
+        $this->assertSame($queries(1), $queries(10));
+    }
+
     public function test_admin_lista_os_setores_na_ordem_do_menu(): void
     {
         Sector::factory()->create(['name' => 'Segundo', 'menu_order' => 2]);
@@ -83,6 +103,19 @@ class SectorsPageTest extends TestCase
         $component->call('setStatus', $sector->id, 'desativado')->assertHasNoErrors();
 
         $this->assertSame(SectorStatus::DESATIVADO, $sector->fresh()?->status);
+    }
+
+    public function test_recusar_o_estado_pede_ao_navegador_para_redesenhar_o_seletor(): void
+    {
+        $sector = Sector::factory()->create(['menu_order' => 1]);
+        Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        Livewire::actingAs($this->admin())->test(Sectors::class)
+            ->assertSet('refusals', 0)
+            ->call('setStatus', $sector->id, 'desativado')
+            ->assertSet('refusals', 1)
+            ->call('setStatus', $sector->id, 'invalido')
+            ->assertSet('refusals', 2);
     }
 
     public function test_reativar_setor_desativado(): void

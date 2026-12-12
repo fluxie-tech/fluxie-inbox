@@ -3,8 +3,12 @@
 namespace Tests;
 
 use App\Models\Setting;
+use App\Models\Ticket;
+use App\Models\TicketEvent;
+use App\Models\User;
 use App\Services\Inbox\TranscriptTimeline;
 use App\Services\Setup\SetupState;
+use Carbon\CarbonInterface;
 use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -79,11 +83,21 @@ abstract class TestCase extends BaseTestCase
         $this->assertSame([], $classes, 'Jobs na fila além do broadcast: '.implode(', ', $classes));
     }
 
+    /**
+     * Um evento de sistema do ticket no horário dado (o `created_at` não é preenchível pelo `create()`).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function ticketEvent(Ticket $ticket, string $type, CarbonInterface $at, ?User $actor = null, array $payload = []): TicketEvent
+    {
+        return TicketEvent::query()->forceCreate(['ticket_id' => $ticket->id, 'type' => $type, 'actor_user_id' => $actor?->id, 'payload' => $payload, 'created_at' => $at]);
+    }
+
     /** A conversa do Histórico como o `HistoryTicketView` a entrega ao Blade: já montada, com o fuso e as âncoras. */
-    protected function renderTranscript(Collection $messages, int $ticketId): string
+    protected function renderTranscript(Collection $messages, int $ticketId, ?Collection $events = null): string
     {
         $tz = config()->string('app.display_timezone');
-        $conversation = app(TranscriptTimeline::class)->build($messages, new Collection, $tz, now(), auth()->user(), true);
+        $conversation = app(TranscriptTimeline::class)->build($messages, new Collection, $tz, now(), auth()->user(), true, events: $events);
 
         return view('livewire.inbox.transcript', ['conversation' => $conversation, 'quoted' => $messages->pluck('id', 'wa_message_id')->all(), 'tz' => $tz, 'readonly' => true, 'ticketId' => $ticketId])->render();
     }

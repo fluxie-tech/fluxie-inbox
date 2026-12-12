@@ -15,7 +15,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
-#[Title('Backup do banco')]
+#[Title('Backup')]
 class Backups extends Component
 {
     use WithFileUploads;

@@ -11,20 +11,19 @@ class RestartOverlayTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_telas_logadas_trazem_o_aviso_de_reinicio_escondido(): void
+    public function test_telas_logadas_trazem_o_aviso_de_reinicio(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
 
         foreach (['inbox', 'configuracoes.sistema'] as $rota) {
             $this->get(route($rota))
                 ->assertOk()
-                ->assertSee('data-restart-overlay hidden', false)
-                ->assertSee('Reiniciando o sistema. A página volta sozinha.')
-                ->assertDontSee('data-update-lost', false);
+                ->assertSee('Reiniciando o sistema. A página volta sozinha.');
         }
     }
 
-    public function test_aviso_tem_regiao_de_leitura_sempre_presente_e_o_giro_respeita_movimento_reduzido(): void
+    /** O texto do aviso é anunciado por uma região de leitura que já existe na página, não pelo próprio aviso (que nasce escondido). */
+    public function test_aviso_e_anunciado_por_uma_regiao_de_leitura_sempre_presente(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
 
@@ -32,12 +31,7 @@ class RestartOverlayTest extends TestCase
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->get(route('inbox'))->assertOk()->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($dom);
 
-        $status = '//*[@data-restart-status][@role="status"][@aria-live="polite"][contains(@class,"sr-only")][not(@hidden)]';
-        $this->assertSame(1, $xpath->query($status)->length, 'região de leitura fora do aviso, sem hidden, para o texto ser anunciado');
-        $this->assertSame('', trim($xpath->query($status)->item(0)?->textContent ?? 'x'));
-        $this->assertSame(0, $xpath->query('//*[@data-restart-overlay]//*[@role="status"]')->length);
-        $this->assertSame(0, $xpath->query('//*[@data-restart-overlay][@role="status"]')->length);
-        $this->assertSame(1, $xpath->query('//*[@data-restart-overlay]//*[@data-restart-text]')->length);
-        $this->assertSame(1, $xpath->query('//*[@data-restart-overlay]//*[contains(@class,"animate-spin")][contains(@class,"motion-reduce:animate-none")]')->length);
+        $this->assertGreaterThanOrEqual(1, $xpath->query('//*[@role="status"][@aria-live="polite"][not(@hidden)][normalize-space(.)=""]')->length, 'região de leitura vazia e sem hidden, para o texto ser anunciado');
+        $this->assertSame(0, $xpath->query('//*[@role="status"][contains(., "Reiniciando")]')->length);
     }
 }

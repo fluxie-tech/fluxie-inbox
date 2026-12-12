@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Inbox\SendFailure;
 use App\Support\TicketEventText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Tests\TestCase;
 
 class TranscriptTest extends TestCase
@@ -38,12 +39,13 @@ class TranscriptTest extends TestCase
         return $this->renderTranscript($ticket->messages()->get(), $ticket->id);
     }
 
-    public function test_modo_leitura_mostra_a_mensagem_mas_nao_o_reenviar(): void
+    public function test_modo_leitura_mostra_a_mensagem_mas_nao_o_tentar_de_novo(): void
     {
         $readonly = $this->render();
 
         $this->assertStringContainsString('Segue a cotacao', $readonly);
-        $this->assertStringNotContainsString('Reenviar', $readonly);
+        $this->assertStringContainsString('Expirou', $readonly);
+        $this->assertStringNotContainsString('Tentar de novo', $readonly);
     }
 
     public function test_modo_leitura_sem_mensagem_mostra_o_estado_vazio(): void
@@ -56,22 +58,17 @@ class TranscriptTest extends TestCase
         $this->assertStringContainsString('Nenhuma mensagem neste atendimento ainda.', $html);
     }
 
-    public function test_estado_vazio_ocupa_a_area_e_fica_no_centro(): void
+    public function test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->actingAs($user);
         $ticket = Ticket::factory()->create();
+        $evento = $this->ticketEvent($ticket, 'claimed', now(), $user)->load('actor');
 
-        $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id);
+        $html = $this->renderTranscript($ticket->messages()->get(), $ticket->id, new Collection([$evento]));
 
-        // O estado vazio vive num contêiner que cresce (`flex-1`) e centraliza na vertical; a coluna de leitura é quem dá a altura.
-        $this->assertMatchesRegularExpression('/<div\s+class="[^"]*(?<![\w-])flex-1(?![\w-])[^"]*(?<![\w-])justify-center(?![\w-])[^"]*"\s+x-data="conversationContextMenu"/', $html);
-    }
-
-    public function test_com_mensagens_o_contenedor_da_conversa_nao_centraliza(): void
-    {
-        $html = $this->render();
-
-        $this->assertDoesNotMatchRegularExpression('/justify-center[^>]*x-data="conversationContextMenu"/', $html);
+        $this->assertStringContainsString('Nenhuma mensagem neste atendimento ainda.', $html);
+        $this->assertStringContainsString($user->name.' assumiu', $html);
     }
 
     public function test_event_text_rotula_o_encerramento(): void

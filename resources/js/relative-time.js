@@ -1,26 +1,15 @@
-// "há 3 minutos" que continua certo: o servidor desenha o texto uma vez e ele congelaria; aqui o navegador recalcula a partir
-// do instante gravado (ISO 8601), a cada 30 s. Usado no card da Fila ("há 3 min").
+// "3 min" que continua certo: o servidor desenha o texto uma vez e ele congelaria; aqui o navegador recalcula a partir
+// do instante gravado (ISO 8601), a cada 30 s. Usado no card da Fila.
 
-const UNITS = [
-    ['day', 86400],
-    ['hour', 3600],
-    ['minute', 60],
-    ['second', 1],
-];
-
-const formatter = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'always', style: 'narrow' });
-
-/** O texto relativo de `iso` agora (ou em `now`, para teste). Tem o mesmo formato de App\Support\WaitLabel::narrow no servidor. */
+/** O texto de espera de `iso` agora (ou em `now`, para teste): "agora", "12 min", "3 h", "2 d". Igual a App\Support\WaitLabel::narrow no servidor. */
 export function label(iso, now = Date.now()) {
     const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
 
-    for (const [unit, size] of UNITS) {
-        if (seconds >= size || unit === 'second') {
-            return formatter.format(-Math.floor(seconds / size), unit);
-        }
-    }
+    if (seconds >= 86400) return `${Math.floor(seconds / 86400)} d`;
+    if (seconds >= 3600) return `${Math.floor(seconds / 3600)} h`;
+    if (seconds >= 60) return `${Math.floor(seconds / 60)} min`;
 
-    return '';
+    return 'agora';
 }
 
 /** Um intervalo só para todos os horários da tela: ele para quando o último inscrito sai. */

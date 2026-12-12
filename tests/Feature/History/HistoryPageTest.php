@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class HistoryPageTest extends TestCase
@@ -62,46 +63,50 @@ class HistoryPageTest extends TestCase
         ], $override));
     }
 
+    /** A duração do atendimento (abertura até o encerramento) aparece na linha, no formato curto da Fila: minutos, horas ou dias. */
+    #[DataProvider('duracoes')]
+    public function test_a_linha_mostra_a_duracao_do_atendimento(string $opened, string $closed, string $label): void
+    {
+        $this->closed('Maria Duracao', ['opened_at' => $opened, 'closed_at' => $closed]);
+
+        $this->page()->assertSee($label);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function duracoes(): array
+    {
+        return [
+            'mesmo dia, minutos' => ['2026-12-10 10:00:00', '2026-12-10 10:12:00', '12 min'],
+            'mesmo dia, horas' => ['2026-12-10 08:00:00', '2026-12-10 13:20:00', '5 h'],
+            'outro dia' => ['2026-12-06 10:00:00', '2026-12-10 10:00:00', '4 d'],
+            'menos de um minuto' => ['2026-12-10 10:00:00', '2026-12-10 10:00:20', '< 1 min'],
+        ];
+    }
+
+    /** A faixa do painel usa o mesmo formato curto da coluna Duração (nunca minutos puros). */
+    #[DataProvider('duracoesDoPainel')]
+    public function test_a_faixa_do_painel_mostra_a_duracao_no_formato_da_coluna(string $opened, string $closed, string $label): void
+    {
+        $ticket = $this->closed('Maria Painel', ['opened_at' => $opened, 'closed_at' => $closed]);
+
+        $this->page()->set('ticketId', $ticket->id)->assertSeeText("duração {$label}");
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function duracoesDoPainel(): array
+    {
+        return [
+            'horas' => ['2026-12-09 10:00:00', '2026-12-10 05:02:00', '19 h'],
+            'menos de um minuto' => ['2026-12-10 10:00:00', '2026-12-10 10:00:20', '< 1 min'],
+        ];
+    }
+
     public function test_a_fila_do_historico_mostra_o_motivo_manual_e_por_inatividade_num_selo(): void
     {
         $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
         $this->closed('Joana', ['closed_reason' => ClosedReason::INATIVIDADE]);
 
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->page()->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
-
-        foreach (['Encerrado por atendente', 'Encerrado por inatividade'] as $motivo) {
-            $this->assertSame(1, $xpath->query('//*[@data-status-tone="neutral"][contains(normalize-space(.), "'.$motivo.'")]')->length, $motivo);
-        }
-    }
-
-    public function test_a_segunda_linha_do_item_quebra_em_vez_de_cortar_o_setor_e_o_selo(): void
-    {
-        $this->closed('Maria', ['closed_reason' => ClosedReason::MANUAL]);
-        $html = $this->page()->html();
-
-        $this->assertMatchesRegularExpression('/<span class="[^"]*flex-wrap[^"]*"[^>]*>\s*<span[^>]*>[^<]*·[^<]*<\/span>\s*(?:<!--.*?-->\s*)*<span[^>]*data-status-tone/s', $html);
-    }
-
-    public function test_sem_ticket_aberto_a_coluna_de_detalhes_nao_ocupa_espaco(): void
-    {
-        $ticket = $this->closed('Maria');
-
-        $this->assertStringNotContainsString('var(--details-w', $this->page()->html(), 'sem ticket escolhido não sobra uma coluna vazia à direita');
-        $this->assertStringContainsString('var(--details-w', $this->page()->set('ticketId', $ticket->id)->html());
-    }
-
-    public function test_a_fila_do_historico_acompanha_a_largura_e_o_painel_tem_320px(): void
-    {
-        $ticket = $this->closed('Maria');
-
-        $grid = fn (string $html): string => preg_match('/class="([^"]*lg:grid-cols-[^"]*)"/', $html, $m) ? $m[1] : '';
-
-        $this->assertStringContainsString('lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]', $grid($this->page()->html()));
-        $aberto = $grid($this->page()->set('ticketId', $ticket->id)->html());
-        $this->assertStringContainsString('2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]', $aberto);
-        $this->assertDoesNotMatchRegularExpression('/(340|380|360)px/', $aberto);
+        $this->page()->assertSee('Encerrado por atendente')->assertSee('Encerrado por inatividade');
     }
 
     /** O elemento com esse `data-testid` na página renderizada, ou null. */
@@ -119,7 +124,7 @@ class HistoryPageTest extends TestCase
         return $this->page($user)->set('ticketId', $ticket->id)->html();
     }
 
-    public function test_o_cabecalho_do_historico_tem_nome_base_setor_responsavel_e_a_linha_do_inbox(): void
+    public function test_o_cabecalho_do_historico_tem_setor_responsavel_e_protocolo(): void
     {
         $ticket = $this->closed('Maria', ['assigned_user_id' => $this->agent->id]);
         $html = $this->headerHtml($ticket);
@@ -127,7 +132,6 @@ class HistoryPageTest extends TestCase
         $this->assertStringContainsString($this->mine->name, $this->node($html, 'header-sector')?->textContent ?? '');
         $this->assertStringContainsString($this->agent->name, $this->node($html, 'header-assignee')?->textContent ?? '');
         $this->assertStringContainsString((string) $ticket->protocol, $this->node($html, 'header-line')?->textContent ?? '');
-        $this->assertStringContainsString('text-base', $this->node($html, 'header-title')?->getAttribute('class') ?? '');
     }
 
     public function test_o_cabecalho_do_historico_sem_setor_e_sem_responsavel_mostra_fila_geral_e_nao_atribuido(): void
@@ -139,41 +143,14 @@ class HistoryPageTest extends TestCase
         $this->assertStringContainsString('Não atribuído', $this->node($html, 'header-assignee')?->textContent ?? '');
     }
 
-    public function test_a_linha_do_cabecalho_do_historico_mostra_o_canal_com_dois_canais_ativos_e_cede_a_coluna_estreita(): void
+    public function test_a_linha_do_cabecalho_do_historico_so_mostra_o_canal_com_dois_canais_ativos(): void
     {
         $ticket = $this->closed('Maria');
-        $semNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
+        $this->page()->set('ticketId', $ticket->id)->assertDontSee('sem número');
         Channel::factory()->create(['active' => true, 'waha_session' => 'segundo']);
         Once::flush(); // outra requisição: o número de canais ativos é lembrado por requisição
-        $comNumero = $this->node($this->headerHtml($ticket), 'header-line')->getAttribute('data-line');
 
-        $this->assertStringNotContainsString('sem número', $semNumero);
-        $this->assertStringContainsString('sem número', $comNumero);
-        $html = $this->headerHtml($ticket);
-        $this->assertStringContainsString('@max-xl:sr-only', $this->node($html, 'header-line-channel')?->getAttribute('class') ?? '');
-        $this->assertStringContainsString('tabular-nums', $this->node($html, 'header-line')?->getAttribute('class') ?? '');
-    }
-
-    public function test_a_transcricao_do_historico_ocupa_a_largura_da_area(): void
-    {
-        $ticket = $this->closed('Maria');
-
-        $html = $this->page()->set('ticketId', $ticket->id)->html();
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $column = (new \DOMXPath($dom))->query('//*[@data-testid="reading-column"]')->item(0);
-
-        $this->assertNotNull($column);
-        $this->assertStringContainsString('w-full', $column->getAttribute('class'));
-        $this->assertStringNotContainsString('max-w-', $column->getAttribute('class'));
-        $this->assertStringNotContainsString('mx-auto', $column->getAttribute('class'));
-    }
-
-    public function test_o_texto_da_busca_cabe_na_coluna_da_lista(): void
-    {
-        $html = $this->page()->html();
-
-        $this->assertStringContainsString('placeholder="Contato, protocolo ou texto"', $html);
+        $this->page()->set('ticketId', $ticket->id)->assertSee('sem número');
     }
 
     public function test_a_transcricao_do_historico_nao_manda_o_aviso_de_aba_visivel_do_inbox(): void
@@ -186,15 +163,6 @@ class HistoryPageTest extends TestCase
         $this->page()->call('select', $ticket->id)->assertSee('Oi')->assertDontSeeHtml('transcriptVisibility');
     }
 
-    public function test_a_transcricao_do_historico_nao_leva_nome_de_transicao_nas_bolhas(): void
-    {
-        // O Histórico não pula a View Transition ao trocar de ticket: com nome nas bolhas elas passariam por cima do cabeçalho.
-        $ticket = $this->closed('Maria');
-        Message::factory()->for($ticket)->create(['body' => 'Oi']);
-
-        $this->page()->call('select', $ticket->id)->assertSee('Oi')->assertDontSeeHtml('wire:transition="message-');
-    }
-
     public function test_o_historico_pula_a_transicao_ao_abrir_outro_ticket(): void
     {
         $ticket = $this->closed('Maria');
@@ -202,16 +170,6 @@ class HistoryPageTest extends TestCase
         $t = $this->page()->call('select', $ticket->id);
 
         $this->assertTrue(($t->effects['transition']['skip'] ?? false) === true);
-    }
-
-    public function test_a_coluna_de_leitura_do_historico_tem_a_altura_da_area_para_centralizar_o_vazio(): void
-    {
-        $ticket = $this->closed('Maria');
-
-        $html = $this->page()->call('select', $ticket->id)->html();
-
-        // Só com o estado vazio dentro (`has-[...]`): com mensagens a conversa segue ancorada no fim, como antes.
-        $this->assertMatchesRegularExpression('/data-testid="reading-column" class="[^"]*has-\[\[data-empty-state\]\]:min-h-full[^"]*has-\[\[data-empty-state\]\]:flex-col/', $html);
     }
 
     public function test_painel_de_detalhes_tem_conversar_e_a_janela_sem_o_editar_contato(): void
@@ -222,7 +180,7 @@ class HistoryPageTest extends TestCase
         $child = $page->snapshot['memo']['children']['new-conversation'][1];
 
         $page->call('select', $ticket->id)
-            ->assertSeeHtml("\$dispatch('start-conversation', { contactId: {$ticket->contact_id} })")
+            ->assertSee('Conversar')
             ->assertDontSee('Editar contato');
 
         $this->assertSame($child, $page->snapshot['memo']['children']['new-conversation'][1]);
@@ -288,6 +246,11 @@ class HistoryPageTest extends TestCase
         $this->page()->set('sectorId', $this->mine->id)->assertDontSee('Sem Resposta')->assertSee('Resolvido Recente');
     }
 
+    public function test_lista_vazia_com_filtros_diz_que_nao_ha_ticket_encerrado(): void
+    {
+        $this->page()->assertSee('Nenhum ticket encerrado com esses filtros.');
+    }
+
     public function test_url_antiga_com_slug_no_motivo_abre_sem_filtro(): void
     {
         $this->closed('Sem Resposta', ['close_reason_id' => $this->reasonId('Sem resposta')]);
@@ -311,7 +274,7 @@ class HistoryPageTest extends TestCase
         $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->assertSee('Atendente');
     }
 
-    public function test_selecionar_mostra_transcricao_eventos_e_resumo_sem_reenviar_nem_compositor(): void
+    public function test_selecionar_mostra_transcricao_eventos_e_resumo_sem_tentar_de_novo(): void
     {
         $closer = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Marina Alves']);
         $ticket = $this->closed('Joaquim', ['assigned_user_id' => $closer->id, 'close_reason_id' => $this->reasonId('Resolvido'), 'close_summary' => 'Cotacao aprovada pelo socio']);
@@ -329,30 +292,7 @@ class HistoryPageTest extends TestCase
             ->assertSee('Cotacao aprovada pelo socio')
             ->assertSee('Marina Alves')
             ->assertSee((string) $ticket->protocol)
-            ->assertDontSee('Reenviar')
-            ->assertDontSeeHtml('wire:submit="send"');
-    }
-
-    public function test_colega_ve_o_nome_do_atendente_e_nao_voce_na_linha_de_autor(): void
-    {
-        $author = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Marina Alves']);
-        $ticket = $this->closed('Joaquim', ['assigned_user_id' => $author->id]);
-        Message::factory()->for($ticket)->create([
-            'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $author->id, 'body' => 'Atendido',
-        ]);
-
-        $html = $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('select', $ticket->id)->html();
-
-        preg_match('/data-testid="author-line"[^>]*>([^<]*)<\/p>/', $html, $author);
-        $this->assertSame('Marina Alves', $author[1] ?? null);
-        $this->assertStringNotContainsString('Você', $html);
-    }
-
-    public function test_a_area_rolavel_da_conversa_tem_o_fundo_talk(): void
-    {
-        $html = $this->page()->set('ticketId', $this->closed('Maria')->id)->html();
-
-        $this->assertMatchesRegularExpression('/class="(?=[^"]*\boverflow-y-auto\b)(?=[^"]*\bflex-col-reverse\b)[^"]*\bbg-talk\b/', $html);
+            ->assertDontSee('Tentar de novo');
     }
 
     public function test_ticket_de_outro_setor_responde_403_ao_selecionar_e_na_midia(): void

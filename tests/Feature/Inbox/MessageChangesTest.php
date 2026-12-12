@@ -335,6 +335,7 @@ class MessageChangesTest extends TestCase
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
             ->test(Transcript::class, ['ticketId' => $this->ticket->id])
             ->assertSee('Texto original')
+            ->assertSee('editada')
             ->assertSee('👍');
     }
 }

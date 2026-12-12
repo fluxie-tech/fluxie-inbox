@@ -19,11 +19,20 @@ final class TicketQueue
      */
     public static function withUnread(Builder $query): void
     {
-        $query->addSelect(['unread' => Message::query()
-            ->selectRaw('count(*)')
+        $query->addSelect(['unread' => self::unreadMessages()->selectRaw('count(*)')]);
+    }
+
+    /**
+     * As mensagens do cliente depois da marca de visto de cada ticket.
+     *
+     * @return Builder<Message>
+     */
+    private static function unreadMessages(): Builder
+    {
+        return Message::query()
             ->whereColumn('messages.ticket_id', 'tickets.id')
             ->where('messages.direction', MessageDirection::IN->value)
-            ->whereRaw('(tickets.agent_seen_message_id is null or messages.id > tickets.agent_seen_message_id)')]);
+            ->whereRaw('(tickets.agent_seen_message_id is null or messages.id > tickets.agent_seen_message_id)');
     }
 
     /**

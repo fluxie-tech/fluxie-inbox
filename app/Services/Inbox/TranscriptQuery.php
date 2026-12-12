@@ -4,6 +4,7 @@ namespace App\Services\Inbox;
 
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -12,8 +13,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
- * O que a conversa do ticket mostra: as últimas mensagens (ou tudo desde o cursor) e as notas internas do mesmo período (sem teto: nota
- * nova não some). O cursor é a dupla `(sent_at, id)` da mensagem mais antiga mostrada: `sent_at` tem precisão de segundo e uma mensagem
+ * O que a conversa do ticket mostra: as últimas mensagens (ou tudo desde o cursor), as notas internas e os eventos de sistema do mesmo
+ * período (sem teto: nota e evento novos não somem). O cursor é a dupla `(sent_at, id)` da mensagem mais antiga mostrada: `sent_at` tem precisão de segundo e uma mensagem
  * recuperada pode ter id alto e horário antigo.
  */
 final class TranscriptQuery
@@ -29,6 +30,9 @@ final class TranscriptQuery
 
     /** A viva sela quando passa de tantas mensagens (invariante `LIVE < SEAL`). */
     public const SEAL = 30;
+
+    /** Os eventos que viram linha central na conversa; o resto (SLA, etiqueta, nota apagada…) fica só na auditoria e no Histórico. */
+    public const EVENTS = ['claimed', 'transferred', 'reassigned', 'taken_over', 'closed'];
 
     private const WITH = ['reactions', 'edits', 'author'];
 
@@ -68,12 +72,12 @@ final class TranscriptQuery
 
     /**
      * Mensagens com `from <= (sent_at, id) < to` e notas com `from.sent_at <= created_at < to.sent_at` (limite nulo = aberto; no empate de
-     * segundo a nota fica na página do cursor). `lead`: o último item antes de `from`, para a página continuar o dia e o grupo. `quoted`:
+     * segundo a nota e o evento ficam na página do cursor). `lead`: o último item antes de `from`, para a página continuar o dia e o grupo. `quoted`:
      * `wa_message_id => id` das originais citadas que existem no ticket. `$withLead` falso (a página mais antiga carregada) nem consulta o lead.
      *
      * @param  array{sent_at: string, id: int}|null  $from
      * @param  array{sent_at: string, id: int}|null  $to
-     * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, lead: array{at: CarbonInterface, message: Message|null}|null, quoted: array<string, int>, ticket: Ticket|null}
+     * @return array{messages: Collection<int, Message>, notes: Collection<int, TicketNote>, events: Collection<int, TicketEvent>, lead: array{at: CarbonInterface, message: Message|null}|null, quoted: array<string, int>, ticket: Ticket|null}
      */
     public function range(User $user, int $ticketId, ?array $from, ?array $to, bool $withLead = true): array
     {
@@ -83,7 +87,7 @@ final class TranscriptQuery
         $broken = fn (?array $cursor): bool => $cursor !== null && ! isset($cursor['sent_at'], $cursor['id']);
 
         if ($ticket === null || $broken($from) || $broken($to)) {
-            return ['messages' => new Collection, 'notes' => new Collection, 'lead' => null, 'quoted' => [], 'ticket' => null];
+            return ['messages' => new Collection, 'notes' => new Collection, 'events' => new Collection, 'lead' => null, 'quoted' => [], 'ticket' => null];
         }
 
         $messages = $ticket->messages()->with(self::WITH)
@@ -92,6 +96,11 @@ final class TranscriptQuery
             ->orderBy('sent_at')->orderBy('id')->get();
 
         $notes = TicketNote::query()->where('ticket_id', $ticket->id)->with('author')
+            ->when($from !== null, fn ($q) => $q->where('created_at', '>=', $from['sent_at'] ?? null))
+            ->when($to !== null, fn ($q) => $q->where('created_at', '<', $to['sent_at'] ?? null))
+            ->orderBy('created_at')->orderBy('id')->get();
+
+        $events = TicketEvent::query()->where('ticket_id', $ticket->id)->whereIn('type', self::EVENTS)
             ->when($from !== null, fn ($q) => $q->where('created_at', '>=', $from['sent_at'] ?? null))
             ->when($to !== null, fn ($q) => $q->where('created_at', '<', $to['sent_at'] ?? null))
             ->orderBy('created_at')->orderBy('id')->get();
@@ -105,7 +114,7 @@ final class TranscriptQuery
             $quoted[(string) $original->wa_message_id] = $original->id;
         }
 
-        return ['messages' => $messages, 'notes' => $notes, 'lead' => $from === null || ! $withLead ? null : $this->lead($ticket, $from), 'quoted' => $quoted, 'ticket' => $ticket];
+        return ['messages' => $messages, 'notes' => $notes, 'events' => $events, 'lead' => $from === null || ! $withLead ? null : $this->lead($ticket, $from), 'quoted' => $quoted, 'ticket' => $ticket];
     }
 
     /**
@@ -117,9 +126,12 @@ final class TranscriptQuery
         $message = $ticket->messages()->select(['id', 'sent_at', 'direction', 'origin', 'author_user_id'])->whereRaw(self::BEFORE, [$from['sent_at'], $from['id']])->orderByDesc('sent_at')->orderByDesc('id')->first();
         $note = TicketNote::query()->where('ticket_id', $ticket->id)->where('created_at', '<', $from['sent_at'])->orderByDesc('created_at')->orderByDesc('id')->first();
 
-        // Na linha do tempo a nota vem depois da mensagem do mesmo segundo, então ela vence o empate.
-        if ($note !== null && ($message === null || $note->created_at >= $message->sent_at)) {
-            return ['at' => $note->created_at, 'message' => null];
+        $event = TicketEvent::query()->where('ticket_id', $ticket->id)->whereIn('type', self::EVENTS)->where('created_at', '<', $from['sent_at'])->orderByDesc('created_at')->orderByDesc('id')->first();
+        $system = $event !== null && ($note === null || $event->created_at >= $note->created_at) ? $event : $note;
+
+        // Na linha do tempo a nota e o evento vêm depois da mensagem do mesmo segundo (e o evento depois da nota), então vencem o empate.
+        if ($system !== null && ($message === null || $system->created_at >= $message->sent_at)) {
+            return ['at' => $system->created_at, 'message' => null];
         }
 
         return $message === null ? null : ['at' => $message->sent_at, 'message' => $message];
@@ -143,33 +155,40 @@ final class TranscriptQuery
     }
 
     /**
-     * `pageId => "{quantidade}:{maior id}"` das notas de cada página (regra "Nota pertence à página"), numa agregação só; `"0:0"` sem nota
-     * ou com ticket ilegível (nulo). Mudou a assinatura, mudou o que a página mostra.
+     * `pageId => ['notes' => "{quantidade}:{maior id}", 'events' => "{quantidade}:{maior id}"]` das notas e dos eventos de cada página (regra
+     * "Nota e evento pertencem à página"), numa consulta só; `"0:0"` sem nenhum ou com ticket ilegível (nulo). Mudou a assinatura, mudou o
+     * que a página mostra.
      *
      * @param  list<array{id: int, from: array{sent_at: string, id: int}|null, to: array{sent_at: string, id: int}|null}>  $pages
-     * @return array<int, string>
+     * @return array<int, array{notes: string, events: string}>
      */
-    public function noteSignatures(?Ticket $ticket, array $pages): array
+    public function signatures(?Ticket $ticket, array $pages): array
     {
-        $none = array_fill_keys(array_column($pages, 'id'), '0:0');
+        $none = array_fill_keys(array_column($pages, 'id'), ['notes' => '0:0', 'events' => '0:0']);
 
         if ($pages === [] || $ticket === null) {
             return $none;
         }
 
-        // Uma linha por página, a partir de um JSON só: a consulta não cresce com o número de páginas.
+        // Uma linha por página, a partir de um JSON só: a consulta não cresce com o número de páginas nem de eventos.
         $bounds = array_map(fn (array $page): array => ['id' => $page['id'], 'f' => $page['from']['sent_at'] ?? null, 't' => $page['to']['sent_at'] ?? null], $pages);
+        $types = implode(', ', array_fill(0, count(self::EVENTS), '?'));
         $rows = DB::select(
-            'select p.id, count(n.id) as total, coalesce(max(n.id), 0) as newest
+            "select p.id, n.total as notes_total, n.newest as notes_newest, e.total as events_total, e.newest as events_newest
              from jsonb_to_recordset(?::jsonb) as p(id int, f timestamp, t timestamp)
-             left join ticket_notes n on n.ticket_id = ? and (p.f is null or n.created_at >= p.f) and (p.t is null or n.created_at < p.t)
-             group by p.id',
-            [json_encode($bounds), $ticket->id],
+             cross join lateral (select count(x.id) as total, coalesce(max(x.id), 0) as newest from ticket_notes x
+                 where x.ticket_id = ? and (p.f is null or x.created_at >= p.f) and (p.t is null or x.created_at < p.t)) n
+             cross join lateral (select count(x.id) as total, coalesce(max(x.id), 0) as newest from ticket_events x
+                 where x.ticket_id = ? and x.type in ({$types}) and (p.f is null or x.created_at >= p.f) and (p.t is null or x.created_at < p.t)) e",
+            [json_encode($bounds), $ticket->id, $ticket->id, ...self::EVENTS],
         );
 
         foreach ($rows as $row) {
             $row = (array) $row;
-            $none[Arr::integer($row, 'id')] = Arr::integer($row, 'total').':'.Arr::integer($row, 'newest');
+            $none[Arr::integer($row, 'id')] = [
+                'notes' => Arr::integer($row, 'notes_total').':'.Arr::integer($row, 'notes_newest'),
+                'events' => Arr::integer($row, 'events_total').':'.Arr::integer($row, 'events_newest'),
+            ];
         }
 
         return $none;

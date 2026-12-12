@@ -2,64 +2,49 @@
 
 namespace Tests\Feature\Contacts;
 
-use App\Enums\UserRole;
 use App\Livewire\Contacts\ContactCard;
-use App\Livewire\Contacts\Index;
 use App\Models\Contact;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ChatButtonsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private User $me;
+    private const MOTIVO = 'Sem telefone: só dá para conversar com quem tem número de WhatsApp';
 
-    protected function setUp(): void
+    /** O evento que o botão dispara tem prova no destino (NewConversationModalTest); aqui só a regra de quem pode conversar. */
+    #[DataProvider('contatos')]
+    public function test_so_contato_com_telefone_de_whatsapp_inicia_conversa(?string $waId, ?string $lid, bool $conversa): void
     {
-        parent::setUp();
+        $contact = Contact::factory()->create(['wa_id' => $waId, 'lid' => $lid]);
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $view = $this->blade("@include('livewire.contacts.chat-button', ['contact' => \$contact])", ['contact' => $contact]);
+
+        $conversa ? $view->assertDontSee(self::MOTIVO) : $view->assertSee(self::MOTIVO);
     }
 
-    private function dispatchHtml(Contact $contact): string
+    /** @return array<string, array{?string, ?string, bool}> */
+    public static function contatos(): array
     {
-        return "\$dispatch('start-conversation', { contactId: {$contact->id} })";
+        return [
+            'com telefone de WhatsApp' => ['5516999999999@c.us', null, true],
+            'só com lid' => [null, '12345@lid', false],
+        ];
     }
 
-    public function test_lista_de_contatos_tem_conversar_e_a_janela(): void
+    public function test_ficha_do_historico_conversa_mas_nao_edita(): void
     {
         $contact = Contact::factory()->create(['wa_id' => '5516999999999@c.us']);
+        $me = User::factory()->create();
 
-        Livewire::actingAs($this->me)->test(Index::class)
-            ->assertSeeHtml($this->dispatchHtml($contact))
-            ->assertSeeLivewire('inbox.new-conversation');
-    }
-
-    public function test_contato_so_com_lid_tem_o_botao_desabilitado_com_o_motivo(): void
-    {
-        $contact = Contact::factory()->create(['wa_id' => null, 'lid' => '12345@lid']);
-
-        Livewire::actingAs($this->me)->test(Index::class)
-            ->assertDontSeeHtml($this->dispatchHtml($contact))
-            ->assertSeeHtml('data-testid="chat-disabled"');
-    }
-
-    public function test_ficha_compacta_completa_e_do_historico_tem_conversar(): void
-    {
-        $contact = Contact::factory()->create(['wa_id' => '5516999999999@c.us']);
-
-        Livewire::actingAs($this->me)->test(ContactCard::class, ['contactId' => $contact->id, 'compact' => true])
-            ->assertSeeHtml($this->dispatchHtml($contact));
-
-        Livewire::actingAs($this->me)->test(ContactCard::class, ['contactId' => $contact->id])
-            ->assertSeeHtml($this->dispatchHtml($contact));
-
-        // O Histórico (somente leitura) também conversa com o contato; só não edita.
-        Livewire::actingAs($this->me)->test(ContactCard::class, ['contactId' => $contact->id, 'compact' => true, 'readonly' => true])
-            ->assertSeeHtml($this->dispatchHtml($contact))
+        Livewire::actingAs($me)->test(ContactCard::class, ['contactId' => $contact->id, 'compact' => true])
+            ->assertSee('Editar contato');
+        Livewire::actingAs($me)->test(ContactCard::class, ['contactId' => $contact->id, 'compact' => true, 'readonly' => true])
+            ->assertSee('Conversar')
             ->assertDontSee('Editar contato');
     }
 }

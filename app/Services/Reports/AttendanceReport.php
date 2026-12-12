@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * Números de atendimento e SLA de primeira resposta sobre os tickets abertos no período (a espera da 1ª resposta conta só o
  * expediente), e a lista de quem espera resposta agora (perto de estourar ou estourado).
  *
- * @phpstan-type Agent array{name: string, assigned: int, closed: int, median_seconds: int|null}
+ * @phpstan-type Agent array{id: int, name: string, assigned: int, closed: int, median_seconds: int|null, sla_percent: float|null}
  * @phpstan-type Response array{opened_at: CarbonImmutable, agent_id: int|null, seconds: int}
  * @phpstan-type Waiting array{contact: string, sector: string|null, agent: string|null, since: CarbonImmutable, due: CarbonImmutable, state: string}
  */
@@ -55,7 +55,7 @@ class AttendanceReport
             'overdue' => $overdue,
             ...$this->waiting($now, $overdue),
             'by_sector' => $this->bySector($this->period($from, $to)),
-            'by_agent' => $this->byAgent($this->period($from, $to), $responses),
+            'by_agent' => $this->byAgent($this->period($from, $to), $responses, $slaMinutes),
         ];
     }
 
@@ -255,10 +255,12 @@ class AttendanceReport
     }
 
     /**
+     * Mediana e % dentro do SLA por pessoa saem das mesmas `$responses` do cartão geral (mesmo cálculo, expediente incluso).
+     *
      * @param  list<Response>  $responses
      * @return list<Agent>
      */
-    private function byAgent(Builder $period, array $responses): array
+    private function byAgent(Builder $period, array $responses, int $slaMinutes): array
     {
         $secondsByAgent = [];
 
@@ -272,10 +274,12 @@ class AttendanceReport
             ->orderByDesc('assigned')->orderBy('users.name')
             ->get()
             ->map(fn (object $row): array => [
+                'id' => $this->int($row->id),
                 'name' => $this->text($row->name),
                 'assigned' => $this->int($row->assigned),
                 'closed' => $this->int($row->closed),
                 'median_seconds' => $this->median($secondsByAgent[$this->int($row->id)] ?? []),
+                'sla_percent' => $this->slaPercent($secondsByAgent[$this->int($row->id)] ?? [], $slaMinutes),
             ])
             ->all());
     }

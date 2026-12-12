@@ -85,7 +85,7 @@ class SlaClockTest extends TestCase
         $this->assertNull($neverWrote->fresh()?->waiting_since);
     }
 
-    public function test_calcula_aviso_em_75_por_cento_e_vencimento_em_100(): void
+    public function test_calcula_aviso_em_80_por_cento_e_vencimento_em_100(): void
     {
         $this->at('2026-10-30 10:00');
         $ticket = $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'waiting_since' => $this->sp('2026-10-30 10:00')]);
@@ -93,8 +93,22 @@ class SlaClockTest extends TestCase
         $this->assertSame(1, $this->tick()['scheduled']);
 
         $fresh = $ticket->fresh();
-        $this->assertSame('2026-10-30 10:07:30', $this->localTime($fresh?->sla_warn_at), '75% de 10 min');
+        $this->assertSame('2026-10-30 10:08:00', $this->localTime($fresh?->sla_warn_at), '80% de 10 min');
         $this->assertSame('2026-10-30 10:10:00', $this->localTime($fresh->sla_due_at));
+    }
+
+    public function test_esperas_ja_agendadas_nao_sao_recalculadas(): void
+    {
+        $this->at('2026-10-30 10:00');
+        $ticket = $this->ticket([
+            'waiting_since' => $this->sp('2026-10-30 10:00'),
+            'sla_warn_at' => $this->sp('2026-10-30 10:07:30'),
+            'sla_due_at' => $this->sp('2026-10-30 10:10:00'),
+        ]);
+
+        $this->assertSame(0, $this->tick()['scheduled']);
+
+        $this->assertSame('2026-10-30 10:07:30', $this->localTime($ticket->fresh()?->sla_warn_at), 'espera em curso mantém o aviso já gravado');
     }
 
     public function test_mensagem_das_22h_so_vence_depois_da_abertura_seguinte(): void
@@ -105,7 +119,7 @@ class SlaClockTest extends TestCase
         $this->tick();
 
         $fresh = $ticket->fresh();
-        $this->assertSame('2026-10-28 08:07:30', $this->localTime($fresh?->sla_warn_at));
+        $this->assertSame('2026-10-28 08:08:00', $this->localTime($fresh?->sla_warn_at));
         $this->assertSame('2026-10-28 08:10:00', $this->localTime($fresh->sla_due_at));
         $this->assertNull($fresh->sla_warned_at, 'fechado: nada foi marcado');
         $this->assertSame(0, $this->breaches($fresh));
@@ -116,6 +130,9 @@ class SlaClockTest extends TestCase
         $this->at('2026-10-30 10:00');
         $ticket = $this->ticket(['waiting_since' => $this->sp('2026-10-30 10:00')]);
         $this->tick();
+
+        $this->at('2026-10-30 10:07:59');
+        $this->assertSame(0, $this->tick()['warned'], 'aos 7min59s ainda não avisa');
 
         $this->at('2026-10-30 10:08');
         $this->assertSame(1, $this->tick()['warned']);

@@ -14,9 +14,10 @@ after(() => {
     else globalThis.document = originalDocument;
 });
 
-const page = (activeElement, withMain = true) => {
+const page = (activeElement, withMain = true, withTitle = false) => {
     const calls = [];
-    const doc = { body: {}, getElementById: () => (withMain ? { focus: (options) => calls.push(options) } : null) };
+    const target = { focus: (options) => calls.push(options) };
+    const doc = { body: {}, getElementById: () => (withMain ? target : null), querySelector: () => (withTitle ? target : null) };
 
     doc.activeElement = activeElement === 'body' ? doc.body : activeElement;
 
@@ -38,6 +39,14 @@ for (const [nome, active, withMain, focused] of [
         if (focused) assert.deepEqual(calls[0], { preventScroll: true });
     });
 }
+
+test('sem #conteudo (telas de Acesso), o foco vai ao título da página', () => {
+    const { doc, calls } = page('body', false, true);
+
+    focusContent(doc);
+
+    assert.deepEqual(calls, [{ preventScroll: true }]);
+});
 
 test('o primeiro livewire:navigated (carga da página) não move o foco; os seguintes sim', () => {
     const handler = listeners.find(([event]) => event === 'livewire:navigated')[1];

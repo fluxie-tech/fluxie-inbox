@@ -4,6 +4,7 @@ namespace App\Livewire\Contacts;
 
 use App\Actions\Contacts\CreateContact;
 use App\Enums\TagScope;
+use App\Enums\TicketStatus;
 use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Models\Contact;
 use App\Models\Tag;
@@ -158,7 +159,11 @@ class Index extends Component
 
     public function render(): View
     {
-        $contacts = $this->contacts()->with('tags')->paginate(self::PER_PAGE);
+        // Subconsultas na própria listagem: o "Último atendimento" não custa uma consulta por contato.
+        $contacts = $this->contacts()->with('tags')
+            ->withMax(['tickets as last_closed_at' => fn (Builder $tickets) => $tickets->where('status', TicketStatus::ENCERRADO->value)], 'closed_at')
+            ->withExists(['tickets as has_open_ticket' => fn (Builder $tickets) => $tickets->where('status', '<>', TicketStatus::ENCERRADO->value)])
+            ->paginate(self::PER_PAGE);
         $this->shownIds = array_values($contacts->getCollection()->map(fn (Contact $contact): int => $contact->id)->all());
 
         return view('livewire.contacts.index', [

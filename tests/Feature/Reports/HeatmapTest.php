@@ -128,7 +128,7 @@ class HeatmapTest extends TestCase
         $this->assertFalse($this->cell('qua', '20h')['business']);
     }
 
-    public function test_a_tela_mostra_o_mapa_com_tabela_sr_only_de_sete_linhas_e_a_dica_da_celula(): void
+    public function test_a_tela_mostra_o_mapa_com_tabela_de_sete_linhas_e_a_dica_da_celula(): void
     {
         BusinessHour::create(['weekday' => 2, 'opens_at' => '08:00', 'closes_at' => '12:00']);
         $this->message('2026-10-27 13:00:00');

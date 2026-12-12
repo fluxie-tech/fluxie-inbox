@@ -57,7 +57,7 @@ new class extends Component {
             $this->qrCodeSvg = $user->twoFactorQrCodeSvg();
             $this->manualSetupKey = decrypt($user->two_factor_secret);
         } catch (Exception) {
-            $this->addError('setupData', 'Failed to fetch setup data.');
+            $this->addError('setupData', 'Não foi possível carregar os dados de configuração.');
 
             $this->reset('qrCodeSvg', 'manualSetupKey');
         }
@@ -157,7 +157,7 @@ new class extends Component {
     class="max-w-md md:min-w-md"
     @close="closeModal"
 >
-        <div class="space-y-6">
+        <div class="space-y-6" x-data="twoFactorModal">
             <div class="flex flex-col items-center space-y-4">
                 <div class="p-0.5 w-auto rounded-full border border-line bg-surface shadow-sm">
                     <div class="p-2.5 rounded-full border border-line overflow-hidden bg-muted relative">
@@ -178,7 +178,7 @@ new class extends Component {
                 </div>
 
                 <div class="space-y-2 text-center">
-                    <flux:heading size="lg">{{ $this->modalConfig['title'] }}</flux:heading>
+                    <flux:heading size="lg" id="two-factor-modal-title">{{ $this->modalConfig['title'] }}</flux:heading>
                     <flux:text>{{ $this->modalConfig['description'] }}</flux:text>
                 </div>
             </div>
@@ -193,7 +193,7 @@ new class extends Component {
                             name="code"
                             wire:model="code"
                             length="6"
-                            label="OTP Code"
+                            label="Código de 6 dígitos"
                             label:sr-only
                             class="mx-auto"
                         />
@@ -230,11 +230,9 @@ new class extends Component {
                                 <flux:icon.loading/>
                             </div>
                         @else
-                            <div x-data class="flex items-center justify-center h-full p-4">
-                                <div
-                                    class="bg-white p-3 rounded"
-                                    :style="($flux.appearance === 'dark' || ($flux.appearance === 'system' && $flux.dark)) ? 'filter: invert(1) brightness(1.5)' : ''"
-                                >
+                            <div class="flex items-center justify-center h-full p-4">
+                                {{-- Sempre escuro sobre branco, nos dois temas: o leitor de QR não lê o invertido. --}}
+                                <div class="bg-white p-3 rounded">
                                     {!! $qrCodeSvg !!}
                                 </div>
                             </div>
@@ -247,6 +245,7 @@ new class extends Component {
                         :disabled="$errors->has('setupData')"
                         variant="primary"
                         class="w-full"
+                        data-modal-autofocus
                         wire:click="showVerificationIfNecessary"
                     >
                         {{ $this->modalConfig['buttonText'] }}
@@ -275,12 +274,13 @@ new class extends Component {
                                     type="text"
                                     readonly
                                     value="{{ $manualSetupKey }}"
-                                    class="w-full p-3 bg-transparent outline-none text-ink"
+                                    class="w-full rounded-s-xl p-3 bg-transparent text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-content"
                                 />
 
                                 <button
                                     @click="copy('{{ $manualSetupKey }}')"
                                     class="px-3 transition-colors border-l cursor-pointer border-line"
+                                    aria-label="Copiar a chave"
                                 >
                                     <flux:icon.document-duplicate x-show="!copied" variant="outline"></flux:icon>
                                     <flux:icon.check

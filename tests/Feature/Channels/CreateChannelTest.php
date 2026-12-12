@@ -38,4 +38,15 @@ class CreateChannelTest extends TestCase
             $this->assertSame(['sessionName' => ['Já existe um canal com essa sessão.']], $e->errors());
         }
     }
+
+    public function test_sessao_vazia_recusa_com_o_nome_do_campo_em_portugues(): void
+    {
+        try {
+            (new CreateChannel)('', null);
+            $this->fail('Esperava ValidationException.');
+        } catch (ValidationException $e) {
+            $this->assertStringNotContainsString('session name', $e->errors()['sessionName'][0]);
+            $this->assertStringContainsString('nome da sessão', $e->errors()['sessionName'][0]);
+        }
+    }
 }

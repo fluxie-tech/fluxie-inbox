@@ -1,40 +1,47 @@
-<x-panel title="Encerramento automático" subtitle="Encerra o chamado parado quando a última mensagem foi nossa. Chamado na fila e cliente esperando resposta nunca encerram sozinhos.">
+@use('App\Settings\AutoCloseSettings')
+<x-settings-page route="configuracoes.encerramento-automatico" title="Encerramento automático" subtitle="Encerra o chamado parado quando a última mensagem foi nossa. Chamado na fila e cliente esperando resposta nunca encerram sozinhos.">
+<div class="mt-6">
+<x-panel>
     <form wire:submit="save">
         <div data-switch-row class="border-b border-line px-4 py-3">
             <flux:switch wire:model="enabled" label="Encerrar chamados parados" />
         </div>
 
         <div class="space-y-5 p-4">
-            <div>
-                <p class="text-sm font-medium text-ink">Tempo parado até avisar (ou encerrar, sem aviso)</p>
+            <fieldset>
+                <legend class="text-sm font-medium text-ink">Tempo parado até avisar (ou encerrar, sem aviso)</legend>
                 <div class="mt-2 flex max-w-xs gap-2">
                     <flux:input type="number" min="0" wire:model="idleHours" label="Horas" />
                     <flux:input type="number" min="0" wire:model="idleMinutes" label="Minutos" />
                 </div>
-            </div>
+            </fieldset>
 
             <flux:switch wire:model="businessHoursOnly" label="Contar só o horário de atendimento" description="Conta só o tempo dentro do horário de atendimento; o aviso e a despedida também só saem nesse horário." />
 
             <div class="space-y-3 border-t border-line pt-4">
                 <flux:switch wire:model="warnEnabled" label="Avisar antes de encerrar" />
                 <flux:textarea wire:model.live.debounce.400ms="warnMessage" rows="3" label="Texto do aviso" />
+                <x-char-counter :value="$warnMessage" :max="AutoCloseSettings::MAX_MESSAGE" />
                 <p class="text-xs text-ink-3">Use @{{nome}} e @{{protocolo}} no texto.</p>
                 <p class="text-xs text-ink-3">Prévia</p>
-                <p class="rounded-md bg-accent-soft px-3 py-2 text-sm whitespace-pre-wrap text-ink">{{ $warnPreview }}</p>
+                <x-bubble-preview :text="$warnPreview" />
 
-                <p class="text-sm font-medium text-ink">Espera entre o aviso e o encerramento</p>
-                <div wire:key="auto-close-after-warn" class="flex max-w-xs gap-2">
-                    <flux:input type="number" min="0" wire:model="afterWarnHours" label="Horas" />
-                    <flux:input type="number" min="0" wire:model="afterWarnMinutes" label="Minutos" />
-                </div>
+                <fieldset wire:key="auto-close-after-warn">
+                    <legend class="text-sm font-medium text-ink">Espera entre o aviso e o encerramento</legend>
+                    <div class="mt-2 flex max-w-xs gap-2">
+                        <flux:input type="number" min="0" wire:model="afterWarnHours" label="Horas" />
+                        <flux:input type="number" min="0" wire:model="afterWarnMinutes" label="Minutos" />
+                    </div>
+                </fieldset>
             </div>
 
             <div class="space-y-3 border-t border-line pt-4">
                 <flux:switch wire:model="farewellEnabled" label="Enviar despedida ao encerrar" />
                 <flux:textarea wire:model.live.debounce.400ms="farewellMessage" rows="3" label="Texto da despedida" />
+                <x-char-counter :value="$farewellMessage" :max="AutoCloseSettings::MAX_MESSAGE" />
                 <p class="text-xs text-ink-3">Use @{{nome}} e @{{protocolo}} no texto.</p>
                 <p class="text-xs text-ink-3">Prévia</p>
-                <p class="rounded-md bg-accent-soft px-3 py-2 text-sm whitespace-pre-wrap text-ink">{{ $farewellPreview }}</p>
+                <x-bubble-preview :text="$farewellPreview" />
             </div>
         </div>
 
@@ -46,3 +53,5 @@
         </div>
     </form>
 </x-panel>
+</div>
+</x-settings-page>

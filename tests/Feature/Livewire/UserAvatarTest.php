@@ -133,8 +133,10 @@ class UserAvatarTest extends TestCase
             'assigned_user_id' => $owner->id,
         ]);
 
-        Livewire::actingAs($owner)->test(Queue::class)
-            ->assertSee('data-testid="card-assignee-name"', false)
+        $viewer = User::factory()->create(['role' => UserRole::ADMIN]);
+
+        Livewire::actingAs($viewer)->test(Queue::class)
+            ->assertSee(explode(' ', $owner->name)[0])
             ->assertDontSee('/avatares/users/'.$owner->id, false);
     }
 }

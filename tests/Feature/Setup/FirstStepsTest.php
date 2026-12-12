@@ -15,6 +15,7 @@ use App\Services\Setup\SetupState;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class FirstStepsTest extends TestCase
@@ -50,7 +51,65 @@ class FirstStepsTest extends TestCase
 
         $this->assertStringNotContainsString(route('inbox'), $html);
         $this->assertStringNotContainsString(route('contatos'), $html);
-        $this->assertStringContainsString('action="'.route('logout').'"', $html);
+        $this->assertStringContainsString(route('logout'), $html);
+    }
+
+    #[DataProvider('passos')]
+    public function test_a_tela_diz_em_que_passo_esta(string $step, string $texto): void
+    {
+        SetupState::setStep($step);
+        $channel = Channel::factory()->create(['waha_session' => 'principal']);
+        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+
+        $this->actingAs($this->admin())->get('/primeiros-passos')->assertOk()->assertSee($texto);
+    }
+
+    #[DataProvider('passos')]
+    public function test_o_titulo_da_aba_inclui_o_passo(string $step, string $texto): void
+    {
+        SetupState::setStep($step);
+        $channel = Channel::factory()->create(['waha_session' => 'principal']);
+        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+
+        $this->actingAs($this->admin())->get('/primeiros-passos')->assertOk()->assertSee('Primeiros passos · '.$texto.' · ', false);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function passos(): array
+    {
+        return [
+            'empresa' => ['empresa', 'Passo 1 de 3'],
+            'segmento' => ['segmento', 'Passo 2 de 3'],
+            'canal' => ['canal', 'Passo 3 de 3'],
+        ];
+    }
+
+    public function test_canal_recem_criado_nao_repete_a_sessao_igual_ao_nome_e_diz_que_aguarda_conexao(): void
+    {
+        SetupState::setStep('canal');
+        $channel = Channel::factory()->create(['name' => 'principal', 'waha_session' => 'principal', 'status' => ChannelStatus::STOPPED]);
+        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+
+        Livewire::actingAs($this->admin())->test(FirstSteps::class)
+            ->assertSee('principal')
+            ->assertDontSee('Sessão')
+            ->assertSee('Aguardando conexão')
+            ->assertDontSee('Parado');
+    }
+
+    public function test_canal_do_assistente_mostra_so_nome_sessao_estado_e_as_instrucoes(): void
+    {
+        SetupState::setStep('canal');
+        $channel = Channel::factory()->create(['name' => 'Canal do assistente', 'waha_session' => 'sessao-um', 'status' => ChannelStatus::SCAN_QR_CODE]);
+        Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
+
+        Livewire::actingAs($this->admin())->test(FirstSteps::class)
+            ->assertSee('Canal do assistente')
+            ->assertSee('sessao-um')
+            ->assertSee('Aguardando QR')
+            ->assertSee('Aparelhos conectados')
+            ->assertDontSee('Último evento')
+            ->assertDontSee('Importar histórico');
     }
 
     public function test_se_gravar_a_marca_do_canal_falha_o_canal_nao_fica(): void
@@ -76,7 +135,8 @@ class FirstStepsTest extends TestCase
         Livewire::actingAs($this->admin())->test(FirstSteps::class)
             ->set('name', 'Dimetal')
             ->call('saveCompany')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertRedirect(route('primeiros-passos'));
 
         $this->assertSame('Dimetal', CompanySettings::name());
         $this->assertSame('segmento', SetupState::step());
@@ -176,7 +236,7 @@ class FirstStepsTest extends TestCase
         $admin = $this->admin();
         SetupState::setStep('segmento');
 
-        Livewire::actingAs($admin)->test(FirstSteps::class)->call('chooseSegment', ApplySegment::DISTRIBUIDORA);
+        Livewire::actingAs($admin)->test(FirstSteps::class)->call('chooseSegment', ApplySegment::DISTRIBUIDORA)->assertRedirect(route('primeiros-passos'));
 
         $this->assertSame('canal', SetupState::step());
         $this->assertSame(ApplySegment::DISTRIBUIDORA, SetupState::segment());

@@ -4,7 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
+use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -44,21 +44,14 @@ class InboxClientPresenceTest extends TestCase
         $ticket = $this->ticket();
         Cache::put('client-presence:'.$ticket->id, 'digitando', 60);
 
-        $html = Livewire::actingAs($this->me)->test(Inbox::class)->html();
-
-        $this->assertStringContainsString('data-client-presence=', $html);
-        $this->assertStringContainsString('digitando', $html);
+        Livewire::actingAs($this->me)->test(Queue::class)->assertViewHas('clientPresence', [$ticket->id => 'digitando']);
     }
 
     public function test_sem_estado_guardado_o_seed_vem_vazio(): void
     {
         $this->ticket();
 
-        $html = Livewire::actingAs($this->me)->test(Inbox::class)->html();
-
-        $this->assertStringContainsString('data-client-presence=', $html);
-        $this->assertStringNotContainsString('digitando', $html);
-        $this->assertStringNotContainsString('gravando', $html);
+        Livewire::actingAs($this->me)->test(Queue::class)->assertViewHas('clientPresence', []);
     }
 
     public function test_ticket_que_o_usuario_nao_ve_nao_entra_no_seed(): void
@@ -67,8 +60,6 @@ class InboxClientPresenceTest extends TestCase
         $hidden = $this->ticket($this->me);
         Cache::put('client-presence:'.$hidden->id, 'gravando', 60);
 
-        $html = Livewire::actingAs($attendant)->test(Inbox::class)->html();
-
-        $this->assertStringNotContainsString('gravando', $html);
+        Livewire::actingAs($attendant)->test(Queue::class)->assertViewHas('clientPresence', []);
     }
 }

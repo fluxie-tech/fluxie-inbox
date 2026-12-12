@@ -55,6 +55,25 @@ class SystemPageTest extends TestCase
             ->assertSee('Atualizar para 0.2.0');
     }
 
+    #[DataProvider('consultasSemVersaoNova')]
+    public function test_sem_versao_nova_so_diz_que_esta_na_ultima_se_a_consulta_deu_certo(?bool $consulta, string $diz, string $naoDiz): void
+    {
+        UpdateSettings::setLatest(['tag' => 'v0.1.0', 'published_at' => '2026-11-17T10:00:00Z', 'notes_url' => 'https://github.com/x', 'compose_url' => self::RELEASE_URL]);
+        $consulta === null || UpdateSettings::recordCheck($consulta, $consulta ? null : 'sem rede');
+
+        Livewire::actingAs($this->admin())->test(System::class)->assertSee($diz)->assertDontSee($naoDiz);
+    }
+
+    /** @return array<string, array{?bool, string, string}> */
+    public static function consultasSemVersaoNova(): array
+    {
+        return [
+            'nunca consultou' => [null, 'Ainda não consultado', 'Você está na última versão'],
+            'consulta falhou' => [false, 'Não foi possível consultar', 'Você está na última versão'],
+            'consulta deu certo' => [true, 'Você está na última versão', 'Ainda não consultado'],
+        ];
+    }
+
     public function test_versao_de_desenvolvimento_nao_tem_botoes(): void
     {
         config(['fluxie.version' => null, 'fluxie.build' => 'sha-abcdef0123']);

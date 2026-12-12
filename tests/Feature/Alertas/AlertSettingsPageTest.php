@@ -40,6 +40,19 @@ class AlertSettingsPageTest extends TestCase
         $this->assertTrue($s->soundMessage);
     }
 
+    public function test_salvar_grava_so_as_chaves_de_sempre(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        Livewire::test('pages::settings.alerts')->call('save');
+
+        $this->assertEqualsCanonicalizing(
+            ['sound', 'volume', 'repeat', 'desktop_notifications', 'mute_critical_until'],
+            array_keys($user->fresh()->alert_settings),
+        );
+    }
+
     public function test_volume_fora_da_faixa_e_recusado(): void
     {
         $this->actingAs(User::factory()->create());

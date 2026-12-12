@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\UserRole;
 use App\Livewire\Automation\Editor;
+use App\Models\Channel;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workflow;
@@ -39,6 +40,71 @@ class AutomationEditorTest extends TestCase
 
         $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get($url)->assertForbidden();
         $this->actingAs($this->user)->get($url)->assertOk()->assertSee('Triagem');
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function estados(): array
+    {
+        return [
+            'nunca publicado' => ['nunca', 'Rascunho'],
+            'publicado sem canal' => ['publicado', 'Publicado'],
+            'publicado e ligado a um canal' => ['ligado', 'Ativo'],
+        ];
+    }
+
+    #[DataProvider('estados')]
+    public function test_editor_entrega_o_estado_da_automacao_igual_ao_da_lista(string $cenario, string $esperado): void
+    {
+        if ($cenario !== 'nunca') {
+            app(WorkflowPublisher::class)->publish($this->workflow, $this->user);
+        }
+        if ($cenario === 'ligado') {
+            Channel::factory()->create(['workflow_id' => $this->workflow->id]);
+        }
+
+        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow]);
+
+        $this->assertSame($esperado, $page->viewData('config')['state']);
+    }
+
+    /** @return array<string, array{bool, bool, bool}> publicou, alterou o rascunho depois, esperado */
+    public static function rascunhosDivergentes(): array
+    {
+        return [
+            'nunca publicado' => [false, true, false],
+            'publicado e rascunho igual' => [true, false, false],
+            'publicado e rascunho alterado depois' => [true, true, true],
+        ];
+    }
+
+    #[DataProvider('rascunhosDivergentes')]
+    public function test_editor_diz_se_o_rascunho_salvo_difere_da_versao_publicada(bool $publicou, bool $alterou, bool $esperado): void
+    {
+        if ($publicou) {
+            app(WorkflowPublisher::class)->publish($this->workflow, $this->user);
+        }
+        if ($alterou) {
+            app(WorkflowPublisher::class)->saveDraft($this->workflow, DefaultWorkflow::blank(), $this->user);
+        }
+
+        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow->fresh()]);
+
+        $this->assertSame($esperado, $page->viewData('config')['unpublished']);
+    }
+
+    public function test_salvar_e_publicar_devolvem_se_o_rascunho_difere_da_versao_publicada(): void
+    {
+        app(WorkflowPublisher::class)->publish($this->workflow, $this->user);
+        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow->fresh()]);
+
+        $movido = DefaultWorkflow::graph();
+        $movido['nodes'][0]['x'] += 40;
+
+        $page->call('saveDraft', $movido);
+        $this->assertTrue($page->get('result')['unpublished']);
+
+        $page->call('publish', $movido);
+        $this->assertFalse($page->get('result')['unpublished']);
     }
 
     public function test_editor_entrega_as_variaveis_embutidas_para_o_botao_inserir_variavel(): void
@@ -138,6 +204,17 @@ class AutomationEditorTest extends TestCase
             ->call('validateDraft', DefaultWorkflow::blank());
 
         $this->assertNotEmpty($page->get('result')['errors']);
+    }
+
+    public function test_revalidar_lista_os_erros_do_grafo_sem_gravar_o_rascunho(): void
+    {
+        $antes = $this->workflow->fresh()?->draft;
+
+        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow])
+            ->call('checkDraft', DefaultWorkflow::blank());
+
+        $this->assertNotEmpty($page->get('result')['errors']);
+        $this->assertSame($antes, $this->workflow->fresh()?->draft);
     }
 
     public function test_restaurar_versao_devolve_o_grafo_dela_ao_rascunho(): void

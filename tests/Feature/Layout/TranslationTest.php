@@ -4,6 +4,7 @@ namespace Tests\Feature\Layout;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TranslationTest extends TestCase
@@ -38,6 +39,24 @@ class TranslationTest extends TestCase
 
         $this->assertNotEmpty($this->usedKeys());
         $this->assertSame([], array_values(array_filter($this->usedKeys(), fn (string $key): bool => ! isset($json[$key]))));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function rotulosDoFlux(): array
+    {
+        // Nomes acessíveis que o Flux escreve em inglês no X do modal, no campo com "clearable", no olho da senha e no OTP.
+        return [
+            'X do modal' => ['Close modal'],
+            'limpar campo' => ['Clear input'],
+            'ver senha' => ['Toggle password visibility'],
+            'caractere do código' => ['Character {current} of {total}'],
+        ];
+    }
+
+    #[DataProvider('rotulosDoFlux')]
+    public function test_rotulo_acessivel_do_flux_esta_em_portugues(string $key): void
+    {
+        $this->assertNotSame($key, __($key));
     }
 
     public function test_login_com_senha_errada_responde_em_portugues(): void

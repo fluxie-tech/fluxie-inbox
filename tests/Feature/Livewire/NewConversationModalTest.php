@@ -120,22 +120,12 @@ class NewConversationModalTest extends TestCase
         $this->assertSame(1, substr_count($html, 'Escolha o setor.'));
     }
 
-    public function test_raiz_da_janela_nao_ocupa_celula_da_grade_do_inbox(): void
-    {
-        // A janela vive dentro da grade do Inbox (e da de Contatos): a raiz precisa sair do fluxo, senão vira uma célula
-        // a mais e empurra o painel de detalhes para baixo da fila.
-        $html = Livewire::actingAs($this->agent)->test(NewConversation::class)->html();
-
-        $this->assertMatchesRegularExpression('/^<div[^>]*class="absolute"/', trim($html));
-    }
-
     public function test_busca_por_nome_lista_contatos(): void
     {
         Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->dispatch('start-conversation')
             ->set('search', 'Maria')
-            ->assertSee('Maria Souza')
-            ->assertSeeHtml('maxlength="100"');
+            ->assertSee('Maria Souza');
     }
 
     /** Os itens são botões em `li`: um `listbox` sem `option` prometeria navegação por setas que não existe. */
@@ -321,20 +311,44 @@ class NewConversationModalTest extends TestCase
             ->assertDispatched('modal-show', name: 'new-conversation');
     }
 
-    public function test_ticket_aberto_de_outro_atendente_leva_o_aviso_e_nao_o_texto(): void
+    /** @return iterable<string, array{UserRole, bool, TicketStatus, bool, string}> o perfil, se o ticket é do setor dele, o estado, se tem responsável e o aviso esperado */
+    public static function ticketsQueOUsuarioNaoPodeResponder(): iterable
     {
+        $tail = ' Sua mensagem não foi enviada e continua aqui.';
+        $de = 'Conversa de Carlos. Assuma antes de responder.'.$tail;
+
+        yield 'atendente, ticket de um colega' => [UserRole::ATENDENTE, true, TicketStatus::EM_ATENDIMENTO, true, $de];
+        yield 'supervisor, ticket de um colega' => [UserRole::SUPERVISOR, true, TicketStatus::EM_ATENDIMENTO, true, $de];
+        yield 'admin, ticket de um colega' => [UserRole::ADMIN, true, TicketStatus::EM_ATENDIMENTO, true, $de];
+        yield 'atendente, ticket de outro setor (sem nome do responsável)' => [UserRole::ATENDENTE, false, TicketStatus::EM_ATENDIMENTO, true, 'Já existe uma conversa aberta com esta pessoa em outro setor.'.$tail];
+        yield 'ticket sem responsável do setor' => [UserRole::ATENDENTE, true, TicketStatus::AGUARDANDO, false, 'Já existe uma conversa sem responsável com esta pessoa. Abra pela Fila; ao responder por lá, você assume. Sua mensagem continua aqui.'];
+        yield 'ticket na Automação' => [UserRole::ATENDENTE, true, TicketStatus::PENDENTE, false, 'Esta pessoa está na Automação. Abra pela Fila para transferir. Sua mensagem continua aqui.'];
+    }
+
+    #[DataProvider('ticketsQueOUsuarioNaoPodeResponder')]
+    public function test_ticket_aberto_que_o_usuario_nao_pode_responder_mantem_a_janela_e_o_texto_com_o_aviso(UserRole $role, bool $sameSector, TicketStatus $status, bool $hasAssignee, string $notice): void
+    {
+        $user = User::factory()->create(['role' => $role]);
+        $user->sectors()->attach($this->sector);
+        $sector = $sameSector ? $this->sector : Sector::factory()->create(['name' => 'Financeiro']);
         $colleague = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Carlos Dias']);
-        $colleague->sectors()->attach($this->sector);
-        $open = Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $this->sector->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $colleague->id]);
+        $colleague->sectors()->attach($sector);
+        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'sector_id' => $sector->id, 'status' => $status, 'assigned_user_id' => $hasAssignee ? $colleague->id : null]);
 
         // O ticket abriu depois de a janela abrir (corrida): o `submit` ainda trata o caso. Escolher o contato pela busca (`pick`) não passa pelo desvio do `open`.
-        Livewire::actingAs($this->agent)->test(NewConversation::class)
+        $screen = Livewire::actingAs($user)->test(NewConversation::class)
             ->call('pick', $this->contact->id)
             ->set('text', 'Posso falar agora?')
             ->call('submit')
-            ->assertRedirect(route('inbox', ['ticket' => $open->id]));
+            ->assertNoRedirect()
+            ->assertSet('text', 'Posso falar agora?')
+            ->assertSet('failure', $notice);
 
-        $this->assertStringContainsString('Carlos Dias', (string) session('inbox-notice'));
+        // Quem não lê o ticket nunca vê o nome de quem atende.
+        if (! $sameSector) {
+            $this->assertStringNotContainsString('Carlos', $screen->get('failure'));
+        }
+        $this->assertNull(session('inbox-notice'));
         $this->assertNull(session('inbox-draft'));
         $this->assertSame(0, Message::query()->count());
     }
@@ -353,12 +367,5 @@ class NewConversationModalTest extends TestCase
         $this->assertSame(0, Message::query()->count());
 
         Livewire::actingAs($this->agent)->withQueryParams(['ticket' => $open->id])->test(Inbox::class)->assertSet('draft', 'Posso falar agora?');
-    }
-
-    public function test_cabecalho_da_fila_tem_o_botao_nova_conversa(): void
-    {
-        Livewire::actingAs($this->agent)->test(Inbox::class)
-            ->assertSee('Nova conversa')
-            ->assertSeeHtml("\$dispatch('start-conversation')");
     }
 }

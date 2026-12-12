@@ -59,7 +59,7 @@ class Install extends Component
 
         if (! hash_equals($configured, $this->code)) {
             RateLimiter::hit($key, 60);
-            $this->addError('code', 'Código inválido.');
+            $this->addError('code', 'Código não reconhecido. Confira o código de instalação.');
 
             return;
         }
