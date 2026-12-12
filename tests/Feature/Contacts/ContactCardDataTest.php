@@ -27,6 +27,8 @@ class ContactCardDataTest extends TestCase
             'histórico, encerrado' => [true, true, true, 'historico', false, false],
             'contatos, aberto' => [false, false, false, 'inbox', false, false],
             'contatos, encerrado' => [false, false, true, 'historico', false, false],
+            'inbox, encerrado que o usuário não lê' => [true, false, true, null, false, false, false],
+            'histórico, encerrado que o usuário não lê' => [true, true, true, null, false, false, false],
         ];
     }
 
@@ -41,12 +43,14 @@ class ContactCardDataTest extends TestCase
     }
 
     #[DataProvider('modos')]
-    public function test_link_do_atendimento_anterior_segue_o_modo_da_ficha(bool $compact, bool $readonly, bool $closed, ?string $route, bool $select, bool $preview): void
+    public function test_link_do_atendimento_anterior_segue_o_modo_da_ficha(bool $compact, bool $readonly, bool $closed, ?string $route, bool $select, bool $preview, bool $readable = true): void
     {
         [$contact, $channel, $sector, $agent] = $this->scene();
-        $ticket = fn (array $attributes): Ticket => Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $contact->id, 'sector_id' => $sector->id, ...$attributes]);
+        // Fora do setor do atendente o encerrado não entra no `readableBy` dele.
+        $pastSector = $readable ? $sector : Sector::factory()->create();
+        $ticket = fn (array $attributes, ?Sector $in = null): Ticket => Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $contact->id, 'sector_id' => ($in ?? $sector)->id, ...$attributes]);
         // AGUARDANDO só é lido no setor do atendente (`scopeVisibleTo`); ENCERRADO do setor dele entra pelo `inHistoryOf`.
-        $past = $ticket($closed ? ['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subDay()] : ['status' => TicketStatus::AGUARDANDO]);
+        $past = $ticket($closed ? ['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subDay()] : ['status' => TicketStatus::AGUARDANDO], $pastSector);
         // Encerrado: o índice `tickets_one_open_per_contact_channel` barra dois abertos do mesmo contato no mesmo canal.
         $current = $ticket(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
 
@@ -57,21 +61,7 @@ class ContactCardDataTest extends TestCase
             'inbox' => route('inbox', ['ticket' => $past->id]),
             null => null,
         };
-        $this->assertSame(['mine' => true, 'href' => $expected, 'select' => $select, 'preview' => $preview], $link);
-    }
-
-    public function test_ticket_que_o_usuario_nao_le_nao_tem_link(): void
-    {
-        [$contact, $channel, , $agent] = $this->scene();
-        // Encerrado de outro setor, que o atendente não atendeu: fora do `readableBy` dele.
-        $hidden = Ticket::factory()->create([
-            'channel_id' => $channel->id, 'contact_id' => $contact->id, 'sector_id' => Sector::factory()->create()->id,
-            'status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subDay(),
-        ]);
-
-        $data = app(ContactCardData::class)->for($contact, null, $agent, false, false);
-
-        $this->assertSame(['mine' => false, 'href' => null, 'select' => false, 'preview' => false], $data['links'][$hidden->id]);
+        $this->assertSame(['mine' => $readable, 'href' => $expected, 'select' => $select, 'preview' => $preview], $link);
     }
 
     public static function atendentes(): array
