@@ -35,6 +35,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property array<string, mixed>|null $alert_settings
  * @property QueueDensity $queue_density
  * @property QueueSort $queue_sort
+ * @property bool $keyboard_shortcuts
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -50,7 +51,7 @@ class User extends Authenticatable implements PasskeyUser
     use HasAvatar, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /** @var array<string, mixed> */
-    protected $attributes = ['queue_density' => QueueDensity::CONFORTAVEL->value, 'queue_sort' => QueueSort::URGENTE->value];
+    protected $attributes = ['queue_density' => QueueDensity::CONFORTAVEL->value, 'queue_sort' => QueueSort::URGENTE->value, 'keyboard_shortcuts' => true];
 
     protected function avatarPrefix(): string
     {
@@ -75,6 +76,7 @@ class User extends Authenticatable implements PasskeyUser
             'alert_settings' => 'array',
             'queue_density' => QueueDensity::class,
             'queue_sort' => QueueSort::class,
+            'keyboard_shortcuts' => 'boolean',
         ];
     }
 
