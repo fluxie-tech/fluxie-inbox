@@ -232,6 +232,35 @@ test('toast do servidor: nada nos primeiros 30 s, aparece depois, fecha ao volta
     assert.deepEqual(toastKinds(vazio, 'down', 90_000, fechado), ['server'], 'outra queda, depois do fechar');
 });
 
+// Cada passo: [estado, fase, tipos de toastKinds nesse momento] e o que o aviso "Conectado de novo" deve listar.
+const recuperacao = {
+    'queda curta, sem toast: nada': [[[vazio, 'reconnecting', []], []], [[vazio, 'ok', []], []]],
+    'queda longa e volta: servidor': [[[vazio, 'down', ['server']], []], [[vazio, 'ok', []], ['server']]],
+    'queda longa, toast fechado e volta: servidor': [[[vazio, 'down', ['server']], []], [[vazio, 'down', []], []], [[vazio, 'ok', []], ['server']]],
+    'WhatsApp cai e volta: whatsapp': [[[queda('1@100'), 'ok', ['whatsapp']], []], [[vazio, 'ok', []], ['whatsapp']]],
+    'dois canais: o primeiro volta sem aviso, o segundo avisa': [
+        [[queda('1@100,2@200', ['A', 'B']), 'ok', ['whatsapp']], []],
+        [[queda('2@200', ['B']), 'ok', ['whatsapp']], []],
+        [[vazio, 'ok', []], ['whatsapp']],
+    ],
+    'F5 fora do ar por mais de 30 s e volta: servidor': [[[vazio, 'down', ['server']], []], [[vazio, 'ok', []], ['server']]],
+    'toast fechado, F5 e volta antes de 30 s: nada': [[[vazio, 'reconnecting', []], []], [[vazio, 'ok', []], []]],
+    'avisa uma vez só': [[[vazio, 'down', ['server']], []], [[vazio, 'ok', []], ['server']], [[vazio, 'ok', []], []]],
+};
+
+for (const [nome, passos] of Object.entries(recuperacao)) {
+    test(`Conectado de novo: ${nome}`, async () => {
+        const { toastRecovery } = await import('../../resources/js/alerts-rules.js');
+        let appeared = [];
+
+        for (const [[state, phase, kinds], esperado] of passos) {
+            const r = toastRecovery(appeared, kinds, state, phase);
+            assert.deepEqual(r.recovered, esperado);
+            appeared = r.appeared;
+        }
+    });
+}
+
 test('o que foi fechado vem do armazenamento; lixo vale como nada fechado', async () => {
     const { parseClosed, closedAfter } = await import('../../resources/js/alerts-rules.js');
     const fechado = closedAfter(closedAfter({}, 'whatsapp', queda('1@100'), 5000), 'server', vazio, 7000);
