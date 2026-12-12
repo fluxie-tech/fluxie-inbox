@@ -12,6 +12,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AutoClosePageTest extends TestCase
@@ -139,6 +140,21 @@ class AutoClosePageTest extends TestCase
 
         $page->set('afterWarnMinutes', 1)->call('save')->assertHasErrors('afterWarnMinutes');
         $page->set('afterWarnMinutes', 0)->set('idleMinutes', 1)->call('save')->assertHasErrors('idleMinutes');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function textosDeMensagem(): array
+    {
+        return ['aviso' => ['warnMessage'], 'despedida' => ['farewellMessage']];
+    }
+
+    #[DataProvider('textosDeMensagem')]
+    public function test_contador_e_previa_acompanham_o_texto_digitado_com_as_quebras_de_linha(string $campo): void
+    {
+        Livewire::actingAs($this->admin())->test(AutoClose::class)
+            ->set($campo, "Olá, {{nome}}!\nÁgua é vida")
+            ->assertSee('26 / '.AutoCloseSettings::MAX_MESSAGE)
+            ->assertSee("Olá, Maria!\nÁgua é vida", false);
     }
 
     public function test_previa_da_despedida_vazia_usa_o_padrao_dela_e_nao_escreve_no_banco(): void
