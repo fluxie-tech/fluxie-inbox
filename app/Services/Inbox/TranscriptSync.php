@@ -94,7 +94,7 @@ final class TranscriptSync
         // Evento sozinho não é conversa: só a nota tira o estado vazio.
         $empty = $newestId === 0 && ! array_filter(array_column($pages, 'notes'), fn (string $signature): bool => $signature !== '0:0');
 
-        $everyone = $all || $context['canReply'] !== $state['canReply'] || $context['day'] !== $state['day'];
+        $everyone = $all || $context !== ['canReply' => $state['canReply'], 'day' => $state['day']];
         $notify = $everyone ? array_column($pages, 'id') : [...$plan['notify'], ...$this->changedSignatures($state['pages'], $pages)];
 
         // A viva que ouve o Echo já se redesenha com o `message.created`.
@@ -214,13 +214,10 @@ final class TranscriptSync
         foreach ($messages as $message) {
             $owner = $this->ownerOf($message, $state['pages']);
             $rebuild = $rebuild || ($message->id > $state['newestId'] && $owner !== null && $owner !== $liveId);
-
-            if ($owner !== null) {
-                $notify[] = $owner;
-            }
+            $notify[] = $owner;
         }
 
-        return [$rebuild, $rebuild ? [] : $notify];
+        return [$rebuild, $rebuild ? [] : array_values(array_filter($notify, fn (?int $owner): bool => $owner !== null))];
     }
 
     /**
