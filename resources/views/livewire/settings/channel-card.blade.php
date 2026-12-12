@@ -175,7 +175,7 @@
     </div>
 
     <details wire:ignore.self wire:key="channel-card-more" class="group border-t border-line">
-        <summary class="cursor-pointer px-4 py-3 text-xs font-semibold text-ink-2 hover:text-ink">Mais opções</summary>
+        <summary class="cursor-pointer px-4 py-3 pointer-coarse:py-3.5 text-xs font-semibold text-ink-2 hover:text-ink">Mais opções</summary>
 
         <div class="space-y-5 px-4 pb-4">
             <div wire:key="channel-card-rename" class="flex items-start gap-2">

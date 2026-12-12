@@ -30,6 +30,9 @@ class Sectors extends Component
 
     public string $newName = '';
 
+    /** Sobe a cada recusa do estado: troca a chave do seletor para o navegador redesenhá-lo com o estado do servidor. */
+    public int $refusals = 0;
+
     public function mount(): void
     {
         $this->authorize('admin');
@@ -118,12 +121,14 @@ class Sectors extends Component
 
         if ($new === null) {
             $this->addError('status.'.$id, 'Estado inválido.');
+            $this->refusals++;
 
             return;
         }
 
         if ($new === SectorStatus::DESATIVADO && ($count = $sector->openTicketsCount()) > 0) {
             $this->addError('status.'.$id, 'Há '.$count.($count === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor. Transfira ou encerre antes de desativá-lo.');
+            $this->refusals++;
 
             return;
         }

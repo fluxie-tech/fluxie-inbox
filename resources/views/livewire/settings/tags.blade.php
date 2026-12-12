@@ -48,7 +48,7 @@
 
                 <ul>
                     @forelse ($group['tags'] as $tag)
-                        <li class="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0" wire:key="tag-{{ $tag->id }}">
+                        <li class="flex items-center gap-3 pointer-coarse:gap-5 border-b border-line px-4 py-3 last:border-b-0" wire:key="tag-{{ $tag->id }}">
                             <x-tag-chip :tag="$tag" :conversation="$group['scope'] === 'conversa'" :title="$tag->name" />
                             <p class="min-w-0 flex-1 text-xs text-ink-3">{{ $tag->{$group['uses']} }} {{ $tag->{$group['uses']} === 1 ? $group['unit'][0] : $group['unit'][1] }}</p>
                             <flux:button size="xs" variant="subtle" icon="pencil-square" wire:click="edit({{ $tag->id }})" aria-label="Editar {{ $tag->name }}" />

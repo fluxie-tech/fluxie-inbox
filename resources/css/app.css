@@ -911,6 +911,12 @@ html:has([data-page-layout]) {
     /* Interruptor do Flux (32x20): a área de toque de 44 por um `::before` transparente, sem mudar o desenho. O volume (`range`) fica com 44 de altura. */
     ui-switch { position: relative; }
     ui-switch::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
+    /* Caixa de seleção do Flux (18 px): o mesmo `::before` do interruptor. */
+    ui-checkbox { position: relative; }
+    ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
+    /* Interruptor ou caixa com rótulo: a linha toda (controle + rótulo) é alvo de 44 de altura; o rótulo é um <label>, então clicar nele também liga o controle. */
+    ui-field:has(> :is(ui-switch, ui-checkbox)) > [data-flux-label] { min-height: 2.75rem; display: flex; align-items: center; }
+    ui-field:has(> :is(ui-switch, ui-checkbox)) > :is(ui-switch, ui-checkbox) { align-self: center; }
     input[type="range"] { min-height: 2.75rem; }
     /* Linhas dos gráficos de barras de Relatórios (focáveis, abrem a dica ao toque): 44 de altura de verdade, sem sobrepor a linha vizinha. */
     [data-chart-row] { min-height: 2.75rem; }

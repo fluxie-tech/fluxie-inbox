@@ -9,12 +9,12 @@
             </form>
         </x-panel>
 
-        <x-panel title="Motivos de encerramento" subtitle="Na ordem do Encerrar">
+        <x-panel>
             <ul>
                 @foreach ($reasons as $reason)
                     <li class="border-b border-line px-4 py-3 last:border-b-0" wire:key="reason-{{ $reason->id }}">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <div class="flex flex-col">
+                        <div class="flex flex-wrap items-center gap-3 pointer-coarse:gap-x-5">
+                            <div class="flex flex-col pointer-coarse:flex-row pointer-coarse:gap-5">
                                 <flux:button size="xs" variant="subtle" icon="chevron-up" wire:click="move({{ $reason->id }}, 'up')" :disabled="$loop->first" aria-label="Subir {{ $reason->name }}" />
                                 <flux:button size="xs" variant="subtle" icon="chevron-down" wire:click="move({{ $reason->id }}, 'down')" :disabled="$loop->last" aria-label="Descer {{ $reason->name }}" />
                             </div>

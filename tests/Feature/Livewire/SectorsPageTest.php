@@ -105,6 +105,19 @@ class SectorsPageTest extends TestCase
         $this->assertSame(SectorStatus::DESATIVADO, $sector->fresh()?->status);
     }
 
+    public function test_recusar_o_estado_pede_ao_navegador_para_redesenhar_o_seletor(): void
+    {
+        $sector = Sector::factory()->create(['menu_order' => 1]);
+        Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        Livewire::actingAs($this->admin())->test(Sectors::class)
+            ->assertSet('refusals', 0)
+            ->call('setStatus', $sector->id, 'desativado')
+            ->assertSet('refusals', 1)
+            ->call('setStatus', $sector->id, 'invalido')
+            ->assertSet('refusals', 2);
+    }
+
     public function test_reativar_setor_desativado(): void
     {
         $sector = Sector::factory()->create(['menu_order' => 1, 'status' => SectorStatus::DESATIVADO]);
