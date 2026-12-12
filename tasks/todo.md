@@ -1537,10 +1537,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Trilha (eventos de ticket): ação como verbo por extenso no passado ("transferiu", "assumiu", "encerrou"), detalhe que expande (`x-disclosure`) quando passa de uma linha, e o padrão `.table-cards` no celular. Filtros (pessoa, ação, período) como hoje.
 - Outras opções: B renomeia as abas para "Trilha de ações" e "Log do sistema"; C cria o log técnico (plano próprio).
 **Critérios:**
-- [ ] Toda ação aparece como verbo por extenso, inclusive as de SLA.
-- [ ] Detalhe longo expande e recolhe pelo teclado.
-- [ ] A 390, cada evento é um card e as abas têm 44 px no toque.
-- [ ] (Checkpoint N) Os links de ticket (2026-000019 etc.) têm 44 px de alvo no toque (hoje 92x24); as abas Tickets e Sistema, 44 px (hoje 39).
+- [x] Toda ação aparece como verbo por extenso, inclusive as de SLA.
+- [x] Detalhe longo expande e recolhe pelo teclado.
+- [x] A 390, cada evento é um card e as abas têm 44 px no toque.
+- [x] (Checkpoint N) Os links de ticket (2026-000019 etc.) têm 44 px de alvo no toque (hoje 92x24); as abas Tickets e Sistema, 44 px (hoje 39).
 **Verificação:** `--filter "AuditPage|TicketsAuditBadge|SlaEventText|HistoryTimeline"`; DevTools como supervisor e admin.
 **Arquivos:** `components/audit-tabs.blade.php`, `livewire/audit/index.blade.php`, `app/Support/TicketEventText.php` (verbos)
 **Testes que mudam:** `AuditPageTest` e `SlaEventTextTest` (textos das ações); conferir `HistoryTimelineTest` (usa o mesmo texto?).
