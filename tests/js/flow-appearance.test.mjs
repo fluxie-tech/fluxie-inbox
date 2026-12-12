@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CATEGORIES, History, ICONS, arrange, categoryOf, clampToViewport, connectionPath, duplicate, blockNames, errorNodeIds, errorText, hasPositions, previewOf } from '../../resources/js/flow-editor/appearance.js';
+import { CATEGORIES, History, ICONS, arrange, categoryOf, clampToViewport, connectionPath, duplicate, blockNames, errorNodeIds, errorText, hasPositions, linkChoices, moveText, previewOf } from '../../resources/js/flow-editor/appearance.js';
 import { BLOCKS } from '../../resources/js/flow-editor/nodes.js';
 
 const lookups = { sectors: [{ id: 1, name: 'Vendas' }], tags: [{ id: 7, name: 'VIP' }] };
@@ -221,9 +221,32 @@ test('os erros citam o nome do bloco, não o id interno; blocos de mesmo nome s�
     ];
     const names = blockNames(nodes, (type) => BLOCKS[type].label);
 
-    assert.equal(errorText('nmxiu6nj4fs: saída "out" sem ligação.', names), 'Pergunta “Qual é o seu nome?”: saída "out" sem ligação.');
+    assert.equal(errorText('nmxiu6nj4fs: saída "out" sem ligação.', names), 'Pergunta “Qual é o seu nome?”: falta ligar a saída do bloco.');
     assert.equal(errorText('n4: escolha a etiqueta.', names), 'Etiquetar (2º): escolha a etiqueta.');
     assert.equal(errorText('n5: escreva o texto.', names), 'Mensagem: escreva o texto.');
     assert.equal(errorText('fantasma: não é alcançado.', names), 'fantasma: não é alcançado.');
     assert.equal(errorText('O fluxo precisa de um bloco Encerrar.', names), 'O fluxo precisa de um bloco Encerrar.');
 });
+
+test('errorText troca a porta do erro pelo nome da saída que a pessoa vê', () => {
+    const names = new Map([['n1', 'Condição'], ['n2', 'Mensagem']]);
+    const label = (id, port) => ({ 'n1|true': 'Aberto', 'n2|out': '' })[`${id}|${port}`];
+
+    assert.equal(errorText('n1: saída "true" sem ligação.', names, label), 'Condição: falta ligar a saída “Aberto”.');
+    assert.equal(errorText('n2: saída "out" sem ligação.', names, label), 'Mensagem: falta ligar a saída do bloco.');
+    assert.equal(errorText('n2: escreva o texto.', names, label), 'Mensagem: escreva o texto.');
+});
+
+test('linkChoices lista os outros blocos, nunca o próprio nem o Início', () => {
+    const nodes = [{ id: 'a', type: 'inicio' }, { id: 'b', type: 'mensagem' }, { id: 'c', type: 'encerrar' }];
+    const names = new Map([['a', 'Início'], ['b', 'Mensagem'], ['c', 'Encerrar']]);
+
+    assert.deepEqual(linkChoices(nodes, names, 'b'), [{ id: 'c', name: 'Encerrar' }]);
+    assert.deepEqual(linkChoices(nodes, names, 'a'), [{ id: 'b', name: 'Mensagem' }, { id: 'c', name: 'Encerrar' }]);
+});
+
+for (const [dx, dy, text] of [[-10, 0, 'para a esquerda'], [10, 0, 'para a direita'], [0, -50, 'para cima'], [0, 50, 'para baixo']]) {
+    test(`moveText anuncia o movimento ${text}`, () => {
+        assert.equal(moveText('Mensagem', dx, dy), `Mensagem movido ${text}.`);
+    });
+}

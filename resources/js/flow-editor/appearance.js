@@ -156,13 +156,37 @@ export function blockNames(nodes, labelOf) {
     );
 }
 
-/** "<id>: mensagem" vira "<nome do bloco>: mensagem"; erro que não cita um bloco do canvas fica como veio. */
-export function errorText(error, names) {
+/**
+ * "<id>: mensagem" vira "<nome do bloco>: mensagem"; erro que não cita um bloco do canvas fica como veio. O erro de saída sem
+ * ligação ("saída \"true\" sem ligação.") cita a saída pelo rótulo que está no canvas (`portLabel(id, porta)`), não pela chave interna.
+ */
+export function errorText(error, names, portLabel = () => undefined) {
     const text = String(error);
     const cut = text.indexOf(': ');
-    const name = cut === -1 ? undefined : names.get(text.slice(0, cut));
+    const id = cut === -1 ? '' : text.slice(0, cut);
+    const name = names.get(id);
 
-    return name === undefined ? text : `${name}${text.slice(cut)}`;
+    if (name === undefined) return text;
+
+    const open = text.slice(cut + 2).match(/^saída "(.*)" sem ligação\.$/);
+
+    if (!open) return `${name}${text.slice(cut)}`;
+
+    const label = portLabel(id, open[1]);
+
+    return `${name}: falta ligar a saída ${label ? `“${label}”` : 'do bloco'}.`;
+}
+
+/** Os blocos a que um bloco pode ser ligado pelo painel ("Ligar a…"): todos, menos ele mesmo e o Início (que não tem entrada). */
+export function linkChoices(nodes, names, id) {
+    return (nodes ?? []).filter((node) => node.id !== id && node.type !== 'inicio').map((node) => ({ id: node.id, name: names.get(node.id) ?? node.id }));
+}
+
+const DIRECTIONS = (dx, dy) => (dx < 0 ? 'para a esquerda' : dx > 0 ? 'para a direita' : dy < 0 ? 'para cima' : 'para baixo');
+
+/** O que o leitor de tela ouve quando o bloco se move pelas setas. */
+export function moveText(name, dx, dy) {
+    return `${name} movido ${DIRECTIONS(dx, dy)}.`;
 }
 
 /** Algum bloco tem posição (`x` e `y` numéricos, `0` inclusive). Grafo de modelo vem sem nenhuma: o editor o organiza ao abrir. */
