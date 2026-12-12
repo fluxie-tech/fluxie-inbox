@@ -81,10 +81,10 @@
 
         <div class="mt-2 lg:mt-3">
             <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" aria-label="Visão da fila" data-test="queue-tabs">
-                <flux:radio value="todos" data-testid="tab-todos" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Todos</flux:radio>
-                <flux:radio value="aguardando" data-testid="tab-aguardando" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Aguardando @if (! empty($tabCounts['aguardando']))<span data-testid="tab-count-aguardando" class="tabular-nums text-ink-2">{{ $tabCounts['aguardando'] }}</span>@endif</flux:radio>
-                <flux:radio value="meus" data-testid="tab-meus" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Meus @if (! empty($tabCounts['meus']))<span data-testid="tab-count-meus" class="tabular-nums text-ink-2">{{ $tabCounts['meus'] }}</span>@endif</flux:radio>
-                <flux:radio value="encerrados" data-testid="tab-encerrados" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Encerrados</flux:radio>
+                <flux:radio value="todos" data-testid="tab-todos" class="min-w-fit! flex-auto! gap-1! px-1! text-xs!">Todos</flux:radio>
+                <flux:radio value="aguardando" data-testid="tab-aguardando" class="min-w-fit! flex-auto! gap-1! px-1! text-xs!">Aguardando @if (! empty($tabCounts['aguardando']))<span data-testid="tab-count-aguardando" class="tabular-nums text-ink-2">{{ $tabCounts['aguardando'] }}</span>@endif</flux:radio>
+                <flux:radio value="meus" data-testid="tab-meus" class="min-w-fit! flex-auto! gap-1! px-1! text-xs!">Meus @if (! empty($tabCounts['meus']))<span data-testid="tab-count-meus" class="tabular-nums text-ink-2">{{ $tabCounts['meus'] }}</span>@endif</flux:radio>
+                <flux:radio value="encerrados" data-testid="tab-encerrados" class="min-w-fit! flex-auto! gap-1! px-1! text-xs!">Encerrados</flux:radio>
             </flux:radio.group>
         </div>
     </header>
