@@ -25,6 +25,7 @@ use App\Livewire\Settings\Channels;
 use App\Livewire\Settings\Closing;
 use App\Livewire\Settings\Company;
 use App\Livewire\Settings\GoogleContacts;
+use App\Livewire\Settings\Holidays;
 use App\Livewire\Settings\QuickReplies;
 use App\Livewire\Settings\Retention;
 use App\Livewire\Settings\Sectors;
@@ -84,6 +85,7 @@ Route::middleware(['auth', 'can:admin'])->group(function () {
     Route::get('auditoria/sistema', AuditSystemLog::class)->name('auditoria.sistema');
     Route::get('configuracoes/canais', Channels::class)->name('configuracoes.canais');
     Route::get('configuracoes/horario', BusinessHoursPage::class)->name('configuracoes.horario');
+    Route::get('configuracoes/feriados', Holidays::class)->name('configuracoes.feriados');
     Route::get('configuracoes/empresa', Company::class)->name('configuracoes.empresa');
     Route::get('configuracoes/google', GoogleContacts::class)->name('configuracoes.google');
     Route::get('configuracoes/google/redirect', [GoogleConnectionController::class, 'redirect'])->name('configuracoes.google.redirect');

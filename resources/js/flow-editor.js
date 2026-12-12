@@ -40,6 +40,7 @@ whenAlpineInit(() => {
             selected: null,
             errors: [],
             state: 'Rascunho', // Rascunho, Publicado ou Ativo (o mesmo selo da lista)
+            unpublished: false, // o rascunho salvo difere da última versão publicada
             links: [], // as saídas do bloco selecionado e o destino de cada uma ("Ligar a…")
             choices: [], // os blocos a que ele pode ser ligado
             announcement: '', // o que o leitor de tela ouve (mover, ligar)
@@ -60,6 +61,7 @@ whenAlpineInit(() => {
                 this.users = config.users;
                 this.versions = config.versions;
                 this.state = config.state;
+                this.unpublished = config.unpublished;
                 this.catalog = config.messages;
                 this.builtinVariables = config.variables;
                 this.messages = messagesOf(config.graph);
@@ -441,6 +443,7 @@ whenAlpineInit(() => {
                 const result = await this.run((graph) => $wire.saveDraft(graph));
 
                 this.dirty = !result.saved;
+                this.unpublished = result.unpublished ?? this.unpublished;
                 this.errors = result.errors ?? [];
                 this.markErrors();
                 this.showProblems();
@@ -456,6 +459,7 @@ whenAlpineInit(() => {
                 const result = await this.run((graph) => $wire.publish(graph));
 
                 this.dirty = !result.saved;
+                this.unpublished = result.unpublished ?? this.unpublished;
                 this.errors = result.errors ?? [];
                 this.markErrors();
                 this.status = result.ok ? `Versão ${result.version} publicada.` : '';
@@ -480,6 +484,7 @@ whenAlpineInit(() => {
             closeTest() {
                 this.panel = 'props';
                 api?.setActive(null);
+                this.markErrors();
             },
 
             /** Chama uma ação do simulador com o grafo do canvas (salvo ou não) e realça o bloco em que a conversa parou. */
@@ -493,6 +498,16 @@ whenAlpineInit(() => {
                 }
 
                 api?.setActive(this.testCurrent());
+                this.markTestErrors();
+            },
+
+            /** Rascunho inválido no teste: os blocos citados ganham a borda de erro, como ao publicar (a lista fica no painel de teste). */
+            markTestErrors() {
+                const found = $wire.simErrors ?? [];
+
+                if (found.length > 0 || this.errors.length === 0) {
+                    api?.setErrors(errorNodeIds(found, api.getGraph().nodes.map((node) => node.id)));
+                }
             },
 
             testStart() {
@@ -541,6 +556,7 @@ whenAlpineInit(() => {
                 this.messages = messagesOf(result.graph);
                 this.selected = null;
                 this.dirty = false;
+                this.unpublished = result.unpublished;
                 this.status = 'Versão copiada para o rascunho. Publique para valer.';
             },
         };

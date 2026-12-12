@@ -20,13 +20,15 @@
                 <x-status-badge tone="neutral" x-show="state === 'Rascunho'" x-cloak>Rascunho</x-status-badge>
                 <x-status-badge tone="accent" x-show="state === 'Publicado'" x-cloak>Publicado</x-status-badge>
                 <x-status-badge tone="ok" x-show="state === 'Ativo'" x-cloak>Ativo</x-status-badge>
+                {{-- Salvar grava só o rascunho: a versão no ar continua a anterior até publicar. --}}
+                <x-status-badge tone="warn" x-show="unpublished && state !== 'Rascunho'" x-cloak>Alterações não publicadas</x-status-badge>
             </div>
         </div>
 
         <p class="text-xs text-ink-3" role="status" x-text="busy ? 'Salvando…' : (dirty ? 'Alterações não salvas' : status)"></p>
 
-        <flux:button size="sm" variant="outline" x-on:click="save()" x-bind:disabled="busy || failed">Salvar</flux:button>
         <flux:button size="sm" variant="outline" x-on:click="panel === 'test' ? closeTest() : openTest()" x-bind:disabled="busy || failed" x-bind:aria-pressed="panel === 'test'">Testar</flux:button>
+        <flux:button size="sm" variant="outline" x-on:click="save()" x-bind:disabled="busy || failed">Salvar</flux:button>
         <flux:button size="sm" variant="primary" x-on:click="publish()" x-bind:disabled="busy || failed">Publicar</flux:button>
     </header>
 
@@ -114,9 +116,9 @@
 
             <div x-show="hasSimErrors" class="rounded-lg border border-warn-line bg-warn-soft p-2 text-xs text-warn" role="alert">
                 <p class="font-semibold">Corrija o fluxo antes de testar:</p>
-                <ul class="mt-1 list-disc ps-4">
+                <ul role="list" class="mt-1 space-y-0.5">
                     <template x-for="error in $wire.simErrors" x-bind:key="error">
-                        <li><button type="button" class="text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
+                        <li class="flex items-start gap-2"><span aria-hidden="true" class="leading-6">•</span><button type="button" class="min-h-6 pointer-coarse:min-h-11 text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
                     </template>
                 </ul>
             </div>
@@ -143,7 +145,7 @@
                 <label class="block text-xs text-ink-2" for="sim-text">Resposta do cliente</label>
                 <div class="flex gap-2">
                     <input id="sim-text" type="text" maxlength="1000" autocomplete="off" wire:model="simText" x-bind:disabled="busy || simOutcome" class="min-w-0 flex-1 rounded-lg border border-line bg-surface p-2 text-sm text-ink">
-                    <flux:button size="sm" type="submit" x-bind:disabled="busy || simOutcome">Enviar</flux:button>
+                    <flux:button size="sm" type="submit" :loading="false" x-bind:disabled="busy || simOutcome">Enviar</flux:button>
                 </div>
                 @error('simText')
                     <p class="text-xs text-danger" role="alert">{{ $message }}</p>
@@ -173,9 +175,9 @@
             {{-- Os problemas ficam no topo do painel, onde se corrige: clicar num leva ao bloco. --}}
             <div x-show="errors.length > 0" x-cloak class="rounded-lg border border-warn-line bg-warn-soft p-3 text-sm text-warn" role="alert">
                 <p class="font-semibold">Corrija antes de publicar:</p>
-                <ul class="mt-1 list-disc ps-5">
+                <ul role="list" class="mt-1 space-y-0.5">
                     <template x-for="error in errors" x-bind:key="error">
-                        <li><button type="button" class="text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
+                        <li class="flex items-start gap-2"><span aria-hidden="true" class="leading-6">•</span><button type="button" class="min-h-6 pointer-coarse:min-h-11 text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
                     </template>
                 </ul>
             </div>
@@ -183,12 +185,11 @@
             <template x-if="selected">
                 <div class="space-y-3">
                     <p class="text-sm font-semibold text-ink" x-text="blockLabel(selected.type)"></p>
-                    <p class="font-mono text-xs text-ink-3" x-text="'id: ' + selected.id"></p>
 
                     <template x-for="field in fields()" x-bind:key="selected.id + field.key">
                         <div data-variable-field>
-                            <label class="block text-xs text-ink-2">
-                                <span x-text="field.label"></span>
+                            <label class="block text-xs text-ink-2" x-bind:class="{ 'flex! items-start gap-2': field.kind === 'flag' }">
+                                <span x-bind:class="{ 'order-2 pt-1': field.kind === 'flag' }" x-text="field.label"></span>
 
                                 <template x-if="field.kind === 'textarea'">
                                     <textarea rows="4" class="mt-1 w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" x-model="selected.data[field.key]" x-on:input="apply()"></textarea>
@@ -218,7 +219,7 @@
                                     </select>
                                 </template>
                                 <template x-if="field.kind === 'flag'">
-                                    <span class="mt-1 inline-flex min-h-6 min-w-6 items-center justify-center"><input type="checkbox" class="block size-4" x-model="selected.data[field.key]" x-on:change="applyLater()"></span>
+                                    <span class="order-1 inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center"><input type="checkbox" class="block size-4" x-model="selected.data[field.key]" x-on:change="applyLater()"></span>
                                 </template>
                                 <template x-if="field.kind === 'user'">
                                     <select class="mt-1 w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" x-model.number="selected.data[field.key]" x-on:change="apply()">

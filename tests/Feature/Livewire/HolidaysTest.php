@@ -26,6 +26,15 @@ class HolidaysTest extends TestCase
         return User::factory()->create(['role' => UserRole::ADMIN]);
     }
 
+    public function test_pagina_de_feriados_so_abre_para_admin(): void
+    {
+        foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/feriados')->assertForbidden();
+        }
+
+        $this->actingAs($this->admin())->get('/configuracoes/feriados')->assertOk()->assertSeeLivewire(Holidays::class);
+    }
+
     public function test_cadastra_e_remove_feriado_com_data_unica(): void
     {
         $component = Livewire::actingAs($this->admin())->test(Holidays::class)

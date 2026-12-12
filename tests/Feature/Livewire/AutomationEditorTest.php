@@ -67,6 +67,46 @@ class AutomationEditorTest extends TestCase
         $this->assertSame($esperado, $page->viewData('config')['state']);
     }
 
+    /** @return array<string, array{bool, bool, bool}> publicou, alterou o rascunho depois, esperado */
+    public static function rascunhosDivergentes(): array
+    {
+        return [
+            'nunca publicado' => [false, true, false],
+            'publicado e rascunho igual' => [true, false, false],
+            'publicado e rascunho alterado depois' => [true, true, true],
+        ];
+    }
+
+    #[DataProvider('rascunhosDivergentes')]
+    public function test_editor_diz_se_o_rascunho_salvo_difere_da_versao_publicada(bool $publicou, bool $alterou, bool $esperado): void
+    {
+        if ($publicou) {
+            app(WorkflowPublisher::class)->publish($this->workflow, $this->user);
+        }
+        if ($alterou) {
+            app(WorkflowPublisher::class)->saveDraft($this->workflow, DefaultWorkflow::blank(), $this->user);
+        }
+
+        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow->fresh()]);
+
+        $this->assertSame($esperado, $page->viewData('config')['unpublished']);
+    }
+
+    public function test_salvar_e_publicar_devolvem_se_o_rascunho_difere_da_versao_publicada(): void
+    {
+        app(WorkflowPublisher::class)->publish($this->workflow, $this->user);
+        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow->fresh()]);
+
+        $movido = DefaultWorkflow::graph();
+        $movido['nodes'][0]['x'] += 40;
+
+        $page->call('saveDraft', $movido);
+        $this->assertTrue($page->get('result')['unpublished']);
+
+        $page->call('publish', $movido);
+        $this->assertFalse($page->get('result')['unpublished']);
+    }
+
     public function test_editor_entrega_as_variaveis_embutidas_para_o_botao_inserir_variavel(): void
     {
         $this->assertSame(array_keys(Vars::BUILTIN), array_column(app(EditorConfig::class)->for($this->workflow)['variables'], 'key'));

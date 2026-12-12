@@ -11,7 +11,7 @@ import { MinimapPlugin } from 'rete-minimap-plugin';
 import { getDOMSocketPosition } from 'rete-render-utils';
 import { LitElement, css, html } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
-import { History, ICONS, arrange, categoryOf, connectionPath, duplicate, fitPlan, hasPositions, insetScale, previewOf } from './appearance.js';
+import { History, ICONS, arrange, categoryOf, connectionPath, duplicate, hasPositions, insetScale, previewOf } from './appearance.js';
 import { BLOCKS, defaultData, outputsFor } from './nodes.js';
 import { fromGraph, toGraph } from './serialize.js';
 
@@ -295,10 +295,7 @@ export async function createEditor(container, graph, hooks) {
         }
     }
 
-    /**
-     * Enquadra o fluxo todo; se para isso o zoom ficar abaixo do piso legível (`fitScale`), sobe ao piso e deixa o bloco Início
-     * a 24 px do canto do canvas: o resto do fluxo se alcança arrastando.
-     */
+    /** Enquadra o fluxo todo na parte do canvas que a barra flutuante não cobre (o zoom mínimo é o do `restrictor`). */
     async function fitView() {
         // A barra flutuante cobre o topo do canvas (altura varia se quebrar linha): mede-se, não se fixa.
         const toolbar = container.parentElement?.querySelector('[role="toolbar"]');
@@ -306,25 +303,10 @@ export async function createEditor(container, graph, hooks) {
 
         await AreaExtensions.zoomAt(area, editor.getNodes(), { scale: insetScale(container.clientHeight, inset) });
 
-        const { k, x, y } = area.area.transform;
-        const plan = fitPlan({
-            k,
-            x,
-            y,
-            inset,
-            positions: () =>
-                editor.getNodes().flatMap((node) => {
-                    const view = area.nodeViews.get(node.id);
+        // O `zoomAt` centra no canvas todo: desce meia barra para centrar na parte livre.
+        const { x, y } = area.area.transform;
 
-                    return view ? [{ type: node.type, x: view.position.x, y: view.position.y }] : [];
-                }),
-        });
-
-        if (plan.scale !== k) {
-            await area.area.zoom(plan.scale);
-        }
-
-        await area.area.translate(plan.x, plan.y);
+        await area.area.translate(x, y + inset / 2);
     }
 
     async function drawNodes(source) {

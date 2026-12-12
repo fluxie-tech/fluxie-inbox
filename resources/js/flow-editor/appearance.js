@@ -291,44 +291,9 @@ export function clampToViewport(x, y, width, height, viewWidth, viewHeight, marg
     };
 }
 
-/** O texto dos blocos tem 12 px: com 0,9 fica em 10,8 px, o menor que ainda se lê em 1280×720. Abaixo disso o fluxo inteiro vira mancha. */
-export const MIN_FIT_ZOOM = 0.9;
-
-/** O zoom do enquadramento, nunca abaixo do piso legível (fluxo que cabe com folga mantém o zoom que o enquadramento deu). */
-export function fitScale(zoomedTo, min = MIN_FIT_ZOOM) {
-    return Math.max(zoomedTo, min);
-}
-
 /** O `scale` do `zoomAt` (0,9 = folga de 5% por lado) reduzido para o fluxo caber na altura livre abaixo da barra (`inset` px). */
 export function insetScale(height, inset, base = 0.9) {
     return height > inset ? base * (1 - inset / height) : base;
-}
-
-/**
- * Onde pôr o canvas (translate absoluto) para o bloco Início ficar a `margin` px do canto no zoom `k`; sem Início, o bloco mais ao
- * canto (menor x e menor y); sem blocos, só a margem. `insetTop` é a altura coberta no topo (barra flutuante).
- *
- * @param {{type: string, x: number, y: number}[]} positions posições dos blocos em coordenadas do grafo
- */
-export function anchorTranslate(positions, k, insetTop = 0, margin = 24) {
-    const start = positions.find((p) => p.type === 'inicio');
-    const x = start ? start.x : positions.length ? Math.min(...positions.map((p) => p.x)) : 0;
-    const y = start ? start.y : positions.length ? Math.min(...positions.map((p) => p.y)) : 0;
-
-    return { x: margin - x * k, y: insetTop + margin - y * k };
-}
-
-/**
- * O que fazer depois do `zoomAt`, que deixou o canvas em zoom `k` e translate (`x`, `y`): se `k` ficou abaixo do piso, `scale` sobe
- * ao piso e o Início é ancorado; senão `scale` = `k` e o fluxo só desce meia barra (`inset`), centrando-se na parte livre.
- *
- * @param {() => {type: string, x: number, y: number}[]} positions função que devolve as posições dos blocos; só é chamada quando ancora o Início
- * @returns {{scale: number, x: number, y: number}} `scale` diferente de `k` pede também `zoom(scale)` antes do translate
- */
-export function fitPlan({ k, x, y, inset, positions }) {
-    const scale = fitScale(k);
-
-    return scale === k ? { scale, x, y: y + inset / 2 } : { scale, ...anchorTranslate(positions(), scale, inset) };
 }
 
 /** Cópia do bloco para o ponto 40 px abaixo e à direita, sem ligações; o Início não se duplica. */

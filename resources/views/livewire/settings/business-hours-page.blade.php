@@ -1,4 +1,4 @@
-<x-settings-page route="configuracoes.horario" title="Horário e SLA" subtitle="Faixas por dia, feriados, resposta fora do horário e prazo de primeira resposta">
+<x-settings-page route="configuracoes.horario" title="Horário e SLA" subtitle="Faixas por dia, resposta fora do horário e prazo de primeira resposta">
     @php
         // Em `@php` o `{{` fica literal; num atributo de componente o Blade o tomaria por eco.
         $afterHoursSubtitle = 'Enviada uma vez a cada período fechado, quando o cliente escreve fora do horário, também em conversa já em atendimento. Não é enviada se alguém da equipe respondeu nos últimos 5 minutos ou se a automação já avisou. Variáveis: {{horario}} e {{proximo_horario}}.';
@@ -40,10 +40,6 @@
                 </div>
             </form>
         </x-panel>
-
-        <div>
-            <livewire:settings.holidays :key="'holidays'" />
-        </div>
 
         <x-panel title="Prazo de primeira resposta (SLA)" subtitle="Minutos de funcionamento até a primeira resposta humana. Aparece nos relatórios e nos alertas de espera.">
             <form wire:submit="saveSla">
