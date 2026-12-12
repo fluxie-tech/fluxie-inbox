@@ -1660,8 +1660,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - `Navigation::items`: "Feriados" (admin, ícone de calendário) no grupo Atendimento, depois de "Horário e SLA".
 - Nada que grava muda.
 **Critérios:**
-- [ ] Admin abre Feriados pelo submenu e pela busca Ctrl+K; supervisor e atendente recebem 403.
-- [ ] Horário e SLA não mostra mais os feriados; adicionar, importar e mudar o tipo funcionam como hoje.
+- [x] Admin abre Feriados pelo submenu e pela busca Ctrl+K; supervisor e atendente recebem 403.
+- [x] Horário e SLA não mostra mais os feriados; adicionar, importar e mudar o tipo funcionam como hoje.
 **Verificação:** `--filter "Holidays|ImportHolidays|BusinessHoursPage|Navigation|Palette"`.
 **Arquivos:** `routes/web.php`, `app/Support/Navigation.php`, `app/Livewire/Settings/Holidays.php`, `livewire/settings/holidays.blade.php`, `livewire/settings/business-hours-page.blade.php`
 **Testes que mudam:** `HolidaysTest` (cenário novo: a rota dá 403 a supervisor e abre para admin); `NavigationTest` (item novo).
