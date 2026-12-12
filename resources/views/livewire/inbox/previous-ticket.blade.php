@@ -17,7 +17,7 @@
             <div class="flex h-[80dvh] min-h-0 flex-col lg:h-dvh">
                 @if ($ticket)
                     <header class="space-y-1 border-b border-line bg-surface pe-14 ps-4 pb-3 pt-5 lg:pt-4">
-                        <h2 id="previous-ticket-title" class="font-mono text-base font-semibold text-ink">{{ $ticket->protocol }}</h2>
+                        <h2 id="previous-ticket-title" class="font-mono text-base font-semibold text-ink"><span class="sr-only">Atendimento anterior </span>{{ $ticket->protocol }}</h2>
                         <p class="text-xs text-ink-2">
                             Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y \à\s H:i') }}
                             · encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif

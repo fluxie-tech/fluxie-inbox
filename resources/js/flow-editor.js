@@ -495,8 +495,12 @@ whenAlpineInit(() => {
             },
 
             async saveAndLeave() {
-                await this.save();
-                this.finishLeave('save');
+                try {
+                    await this.save();
+                } finally {
+                    // Salvar que falha (419/500) deixa `dirty`: volta ao editor em vez de manter o diálogo aberto com a saída pendente.
+                    this.finishLeave('save');
+                }
             },
 
             finishLeave(choice) {
