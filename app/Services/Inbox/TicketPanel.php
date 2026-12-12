@@ -64,6 +64,17 @@ final class TicketPanel
         ];
     }
 
+    /** "Transferido para Setor · Pessoa"; sem pessoa, só o setor; sem setor (ticket sem setor), só a pessoa. */
+    public static function transferToast(?int $sectorId, ?int $userId): string
+    {
+        $parts = array_filter([
+            $sectorId === null ? null : Sector::find($sectorId)?->name,
+            $userId === null ? null : User::find($userId)?->name,
+        ]);
+
+        return 'Transferido para '.implode(' · ', $parts);
+    }
+
     /**
      * O setor atual que não recebe mais tickets pede outro setor (ou uma pessoa); um setor de destino que não recebe é só "não recebe".
      *
