@@ -2116,3 +2116,11 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
   - "sem ids repetidos" e console limpo.
 - [ ] `revisor` (Opus) no diff da PR A, com `doubt-driven-development` nas tarefas [doubt].
 - [ ] Marcar os dois itens de "Para depois (12/12)" e abrir a PR quando o dono pedir.
+
+### Correções da revisão (PR A)
+- [x] 1: `x-loading-region` da folha do anterior usa `target="__dispatch"` (o evento chega como `$wire.call('__dispatch')`; conferido em vendor/livewire, `containsTargets` compara com o nome do método).
+- [x] 5: `PreviousTicket::hide()` ligado ao `wire:close` zera `ticketId`: a próxima abertura começa no esqueleto e o canal `ticket.N` é solto. Teste novo.
+- [x] 2: diálogo "Sair sem salvar?" ganha o nome do h2 pelo `inboxModal` (o `aria-labelledby` no `flux:modal` ia para o `ui-modal`).
+- [x] 3: sair pelo Voltar recarrega o destino no `popstate` (não depende mais do `history-fresh`). Teste JS novo.
+- [x] 4: cenários "encerrado que o usuário não lê" no provider de `ContactCardDataTest` (substituem o teste solto).
+- [x] Nits feitos: comentário do X do Flux, `try/finally` no `saveAndLeave`, h2 da folha com "Atendimento anterior" só para leitor de tela. Pulados: juntar os dois textos do "Conectado de novo" (decisão de texto/UX) e enxugar a tabela do `planLeave` (mexe em testes que passam; fora do escopo barato).
