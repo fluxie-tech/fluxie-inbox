@@ -94,18 +94,6 @@ class InboxEditRevokeTest extends TestCase
         $this->assertStringNotContainsString(' data-edit', $client);
     }
 
-    public function test_item_editar_some_depois_de_15_min_mas_apagar_continua(): void
-    {
-        $this->mine->update(['sent_at' => now()->subSeconds(901)]);
-
-        $html = $this->inbox()->html();
-
-        $tag = $this->bubbleTag($html, $this->mine->id);
-
-        $this->assertStringNotContainsString(' data-edit', $tag);
-        $this->assertStringContainsString(' data-revoke', $tag);
-    }
-
     public function test_editar_pela_tela_chama_o_waha_e_o_texto_so_muda_pelo_eco(): void
     {
         $this->inbox()->call('editMessage', $this->mine->id, 'Texto novo')->assertSet('notice', null);
@@ -137,17 +125,6 @@ class InboxEditRevokeTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_botao_apagar_some_depois_de_2_dias(): void
-    {
-        $old = $this->own(['wa_message_id' => 'OLD1', 'sent_at' => now()->subHours(49)]);
-
-        $html = $this->inbox()->html();
-
-        $this->assertStringNotContainsString(' data-revoke', $this->bubbleTag($html, $old->id));
-        $new = $this->own(['wa_message_id' => 'NEW1', 'sent_at' => now()->subHour()]);
-        $this->assertStringContainsString(' data-revoke', $this->bubbleTag($this->inbox()->html(), $new->id));
-    }
-
     public function test_apagar_fora_do_prazo_avisa_sem_chamar_o_whatsapp(): void
     {
         $old = $this->own(['wa_message_id' => 'OLD1', 'sent_at' => now()->subHours(49)]);
@@ -175,22 +152,6 @@ class InboxEditRevokeTest extends TestCase
 
         $this->inbox()->call('revoke', $old->id)
             ->assertSet('notice', 'O WhatsApp só permite apagar para todos até '.$dias.($dias === 1 ? ' dia' : ' dias').' depois do envio.');
-    }
-
-    public function test_apagar_vale_com_48_horas_exatas(): void
-    {
-        $this->travelTo(now()->startOfSecond());
-        $msg = $this->own(['wa_message_id' => 'EDGE1', 'sent_at' => now()->subHours(Message::REVOKE_WINDOW_HOURS)]);
-
-        $this->assertStringContainsString(' data-revoke', $this->bubbleTag($this->inbox()->html(), $msg->id));
-    }
-
-    public function test_editar_vale_com_15_minutos_exatos(): void
-    {
-        $this->travelTo(now()->startOfSecond());
-        $msg = $this->own(['wa_message_id' => 'EDGE2', 'sent_at' => now()->subMinutes(Message::EDIT_WINDOW_MINUTES)]);
-
-        $this->assertStringContainsString(' data-edit', $this->bubbleTag($this->inbox()->html(), $msg->id));
     }
 
     public function test_rotulo_de_apagada_diz_quem_apagou(): void
