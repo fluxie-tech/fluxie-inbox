@@ -38,7 +38,7 @@
 
     {{-- Altura mínima: com as faixas de aviso, o canvas não some (a página rola em tela baixa). --}}
     <div class="flex min-h-64 flex-1">
-        <aside class="w-44 shrink-0 space-y-1 overflow-y-auto border-e border-line bg-surface p-3" aria-label="Blocos">
+        <aside class="w-36 shrink-0 space-y-1 overflow-y-auto border-e border-line bg-surface p-3" aria-label="Blocos">
             <p class="text-xs font-semibold text-ink-3">Adicionar bloco</p>
             <template x-for="(block, index) in palette" x-bind:key="block.key">
                 <div>

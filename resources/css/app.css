@@ -667,9 +667,9 @@ flow-node { display: block; }
 .flow-socket-input { left: -8px; }
 .flow-socket-output { right: -8px; }
 
-/* O minimapa do editor só aparece com largura para não cobrir o canvas nem o painel de propriedades; o quadro dele (canto inferior esquerdo) é posto em editor.js. */
+/* O minimapa do editor só aparece com largura para não cobrir o canvas: a 1280 px, com o painel de 360 px, o canvas tem só ~540 px. O quadro dele (canto inferior esquerdo) é posto em editor.js. */
 .flow-canvas rete-minimap { display: none; }
-@media (min-width: 1100px) {
+@media (min-width: 1536px) {
     .flow-canvas rete-minimap { display: block; position: absolute; inset: 0; pointer-events: none; filter: grayscale(1); }
 }
 

@@ -1601,8 +1601,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Barra superior: nome, "Testar", "Salvar" (hoje "Salvar rascunho") e "Publicar" (primário). O selo de estado da 71 (decisão 29, A) entra aqui.
 - Painel de propriedades com 360 px (hoje 288). A lista de problemas sai da faixa acima do canvas e vai para o topo do painel; clicar num problema seleciona o bloco.
 **Critérios:**
-- [ ] Salvar, Testar e Publicar funcionam como hoje; com problema, "Publicar" mostra a lista no painel.
-- [ ] Clicar num problema seleciona e mostra o bloco.
+- [x] Salvar, Testar e Publicar funcionam como hoje; com problema, "Publicar" mostra a lista no painel.
+- [x] Clicar num problema seleciona e mostra o bloco.
+- [x] Notas da 73: a 1280 o canvas tem só ~540 px (paleta de 144 px, minimapa só a partir de 1536 px); ligar blocos pelo teclado com "Ligar a…" no painel do bloco (uma lista por saída); erro de saída sem ligação cita a saída pelo nome ("falta ligar a saída “Aberto”"); o leitor de tela ouve o movimento pelas setas ("Bloco X movido para a direita") e as ligações feitas pelo painel. Ligações em `ink-3` (já da 72); selecionar ligação fica de fora.
+- Decisão: o botão "Validar" sai da barra (a especificação lista nome, Testar, Salvar e Publicar); "Publicar" com problema já mostra a lista no painel.
 **Verificação:** `--filter "AutomationEditor|AutomationEditorSave|AccessibleNames"`; DevTools.
 **Arquivos:** `livewire/automation/editor.blade.php`, `resources/js/flow-editor/editor.js` (selecionar pelo problema), `app.css`
 **Testes que mudam:** `AutomationEditorTest`, `AutomationEditorSaveTest` (texto "Salvar rascunho").

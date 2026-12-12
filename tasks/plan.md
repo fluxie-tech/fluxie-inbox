@@ -484,6 +484,7 @@ Respondidas em 11/12 (ver "Decisões do dono (11/12, Fase 4)" no fim desta fase)
 - T72: ligações do editor ficam em ink-3 (line-strong da especificação dá ~1,4:1, abaixo dos 3:1 da WCAG 1.4.11); selecionar ligação sozinha fica de fora (função nova).
 - T73: a 1280 o canvas já fica estreito e o fluxo corta à direita; alargar o painel para 360 px piora — resolver junto (painel recolhível ou canvas com mínimo).
 - T73 também: ligar blocos pelo teclado (WCAG 2.1.1) com "Ligar a…" no painel do bloco (escolhe a saída e o bloco de destino); erros de saída com o nome da saída, não a porta interna; anúncio ao leitor de tela quando o bloco é movido pelo teclado.
+  - Feito na 73: paleta de 144 px e minimapa só a partir de 1536 px (canvas de ~540 px a 1280); "Ligar a…" é uma lista por saída no painel do bloco; erro "falta ligar a saída “Aberto”"; anúncio "Bloco X movido para a direita" e "Ligado a Y". Ligações em `ink-3`; selecionar ligação ficou de fora. O botão "Validar" saiu da barra.
 
 
 #### Decisões do dono (11/12, Fase 4)

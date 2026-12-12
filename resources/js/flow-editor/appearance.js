@@ -186,7 +186,7 @@ const DIRECTIONS = (dx, dy) => (dx < 0 ? 'para a esquerda' : dx > 0 ? 'para a di
 
 /** O que o leitor de tela ouve quando o bloco se move pelas setas. */
 export function moveText(name, dx, dy) {
-    return `${name} movido ${DIRECTIONS(dx, dy)}.`;
+    return `Bloco ${name} movido ${DIRECTIONS(dx, dy)}.`;
 }
 
 /** Algum bloco tem posição (`x` e `y` numéricos, `0` inclusive). Grafo de modelo vem sem nenhuma: o editor o organiza ao abrir. */

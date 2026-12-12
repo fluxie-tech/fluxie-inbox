@@ -247,6 +247,6 @@ test('linkChoices lista os outros blocos, nunca o próprio nem o Início', () =>
 
 for (const [dx, dy, text] of [[-10, 0, 'para a esquerda'], [10, 0, 'para a direita'], [0, -50, 'para cima'], [0, 50, 'para baixo']]) {
     test(`moveText anuncia o movimento ${text}`, () => {
-        assert.equal(moveText('Mensagem', dx, dy), `Mensagem movido ${text}.`);
+        assert.equal(moveText('Mensagem', dx, dy), `Bloco Mensagem movido ${text}.`);
     });
 }
