@@ -1460,8 +1460,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - No topo, `x-stat`: Online agora (online e em uso, contado no navegador pela presença e pelo estado da 64; "N ausentes" abaixo quando houver), Em atendimento (soma), Fila sem responsável (abertos sem dono) e SLA cumprido hoje (% do `AttendanceReport` de hoje).
 - "Online agora" muda ao vivo com a presença e a cada releitura de 60 s; os outros, na releitura.
 **Critérios:**
-- [ ] Os quatro números batem com a tabela, com a Fila e com Relatórios › Hoje.
-- [ ] Rótulo e valor legíveis a 390 (2 por linha).
+- [x] Os quatro números batem com a tabela, com a Fila e com Relatórios › Hoje.
+- [x] Rótulo e valor legíveis a 390 (2 por linha).
 **Verificação:** `--filter "TeamPage|Stat"`; DevTools.
 **Arquivos:** `livewire/team/index.blade.php`, `app/Livewire/Team/Index.php`, `resources/js/team-presence.js` (se o total ficar lá)
 **Depende de:** 64

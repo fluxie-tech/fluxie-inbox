@@ -1,5 +1,16 @@
-<section class="mx-auto w-full max-w-[120rem] space-y-4 max-lg:p-3 p-6" data-team-board x-data="teamBoard" wire:poll.60s data-team-tickets="{{ $openTickets->toJson() }}" data-team-away="{{ json_encode($awayIds) }}">
+<section class="mx-auto w-full max-w-[120rem] space-y-4 max-lg:p-3 p-6" data-team-board x-data="teamBoard" wire:poll.60s data-team-tickets="{{ $openTickets->toJson() }}" data-team-away="{{ json_encode($awayIds) }}" data-team-ids="{{ json_encode($ids) }}">
     <x-page-header class="mb-6" title="Equipe" subtitle="Quem está online agora, em qual conversa, quanto tem em atendimento e como foi hoje." />
+
+    {{-- Online agora muda ao vivo (presença no navegador, `teamPresence.counts()`); os outros três saem da mesma leitura da tabela e do relatório de hoje. --}}
+    <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <x-stat label="Online agora">
+            <span x-text="$store.teamPresence.counts().online">0</span>
+            <x-slot:noteSlot><span x-cloak x-show="$store.teamPresence.counts().away > 0" x-text="$store.teamPresence.counts().away === 1 ? '1 ausente' : $store.teamPresence.counts().away + ' ausentes'"></span></x-slot:noteSlot>
+        </x-stat>
+        <x-stat label="Em atendimento" :value="$servingTotal" />
+        <x-stat label="Fila sem responsável" :value="$queueCount" />
+        <x-stat label="SLA cumprido hoje" :value="$slaToday === null ? '—' : round($slaToday).'%'" />
+    </dl>
 
     {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada pessoa é um card; o estado fica por último para ir ao canto do card. A carga e os números de hoje vêm do servidor; o estado (Online, Ausente, Offline) e a conversa vêm do navegador (`teamMember`). --}}
     <div data-panel class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">

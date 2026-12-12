@@ -99,6 +99,19 @@ export function memberState(online, away) {
     return away ? 'away' : 'online';
 }
 
+/** Cartão "Online agora": entre as pessoas da lista, quem está no canal e em uso (online) e quem está no canal e parado (away). */
+export function countMemberStates(ids, onlineIds, awayIds) {
+    const count = { online: 0, away: 0 };
+
+    for (const id of ids) {
+        const state = memberState(onlineIds.includes(id), awayIds.includes(id));
+
+        if (state !== 'offline') count[state]++;
+    }
+
+    return count;
+}
+
 export const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0];
 
 export function typingLabel(typist) {

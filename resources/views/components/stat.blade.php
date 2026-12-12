@@ -1,4 +1,4 @@
-@props(['label', 'value', 'note' => null, 'tone' => null])
+@props(['label', 'value' => null, 'note' => null, 'tone' => null])
 
 @php
     $valueTone = match ($tone) {
@@ -13,9 +13,9 @@
 <div data-stat {{ $attributes->class('rounded-xl border border-line bg-surface p-4') }}>
     <dt class="text-xs text-ink-3">{{ $label }}</dt>
     <dd class="mt-1">
-        <span data-stat-value class="tabular-nums text-2xl font-medium {{ $valueTone }}">{{ $value }}</span>
-        @if ($note)
-            <span data-stat-note class="block text-xs text-ink-3">{{ $note }}</span>
+        <span data-stat-value class="tabular-nums text-2xl font-medium {{ $valueTone }}">{{ $value }}{{ $slot }}</span>
+        @if ($note || isset($noteSlot))
+            <span data-stat-note class="block text-xs text-ink-3">{{ $note }}{{ $noteSlot ?? '' }}</span>
         @endif
     </dd>
 </div>

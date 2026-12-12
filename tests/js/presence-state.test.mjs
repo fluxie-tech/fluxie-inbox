@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs, createAuthHandler, memberState,
+    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs, createAuthHandler, memberState, countMemberStates,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS, REQUEST_MIN_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -399,4 +399,10 @@ test('memberState: fora do canal é offline; no canal, ausente só se está sem 
     assert.equal(memberState(false, true), 'offline');
     assert.equal(memberState(true, false), 'online');
     assert.equal(memberState(true, true), 'away');
+});
+
+test('countMemberStates: conta online e ausentes só entre as pessoas da lista, nunca quem está fora dela', () => {
+    const count = countMemberStates([1, 2, 3, 4], [2, 3, 99], [3, 99]);
+
+    assert.deepEqual(count, { online: 1, away: 1 });
 });

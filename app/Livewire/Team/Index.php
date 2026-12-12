@@ -42,22 +42,27 @@ class Index extends Component
         $zone = config()->string('app.timezone');
         $today = $report->for($now->startOfDay()->setTimezone($zone), $now->setTimezone($zone), CompanySettings::slaMinutes());
 
+        $open = DB::table('tickets')->leftJoin('contacts', 'contacts.id', '=', 'tickets.contact_id')
+            ->whereIn('tickets.status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
+            ->orderBy('tickets.id')->get(['tickets.id', 'tickets.protocol', 'tickets.status', 'tickets.assigned_user_id', 'tickets.contact_id', 'contacts.name', 'contacts.wa_id']);
+
         return view('livewire.team.index', [
             'members' => $members,
             'awayIds' => $members->filter(fn (User $member): bool => UserActivity::isAway($uses[$member->id]))->pluck('id')->values()->all(),
+            'ids' => $members->pluck('id')->values()->all(),
+            'servingTotal' => $open->where('status', TicketStatus::EM_ATENDIMENTO->value)->whereIn('assigned_user_id', $members->modelKeys())->count(),
+            'queueCount' => $open->where('status', TicketStatus::AGUARDANDO->value)->whereNull('assigned_user_id')->count(),
+            'slaToday' => $today['sla_percent'],
             'target' => CompanySettings::slaTargetPercent(),
             'today' => collect($today['by_agent'])->keyBy('id')->all(),
             // Pendente (automação) e encerrada ninguém atende: ficam fora da lista de conversas.
             // Sem hidratar modelos (com 2 mil abertos: 205 ms → 13 ms); o rótulo é o de Contact::label().
-            'openTickets' => DB::table('tickets')->leftJoin('contacts', 'contacts.id', '=', 'tickets.contact_id')
-                ->whereIn('tickets.status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
-                ->orderBy('tickets.id')->get(['tickets.id', 'tickets.protocol', 'tickets.contact_id', 'contacts.name', 'contacts.wa_id'])
-                ->mapWithKeys(function (stdClass $row): array {
-                    $name = is_string($row->name) ? trim($row->name) : '';
-                    $label = $name !== '' ? $name : PhoneFormat::display(is_string($row->wa_id) ? $row->wa_id : null);
+            'openTickets' => $open->mapWithKeys(function (stdClass $row): array {
+                $name = is_string($row->name) ? trim($row->name) : '';
+                $label = $name !== '' ? $name : PhoneFormat::display(is_string($row->wa_id) ? $row->wa_id : null);
 
-                    return [(int) filter_var($row->id, FILTER_VALIDATE_INT) => ['protocol' => $row->protocol, 'contact' => $row->contact_id === null ? null : $label]];
-                }),
+                return [(int) filter_var($row->id, FILTER_VALIDATE_INT) => ['protocol' => $row->protocol, 'contact' => $row->contact_id === null ? null : $label]];
+            }),
         ]);
     }
 }

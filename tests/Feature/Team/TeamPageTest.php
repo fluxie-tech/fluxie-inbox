@@ -123,6 +123,33 @@ class TeamPageTest extends TestCase
         $this->assertArrayNotHasKey($bia->id, $today);
     }
 
+    public function test_cartoes_do_topo_batem_com_a_tabela_a_fila_e_o_relatorio_de_hoje(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $ana = User::factory()->create();
+        $bia = User::factory()->create();
+        $opened = now()->subHours(2);
+
+        foreach ([[$ana, 2], [$bia, 40]] as [$person, $minutes]) {
+            Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create([
+                'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $person->id,
+                'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->copy()->addMinutes($minutes),
+            ]);
+        }
+        $this->ticket(TicketStatus::EM_ATENDIMENTO, $ana);
+        $this->ticket(TicketStatus::AGUARDANDO);
+        $this->ticket(TicketStatus::AGUARDANDO);
+        $this->ticket(TicketStatus::PENDENTE);
+        $this->ticket(TicketStatus::ENCERRADO);
+
+        $view = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class);
+
+        $this->assertSame(3, $view->viewData('servingTotal'));
+        $this->assertSame(2, $view->viewData('queueCount'));
+        $this->assertSame(50.0, $view->viewData('slaToday'));
+        $view->assertSeeText('Fila sem responsável');
+    }
+
     /** @return array<string, array{int|null, int, string}> */
     public static function cargaDaPessoa(): array
     {
