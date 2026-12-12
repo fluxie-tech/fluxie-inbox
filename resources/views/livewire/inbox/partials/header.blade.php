@@ -97,7 +97,7 @@
 
         @if ($canClose)
             {{-- Um primário só: Encerrar é o primário de quem é a dona da conversa; para os outros, o primário é o Assumir da barra do compositor (e, abaixo de `lg`, o Encerrar deles fica só no menu ⋮). --}}
-            <flux:button size="sm" :variant="$isOwner ? 'primary' : 'outline'" :class="$isOwner ? 'lg:ms-3 max-lg:order-first' : 'max-lg:hidden lg:ms-3'" wire:click="openPanel('close')">Encerrar</flux:button>
+            <flux:button size="sm" :variant="$isOwner ? 'primary' : 'outline'" :class="$isOwner ? 'lg:ms-3 max-lg:order-first' : 'max-lg:hidden lg:ms-3'" :tooltip="$shortcuts ? 'Encerrar' : null" :tooltip:kbd="$shortcuts ? 'E' : null" :aria-keyshortcuts="$shortcuts ? 'E' : null" wire:click="openPanel('close')">Encerrar</flux:button>
         @endif
     </div>
 </div>
