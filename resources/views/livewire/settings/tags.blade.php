@@ -58,7 +58,8 @@
     </div>
 
     {{-- Painel lateral de 480 px (folha abaixo de `lg`). Fechar por X, Esc ou clique fora não descarta o que foi digitado (`inboxModal`, só o que mudou desde a abertura). --}}
-    <flux:modal wire:model.self.live="showForm" variant="flyout" position="right" class="sheet w-full max-lg:max-w-none lg:max-w-[30rem]" data-testid="tag-panel" :closable="false">
+    {{-- Sem `.live`: o servidor abre o formulário e o modal, ao abrir, mandava um segundo pedido só para repetir o valor. O fechar avisa o servidor à mão. --}}
+    <flux:modal wire:model.self="showForm" x-on:close="$wire.showForm && $wire.$set('showForm', false)" variant="flyout" position="right" class="sheet w-full max-lg:max-w-none lg:max-w-[30rem]" data-testid="tag-panel" :closable="false">
         <x-flyout-close />
         @if ($showForm)
             <form wire:submit="save" x-data="inboxModal" data-changes-only class="space-y-5">
