@@ -41,9 +41,9 @@
         </div>
     @endif
 
-    <x-panel wire:key="backups-run-now" title="Fazer um backup agora" subtitle="Guarda os {{ $keep['manual'] }} últimos manuais, à parte dos diários e semanais.">
+    <x-panel wire:key="backups-run-now" title="Criar backup agora" subtitle="Guarda os {{ $keep['manual'] }} últimos manuais, à parte dos diários e semanais.">
         <div class="p-4">
-            <flux:button size="sm" variant="primary" wire:click="runNow" wire:loading.attr="disabled" wire:target="runNow" :disabled="$manual['status'] === 'running'">Fazer backup agora</flux:button>
+            <flux:button size="sm" variant="primary" wire:click="runNow" wire:loading.attr="disabled" wire:target="runNow" :disabled="$manual['status'] === 'running'">Criar backup agora</flux:button>
             @if ($manual['status'] === 'running')
                 <p class="mt-3 text-sm text-ink-2" role="status">Backup em andamento. Esta tela atualiza sozinha quando terminar.</p>
             @elseif ($manual['status'] === 'done')
@@ -81,6 +81,8 @@
                     @endif
                     <div class="flex justify-between gap-4 py-2"><dt class="text-ink-2">Tamanho</dt><dd class="tabular-nums text-ink">{{ $info['size'] ?? '' }}</dd></div>
                 </dl>
+
+                <p role="alert" class="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-ink">Tudo o que foi feito depois de {{ $info['created'] ?? '' }} se perde. Isso não pode ser desfeito.</p>
 
                 <div class="mt-4 rounded-lg bg-canvas p-3 text-xs text-ink-2">
                     <p class="font-medium text-ink">O que vai acontecer</p>
@@ -127,7 +129,7 @@
                     </div>
                 </div>
             @empty
-                <x-empty-state icon="circle-stack" title="Nenhum backup ainda." description="O primeiro sai no horário automático, ou use Fazer backup agora." />
+                <x-empty-state icon="circle-stack" title="Nenhum backup ainda." description="O primeiro sai no horário automático, ou use Criar backup agora." />
             @endforelse
         </x-panel>
     @endif

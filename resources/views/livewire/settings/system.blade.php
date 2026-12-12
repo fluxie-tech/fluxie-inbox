@@ -25,7 +25,7 @@
                                 · <a href="{{ $latest['notes_url'] }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-6 items-center font-medium text-accent-content underline underline-offset-2">Ver novidades</a>
                             @endif
                         @else
-                            Nenhuma versão nova
+                            Você está na última versão
                         @endif
                     </dd>
                 </div>
