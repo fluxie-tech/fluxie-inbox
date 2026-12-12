@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 class UndoTicketChange
 {
-    public const WINDOW_SECONDS = 10;
+    /** O aviso some em 6 s, mas pausa com mouse ou foco sobre ele: o prazo cobre essa pausa. Quem protege de verdade é a recusa por evento, mensagem ou nota posterior. */
+    public const WINDOW_SECONDS = 60;
 
     /**
      * Desfaz a transferência, a reatribuição ou o encerramento que `$event` registrou, devolvendo ao ticket o retrato de antes

@@ -4,7 +4,7 @@ Branch `feat/desfazer-transferir-encerrar` (a partir de `origin/main`). Uma PR s
 
 ## Decisões do dono (12/12)
 
-1. Segue a especificação: toast "Desfazer" por 6 s e prazo de 10 s no servidor. Volta status, setor, responsável, `closed_*`, `close_reason_id` e `close_summary`. Recusa se chegou mensagem nova, se o ticket mudou de novo ou se outra pessoa mexeu nele. O desfazer grava um evento novo e aparece na Auditoria. Só quem fez pode desfazer.
+1. Segue a especificação: toast "Desfazer" por 6 s e prazo de 60 s no servidor (era 10 s; decisão do dono sobre o I2: o aviso pausa com mouse ou foco sobre ele, e o prazo precisa cobrir a pausa; a recusa por evento, mensagem ou nota posterior continua protegendo). Volta status, setor, responsável, `closed_*`, `close_reason_id` e `close_summary`. Recusa se chegou mensagem nova, se o ticket mudou de novo ou se outra pessoa mexeu nele. O desfazer grava um evento novo e aparece na Auditoria. Só quem fez pode desfazer.
 2. **IA depois da v1** (`docs/automacao-e-ia.md`): o evento e a Auditoria guardam o autor de um jeito que aceite, no futuro, um autor que não é pessoa. Nada de IA é criado agora.
 3. **Toast com ação:** usar o Flux toast, se a versão grátis tiver o botão (tem; ver abaixo).
 
@@ -38,7 +38,7 @@ Branch `feat/desfazer-transferir-encerrar` (a partir de `origin/main`). Uma PR s
 - **Tempo real.** As ações disparam `TicketUpdated` (broadcast depois do commit). O desfazer dispara o mesmo, e a Fila e a conversa se redesenham sem evento novo.
 - **SLA e encerramento automático.**
   - Fora da triagem, transferir e encerrar não mexem em `waiting_since` nem em `sla_*`, então não há relógio a restaurar.
-  - Se o SLA estourar (`sla_breached`) ou o encerramento automático agir (`closed`, ator nulo) dentro dos 10 s, surge um evento posterior, e o desfazer recusa.
+  - Se o SLA estourar (`sla_breached`) ou o encerramento automático agir (`closed`, ator nulo) dentro do prazo, surge um evento posterior, e o desfazer recusa.
   - O `auto_close_paused_at` volta pelo retrato.
 - **Relatórios.** O `AttendanceReport` lê o estado atual do ticket (`status`, `closed_at`, `closed_reason`), não os eventos. O desfazer restaura o estado, e o relatório fica certo. Histórico e "atendimentos anteriores" também leem o status.
 - **Auditoria.**

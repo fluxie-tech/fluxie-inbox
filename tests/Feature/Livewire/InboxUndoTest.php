@@ -112,7 +112,7 @@ class InboxUndoTest extends TestCase
     {
         return [
             'id diferente do guardado' => ['outro-id'],
-            'depois de 10 segundos' => ['atrasado'],
+            'depois de 61 segundos' => ['atrasado'],
         ];
     }
 
@@ -168,7 +168,7 @@ class InboxUndoTest extends TestCase
      */
     private function late(Testable $screen, int $eventId): Testable
     {
-        $this->travel(11)->seconds();
+        $this->travel(61)->seconds();
 
         return $screen->call('undo', $eventId);
     }

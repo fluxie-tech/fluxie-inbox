@@ -2289,6 +2289,7 @@ Plano em `tasks/plan.md` (seção "Ideia 1"). Branch `feat/desfazer-transferir-e
 
 ## Correções da revisão (Ideia 1)
 Achados da revisão em `scratchpad/ideia1/revisao.md`. I2 (prazo do toast) fica com o dono.
+- [x] I2 (decisão do dono): o aviso com "Desfazer" mantém 6 s e pausa também com o foco do teclado dentro (`resources/js/toast-focus-pause.js` dispara o `mouseenter`/`mouseleave` que o Flux já escuta); `UndoTicketChange::WINDOW_SECONDS` passa de 10 para 60 s (cenários de 59 s aceito e 61 s recusado).
 - [x] I1: `TranscriptQuery::EVENTS` ganha `transfer_undone` e `close_undone` (cenários no provider de `TranscriptQueryTest`; o filtro vive na consulta, não na linha do tempo).
 - [x] M-a: sem retrato quando não há ator (`CloseTicket`, `TransferTicket`); índice `messages (contact_id, channel_id, id)` com `create index concurrently`, como a migration `add_incoming_sent_at_index_to_messages`.
 - [x] M-b: `ticket_notes` do ticket criada na hora do evento ou depois recusa o desfazer.

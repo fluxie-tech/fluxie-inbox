@@ -103,7 +103,7 @@ class UndoTicketChangeTest extends TestCase
         return $ticket->events()->latest('id')->firstOrFail();
     }
 
-    /** @return array<string, array{string, string}> */
+    /** @return array<string, array{string, string}|array{string, string, int}> */
     public static function desfazimentos(): array
     {
         return [
@@ -111,15 +111,17 @@ class UndoTicketChangeTest extends TestCase
             'entregar a uma pessoa em outro setor' => ['entregar_outro_setor', 'transfer_undone'],
             'reatribuir' => ['reatribuir', 'transfer_undone'],
             'encerrar' => ['encerrar', 'close_undone'],
+            'encerrar depois de 59 segundos (aviso pausado)' => ['encerrar', 'close_undone', 59],
         ];
     }
 
     #[DataProvider('desfazimentos')]
-    public function test_desfazer_devolve_o_ticket_ao_estado_de_antes_e_grava_o_evento(string $action, string $undoType): void
+    public function test_desfazer_devolve_o_ticket_ao_estado_de_antes_e_grava_o_evento(string $action, string $undoType, int $wait = 0): void
     {
         $ticket = $this->ticket();
         $original = $this->state($ticket);
         $event = $this->act($action, $ticket);
+        $this->travel($wait)->seconds();
 
         $this->assertTrue((new UndoTicketChange)($event, $this->owner));
 
@@ -134,7 +136,7 @@ class UndoTicketChangeTest extends TestCase
     public static function recusas(): array
     {
         return [
-            '11 segundos depois' => ['transferir', 'atrasado'],
+            '61 segundos depois' => ['transferir', 'atrasado'],
             'mensagem nova do cliente no ticket' => ['transferir', 'mensagem_do_cliente'],
             'mensagem que abriu ticket novo depois do encerramento' => ['encerrar', 'ticket_novo'],
             'mensagem de saida nova' => ['transferir', 'mensagem_de_saida'],
@@ -158,7 +160,7 @@ class UndoTicketChangeTest extends TestCase
         $by = $cenario === 'dono_inativo' ? $this->other : $this->owner;
 
         match ($cenario) {
-            'atrasado' => $this->travel(11)->seconds(),
+            'atrasado' => $this->travel(61)->seconds(),
             'mensagem_do_cliente' => Message::factory()->create(['ticket_id' => $ticket->id]),
             'ticket_novo' => Message::factory()->create(['ticket_id' => Ticket::factory()->create([
                 'contact_id' => $ticket->contact_id,

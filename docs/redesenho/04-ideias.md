@@ -12,7 +12,7 @@ Os arquivos citados existem hoje no repositório. Antes de mudar qualquer um, le
 
 **Comportamento**
 
-- Depois de transferir ou encerrar, o toast mostra “Desfazer” por 6 s. O prazo no servidor é de 10 s, com folga para rede lenta.
+- Depois de transferir ou encerrar, o toast mostra “Desfazer” por 6 s, com pausa enquanto o mouse ou o foco do teclado estiver nele (decisão do dono, 12/12, WCAG 2.2.1). O prazo no servidor é de 60 s, para cobrir a pausa; a recusa por evento, mensagem ou nota posterior continua protegendo o ticket.
 - Desfazer volta o ticket exatamente como estava: status, setor, responsável, `closed_*`, `close_reason_id`, `close_summary` e a sessão da Automação (`BotSession`), quando o encerramento a fechou.
 - O desfazer **não** vale se, depois da ação, o ticket recebeu mensagem, mudou de novo ou outra pessoa mexeu nele. Nesses casos aparece o toast “Não dá mais para desfazer: o ticket mudou.”
 - O desfazer grava o evento `undone` (o original não é apagado) e entra na Auditoria como “desfez a transferência” ou “desfez o encerramento”.
@@ -20,7 +20,7 @@ Os arquivos citados existem hoje no repositório. Antes de mudar qualquer um, le
 **Onde**
 
 - `app/Services/Inbox/TicketPanel.php`: `transfer()` e `close()` passam a devolver o id do `TicketEvent` criado, com um retrato do estado anterior em `payload['before']`.
-- `app/Actions/Inbox/CloseTicket.php`: no evento `closed`, inclui `before`. Novo `app/Actions/Inbox/UndoTicketChange.php`, que trava o ticket e confere três coisas: que o último evento é o desfeito, que se passaram até 10 s e que o ator é o mesmo. Só então restaura.
+- `app/Actions/Inbox/CloseTicket.php`: no evento `closed`, inclui `before`. Novo `app/Actions/Inbox/UndoTicketChange.php`, que trava o ticket e confere três coisas: que o último evento é o desfeito, que se passaram até 60 s e que o ator é o mesmo. Só então restaura.
 - `app/Livewire/Inbox/Inbox.php`: guarda `lastUndoableEventId` e cria o método `undo()`. O toast leva a ação (Flux toast com botão).
 - Política: `TicketPolicy::undo` (só quem fez).
 
