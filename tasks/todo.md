@@ -1883,3 +1883,11 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 ### Rodapé da conversa sem piscar o Assumir (12/12, fix/rodape-assumir)
 - [x] Presença ainda desconhecida conta como sem colega: campo de resposta direto; o Assumir só aparece com colega confirmado e campo vazio (`ticket-presence.js`, teste em `tests/js/ticket-presence.test.mjs`). A corrida de dois envios segue no servidor (`ReplyClaim`).
 - [x] Skeleton: conferido no Chrome (390 com toque e 1280, inclusive Slow 4G com CPU 6x). Não há quadro vazio nem quebrado entre o clique e a conversa pronta (troca num quadro só, rodapé já na altura final), então nenhum skeleton foi adicionado.
+
+
+## Skeleton A: conversa e Fila (estados de carregamento)
+- [x] Celular: tocar num card mostra na hora o esqueleto da conversa (cabeçalho, bolhas, rodapé na altura final); barras do celular somem no clique, sem pulo na troca.
+- [x] Desktop: a conversa antiga esmaece na hora; passados 300 ms entra o esqueleto de bolhas; idem Detalhes (xl).
+- [x] Transferir e Encerrar: cabeçalho esmaece enquanto o painel abre; formulário esmaece no envio. Ficha de Contatos: 2 idas viraram 1 e a linha esmaece. Histórico: linha esmaece.
+- [x] Abas, busca e filtros da Fila: lista esmaece (100 ms) com aviso para leitor de tela. "Todos": o segundo passo é a inicialização do Alpine nos ~200 cards (sem mudança visível); não eliminado sem limitar a lista (fora do escopo).
+- [x] aria-busy e região role="status" sempre presente; reduced-motion sem brilho (o atraso de 300 ms continua).
