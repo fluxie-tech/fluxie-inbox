@@ -166,6 +166,13 @@ document.addEventListener('alpine:init', () => {
             this.sheet = false;
         },
 
+        // Atendimento anterior: a folha abre na hora por cima dos detalhes; `modal` baixa o foco preso deles (o `modal-open` do app faz o mesmo para os outros diálogos).
+        // Um método, e não duas instruções no atributo: o parser CSP recusa o `;`.
+        openPrevious() {
+            this.modal = true;
+            this.$dispatch('modal-show', { name: 'previous-ticket' });
+        },
+
         // O gatilho visível da folha na conversa (Detalhes, o nome ou o ⋮); o `x-trap` só devolve o foco quando o Esc fecha a folha.
         focusTrigger() {
             [...document.querySelectorAll('[aria-controls="ticket-details"]')].find((el) => el.offsetParent !== null)?.focus();
