@@ -1898,7 +1898,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Respostas rápidas e Etiquetas: abrir o formulário é 1 pedido (antes 2).
 
 ## Skeleton C: navegação e editor (estados de carregamento)
-- [x] Menu lateral (menos a Fila), Configuração e abas de Auditoria usam `wire:navigate.hover` (pré-carrega a página ao passar o mouse; o foco por Tab não, `navigate-prefetch.js`); a barra inferior do celular não (toque). Os cartões de ligação (atendimento anterior) e a Fila voltaram a `wire:navigate` simples (ver as correções da revisão). Clicar depois do hover navega sem pedido novo.
+- [x] Menu lateral (menos a Fila), Configuração e abas de Auditoria usam `wire:navigate.hover` (pré-carrega a página ao passar o mouse e também no foco por Tab, aceito: as páginas com `.hover` não gravam nada, auditado); a barra inferior do celular não (toque). Os cartões de ligação (atendimento anterior) e a Fila voltaram a `wire:navigate` simples (ver as correções da revisão). Clicar depois do hover navega sem pedido novo.
 - [x] Barra de progresso do navigate na cor de destaque do tema (`--livewire-progress-bar-color: var(--color-accent)`, claro e escuro); o reduced-motion global já zera as transições.
 - [x] Automação: o link Editar passa a usar `wire:navigate`. O módulo do editor vai para o `<head>` (`@push('head')`), que o Livewire espera antes de trocar o `<body>`. Ida e volta 3 vezes sem erro; `accumulateOnCtrl().destroy()` e o cancelamento do `matchMedia` evitam vazamento; sair no meio da montagem não deixa editor morto.
 - [x] Esqueleto do canvas enquanto o editor monta (entra depois de 300 ms), `aria-busy` e `role="status"` "Carregando o editor…".
@@ -1908,8 +1908,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] I1: o cartão de ligação (atendimento anterior) volta a `wire:navigate` sem `.hover` (abrir `/inbox?ticket=ID` marca a conversa como vista). Auditoria dos outros `.hover`: nenhum `mount()`/`render()` das telas do menu, de Configuração e da Auditoria grava nada.
 - [x] I2: Contatos, a guarda do `x-on:close` é `$wire.selectedId !== null`; fechar (X, Esc) limpa `?contato=` e F5 não reabre (Chrome, 1280 e 390).
 - [x] M0: `role="status"` fora de qualquer elemento com `aria-busy` (loading-region, Fila, editor, Encerrar, Transferir, coluna da conversa); o cabeçalho, a coluna da conversa e os formulários de Encerrar e Transferir perderam o `aria-busy` porque guardam regiões vivas.
-- [x] M3: a Fila sem `.hover`; o foco por Tab não pré-carrega mais (o Livewire ouve `focus` e `mouseenter`; `navigate-prefetch.js` barra o foco), o mouse segue pré-carregando.
+- [x] M3: a Fila sem `.hover` (página viva). O foco por Tab pré-carrega as páginas do menu: aceito, sem efeito colateral; `navigate-prefetch.js` foi removido (dependia de detalhe interno do Livewire).
 - [x] M4: a coluna da conversa fica `inert` enquanto o esqueleto a cobre.
+- [x] Editor/lista da Automação: o Voltar do navegador recarrega do servidor (`history-fresh.js`, evento `livewire:navigate` com `history` e `cached`), em vez de restaurar o HTML guardado (grafo e status velhos).
 - [x] M2: o store `openTicket` zera ao sair do Inbox (o painel do Histórico não herda a espera).
 - [x] M5: `x-on:close` morto removido de Etiquetas e Respostas rápidas, comentário corrigido.
 - [ ] M1 (dois cliques rápidos em cards: o esqueleto some na segunda espera; o Livewire 4.4.10 adia a ação, não cancela) fora desta rodada: não corrigido.
