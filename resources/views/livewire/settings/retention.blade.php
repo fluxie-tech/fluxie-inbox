@@ -13,7 +13,7 @@
                 </div>
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Passaram do prazo</dt>
-                    <dd class="text-right tabular-nums text-xs text-ink">{{ $expired }} já passou{{ $expired === 1 ? '' : 'ram' }} do prazo</dd>
+                    <dd class="text-right tabular-nums text-xs text-ink">{{ $expired }} {{ $expired === 1 ? 'anexo' : 'anexos' }}</dd>
                 </div>
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Expurgo automático</dt>

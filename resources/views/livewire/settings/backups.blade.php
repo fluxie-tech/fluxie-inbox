@@ -135,7 +135,7 @@
     @endif
 
     @if ($allowUpload)
-        <x-panel wire:key="backups-upload" title="Restaurar de um arquivo do seu computador" subtitle="Um backup deste sistema (`.dump`, até {{ $uploadMaxMb }} MB), por exemplo vindo da cópia da empresa. O arquivo é conferido antes de qualquer coisa.">
+        <x-panel wire:key="backups-upload" title="Restaurar de um arquivo do seu computador" subtitle="Um backup deste sistema (arquivo .dump, até {{ $uploadMaxMb }} MB), por exemplo vindo da cópia da empresa. O arquivo é conferido antes de qualquer coisa.">
             <div class="p-4">
                 <p class="text-xs font-medium text-warn">Só envie arquivos de origem confiável: ao restaurar, o PostgreSQL executa o conteúdo do arquivo, e a conferência não protege contra um arquivo forjado de propósito.</p>
                 <x-file-picker class="mt-3" wire:model="upload" accept=".dump" aria-label="Arquivo de backup (.dump)" label="Escolher backup" />
