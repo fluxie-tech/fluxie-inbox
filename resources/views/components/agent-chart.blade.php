@@ -4,7 +4,7 @@
     // Mediana da 1ª resposta por atendente contra o SLA: barra fina em `chart-1` (uma cor só, o nome ao lado diz de quem é) de 0 até max(SLA x 1,5, maior
     // mediana) em passos de 5 min, com a marca `ok` no SLA. Acima do SLA o valor fica em `danger` com o texto "acima do SLA" (a cor nunca é a única pista).
     // Cada linha é focável e nomeada; a dica abre com o mouse e com o foco e fecha com Esc. Abaixo de sm o nome e o valor ficam numa linha e a trilha
-    // na de baixo, para o nome nunca cobrir a barra. A tabela visível dos dados vem na tarefa 68b.
+    // na de baixo, para o nome nunca cobrir a barra. A tabela dos dados fica em "Ver como tabela".
     $step = 300;
     $scale = max(1, (int) ceil(max($slaSeconds * 1.5, (int) collect($rows)->max('seconds')) / $step) * $step);
     $pos = fn (int $seconds): float => round(min(100, $seconds / $scale * 100), 2);
@@ -51,4 +51,12 @@
         </div>
         <span class="max-sm:hidden"></span>
     </div>
+    <x-chart-table :caption="$caption">
+        <thead><tr><th scope="col">Atendente</th><th scope="col">1ª resposta mediana</th><th scope="col">Situação</th></tr></thead>
+        <tbody>
+            @foreach ($rows as $row)
+                <tr><th scope="row">{{ $row['name'] }}</th>@if ($row['seconds'] === null)<td>—</td><td>sem resposta medida</td>@else<td>{{ $duration($row['seconds']) }}</td><td>{{ $situation($row['seconds']) }}</td>@endif</tr>
+            @endforeach
+        </tbody>
+    </x-chart-table>
 </div>

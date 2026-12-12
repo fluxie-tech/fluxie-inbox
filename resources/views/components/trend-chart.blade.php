@@ -3,7 +3,7 @@
 @php
     // Linha própria (SVG só para a geometria, sem texto, sem biblioteca): eixos, rótulos e pontos ficam em HTML posicionado em %, para o texto ficar em 12 px
     // em qualquer largura. Eixo de 100 % até um piso que desce para caber o menor valor (na dezena de baixo, menos 10; no máximo 70). Dia sem resposta
-    // medida não tem ponto. O desenho fica fora do leitor de tela, que lê a tabela equivalente; a lista dos dias abaixo da meta fica visível.
+    // medida não tem ponto. O desenho fica fora do leitor de tela (o slider lê dia e valor) e a tabela fica em "Ver como tabela"; a lista dos dias abaixo da meta fica visível.
     $values = array_filter(array_column($points, 'percent'), fn ($v) => $v !== null);
     $low = $values === [] ? 70 : max(0, min(70, (int) floor(min($values) / 10) * 10 - 10));
     $count = count($points);
@@ -71,15 +71,12 @@
         @endif
     </p>
 
-    <div class="sr-only">
-        <table>
-            <caption>{{ $caption }} (meta {{ $target }}%)</caption>
+    <x-chart-table :caption="$caption.' (meta '.$target.'%)'">
             <thead><tr><th scope="col">Dia</th><th scope="col">Cumprido</th><th scope="col">Situação</th></tr></thead>
             <tbody>
                 @foreach ($points as $point)
                     <tr data-day="{{ $point['day'] }}"><th scope="row">{{ $point['label'] }}</th>@if ($point['percent'] === null)<td>sem resposta medida</td><td></td>@else<td>{{ round($point['percent']) }}%</td><td>{{ $point['percent'] < $target ? 'abaixo da meta' : 'na meta' }}</td>@endif</tr>
                 @endforeach
             </tbody>
-        </table>
-    </div>
+    </x-chart-table>
 </div>

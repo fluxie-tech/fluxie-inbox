@@ -1,9 +1,9 @@
 @props(['rows', 'max', 'caption'])
 
 @php
-    // Mapa de calor próprio (HTML e CSS, sem biblioteca): a intensidade é `ink` misturado ao transparente, proporcional ao maior valor, e o traço `ok` na
+    // Mapa de calor próprio (HTML e CSS, sem biblioteca): a cor é um dos seis tons `heat-0…5` (azul, do claro ao escuro), proporcional ao maior valor (zero é `heat-0`), e o traço `ok` na
     // base marca a hora dentro do horário de atendimento. Rótulos em 12 px; a grade tem largura mínima e rola na horizontal dentro do painel, nunca na página.
-    // O desenho fica fora do leitor de tela, que lê a tabela equivalente.
+    // O desenho fica fora do leitor de tela; a tabela fica em "Ver como tabela".
     $columns = $rows[0]['cells'] ?? [];
     $grid = 'grid-template-columns: 2.5rem repeat('.max(count($columns) - 1, 1).', minmax(2rem, 1fr)) minmax(3rem, 1fr)';
 @endphp
@@ -21,11 +21,11 @@
                 <div class="grid items-center gap-1" style="{{ $grid }}">
                     <span class="text-xs text-ink-3">{{ $row['day'] }}</span>
                     @foreach ($row['cells'] as $cell)
-                        @php($percent = $cell['count'] > 0 ? 12 + (int) round($cell['count'] / max(1, $max) * 73) : 0)
+                        @php($level = $cell['count'] > 0 ? min(5, max(1, (int) ceil($cell['count'] / max(1, $max) * 5))) : 0)
                         <span
                             data-testid="heatmap-cell"
-                            class="h-8 rounded-sm bg-muted"
-                            style="background-image: linear-gradient(color-mix(in srgb, var(--color-ink) {{ $percent }}%, transparent), color-mix(in srgb, var(--color-ink) {{ $percent }}%, transparent));{{ $cell['business'] ? ' box-shadow: inset 0 -2px 0 var(--color-ok);' : '' }}"
+                            class="h-8 rounded-sm"
+                            style="background-color: var(--color-heat-{{ $level }});{{ $cell['business'] ? ' box-shadow: inset 0 -2px 0 var(--color-ok);' : '' }}"
                             title="{{ $row['day'] }} {{ $cell['hour'] }}: {{ $cell['count'] }} {{ $cell['count'] === 1 ? 'mensagem' : 'mensagens' }}"></span>
                     @endforeach
                 </div>
@@ -35,24 +35,21 @@
 
     <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3" aria-hidden="true">
         <span class="flex items-center gap-1.5">
-            menos
-            @foreach ([12, 35, 60, 85] as $step)
-                <span class="size-3 rounded-xs" style="background-color: color-mix(in srgb, var(--color-ink) {{ $step }}%, transparent)"></span>
+            pouco
+            @foreach (range(0, 5) as $step)
+                <span class="size-3 rounded-xs" style="background-color: var(--color-heat-{{ $step }})"></span>
             @endforeach
-            mais
+            muito
         </span>
-        <span class="flex items-center gap-1.5"><span class="h-3 w-4 rounded-xs bg-muted" style="box-shadow: inset 0 -2px 0 var(--color-ok)"></span>horário de atendimento</span>
+        <span class="flex items-center gap-1.5"><span class="h-3 w-4 rounded-xs" style="background-color: var(--color-heat-0); box-shadow: inset 0 -2px 0 var(--color-ok)"></span>horário de atendimento</span>
     </div>
 
-    <div class="sr-only">
-        <table>
-            <caption>{{ $caption }}</caption>
+    <x-chart-table :caption="$caption">
             <thead><tr><th scope="col">Dia</th>@foreach ($columns as $column)<th scope="col">{{ $column['hour'] }}</th>@endforeach</tr></thead>
             <tbody>
                 @foreach ($rows as $row)
                     <tr><th scope="row">{{ $row['day'] }}</th>@foreach ($row['cells'] as $cell)<td>{{ $cell['count'] }}</td>@endforeach</tr>
                 @endforeach
             </tbody>
-        </table>
-    </div>
+    </x-chart-table>
 </div>

@@ -3,7 +3,7 @@
 @php
     // Barras horizontais finas, uma cor só (`chart-1`): o rótulo ao lado diz de quem é a barra. Rótulo e número em HTML (nunca abaixo de 12 px), barra em
     // `div` com ponta de 4 px (SVG esticado deformaria o canto). Cada linha é focável e nomeada ("Vendas: 6, 75% do total"); a dica abre com o mouse e com
-    // o foco, fica enquanto o ponteiro está nela e fecha com Esc. A tabela visível dos dados vem na tarefa 68b.
+    // o foco, fica enquanto o ponteiro está nela e fecha com Esc. A tabela dos dados fica em "Ver como tabela".
     $max = max(1, (int) collect($rows)->max('value'));
     $total = (int) collect($rows)->sum('value');
 @endphp
@@ -24,4 +24,12 @@
             </li>
         @endforeach
     </ul>
+    <x-chart-table :caption="$caption">
+        <thead><tr><th scope="col">Item</th><th scope="col">Quantidade</th><th scope="col">% do total</th></tr></thead>
+        <tbody>
+            @foreach ($rows as $row)
+                <tr><th scope="row">{{ $row['label'] }}</th><td>{{ $row['value'] }}</td><td>{{ $total > 0 ? (int) round($row['value'] / $total * 100) : 0 }}%</td></tr>
+            @endforeach
+        </tbody>
+    </x-chart-table>
 </div>
