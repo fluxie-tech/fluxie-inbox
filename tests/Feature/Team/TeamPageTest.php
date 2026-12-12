@@ -123,6 +123,26 @@ class TeamPageTest extends TestCase
         $this->assertArrayNotHasKey($bia->id, $today);
     }
 
+    public function test_o_relatorio_de_hoje_e_recalculado_no_maximo_uma_vez_por_minuto(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $ana = User::factory()->create();
+        $opened = now()->subHours(2);
+        $reply = fn (int $minutes) => Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create([
+            'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $ana->id,
+            'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->copy()->addMinutes($minutes),
+        ]);
+        $reply(2);
+        $view = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class);
+        $this->assertSame(100.0, $view->viewData('slaToday'));
+
+        $reply(40);
+        $this->assertSame(100.0, $view->call('$refresh')->viewData('slaToday'));
+
+        $this->travel(61)->seconds();
+        $this->assertSame(50.0, $view->call('$refresh')->viewData('slaToday'));
+    }
+
     public function test_cartoes_do_topo_batem_com_a_tabela_a_fila_e_o_relatorio_de_hoje(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));

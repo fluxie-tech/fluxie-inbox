@@ -11,6 +11,7 @@ use App\Support\PhoneFormat;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -40,7 +41,17 @@ class Index extends Component
         // "Hoje" é o dia de Brasília (como Relatórios › Hoje); a mediana e o SLA por pessoa saem da mesma conta do relatório, sem consulta por pessoa.
         $now = CarbonImmutable::now(config()->string('app.display_timezone'));
         $zone = config()->string('app.timezone');
-        $today = $report->for($now->startOfDay()->setTimezone($zone), $now->setTimezone($zone), CompanySettings::slaMinutes());
+        // Cache de 60 s por dia e prazo, dividido entre todas as abas de supervisor: o relatório inteiro roda no máximo uma vez por minuto.
+        $slaMinutes = CompanySettings::slaMinutes();
+        $today = Cache::remember(
+            'team-today:'.$now->format('Y-m-d').':'.$slaMinutes,
+            60,
+            function () use ($report, $now, $zone, $slaMinutes): array {
+                $day = $report->for($now->startOfDay()->setTimezone($zone), $now->setTimezone($zone), $slaMinutes);
+
+                return ['sla_percent' => $day['sla_percent'], 'by_agent' => $day['by_agent']];
+            },
+        );
 
         $open = DB::table('tickets')->leftJoin('contacts', 'contacts.id', '=', 'tickets.contact_id')
             ->whereIn('tickets.status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
