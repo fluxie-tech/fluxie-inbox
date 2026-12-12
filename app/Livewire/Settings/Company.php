@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Settings;
 
-use App\Enums\AccentPalette;
 use App\Enums\AuditAction;
 use App\Enums\UserRole;
 use App\Livewire\Concerns\ReceivesAvatar;
@@ -52,9 +51,9 @@ class Company extends Component
     {
         $this->authorize('admin');
 
-        $this->validateOnly('accentPalette', ['accentPalette' => [Rule::enum(AccentPalette::class)]], ['accentPalette.*' => 'Escolha uma das cores.']);
+        $this->validateOnly('accentPalette', ['accentPalette' => [Rule::in(CompanySettings::accentPaletteValues())]], ['accentPalette.*' => 'Escolha uma das cores.']);
 
-        CompanySettings::setAccentPalette(AccentPalette::from($this->accentPalette));
+        CompanySettings::setAccentPalette($this->accentPalette);
         $this->dispatch('accent-changed', palette: $this->accentPalette);
     }
 

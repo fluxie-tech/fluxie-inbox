@@ -95,9 +95,16 @@ final class CompanySettings
         return (is_string($value) ? AccentPalette::tryFrom($value) : null) ?? AccentPalette::OCEANO;
     }
 
-    public static function setAccentPalette(AccentPalette $palette): void
+    /** @return list<string> */
+    public static function accentPaletteValues(): array
     {
-        Setting::put('company.accent_palette', $palette->value);
+        return array_column(AccentPalette::cases(), 'value');
+    }
+
+    /** Aceita o texto da tela já validado (`from` lança se vier lixo). */
+    public static function setAccentPalette(AccentPalette|string $palette): void
+    {
+        Setting::put('company.accent_palette', AccentPalette::from($palette instanceof AccentPalette ? $palette->value : $palette)->value);
     }
 
     public static function slaMinutes(): int
