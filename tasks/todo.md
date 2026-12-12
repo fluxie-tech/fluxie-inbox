@@ -2625,8 +2625,8 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 **Tamanho:** S
 
 ### Checkpoint AO (108 a 110): ações e Nova conversa
-- [ ] Suíte inteira, PHPStan, Pint e `npm run build` verdes.
-- [ ] DevTools: "Nova conversa" abre pela Fila, Contatos, ficha, Histórico e com `start-conversation` + `phone` disparado no console em Relatórios (campo do telefone preenchido); console limpo.
+- [x] Suíte inteira, PHPStan, Pint e `npm run build` verdes.
+- [x] DevTools: "Nova conversa" abre pela Fila, Contatos, ficha, Histórico e com `start-conversation` + `phone` disparado no console em Relatórios (campo do telefone preenchido); console limpo.
 
 ## Tarefa 111: Grupo "Ações" na paleta Ctrl+K  [testes] [doubt]
 **Descrição:**
