@@ -193,7 +193,7 @@ services:
       retries: 10
 
   rustfs:
-    image: rustfs/rustfs:1.0.6
+    image: rustfs/rustfs:1.0.7
     environment:
       RUSTFS_ACCESS_KEY: ${SERVICE_USER_RUSTFS}
       RUSTFS_SECRET_KEY: ${SERVICE_PASSWORD_RUSTFS}
