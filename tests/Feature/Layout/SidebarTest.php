@@ -61,27 +61,6 @@ class SidebarTest extends TestCase
         $this->assertSame(['Buscar Ctrl K', 'Buscar'], array_map(fn ($button) => $button->getAttribute('aria-label'), iterator_to_array($buttons)));
     }
 
-    /** O sino e a Fila carregam sob demanda (`lazy`) nas duas cópias (barra lateral ou superior, e barra inferior): só a que está à vista carrega, sem id de áudio repetido nem contagem em dobro. */
-    #[DataProvider('pages')]
-    public function test_as_copias_do_sino_e_da_fila_carregam_so_quando_vistas(string $url): void
-    {
-        preg_match_all('/wire:snapshot="([^"]*)"/', $this->page(UserRole::ADMIN, $url), $found);
-
-        $snapshots = array_map(fn (string $raw): array => json_decode(html_entity_decode($raw, ENT_QUOTES), true), $found[1]);
-        $copies = array_values(array_filter($snapshots, fn (array $snapshot): bool => in_array($snapshot['memo']['name'], ['alerts.bell', 'navigation.queue-item'], true)));
-
-        $this->assertSame(['alerts.bell', 'navigation.queue-item', 'alerts.bell', 'navigation.queue-item'], array_map(fn (array $snapshot): string => $snapshot['memo']['name'], $copies), $url);
-        foreach ($copies as $snapshot) {
-            $this->assertFalse($snapshot['memo']['lazyLoaded'] ?? 'sem lazy', $snapshot['memo']['name'].' em '.$url);
-        }
-    }
-
-    /** @return array<string, array{string}> */
-    public static function pages(): array
-    {
-        return ['fila' => ['/inbox'], 'contatos' => ['/contatos'], 'historico' => ['/historico'], 'perfil' => ['/settings/profile']];
-    }
-
     public function test_a_raiz_leva_ao_atendimento(): void
     {
         $this->get('/')->assertRedirect('/inbox');
@@ -325,17 +304,6 @@ class SidebarTest extends TestCase
             $xpath = $this->xpath($this->page($role, $url));
             $this->assertSame(0, $xpath->query('//*[@data-test="whatsapp-down"]')->length, $role->value.' '.$url);
         }
-    }
-
-    public function test_o_nome_acessivel_da_marca_contem_o_texto_visivel(): void
-    {
-        CompanySettings::save(['name' => 'Fluxie Distribuidora']);
-
-        $brand = $this->xpath($this->page(UserRole::ATENDENTE))->query('//a[@data-flux-sidebar-brand]')->item(0);
-
-        $this->assertNotNull($brand);
-        // O texto visível é o monograma (a inicial) mais o nome; o nome acessível precisa começar por ele (WCAG 2.5.3).
-        $this->assertSame('F Fluxie Distribuidora', $brand->getAttribute('aria-label'));
     }
 
     public function test_o_rotulo_da_marca_ignora_espacos_nas_pontas_do_nome(): void

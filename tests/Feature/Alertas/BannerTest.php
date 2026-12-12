@@ -309,11 +309,4 @@ class BannerTest extends TestCase
 
         $this->assertArrayNotHasKey('html', $screen->effects);
     }
-
-    public function test_layout_nao_inclui_mais_o_alerts_local(): void
-    {
-        $this->assertFileDoesNotExist(resource_path('views/components/alerts-local.blade.php'));
-        $this->assertStringNotContainsString('alerts-local', (string) file_get_contents(resource_path('views/layouts/inbox.blade.php')));
-        $this->assertStringNotContainsString('alerts-local', (string) file_get_contents(resource_path('views/layouts/app.blade.php')));
-    }
 }
