@@ -104,6 +104,22 @@ class QueueItemTest extends TestCase
         $screen->assertSet('counts.breached', 1);
     }
 
+    public function test_visto_de_ticket_que_a_pessoa_nao_ve_nao_reconta_e_o_de_ticket_visivel_sim(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $screen = Livewire::test(QueueItem::class);
+        $aberto = $this->estourar();
+        $fechado = Ticket::factory()->for($aberto->channel)->create(['status' => TicketStatus::ENCERRADO]);
+
+        DB::enableQueryLog();
+        $screen->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $fechado->id]);
+        $contagens = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'count(*)'));
+        $this->assertCount(0, $contagens);
+        $screen->assertSet('counts.breached', 0);
+
+        $screen->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $aberto->id])->assertSet('counts.breached', 1);
+    }
+
     public function test_contagem_que_muda_conta_uma_vez_so_na_requisicao(): void
     {
         $this->actingAs(User::factory()->create());

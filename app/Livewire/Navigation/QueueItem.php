@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Navigation;
 
+use App\Models\Ticket;
 use App\Support\Navigation;
 use App\Support\NavItem;
 use App\Support\SidebarState;
@@ -36,12 +37,31 @@ class QueueItem extends Component
         return [
             'echo-private:inbox,.ticket.updated' => 'onTicketUpdated',
             // Zerar as não lidas muda o "(N)": noutra aba vem pelo websocket; nesta, o painel avisa (`ticket-seen`).
-            'echo-private:inbox,.ticket.seen' => 'onTicketUpdated',
+            'echo-private:inbox,.ticket.seen' => 'onTicketSeen',
             'ticket-seen' => 'onTicketUpdated',
             'echo-private:users.'.Auth::id().',.Illuminate\Notifications\Events\BroadcastNotificationCreated' => '$refresh',
             'realtime-reconnected' => '$refresh',
             'alerts-refresh' => '$refresh',
         ];
+    }
+
+    /**
+     * O visto de quem não pode ver o ticket (ou de ticket fechado) não muda o "(N)" desta pessoa: uma busca pela chave em vez de recontar.
+     *
+     * @param  array{ticket_id?: int|string}  $payload
+     */
+    public function onTicketSeen(array $payload = []): void
+    {
+        $id = filter_var($payload['ticket_id'] ?? null, FILTER_VALIDATE_INT);
+        $user = Auth::user();
+
+        if ($id !== false && $user !== null && ! Ticket::query()->open()->visibleTo($user)->whereKey($id)->exists()) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->onTicketUpdated();
     }
 
     public function onTicketUpdated(): void
