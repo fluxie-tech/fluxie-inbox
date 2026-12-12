@@ -2379,8 +2379,8 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - **Evento e aviso:** evento `reopened` com ator `$by` e `payload.previous` (`closed_at`, `closed_reason`, `close_reason_id`, `close_summary`, `assigned_user_id`). `TicketUpdated` sai depois do commit.
 - **`TicketPolicy::reopen(User $user, Ticket $ticket): bool`:** a mesma regra sem as travas (ativo, encerrado, motivo, janela, setor, nenhum ticket mais novo nem aberto no par).
 **Critérios:**
-- [ ] Reabre dentro da janela: o estado gravado e o evento conferidos no banco, em cenários (data provider) de atendente do setor, supervisor e admin.
-- [ ] Recusa, em cenários (data provider), sem mudar o ticket:
+- [x] Reabre dentro da janela: o estado gravado e o evento conferidos no banco, em cenários (data provider) de atendente do setor, supervisor e admin.
+- [x] Recusa, em cenários (data provider), sem mudar o ticket:
   - fora da janela;
   - janela 0;
   - ticket mais novo aberto;
@@ -2392,15 +2392,15 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
   - atendente de outro setor;
   - usuário inativo;
   - já reaberto (segundo clique).
-- [ ] Não bloqueiam (cenários de sucesso): ticket `importado` mais novo do par; ticket sem setor reaberto por atendente ativo.
-- [ ] O ticket aberto em outro canal do mesmo contato não bloqueia.
-- [ ] SLA (R1-A):
+- [x] Não bloqueiam (cenários de sucesso): ticket `importado` mais novo do par; ticket sem setor reaberto por atendente ativo.
+- [x] O ticket aberto em outro canal do mesmo contato não bloqueia.
+- [x] SLA (R1-A):
   - reaberto com o cliente sem resposta: depois de rodar o `SlaClock`, não há `sla_breached` e o `sla_due_at` conta da reabertura;
   - reaberto com a última mensagem nossa: sem espera.
-- [ ] Mensagem depois da reabertura: a ingestão (`InboundTicket`) põe a mensagem no ticket reaberto e não abre outro.
-- [ ] Encerramento automático: depois da reabertura de um ticket fechado por inatividade, a rodada (`AutoCloseRun`) não o fecha de novo.
-- [ ] Desfazer: encerrar, reabrir e tentar desfazer o encerramento é recusado (cenário novo no provider `recusas` de `UndoTicketChangeTest`).
-- [ ] `TicketPolicyTest` ganha os cenários de `reopen`.
+- [x] Mensagem depois da reabertura: a ingestão (`InboundTicket`) põe a mensagem no ticket reaberto e não abre outro.
+- [x] Encerramento automático: depois da reabertura de um ticket fechado por inatividade, a rodada (`AutoCloseRun`) não o fecha de novo.
+- [x] Desfazer: encerrar, reabrir e tentar desfazer o encerramento é recusado (cenário novo no provider `recusas` de `UndoTicketChangeTest`).
+- [x] `TicketPolicyTest` ganha os cenários de `reopen`.
 **Verificação:** `php artisan test --filter='ReopenTicket|TicketPolicy|UndoTicketChange|SlaClock|CloseInactiveTickets'`, PHPStan e Pint (os cenários de ingestão e de rodada do encerramento automático ficam no `ReopenTicketTest`)
 **Arquivos:** `app/Actions/Inbox/ReopenTicket.php` (novo), `app/Policies/TicketPolicy.php`, `tests/Feature/Inbox/ReopenTicketTest.php` (novo), `tests/Feature/Inbox/TicketPolicyTest.php`, `tests/Feature/Inbox/UndoTicketChangeTest.php`
 **Testes que mudam:** só ganham cenários.
@@ -2415,7 +2415,7 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
   - a policy e a ação dizem a mesma regra;
   - nada além das colunas listadas muda;
   - a espera do SLA não volta pela "adoção" do `SlaClock`.
-- [ ] O dono respondeu R1, R2 e R3 (se mudou alguma, ajustar a 100 antes de seguir).
+- [x] O dono respondeu R1, R2 e R3 (12/12, como recomendadas; registrado em `tasks/plan.md`).
 
 ## Tarefa 101: Botão "Reabrir" na faixa do encerrado (Inbox)  [testes] [doubt]
 **Descrição:**

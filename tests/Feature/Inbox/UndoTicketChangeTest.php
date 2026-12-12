@@ -4,6 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Actions\Inbox\CloseTicket;
 use App\Actions\Inbox\HandOverTicket;
+use App\Actions\Inbox\ReopenTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Actions\Inbox\UndoTicketChange;
 use App\Enums\ClosedReason;
@@ -149,6 +150,7 @@ class UndoTicketChangeTest extends TestCase
             'outro ticket aberto do mesmo contato, sem mensagem nova' => ['encerrar', 'outro_aberto'],
             'dono anterior inativo' => ['reatribuir_por_outro', 'dono_inativo'],
             'evento sem ator' => ['encerrar_sem_ator', 'sem_ator'],
+            'ticket reaberto depois do encerramento' => ['encerrar', 'reaberto'],
         ];
     }
 
@@ -175,6 +177,7 @@ class UndoTicketChangeTest extends TestCase
             'setor_sem_receber' => $this->vendas->update(['status' => SectorStatus::DESATIVADO]),
             'outro_aberto' => Ticket::factory()->create(['contact_id' => $ticket->contact_id, 'channel_id' => $ticket->channel_id, 'status' => TicketStatus::AGUARDANDO]),
             'dono_inativo' => $this->owner->update(['active' => false]),
+            'reaberto' => (new ReopenTicket)($ticket, $this->owner),
             'pendente', 'sem_ator' => null,
         };
         $state = $this->state($ticket);

@@ -16,6 +16,8 @@ Branch `feat/reabrir-ticket` (a partir de `origin/main`, com a Ideia 1 já na ma
    - componente montado no Inbox não vira célula do grid;
    - o PHPStan roda na config inteira.
 
+4. **R1, R2 e R3 respondidas (12/12), todas como recomendadas.** R1: recomeça (cliente sem resposta: a espera do SLA recomeça na reabertura; última mensagem nossa: sem espera). R2: só o ticket mais recente do mesmo contato e canal reabre, dentro da janela. R3: sem a métrica de tempo de atendimento agora; o evento `reopened` guarda as datas (`previous.closed_at` e `created_at`) para somar depois. As tarefas 99 e 100 já estavam escritas assim.
+
 ## O que o código mostra (base das tarefas)
 
 - **Índice do CodeGraph velho.** O checkout `C:/Projetos/chatbot` está em `main` no #218 (`8d269da2`). Os 16 arquivos de `app/` que mudaram depois disso (a Ideia 1 e a PR A: `UndoTicketChange`, `TicketPolicy`, `TicketEventText`, `TranscriptQuery`, `CloseTicket`, `Inbox`, `PreviousTicket`…) foram lidos direto do worktree.

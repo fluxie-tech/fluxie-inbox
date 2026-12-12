@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Channel;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
@@ -116,6 +118,44 @@ class TicketPolicyTest extends TestCase
         $event = TicketEvent::create(['ticket_id' => $this->ticket(TicketStatus::AGUARDANDO)->id, 'type' => 'closed']);
 
         $this->assertFalse(User::factory()->create(['role' => UserRole::ADMIN])->can('undo', $event));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function reabrir(): array
+    {
+        return [
+            'encerrado dentro da janela' => ['ok', true],
+            'fora da janela' => ['fora_da_janela', false],
+            'ainda aberto' => ['aberto', false],
+            'usuario inativo' => ['inativo', false],
+            'mesclado' => ['mesclado', false],
+            'ticket mais novo do par' => ['mais_novo', false],
+            'atendente de outro setor' => ['outro_setor', false],
+        ];
+    }
+
+    #[DataProvider('reabrir')]
+    public function test_reopen_segue_a_regra_da_janela_do_par_e_do_setor(string $cenario, bool $expected): void
+    {
+        $vendas = Sector::factory()->create();
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => $cenario !== 'inativo']);
+
+        if ($cenario !== 'outro_setor') {
+            $user->sectors()->attach($vendas->id);
+        }
+
+        $ticket = $this->ticket($cenario === 'aberto' ? TicketStatus::EM_ATENDIMENTO : TicketStatus::ENCERRADO);
+        $ticket->forceFill([
+            'sector_id' => $vendas->id,
+            'closed_at' => now()->subHours($cenario === 'fora_da_janela' ? 25 : 1),
+            'closed_reason' => $cenario === 'mesclado' ? ClosedReason::MESCLADO : ClosedReason::MANUAL,
+        ])->save();
+
+        if ($cenario === 'mais_novo') {
+            Ticket::factory()->create(['contact_id' => $ticket->contact_id, 'channel_id' => $ticket->channel_id, 'status' => TicketStatus::AGUARDANDO]);
+        }
+
+        $this->assertSame($expected, $user->can('reopen', $ticket));
     }
 
     public function test_close_pelo_responsavel_ou_supervisor(): void
