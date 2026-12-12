@@ -229,10 +229,10 @@ class Bell extends Component
                 default => ['check-circle', 'accent', 'WhatsApp voltou', $channel],
             },
             'backup' => match ($state) {
-                'restored' => ['arrow-path', 'accent', 'Banco restaurado', 'Veja Configuração > Backup do banco'],
-                'stale' => ['circle-stack', 'danger', 'Backup do banco atrasado', 'Veja Configuração > Backup do banco'],
+                'restored' => ['arrow-path', 'accent', 'Banco restaurado', 'Veja Configuração > Backup'],
+                'stale' => ['circle-stack', 'danger', 'Backup do banco atrasado', 'Veja Configuração > Backup'],
                 'skipped' => ['circle-stack', 'warn', 'Backup diário não rodou', 'Outro backup estava em andamento'],
-                default => ['circle-stack', 'danger', 'Backup do banco falhou', 'Veja Configuração > Backup do banco'],
+                default => ['circle-stack', 'danger', 'Backup do banco falhou', 'Veja Configuração > Backup'],
             },
             'update' => $this->updateItem($state, is_string($data['version'] ?? null) ? $data['version'] : ''),
             'recovery' => ['inbox-arrow-down', 'accent', ($data['state'] ?? '') === 'imported' ? 'Histórico importado' : 'Mensagens recuperadas', $this->recoveryDetail($data, $channel)],

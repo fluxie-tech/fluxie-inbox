@@ -118,8 +118,8 @@ class NavigationTest extends TestCase
         $this->assertSame([
             'Atendimento' => ['Setores', 'Horário e SLA', 'Feriados', 'Encerramento automático', 'Motivos de encerramento', 'Respostas rápidas', 'Etiquetas'],
             'Equipe' => ['Usuários'],
-            'Conexões' => ['Canais', 'Google Contatos'],
-            'Empresa' => ['Empresa e assinatura', 'Anexos e retenção', 'Backup do banco', 'Sistema'],
+            'Canais e integrações' => ['Canais', 'Google Contatos'],
+            'Empresa e sistema' => ['Empresa', 'Anexos e retenção', 'Backup', 'Sistema'],
         ], $groups(UserRole::ADMIN));
     }
 

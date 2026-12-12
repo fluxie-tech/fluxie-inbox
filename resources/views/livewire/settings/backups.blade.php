@@ -1,4 +1,4 @@
-<x-settings-page route="configuracoes.backups" title="Backup do banco" subtitle="Cópia diária do banco (conversas, tickets, contatos e configuração), guardada no RustFS. Os anexos têm cópia à parte.">
+<x-settings-page route="configuracoes.backups" title="Backup" subtitle="Cópia diária do banco (conversas, tickets, contatos e configuração), guardada no RustFS. Os anexos têm cópia à parte.">
 <div class="mt-6 grid gap-5" @if ($manual['status'] === 'running') wire:poll.3s @endif>
     <x-panel title="Situação">
         <dl class="text-sm">

@@ -41,12 +41,12 @@ class Navigation
             $item('Respostas rápidas', 'configuracoes.respostas', 'supervisor', $config, 'Atendimento', 'bolt'),
             $item('Etiquetas', 'configuracoes.etiquetas', 'supervisor', $config, 'Atendimento', 'tag'),
             $item('Usuários', 'configuracoes.usuarios', 'supervisor', $config, 'Equipe', 'users'),
-            $item('Canais', 'configuracoes.canais', 'admin', $config, 'Conexões', 'chat-bubble-left-right'),
-            $item('Google Contatos', 'configuracoes.google', 'admin', $config, 'Conexões', 'link', 'configuracoes.google*'),
-            $item('Empresa e assinatura', 'configuracoes.empresa', 'admin', $config, 'Empresa', 'building-office'),
-            $item('Anexos e retenção', 'configuracoes.retencao', 'admin', $config, 'Empresa', 'trash'),
-            $item('Backup do banco', 'configuracoes.backups', 'admin', $config, 'Empresa', 'circle-stack', 'configuracoes.backups*'),
-            $item('Sistema', 'configuracoes.sistema', 'admin', $config, 'Empresa', 'arrow-path'),
+            $item('Canais', 'configuracoes.canais', 'admin', $config, 'Canais e integrações', 'chat-bubble-left-right'),
+            $item('Google Contatos', 'configuracoes.google', 'admin', $config, 'Canais e integrações', 'link', 'configuracoes.google*'),
+            $item('Empresa', 'configuracoes.empresa', 'admin', $config, 'Empresa e sistema', 'building-office'),
+            $item('Anexos e retenção', 'configuracoes.retencao', 'admin', $config, 'Empresa e sistema', 'trash'),
+            $item('Backup', 'configuracoes.backups', 'admin', $config, 'Empresa e sistema', 'circle-stack', 'configuracoes.backups*'),
+            $item('Sistema', 'configuracoes.sistema', 'admin', $config, 'Empresa e sistema', 'arrow-path'),
         ];
     }
 

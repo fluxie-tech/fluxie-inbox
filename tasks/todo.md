@@ -1693,8 +1693,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Grupos da especificação em `Navigation::items`: "Atendimento" (Setores, Horário e SLA, Feriados, Encerramento automático, Motivos de encerramento, Respostas rápidas, Etiquetas), "Equipe" (Usuários), "Canais e integrações" (Canais, Google Contatos; hoje "Conexões") e "Empresa e sistema" (Empresa, Anexos e retenção, Backup, Sistema; hoje "Empresa").
 - Rótulos "Empresa" (hoje "Empresa e assinatura") e "Backup" (hoje "Backup do banco").
 **Critérios:**
-- [ ] Supervisor e admin veem os grupos só com os itens que podem abrir; nenhum grupo vazio.
-- [ ] A busca Ctrl+K encontra as telas pelos rótulos novos.
+- [x] Supervisor e admin veem os grupos só com os itens que podem abrir; nenhum grupo vazio.
+- [x] A busca Ctrl+K encontra as telas pelos rótulos novos.
 **Verificação:** `--filter "Navigation|Sidebar|SettingsPage|Palette|BackupRestoredBell|BackupAlerts|RestoreStatus"`; DevTools.
 **Arquivos:** `app/Support/Navigation.php`, `tests/Feature/Layout/NavigationTest.php`
 **Testes que mudam:** `NavigationTest` (grupos e rótulos); os textos "Configuração > Backup do banco" de `BackupRestoredBellTest`, `BackupAlertsTest` e `RestoreStatusTest` (decisão técnica do orquestrador).

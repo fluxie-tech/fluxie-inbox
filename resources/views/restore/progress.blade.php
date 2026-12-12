@@ -70,11 +70,11 @@
                             <div class="flex flex-col gap-1">
                                 <p class="font-medium">{{ $reset ? 'O zerar não terminou' : 'A restauração não terminou' }}</p>
                                 <p data-failed-message>{{ $status === 'failed' ? $state['message'] : '' }}</p>
-                                <p>{{ $reset ? 'Siga a orientação acima. Se precisar, volte para o início.' : 'Volte para o Backup do banco, confira o motivo e tente de novo.' }}</p>
+                                <p>{{ $reset ? 'Siga a orientação acima. Se precisar, volte para o início.' : 'Volte para o Backup, confira o motivo e tente de novo.' }}</p>
                             </div>
                         </div>
 
-                        <flux:button data-back href="{{ $back }}" variant="primary" class="w-full" :hidden="$status === 'running'">{{ $reset ? 'Voltar para o início' : 'Voltar para o Backup do banco' }}</flux:button>
+                        <flux:button data-back href="{{ $back }}" variant="primary" class="w-full" :hidden="$status === 'running'">{{ $reset ? 'Voltar para o início' : 'Voltar para o Backup' }}</flux:button>
                     </div>
                 </div>
             </div>

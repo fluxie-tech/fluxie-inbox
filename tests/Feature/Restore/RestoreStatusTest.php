@@ -187,7 +187,7 @@ class RestoreStatusTest extends TestCase
 
         $this->get('/restauracao')
             ->assertSee('<meta name="restore-done-url" content="'.route('configuracoes.backups').'">', false)
-            ->assertSee('Voltar para o Backup do banco');
+            ->assertSee('Voltar para o Backup');
     }
 
     public function test_pagina_sem_restauracao_manda_de_volta_para_o_backup(): void

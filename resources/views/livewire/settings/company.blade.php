@@ -1,4 +1,4 @@
-<x-settings-page route="configuracoes.empresa" title="Empresa e assinatura" subtitle="Nome, logotipo e assinatura que aparecem no sistema e nas mensagens.">
+<x-settings-page route="configuracoes.empresa" title="Empresa" subtitle="Nome, logotipo e assinatura que aparecem no sistema e nas mensagens.">
     <div class="mt-6 space-y-5">
         <x-panel title="Logotipo" subtitle="Aparece no menu, na tela de login e no centro do QR do WhatsApp. Imagem quadrada com cantos arredondados; sem logotipo, usamos a inicial do nome.">
             <div class="p-4">
