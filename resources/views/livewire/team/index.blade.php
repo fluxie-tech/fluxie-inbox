@@ -9,7 +9,7 @@
         </x-stat>
         <x-stat label="Em atendimento" :value="$servingTotal" />
         <x-stat label="Fila sem responsável" :value="$queueCount" />
-        <x-stat label="SLA cumprido hoje" :value="$slaToday === null ? '—' : round($slaToday).'%'" />
+        <x-stat label="SLA cumprido hoje" :value="$slaToday === null ? '—' : number_format($slaToday, 1, ',', '.').'%'" />
     </dl>
 
     {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada pessoa é um card; o estado fica por último para ir ao canto do card. A carga e os números de hoje vêm do servidor; o estado (Online, Ausente, Offline) e a conversa vêm do navegador (`teamMember`). --}}
@@ -32,6 +32,7 @@
                         $stats = $today[$member->id] ?? null;
                         $sla = $stats['sla_percent'] ?? null;
                         $limit = $member->max_tickets;
+                        $over = $limit && $member->serving_count > $limit;
                         $load = $limit ? min(100, (int) round($member->serving_count / $limit * 100)) : null;
                         $sectors = $member->sectors->pluck('name')->join(', ');
                     @endphp
@@ -42,10 +43,10 @@
                                     <x-avatar :src="$member->avatarUrl()" :name="$member->name" shape="round" size="sm" decorative />
                                     <span x-cloak x-show="state !== 'offline'" class="absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full ring-2 ring-surface" x-bind:class="state === 'online' ? 'bg-ok' : 'bg-warn'" aria-hidden="true"></span>
                                 </span>
-                                <span class="min-w-0 break-words text-sm font-semibold text-ink">{{ $member->name }}</span>
+                                <span class="min-w-0 text-sm font-semibold text-ink">{{ $member->name }}</span>
                             </span>
                         </flux:table.cell>
-                        <flux:table.cell :data-empty="$sectors === '' ? true : null" role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><span class="table-cards-label" aria-hidden="true">Setor</span><span class="text-sm text-ink-2">{{ $sectors }}</span></flux:table.cell>
+                        <flux:table.cell :data-empty="$sectors === '' ? true : null" role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal"><span class="table-cards-label" aria-hidden="true">Setor</span><span class="line-clamp-2 text-sm text-ink-2 lg:max-w-48" title="{{ $sectors }}">{{ $sectors }}</span></flux:table.cell>
                         <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal">
                             <span class="table-cards-label" aria-hidden="true">Conversa</span>
                             <span x-cloak x-show="state === 'offline'" class="text-sm text-ink-3">—</span>
@@ -56,12 +57,12 @@
                                 <span x-show="!where">na Fila</span>
                             </span>
                         </flux:table.cell>
-                        <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line!">
+                        <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal">
                             <span class="table-cards-label" aria-hidden="true">Carga</span>
                             <span class="inline-flex min-w-20 flex-col gap-1 align-middle">
-                                <span class="text-sm tabular-nums text-ink-2">{{ $limit ? $member->serving_count.' de '.$limit : $member->serving_count.' em atendimento' }}</span>
+                                <span class="text-sm tabular-nums {{ $over ? 'font-medium text-warn' : 'text-ink-2' }}">{{ $limit ? $member->serving_count.' de '.$limit.($over ? ' (acima do limite)' : '') : $member->serving_count.' em atendimento' }}</span>
                                 @if ($load !== null)
-                                    <span class="block h-1 w-full overflow-hidden rounded-full bg-line" aria-hidden="true"><span class="block h-full rounded-full bg-accent" style="width: {{ $load }}%"></span></span>
+                                    <span class="block h-1 w-full overflow-hidden rounded-full bg-line" aria-hidden="true"><span class="block h-full rounded-full {{ $over ? 'bg-warn' : 'bg-accent' }}" style="width: {{ $load }}%"></span></span>
                                 @endif
                             </span>
                         </flux:table.cell>
@@ -72,7 +73,7 @@
                                 <span class="text-sm text-ink-3">—</span>
                             @else
                                 <span class="inline-flex min-w-20 flex-col gap-1 align-middle">
-                                    <span class="text-sm tabular-nums text-ink-2">{{ round($sla) }}%</span>
+                                    <span class="text-sm tabular-nums text-ink-2">{{ number_format($sla, 1, ',', '.') }}%</span>
                                     <span class="block h-1 w-full overflow-hidden rounded-full bg-line" aria-hidden="true"><span class="block h-full rounded-full {{ $sla >= $target ? 'bg-ok' : 'bg-warn' }}" style="width: {{ round($sla) }}%"></span></span>
                                 </span>
                             @endif

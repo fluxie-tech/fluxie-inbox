@@ -156,7 +156,7 @@ class TeamPageTest extends TestCase
         return [
             'abaixo do limite' => [5, 3, '3 de 5'],
             'sem limite' => [null, 3, '3 em atendimento'],
-            'acima do limite' => [5, 6, '6 de 5'],
+            'acima do limite' => [5, 6, '6 de 5 (acima do limite)'],
         ];
     }
 
@@ -170,6 +170,22 @@ class TeamPageTest extends TestCase
         }
 
         Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->assertSeeText($text);
+    }
+
+    public function test_sla_do_cartao_e_da_tabela_tem_uma_casa_decimal_como_relatorios(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $ana = User::factory()->create();
+        $opened = now()->subHours(2);
+
+        foreach ([2, 3, 40] as $minutes) {
+            Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create([
+                'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $ana->id,
+                'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->copy()->addMinutes($minutes),
+            ]);
+        }
+
+        Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->assertSeeText('66,7%')->assertDontSeeText('67%');
     }
 
     public function test_consultas_nao_crescem_com_o_numero_de_pessoas(): void
