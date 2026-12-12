@@ -30,8 +30,8 @@ const navegacao = (url, { history = false, defaultPrevented = false } = {}) => (
 
 const montar = (dirty = true) => {
     const win = janela();
-    const estado = { dirty, perguntas: 0 };
-    const guard = createLeaveGuard({ win, isDirty: () => estado.dirty, ask: () => estado.perguntas++ });
+    const estado = { dirty, perguntas: 0, agora: 1000 };
+    const guard = createLeaveGuard({ win, isDirty: () => estado.dirty, ask: () => estado.perguntas++, now: () => estado.agora });
 
     guard.arm();
 
@@ -176,6 +176,16 @@ test('clique num link guarda o link para devolver o foco; o teclado e o "continu
 
     disparar('pointerdown', { target: link });
     guard.stay();
+    assert.equal(guard.pressed, null);
+});
+
+test('link clicado que não navegou não volta a valer num Voltar do navegador muito depois', () => {
+    const { win, estado, guard } = montar();
+    const link = { closest: () => link };
+
+    [...win.ouvintes.pointerdown].forEach((fn) => fn({ target: link }));
+    estado.agora += 10_000;
+
     assert.equal(guard.pressed, null);
 });
 

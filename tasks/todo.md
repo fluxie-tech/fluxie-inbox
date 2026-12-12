@@ -2470,3 +2470,12 @@ Origem: conferência da rc.6 no staging. Um commit por item.
 - [x] 3. Pausa por foco nos primeiros ~1,2 s: não reproduzido. O Flux liga `mouseenter`/`mouseleave` de forma síncrona no `showToast` (não espera animação), e no staging um aviso com ação focado aos 50 ms, 400 ms e 1,5 s ficou vivo depois de 9 s nos três. Hipótese: o `queue-focus-first` (resources/js/queue-focus.js) move o foco para a Fila logo após encerrar/transferir, o que dispara `focusout` e retoma o prazo (esperado). Sem mudança de código.
 - [x] 4. Folha do anterior: `aria-busy` na raiz do conteúdo quando o esqueleto é renderizado direto (sem ticket e sem id), junto com ele.
 - [x] 5. Posição da Fila depois de desfazer: sem bug. A Fila ordena por `waiting_since`, `coalesce(last_inbound_at, opened_at)` e `id` (TicketQueueQuery), não por `updated_at`; encerrar, transferir e desfazer não mexem nesses campos (só o transferir saindo da triagem, que o desfazer recusa). Se a posição mudou na tela, foi a atualização ao vivo, não o dado.
+
+## Correções da revisão (Ideia 2)
+Origem: revisão do diff da PR (I1, M1 a M3 e nits). Um commit por achado; os nits juntos.
+- [x] I1. "Reabrir" com alvo de 44 px no toque (`pointer-coarse:min-h-11 pointer-coarse:min-w-11`, mesma regra do "Desfazer" do aviso).
+- [x] M1. Aviso próprio quando o ticket já foi reaberto por outra pessoa: "Este atendimento já foi reaberto." (o resto segue com a frase do prazo ou de outro atendimento). Teste em `InboxReopenTest`.
+- [x] M2. Cenário "setor desativado" no provider `reabrir` do `TicketPolicyTest` (mutante da cláusula do setor agora morre).
+- [x] M3. `wire:target="reopen"` no loading do botão.
+- [x] Nits. (a) leave-guard: o link apertado só vale por 2 s (clique que não navegou não devolve o foco num Voltar muito depois); teste em `flow-leave-guard.test.mjs`. (b) `role="status"` da faixa passou para o bloco do texto, fora do botão.
+- [x] Foco depois de Reabrir: no desktop o `init` do `composerMode` já foca o campo quando o foco está no body (o botão clicado some com a faixa), coberto por "abrir a conversa com o foco no body foca o campo" (`composer-focus.test.mjs`); o `composer-focus` da ação cobre o resto. No toque o campo não ganha foco sozinho (teclado por cima da conversa), só se o evento chegar depois do `x-on` novo. Sem mudança de código; falta conferir no Chrome com teclado e no celular (`conferente-visual`).
