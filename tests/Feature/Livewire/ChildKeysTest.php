@@ -7,7 +7,6 @@ use App\Enums\UserRole;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\Inbox;
-use App\Livewire\Settings\Closing;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -56,12 +55,5 @@ class ChildKeysTest extends TestCase
 
             $this->assertArrayHasKey('new-conversation', $screen->snapshot['memo']['children'], $page);
         }
-    }
-
-    public function test_encerramento_automatico_tem_chave_fixa(): void
-    {
-        $closing = Livewire::actingAs($this->admin())->test(Closing::class);
-
-        $this->assertArrayHasKey('auto-close', $closing->snapshot['memo']['children']);
     }
 }

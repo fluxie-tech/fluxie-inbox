@@ -1,4 +1,4 @@
-<x-settings-page route="configuracoes.encerramento" title="Encerramento" subtitle="Os motivos aparecem no Encerrar, nesta ordem. Desativado sai do Encerrar e continua no histórico. Só dá para apagar um motivo que nunca foi usado.">
+<x-settings-page route="configuracoes.motivos" title="Motivos de encerramento" subtitle="Os motivos aparecem no Encerrar, nesta ordem. Desativado sai do Encerrar e continua no histórico. Só dá para apagar um motivo que nunca foi usado.">
     <div class="mt-6 space-y-5">
         <x-panel title="Novo motivo">
             <form wire:submit="create($wire.newName)" class="flex flex-wrap items-start gap-2 p-4">
@@ -51,7 +51,5 @@
                 @endforeach
             </ul>
         </x-panel>
-
-        <livewire:settings.auto-close :key="'auto-close'" />
     </div>
 </x-settings-page>

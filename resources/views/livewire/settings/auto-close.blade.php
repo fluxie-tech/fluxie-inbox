@@ -1,3 +1,5 @@
+<x-settings-page route="configuracoes.encerramento-automatico" title="Encerramento automático" subtitle="Encerra o chamado parado quando a última mensagem foi nossa">
+<div class="mt-6">
 <x-panel title="Encerramento automático" subtitle="Encerra o chamado parado quando a última mensagem foi nossa. Chamado na fila e cliente esperando resposta nunca encerram sozinhos.">
     <form wire:submit="save">
         <div data-switch-row class="border-b border-line px-4 py-3">
@@ -46,3 +48,5 @@
         </div>
     </form>
 </x-panel>
+</div>
+</x-settings-page>

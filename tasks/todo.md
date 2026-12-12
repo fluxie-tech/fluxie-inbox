@@ -1676,8 +1676,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Motivos deixa de embutir `<livewire:settings.auto-close>` (`closing.blade.php:55`).
 - `Navigation::items`: "Encerramento automático" e "Motivos de encerramento" no grupo Atendimento, depois de "Feriados" (a especificação não cita Motivos; fica junto do automático).
 **Critérios:**
-- [ ] Admin abre as duas páginas pelo submenu e pela busca; supervisor e atendente recebem 403 nas duas; `/configuracoes/encerramento` leva a Motivos.
-- [ ] Criar, ordenar e apagar motivo e salvar o automático funcionam como hoje.
+- [x] Admin abre as duas páginas pelo submenu e pela busca; supervisor e atendente recebem 403 nas duas; `/configuracoes/encerramento` leva a Motivos.
+- [x] Criar, ordenar e apagar motivo e salvar o automático funcionam como hoje.
 **Verificação:** `--filter "ClosingPage|AutoClosePage|AutoCloseSettings|MorphKeys|ChildKeys|Navigation"`.
 **Arquivos:** `routes/web.php`, `app/Support/Navigation.php`, `app/Livewire/Settings/Closing.php` e `closing.blade.php`, `app/Livewire/Settings/AutoClose.php` e `auto-close.blade.php`
 **Testes que mudam:** `ClosingPageTest` (URL nova; cenário do redirecionamento), `AutoClosePageTest` (cenário da rota: 403 a supervisor), `NavigationTest` (itens).

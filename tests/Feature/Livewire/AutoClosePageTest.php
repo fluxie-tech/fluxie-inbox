@@ -23,6 +23,15 @@ class AutoClosePageTest extends TestCase
         return User::factory()->create(['role' => UserRole::ADMIN]);
     }
 
+    public function test_pagina_do_encerramento_automatico_so_abre_para_admin(): void
+    {
+        foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/encerramento-automatico')->assertForbidden();
+        }
+
+        $this->actingAs($this->admin())->get('/configuracoes/encerramento-automatico')->assertOk()->assertSeeLivewire(AutoClose::class);
+    }
+
     public function test_abre_com_os_padroes(): void
     {
         Livewire::actingAs($this->admin())->test(AutoClose::class)

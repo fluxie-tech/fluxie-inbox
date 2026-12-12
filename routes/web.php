@@ -19,6 +19,7 @@ use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Reports\Index as ReportsIndex;
+use App\Livewire\Settings\AutoClose;
 use App\Livewire\Settings\Backups;
 use App\Livewire\Settings\BusinessHoursPage;
 use App\Livewire\Settings\Channels;
@@ -95,7 +96,9 @@ Route::middleware(['auth', 'can:admin'])->group(function () {
     Route::get('configuracoes/backups', Backups::class)->name('configuracoes.backups');
     Route::get('configuracoes/backups/{name}', BackupDownloadController::class)->where('name', '[A-Za-z0-9._-]+')->name('configuracoes.backups.baixar');
     Route::get('configuracoes/setores', Sectors::class)->name('configuracoes.setores');
-    Route::get('configuracoes/encerramento', Closing::class)->name('configuracoes.encerramento');
+    Route::get('configuracoes/motivos-de-encerramento', Closing::class)->name('configuracoes.motivos');
+    Route::get('configuracoes/encerramento-automatico', AutoClose::class)->name('configuracoes.encerramento-automatico');
+    Route::redirect('configuracoes/encerramento', '/configuracoes/motivos-de-encerramento', 301);
 });
 
 require __DIR__.'/settings.php';

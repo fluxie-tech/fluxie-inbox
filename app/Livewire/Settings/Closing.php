@@ -11,7 +11,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /** Os motivos do Encerrar: criar, renomear, pedir resumo, ativar, ordenar e apagar o que nunca foi usado. */
-#[Title('Encerramento')]
+#[Title('Motivos de encerramento')]
 class Closing extends Component
 {
     use MovesRows;
