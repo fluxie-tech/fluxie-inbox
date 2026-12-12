@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class UserActivityTest extends TestCase
@@ -66,6 +68,26 @@ class UserActivityTest extends TestCase
         $this->assertSame([$a->id, $b->id, $c->id], array_keys($uses));
         $this->assertTrue($uses[$a->id]->lt($uses[$b->id]));
         $this->assertNull($uses[$c->id]);
+    }
+
+    /** O Redis devolve o número como texto; o driver `array` dos testes devolve inteiro. */
+    #[DataProvider('formasDoValorNoCache')]
+    public function test_le_o_ultimo_uso_como_o_cache_o_devolve(callable $forma): void
+    {
+        $user = User::factory()->create();
+        $moment = now()->subMinutes(3)->startOfSecond();
+        Cache::put('user-activity:'.$user->id, $forma($moment->getTimestamp()), now()->addHour());
+
+        $this->assertSame($moment->getTimestamp(), app(UserActivity::class)->lastUse($user)?->getTimestamp());
+    }
+
+    /** @return array<string, array{callable}> */
+    public static function formasDoValorNoCache(): array
+    {
+        return [
+            'inteiro (array, file)' => [fn (int $at): int => $at],
+            'texto (Redis)' => [fn (int $at): string => (string) $at],
+        ];
     }
 
     public function test_sinal_de_quem_nao_pode_usar_o_app_e_recusado_e_nao_grava(): void
