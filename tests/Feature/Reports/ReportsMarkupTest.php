@@ -160,6 +160,6 @@ class ReportsMarkupTest extends TestCase
 
         $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class);
 
-        $screen->assertSeeHtml('data-testid="bar-row"')->assertSeeHtml('<title>Comercial: 1 (100%)</title>');
+        $screen->assertSeeText('Comercial: 1 · 100% do total');
     }
 }
