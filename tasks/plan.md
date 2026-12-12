@@ -1,3 +1,88 @@
+# PR B — Ideias 3 e 4: atalhos de teclado na Fila e ações no Ctrl+K
+
+Branch `feat/atalhos-e-acoes` (a partir de `origin/main`, com as Ideias 1 e 2 já na main). Uma PR só, quando o dono pedir. Tarefas 103 a 111 em `tasks/todo.md` (seção "PR B"). Especificação: `docs/redesenho/04-ideias.md`, seções 3 e 4. As tarefas seguem a recomendação da pergunta R1; se o dono escolher a outra opção, só a tarefa 111 muda.
+
+## O que o código mostra (base das tarefas)
+
+- **Teclado hoje.** `command-palette.js` tem um `keydown` único no documento, funções puras exportadas (`stepActive`, `isShortcut`, `escapeCloses`) testadas em `tests/js/command-palette.test.mjs` (node:test) e não abre a busca com outro `dialog[open]`. `escape-consumer.js`: quem consome o Esc chama `preventDefault`; os outros ignoram `defaultPrevented`.
+- **Abrir ticket pelo clique.** O card da Fila (`queue-card.blade.php`) é um botão `.queue-card` com `wire:click="$parent.select(id)"` + `$store.openTicket.open(id, $el)` e `aria-current` vindo da store `openTicket` (`open-ticket.js`). `card.click()` é o mesmo caminho do clique. `queue-focus.js::firstFocusable` já separa card visível (`offsetParent`) de escondido (grupo "Na automação" recolhido, Fila escondida no celular).
+- **Assumir.** `Inbox::claim()` (sem `authorize`: decide entre `ReplyClaim::claim` e `lost`, que põe aviso). O botão "Assumir" da barra do compositor só aparece com colega na conversa (`x-show`); sem colega, o envio assume (`$claimOnSend`, `data-claim-composer`). Conversa de outro: "Assumir de <nome>" chama `takeover(seenAssignee)` com `data-confirm`; `takeover` usa `authorize` (403).
+- **Encerrar.** `Inbox::openPanel('close')` usa `authorize` (403). Há três cópias do botão: cabeçalho (desktop; no celular só para a dona), menu ⋮ (`lg:hidden`) e folha de detalhes. Políticas: `TicketPolicy::claim` (sem dono, fila humana, setor do usuário), `close` (dono, ou supervisor/admin), `takeover`.
+- **Compositor.** O campo escuta `composer-focus` na janela (`focusField()`). O `composerMode` foca o campo ao abrir uma conversa **quando o foco está no body** (ver o item "Foco depois de Reabrir" da Ideia 2): por isso J/K precisam deixar o foco no card, senão o segundo J cai no campo.
+- **Preferência da conta.** O modelo é a `queue_density`: migration própria, default em `User::$attributes`, cast, componente `App\Livewire\Account\QueueDensity` com teste `QueueDensityTest` (grava, valor inválido, sem usuário). A página Aparência é `resources/views/pages/settings/⚡appearance.blade.php` (componente anônimo de arquivo único, classe vazia) com painéis "Tema" e "Densidade da Fila".
+- **Paleta Ctrl+K.** `App\Livewire\Search\Palette` devolve `screens` (`Navigation::visible`, que filtra pelo mesmo `gate` das rotas, travado por `NavigationTest::test_toda_rota_da_lista_existe_e_o_portao_confere_com_o_middleware`), `contacts` (só usuário ativo) e `tickets` (`readableBy` + `protocol ilike %termo%`, 5 no máximo). A view desenha os grupos na ordem Telas, Contatos, Tickets, cada opção é `<a wire:navigate role=option data-palette-option>`; "Nada encontrado" olha os três grupos. O clique numa opção fecha o diálogo; Enter clica a marcada. A paleta vive no layout (`layouts/app/sidebar.blade.php`), em todas as telas, e não sabe qual ticket o Inbox tem aberto (`Inbox::$ticketId` é `#[Locked]` de outro componente).
+- **"Ir para" já existe:** é o grupo "Telas". Configuração aparece só pelo nome do item ("Setores"); a especificação pede "Configuração › …".
+- **Nova conversa.** `NewConversation` abre pelo evento de navegador `start-conversation` (`#[On]`), mas só está montado em Inbox, Contatos e Histórico (com chave fixa; `ChildKeysTest` e `HistoryPageTest` conferem). `open(?int $contactId)` zera `phone`. Não há política: o botão da Fila aparece para todo usuário; a paleta só busca contato para usuário ativo. `PhoneFormat::toWaId` aceita 8 a 15 dígitos (10 ou 11 sem "+" ganham o 55) e `display` formata "(16) 99999-9999" só com 55.
+- **Tema.** O Flux guarda a escolha no navegador: `$flux.appearance` (light/dark/system) e `window.Flux.dark` (Context7, docs do Flux: `Flux.dark = ! Flux.dark` funciona fora do Alpine). `flux:button` aceita `tooltip` e `tooltip:kbd`.
+
+## Arquitetura
+
+- **Um caminho de servidor para os atalhos de ticket.** `Inbox` ganha `#[On('ticket-shortcut')] shortcut(string $action)`: `claim` chama `claim()` só se `can('claim')`; `close` chama `openPanel('close')` só se `can('close')`; qualquer outro caso não faz nada, sem aviso e sem 403. O teclado (E, A) e a paleta (Assumir, Encerrar) disparam o mesmo evento de navegador (`$dispatch`/`CustomEvent` na janela, como o `start-conversation` já faz). As regras são as dos botões porque a decisão é a mesma política, conferida de novo no servidor.
+- **A em conversa de outro** clica o "Assumir de <nome>" visível (mesma confirmação `data-confirm` e o mesmo `seenAssignee`); se ele não está na tela (sem permissão de tomar), cai no `ticket-shortcut` `claim`, que não faz nada. Nada de `$wire.takeover` direto.
+- **`queue-keys.js`** (AltGr conta como sem modificador: no teclado brasileiro o "?" pode vir com Ctrl+Alt no Windows), no padrão de `command-palette.js`: funções puras exportadas e testadas (`shortcutFor(event)`, `isTypingTarget(el)`, `stepCard(count, current, action)`) e um `keydown` único no documento, ativo só se existir `[data-queue-keys]` na página (o Inbox o desenha só com a preferência ligada). Ignora: Ctrl/Alt/Meta, `repeat`, `isComposing`, `defaultPrevented` (respeita `escape-consumer.js`), qualquer `dialog[open]` e foco em campo de texto (input de texto, textarea, select, contenteditable, `role=combobox`/`textbox`). Tecla reconhecida e ativa leva `preventDefault` (senão o "r" entra no campo que acabou de ganhar foco).
+- **J/K**: cards visíveis `.queue-card` (mesmo teste do `firstFocusable`); atual = o de `aria-current="true"`; sem atual, J abre o primeiro e K não faz nada; nas pontas não dá a volta. Abre com `card.click()`, depois `card.focus()` e `scrollIntoView({block:'nearest'})`: o foco fica no card, e J seguido funciona.
+- **R** despacha `composer-focus` (o ouvinte já existe). **?** abre `<dialog id="queue-keys-help">` (diálogo nativo, fora das células do grid do Inbox, Esc nativo). **E** e **A** como acima.
+- **Preferência**: coluna `users.keyboard_shortcuts` (boolean, padrão verdadeiro), no padrão da `queue_density`. O interruptor é um componente `App\Livewire\Account\KeyboardShortcuts` (como o `QueueDensity`: não há teste de página `⚡` como componente hoje) incluído na página Aparência. O JS não lê a preferência: o Inbox só desenha `data-queue-keys`, as dicas e o diálogo "?" com ela ligada; como o `wire:navigate` troca o `<body>`, a mudança vale na próxima tela, sem evento.
+- **Dicas**: `tooltip:kbd` e `aria-keyshortcuts` no Encerrar do cabeçalho (desktop), no "Assumir" e no "Assumir de <nome>", só com a preferência ligada. No toque o tooltip do Flux não aparece, então não há regra extra.
+- **Ações no Ctrl+K**: `App\Services\Search\PaletteActions::for(User, string $termo, ?int $ticketId)` devolve linhas `{label, url?|action?, phone?}`, nesta ordem (as do ticket primeiro: para o admin, "Ir para" tem uns 20 itens):
+  - "Assumir <protocolo>" e "Encerrar <protocolo>" só se o ticket for `readableBy` e a política (`claim`/`close`) deixar; o id vem do navegador e não é confiável;
+  - "Nova conversa" (usuário ativo); com termo que é telefone, "Nova conversa com (16) 99999-9999", sem filtrar pelo rótulo. Telefone = só dígitos, espaço e `()+-.`, pelo menos 10 dígitos, `toWaId` não nulo e **não** no formato de protocolo (`AAAA-NNNNNN`, ex.: "2026-000901", que de outro jeito viraria "(20) 2600-0901");
+  - "Trocar tema (claro/escuro)";
+  - "Ir para" = `Navigation::visible` (mesmo `gate` das rotas), com "Configuração › " antes dos itens da seção Configuração.
+  O filtro de texto é o dobrado sem acento e caixa que `screens()` já usa. O grupo "Telas" sai (vira "Ir para" dentro de "Ações"). A ordem dos grupos passa a Tickets, Contatos, Ações.
+- **Ticket aberto na paleta**: `Palette::$ticketId` (público, não travado: vem do navegador). A lista é desenhada no carregamento (`defer`), com o campo vazio e sem pedido novo ao abrir; por isso **todo** `open()` manda `ticketId = Alpine.store('openTicket')?.confirmed ?? null` e pede a lista de novo (no mesmo pedido que limpa o texto, com `pending = true` para o Enter esperar). Se o componente ainda não chegou, o envio vai no `afterContent`, depois que ele chega. Lista velha não vira 403: a execução passa pelo `Inbox::shortcut`, que confere a política de novo.
+- **Botões da paleta**: ação sem URL é `<button type="button" role="option" data-palette-option data-palette-action="claim|close|new|theme">` (com `data-phone` na Nova conversa), **sem expressão Alpine** (texto digitado dentro de expressão dependeria do parser CSP). O clique é tratado em `command-palette.js`: `claim`/`close` → `CustomEvent('ticket-shortcut')` na janela; `new` → `CustomEvent('start-conversation', { detail: { phone } })`; `theme` → `window.Flux.dark = ! window.Flux.dark`. De "Sistema", a troca vira escolha explícita do oposto do que está na tela (o mesmo que a página Aparência faria).
+- **NewConversation no layout**: montado uma vez em `layouts/app/sidebar.blade.php` (ao lado da paleta), e não mais em Inbox, Contatos e Histórico. Custo: um pedido `defer` a mais nas telas que não o tinham. Assim "Nova conversa" funciona de qualquer tela, e o problema que `ChildKeysTest` trava (remontar ao redesenhar a página) deixa de existir, porque o componente sai da árvore das páginas. `open()` ganha `string $phone = ''`, que preenche o campo "Ou um telefone novo".
+
+## Acessibilidade e celular
+
+- **WCAG 2.1.4 (atalho de uma tecla):** o interruptor cumpre (pode desligar). Os atalhos também só valem na tela do Inbox e fora de campo de texto, o que reduz o disparo acidental.
+- **Leitor de tela:** sem `role="application"`. No modo de navegação, NVDA/JAWS consomem as letras (navegação rápida) antes da página, então não há conflito; no modo de foco as teclas chegam e valem as mesmas guardas. `aria-keyshortcuts` anuncia os atalhos nos botões; o diálogo "?" é lista com texto (não depende de `<kbd>` visual).
+- **Celular:** sem teclado físico não há `keydown`; com teclado (tablet), J/K não acham card visível quando a Fila está escondida atrás da conversa e não fazem nada. As dicas são tooltip (só com ponteiro que paira).
+- **Vocabulário:** "Automação" (nunca "bot") no diálogo e nas ações.
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| J seguido cai no compositor (foco no body ao abrir) | Alto | Foco no card depois do clique; checkpoint testa J, J, J, K com teclado |
+| Atalho dispara ação de outro atendente ou 403 | Alto | Só pelo `Inbox::shortcut` com `can()`; takeover só pelo botão com confirmação; tarefa [doubt] |
+| `ticketId` da paleta forjado | Médio | `readableBy` + política para listar; política de novo ao executar |
+| Mover `NewConversation` para o layout quebra a abertura por Contatos, ficha, cartão de contato ou Histórico | Médio | Checkpoint abre por cada origem; `new-conversation-replay.js` segue valendo (mesmo placeholder) |
+| Expressão Alpine com duas instruções (build CSP) | Médio | Uma instrução por atributo; tema no JS; console limpo no checkpoint |
+| Diálogo "?" ou ouvinte virando célula do grid do Inbox | Baixo | `<dialog>` nativo (fora do fluxo fechado e aberto), sem componente Livewire novo no Inbox |
+
+## Perguntas em aberto
+
+- **R1. Tickets "por protocolo exato".** Hoje a paleta acha ticket por trecho do protocolo ("0009" lista vários). A especificação fala em "protocolo exato".
+  - (a) **Recomendado:** manter a busca por trecho e pôr o protocolo exato em primeiro no grupo, que passa a vir antes dos outros. Ninguém perde o que já usa.
+  - (b) Só o protocolo exato: lista mais curta, mas quem digita parte do protocolo não acha mais nada.
+  A tarefa 111 está escrita com (a).
+
+## Decisões tomadas no plano (sem pergunta)
+
+- E abre o diálogo Encerrar (nunca encerra direto); A em conversa sem dono assume como o botão (inclusive quando o botão está escondido por não haver colega); A em conversa de outro passa pela mesma confirmação do "Assumir de"; sem permissão, nada acontece.
+- J/K não dão a volta na lista; sem conversa aberta, J abre o primeiro card.
+- A paleta não oferece "Assumir de <nome>" (precisa de confirmação e é raro): só "Assumir" de conversa sem dono.
+- Ações silenciosas: atalho ou ação de paleta que não se aplica (inclusive por corrida) não mostra aviso.
+- O interruptor fica em Aparência com a frase "Aperte ? na Fila para ver todos"; não há outro lugar de descoberta além dos tooltips e do "?".
+- Testes: PHP só para a preferência, o `Inbox::shortcut`, o `PaletteActions`, a paleta e o telefone da Nova conversa; teclado por funções puras em `tests/js/queue-keys.test.mjs`.
+
+## Consultas ao CodeGraph (checkout `C:/Projetos/chatbot`, branch `feat/atalhos-e-acoes`)
+
+1. `command-palette.js escape-consumer.js open-ticket.js app.js`
+2. `App\Livewire\Search Palette palette.blade.php`
+3. `Appearance Minha conta Aparência settings appearance`
+4. `TicketPolicy close take assume Inbox::close Inbox::take`
+5. `palette.blade.php Navigation visible NavItem`
+6. `Appearance prefersCompactQueue chooseQueueSort queue_density user preference toggle`
+7. `TicketPolicy Inbox take close openClose assume`
+8. `queue-card.blade.php queue-focus.js composer-focus`
+
+Blade, JS e testes que o índice não cobriu foram lidos por grep (`palette.blade.php`, `⚡appearance.blade.php`, `composer.blade.php`, `header.blade.php`, `layouts/app/sidebar.blade.php`, `ChildKeysTest`, `PaletteTest`). Docs do Flux (tema e `tooltip:kbd`) pelo Context7.
+
+---
+
 # Ideia 2 — Reabrir ticket encerrado
 
 Branch `feat/reabrir-ticket` (a partir de `origin/main`, com a Ideia 1 já na main). Uma PR só, quando o dono pedir. Tarefas 97 a 102 em `tasks/todo.md` (seção "Ideia 2"). Especificação: `docs/redesenho/04-ideias.md`, seção 2. As tarefas seguem as recomendações das perguntas R1 a R3. Se o dono escolher outra opção, só a tarefa citada na pergunta muda.

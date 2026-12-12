@@ -2479,3 +2479,180 @@ Origem: revisão do diff da PR (I1, M1 a M3 e nits). Um commit por achado; os ni
 - [x] M3. `wire:target="reopen"` no loading do botão.
 - [x] Nits. (a) leave-guard: o link apertado só vale por 2 s (clique que não navegou não devolve o foco num Voltar muito depois); teste em `flow-leave-guard.test.mjs`. (b) `role="status"` da faixa passou para o bloco do texto, fora do botão.
 - [x] Foco depois de Reabrir: no desktop o `init` do `composerMode` já foca o campo quando o foco está no body (o botão clicado some com a faixa), coberto por "abrir a conversa com o foco no body foca o campo" (`composer-focus.test.mjs`); o `composer-focus` da ação cobre o resto. No toque o campo não ganha foco sozinho (teclado por cima da conversa), só se o evento chegar depois do `x-on` novo. Sem mudança de código; falta conferir no Chrome com teclado e no celular (`conferente-visual`).
+
+# Tarefas: PR B — Ideias 3 e 4 (atalhos de teclado na Fila e ações no Ctrl+K)
+
+Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-ideias.md`, seções 3 e 4. Lições das PRs anteriores valem em todas: uma instrução por expressão Alpine (build CSP); nada de componente Livewire novo dentro do grid do Inbox; PHPStan roda na config inteira; conferir no navegador local (o servidor dev deste checkout mostra a branch).
+
+## Tarefa 103: Coluna `users.keyboard_shortcuts`  [testes]
+**Descrição:**
+- Migration `add_keyboard_shortcuts_to_users` com o próximo prefixo livre (`2026_12_12_000001` já tem dois arquivos; ex.: `2026_12_12_000002`): `boolean('keyboard_shortcuts')->default(true)`, com `down`.
+- `User`: `'keyboard_shortcuts' => true` em `$attributes`, cast `boolean` e `@property bool $keyboard_shortcuts` (padrão da `queue_density`).
+**Critérios:**
+- [ ] Usuário novo começa com os atalhos ligados (lido do banco com `fresh()`).
+**Verificação:** `php artisan test --filter='KeyboardShortcuts|QueueDensity'`, PHPStan e Pint
+**Arquivos:** `database/migrations/2026_12_12_000002_add_keyboard_shortcuts_to_users.php`, `app/Models/User.php`, `tests/Feature/Livewire/KeyboardShortcutsTest.php`
+**Testes que mudam:** nenhum; um arquivo novo.
+**Depende de:** nada
+**Tamanho:** S
+
+## Tarefa 104: Interruptor "Atalhos de teclado" em Minha conta › Aparência  [testes]
+**Descrição:**
+- Novo `App\Livewire\Account\KeyboardShortcuts` (como `QueueDensity`): `public bool $on` lido da conta no `mount`; `updatedOn` grava com `forceFill`; sem usuário, não grava. View com `flux:switch` rotulado "Atalhos de teclado".
+- `⚡appearance.blade.php`: painel novo "Atalhos de teclado", com o subtítulo "J e K trocam de conversa, E encerra, A assume e R vai para a resposta. Aperte ? na Fila para ver todos." e o componente.
+**Critérios:**
+- [ ] Desligar e religar grava na conta (data provider: `false`, `true`).
+- [ ] O componente abre com o valor gravado; sem usuário autenticado não grava.
+- [ ] A página Aparência abre (o `AppearanceTest` passa sem ajuste).
+**Verificação:** `php artisan test --filter='KeyboardShortcuts|Appearance|QueueDensity|ViewConventions'`, PHPStan e Pint
+**Arquivos:** `app/Livewire/Account/KeyboardShortcuts.php`, `resources/views/livewire/account/keyboard-shortcuts.blade.php`, `resources/views/pages/settings/⚡appearance.blade.php`, `tests/Feature/Livewire/KeyboardShortcutsTest.php`
+**Testes que mudam:** nenhum; o arquivo da 103 ganha os casos.
+**Depende de:** 103
+**Tamanho:** S
+
+## Tarefa 105: `queue-keys.js`: funções puras e o ouvinte único  [testes]
+**Descrição:**
+- Novo `resources/js/queue-keys.js`, registrado em `app.js` ao lado de `command-palette`, no mesmo formato (exports puros + bloco `if (typeof document !== 'undefined')`).
+- Puras:
+  - `shortcutFor(event)`: `j`→`next`, `k`→`prev`, `e`→`close`, `a`→`claim`, `r`→`reply`, `?`→`help` (por `event.key`, letras em qualquer caixa); `null` com Ctrl, Alt ou Meta (exceto AltGr: com `event.getModifierState?.('AltGraph')`, Ctrl+Alt não contam, porque no teclado brasileiro o "?" pode vir assim no Windows), `repeat`, `isComposing`, `defaultPrevented` ou alvo de digitação.
+  - `isTypingTarget(el)`: input de texto (não checkbox, radio, botão), textarea, select, `isContentEditable`, `role=combobox`/`textbox`.
+  - `stepCard(count, current, action)`: índice do próximo/anterior, sem dar a volta; `current = -1`: `next` → 0, `prev` → -1 (nada); lista vazia → -1.
+- Ouvinte (`keydown` no documento): só age com `[data-queue-keys]` na página e sem `dialog[open]`. Ação reconhecida leva `preventDefault`.
+  - `next`/`prev`: cards `.queue-card` visíveis (mesmo teste de `queue-focus.js::firstFocusable`; exportar dali um `visibleCards` em vez de copiar), atual = `aria-current="true"`; `card.click()`, `card.focus()`, `scrollIntoView({ block: 'nearest' })`.
+  - `reply`: `window.dispatchEvent(new Event('composer-focus'))`.
+  - `close`: `CustomEvent('ticket-shortcut', { detail: { action: 'close' } })` na janela.
+  - `claim`: clica o `[data-shortcut="a"]` visível (Assumir ou "Assumir de"); sem ele, `ticket-shortcut` `claim`.
+  - `help`: `document.getElementById('queue-keys-help')?.showModal()`.
+- Sem efeito visível até a tarefa 106 desenhar o `data-queue-keys`.
+**Critérios:**
+- [ ] Teste de unidade das três funções puras em tabela: cada tecla, cada modificador, "?" com AltGr (Ctrl+Alt + `AltGraph`) vale, `repeat`, composição, `defaultPrevented`, cada tipo de alvo, pontas da lista e lista vazia.
+- [ ] O `queue-focus.test.mjs` continua passando com o `visibleCards` exportado.
+**Verificação:** `node --test tests/js/queue-keys.test.mjs tests/js/queue-focus.test.mjs` (ou o script de `tests/js` do `package.json`), `npm run build`
+**Arquivos:** `resources/js/queue-keys.js`, `resources/js/queue-focus.js`, `resources/js/app.js`, `tests/js/queue-keys.test.mjs`
+**Testes que mudam:** nenhum; um arquivo novo.
+**Depende de:** nada
+**Tamanho:** M
+
+### Checkpoint AM (103 a 105): preferência e teclado
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes; `php artisan migrate` no banco local.
+- [ ] DevTools: Minha conta › Aparência mostra o interruptor ligado; desligar, recarregar e ver desligado (claro e escuro, 1280 e 390).
+
+## Tarefa 106: Inbox atende `ticket-shortcut` e mostra as dicas  [testes] [doubt]
+**Descrição:**
+- `Inbox`: `#[On('ticket-shortcut')] public function shortcut(string $action): void`. Sem ticket aberto, não faz nada. `claim`: só se `can('claim', $ticket)`, chama `claim()`. `close`: só se `can('close', $ticket)`, chama `openPanel('close')`. Outro valor ou política negada: nada (sem `notice`, sem 403). Ler o ticket como `claim()` faz (sem 404 para quem perdeu a corrida: aí não faz nada).
+- `inbox.blade.php`: `data-queue-keys` na raiz só com `auth()->user()->keyboard_shortcuts` (passar `$shortcuts` pelo `render`).
+- Com `$shortcuts`: `tooltip:kbd="E"` + `aria-keyshortcuts="E"` no Encerrar do cabeçalho (`header.blade.php`); `tooltip:kbd="A"` + `aria-keyshortcuts="A"` no Assumir e no "Assumir de <nome>" (`composer.blade.php`). `data-shortcut="a"` nos dois botões de assumir sempre (é gancho do JS). Conferir no Context7 se `tooltip:kbd` exige `tooltip`; se exigir, `tooltip="Encerrar"`.
+**Critérios:**
+- [ ] Cenários (data provider) do `shortcut`: `close` da dona abre o painel (`panel = 'close'`, `modal-show`); `close` de atendente em ticket de outro, de ticket encerrado e sem ticket: nada; `claim` em ticket sem dono do setor: fica com quem apertou; `claim` em ticket de outro: nada muda e `notice` segue nulo; ação desconhecida: nada.
+- [ ] Nenhum teste existente de `claim`, `openPanel` ou `takeover` muda.
+- [ ] Com a preferência desligada, o Inbox não ativa o `queue-keys` (conferido no navegador, não por marcação).
+**Verificação:** `php artisan test --filter='InboxShortcut|ClaimOnReply|CloseWithSummary|TicketPolicy|InboxTest|InboxUndo|InboxPending|MorphKeys|ViewConventions'`, PHPStan e Pint; `revisor` com `doubt-driven-development` neste diff (ação em ticket por evento de navegador).
+**Arquivos:** `app/Livewire/Inbox/Inbox.php`, `resources/views/livewire/inbox/inbox.blade.php`, `resources/views/livewire/inbox/partials/header.blade.php`, `resources/views/livewire/inbox/partials/composer.blade.php`, `tests/Feature/Inbox/InboxShortcutTest.php`
+**Testes que mudam:** nenhum; um arquivo novo.
+**Depende de:** 103, 105
+**Tamanho:** M
+
+## Tarefa 107: Diálogo "?" com a lista de atalhos
+**Descrição:**
+- Novo `resources/views/livewire/inbox/partials/shortcuts-help.blade.php`: `<dialog id="queue-keys-help" aria-labelledby="queue-keys-help-title">` com título "Atalhos de teclado", lista `<dl>` (J "Próxima conversa", K "Conversa anterior", E "Encerrar", A "Assumir", R "Responder", ? "Esta lista", Ctrl K "Buscar") e botão "Fechar" (`flux:button type="submit"` dentro de `<form method="dialog">`, sem Alpine; `<button>` cru entraria na contagem do `ViewConventionsTest`). Estilo do `#command-palette`.
+- Incluído em `inbox.blade.php` só com `$shortcuts`, no mesmo nível dos outros diálogos (fora das células do grid). Esc e foco de volta são do `<dialog>` nativo.
+**Critérios:**
+- [ ] "?" abre a lista; Esc e "Fechar" fecham e o foco volta ao que estava.
+- [ ] Com a lista aberta, J/K/E/A/R não fazem nada (`dialog[open]`).
+- [ ] Contraste e foco visível nos dois temas.
+**Verificação:** `npm run build`; DevTools no Inbox a 1280 px, claro e escuro; console sem erro de CSP
+**Arquivos:** `resources/views/livewire/inbox/partials/shortcuts-help.blade.php`, `resources/views/livewire/inbox/inbox.blade.php`
+**Testes que mudam:** nenhum (só marcação; o `ViewConventionsTest` passa sem ajuste, ou ganha a contagem do partial novo se a convenção pedir).
+**Depende de:** 105, 106
+**Tamanho:** S
+
+### Checkpoint AN (106 e 107): atalhos na Fila
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `conferente-visual` a 1280 (teclado) e a 390 (toque), claro e escuro:
+  - J, J, J, K na Fila: cada um abre o card certo, o foco fica no card e nada é digitado no compositor;
+  - R foca o campo sem escrever "r"; com o foco no campo, J/K/E/A/R são texto comum;
+  - E na conversa da dona abre o diálogo Encerrar (não encerra); E em ticket de outro (atendente) e em encerrado não faz nada;
+  - A em ticket sem dono, com e sem colega na conversa, assume; A em ticket de outro abre a confirmação do "Assumir de" (supervisor) ou não faz nada (atendente sem a chave);
+  - grupo "Na automação" recolhido: J pula os cards escondidos;
+  - Ctrl+K aberto, diálogo "?" aberto ou Encerrar aberto: as letras não agem;
+  - Aparência: desligar o interruptor, voltar à Fila: nada responde, sem tooltip de atalho;
+  - "?" num teclado ABNT2 (com e sem AltGr) abre a lista;
+  - celular: sem tooltip, nada quebra;
+  - console limpo (CSP).
+- [ ] `accessibility-engineering`: `aria-keyshortcuts`, diálogo "?" (nome, foco, Esc) e o interruptor (rótulo, estado).
+
+## Tarefa 108: `App\Services\Search\PaletteActions`  [testes] [doubt]
+**Descrição:**
+- `for(User $user, string $term, ?int $ticketId): list<array{label: string, url?: string, action?: string, phone?: string}>`, na ordem (as do ticket primeiro: para o admin, "Ir para" tem uns 20 itens):
+  1. Com `$ticketId`: o ticket por `Ticket::query()->readableBy($user)`; "Assumir <protocolo>" (`action: 'claim'`) se `can('claim')`; "Encerrar <protocolo>" (`action: 'close'`) se `can('close')`. Id que o usuário não vê: nenhuma das duas.
+  2. "Nova conversa" (`action: 'new'`), só para usuário ativo. Se o termo é telefone, o rótulo é "Nova conversa com " + `PhoneFormat::display` do id e leva `phone` (o texto digitado); nesse caso não passa pelo filtro de texto. Telefone = só dígitos, espaço e `()+-.`, pelo menos 10 dígitos, `PhoneFormat::toWaId` não nulo e fora do formato de protocolo (`/^\d{4}-\d+$/`).
+  3. "Trocar tema (claro/escuro)" (`action: 'theme'`).
+  4. "Ir para": `Navigation::visible($user)` (mesmo `gate` das rotas), rótulo "Ir para <item>" e, na seção Configuração, "Ir para Configuração › <item>"; `url: route(...)`.
+- Filtro: o mesmo dobrado (`Str::lower(Str::ascii())`) de `Palette::screens`, sobre o rótulo; termo vazio lista tudo.
+**Critérios:**
+- [ ] Cada papel (atendente, supervisor, admin; data provider) vê só os "Ir para" que `Navigation::visible` dá, com "Configuração › " nos de Configuração; usuário inativo não vê "Nova conversa".
+- [ ] Termo telefone (data provider: "16 99999-9999", "(16) 99999-9999", "+55 16 99999 9999") vira "Nova conversa com (16) 99999-9999" com `phone`; não vira: "123", "2026-000901" e "2026-0009" (protocolo), "16 9999" (menos de 10 dígitos), texto com letras.
+- [ ] Assumir/Encerrar seguem a política (sem dono, da dona, de outro com atendente e com supervisor, encerrado) e somem com id que o usuário não lê.
+- [ ] O filtro acha "configuracao" em "Configuração › Setores".
+- [ ] A ordem é: ações do ticket, Nova conversa, Trocar tema, Ir para.
+**Verificação:** `php artisan test --filter='PaletteActions|Navigation'`, PHPStan e Pint
+**Arquivos:** `app/Services/Search/PaletteActions.php`, `tests/Feature/Search/PaletteActionsTest.php`
+**Testes que mudam:** nenhum; um arquivo novo.
+**Depende de:** nada
+**Tamanho:** S
+
+## Tarefa 109: `NewConversation` montado uma vez no layout  [testes]
+**Descrição:**
+- Tirar `<livewire:inbox.new-conversation defer :key="'new-conversation'" />` de `inbox/inbox.blade.php`, `contacts/index.blade.php` e `history/index.blade.php`; pôr uma vez em `layouts/app/sidebar.blade.php`, ao lado do `#command-palette` (todas as telas autenticadas usam esse layout, inclusive o `layouts/inbox`).
+- Conferir que `new-conversation-replay.js` (placeholder `data-new-conversation-pending`) segue cobrindo o clique antes do componente chegar, e que o `redirectRoute('inbox')` de "já há conversa aberta" funciona fora do Inbox. Custo aceito: um pedido `defer` a mais nas telas que não o tinham.
+**Critérios:**
+- [ ] "Nova conversa" abre pela Fila, pelo "Conversar" de Contatos e da ficha, pelo cartão de contato recebido, pelo Histórico (`TranscriptPage` despacha `start-conversation`) e de uma tela sem ele antes (Relatórios, por `$dispatch` no console).
+- [ ] O `revisor-de-testes` decide o destino dos testes de chave fixa (`ChildKeysTest::test_nova_conversa_tem_chave_fixa_*`, `HistoryPageTest` linha ~179), que deixam de valer porque o componente sai da árvore das páginas; a prova nova é "o layout monta `inbox.new-conversation`" num teste de página.
+**Verificação:** `php artisan test --filter='ChildKeys|HistoryPage|NewConversationModal|ChatButtons|ContactTagsEverywhere|SelectPlaceholders|ViewConventions'`, `npm run build`
+**Arquivos:** `resources/views/layouts/app/sidebar.blade.php`, `resources/views/livewire/inbox/inbox.blade.php`, `resources/views/livewire/contacts/index.blade.php`, `resources/views/livewire/history/index.blade.php`, `tests/Feature/Livewire/ChildKeysTest.php` (e `tests/Feature/History/HistoryPageTest.php`, se o revisor mandar)
+**Testes que mudam:** os de chave fixa da Nova conversa (apagar ou trocar, conforme o `revisor-de-testes`).
+**Depende de:** nada
+**Tamanho:** M
+
+## Tarefa 110: Nova conversa com o telefone preenchido  [testes]
+**Descrição:** `NewConversation::open(?int $contactId = null, string $phone = '')`: depois do `reset`, sem contato, `$this->phone = mb_substr(trim($phone), 0, 32)`. Contato escolhido ignora o telefone.
+**Critérios:**
+- [ ] Cenário novo (no provider existente do `NewConversationModalTest`, se houver): `start-conversation` com `phone` abre a janela com o campo "Ou um telefone novo" preenchido; sem `phone`, vazio como hoje; texto acima de 32 é cortado.
+**Verificação:** `php artisan test --filter='NewConversationModal'`, PHPStan e Pint
+**Arquivos:** `app/Livewire/Inbox/NewConversation.php`, `tests/Feature/Livewire/NewConversationModalTest.php`
+**Testes que mudam:** só ganham cenários.
+**Depende de:** 109
+**Tamanho:** S
+
+### Checkpoint AO (108 a 110): ações e Nova conversa
+- [ ] Suíte inteira, PHPStan, Pint e `npm run build` verdes.
+- [ ] DevTools: "Nova conversa" abre pela Fila, Contatos, ficha, Histórico e com `start-conversation` + `phone` disparado no console em Relatórios (campo do telefone preenchido); console limpo.
+
+## Tarefa 111: Grupo "Ações" na paleta Ctrl+K  [testes] [doubt]
+**Descrição:**
+- `Palette`: `public ?int $ticketId = null` (vem do navegador; não confiável; a lista o confere por `readableBy` e política); `results()` devolve `tickets`, `contacts` e `actions` (`PaletteActions::for`), sem `screens`. Tickets (R1, recomendação (a)): o protocolo igual ao termo (sem caixa) vem primeiro, depois os parciais como hoje.
+- `palette.blade.php`: grupos na ordem Tickets, Contatos, Ações. Linha com `url` segue `<a wire:navigate>`; linha com `action` é `<button type="button" role="option" data-palette-option data-palette-action="…">` (com `data-phone` na Nova conversa), **sem expressão Alpine**. O `<button>` cru entra na lista aprovada do `ViewConventionsTest` (`test_botoes_crus_restantes_sao_os_aprovados`), com o motivo (opção de listbox). "Nada encontrado" olha os três grupos. Placeholder e `aria-label`: "Buscar contato, protocolo ou ação".
+- `command-palette.js`:
+  - **todo** `open()` manda `ticketId = Alpine.store('openTicket')?.confirmed ?? null` e pede a lista de novo, no mesmo pedido que limpa o texto, com `pending = true` (a lista do carregamento `defer` foi desenhada sem ticket; sem isso Assumir/Encerrar nunca aparecem com o campo vazio, nem depois de trocar de card). Se o componente ainda não chegou, o envio vai no `afterContent`;
+  - clique em `[data-palette-action]`: `claim`/`close` → `CustomEvent('ticket-shortcut', { detail: { action } })` na janela; `new` → `CustomEvent('start-conversation', { detail: { phone } })`; `theme` → `window.Flux.dark = ! window.Flux.dark`. O clique já fecha o diálogo.
+**Critérios:**
+- [ ] `PaletteTest`: a ordem dos grupos é Tickets, Contatos, Ações; o protocolo exato vem primeiro; os testes de "Telas" passam a conferir "Ir para" dentro de Ações (o `revisor-de-testes` aponta quais mudam e quais repetem o `PaletteActionsTest` e saem).
+- [ ] `ticketId` de ticket que o usuário não vê não lista Assumir/Encerrar.
+- [ ] No navegador, com o campo vazio: Ctrl+K no Inbox com ticket sem dono → "Assumir" assume; trocar de card e abrir de novo → as ações são do card novo; com a dona → "Encerrar" abre o diálogo; "Nova conversa com (16) …" abre a janela com o telefone; "Trocar tema" troca; Enter e setas funcionam nos botões como nos links.
+**Verificação:** `php artisan test --filter='Palette|InboxShortcut|NewConversationModal|ViewConventions'`, `node --test tests/js/command-palette.test.mjs`, PHPStan, Pint e `npm run build`; `revisor` com `doubt-driven-development` (id do ticket vindo do navegador).
+**Arquivos:** `app/Livewire/Search/Palette.php`, `resources/views/livewire/search/palette.blade.php`, `resources/js/command-palette.js`, `tests/Feature/Search/PaletteTest.php`, `tests/Unit/ViewConventionsTest.php`
+**Testes que mudam:** `test_sem_busca_so_as_telas_que_o_papel_abre`, `test_a_busca_filtra_telas_sem_acento_nem_caixa`, `test_sem_resultado_mostra_nada_encontrado_e_cada_grupo_tem_no_maximo_5`, talvez `test_o_markup_e_um_combobox_com_listbox_e_opcoes_com_id` (o `revisor-de-testes` antes).
+**Depende de:** 106, 108, 110
+**Tamanho:** M
+
+### Checkpoint AP (111), final da PR B
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `conferente-visual` a 1280 e a 390 (toque), claro e escuro:
+  - Ctrl+K vazio: Ações com Nova conversa, Ir para (por papel: atendente, supervisor, admin) e Trocar tema;
+  - Ctrl+K com protocolo exato: o ticket em primeiro; com telefone: "Nova conversa com (16) …";
+  - no Inbox com ticket aberto: Assumir/Encerrar só quando o botão também apareceria;
+  - Nova conversa pela paleta em Relatórios, Contatos e Histórico;
+  - console limpo (CSP).
+- [ ] `accessibility-engineering`: opções-botão dentro do listbox (`role=option`, `aria-activedescendant`), leitura dos grupos.
+- [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` nas tarefas [doubt] (106, 108, 111).
+- [ ] Abrir a PR quando o dono pedir.
