@@ -1,6 +1,6 @@
 <section class="mx-auto grid w-full max-w-[120rem] grid-cols-[minmax(0,1fr)] gap-6 max-lg:p-0 p-6">
     <div>
-        <x-page-header title="Contatos" subtitle="Quem fala com a empresa. Edite o nome e os dados; contatos editados vão para o Google Contacts.">
+        <x-page-header title="Contatos" subtitle="Quem fala com a empresa. Edite o nome e os dados; contatos editados vão para o Google Contatos.">
             <flux:button size="sm" variant="primary" icon="plus" wire:click="$toggle('showNew')">Novo contato</flux:button>
         </x-page-header>
 
@@ -96,7 +96,8 @@
     </div>
 
     {{-- A ficha abre numa gaveta lateral de 480 px (a lista fica com a largura toda); abaixo de `lg` ocupa a tela inteira (`sheet-full`: o voltar do sistema a fecha, sheet-history.js). --}}
-    <flux:modal wire:model.self.live="showCard" variant="flyout" position="right" class="sheet-full w-full max-lg:max-w-none max-lg:p-4 lg:max-w-[30rem]" data-testid="contact-drawer">
+    <flux:modal wire:model.self.live="showCard" variant="flyout" position="right" class="sheet-full w-full max-lg:max-w-none max-lg:p-4 lg:max-w-[30rem]" data-testid="contact-drawer" :closable="false">
+        <x-flyout-close />
         @if ($selectedId)
             <livewire:contacts.contact-card :contact-id="$selectedId" :key="'contact-'.$selectedId" />
         @endif
