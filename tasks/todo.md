@@ -1891,3 +1891,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Transferir e Encerrar: cabeçalho esmaece enquanto o painel abre; formulário esmaece no envio. Ficha de Contatos: 2 idas viraram 1 e a linha esmaece. Histórico: linha esmaece.
 - [x] Abas, busca e filtros da Fila: lista esmaece (100 ms) com aviso para leitor de tela. "Todos": o segundo passo é a inicialização do Alpine nos ~200 cards (sem mudança visível); não eliminado sem limitar a lista (fora do escopo).
 - [x] aria-busy e região role="status" sempre presente; reduced-motion sem brilho (o atraso de 300 ms continua).
+
+## Skeleton B: tabelas e páginas (estados de carregamento)
+- [x] Auditoria, Histórico, Relatórios e Contatos: conteúdo de antes esmaece a partir de 100 ms; passados 300 ms o esqueleto o cobre (a região mantém a altura do conteúdo, sem pulo) e há altura mínima; resposta rápida não mostra esqueleto (componente `x-loading-region`).
+- [x] aria-busy na região e `role="status"` sempre renderizado, com "Carregando…" só durante a carga (cai também em erro); abrir a ficha (Contatos, Histórico) e Transferir/Encerrar também avisam.
+- [x] Respostas rápidas e Etiquetas: abrir o formulário é 1 pedido (antes 2).
