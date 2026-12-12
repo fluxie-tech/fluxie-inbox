@@ -1781,8 +1781,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Respostas rápidas: tabela (padrão `.table-cards`) com atalho em mono (`/boleto`), texto truncado e setor; criar e editar num painel lateral (`flux:modal` flyout de 480 px; folha no celular) com contador de caracteres e prévia em bolha (decisão 32, B; o componente da 79).
 - Etiquetas: lista com o chip, escopo (Contato / Conversa) e uso; editar com nome e a paleta dos 12 tons e prévia nos dois formatos (contato e conversa).
 **Critérios:**
-- [ ] Criar, editar e apagar resposta rápida e etiqueta funcionam como hoje; fechar o painel com texto digitado não perde o texto sem aviso (regra do `inboxModal`).
-- [ ] O contador e a prévia acompanham a digitação.
+- [x] Criar, editar e apagar resposta rápida e etiqueta funcionam como hoje; fechar o painel com texto digitado não perde o texto sem aviso (regra do `inboxModal`).
+- [x] O contador e a prévia acompanham a digitação.
 **Verificação:** `--filter "QuickReplies|Tags|SelectPlaceholders|TicketTags"`; DevTools.
 **Arquivos:** `livewire/settings/quick-replies.blade.php`, `app/Livewire/Settings/QuickReplies.php` (abrir/fechar o painel), `livewire/settings/tags.blade.php`
 **Testes que mudam:** `QuickRepliesTest` (se usar o formulário inline).

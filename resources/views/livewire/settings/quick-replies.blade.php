@@ -14,9 +14,9 @@
                 <flux:table role="table" aria-label="Respostas rápidas" class="table-cards w-full">
                     <thead role="rowgroup" class="bg-canvas" data-flux-columns>
                         <tr role="row">
-                            <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-40"><span class="text-xs font-semibold text-ink-3">Atalho</span></flux:table.column>
+                            <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-36"><span class="text-xs font-semibold text-ink-3">Atalho</span></flux:table.column>
                             <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Texto</span></flux:table.column>
-                            <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-44"><span class="text-xs font-semibold text-ink-3">Setor</span></flux:table.column>
+                            <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-32"><span class="text-xs font-semibold text-ink-3">Setor</span></flux:table.column>
                             <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="sr-only">Ações</span></flux:table.column>
                         </tr>
                     </thead>
@@ -24,7 +24,7 @@
                         @foreach ($replies as $reply)
                             <flux:table.row wire:key="reply-{{ $reply->id }}" role="row">
                                 <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal">
-                                    <code class="font-mono text-sm font-semibold text-ink wrap-anywhere">/{{ $reply->shortcut }}</code>
+                                    <code class="text-sm font-semibold text-ink wrap-anywhere">/{{ $reply->shortcut }}</code>
                                 </flux:table.cell>
                                 <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal lg:max-w-0">
                                     <span class="block truncate text-sm text-ink-2" title="{{ $reply->body }}">{{ $reply->body }}</span>
