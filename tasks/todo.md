@@ -2489,7 +2489,7 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 - Migration `add_keyboard_shortcuts_to_users` com o próximo prefixo livre (`2026_12_12_000001` já tem dois arquivos; ex.: `2026_12_12_000002`): `boolean('keyboard_shortcuts')->default(true)`, com `down`.
 - `User`: `'keyboard_shortcuts' => true` em `$attributes`, cast `boolean` e `@property bool $keyboard_shortcuts` (padrão da `queue_density`).
 **Critérios:**
-- [ ] Usuário novo começa com os atalhos ligados (lido do banco com `fresh()`).
+- [x] Usuário novo começa com os atalhos ligados (lido do banco com `fresh()`).
 **Verificação:** `php artisan test --filter='KeyboardShortcuts|QueueDensity'`, PHPStan e Pint
 **Arquivos:** `database/migrations/2026_12_12_000002_add_keyboard_shortcuts_to_users.php`, `app/Models/User.php`, `tests/Feature/Livewire/KeyboardShortcutsTest.php`
 **Testes que mudam:** nenhum; um arquivo novo.
@@ -2501,9 +2501,9 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 - Novo `App\Livewire\Account\KeyboardShortcuts` (como `QueueDensity`): `public bool $on` lido da conta no `mount`; `updatedOn` grava com `forceFill`; sem usuário, não grava. View com `flux:switch` rotulado "Atalhos de teclado".
 - `⚡appearance.blade.php`: painel novo "Atalhos de teclado", com o subtítulo "J e K trocam de conversa, E encerra, A assume e R vai para a resposta. Aperte ? na Fila para ver todos." e o componente.
 **Critérios:**
-- [ ] Desligar e religar grava na conta (data provider: `false`, `true`).
-- [ ] O componente abre com o valor gravado; sem usuário autenticado não grava.
-- [ ] A página Aparência abre (o `AppearanceTest` passa sem ajuste).
+- [x] Desligar e religar grava na conta (data provider: `false`, `true`).
+- [x] O componente abre com o valor gravado; sem usuário autenticado não grava.
+- [x] A página Aparência abre (o `AppearanceTest` passa sem ajuste).
 **Verificação:** `php artisan test --filter='KeyboardShortcuts|Appearance|QueueDensity|ViewConventions'`, PHPStan e Pint
 **Arquivos:** `app/Livewire/Account/KeyboardShortcuts.php`, `resources/views/livewire/account/keyboard-shortcuts.blade.php`, `resources/views/pages/settings/⚡appearance.blade.php`, `tests/Feature/Livewire/KeyboardShortcutsTest.php`
 **Testes que mudam:** nenhum; o arquivo da 103 ganha os casos.
@@ -2525,8 +2525,8 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
   - `help`: `document.getElementById('queue-keys-help')?.showModal()`.
 - Sem efeito visível até a tarefa 106 desenhar o `data-queue-keys`.
 **Critérios:**
-- [ ] Teste de unidade das três funções puras em tabela: cada tecla, cada modificador, "?" com AltGr (Ctrl+Alt + `AltGraph`) vale, `repeat`, composição, `defaultPrevented`, cada tipo de alvo, pontas da lista e lista vazia.
-- [ ] O `queue-focus.test.mjs` continua passando com o `visibleCards` exportado.
+- [x] Teste de unidade das três funções puras em tabela: cada tecla, cada modificador, "?" com AltGr (Ctrl+Alt + `AltGraph`) vale, `repeat`, composição, `defaultPrevented`, cada tipo de alvo, pontas da lista e lista vazia.
+- [x] O `queue-focus.test.mjs` continua passando com o `visibleCards` exportado.
 **Verificação:** `node --test tests/js/queue-keys.test.mjs tests/js/queue-focus.test.mjs` (ou o script de `tests/js` do `package.json`), `npm run build`
 **Arquivos:** `resources/js/queue-keys.js`, `resources/js/queue-focus.js`, `resources/js/app.js`, `tests/js/queue-keys.test.mjs`
 **Testes que mudam:** nenhum; um arquivo novo.

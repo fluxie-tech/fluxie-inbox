@@ -35,6 +35,7 @@ import './confirm-dialog';
 import './command-palette';
 import './new-conversation-replay';
 import './queue-focus';
+import './queue-keys';
 import './queue-search';
 import './inbox-modal';
 import './sheet-drag';

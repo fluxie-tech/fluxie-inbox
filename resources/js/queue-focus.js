@@ -1,8 +1,13 @@
 // "Fora do SLA" do resumo da Fila (Queue::showOverdue) pede ao navegador que foque o primeiro card, já com a lista redesenhada.
 
-/** O primeiro card que dá para focar: um card escondido (sem caixa, `offsetParent` nulo) não recebe foco. */
+/** Os cards que têm caixa na tela: um card escondido (`offsetParent` nulo) não recebe foco nem entra na navegação por teclado. */
+export function visibleCards(cards) {
+    return Array.from(cards).filter((card) => card.offsetParent !== null);
+}
+
+/** O primeiro card que dá para focar. */
 export function firstFocusable(cards) {
-    return Array.from(cards).find((card) => card.offsetParent !== null) ?? null;
+    return visibleCards(cards)[0] ?? null;
 }
 
 if (typeof window !== 'undefined') {
