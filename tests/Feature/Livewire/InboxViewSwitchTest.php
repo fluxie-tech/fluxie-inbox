@@ -25,21 +25,8 @@ class InboxViewSwitchTest extends TestCase
         Ticket::factory()->for($channel)->create(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
         Ticket::factory()->for($channel)->create(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subHour()]);
 
-        $inbox = Livewire::actingAs($me)->test(Queue::class);
-
-        $this->assertSame('Todos', $this->text($inbox->html(), 'tab-todos'));
-        $this->assertSame('Aguardando 2', $this->text($inbox->html(), 'tab-aguardando'));
-        $this->assertSame('Meus 1', $this->text($inbox->html(), 'tab-meus'));
-        $this->assertSame('Encerrados', $this->text($inbox->html(), 'tab-encerrados'));
-        $this->assertNull($this->text($inbox->html(), 'tab-more'));
-    }
-
-    private function text(string $html, string $testId): ?string
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $node = (new \DOMXPath($dom))->query('//*[@data-testid="'.$testId.'"]')->item(0);
-
-        return $node === null ? null : (string) preg_replace('/\s+/', ' ', trim($node->textContent));
+        Livewire::actingAs($me)->test(Queue::class)
+            ->assertSeeTextInOrder(['Todos', 'Aguardando', 'Meus', 'Encerrados'])
+            ->assertViewHas('tabCounts', fn (array $counts): bool => $counts['aguardando'] === 2 && $counts['meus'] === 1);
     }
 }

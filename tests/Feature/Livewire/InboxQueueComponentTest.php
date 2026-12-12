@@ -180,6 +180,6 @@ class InboxQueueComponentTest extends TestCase
         $beto = $this->ticket('Beto Novo');
         Cache::put('client-presence:'.$beto->id, 'digitando', 60);
 
-        $queue->call('refresh')->assertSee('Beto Novo')->assertSeeHtml('&quot;'.$beto->id.'&quot;:&quot;digitando&quot;');
+        $queue->call('refresh')->assertSee('Beto Novo')->assertViewHas('clientPresence', [$beto->id => 'digitando']);
     }
 }

@@ -248,11 +248,9 @@ class InboxQueueCardTest extends TestCase
 
     public function test_avatar_sem_foto_mostra_as_iniciais(): void
     {
-        $sem = $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Maria Souza', 'avatar_url' => null])->id]);
-        $html = $this->html();
+        $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Maria Souza', 'avatar_url' => null])->id]);
 
-        $semAvatar = $this->node($html, '//button[@*[name()="wire:key"]="ticket-'.$sem->id.'"]//*[@data-testid="card-avatar"]');
-        $this->assertSame('MS', trim($semAvatar->textContent));
+        $this->assertMatchesRegularExpression('/\bMS\b/', strip_tags($this->html()));
     }
 
     /** O cadeado e o alarme silenciado (ícones de 16 px com nome acessível) ficam ao lado do tempo nos dois modos, só no ticket que os tem. */

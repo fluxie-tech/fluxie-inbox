@@ -177,7 +177,7 @@ class InboxTranscriptTest extends TestCase
             $t->call('loadOlder');
         }
 
-        $t->assertDontSeeHtml('data-testid="load-older"')
+        $t->assertDontSee('Ver mensagens anteriores')
             ->assertSee('Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.');
         $shown = $this->shown($t, $ticket, $me);
         $this->assertContains("m{$total};", $shown);
