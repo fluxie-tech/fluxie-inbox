@@ -3,7 +3,8 @@
     $tz = config('app.display_timezone');
 @endphp
 
-<div>
+{{-- `absolute`: a raiz fica fora do fluxo, senão o wrapper do Livewire vira uma célula a mais na grade da Fila (como em new-conversation). --}}
+<div class="absolute">
     {{-- 640 px a partir de `lg` (a largura do painel do Histórico); abaixo é a folha da Fase 3 (sheet-history.js). Sem padding do flyout: o cabeçalho, a conversa e o rodapé ocupam a altura toda. --}}
     <flux:modal name="previous-ticket" variant="flyout" position="right" class="sheet w-full p-0! max-lg:max-w-none lg:max-w-[40rem]" data-testid="previous-ticket-sheet" :closable="false" wire:close="hide">
         <x-flyout-close />
@@ -14,7 +15,8 @@
         <x-loading-region target="__dispatch">
             <x-slot:skeleton><x-skeleton-rows shape="table" :rows="10" /></x-slot:skeleton>
 
-            <div class="flex h-[80dvh] min-h-0 flex-col lg:h-dvh">
+            {{-- `autofocus` + `tabindex="-1"`: ao abrir, o foco entra no diálogo (o leitor de tela lê o nome dele pelo `aria-labelledby`) em vez de ficar no body. --}}
+            <div tabindex="-1" autofocus class="flex h-[80dvh] min-h-0 flex-col outline-none lg:h-dvh">
                 @if ($ticket)
                     <header class="space-y-1 border-b border-line bg-surface pe-14 ps-4 pb-3 pt-5 lg:pt-4">
                         <h2 id="previous-ticket-title" class="font-mono text-base font-semibold text-ink"><span class="sr-only">Atendimento anterior </span>{{ $ticket->protocol }}</h2>
@@ -56,6 +58,9 @@
                     <h2 id="previous-ticket-title" class="px-4 pb-1 pt-5 text-base font-semibold text-ink lg:pt-4">Atendimento anterior</h2>
                     @if ($ticketId !== null)
                         <p role="status" class="px-4 text-sm text-ink-2">Este atendimento não está disponível.</p>
+                    @else
+                        {{-- Antes de o ticket chegar a folha já mostra o esqueleto (no primeiro quadro, sem esperar o atraso do loading-region). --}}
+                        <div aria-hidden="true" class="px-4 pt-3"><x-skeleton-rows shape="table" :rows="10" /></div>
                     @endif
                 @endif
             </div>
