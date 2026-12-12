@@ -16,6 +16,7 @@ use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
+use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -139,6 +140,7 @@ class UndoTicketChangeTest extends TestCase
             'mensagem de saida nova' => ['transferir', 'mensagem_de_saida'],
             'outro usuario' => ['transferir', 'outro_usuario'],
             'evento posterior' => ['transferir', 'evento_posterior'],
+            'nota interna do novo dono' => ['transferir', 'nota_interna'],
             'acao feita em ticket pendente' => ['transferir', 'pendente'],
             'setor de origem apagado' => ['transferir', 'setor_apagado'],
             'setor de origem que deixou de receber tickets' => ['transferir', 'setor_sem_receber'],
@@ -166,6 +168,7 @@ class UndoTicketChangeTest extends TestCase
             'mensagem_de_saida' => Message::factory()->create(['ticket_id' => $ticket->id, 'direction' => MessageDirection::OUT]),
             'outro_usuario' => $by = $this->other,
             'evento_posterior' => TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'tag_added', 'actor_user_id' => $this->owner->id]),
+            'nota_interna' => TicketNote::factory()->create(['ticket_id' => $ticket->id]),
             'setor_apagado' => $this->vendas->delete(),
             'setor_sem_receber' => $this->vendas->update(['status' => SectorStatus::DESATIVADO]),
             'outro_aberto' => Ticket::factory()->create(['contact_id' => $ticket->contact_id, 'channel_id' => $ticket->channel_id, 'status' => TicketStatus::AGUARDANDO]),

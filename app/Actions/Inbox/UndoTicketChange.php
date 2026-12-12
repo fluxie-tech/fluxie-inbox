@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
+use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -102,7 +103,7 @@ class UndoTicketChange
     }
 
     /**
-     * Nada mexeu no ticket depois da ação: nenhum evento novo, nenhuma mensagem do par contato e canal além da última do retrato,
+     * Nada mexeu no ticket depois da ação: nenhum evento novo, nenhuma nota interna, nenhuma mensagem do par contato e canal além da última do retrato,
      * e o ticket está onde o evento o deixou. Nulo nunca casa com nulo: sem mensagem no retrato, qualquer mensagem nova recusa.
      *
      * @param  array<mixed>  $before
@@ -110,6 +111,11 @@ class UndoTicketChange
     private function untouched(TicketEvent $event, Ticket $ticket, array $before): bool
     {
         if (TicketEvent::query()->where('ticket_id', $ticket->id)->where('id', '>', $event->id)->exists()) {
+            return false;
+        }
+
+        // A nota interna não grava evento: a de quem recebeu o ticket depois da ação também conta como "outra pessoa mexeu".
+        if (TicketNote::query()->where('ticket_id', $ticket->id)->where('created_at', '>=', $event->created_at)->exists()) {
             return false;
         }
 
