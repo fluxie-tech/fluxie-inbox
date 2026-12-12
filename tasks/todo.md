@@ -2025,12 +2025,12 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
 - **Diálogo:** "Sair sem salvar?" fica no `editor.blade.php`, com três botões. O `confirm-dialog` tem só dois.
 - **Antes de codar:** conferir no Context7 (Livewire 4, eventos de navegação) que `livewire:navigate` é cancelável e o que vem em `detail`.
 **Critérios:**
-- [ ] Com mudança não salva, qualquer saída por `wire:navigate` abre o diálogo: menu, "← Automação", Ctrl+K, link do sino. Sem mudança, nada aparece, inclusive logo depois de Salvar, Validar, Publicar e Restaurar versão.
-- [ ] Os botões do diálogo:
+- [x] Com mudança não salva, qualquer saída por `wire:navigate` abre o diálogo: menu, "← Automação", Ctrl+K, link do sino. Sem mudança, nada aparece, inclusive logo depois de Salvar, Validar, Publicar e Restaurar versão.
+- [x] Os botões do diálogo:
   - **"Salvar e sair"** usa o mesmo `save()`. Com `result.saved` falso, fica no editor, fecha o diálogo e mostra os erros; com sucesso, segue para o destino.
   - **"Sair sem salvar"** segue sem gravar.
   - **"Continuar editando"** é o foco inicial e também vale para o Esc. Fica no editor e devolve o foco ao gatilho, ou ao canvas se o gatilho sumiu.
-- [ ] Fechar ou recarregar a aba com mudança mostra o aviso do navegador. O ouvinte `beforeunload` só existe enquanto há mudança, é desarmado antes de uma saída confirmada e não sobra depois de ir e voltar 3 vezes.
+- [x] Fechar ou recarregar a aba com mudança mostra o aviso do navegador. O ouvinte `beforeunload` só existe enquanto há mudança, é desarmado antes de uma saída confirmada e não sobra depois de ir e voltar 3 vezes.
 **Verificação:** `node --test tests/js/flow-leave-guard.test.mjs` (novo; data provider: com e sem mudança, cada origem, cada escolha, salvar recusado) e `tests/js/flow-editor-register.test.mjs`; DevTools a 1280.
 **Arquivos:** `resources/js/flow-editor/leave-guard.js` (novo), `resources/js/flow-editor.js`, `resources/views/livewire/automation/editor.blade.php`, `tests/js/flow-leave-guard.test.mjs` (novo)
 **Testes que mudam:** só o novo `flow-leave-guard.test.mjs`; o `flow-editor-register.test.mjs` tem de continuar passando.
@@ -2044,11 +2044,11 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
 - **Ordem dos ouvintes:** a guarda decide antes do `history-fresh.js`, que passa a ignorar um evento já cancelado (`defaultPrevented`).
 - **Ao confirmar a saída:** a guarda é desarmada (`beforeunload` incluído) e só então segue para o destino. Para `/automacao(/id)`, segue recarregando do servidor como hoje, sem o aviso nativo.
 **Critérios:**
-- [ ] Com mudança, Voltar ou Avançar abre o diálogo, e a página e a URL continuam no editor.
+- [x] Com mudança, Voltar ou Avançar abre o diálogo, e a página e a URL continuam no editor.
   - "Continuar editando" fica no editor, e o Voltar seguinte abre o diálogo de novo, sem laço e sem empilhar entradas.
   - "Sair sem salvar" e "Salvar e sair" (que respeita o salvar recusado) vão ao destino do Voltar.
-- [ ] Sem mudança, o Voltar é igual a hoje: `/automacao` recarrega do servidor e o `tests/js/history-fresh.test.mjs` continua passando.
-- [ ] Nunca aparecem os dois avisos (o diálogo e o nativo) para a mesma saída.
+- [x] Sem mudança, o Voltar é igual a hoje: `/automacao` recarrega do servidor e o `tests/js/history-fresh.test.mjs` continua passando.
+- [x] Nunca aparecem os dois avisos (o diálogo e o nativo) para a mesma saída.
 **Verificação:** `node --test tests/js/history-fresh.test.mjs tests/js/flow-leave-guard.test.mjs` (cenário novo: evento já cancelado é ignorado); DevTools a 1280, ida e volta 3 vezes com e sem mudança.
 **Arquivos:** `resources/js/flow-editor/leave-guard.js`, `resources/js/history-fresh.js`, `tests/js/history-fresh.test.mjs`, `tests/js/flow-leave-guard.test.mjs`
 **Testes que mudam:** `history-fresh.test.mjs` ganha o cenário "evento já cancelado é ignorado"; os cenários de hoje não mudam.
