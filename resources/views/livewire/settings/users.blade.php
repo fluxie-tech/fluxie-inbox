@@ -74,8 +74,8 @@
             <flux:table role="table" aria-label="Equipe" class="table-cards w-full">
                 <thead role="rowgroup" class="bg-canvas" data-flux-columns>
                     <tr role="row">
-                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-[34%]"><span class="text-xs font-semibold text-ink-3">Pessoa</span></flux:table.column>
-                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Papel</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-[28%]"><span class="text-xs font-semibold text-ink-3">Pessoa</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:min-w-32"><span class="text-xs font-semibold text-ink-3">Papel</span></flux:table.column>
                         <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:min-w-40"><span class="text-xs font-semibold text-ink-3">Setores</span></flux:table.column>
                         <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Estado</span></flux:table.column>
                         <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="sr-only">Ações</span></flux:table.column>
