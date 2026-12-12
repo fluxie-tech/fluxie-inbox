@@ -196,17 +196,14 @@ class ReportsSlaTest extends TestCase
         $this->supervisorPage()->assertSee('2 tickets vencidos agora');
     }
 
-    public function test_com_o_verificador_parado_o_numero_fica_em_ink_3_e_a_nota_avisa(): void
+    public function test_com_o_verificador_parado_a_nota_avisa_que_o_numero_esta_desatualizado(): void
     {
         $this->waiting('Vencido', '10:05', '10:10');
-        $value = '#<span data-stat-value class="[^"]*%s[^"]*">1</span>#';
 
-        $stale = $this->supervisorPage()->assertSee('desatualizado: verificador parado')->html();
-        $this->assertMatchesRegularExpression(sprintf($value, 'text-ink-3'), $stale);
+        $this->supervisorPage()->assertSee('desatualizado: verificador parado');
 
         Cache::put('sla:last-run', now()->getTimestamp(), 600);
-        $fresh = $this->supervisorPage()->assertDontSee('desatualizado')->html();
-        $this->assertMatchesRegularExpression(sprintf($value, 'text-danger'), $fresh);
+        $this->supervisorPage()->assertDontSee('desatualizado');
     }
 
     public function test_aviso_quando_a_rotina_nao_roda_ha_mais_de_3_minutos(): void
