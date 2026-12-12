@@ -39,7 +39,7 @@ class Palette extends Component
         )));
     }
 
-    /** @return array{tickets: list<array{label: string, detail: string, url: string}>, contacts: list<array{label: string, detail: string, url: string}>, actions: list<array{label: string, url?: string, action?: string, phone?: string}>} */
+    /** @return array{tickets: list<array{label: string, detail: string, url: string}>, contacts: list<array{label: string, detail: string, url: string}>, actions: list<array{label: string, url?: string, action?: string, phone?: string, ticket?: int}>} */
     public function results(): array
     {
         $user = auth()->user();

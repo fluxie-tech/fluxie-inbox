@@ -21,7 +21,7 @@
                             </a>
                         @else
                             {{-- Ação: um botão dentro do listbox (opção), tratado pelo command-palette.js; sem expressão Alpine. --}}
-                            <button type="button" id="palette-option-{{ $index++ }}" role="option" data-palette-option data-palette-action="{{ $row['action'] }}" @isset($row['phone']) data-phone="{{ $row['phone'] }}" @endisset class="w-full text-left {{ $rowClass }}">
+                            <button type="button" id="palette-option-{{ $index++ }}" role="option" data-palette-option data-palette-action="{{ $row['action'] }}" @isset($row['phone']) data-phone="{{ $row['phone'] }}" @endisset @isset($row['ticket']) data-ticket-id="{{ $row['ticket'] }}" @endisset class="w-full text-left {{ $rowClass }}">
                                 <span class="truncate">{{ $this->highlight($row['label']) }}</span>
                             </button>
                         @endif

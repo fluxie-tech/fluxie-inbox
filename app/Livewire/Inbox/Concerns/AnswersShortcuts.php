@@ -10,13 +10,16 @@ use Livewire\Attributes\On;
  */
 trait AnswersShortcuts
 {
-    /** Só age onde o botão também apareceria; política negada, ticket sumido ou ação desconhecida não dizem nada (a tela pode estar velha). */
+    /**
+     * Só age onde o botão também apareceria; política negada, ticket sumido ou ação desconhecida não dizem nada (a tela pode estar velha).
+     * A paleta manda o `$ticketId` do rótulo que mostrou ("Assumir 2026-0009"): se a conversa aberta já é outra, não age nela.
+     */
     #[On('ticket-shortcut')]
-    public function shortcut(string $action): void
+    public function shortcut(string $action, ?int $ticketId = null): void
     {
         $ticket = Ticket::find($this->ticketId);
 
-        if ($ticket === null) {
+        if ($ticket === null || ($ticketId !== null && $ticketId !== $ticket->id)) {
             return;
         }
 

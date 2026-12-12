@@ -38,9 +38,10 @@ export function afterContent(root, run, Watcher = MutationObserver) {
 }
 
 /** O que a ação da paleta dispara na janela; `theme` não é evento (troca o tema direto) e nada mais é reconhecido. */
-export function actionEvent(action, phone) {
+export function actionEvent(action, phone, ticketId) {
     if (action === 'claim' || action === 'close') {
-        return { name: 'ticket-shortcut', detail: { action } };
+        // O id do ticket do rótulo: o Inbox só age se a conversa aberta ainda é essa.
+        return { name: 'ticket-shortcut', detail: ticketId ? { action, ticketId: Number(ticketId) } : { action } };
     }
 
     return action === 'new' ? { name: 'start-conversation', detail: phone ? { phone } : {} } : null;
@@ -150,7 +151,7 @@ if (typeof document !== 'undefined') {
 
     // O clique já fechou a busca; a ação ouve na janela (o Inbox, a janela Nova conversa) ou troca o tema.
     const fire = (trigger) => {
-        const spec = actionEvent(trigger.dataset.paletteAction, trigger.dataset.phone);
+        const spec = actionEvent(trigger.dataset.paletteAction, trigger.dataset.phone, trigger.dataset.ticketId);
 
         if (spec) {
             document.dispatchEvent(new CustomEvent(spec.name, { bubbles: true, detail: spec.detail }));

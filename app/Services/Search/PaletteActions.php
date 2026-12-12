@@ -14,7 +14,7 @@ final class PaletteActions
     /**
      * Na ordem: as do ticket aberto, Nova conversa, Trocar tema e Ir para. `$ticketId` vem do navegador: só vale se o usuário lê o ticket.
      *
-     * @return list<array{label: string, url?: string, action?: string, phone?: string}>
+     * @return list<array{label: string, url?: string, action?: string, phone?: string, ticket?: int}>
      */
     public function for(User $user, string $term, ?int $ticketId): array
     {
@@ -40,7 +40,7 @@ final class PaletteActions
         return array_values(array_filter($actions, fn (array $action): bool => isset($action['phone']) || $term === '' || str_contains($fold($action['label']), $fold($term))));
     }
 
-    /** @return list<array{label: string, action: string}> */
+    /** @return list<array{label: string, action: string, ticket: int}> */
     private function ticketActions(User $user, ?int $ticketId): array
     {
         $ticket = $ticketId === null ? null : Ticket::query()->readableBy($user)->find($ticketId);
@@ -50,8 +50,8 @@ final class PaletteActions
         }
 
         return array_values(array_filter([
-            $user->can('claim', $ticket) ? ['label' => 'Assumir '.$ticket->protocol, 'action' => 'claim'] : null,
-            $user->can('close', $ticket) ? ['label' => 'Encerrar '.$ticket->protocol, 'action' => 'close'] : null,
+            $user->can('claim', $ticket) ? ['label' => 'Assumir '.$ticket->protocol, 'action' => 'claim', 'ticket' => $ticket->id] : null,
+            $user->can('close', $ticket) ? ['label' => 'Encerrar '.$ticket->protocol, 'action' => 'close', 'ticket' => $ticket->id] : null,
         ]));
     }
 

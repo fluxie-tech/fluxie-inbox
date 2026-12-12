@@ -83,7 +83,8 @@ test('afterContent: sem o campo espera o conteúdo chegar e roda uma vez', async
 });
 
 test('actionEvent: assumir e encerrar avisam o Inbox, nova conversa leva o telefone, o resto não vira evento', () => {
-    assert.deepEqual(actionEvent('claim', undefined), { name: 'ticket-shortcut', detail: { action: 'claim' } });
+    assert.deepEqual(actionEvent('claim', undefined, '15'), { name: 'ticket-shortcut', detail: { action: 'claim', ticketId: 15 } });
+    assert.deepEqual(actionEvent('close', undefined, '15'), { name: 'ticket-shortcut', detail: { action: 'close', ticketId: 15 } });
     assert.deepEqual(actionEvent('close', undefined), { name: 'ticket-shortcut', detail: { action: 'close' } });
     assert.deepEqual(actionEvent('new', '(16) 99752-4950'), { name: 'start-conversation', detail: { phone: '(16) 99752-4950' } });
     assert.deepEqual(actionEvent('new', undefined), { name: 'start-conversation', detail: {} });

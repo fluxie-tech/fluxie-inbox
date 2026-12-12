@@ -37,7 +37,7 @@ class InboxShortcutTest extends TestCase
     private function ticket(array $attributes = []): Ticket
     {
         return Ticket::factory()->create([
-            'channel_id' => Channel::factory()->connected()->create()->id,
+            'channel_id' => $attributes['channel_id'] ?? Channel::factory()->connected()->create()->id,
             'contact_id' => Contact::factory()->create()->id,
             'sector_id' => $this->sector->id,
             'status' => TicketStatus::AGUARDANDO,
@@ -86,6 +86,7 @@ class InboxShortcutTest extends TestCase
             'encerrar conversa de outro atendente' => ['other'],
             'encerrar conversa encerrada' => ['closed'],
             'ação desconhecida' => ['unknown'],
+            'ticket do pedido não é o aberto' => ['stale'],
         ];
     }
 
@@ -97,11 +98,15 @@ class InboxShortcutTest extends TestCase
         $ticket = match ($case) {
             'other' => $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $other->id]),
             'closed' => $this->ticket(['status' => TicketStatus::ENCERRADO, 'assigned_user_id' => $this->me->id, 'closed_at' => now()]),
+            'stale' => $this->ticket(),
             default => $this->ticket(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]),
         };
 
+        // O pedido da paleta leva o id do ticket que ela mostrou; se a conversa aberta mudou no meio, nada acontece.
+        $shown = $case === 'stale' ? $this->ticket(['channel_id' => $ticket->channel_id])->id : null;
+
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $ticket->id)
-            ->call('shortcut', $case === 'unknown' ? 'delete' : 'close')
+            ->call('shortcut', $case === 'unknown' ? 'delete' : ($case === 'stale' ? 'claim' : 'close'), $shown)
             ->assertSet('panel', null)
             ->assertNotDispatched('modal-show');
 

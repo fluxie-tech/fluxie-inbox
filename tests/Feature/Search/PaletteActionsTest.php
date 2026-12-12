@@ -188,5 +188,6 @@ class PaletteActionsTest extends TestCase
         $labels = $this->labels($me, '', $ticket->id);
 
         $this->assertSame(['Assumir 2026-000901', 'Nova conversa', 'Trocar tema (claro/escuro)', 'Ir para Fila'], array_slice($labels, 0, 4));
+        $this->assertSame($ticket->id, $this->actions($me, '', $ticket->id)[0]['ticket'] ?? null);
     }
 }
