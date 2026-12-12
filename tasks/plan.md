@@ -1,3 +1,121 @@
+# Ideia 5 — Cor do sistema
+
+Branch `feat/cor-do-sistema` (a partir de `origin/main`, com a PR B já na main). Uma PR só, quando o dono pedir. Tarefas 112 a 117 em `tasks/todo.md` (seção "Ideia 5"). Especificação: `docs/redesenho/04-ideias.md`, seção 5, **com as mudanças do dono de 12/12** (abaixo). Fontes: `fluxui.dev/docs/theming` (Context7 `/websites/fluxui_dev`: o Flux lê `--color-accent`, `--color-accent-content` e `--color-accent-foreground`, claro em `@theme` e escuro em `@layer theme { .dark { … } }`; nos temas prontos, accent = 500, content = 600 no claro e 400 no escuro, foreground = branco ou o 950 nos tons claros) e a paleta do Tailwind 4.3.5 instalada (`node_modules/tailwindcss/theme.css`, em oklch, convertida aqui para hex sRGB; o teste da 113 é quem trava os valores).
+
+## Decisões do dono (12/12)
+
+- O Oceano continua padrão e não muda.
+- As outras opções vêm das cores de destaque do Flux (Tailwind 4), adaptadas aos 7 tokens que a paleta troca (`accent`, `accent-hover`, `accent-content`, `accent-foreground`, `accent-soft`, `bubble-out`, `quote`), claro e escuro, com os pares que o `ThemeTokensTest` já mede para o Oceano.
+- Seleção curta, sem cor que lembre estado (vermelho, âmbar, verde) nem a Automação.
+- O admin escolhe em Configuração › Empresa, vale para todos, só a cor de destaque. Cartões com prévia (botão primário, bolha da equipe, selo de não lidas) nos dois temas. Setting `accent_palette` (enum), `data-accent` no `<html>`, blocos `[data-accent=…]` e `.dark[data-accent=…]` no `app.css`.
+- Paleta que colide com a Automação troca `bot`/`bot-soft`, como o documento faz com a Violeta.
+
+## A escolha das cores (medida)
+
+Distância perceptual em OKLab (ΔE; 0 = igual). O piso é o que o Oceano já aceita hoje: accent↔bot 0,106 e bolha da equipe↔bolha do bot 0,025 no claro; 0,092 e 0,059 no escuro; accent↔`read` 0,113.
+
+| Candidata (tom de texto) | Perto de | ΔE | Veredito |
+|---|---|---|---|
+| Red, Orange, Amber, Yellow, Lime, Green, Emerald | estado (erro, aviso, ok) | por definição | fora (regra do dono) |
+| Rose-700 `#C70036` | `danger` `#BE1E2D` | 0,025 | fora: é o vermelho de erro |
+| Pink-700 `#C6005C` | `danger` | 0,070 | fora: abaixo do piso |
+| Sky-700 `#0069A8` | `read` `#006A8E` / Oceano | 0,043 / 0,069 | fora: é o tique de lida e quase o Oceano |
+| Cyan-700 `#007595` | `read` | 0,033 | fora |
+| Teal-700 `#00786F` | `ok` / `read` | 0,075 / 0,076 | fora: lembra "ok" |
+| Blue | Oceano | — | já é o padrão |
+| Violet-700 `#7008E7` | Purple-700 | 0,044 | uma das duas: fica a Purple (espaça melhor: Índigo↔Roxo 0,118, Roxo↔Fúcsia 0,102; com Violet seria 0,083) |
+| **Indigo**, **Purple**, **Fuchsia** | entre si e o Oceano | ≥ 0,102 | **ficam** |
+
+Resultado: **4 cartões: Oceano (padrão), Índigo, Roxo e Fúcsia.** Não há quinta cor que passe pelas regras: o que sobra fora da família roxa cai em estado, no `read` ou no próprio Oceano (ver P1).
+
+**Automação.** As três colidem com o `bot` violeta `#6440C4`: Índigo (accent 0,087, texto 0,075) e Roxo (texto 0,084) pelo accent; Fúcsia pela bolha (0,015 contra o piso 0,025). Regra única: **nas três paletas novas, `bot`/`bot-soft` vão para o ciano do documento** (`#0A6C7D`/`#E0F3F6` no claro, `#4FD0E0`/`#0E2C33` no escuro). Com a troca, accent↔bot fica entre 0,214 e 0,338 e bolha↔bolha entre 0,037 e 0,133, acima do piso. No Oceano a Automação segue violeta.
+
+## Valores finais
+
+Tom cru do Tailwind 4 entre parênteses; **derivado** = 950 (ou 900) misturado a 55 % sobre o `surface` escuro `#151D2A` (o 950 puro, ex. `#2F0D68`, é saturado demais para fundo de bolha; o Oceano também usa fundos próprios). O `quote` é o `accent-content`, como no Oceano. No claro `accent-soft` = `bubble-out` (o Oceano tem dois tons quase iguais, ΔE 0,01).
+
+| Paleta | Tema | `accent` | `accent-hover` | `accent-content` = `quote` | `accent-foreground` | `accent-soft` | `bubble-out` | `bot` / `bot-soft` |
+|---|---|---|---|---|---|---|---|---|
+| Oceano | claro | `#1763D1` | `#1354B5` | `#1450AB` | `#FFFFFF` | `#E3EEFF` | `#DDEBFF` | `#6440C4` / `#F0EBFF` |
+| Oceano | escuro | `#6FA8FF` | `#8AB9FF` | `#8DBBFF` | `#06172F` | `#14284A` | `#1B3358` | `#B9A4FF` / `#2A2147` |
+| Índigo | claro | `#4F39F6` (600) | `#432DD7` (700) | `#432DD7` (700) | `#FFFFFF` | `#E0E7FF` (100) | `#E0E7FF` (100) | `#0A6C7D` / `#E0F3F6` |
+| Índigo | escuro | `#7C86FF` (400) | `#A3B3FF` (300) | `#A3B3FF` (300) | `#1E1A4D` (950) | `#1A1B3D` (derivado do 950) | `#24255C` (derivado do 900) | `#4FD0E0` / `#0E2C33` |
+| Roxo | claro | `#9810FA` (purple-600) | `#8200DB` (700) | `#8200DB` (700) | `#FFFFFF` | `#F3E8FF` (100) | `#F3E8FF` (100) | `#0A6C7D` / `#E0F3F6` |
+| Roxo | escuro | `#C27AFF` (400) | `#DAB2FF` (300) | `#DAB2FF` (300) | `#3C0366` (950) | `#2A0F4B` (derivado) | `#3A195F` (derivado) | `#4FD0E0` / `#0E2C33` |
+| Fúcsia | claro | `#C800DE` (600) | `#A800B7` (700) | `#A800B7` (700) | `#FFFFFF` | `#FAE8FF` (100) | `#FAE8FF` (100) | `#0A6C7D` / `#E0F3F6` |
+| Fúcsia | escuro | `#ED6AFF` (400) | `#F4A8FF` (300) | `#F4A8FF` (300) | `#4B004F` (950) | `#330D3E` (derivado) | `#481855` (derivado) | `#4FD0E0` / `#0E2C33` |
+
+Contraste dos pares que o `ThemeTokensTest` mede (simulação com a mesma fórmula e as mesmas misturas do teste; todos ≥ 4,5:1, ícone/anel ≥ 3:1):
+
+| Par | Índigo claro / escuro | Roxo claro / escuro | Fúcsia claro / escuro |
+|---|---|---|---|
+| `accent-foreground` sobre `accent` | 6,46 / 5,12 | 5,54 / 5,38 | **4,66** / 5,74 |
+| `accent-content` sobre `canvas` | 7,53 / 9,26 | 6,58 / 10,45 | 5,84 / 10,54 |
+| `accent-content` sobre `bubble-out` | 6,57 / 6,99 | 5,99 / 7,95 | 5,39 / 7,74 |
+| `quote` sobre a caixa da citação na bolha | 5,76 / 7,92 | 5,24 / 9,00 | **4,72** / 8,87 |
+| `read` sobre `bubble-out` | 4,94 / 7,35 | 5,16 / 7,39 | 5,23 / 7,14 |
+| `ink-2` sobre `bubble-out` | 7,29 / 8,75 | 7,61 / 8,81 | 7,72 / 8,51 |
+| `bot` sobre `bot`/15 no `canvas` (ciano) | **4,56** / ok | **4,56** / ok | **4,56** / ok |
+
+O par mais justo de cada paleta está em negrito; o 4,56 do ciano é o valor do documento. A conta está reproduzida na tarefa 113 (o teste é a fonte da verdade; se algum valor cair abaixo, ajusta-se o tom um degrau, ex. fúcsia 700/800, e a tabela).
+
+## O que o código mostra (base das tarefas)
+
+- **Tokens.** `app.css` declara o claro em `@theme static` e o escuro em `@layer theme { .dark { … } }`, em hex. O `flux.css` (Flux 2.22) traz o seu `@theme`/`.dark` com zinc, que o nosso sobrescreve. `[data-flux-toast-dialog]` troca o `accent-content` fora de camada (continua valendo).
+- **`ThemeTokensTest` (risco central).** `themes()` tira o primeiro `.dark {…}` e lê **todo** `--color-x: #hex` restante do arquivo, valendo o último. Blocos `[data-accent=…]` virariam o "claro" do Oceano e quebrariam `test_bolha_da_equipe_tem_token_proprio_e_texto_legivel` (`#ddebff`). O parser precisa ler o claro só do `@theme static {…}` e o escuro só do `.dark {…}` de `@layer theme`, e cada paleta por cima. O teste só lê `#RRGGBB`: os blocos vão em hex literal (não `var(--color-indigo-600)` nem oklch).
+- **`wire:navigate` troca os atributos do `<html>`** (`replaceHtmlAttributes` em `livewire.esm.js`): a página nova traz o `data-accent` do servidor. Quem está logado pega a cor nova na próxima navegação, sem recarregar.
+- **Empresa.** `App\Livewire\Settings\Company` (`authorize('admin')` no `mount` e em cada ação) tem o painel Logotipo, que grava na hora (`saveLogo`), e o formulário "Nome e assinatura" com `save()` → `CompanySettings::save(array)`. `CompanySettings` usa `Setting::get/put` com chaves `company.*` e setters próprios (`setLogo`). `updated()` apaga o "Salvo.".
+- **Cartões com prévia.** A página Aparência já tem o padrão: `role="radiogroup"`, `<label>` com `<input type="radio" class="peer sr-only">`, miniatura SVG `aria-hidden` com hex fixos e `has-checked:border-accent has-checked:bg-accent-soft`. As miniaturas do Tema têm o azul do Oceano fixo (`#1763D1`/`#6FA8FF`).
+- **Layouts com `<html>`.** `layouts/app/sidebar` (app) e `layouts/auth/simple` (login, 2 etapas, Primeiros passos, Instalação; já lê `CompanySettings`). `errors/layout`, `restore/progress` e `welcome` rodam sem banco ou fora do app: ficam Oceano (sem `data-accent`, valem os tokens base).
+- **`theme-color`** do `partials/head` é `#1763D1` fixo. O violeta do bot só existe nos tokens (nenhum `#6440C4`/`#B9A4FF`/`#F0EBFF`/`#2A2147` fixo em views, JS ou PHP): a troca para o ciano alcança tudo.
+- **`.dark` fora do `<html>`:** só o `emoji-picker` (o JS põe `dark` no componente). Dentro dele o bloco `.dark` repõe o accent do Oceano, mas o seletor de emoji não usa token de accent: sem efeito visível. `auth/card` e `auth/split` têm `class="dark"` fixo, mas não são usados (só `auth/simple`).
+- **CSP.** `style-src 'self' 'unsafe-inline'`; script só do bundle; Alpine no build CSP (uma instrução por expressão, `ViewConventionsTest::test_expressao_de_evento_so_tem_uma_instrucao`).
+- **Regra de testes do projeto:** nada de `assertSee` com `data-`/classe. O `data-accent` do layout se confere no Chrome; o teste fica no valor (`CompanySettings::accentPalette()`) e no evento.
+
+## Arquitetura
+
+- **`App\Enums\AccentPalette`** (string): `OCEANO = 'oceano'`, `INDIGO = 'indigo'`, `ROXO = 'roxo'`, `FUCSIA = 'fucsia'`; `label()` ("Oceano", "Índigo", "Roxo", "Fúcsia") e `themeColor()` (o `accent` claro, só para a `<meta name="theme-color">`; o `ThemeTokensTest` confere que é igual ao do bloco CSS, como o `TagColor::swatch()`).
+- **`CompanySettings::accentPalette(): AccentPalette`** (`tryFrom` da chave `company.accent_palette`; ausente ou inválido → Oceano) e **`setAccentPalette(AccentPalette)`**. Setter próprio, fora de `save(array)`, que outros chamam.
+- **CSS:** depois do `.dark` em `@layer theme`, um par de blocos por paleta, **Oceano incluído** (repete os valores base, guardado por teste): `[data-accent="x"] { 7 tokens (+ bot, bot-soft) }` e `.dark[data-accent="x"] { os mesmos }`. Especificidade: no `<html class="dark" data-accent="x">` o composto (0,2,0) vence o `[data-accent]` e o `.dark` (0,1,0). Como o escuro exige `.dark` **no mesmo elemento**, um `<g data-accent="x">` dentro de página escura recebe os tokens **claros** da paleta, e um `<g class="dark" data-accent="x">` os escuros: é isso que faz a prévia "nos dois temas" funcionar sem repetir hex no PHP.
+- **Prévia** = miniatura SVG como a do Tema: fundos e texto base em hex fixos (canvas, surface, ink do claro e do escuro, como hoje), e só as partes da paleta com utilitário de token (`fill-accent`, `fill-accent-foreground`, `fill-bubble-out`): botão primário, bolha da equipe e selo de não lidas; metade clara num `<g data-accent>`, metade escura num `<g class="dark" data-accent>`. As miniaturas do Tema (Aparência) passam a usar `fill-accent` no mesmo esquema, com a paleta da empresa.
+- **Gravar e aplicar:** cartão escolhido grava na hora (como o Tema e o Logotipo, e o painel fica fora do formulário "Nome e assinatura"): `wire:model.live="accentPalette"` → `updatedAccentPalette()` com `authorize('admin')`, valida pelo enum (`Rule::enum`), grava e despacha `accent-changed` com `palette`. Um ouvinte no bundle (`window.addEventListener('accent-changed', …)` troca `document.documentElement.dataset.accent`): a cor muda na hora para quem escolheu, sem expressão Alpine. Os demais usuários pegam na próxima navegação ou recarga (sem broadcast; ver P3).
+- **Layout:** `data-accent="{{ CompanySettings::accentPalette()->value }}"` no `<html>` de `sidebar` e `auth/simple` (a tela de login mostra a cor do cliente, como já mostra o logo); `theme-color` claro vem de `themeColor()`. Sem script inline: o atributo vem pronto do servidor, sem piscar.
+- **Fica como está:** gráficos (`chart-*`) e mapa de calor (`heat-*`) seguem azuis (cor por série, validada para daltonismo); estado, `read`, etiquetas e categorias do editor de fluxo não mudam; páginas de erro e de restauração ficam Oceano.
+- **Sem auditoria** da troca: é cosmético, como o tema (as auditorias de Configuração são de acesso, contas, canais, backup). Se o dono quiser, é uma linha em `AuditAction`.
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Parser do `ThemeTokensTest` lê os blocos novos como o claro do Oceano | Alto (falso verde ou vermelho) | Tarefa 112 refaz o parser antes do CSS e prova que nada muda com o Oceano |
+| Bloco claro e escuro de uma paleta com tokens diferentes (um token "vaza" do tema errado) | Médio | Critério da 113: cada paleta tem os mesmos 9 tokens nos dois blocos; só os 7 permitidos + `bot`/`bot-soft` |
+| Ciano da Automação fica a 0,030 (claro) / 0,038 (escuro) do `read` | Baixo: o tique é ícone com forma (✓✓) ao lado da hora; é o valor do documento | Registrado; P2 |
+| Fúcsia: branco sobre accent 4,66 e citação 4,72 | Baixo (passa) | O teste trava; se o dono achar fraca, o accent sobe para 700 |
+| Cascata: `[data-accent]` fora de `@layer theme` venceria o `.dark` | Médio | Blocos dentro de `@layer theme`, depois do `.dark`; conferir no Chrome com `getComputedStyle` |
+| Utilitários `fill-*` não gerados | Baixo | Tailwind varre `../views`; conferir no `npm run build` |
+| Outra aba aberta fica na cor antiga até navegar | Baixo | Aceito (P3) |
+
+## Perguntas em aberto
+
+- **P1. Quantas cores.** As regras deixam 3 cores distintas além do Oceano (4 cartões). Uma quinta seria Violeta (a 0,044 do Roxo, quase igual) ou Rosa (a 0,070 do vermelho de erro). **Recomendação: ficar com 4 cartões** (Oceano, Índigo, Roxo, Fúcsia).
+- **P2. Automação nas paletas novas.** Ciano do documento (quase a cor do tique de lida) ou outra cor. **Recomendação: ciano do documento**; não há outra livre que fique longe das três paletas, do estado e do `read` ao mesmo tempo.
+- **P3. Aplicar para todos na hora** (broadcast pelo Reverb) ou na próxima navegação. **Recomendação: próxima navegação**; quem escolhe vê na hora.
+
+## Decisões tomadas no plano (sem pergunta)
+
+- Grava ao escolher o cartão (padrão do Tema e do Logotipo); o retorno é a própria cor mudando e o rádio marcado (sem "Salvo." no painel); sem auditoria.
+- Login e telas de Acesso seguem a paleta; erro/restauração ficam Oceano.
+- `theme-color` e miniaturas do Tema seguem a paleta; gráficos e mapa de calor não.
+- Nomes em português: Oceano, Índigo, Roxo, Fúcsia (`purple` do Tailwind = "Roxo"; "Violeta" fica livre para não confundir com o documento).
+
+## Consultas ao CodeGraph (checkout `C:/Projetos/chatbot`, branch `feat/cor-do-sistema`)
+
+1. `codegraph explore "ThemeTokensTest accent bot-soft contrast"` (voltou ruído do Bot; o teste foi lido do arquivo).
+2. `codegraph explore "Company CompanySettings Setting AccentPalette FluxAppearanceHash"` (saída não usada: `AccentPalette` não existe; a seguinte cobriu).
+3. `codegraph explore "App\\Livewire\\Settings\\Company App\\Settings\\CompanySettings App\\Models\\Setting"` (`Company`, `CompanySettings`, `Setting`, raio de impacto e testes: `CompanyPageTest`, `SettingsFormsTest`, `AccessibleNamesTest`, `CompanyLogoTest`).
+4. grep (fora do CodeGraph): `app.css` (tokens, `.dark`), `<html` nas views, `#1763D1` fixo, `flux.css`, `theme.css` do Tailwind, `replaceHtmlAttributes` do Livewire, CSP em `SecurityHeaders`.
+
+
 # PR B — Ideias 3 e 4: atalhos de teclado na Fila e ações no Ctrl+K
 
 Branch `feat/atalhos-e-acoes` (a partir de `origin/main`, com as Ideias 1 e 2 já na main). Uma PR só, quando o dono pedir. Tarefas 103 a 111 em `tasks/todo.md` (seção "PR B"). Especificação: `docs/redesenho/04-ideias.md`, seções 3 e 4. As tarefas seguem a recomendação da pergunta R1; se o dono escolher a outra opção, só a tarefa 111 muda.
