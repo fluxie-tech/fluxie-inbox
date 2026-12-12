@@ -2286,3 +2286,13 @@ Plano em `tasks/plan.md` (seção "Ideia 1"). Branch `feat/desfazer-transferir-e
 - [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
 - [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` nas tarefas [doubt].
 - [ ] Abrir a PR quando o dono pedir.
+
+## Correções da revisão (Ideia 1)
+Achados da revisão em `scratchpad/ideia1/revisao.md`. I2 (prazo do toast) fica com o dono.
+- [x] I1: `TranscriptQuery::EVENTS` ganha `transfer_undone` e `close_undone` (cenários no provider de `TranscriptQueryTest`; o filtro vive na consulta, não na linha do tempo).
+- [x] M-a: sem retrato quando não há ator (`CloseTicket`, `TransferTicket`); índice `messages (contact_id, channel_id, id)` com `create index concurrently`, como a migration `add_incoming_sent_at_index_to_messages`.
+- [x] M-b: `ticket_notes` do ticket criada na hora do evento ou depois recusa o desfazer.
+- [x] M-c: cenários "outro ticket aberto do par" e "setor que não recebe" no provider `recusas` (confirmados por mutação: M1 e M5 agora falham).
+- [x] M-d: `$undoableEventIds` (lista `#[Locked]`, até 10) no lugar de `$lastUndoableEventId`; clicar no aviso antigo não invalida o novo.
+- [x] Nits feitos: 1 (`Sector::lockForReceiving`) e 2 (aviso conferido no provider; cenários e teste duplicados saíram).
+- Nits pulados: 3 (bool da ação separado do id do evento), 4 (policy e ação repetem "mesmo ator e ativo") e 5 (duas abas): mexem em assinaturas e fora do que é barato.
