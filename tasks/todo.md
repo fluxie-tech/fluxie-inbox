@@ -1518,8 +1518,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Cada gráfico (setor, atendente, tendência, mapa de calor) ganha título descritivo e um `<details>` "Ver como tabela" visível, que mostra a tabela que hoje é só para leitor de tela (sem duplicar no leitor).
 - Mapa de calor com `heat-*` e a legenda "pouco → muito".
 **Critérios:**
-- [ ] "Ver como tabela" abre e fecha nos quatro gráficos, pelo teclado, e o leitor de tela encontra a tabela uma vez só.
-- [ ] A legenda do mapa tem texto, não só cor.
+- [x] "Ver como tabela" abre e fecha nos quatro gráficos, pelo teclado, e o leitor de tela encontra a tabela uma vez só. (`<details>` fechado por padrão com a tabela dentro; a tabela sr-only dos dois gráficos antigos saiu; linhas focáveis da T67 continuam; 44 px no toque. Enter abre, Espaço fecha, conferido no Chrome.)
+- [x] A legenda do mapa tem texto, não só cor. ("pouco" e "muito" ao redor de heat-0…5; as células usam heat-0…5.)
 **Verificação:** `--filter "BarChart|AgentChart|TrendChart|Heatmap"`; DevTools.
 **Arquivos:** `components/bar-chart.blade.php`, `components/agent-chart.blade.php`, `components/trend-chart.blade.php`, `components/heatmap.blade.php`
 **Testes que mudam:** `BarChartTest`, `AgentChartTest`, `TrendChartTest`, `HeatmapTest` (os que conferem o `sr-only`).
