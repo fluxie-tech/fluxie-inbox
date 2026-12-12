@@ -33,6 +33,12 @@ final class SlaClock
 
     public function __construct(private readonly BusinessHours $hours, private readonly TicketAlerts $alerts) {}
 
+    /** Segundos de expediente até o aviso (âmbar) de um prazo em minutos; a tela de Horário e SLA mostra o mesmo número. */
+    public static function warnSeconds(int $minutes): int
+    {
+        return (int) round($minutes * 60 * self::WARN_RATIO);
+    }
+
     /**
      * @return array{adopted: int, scheduled: int, warned: int, breached: int}
      */
@@ -124,7 +130,7 @@ final class SlaClock
 
             // A espera tem de ser a mesma de quando o vencimento foi calculado: se acabou ou recomeçou no meio, não grava.
             $scheduled += $this->open()->whereKey($ticket->id)->where('waiting_since', $since)->whereNull('sla_due_at')->update([
-                'sla_warn_at' => $hours->addBusinessSeconds($since, (int) round($seconds * self::WARN_RATIO)),
+                'sla_warn_at' => $hours->addBusinessSeconds($since, self::warnSeconds(CompanySettings::slaMinutes())),
                 'sla_due_at' => $hours->addBusinessSeconds($since, $seconds),
             ]);
         }

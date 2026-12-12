@@ -5,14 +5,18 @@
     @endphp
 
     <div class="mt-6 grid gap-5">
-        <x-panel title="Faixas de atendimento" subtitle="Várias faixas no mesmo dia permitem pausa de almoço. Dia sem faixa fica fechado. Sem nenhuma faixa, o atendimento conta como sempre aberto.">
+        <x-panel title="Faixas de atendimento" subtitle="Ligue "Aberto" nos dias de atendimento; várias faixas no mesmo dia permitem pausa de almoço. Dia desligado fica fechado. Sem nenhum dia aberto, o atendimento conta como sempre aberto.">
             <form wire:submit="saveHours">
                 @foreach (\App\Livewire\Settings\BusinessHoursPage::WEEKDAYS as $weekday => $label)
+                    @php($isOpen = $this->isDayOpen($weekday))
                     <div class="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-t-0" wire:key="day-{{ $weekday }}">
-                        <p data-day-name class="w-28 shrink-0 pt-1.5 text-sm font-medium text-ink">{{ $label }}</p>
+                        <div data-switch-row class="flex w-44 shrink-0 items-center gap-3">
+                            <flux:switch :checked="$isOpen" wire:change="setDayOpen({{ $weekday }}, $event.target.checked)" aria-label="{{ $label }}: aberto" />
+                            <p data-day-name class="text-sm font-medium text-ink">{{ $label }}</p>
+                        </div>
 
                         <div data-day-windows class="order-last w-full min-w-0 space-y-2 sm:order-none sm:w-auto sm:flex-1">
-                            @forelse ($days[$weekday] ?? [] as $index => $window)
+                            @forelse ($isOpen ? ($days[$weekday] ?? []) : [] as $index => $window)
                                 <div class="flex items-center gap-2" wire:key="day-{{ $weekday }}-{{ $index }}">
                                     <flux:input size="sm" type="time" wire:model="days.{{ $weekday }}.{{ $index }}.opens" aria-label="{{ $label }}: abre às" />
                                     <span class="text-xs text-ink-3">até</span>
@@ -28,7 +32,9 @@
                             @enderror
                         </div>
 
-                        <flux:button class="ms-auto" type="button" size="xs" variant="subtle" icon="plus" wire:click="addWindow({{ $weekday }})">Faixa</flux:button>
+                        @if ($isOpen)
+                            <flux:button class="ms-auto" type="button" size="xs" variant="subtle" icon="plus" wire:click="addWindow({{ $weekday }})">Faixa</flux:button>
+                        @endif
                     </div>
                 @endforeach
 
@@ -45,12 +51,19 @@
             <form wire:submit="saveSla">
                 <div class="flex flex-wrap items-start gap-4 p-4">
                     <div class="w-40">
-                        <flux:input type="number" min="1" max="1440" label="Minutos" wire:model="slaMinutes" />
+                        <flux:input type="number" min="1" max="1440" label="Minutos" wire:model.live.debounce.400ms="slaMinutes" />
                     </div>
                     <div class="w-52">
                         <flux:input type="number" min="1" max="100" label="Meta de SLA cumprido (%)" description="De 1 a 100%." wire:model="slaTargetPercent" />
                     </div>
                 </div>
+
+                <p class="px-4 pb-4 text-sm text-ink-2" aria-live="polite">
+                    @if ($slaPreview)
+                        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-warn" aria-hidden="true"></span>Âmbar a partir de {{ $slaPreview['warn'] }}</span>,
+                        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-danger" aria-hidden="true"></span>vermelho depois de {{ $slaPreview['due'] }}</span>.
+                    @endif
+                </p>
 
                 <div data-panel-footer class="flex items-center gap-3 border-t border-line px-4 py-3">
                     <flux:button type="submit" variant="primary" size="sm">Salvar prazo</flux:button>
