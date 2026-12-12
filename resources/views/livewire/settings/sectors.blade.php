@@ -23,6 +23,10 @@
                                 <p x-show="! editing" class="flex items-center gap-1 text-sm font-semibold text-ink">
                                     <span class="me-1 tabular-nums text-xs text-ink-3">{{ $loop->iteration }}</span>
                                     <span class="truncate">{{ $sector->name }}</span>
+                                    @if ($sector->status === \App\Enums\SectorStatus::DESATIVADO)
+                                        <x-status-badge :tone="$sector->status->tone()">{{ $sector->status->label() }}</x-status-badge>
+                                    @endif
+                                    <span class="ms-1 text-xs font-normal text-ink-3">{{ $sector->users_count }} {{ $sector->users_count === 1 ? 'pessoa' : 'pessoas' }}</span>
                                     <flux:button size="xs" variant="subtle" icon="pencil-square" class="min-h-6! min-w-6!" x-on:click="start()" aria-label="Renomear {{ $sector->name }}" />
                                 </p>
                                 <form x-show="editing" x-cloak class="flex items-center gap-1" x-on:submit.prevent="save({{ $sector->id }})" x-on:keydown.escape="cancel(@js($sector->name))">

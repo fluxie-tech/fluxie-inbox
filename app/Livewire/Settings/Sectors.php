@@ -122,8 +122,8 @@ class Sectors extends Component
             return;
         }
 
-        if ($new === SectorStatus::DESATIVADO && $sector->hasOpenTickets()) {
-            $this->addError('status.'.$id, 'Há tickets abertos neste setor. Transfira ou encerre antes de desativá-lo.');
+        if ($new === SectorStatus::DESATIVADO && ($count = $sector->openTicketsCount()) > 0) {
+            $this->addError('status.'.$id, 'Há '.$count.($count === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor. Transfira ou encerre antes de desativá-lo.');
 
             return;
         }
@@ -153,7 +153,7 @@ class Sectors extends Component
     public function render(): View
     {
         return view('livewire.settings.sectors', [
-            'sectors' => Sector::query()->orderBy('menu_order')->orderBy('id')->get(),
+            'sectors' => Sector::query()->withCount('users')->orderBy('menu_order')->orderBy('id')->get(),
             'statuses' => SectorStatus::cases(),
         ]);
     }

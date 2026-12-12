@@ -46,6 +46,26 @@ class SectorsPageTest extends TestCase
         $this->assertSame(SectorStatus::ATIVO, $sector->fresh()?->status);
     }
 
+    public function test_a_lista_traz_quantas_pessoas_tem_cada_setor_sem_consulta_por_setor(): void
+    {
+        $queries = function (int $sectors): int {
+            Sector::query()->delete();
+            $pessoas = User::factory()->count(2)->create();
+            Sector::factory()->count($sectors)->create()->each(fn (Sector $s) => $s->users()->attach($pessoas));
+
+            \DB::flushQueryLog();
+            \DB::enableQueryLog();
+            Livewire::actingAs($this->admin())->test(Sectors::class)
+                ->assertViewHas('sectors', fn ($lista) => $lista->every(fn (Sector $s) => $s->users_count === 2));
+            $total = count(\DB::getQueryLog());
+            \DB::disableQueryLog();
+
+            return $total;
+        };
+
+        $this->assertSame($queries(1), $queries(10));
+    }
+
     public function test_admin_lista_os_setores_na_ordem_do_menu(): void
     {
         Sector::factory()->create(['name' => 'Segundo', 'menu_order' => 2]);
