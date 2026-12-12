@@ -36,6 +36,8 @@ document.addEventListener('alpine:init', () => {
                 }
             });
             this.$watch('kinds', () => this.sync());
+            // Altura que o toast ocupa a partir da borda de baixo: o scroll-padding-bottom a desconta, e o foco por Tab não fica sob ele (app.css).
+            new ResizeObserver(() => this.measure()).observe(this.$el);
             this.sync();
         },
 
@@ -57,6 +59,13 @@ document.addEventListener('alpine:init', () => {
             return whatsappText(alertState().down);
         },
 
+        measure() {
+            const root = this.$el;
+            const covered = root.matches(':popover-open') ? Math.max(0, window.innerHeight - root.getBoundingClientRect().top) : 0;
+
+            document.documentElement.style.setProperty('--alert-toast-h', `${covered}px`);
+        },
+
         // Camada superior (`popover`): fica acima do toast do Flux e de diálogos que abrem depois; sem nada a mostrar, fecha.
         sync() {
             const root = this.$el;
@@ -67,8 +76,10 @@ document.addEventListener('alpine:init', () => {
 
             if (this.kinds.length === 0) {
                 root.matches(':popover-open') && root.hidePopover();
+                this.measure();
             } else if (!root.matches(':popover-open')) {
                 root.showPopover();
+                this.measure();
                 document.dispatchEvent(new CustomEvent('alert-toast-show'));
             }
         },
