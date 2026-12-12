@@ -1,4 +1,4 @@
-@props(['label', 'value' => null, 'note' => null, 'tone' => null])
+@props(['label', 'value' => null, 'note' => null, 'tone' => null, 'trend' => null])
 
 @php
     $valueTone = match ($tone) {
@@ -13,9 +13,14 @@
 <div data-stat {{ $attributes->class('rounded-xl border border-line bg-surface p-4') }}>
     <dt class="text-xs text-ink-3">{{ $label }}</dt>
     <dd class="mt-1">
-        <span data-stat-value class="tabular-nums text-2xl font-medium {{ $valueTone }}">{{ $value }}{{ $slot }}</span>
+        <span data-stat-value class="tabular-nums text-2xl font-semibold {{ $valueTone }}">{{ $value }}{{ $slot }}</span>
         @if ($note || isset($noteSlot))
-            <span data-stat-note class="block text-xs text-ink-3">{{ $note }}{{ $noteSlot ?? '' }}</span>
+            <span data-stat-note class="flex items-center gap-1 text-xs text-ink-3">
+                @if ($trend === 'up' || $trend === 'down')
+                    <flux:icon :name="$trend === 'up' ? 'arrow-up' : 'arrow-down'" variant="micro" class="size-3 shrink-0" aria-hidden="true" />
+                @endif
+                <span>{{ $note }}{{ $noteSlot ?? '' }}</span>
+            </span>
         @endif
     </dd>
 </div>

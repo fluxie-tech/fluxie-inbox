@@ -297,8 +297,8 @@ class AttendanceReportTest extends TestCase
         // Atuais: 5 e 20 min. Anterior: 10 min. O de 13h UTC de ontem (10h em Brasília) passa da hora de agora e fica fora do "ontem até agora".
         return [
             'hoje' => ['hoje', [2, 1], 'ontem até agora'],
-            '7' => ['7', [24, 48], '7 dias anteriores'],
-            '30' => ['30', [24, 48], '30 dias anteriores'],
+            '7' => ['7', [24, 48], 'os 7 dias anteriores'],
+            '30' => ['30', [24, 48], 'os 30 dias anteriores'],
         ];
     }
 
@@ -315,7 +315,8 @@ class AttendanceReportTest extends TestCase
 
         $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('period', $period)->viewData('notes');
 
-        $this->assertSame(["+100% vs {$label}", "+25% vs {$label}", "−50 pontos vs {$label}"], [$notes['opened'], $notes['median'], $notes['sla']]);
+        $this->assertSame(["+100 % sobre {$label}", "+25 % sobre {$label}", "−50 pontos sobre {$label}"], [$notes['opened']['text'], $notes['median']['text'], $notes['sla']['text']]);
+        $this->assertSame(['up', 'up', 'down'], [$notes['opened']['direction'], $notes['median']['direction'], $notes['sla']['direction']]);
     }
 
     public function test_sem_ticket_no_periodo_anterior_nao_ha_nota(): void
@@ -334,7 +335,8 @@ class AttendanceReportTest extends TestCase
 
         $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
 
-        $this->assertSame(['sem mudança vs 7 dias anteriores', null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
+        $this->assertSame(['sem mudança sobre os 7 dias anteriores', null, null], [$notes['opened']['text'], $notes['median'], $notes['sla']]);
+        $this->assertNull($notes['opened']['direction']);
     }
 
     public function test_importado_do_periodo_anterior_nao_conta_na_comparacao(): void
@@ -358,7 +360,7 @@ class AttendanceReportTest extends TestCase
 
         $notes = $this->notesFor();
 
-        $this->assertSame(['−50% vs 7 dias anteriores', '−50% vs 7 dias anteriores', '+100 pontos vs 7 dias anteriores'], [$notes['opened'], $notes['median'], $notes['sla']]);
+        $this->assertSame(['−50 % sobre os 7 dias anteriores', '−50 % sobre os 7 dias anteriores', '+100 pontos sobre os 7 dias anteriores'], [$notes['opened']['text'], $notes['median']['text'], $notes['sla']['text']]);
     }
 
     public function test_sem_diferenca_a_nota_diz_sem_mudanca(): void
@@ -366,7 +368,7 @@ class AttendanceReportTest extends TestCase
         $this->answered(24, 10);
         $this->answered(192, 10);
 
-        $this->assertSame(array_fill(0, 3, 'sem mudança vs 7 dias anteriores'), array_values($this->notesFor()));
+        $this->assertSame(array_fill(0, 3, 'sem mudança sobre os 7 dias anteriores'), array_column($this->notesFor(), 'text'));
     }
 
     public function test_um_ponto_de_diferenca_no_singular(): void
@@ -379,7 +381,7 @@ class AttendanceReportTest extends TestCase
             $this->answered(192, $minutes);
         }
 
-        $this->assertSame('+1 ponto vs 7 dias anteriores', $this->notesFor()['sla']);
+        $this->assertSame('+1 ponto sobre os 7 dias anteriores', $this->notesFor()['sla']['text']);
     }
 
     public function test_ticket_aberto_exatamente_no_inicio_conta_so_no_periodo_atual(): void
@@ -409,6 +411,6 @@ class AttendanceReportTest extends TestCase
 
         $page->assertSet('period', '7')->assertSee('Comercial')->assertSee('Ana')->assertSee('5 min 0 s')->assertSee('66,7%');
         $page->set('period', '30')->assertSee('6');
-        $page->set('period', 'hoje')->assertSee('Tickets abertos');
+        $page->set('period', 'hoje')->assertSee('Atendimentos');
     }
 }

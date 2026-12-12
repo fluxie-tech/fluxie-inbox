@@ -1,11 +1,14 @@
 <section class="mx-auto w-full max-w-[120rem] space-y-6 max-lg:p-0 p-6">
-    <x-page-header title="Relatórios" :subtitle="'Atendimento e SLA de primeira resposta ('.$sla.' min), a partir de '.$from->format('d/m/Y').'.'" />
+    <x-page-header title="Relatórios" :subtitle="'Atendimento e SLA de primeira resposta ('.$sla.' min, contado no horário de expediente), a partir de '.$from->format('d/m/Y').'.'" />
 
-    <flux:radio.group wire:model.live="period" variant="segmented" size="sm" aria-label="Período" class="mb-6! w-fit">
-        @foreach (\App\Livewire\Reports\Index::PERIODS as $value => $label)
-            <flux:radio :value="$value" :label="$label" />
-        @endforeach
-    </flux:radio.group>
+    {{-- Fixo ao rolar: abaixo da barra de cima no celular (`--top-bar-h` é 0 a partir de lg). --}}
+    <div class="sticky top-(--top-bar-h) z-10 -mx-1 bg-surface px-1 py-2">
+        <flux:radio.group wire:model.live="period" variant="segmented" size="sm" aria-label="Período" class="w-fit" data-test="reports-period">
+            @foreach (\App\Livewire\Reports\Index::PERIODS as $value => $label)
+                <flux:radio :value="$value" :label="$label" />
+            @endforeach
+        </flux:radio.group>
+    </div>
 
     {{-- Troca de período: o skeleton tem o formato do que vem (números e painéis), sem spinner de página. --}}
     <div wire:loading.delay wire:target="period" class="w-full space-y-6">
@@ -15,9 +18,9 @@
 
     <div wire:loading.remove.delay wire:target="period" class="space-y-6">
     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <x-stat label="Tickets abertos" :value="number_format($data['opened'], 0, ',', '.')" :note="$notes['opened']" />
-        <x-stat label="1ª resposta mediana (horário de expediente)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" :note="$notes['median']" />
-        <x-stat label="SLA cumprido (horário de expediente)" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" :note="$notes['sla']" />
+        <x-stat label="Atendimentos" :value="number_format($data['opened'], 0, ',', '.')" :note="$notes['opened']['text'] ?? null" :trend="$notes['opened']['direction'] ?? null" />
+        <x-stat label="Primeira resposta (mediana)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" :note="$notes['median']['text'] ?? null" :trend="$notes['median']['direction'] ?? null" />
+        <x-stat label="SLA cumprido" :value="$data['sla_percent'] === null ? '—' : number_format($data['sla_percent'], 1, ',', '.').'%'" :note="$notes['sla']['text'] ?? null" :trend="$notes['sla']['direction'] ?? null" />
         <x-stat
             label="Sem resposta além do SLA"
             :value="$data['overdue']"

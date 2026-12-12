@@ -1478,8 +1478,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Opção A: os 4 cartões de hoje com rótulos novos ("Atendimentos", "Primeira resposta (mediana)", "SLA cumprido", "Sem resposta além do SLA").
 - Outras opções: B acrescenta filtros de setor e atendente (`AttendanceReport` filtra: [doubt]); C troca para média e "tempo médio de atendimento".
 **Critérios:**
-- [ ] A variação aparece com seta e texto e some sem base, como hoje.
-- [ ] Rolar a página mantém o período à vista nas quatro larguras.
+- [x] A variação aparece com seta e texto e some sem base, como hoje.
+- [x] Rolar a página mantém o período à vista nas quatro larguras.
 **Verificação:** `--filter "ReportsMarkup|Stat|AttendanceReport|ReportsSla"`; DevTools.
 **Arquivos:** `livewire/reports/index.blade.php`, `components/stat.blade.php`, `app/Livewire/Reports/Index.php` (direção da variação)
 **Testes que mudam:** `StatTest` (se conferir marcação), `ReportsMarkupTest` (rótulos).

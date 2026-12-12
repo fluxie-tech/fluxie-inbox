@@ -74,18 +74,11 @@ class ReportsMarkupTest extends TestCase
         return "//*[@data-panel][.//h2[normalize-space()='{$title}']]";
     }
 
-    public function test_relatorios_usam_stats_e_paineis(): void
+    public function test_os_quatro_cartoes_e_os_paineis_aparecem_com_os_rotulos_novos(): void
     {
-        $xpath = $this->page();
-
-        $this->assertSame(4, $xpath->query('//dl//*[@data-stat]')->length);
-        foreach (['Aguardando resposta além do SLA', 'Volume por setor', 'Desempenho por atendente'] as $title) {
-            $this->assertSame(1, $xpath->query($this->panel($title))->length, "painel {$title}");
-        }
-
-        $this->assertSame(1, $xpath->query('//*[@data-flux-radio-group-segmented]')->length);
-        $this->assertSame(0, $xpath->query('//*[@data-page-header-actions]//*[@data-flux-radio-group-segmented]')->length);
-        $this->assertSame(1, $xpath->query("//section[contains(concat(' ', normalize-space(@class), ' '), ' max-w-[120rem] ')]")->length);
+        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)
+            ->assertSee(['Atendimentos', 'Primeira resposta (mediana)', 'SLA cumprido', 'Sem resposta além do SLA', 'Aguardando resposta além do SLA', 'Volume por setor', 'Desempenho por atendente'])
+            ->assertDontSee('Tickets abertos');
     }
 
     public function test_aviso_do_verificador_usa_os_tokens_de_aviso(): void

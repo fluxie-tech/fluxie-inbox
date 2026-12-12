@@ -45,7 +45,7 @@ class Index extends Component
             'data' => $data,
             'trend' => $period === 'hoje' ? null : $report->dailySla($data['responses'], $sla, $from, $now),
             'heatmap' => $report->heatmap($from->setTimezone($zone), $now->setTimezone($zone)),
-            'notes' => $this->notes($data, $previous, $period === 'hoje' ? 'ontem até agora' : self::PERIODS[$period].' anteriores'),
+            'notes' => $this->notes($data, $previous, $period === 'hoje' ? 'ontem até agora' : 'os '.self::PERIODS[$period].' anteriores'),
             'sla' => $sla,
             'target' => CompanySettings::slaTargetPercent(),
             'schedulerStale' => $this->schedulerStale(),
@@ -54,15 +54,15 @@ class Index extends Component
     }
 
     /**
-     * Abertos e mediana em % relativa, SLA em pontos; sem base (anterior nulo ou zero) fica sem nota.
+     * Atendimentos e mediana em % relativa, SLA em pontos; sem base (anterior nulo ou zero) fica sem nota. `direction` é a seta do cartão (sem mudança, nenhuma).
      *
      * @param  array{opened: int, median_seconds: int|null, sla_percent: float|null}  $data
      * @param  array{opened: int, median_seconds: int|null, sla_percent: float|null}  $previous
-     * @return array{opened: string|null, median: string|null, sla: string|null}
+     * @return array{opened: array{text: string, direction: 'up'|'down'|null}|null, median: array{text: string, direction: 'up'|'down'|null}|null, sla: array{text: string, direction: 'up'|'down'|null}|null}
      */
     private function notes(array $data, array $previous, string $label): array
     {
-        $relative = fn (?int $current, ?int $before): ?string => $current === null || ! $before ? null : self::change((int) round(($current - $before) / $before * 100), '%', $label);
+        $relative = fn (?int $current, ?int $before): ?array => $current === null || ! $before ? null : self::change((int) round(($current - $before) / $before * 100), ' %', $label);
         $points = $data['sla_percent'] === null || $previous['sla_percent'] === null ? null : (int) round($data['sla_percent'] - $previous['sla_percent']);
 
         return [
@@ -72,12 +72,16 @@ class Index extends Component
         ];
     }
 
-    /** "+12% vs 7 dias anteriores", "−5% ..." (sinal de menos de verdade) ou, sem diferença, "sem mudança vs ...". */
-    private static function change(int $delta, string $unit, string $label): string
+    /**
+     * "+12 % sobre os 7 dias anteriores", "−5 % ..." (sinal de menos de verdade) ou, sem diferença, "sem mudança sobre ...".
+     *
+     * @return array{text: string, direction: 'up'|'down'|null}
+     */
+    private static function change(int $delta, string $unit, string $label): array
     {
         $text = $delta > 0 ? "+{$delta}" : '−'.abs($delta);
 
-        return ($delta === 0 ? 'sem mudança' : $text.$unit).' vs '.$label;
+        return ['text' => ($delta === 0 ? 'sem mudança' : $text.$unit).' sobre '.$label, 'direction' => $delta === 0 ? null : ($delta > 0 ? 'up' : 'down')];
     }
 
     /** A rotina de SLA grava a batida a cada minuto; sem batida nos últimos 3 minutos (ou nunca), os alertas podem estar parados. */

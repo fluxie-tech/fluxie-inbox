@@ -912,9 +912,9 @@ html:has([data-page-layout]) {
     ui-switch { position: relative; }
     ui-switch::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
     input[type="range"] { min-height: 2.75rem; }
-    /* Densidade da Fila em Aparência: os itens do segmentado (40 no trilho de 44) ganham os 44 pelo mesmo `::before`. */
-    [data-test="queue-density-segmented"] [data-flux-radio-segmented] { position: relative; }
-    [data-test="queue-density-segmented"] [data-flux-radio-segmented]::before { content: ""; position: absolute; inset-inline: 0; top: -.125rem; bottom: -.125rem; }
+    /* Densidade da Fila em Aparência e período de Relatórios: os itens do segmentado (40 no trilho de 44) ganham os 44 pelo mesmo `::before`. */
+    :is([data-test="queue-density-segmented"], [data-test="reports-period"]) [data-flux-radio-segmented] { position: relative; }
+    :is([data-test="queue-density-segmented"], [data-test="reports-period"]) [data-flux-radio-segmented]::before { content: ""; position: absolute; inset-inline: 0; top: -.125rem; bottom: -.125rem; }
     /* "Limpar campo" dos campos com `clearable`: o botão xs tem 24 px; no toque, 44. */
     [data-flux-clear-button] { width: 2.75rem; height: 2.75rem; }
     /* Abas Mensagem/Nota privada do compositor: o mesmo trilho de 44 e itens de 40 do segmentado do Flux. */
