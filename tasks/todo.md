@@ -1799,9 +1799,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Canais: um cartão por número com estado (Conectado `ok` / Desconectado `danger` / Aguardando QR `warn`, selo e texto), número, sessão em mono e as ações de hoje; "Reconectar" mostra o QR no próprio cartão; "Desconectar" com `x-confirm-dialog`.
 - Google Contatos: estado da conexão, conta e as ações de hoje (conectar, reconectar, desconectar). "Última sincronização" só com a decisão 32 = C.
 **Critérios:**
-- [ ] Todas as ações do cartão (renomear, desativar, importar histórico, QR, pareamento por código) funcionam como hoje.
-- [ ] Estado por selo e texto, não só cor; a 390 o cartão e o QR cabem.
-- [ ] (Checkpoint N) Checkbox "Importar histórico" (18x18) e interruptor (32x20) com alvo de 24 px ou mais (WCAG 2.5.8), por espaçamento ou área de clique maior.
+- [x] Todas as ações do cartão (renomear, desativar, importar histórico, QR, pareamento por código) funcionam como hoje.
+- [x] Estado por selo e texto, não só cor; a 390 o cartão e o QR cabem.
+- [x] (Checkpoint N) Checkbox "Importar histórico" (18x18) e interruptor (32x20) com alvo de 24 px ou mais (WCAG 2.5.8), por espaçamento ou área de clique maior.
 **Verificação:** `--filter "ChannelsScreen|ChannelsCalls|ChannelCardCalls|ChannelCardDesativado|InactiveChannel|GoogleConnection|GoogleAutoCreateSetting"` + `tests/js/channel-qr-options`; DevTools como admin.
 **Arquivos:** `livewire/settings/channels.blade.php`, `livewire/settings/channel-card.blade.php`, `livewire/settings/google-contacts.blade.php`
 **Depende de:** 75
