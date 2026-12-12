@@ -56,7 +56,7 @@ class NavigationTest extends TestCase
         $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Equipe', 'Relatórios', 'Automação', 'Auditoria'], $this->primaryLabels(UserRole::ADMIN));
     }
 
-    /** O "Mais" da barra inferior do celular: o que a barra não mostra, só o que o papel pode abrir (Sair é o botão da folha, não um destino). */
+    /** O "Mais" da barra inferior do celular: o que a barra não mostra, só o que o papel pode abrir (Sair é o botão da folha, não um destino). A Automação só abre no computador (decisão 30): não aparece aqui. */
     #[DataProvider('moreByRole')]
     public function test_mais_lista_so_o_que_o_papel_abre(UserRole $role, array $expected): void
     {
@@ -72,8 +72,8 @@ class NavigationTest extends TestCase
 
         return [
             'atendente' => [UserRole::ATENDENTE, $account],
-            'supervisor' => [UserRole::SUPERVISOR, [['Equipe', 'team'], ['Relatórios', 'relatorios'], ['Automação', 'automacao'], ['Auditoria', 'auditoria'], ['Configuração', 'configuracoes.respostas'], ...$account]],
-            'admin' => [UserRole::ADMIN, [['Equipe', 'team'], ['Relatórios', 'relatorios'], ['Automação', 'automacao'], ['Auditoria', 'auditoria'], ['Configuração', 'configuracoes.setores'], ...$account]],
+            'supervisor' => [UserRole::SUPERVISOR, [['Equipe', 'team'], ['Relatórios', 'relatorios'], ['Auditoria', 'auditoria'], ['Configuração', 'configuracoes.respostas'], ...$account]],
+            'admin' => [UserRole::ADMIN, [['Equipe', 'team'], ['Relatórios', 'relatorios'], ['Auditoria', 'auditoria'], ['Configuração', 'configuracoes.setores'], ...$account]],
         ];
     }
 
@@ -98,8 +98,6 @@ class NavigationTest extends TestCase
     public static function currentInMore(): array
     {
         return [
-            'automação' => ['/automacao', ['Automação']],
-            'editor de automação' => ['/automacao/1', ['Automação']],
             'configuração' => ['/configuracoes/horario', ['Configuração']],
             'retorno do Google' => ['/configuracoes/google/callback', ['Configuração']],
             'segurança' => ['/settings/security', ['Minha conta']],

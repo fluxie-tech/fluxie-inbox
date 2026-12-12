@@ -4,6 +4,7 @@
 import { CATEGORIES, blockNames, categoryOf, clampToViewport, errorNodeIds, errorText, linkChoices, moveText } from './flow-editor/appearance.js';
 import { BLOCKS, PALETTE_SHORTCUTS, outputsFor } from './flow-editor/nodes.js';
 import { messagesOf, withMessages } from './flow-editor/serialize.js';
+import { DESKTOP, startWhenDesktop } from './flow-editor/viewport.js';
 import { token, variableChoices } from './flow-editor/variables.js';
 import { insertAt } from './composer-insert.js';
 import { shown } from './shown.js';
@@ -52,7 +53,7 @@ whenAlpineInit(() => {
             panel: 'props', // `props` (propriedades do bloco) ou `test` (conversa de teste)
             clock: 'real', // `real`, `aberto` ou `fechado`: o "agora" do teste
 
-            async init() {
+            init() {
                 config = JSON.parse(this.$el.dataset.config);
                 this.sectors = config.sectors;
                 this.tags = config.tags;
@@ -63,6 +64,11 @@ whenAlpineInit(() => {
                 this.builtinVariables = config.variables;
                 this.messages = messagesOf(config.graph);
 
+                // Abaixo de 1024 px a tela mostra o aviso e o editor nem é iniciado; ao girar o tablet ele inicia sem recarregar.
+                startWhenDesktop(window.matchMedia(DESKTOP), () => this.boot());
+            },
+
+            async boot() {
                 try {
                     const { createEditor } = await import('./flow-editor/editor.js');
 
@@ -345,6 +351,11 @@ whenAlpineInit(() => {
             /** Atalhos do canvas; em campo de texto a tecla é do campo. */
             shortcut(event) {
                 const target = event.target;
+
+                // Escondido (abaixo de 1024 px) o editor não age: nem apagar bloco nem desfazer.
+                if (!window.matchMedia(DESKTOP).matches) {
+                    return;
+                }
 
                 if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName) || target?.isContentEditable) {
                     return;

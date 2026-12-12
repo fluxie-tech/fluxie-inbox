@@ -104,6 +104,9 @@ class Navigation
     /** As rotas que a barra inferior do celular mostra direto; o resto cai no "Mais". */
     private const BAR_ROUTES = ['inbox', 'contatos', 'historico'];
 
+    /** Só abrem no computador (a partir de `lg`): o "Mais" não as lista; a sidebar e a busca Ctrl+K continuam com elas (a tela avisa no celular). */
+    private const DESKTOP_ONLY_ROUTES = ['automacao'];
+
     /**
      * O que a folha "Mais" da barra inferior lista: os destinos da barra lateral que a barra inferior não mostra, a entrada de Configuração,
      * Minha conta e Aparência, só o que o usuário pode abrir. O "Sair" não é destino: é o botão da própria folha.
@@ -112,7 +115,7 @@ class Navigation
      */
     public function more(User $user): array
     {
-        $more = array_values(array_filter($this->primary($user), fn (NavItem $item): bool => ! in_array($item->route, self::BAR_ROUTES, true)));
+        $more = array_values(array_filter($this->primary($user), fn (NavItem $item): bool => ! in_array($item->route, [...self::BAR_ROUTES, ...self::DESKTOP_ONLY_ROUTES], true)));
         $entry = $this->settingsEntry($user);
 
         if ($entry !== null) {

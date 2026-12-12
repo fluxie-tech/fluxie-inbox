@@ -1,4 +1,7 @@
-<section class="mx-auto w-full max-w-[120rem] space-y-6 max-lg:p-0 p-6">
+<section class="mx-auto w-full max-w-[120rem] max-lg:p-0 p-6">
+    <x-desktop-only />
+
+    <div class="space-y-6 max-lg:hidden">
     <x-page-header title="Automação" subtitle="A Automação conversa com o cliente no pré-atendimento e entrega o ticket à fila do setor. Cada número usa uma automação ativa.">
         <flux:button size="sm" variant="primary" icon="plus" wire:click="$set('showNew', true)">Nova automação</flux:button>
     </x-page-header>
@@ -69,9 +72,9 @@
                     <div class="mt-3 flex flex-wrap gap-2">
                         @foreach ($channels as $channel)
                             @if ($channel->workflow_id === $workflow->id)
-                                <flux:button size="sm" variant="primary" icon="check" wire:click="deactivate({{ $channel->id }})">Ativo em {{ $channel->name }}{{ $channel->phoneLabel() ? ' · '.$channel->phoneLabel() : '' }}</flux:button>
+                                <flux:button size="sm" variant="primary" icon="check" class="h-auto! min-h-8 max-w-full whitespace-normal! text-start" wire:click="deactivate({{ $channel->id }})">Ativo em {{ $channel->name }}{{ $channel->phoneLabel() ? ' · '.$channel->phoneLabel() : '' }}</flux:button>
                             @else
-                                <flux:button size="sm" wire:click="activate({{ $workflow->id }}, {{ $channel->id }})">
+                                <flux:button size="sm" class="h-auto! min-h-8 max-w-full whitespace-normal! text-start" wire:click="activate({{ $workflow->id }}, {{ $channel->id }})">
                                     Ativar em {{ $channel->name }}{{ $channel->phoneLabel() ? ' · '.$channel->phoneLabel() : '' }}@if ($channel->workflow_id !== null) (troca a atual) @endif
                                 </flux:button>
                             @endif
@@ -97,4 +100,5 @@
             @endforelse
         </ul>
     </x-panel>
+    </div>
 </section>

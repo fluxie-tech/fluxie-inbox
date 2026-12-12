@@ -50,6 +50,25 @@ class AutomationIndexTest extends TestCase
         $this->actingAs($this->user)->get('/automacao')->assertOk()->assertSee('Automação');
     }
 
+    /** Decisão 30: abaixo de 1024 px a página é só o aviso e o caminho para a Fila (o CSS esconde o resto; o servidor serve a página igual). */
+    #[DataProvider('paginasDaAutomacao')]
+    public function test_pagina_da_automacao_traz_o_aviso_e_o_botao_para_a_fila(string $rota): void
+    {
+        $workflow = $this->published();
+        $url = $rota === 'automacao' ? route($rota) : route($rota, $workflow);
+
+        $this->actingAs($this->user)->get($url)
+            ->assertOk()
+            ->assertSee('A Automação abre só no computador')
+            ->assertSee('href="'.route('inbox').'"', false);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function paginasDaAutomacao(): array
+    {
+        return ['lista' => ['automacao'], 'editor' => ['automacao.editar']];
+    }
+
     public function test_cria_automacao_vazia_e_do_modelo(): void
     {
         $this->page()->set('newName', 'Triagem')->set('template', 'em_branco')->call('create')->assertHasNoErrors();

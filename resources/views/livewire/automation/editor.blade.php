@@ -9,7 +9,9 @@
     {{-- O Alpine do editor só é carregado aqui. A página abre por carga completa (o link em automation/index não usa wire:navigate): o módulo executa antes do Livewire iniciar o Alpine e registra `flowEditor` em `alpine:init`. --}}
     @vite('resources/js/flow-editor.js')
 
-    <header data-editor-header class="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-6 py-4">
+    <x-desktop-only />
+
+    <header data-editor-header class="max-lg:hidden flex flex-wrap items-center gap-3 border-b border-line bg-surface px-6 py-4">
         <div class="min-w-40 flex-1">
             <a href="{{ route('automacao') }}" wire:navigate class="inline-flex min-h-8 items-center text-xs text-ink-3 hover:text-ink hover:underline">← Automação</a>
             <div class="flex min-w-0 items-center gap-2">
@@ -33,11 +35,11 @@
     </p>
 
     @error('graph')
-        <p class="border-b border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger" role="alert">{{ $message }}</p>
+        <p class="border-b border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger max-lg:hidden" role="alert">{{ $message }}</p>
     @enderror
 
     {{-- Altura mínima: com as faixas de aviso, o canvas não some (a página rola em tela baixa). --}}
-    <div class="flex min-h-64 flex-1">
+    <div class="flex min-h-64 flex-1 max-lg:hidden">
         <aside class="w-36 shrink-0 space-y-1 overflow-y-auto border-e border-line bg-surface p-3" aria-label="Blocos">
             <p class="text-xs font-semibold text-ink-3">Adicionar bloco</p>
             <template x-for="(block, index) in palette" x-bind:key="block.key">
