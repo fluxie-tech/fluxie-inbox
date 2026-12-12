@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Sla;
 
-use App\Livewire\Audit\Index as AuditIndex;
 use App\Models\TicketEvent;
 use App\Support\TicketEventText;
 use Tests\TestCase;
@@ -12,7 +11,6 @@ class SlaEventTextTest extends TestCase
     public function test_rotulo_do_sla_estourado(): void
     {
         $this->assertSame('SLA estourado', TicketEventText::label('sla_breached'));
-        $this->assertSame('SLA estourado', AuditIndex::typeLabel('sla_breached'));
         $this->assertArrayHasKey('sla_breached', TicketEventText::TYPES);
     }
 

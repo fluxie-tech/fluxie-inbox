@@ -18,25 +18,6 @@ final class TicketTimeline
     /** Eventos de conversa: a conversa já está na tela, então a linha do tempo só mostra o que mudou o ticket. */
     public const CONVERSATION = ['message_in', 'message_out', 'after_hours_reply', 'media_purged'];
 
-    private const VERBS = [
-        'opened' => 'abriu o ticket',
-        'claimed' => 'assumiu',
-        'closed' => 'encerrou',
-        'transferred' => 'transferiu',
-        'reassigned' => 'reatribuiu',
-        'taken_over' => 'assumiu a conversa',
-        'merged' => 'mesclou o ticket',
-        'sla_breached' => 'estourou o SLA',
-        'message_reacted' => 'reagiu a uma mensagem',
-        'message_edited' => 'editou uma mensagem',
-        'message_revoked_by_agent' => 'apagou uma mensagem para todos',
-        'note_deleted' => 'apagou uma nota privada',
-        'note_restored' => 'restaurou uma nota privada',
-        'tag_added' => 'adicionou a etiqueta',
-        'tag_removed' => 'removeu a etiqueta',
-        'opened_by_agent' => 'iniciou a conversa',
-    ];
-
     /** Por que o bot passou o ticket para a equipe. `fluxo` (o bloco Transferir) e motivo desconhecido não levam sufixo. */
     private const HANDOFF_REASONS = [
         'sair' => 'cliente pediu atendente',
@@ -159,7 +140,7 @@ final class TicketTimeline
             };
         }
 
-        $verb = self::VERBS[$event->type] ?? mb_strtolower(TicketEventText::label($event->type));
+        $verb = TicketEventText::VERBS[$event->type] ?? mb_strtolower(TicketEventText::label($event->type));
 
         return trim($actorName.' '.$verb.($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail));
     }

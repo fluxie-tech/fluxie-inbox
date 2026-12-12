@@ -74,8 +74,8 @@ class HistoryTimelineTest extends TestCase
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'message_out', 'actor_user_id' => $this->agent->id, 'payload' => ['message_id' => 56]]);
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(AuditIndex::class)
-            ->assertSee('Mensagem recebida')
-            ->assertSee('Mensagem enviada')
+            ->assertSee('recebeu uma mensagem')
+            ->assertSee('enviou uma mensagem')
             ->assertDontSee('message_id');
     }
 
@@ -99,7 +99,7 @@ class HistoryTimelineTest extends TestCase
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(AuditIndex::class)
             ->assertSee('algo_novo')
-            ->assertSee('Automação iniciou o atendimento')
+            ->assertSee('iniciou o atendimento')
             ->assertDontSee('coisa')
             ->assertDontSee('workflow_version_id');
     }

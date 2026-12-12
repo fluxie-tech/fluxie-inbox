@@ -61,14 +61,6 @@ class AuditPageTest extends TestCase
         );
     }
 
-    public function test_cabecalho_do_supervisor_nao_reserva_o_espaco_das_abas(): void
-    {
-        $html = $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/auditoria')->getContent();
-
-        $this->assertStringNotContainsString('<div class="mt-3.5">', $html);
-        $this->assertMatchesRegularExpression('#<div data-page-header[^>]*pb-3\.5#', $html);
-    }
-
     public function test_supervisor_ve_o_item_auditoria_no_menu(): void
     {
         $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
@@ -81,7 +73,7 @@ class AuditPageTest extends TestCase
         $this->event('closed', $ana, ['reason' => 'manual', 'close_reason_id' => CloseReason::query()->where('name', 'Resolvido')->value('id'), 'summary' => 'Cotacao enviada'], now()->subHour());
         $this->event('claimed', $ana, null, now());
 
-        $this->page()->assertSeeInOrder(['Assumido', 'Encerrado'])
+        $this->page()->assertSeeInOrder(['assumiu', 'encerrou'])
             ->assertSee('Ana Atendente')->assertSee('2026-000')
             ->assertSee('Cotacao enviada')->assertSee('Resolvido');
     }
@@ -145,29 +137,25 @@ class AuditPageTest extends TestCase
         $this->assertMatchesRegularExpression('#<a href="[^"]*/inbox"[^>]*>\s*2026-000902\s*</a>#', $html);
     }
 
-    private function xpath(string $html): \DOMXPath
+    public function test_acao_aparece_como_verbo_inclusive_a_do_sla(): void
     {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->event('sla_breached', null, ['waiting_since' => '2026-10-30T13:00:00+00:00', 'due_at' => '2026-10-30T13:10:00+00:00']);
+        $this->event('sla_alarm_muted', User::factory()->create());
 
-        return new \DOMXPath($dom);
+        $this->page()->assertSee('estourou o SLA')->assertSee('silenciou o alarme do SLA');
     }
 
-    public function test_auditoria_em_tabela_larga_num_painel(): void
+    public function test_detalhe_longo_fica_recolhido_e_o_curto_aparece_direto(): void
     {
-        $event = $this->event('claimed', User::factory()->create(['name' => 'Ana Atendente']));
-        $xpath = $this->xpath($this->page()->html());
+        $longo = str_repeat('Cliente pediu segunda via e prazo. ', 4);
+        $this->event('closed', null, ['reason' => 'manual', 'summary' => $longo]);
 
-        $this->assertSame(1, $xpath->query("//section[contains(concat(' ', normalize-space(@class), ' '), ' max-w-[120rem] ')]")->length);
-        $this->assertSame(1, $xpath->query('//*[@data-panel]//table[caption[normalize-space()="Eventos de tickets"]]')->length);
-        $columns = array_map(fn (\DOMNode $th): string => trim($th->textContent), iterator_to_array($xpath->query('//*[@data-panel]//table//th')));
-        $this->assertSame(['Data e hora', 'Usuário', 'Ação', 'Ticket', 'Detalhe'], $columns);
+        $this->page()->assertSee('Ver detalhe')->assertSee(trim($longo));
 
-        $row = $xpath->query('//*[@data-panel]//tr[@*[name()="wire:key"]="event-'.$event->id.'"]');
-        $this->assertSame(1, $row->length);
-        $badge = $xpath->query('.//*[@data-status-tone="neutral"]', $row->item(0));
-        $this->assertSame(1, $badge->length);
-        $this->assertSame('Assumido', trim($badge->item(0)->textContent));
+        TicketEvent::query()->delete();
+        $this->event('closed', null, ['reason' => 'manual', 'summary' => 'Resolvido na hora']);
+
+        $this->page()->assertDontSee('Ver detalhe')->assertSee('Resolvido na hora');
     }
 
     public function test_auditoria_vazia_diz_que_nao_ha_evento(): void
