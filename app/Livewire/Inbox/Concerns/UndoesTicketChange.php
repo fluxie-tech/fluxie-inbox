@@ -13,9 +13,12 @@ use Livewire\Attributes\On;
  */
 trait UndoesTicketChange
 {
-    /** Os eventos das últimas transferências e encerramentos que ofereceram "Desfazer" (avisos empilhados); o clique só vale para um deles. */
+    /**
+     * Os eventos das últimas transferências e encerramentos que ofereceram "Desfazer" (avisos empilhados); o clique só vale para um deles.
+     *
+     * @var list<int>
+     */
     #[Locked]
-    /** @var list<int> */
     public array $undoableEventIds = [];
 
     /** O aviso de 6 s; com `$undoEventId`, traz o "Desfazer" que chama `undo` (ação feita na triagem da Automação não se desfaz: sem id). */
