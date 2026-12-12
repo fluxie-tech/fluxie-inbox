@@ -10,7 +10,8 @@
 
         {{-- O `inboxModal` dá ao diálogo o nome do primeiro h2 com id (o Flux não dá); não há campo, então nada barra o Esc. --}}
         <div x-data="inboxModal" class="contents">
-        <x-loading-region target="show">
+        {{-- O evento chega como `$wire.call('__dispatch', …)` (Livewire): é esse o nome que o `wire:target` casa, e não `show`. --}}
+        <x-loading-region target="__dispatch">
             <x-slot:skeleton><x-skeleton-rows shape="table" :rows="10" /></x-slot:skeleton>
 
             <div class="flex h-[80dvh] min-h-0 flex-col lg:h-dvh">
