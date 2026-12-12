@@ -100,6 +100,10 @@
 
     <livewire:inbox.new-conversation defer :key="'new-conversation'" />
 
+    @if ($shortcuts)
+        @include('livewire.inbox.partials.shortcuts-help')
+    @endif
+
     {{-- A folha do atendimento anterior (aberta pelo cartão de "Atendimentos anteriores"): fora do <aside> dos detalhes, que some e volta com a conversa. --}}
     <livewire:inbox.previous-ticket :key="'previous-ticket'" />
 
