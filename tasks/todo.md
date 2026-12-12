@@ -1966,8 +1966,8 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
 - **Fica de fora desta tarefa:** nenhum cartão aponta para o componente ainda. O link e o gatilho mudam juntos na 87, então a tela de hoje não muda aqui.
 - **Nada passa por `Inbox::open()`:** ele zera rascunho e anexos e marca como visto.
 **Critérios:**
-- [ ] O componente recebe o ticket só quando a pessoa o lê no histórico. Ticket de outro setor para o atendente, ticket ainda aberto ou id inexistente dão "Este atendimento não está disponível": sem 403 e sem derrubar a Fila (data provider com os papéis).
-- [ ] Abrir a folha não grava nada: o visto (`agent_seen_at`), os `ticket_events` e o ticket aberto no Inbox continuam como estavam.
+- [x] O componente recebe o ticket só quando a pessoa o lê no histórico. Ticket de outro setor para o atendente, ticket ainda aberto ou id inexistente dão "Este atendimento não está disponível": sem 403 e sem derrubar a Fila (data provider com os papéis).
+- [x] Abrir a folha não grava nada: o visto (`agent_seen_at`), os `ticket_events` e o ticket aberto no Inbox continuam como estavam.
 **Verificação:** `--filter PreviousTicket`; suíte inteira.
 **Arquivos:** `app/Livewire/Inbox/PreviousTicket.php` (novo), `resources/views/livewire/inbox/previous-ticket.blade.php` (novo), `tests/Feature/Inbox/PreviousTicketTest.php` (novo)
 **Testes que mudam:** só o novo `PreviousTicketTest`: um teste de permissão com data provider e um de "não grava nada".
