@@ -5,7 +5,7 @@
 
 <div>
     {{-- 640 px a partir de `lg` (a largura do painel do Histórico); abaixo é a folha da Fase 3 (sheet-history.js). Sem padding do flyout: o cabeçalho, a conversa e o rodapé ocupam a altura toda. --}}
-    <flux:modal name="previous-ticket" variant="flyout" position="right" class="sheet w-full p-0! max-lg:max-w-none lg:max-w-[40rem]" data-testid="previous-ticket-sheet" :closable="false">
+    <flux:modal name="previous-ticket" variant="flyout" position="right" class="sheet w-full p-0! max-lg:max-w-none lg:max-w-[40rem]" data-testid="previous-ticket-sheet" :closable="false" wire:close="hide">
         <x-flyout-close />
 
         {{-- O `inboxModal` dá ao diálogo o nome do primeiro h2 com id (o Flux não dá); não há campo, então nada barra o Esc. --}}

@@ -78,6 +78,21 @@ class PreviousTicketTest extends TestCase
             ->assertSee(self::UNAVAILABLE);
     }
 
+    public function test_fechar_a_folha_solta_o_ticket_lido(): void
+    {
+        $sector = Sector::factory()->create();
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user->sectors()->attach($sector);
+        $past = $this->ticket(TicketStatus::ENCERRADO, $sector);
+
+        Livewire::actingAs($user)->test(PreviousTicket::class)
+            ->dispatch('previous-ticket', id: $past->id)->assertSee($past->protocol)
+            ->call('hide')
+            ->assertSet('ticketId', null)
+            ->assertDontSee($past->protocol)
+            ->assertDontSee(self::UNAVAILABLE);
+    }
+
     public function test_abrir_a_folha_nao_grava_visto_nem_evento_nem_mexe_no_ticket_aberto(): void
     {
         $sector = Sector::factory()->create();

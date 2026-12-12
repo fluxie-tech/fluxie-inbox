@@ -24,6 +24,12 @@ class PreviousTicket extends Component
         $this->ticketId = $id;
     }
 
+    /** Ao fechar a folha: solta o ticket (e o canal de presença da transcrição) e a próxima abertura começa no esqueleto, sem o anterior. */
+    public function hide(): void
+    {
+        $this->ticketId = null;
+    }
+
     public function render(HistoryTicketView $ticketView): View
     {
         $user = auth()->user();
