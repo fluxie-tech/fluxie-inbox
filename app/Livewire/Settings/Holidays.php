@@ -215,7 +215,8 @@ class Holidays extends Component
     public function render(): View
     {
         return view('livewire.settings.holidays', [
-            'holidays' => Holiday::query()->orderBy('date')->get(),
+            // Agrupado pelo ano da data de calendário (sem fuso), do mais antigo ao mais novo.
+            'holidaysByYear' => Holiday::query()->orderBy('date')->get()->groupBy(fn (Holiday $holiday): string => $holiday->date->format('Y')),
             'prompt' => $this->promptText(),
             'counts' => array_count_values(array_column($this->preview, 'state')),
         ]);
