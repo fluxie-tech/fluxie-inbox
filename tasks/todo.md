@@ -2691,9 +2691,9 @@ Plano: `tasks/plan.md`, seção "Ideia 5" (tabela de valores e contraste lá). E
 - `ThemeTokensTest`: um auxiliar devolve, para cada caso do enum, claro e escuro = base + bloco da paleta. Os testes que medem pares com token de paleta (bolha, citação, `read`/`ink-2`/`ink-3` nos fundos de bolha, contraste mínimo, `paresDeTexto`, tinta do bot, selo, anel de foco) passam a correr em todas as paletas (data provider pela paleta ou laço; o `revisor-de-testes` escolhe o mais simples). Os de tokens fixos (etiquetas, filete, `talk`, valores exatos do Oceano) ficam como estão.
 - Testes novos: (a) cada caso do enum tem os dois blocos, com exatamente os mesmos 9 tokens e nenhum outro; (b) o bloco do Oceano é igual aos valores base; (c) `themeColor()` é o `accent` do bloco claro.
 **Critérios:**
-- [ ] Todos os pares da tabela do plano passam (≥ 4,5:1 texto, ≥ 3:1 ícone/anel) em Índigo, Roxo e Fúcsia, claro e escuro. Se algum falhar, sobe um degrau do Tailwind e atualiza a tabela do plano.
-- [ ] Uma paleta com um token a mais, a menos ou fora da lista derruba o teste (a).
-- [ ] Sem `data-accent` no `<html>` a tela é idêntica à de hoje (Oceano base).
+- [x] Todos os pares da tabela do plano passam (≥ 4,5:1 texto, ≥ 3:1 ícone/anel) em Índigo, Roxo e Fúcsia, claro e escuro. Se algum falhar, sobe um degrau do Tailwind e atualiza a tabela do plano.
+- [x] Uma paleta com um token a mais, a menos ou fora da lista derruba o teste (a).
+- [x] Sem `data-accent` no `<html>` a tela é idêntica à de hoje (Oceano base).
 **Verificação:** `php artisan test --filter=ThemeTokens`, PHPStan, Pint e `npm run build`; no Chrome, `document.documentElement.dataset.accent = 'roxo'` (e os outros) no claro e no escuro: botão, bolha, selo de não lidas, anel de foco, bolha da Automação em ciano; `getComputedStyle(document.documentElement).getPropertyValue('--color-accent')` bate com a tabela. `revisor` com `doubt-driven-development` (valores e cascata).
 **Arquivos:** `app/Enums/AccentPalette.php`, `resources/css/app.css`, `tests/Unit/ThemeTokensTest.php`
 **Testes que mudam:** os de contraste com token de paleta passam a cobrir as 4 paletas (`revisor-de-testes` antes).

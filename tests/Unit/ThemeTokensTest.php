@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Enums\AccentPalette;
 use App\Enums\TagColor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -23,15 +24,43 @@ class ThemeTokensTest extends TestCase
         return array_column($m, 2, 1);
     }
 
-    /** @return array{light: array<string, string>, dark: array<string, string>} */
-    private function themes(): array
+    /** @return array{light: array<string, string>, dark: array<string, string>} base (Oceano) ou a base com o bloco da paleta por cima */
+    private function themes(?AccentPalette $palette = null): array
     {
         $css = $this->css();
         preg_match('/@theme static\s*\{([^}]*)\}/', $css, $base);
         preg_match('/@layer theme\s*\{\s*\.dark\s*\{([^}]*)\}/', $css, $dark);
         $light = $this->hexes($base[1] ?? '');
+        $dark = [...$light, ...$this->hexes($dark[1] ?? '')];
 
-        return ['light' => $light, 'dark' => [...$light, ...$this->hexes($dark[1] ?? '')]];
+        if ($palette !== null) {
+            $light = [...$light, ...$this->hexes($this->paletteBlock($palette, false))];
+            $dark = [...$dark, ...$this->hexes($this->paletteBlock($palette, true))];
+        }
+
+        return ['light' => $light, 'dark' => $dark];
+    }
+
+    private function paletteBlock(AccentPalette $palette, bool $dark): string
+    {
+        $selector = ($dark ? '\.dark' : '(?<!\.dark)').'\[data-accent="'.$palette->value.'"\]';
+        preg_match('/'.$selector.'\s*\{([^}]*)\}/', $this->css(), $m);
+
+        return $m[1] ?? '';
+    }
+
+    /** @return array<string, array<string, string>> "paleta tema" → tokens, para o que muda com a cor do sistema */
+    private function paletteThemes(): array
+    {
+        $all = [];
+
+        foreach (AccentPalette::cases() as $palette) {
+            foreach ($this->themes($palette) as $theme => $tokens) {
+                $all["{$palette->value} {$theme}"] = $tokens;
+            }
+        }
+
+        return $all;
     }
 
     private function luminance(string $hex): float
@@ -85,7 +114,7 @@ class ThemeTokensTest extends TestCase
         $this->assertSame('#ddebff', strtolower($themes['light']['bubble-out'] ?? ''));
         $this->assertSame('#1b3358', strtolower($themes['dark']['bubble-out'] ?? ''));
 
-        foreach ($themes as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink'], $t['bubble-out']), "{$theme}: ink sobre bubble-out");
         }
     }
@@ -93,7 +122,7 @@ class ThemeTokensTest extends TestCase
     /** O único link com cor própria dentro da bolha é o "Conversar" do contato (`text-accent-content`); os demais herdam `ink`, coberto acima. Teste de caracterização. */
     public function test_link_dentro_da_bolha_da_equipe_tem_contraste(): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['accent-content'], $t['bubble-out']), "{$theme}: accent-content sobre bubble-out");
         }
     }
@@ -114,7 +143,7 @@ class ThemeTokensTest extends TestCase
     /** `ink-3` não chega sobre bolha tingida (3,8:1): o texto secundário dentro delas usa `ink-2`, que passa em todos os fundos. */
     public function test_texto_secundario_da_bolha_usa_ink_2_e_passa_em_todos_os_fundos_tingidos(): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             foreach ($this->bubbleGrounds($t) as $ground => $hex) {
                 $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink-2'], $hex), "{$theme}: ink-2 sobre {$ground}");
             }
@@ -124,7 +153,7 @@ class ThemeTokensTest extends TestCase
     /** O tique "Lida" (azul, como no WhatsApp) é o token `read`, legível em todos os fundos de bolha nos dois temas. */
     public function test_tique_de_lida_tem_token_proprio_com_contraste_nos_fundos_de_bolha(): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             $this->assertArrayHasKey('read', $t, "{$theme}: read");
 
             foreach ($this->bubbleGrounds($t) as $ground => $hex) {
@@ -136,7 +165,7 @@ class ThemeTokensTest extends TestCase
     /** O microfone "não ouvido" é ícone (não texto): pede 3:1 e o `ink-3` dá ao menos isso sobre os fundos de bolha nos dois temas. */
     public function test_microfone_ink_3_tem_contraste_de_icone_nas_bolhas(): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             foreach (['bubble-out' => $t['bubble-out'], 'surface' => $t['surface']] as $ground => $hex) {
                 $this->assertGreaterThanOrEqual(3.0, $this->ratio($t['ink-3'], $hex), "{$theme}: ink-3 sobre {$ground}");
             }
@@ -195,8 +224,8 @@ class ThemeTokensTest extends TestCase
     /** O nome da citação (`quote`) e o texto secundário passam sobre a caixa da citação (preto a 6 % no claro, 22 % no escuro). */
     public function test_nome_da_citacao_tem_contraste_sobre_a_caixa_da_citacao(): void
     {
-        foreach ($this->themes() as $theme => $t) {
-            $alpha = $theme === 'light' ? 0.06 : 0.22;
+        foreach ($this->paletteThemes() as $theme => $t) {
+            $alpha = str_ends_with($theme, 'light') ? 0.06 : 0.22;
 
             foreach (['surface', 'bubble-out'] as $ground) {
                 $box = $this->mix('#000000', $t[$ground], $alpha);
@@ -240,7 +269,7 @@ class ThemeTokensTest extends TestCase
 
     public function test_contraste_minimo_de_texto_nos_dois_temas(): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             foreach (['canvas', 'surface'] as $ground) {
                 foreach (['ink', 'ink-2', 'ink-3', 'accent-content', 'warn', 'danger', 'ok', 'bot'] as $text) {
                     $this->assertGreaterThanOrEqual(4.5, $this->ratio($t[$text], $t[$ground]), "{$theme}: {$text} sobre {$ground}");
@@ -266,8 +295,36 @@ class ThemeTokensTest extends TestCase
     #[DataProvider('paresDeTexto')]
     public function test_pares_do_redesenho_passam_de_4_5_para_1_nos_dois_temas(string $text, string $ground): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             $this->assertGreaterThanOrEqual(4.5, $this->ratio($t[$text], $t[$ground]), "{$theme}: {$text} sobre {$ground}");
+        }
+    }
+
+    /** Cada paleta tem os dois blocos (claro e escuro) com os mesmos 9 tokens: nem um a mais, nem a menos. */
+    public function test_cada_paleta_troca_exatamente_os_mesmos_tokens_nos_dois_temas(): void
+    {
+        $tokens = ['accent', 'accent-hover', 'accent-content', 'accent-foreground', 'accent-soft', 'bubble-out', 'quote', 'bot', 'bot-soft'];
+        sort($tokens);
+
+        foreach (AccentPalette::cases() as $palette) {
+            foreach ([false, true] as $dark) {
+                $found = array_keys($this->hexes($this->paletteBlock($palette, $dark)));
+                sort($found);
+
+                $this->assertSame($tokens, $found, "{$palette->value} ".($dark ? 'escuro' : 'claro'));
+            }
+        }
+    }
+
+    public function test_o_bloco_do_oceano_repete_os_valores_base(): void
+    {
+        $this->assertSame($this->themes(), $this->themes(AccentPalette::OCEANO));
+    }
+
+    public function test_cor_do_tema_do_navegador_e_o_accent_claro_da_paleta(): void
+    {
+        foreach (AccentPalette::cases() as $palette) {
+            $this->assertSame(strtolower($this->themes($palette)['light']['accent']), strtolower($palette->themeColor()), $palette->value);
         }
     }
 
@@ -279,7 +336,7 @@ class ThemeTokensTest extends TestCase
 
     public function test_cada_fundo_de_token_tem_texto_proprio_com_contraste(): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             foreach (['accent', 'danger', 'warn'] as $ground) {
                 $this->assertGreaterThanOrEqual(4.5, $this->ratio($t[$ground.'-foreground'], $t[$ground]), "{$theme}: {$ground}-foreground sobre {$ground}");
             }
@@ -288,7 +345,7 @@ class ThemeTokensTest extends TestCase
 
     public function test_aviso_e_erro_legiveis_sobre_o_proprio_tom_de_fundo(): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             foreach (['canvas', 'surface'] as $ground) {
                 foreach (['warn', 'danger', 'ok', 'bot'] as $tone) {
                     foreach ($tone === 'warn' ? [0.10, 0.20] : ($tone === 'bot' ? [0.10, 0.15] : [0.10]) as $alpha) { // warn/20 é o realce da aba "Nota privada"; bot/15 é o realce tingido do bot
@@ -321,7 +378,7 @@ class ThemeTokensTest extends TestCase
     /** Os dois tons do selo que não são `/10` de um token: `accent` (`accent-content` sobre `accent-soft`) e `neutral` (`ink-2` sobre canvas/surface). */
     public function test_selo_accent_e_neutral_tem_contraste_aa_nos_dois_temas(): void
     {
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['accent-content'], $t['accent-soft']), "{$theme}: accent-content sobre accent-soft");
 
             foreach (['canvas', 'surface'] as $ground) {
@@ -405,7 +462,7 @@ class ThemeTokensTest extends TestCase
     {
         $this->assertMatchesRegularExpression('/:focus-visible[^{]*\{[^}]*outline:\s*2px solid var\(--color-accent-content\)/', $this->css());
 
-        foreach ($this->themes() as $theme => $t) {
+        foreach ($this->paletteThemes() as $theme => $t) {
             foreach (['canvas', 'surface'] as $ground) {
                 $this->assertGreaterThanOrEqual(3.0, $this->ratio($t['accent-content'], $t[$ground]), "{$theme}: anel de foco sobre {$ground}");
             }

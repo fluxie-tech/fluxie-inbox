@@ -503,6 +503,96 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
         --shadow-2: 0 10px 28px -6px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .04);
         --shadow-3: 0 28px 56px -12px rgb(0 0 0 / .7), 0 0 0 1px rgb(255 255 255 / .05);
     }
+
+    /* Cor do sistema (Configuração › Empresa): um par de blocos por paleta, com os mesmos 9 tokens. Nas três novas a Automação (bot) vai para o ciano, porque o violeta dela fica a menos de 0,1 de distância do destaque. */
+    [data-accent="oceano"] {
+        --color-accent: #1763D1;
+        --color-accent-hover: #1354B5;
+        --color-accent-content: #1450AB;
+        --color-accent-foreground: #FFFFFF;
+        --color-accent-soft: #E3EEFF;
+        --color-bubble-out: #DDEBFF;
+        --color-quote: #1450AB;
+        --color-bot: #6440C4;
+        --color-bot-soft: #F0EBFF;
+    }
+    .dark[data-accent="oceano"] {
+        --color-accent: #6FA8FF;
+        --color-accent-hover: #8AB9FF;
+        --color-accent-content: #8DBBFF;
+        --color-accent-foreground: #06172F;
+        --color-accent-soft: #14284A;
+        --color-bubble-out: #1B3358;
+        --color-quote: #8DBBFF;
+        --color-bot: #B9A4FF;
+        --color-bot-soft: #2A2147;
+    }
+    [data-accent="indigo"] {
+        --color-accent: #4F39F6;
+        --color-accent-hover: #432DD7;
+        --color-accent-content: #432DD7;
+        --color-accent-foreground: #FFFFFF;
+        --color-accent-soft: #E0E7FF;
+        --color-bubble-out: #E0E7FF;
+        --color-quote: #432DD7;
+        --color-bot: #0A6C7D;
+        --color-bot-soft: #E0F3F6;
+    }
+    .dark[data-accent="indigo"] {
+        --color-accent: #7C86FF;
+        --color-accent-hover: #A3B3FF;
+        --color-accent-content: #A3B3FF;
+        --color-accent-foreground: #1E1A4D;
+        --color-accent-soft: #1A1B3D;
+        --color-bubble-out: #24255C;
+        --color-quote: #A3B3FF;
+        --color-bot: #4FD0E0;
+        --color-bot-soft: #0E2C33;
+    }
+    [data-accent="roxo"] {
+        --color-accent: #9810FA;
+        --color-accent-hover: #8200DB;
+        --color-accent-content: #8200DB;
+        --color-accent-foreground: #FFFFFF;
+        --color-accent-soft: #F3E8FF;
+        --color-bubble-out: #F3E8FF;
+        --color-quote: #8200DB;
+        --color-bot: #0A6C7D;
+        --color-bot-soft: #E0F3F6;
+    }
+    .dark[data-accent="roxo"] {
+        --color-accent: #C27AFF;
+        --color-accent-hover: #DAB2FF;
+        --color-accent-content: #DAB2FF;
+        --color-accent-foreground: #3C0366;
+        --color-accent-soft: #2A0F4B;
+        --color-bubble-out: #3A195F;
+        --color-quote: #DAB2FF;
+        --color-bot: #4FD0E0;
+        --color-bot-soft: #0E2C33;
+    }
+    [data-accent="fucsia"] {
+        --color-accent: #C800DE;
+        --color-accent-hover: #A800B7;
+        --color-accent-content: #A800B7;
+        --color-accent-foreground: #FFFFFF;
+        --color-accent-soft: #FAE8FF;
+        --color-bubble-out: #FAE8FF;
+        --color-quote: #A800B7;
+        --color-bot: #0A6C7D;
+        --color-bot-soft: #E0F3F6;
+    }
+    .dark[data-accent="fucsia"] {
+        --color-accent: #ED6AFF;
+        --color-accent-hover: #F4A8FF;
+        --color-accent-content: #F4A8FF;
+        --color-accent-foreground: #4B004F;
+        --color-accent-soft: #330D3E;
+        --color-bubble-out: #481855;
+        --color-quote: #F4A8FF;
+        --color-bot: #4FD0E0;
+        --color-bot-soft: #0E2C33;
+    }
 }
 
 /* Etiquetas: um tom por nome (enum TagColor). `--tag-bg`/`--tag-fg` é o chip cheio do contato; `--tag-line` é o contorno do chip da conversa, escurecido (mesmo matiz, misturado com o `--tag-fg`) até 3:1 sobre `surface`, para diferenciar etiqueta de conversa e de contato. Medidos em ThemeTokensTest. */
