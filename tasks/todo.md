@@ -2443,8 +2443,8 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - `AttendanceReport`: ticket encerrado, reaberto e encerrado de novo conta uma vez em `opened` e em `by_agent.assigned`/`closed` (no nome de quem ficou com ele), e a 1ª resposta é a original.
 - Histórico: com o painel aberto num ticket que é reaberto, o redesenho pelo `ticket.updated` fecha o painel sem erro, e o ticket sai da lista. Ao encerrar de novo, volta.
 **Critérios:**
-- [ ] Cenário novo em `AttendanceReportTest` (no provider existente, se houver).
-- [ ] Cenário novo em `HistoryLiveTest`.
+- [x] Cenário novo em `AttendanceReportTest` (no provider existente, se houver).
+- [x] Cenário novo em `HistoryLiveTest`.
 **Verificação:** `php artisan test --filter='AttendanceReport|HistoryLive|HistoryPage|InboxClosedTab'`
 **Arquivos:** `tests/Feature/Reports/AttendanceReportTest.php`, `tests/Feature/History/HistoryLiveTest.php` (redesenho pelo `ticket.updated`)
 **Testes que mudam:** só ganham cenários.

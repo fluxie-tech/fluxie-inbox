@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\History;
 
+use App\Actions\Inbox\ReopenTicket;
+use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\History\Index;
@@ -13,6 +15,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** O Histórico relê o banco quando o websocket avisa, sem mexer nos filtros da URL. */
@@ -93,6 +96,33 @@ class HistoryLiveTest extends TestCase
         $result = $page->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id]);
 
         $this->assertArrayHasKey('html', $result->effects);
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function painelAberto(): array
+    {
+        return ['com o painel aberto no ticket' => [true], 'sem painel aberto' => [false]];
+    }
+
+    #[DataProvider('painelAberto')]
+    public function test_ticket_reaberto_sai_da_lista_e_volta_ao_encerrar_de_novo(bool $selected): void
+    {
+        $atendente = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ticket = $this->closed(Contact::factory()->create(['name' => 'Rita Prado']));
+        $ticket->forceFill(['closed_reason' => ClosedReason::MANUAL])->save();
+        $page = Livewire::actingAs($atendente)->test(Index::class)->assertSee('Rita Prado');
+
+        if ($selected) {
+            $page->call('select', $ticket->id);
+        }
+
+        $this->assertTrue((new ReopenTicket)($ticket, $atendente));
+        $page->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
+            ->assertDontSee('Rita Prado');
+
+        $ticket->refresh()->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'closed_reason' => ClosedReason::MANUAL])->save();
+        $page->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $ticket->id])
+            ->assertSee('Rita Prado');
     }
 
     public function test_ticket_id_invalido_nao_redesenha(): void
