@@ -1813,8 +1813,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Anexos e retenção: uso, prazo (constante de hoje) e a consequência por extenso ("Fotos com mais de N dias são apagadas toda noite"), "Executar expurgo agora" como hoje.
 - Segmento, prazo editável e logo por arrastar não entram (decisão 32).
 **Critérios:**
-- [ ] Nome, logo e assinatura gravam como hoje; a prévia muda com o modelo e a posição.
-- [ ] A frase de retenção usa o prazo real (`PurgeMediaCommand::RETENTION_DAYS`), não um número escrito à mão.
+- [x] Nome, logo e assinatura gravam como hoje; a prévia muda com o modelo e a posição.
+- [x] A frase de retenção usa o prazo real (`PurgeMediaCommand::RETENTION_DAYS`), não um número escrito à mão.
 **Verificação:** `--filter "CompanyPage|CompanyLogo|CompanyNameUi|RetentionPage"`; DevTools.
 **Arquivos:** `livewire/settings/company.blade.php`, `livewire/settings/retention.blade.php`
 **Testes que mudam:** `RetentionPageTest` (frase).
