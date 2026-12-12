@@ -1,4 +1,4 @@
-import { createCoalescer, createRequestGate, createTeamViewing, parseViewing } from './presence-state.js';
+import { createCoalescer, createRequestGate, createTeamViewing, memberState, countMemberStates, parseViewing } from './presence-state.js';
 
 // Quem da equipe está online (canal de presença `team`). Entra uma vez por página logada; o wire:navigate não recarrega este módulo.
 
@@ -11,8 +11,16 @@ document.addEventListener('alpine:init', () => {
         // Quem vê qual conversa (avisos do canal `team`); `tickets` vem da página Equipe; `version` ensina o Alpine a reavaliar.
         viewing: createTeamViewing(),
         tickets: {},
+        ids: [], // as pessoas da tabela (ativas), lidas do HTML (`data-team-ids`), para o cartão "Online agora"
+        away: [], // quem está sem uso há 10 min, lido do HTML da tela Equipe (`data-team-away`)
         version: 0,
         joined: false, // verdadeiro entre o `here` e uma queda do socket
+
+        counts() {
+            void this.version;
+
+            return countMemberStates(this.ids, this.list.map((m) => m.id), this.away);
+        },
 
         online(userId) {
             return this.list.some((m) => m.id === Number(userId));
@@ -68,35 +76,17 @@ document.addEventListener('alpine:init', () => {
         });
     }
 
-    // Lista de pessoas do Transferir: <option> não aceita cor nem ícone, então quem está online ganha " · online" no texto.
-    // O Livewire repõe o texto do servidor ao redesenhar; o observador reaplica (só escreve se mudou, então não entra em laço).
-    Alpine.data('onlineOptions', () => ({
-        observer: null,
-
-        init() {
-            const apply = () => this.$el.querySelectorAll('option[data-online-user]').forEach((option) => {
-                const base = option.textContent.replace(/ · online$/, '');
-                const text = Alpine.store('teamPresence').online(option.dataset.onlineUser) ? `${base} · online` : base;
-
-                if (option.textContent !== text) option.textContent = text;
-            });
-
-            this.observer = new MutationObserver(apply);
-            this.observer.observe(this.$el, { childList: true, subtree: true, characterData: true });
-            apply();
-            // $watch morre com o componente (Alpine.effect solto ficaria vivo preso ao DOM removido); a lista é sempre trocada, nunca mutada.
-            this.$watch(() => Alpine.store('teamPresence').list, apply);
-        },
-
-        destroy() {
-            this.observer?.disconnect();
-        },
-    }));
-
     // Linha da tela Equipe: online pelo canal `team`; a conversa vem dos avisos `viewing` do mesmo canal.
     Alpine.data('teamMember', (userId) => ({
         get online() {
             return Alpine.store('teamPresence').online(userId);
+        },
+        get state() {
+            const store = Alpine.store('teamPresence');
+
+            void store.version;
+
+            return memberState(this.online, store.away.includes(Number(userId)));
         },
         get where() {
             const store = Alpine.store('teamPresence');
@@ -141,6 +131,8 @@ document.addEventListener('alpine:init', () => {
             const store = Alpine.store('teamPresence');
 
             store.tickets = Object.fromEntries(Object.entries(raw).map(([id, t]) => [id, { ...t, id: Number(id) }]));
+            store.away = JSON.parse(this.$el.dataset.teamAway || '[]').map(Number);
+            store.ids = JSON.parse(this.$el.dataset.teamIds || '[]').map(Number);
             store.version++;
         },
 

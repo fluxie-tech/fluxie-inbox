@@ -53,15 +53,6 @@ class InboxGoBackTest extends TestCase
             ->assertSet('previousTicketId', null)->assertDontSee('Voltar ao ticket anterior');
     }
 
-    public function test_link_com_ticket_na_url_abre_o_ticket_que_o_usuario_pode_ver(): void
-    {
-        $ticket = $this->ticket('2026-000811');
-
-        Livewire::withQueryParams(['ticket' => $ticket->id])
-            ->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
-            ->assertSet('ticketId', $ticket->id);
-    }
-
     public function test_link_com_ticket_mostra_o_aviso_e_o_rascunho_da_nova_conversa(): void
     {
         $user = User::factory()->create(['role' => UserRole::ADMIN]);

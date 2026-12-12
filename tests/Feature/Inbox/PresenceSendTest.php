@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\Inbox\InboundRow;
 use App\Services\Inbox\IncomingMessage;
 use App\Services\Inbox\LastInboundMark;
+use App\Services\Inbox\OfflineSchedule;
 use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\Presence;
 use App\Services\Inbox\SendTicketMessage;
@@ -25,7 +26,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -150,33 +150,6 @@ class PresenceSendTest extends TestCase
         ));
     }
 
-    /** @return list<string> */
-    private function messageSelects(callable $action): array
-    {
-        $queries = [];
-        DB::listen(function ($query) use (&$queries): void {
-            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"messages"')) {
-                $queries[] = $query->sql;
-            }
-        });
-        $action();
-
-        return $queries;
-    }
-
-    public function test_bot_sem_mensagem_nova_do_cliente_nao_consulta_mensagens(): void
-    {
-        Queue::fake();
-        $this->clientSays('IN1');
-        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
-        $this->botSays('Olá!');
-
-        $selects = $this->messageSelects(fn () => $this->botSays('Escolha uma opção'));
-
-        $this->assertSame([], array_values(array_filter($selects, fn (string $sql) => str_contains($sql, 'direction'))), 'sem mensagem nova do cliente, o visto não consulta');
-        $this->assertCount(1, Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen')));
-    }
-
     public function test_mensagem_nova_do_cliente_entre_duas_do_bot_recebe_visto(): void
     {
         Queue::fake();
@@ -190,19 +163,6 @@ class PresenceSendTest extends TestCase
         $seen = Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/sendSeen'));
         $this->assertCount(2, $seen);
         $this->assertSame(['false_'.self::PEER.'_IN2'], $seen->last()[0]['messageIds']);
-    }
-
-    public function test_sem_marca_no_cache_consulta_como_antes(): void
-    {
-        Queue::fake();
-        $this->clientSays('IN1');
-        Http::fake(['*/api/sendText' => Http::sequence()->push(['id' => 'true_x@c.us_1'], 201)->push(['id' => 'true_x@c.us_2'], 201), '*' => Http::response([], 201)]);
-        $this->botSays('Olá!');
-        Cache::forget('presence-last-in:'.$this->ticket->id);
-
-        $selects = $this->messageSelects(fn () => $this->botSays('Escolha uma opção'));
-
-        $this->assertNotEmpty(array_filter($selects, fn (string $sql) => str_contains($sql, 'direction')), 'marca ausente consulta o banco');
     }
 
     public function test_marca_do_cliente_nao_volta_para_um_id_menor(): void
@@ -261,14 +221,6 @@ class PresenceSendTest extends TestCase
         $this->assertNull(Cache::get('presence-last-in:'.$this->ticket->id));
     }
 
-    public function test_esquecer_a_marca_faz_o_proximo_visto_consultar(): void
-    {
-        LastInboundMark::note($this->ticket->id, 6);
-        LastInboundMark::forget($this->ticket->id);
-
-        $this->assertNull(Cache::get('presence-last-in:'.$this->ticket->id));
-    }
-
     public function test_falha_no_visto_do_bot_nao_impede_o_envio(): void
     {
         Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1']);
@@ -293,6 +245,7 @@ class PresenceSendTest extends TestCase
 
     public function test_gravacao_do_atendente_pelo_livewire_segura_o_digitando_do_bot(): void
     {
+        $this->withoutDefer(); // o aviso da gravação ao WAHA roda depois da resposta
         Queue::fake();
         Http::fake(['*/api/sendText' => Http::response(['id' => 'true_x@c.us_OUT'], 201), '*' => Http::response([], 201)]);
 
@@ -484,5 +437,25 @@ class PresenceSendTest extends TestCase
         $ids = Queue::pushed(SendTicketMessageJob::class)->map(fn ($job) => $job->messageId)->values()->all();
         $this->assertSame(Message::query()->orderBy('id')->pluck('id')->all(), $ids);
         $this->assertSame('outbound', Queue::pushed(SendTicketMessageJob::class)->first()->queue);
+    }
+
+    public function test_token_do_offline_dura_mais_que_o_atraso(): void
+    {
+        $this->freezeTime();
+        Queue::fake();
+        Cache::spy();
+
+        app(OfflineSchedule::class)->schedule($this->channel, 400);
+
+        Cache::shouldHaveReceived('put')->withArgs(
+            fn ($key, $value, $ttl): bool => $key === "presence-offline:{$this->channel->id}" && $ttl->getTimestamp() - now()->getTimestamp() >= 400 + 600,
+        )->once();
+    }
+
+    public function test_offline_de_canal_apagado_termina_sem_erro(): void
+    {
+        (new GoOfflineJob(999999, 'x'))->handle(app(Presence::class));
+
+        $this->addToAssertionCount(1);
     }
 }

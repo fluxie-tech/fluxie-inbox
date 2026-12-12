@@ -97,7 +97,7 @@ class InboxConcurrentReplyTest extends TestCase
         $voice = UploadedFile::fake()->createWithContent('audio.ogg', OggOpusTest::header().str_repeat("\0", 64));
         $component = $this->inbox()->set('voice', $voice)->call('sendVoice', $this->ticket->id, $this->anchor);
 
-        $component->assertSet('confirmSendQuestion', self::QUESTION)->assertNotSet('voice', null);
+        $component->assertReturned(fn ($retorno) => $retorno === false)->assertSet('confirmSendQuestion', self::QUESTION)->assertNotSet('voice', null);
         $this->assertSame(0, $this->outgoing());
 
         $component->call('sendVoice', $this->ticket->id, $this->anchor, true)->assertSet('confirmSendQuestion', null);

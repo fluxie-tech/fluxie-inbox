@@ -9,7 +9,6 @@ use App\Enums\UserRole;
 use App\Events\MessageCreated;
 use App\Events\TicketSeen;
 use App\Events\TicketUpdated;
-use App\Jobs\MarkTicketSeenJob;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
@@ -73,28 +72,6 @@ class AgentSeenTest extends TestCase
         Event::assertNotDispatched(TicketUpdated::class);
     }
 
-    public function test_supervisor_que_so_espia_nao_dispara_visto(): void
-    {
-        Event::fake([TicketSeen::class]);
-        $this->inbound();
-
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Inbox::class)->call('select', $this->ticket->id);
-
-        Event::assertNotDispatched(TicketSeen::class);
-    }
-
-    public function test_responder_pelo_painel_zera_sem_ticket_seen_e_com_message_created(): void
-    {
-        Event::fake([TicketSeen::class, MessageCreated::class]);
-        $this->inbound();
-
-        app(OutgoingMessages::class)->create($this->ticket, $this->owner, 'Oi, já te atendo');
-
-        $this->assertSame(0, $this->unread());
-        Event::assertDispatched(MessageCreated::class);
-        Event::assertNotDispatched(TicketSeen::class);
-    }
-
     /** O `MessageCreated` redesenha a Fila: o visto já tem de estar no banco quando ele sai. */
     public function test_visto_gravado_antes_do_message_created(): void
     {
@@ -141,7 +118,7 @@ class AgentSeenTest extends TestCase
         $this->assertSame(0, $this->unread());
     }
 
-    /** Aba em segundo plano: a mensagem chega, o cliente recebe o visto, mas para a equipe ela segue não lida até a aba voltar. */
+    /** Aba em segundo plano: a mensagem chega, mas para a equipe ela segue não lida até a aba voltar. */
     public function test_aba_em_segundo_plano_nao_zera_o_nao_lido_ate_voltar(): void
     {
         $this->seenUpTo($this->inbound(now()->subMinutes(20)->toDateTimeString()));
@@ -152,8 +129,6 @@ class AgentSeenTest extends TestCase
             ->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id, 'direction' => 'in']);
 
         $this->assertSame(1, $this->unread());
-        Queue::assertPushed(MarkTicketSeenJob::class);
-
         $screen->call('seen');
 
         $this->assertSame(0, $this->unread());
@@ -214,12 +189,6 @@ class AgentSeenTest extends TestCase
         Livewire::actingAs($other)->test(Transcript::class, ['ticketId' => $this->ticket->id])->call('seen');
 
         $this->assertNull($this->ticket->fresh()?->agent_seen_at);
-    }
-
-    public function test_a_conversa_traz_o_gatilho_de_visibilidade_da_aba(): void
-    {
-        Livewire::actingAs($this->owner)->test(Transcript::class, ['ticketId' => $this->ticket->id])
-            ->assertSeeHtml('x-data="transcriptVisibility"');
     }
 
     public function test_responder_pelo_painel_zera(): void

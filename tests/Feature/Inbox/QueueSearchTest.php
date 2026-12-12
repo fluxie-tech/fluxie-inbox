@@ -44,10 +44,9 @@ class QueueSearchTest extends TestCase
         $this->ticket('João Lima', '5511988887777@c.us', '2026-000030');
     }
 
-    public function test_a_fila_tem_a_lupa_e_o_campo_e_abre_o_campo_se_ja_ha_busca(): void
+    public function test_a_fila_tem_o_campo_de_busca(): void
     {
-        $this->page()->assertSeeHtml('aria-label="Buscar na fila"')->assertSeeHtml('data-testid="queue-search-field"')->assertSeeHtml('data-open="0"');
-        $this->page()->set('search', 'maria')->assertSeeHtml('data-open="1"');
+        $this->page()->assertSee('Buscar por nome, telefone ou protocolo');
     }
 
     public function test_acha_pelo_nome_parcial_sem_diferenciar_maiuscula(): void
@@ -103,6 +102,20 @@ class QueueSearchTest extends TestCase
         $this->page()->set('search', '   ')->assertSee('Maria Souza')->assertSee('João Lima');
     }
 
+    public function test_teto_conta_caracteres_e_nao_bytes(): void
+    {
+        $component = $this->page()->set('search', str_repeat('ã', 150));
+
+        $this->assertSame(100, mb_strlen($component->get('search')));
+    }
+
+    public function test_busca_de_exatos_100_caracteres_nao_muda(): void
+    {
+        $component = $this->page()->set('search', str_repeat('a', 100));
+
+        $this->assertSame(str_repeat('a', 100), $component->get('search'));
+    }
+
     public function test_ticket_de_setor_que_o_usuario_nao_ve_nao_aparece_nem_digitando_o_nome_exato(): void
     {
         $vendas = Sector::factory()->create(['name' => 'Vendas']);
@@ -111,10 +124,10 @@ class QueueSearchTest extends TestCase
         $attendant->sectors()->attach($vendas);
 
         $this->ticket('Maria Souza', '5516997524950@c.us', '2026-000029', sector: $vendas);
-        $hidden = $this->ticket('João Lima', '5511988887777@c.us', '2026-000030', sector: $financeiro);
+        $this->ticket('João Lima', '5511988887777@c.us', '2026-000030', sector: $financeiro);
 
         // A tela repete o termo digitado ("Nada encontrado para «João Lima»"), mas nenhum card nem protocolo do ticket que o usuário não vê.
-        $this->page($attendant)->set('search', 'João Lima')->assertSee('Nada encontrado')->assertDontSee('2026-000030')->assertDontSeeHtml('wire:key="ticket-'.$hidden->id.'"');
+        $this->page($attendant)->set('search', 'João Lima')->assertSee('Nada encontrado')->assertDontSee('2026-000030');
         $this->page($attendant)->set('search', 'Maria')->assertSee('Maria Souza');
     }
 

@@ -29,6 +29,7 @@ class SetupStateTest extends TestCase
 
         SetupState::markConcluded();
         Setting::query()->delete();
+        $this->app->forgetScopedInstances(); // o que já foi lido no teste sai da memória das configurações
 
         $this->assertTrue(SetupState::concluded());
     }

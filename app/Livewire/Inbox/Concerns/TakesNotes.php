@@ -8,6 +8,7 @@ use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\NoteMentions;
 use Livewire\Attributes\Renderless;
+use Throwable;
 
 /**
  * Nota interna: usa o mesmo campo (`draft`) da resposta, mas grava em `ticket_notes` e não toca no fluxo de envio.
@@ -39,8 +40,14 @@ trait TakesNotes
         $mentions = app(NoteMentions::class);
         $valid = $mentions->valid($ticket, $this->user(), array_values(array_unique(array_map('intval', $mentionIds))));
         $note = TicketNote::create(['ticket_id' => $ticket->id, 'user_id' => $this->user()->id, 'origin' => NoteOrigin::EQUIPE, 'body' => $this->draft, 'mentions' => $valid === [] ? null : $valid]);
-        $mentions->notify($note);
         TicketUpdated::dispatch($ticket);
+
+        // Melhor esforço: a nota já existe e aparece a todos; se o aviso falhar, o atendente não reenvia nem duplica.
+        try {
+            $mentions->notify($note);
+        } catch (Throwable $e) {
+            report($e);
+        }
 
         $this->reset('draft');
         $this->dispatch('transcript-refresh');

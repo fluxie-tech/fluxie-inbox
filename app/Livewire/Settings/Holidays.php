@@ -12,16 +12,18 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /** Os feriados do horário de atendimento: lista com tipo, cadastro à mão, a chave "a empresa fecha" e a importação por JSON. */
+#[Title('Feriados')]
 class Holidays extends Component
 {
     use WithFileUploads;
 
-    private const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    public const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
     public string $holidayDate = '';
 
@@ -51,6 +53,12 @@ class Holidays extends Component
     public function mount(): void
     {
         $this->authorize('admin');
+    }
+
+    /** O erro do campo some quando ele muda; o próximo "Adicionar" valida de novo. */
+    public function updated(string $name): void
+    {
+        $this->resetValidation($name);
     }
 
     public function addHoliday(): void
@@ -207,7 +215,8 @@ class Holidays extends Component
     public function render(): View
     {
         return view('livewire.settings.holidays', [
-            'holidays' => Holiday::query()->orderBy('date')->get(),
+            // Agrupado pelo ano da data de calendário (sem fuso), do mais antigo ao mais novo.
+            'holidaysByYear' => Holiday::query()->orderBy('date')->get()->groupBy(fn (Holiday $holiday): string => $holiday->date->format('Y')),
             'prompt' => $this->promptText(),
             'counts' => array_count_values(array_column($this->preview, 'state')),
         ]);

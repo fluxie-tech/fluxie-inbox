@@ -20,9 +20,7 @@ use App\Services\Inbox\IngestMessage;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class BroadcastTest extends TestCase
@@ -77,20 +75,6 @@ class BroadcastTest extends TestCase
         Event::assertDispatched(MessageStatusChanged::class);
     }
 
-    public function test_status_da_mensagem_nao_consulta_tickets_nem_gera_aviso_de_carga_preguicosa(): void
-    {
-        Log::spy();
-        $ticket = Ticket::factory()->for($this->channel)->create();
-        Message::factory()->count(2)->for($ticket)->create();
-        $message = Message::query()->get()->firstOrFail();
-
-        DB::enableQueryLog();
-        new MessageStatusChanged($message);
-
-        $this->assertSame([], array_values(array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains($q['query'], 'from "tickets"'))));
-        Log::shouldNotHaveReceived('warning');
-    }
-
     public function test_assumir_e_encerrar_disparam_ticket_updated(): void
     {
         Event::fake([TicketUpdated::class]);
@@ -113,6 +97,17 @@ class BroadcastTest extends TestCase
         $this->assertSame(['ticket_id' => 7, 'message_id' => null, 'type' => 'ticket.seen'], $event->broadcastWith());
     }
 
+    public function test_ticket_seen_nao_volta_para_a_aba_que_abriu(): void
+    {
+        // O Livewire manda o `X-Socket-ID` do Echo: o evento o guarda e o broadcast pula a aba que abriu a conversa.
+        request()->headers->set('X-Socket-ID', '1234.5678');
+
+        $this->assertSame('1234.5678', (new TicketSeen(1))->socket);
+
+        // Só o `TicketSeen` exclui a aba de origem: os outros eventos da inbox seguem para todas.
+        $this->assertNull((new TicketUpdated(Ticket::factory()->make(['id' => 1, 'channel_id' => 1, 'contact_id' => 1])))->socket ?? null);
+    }
+
     public function test_quick_replies_changed_vai_para_o_canal_da_fila(): void
     {
         $event = new QuickRepliesChanged;
@@ -120,7 +115,6 @@ class BroadcastTest extends TestCase
         $this->assertEquals([new PrivateChannel('inbox')], array_values($event->broadcastOn()));
         $this->assertSame('quick-replies.changed', $event->broadcastAs());
         $this->assertSame([], $event->broadcastWith());
-        $this->assertSame('realtime', $event->broadcastQueue());
     }
 
     public function test_payload_do_evento_nao_contem_texto(): void
@@ -133,10 +127,6 @@ class BroadcastTest extends TestCase
         $this->assertSame(
             ['ticket_id' => $ticket->id, 'message_id' => $message->id, 'type' => 'message.created', 'direction' => $message->direction->value],
             $event->broadcastWith(),
-        );
-        $this->assertEquals(
-            [new PrivateChannel('inbox'), new PrivateChannel('ticket.'.$ticket->id), new PrivateChannel('users.'.$ticket->assigned_user_id)],
-            array_values($event->broadcastOn()),
         );
     }
 

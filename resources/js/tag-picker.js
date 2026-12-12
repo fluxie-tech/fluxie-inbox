@@ -129,6 +129,8 @@ document.addEventListener('alpine:init', () => {
 
             // O foco fica no campo (com a lista fechada): quem usa teclado segue de onde estava.
             this.close();
+            // Dentro de um popover (filtro da Fila), escolher encerra a tarefa: ele fecha e devolve o foco ao botão. Fora de um, o evento não tem ouvinte.
+            this.root.dispatchEvent(new CustomEvent('popover-close', { bubbles: true }));
         },
     }));
 });

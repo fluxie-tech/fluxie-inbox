@@ -9,17 +9,26 @@
     {{-- O Alpine do editor só é carregado aqui. A página abre por carga completa (o link em automation/index não usa wire:navigate): o módulo executa antes do Livewire iniciar o Alpine e registra `flowEditor` em `alpine:init`. --}}
     @vite('resources/js/flow-editor.js')
 
-    <header data-editor-header class="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-6 py-4">
+    <x-desktop-only />
+
+    <header data-editor-header class="max-lg:hidden flex flex-wrap items-center gap-3 border-b border-line bg-surface px-6 py-4">
         <div class="min-w-40 flex-1">
             <a href="{{ route('automacao') }}" wire:navigate class="inline-flex min-h-8 items-center text-xs text-ink-3 hover:text-ink hover:underline">← Automação</a>
-            <h1 class="truncate text-xl font-medium text-ink">{{ $workflow->name }}</h1>
+            <div class="flex min-w-0 items-center gap-2">
+                <h1 class="truncate text-xl font-medium text-ink">{{ $workflow->name }}</h1>
+                {{-- O estado é o da lista (Rascunho, Publicado, Ativo); publicar pela primeira vez o troca sem recarregar. --}}
+                <x-status-badge tone="neutral" x-show="state === 'Rascunho'" x-cloak>Rascunho</x-status-badge>
+                <x-status-badge tone="accent" x-show="state === 'Publicado'" x-cloak>Publicado</x-status-badge>
+                <x-status-badge tone="ok" x-show="state === 'Ativo'" x-cloak>Ativo</x-status-badge>
+                {{-- Salvar grava só o rascunho: a versão no ar continua a anterior até publicar. --}}
+                <x-status-badge tone="warn" x-show="unpublished && state !== 'Rascunho'" x-cloak>Alterações não publicadas</x-status-badge>
+            </div>
         </div>
 
         <p class="text-xs text-ink-3" role="status" x-text="busy ? 'Salvando…' : (dirty ? 'Alterações não salvas' : status)"></p>
 
-        <flux:button size="sm" variant="outline" x-on:click="save()" x-bind:disabled="busy || failed">Salvar rascunho</flux:button>
-        <flux:button size="sm" variant="outline" x-on:click="validate()" x-bind:disabled="busy || failed">Validar</flux:button>
         <flux:button size="sm" variant="outline" x-on:click="panel === 'test' ? closeTest() : openTest()" x-bind:disabled="busy || failed" x-bind:aria-pressed="panel === 'test'">Testar</flux:button>
+        <flux:button size="sm" variant="outline" x-on:click="save()" x-bind:disabled="busy || failed">Salvar</flux:button>
         <flux:button size="sm" variant="primary" x-on:click="publish()" x-bind:disabled="busy || failed">Publicar</flux:button>
     </header>
 
@@ -28,21 +37,12 @@
     </p>
 
     @error('graph')
-        <p class="border-b border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger" role="alert">{{ $message }}</p>
+        <p class="border-b border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger max-lg:hidden" role="alert">{{ $message }}</p>
     @enderror
 
-    <div x-show="errors.length > 0" x-cloak class="max-h-32 shrink-0 overflow-y-auto border-b border-warn-line bg-warn-soft px-4 py-2 text-sm text-warn" role="alert">
-        <p class="font-semibold">Corrija antes de publicar:</p>
-        <ul class="mt-1 list-disc ps-5">
-            <template x-for="error in errors" x-bind:key="error">
-                <li><button type="button" class="text-start underline" x-on:click="focus(error)" x-text="error"></button></li>
-            </template>
-        </ul>
-    </div>
-
-    {{-- Altura mínima: com a lista de erros e as faixas, o canvas não some (a página rola em tela baixa). --}}
-    <div class="flex min-h-64 flex-1">
-        <aside class="w-44 shrink-0 space-y-1 overflow-y-auto border-e border-line bg-surface p-3" aria-label="Blocos">
+    {{-- Altura mínima: com as faixas de aviso, o canvas não some (a página rola em tela baixa). --}}
+    <div class="flex min-h-64 flex-1 max-lg:hidden">
+        <aside class="w-36 shrink-0 space-y-1 overflow-y-auto border-e border-line bg-surface p-3" aria-label="Blocos">
             <p class="text-xs font-semibold text-ink-3">Adicionar bloco</p>
             <template x-for="(block, index) in palette" x-bind:key="block.key">
                 <div>
@@ -54,7 +54,8 @@
 
         {{-- O canvas é do Rete: o Livewire não pode reescrever o que está aqui dentro. --}}
         <div class="relative min-w-0 flex-1">
-            <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" aria-label="Canvas do workflow"></div>
+            <p id="flow-keys-help" class="sr-only">Enter abre as propriedades do bloco, Delete o apaga e as setas o movem (com Shift, mais longe).</p>
+            <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" aria-label="Canvas da automação"></div>
 
             <div class="absolute start-3 top-3 z-10 flex flex-wrap gap-1" role="toolbar" aria-label="Controles do canvas">
                 <flux:button size="xs" x-on:click="undo()" x-bind:disabled="failed || !canUndo">Desfazer</flux:button>
@@ -92,7 +93,7 @@
         </div>
 
         {{-- A conversa de teste ocupa o lugar das propriedades: nada cobre o canvas, nem em janela estreita. O estado vem de `$wire.sim`. --}}
-        <aside x-show="panel === 'test'" x-cloak class="flex w-72 shrink-0 flex-col gap-3 overflow-y-auto border-s border-line bg-surface p-4" aria-label="Testar o fluxo">
+        <aside x-show="panel === 'test'" x-cloak class="flex w-90 shrink-0 flex-col gap-3 overflow-y-auto border-s border-line bg-surface p-4" aria-label="Testar o fluxo">
             <div class="flex items-center gap-2">
                 <h2 class="flex-1 text-sm font-semibold text-ink">Testar o fluxo</h2>
                 <flux:button size="xs" variant="subtle" x-on:click="closeTest()">Fechar</flux:button>
@@ -115,9 +116,9 @@
 
             <div x-show="hasSimErrors" class="rounded-lg border border-warn-line bg-warn-soft p-2 text-xs text-warn" role="alert">
                 <p class="font-semibold">Corrija o fluxo antes de testar:</p>
-                <ul class="mt-1 list-disc ps-4">
+                <ul role="list" class="mt-1 space-y-0.5">
                     <template x-for="error in $wire.simErrors" x-bind:key="error">
-                        <li><button type="button" class="text-start underline" x-on:click="focus(error)" x-text="error"></button></li>
+                        <li class="flex items-start gap-2"><span aria-hidden="true" class="flex min-h-6 pointer-coarse:min-h-11 items-center">•</span><button type="button" class="min-h-6 pointer-coarse:min-h-11 text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
                     </template>
                 </ul>
             </div>
@@ -144,7 +145,7 @@
                 <label class="block text-xs text-ink-2" for="sim-text">Resposta do cliente</label>
                 <div class="flex gap-2">
                     <input id="sim-text" type="text" maxlength="1000" autocomplete="off" wire:model="simText" x-bind:disabled="busy || simOutcome" class="min-w-0 flex-1 rounded-lg border border-line bg-surface p-2 text-sm text-ink">
-                    <flux:button size="sm" type="submit" x-bind:disabled="busy || simOutcome">Enviar</flux:button>
+                    <flux:button size="sm" type="submit" :loading="false" x-bind:disabled="busy || simOutcome">Enviar</flux:button>
                 </div>
                 @error('simText')
                     <p class="text-xs text-danger" role="alert">{{ $message }}</p>
@@ -170,16 +171,25 @@
             </div>
         </aside>
 
-        <aside x-show="panel === 'props'" class="w-72 shrink-0 space-y-4 overflow-y-auto border-s border-line bg-surface p-4" aria-label="Propriedades do bloco">
+        <aside x-show="panel === 'props'" data-flow-props class="w-90 shrink-0 space-y-4 overflow-y-auto border-s border-line bg-surface p-4" aria-label="Propriedades do bloco">
+            {{-- Os problemas ficam no topo do painel, onde se corrige: clicar num leva ao bloco. --}}
+            <div x-show="errors.length > 0" x-cloak class="rounded-lg border border-warn-line bg-warn-soft p-3 text-sm text-warn" role="alert">
+                <p class="font-semibold">Corrija antes de publicar:</p>
+                <ul role="list" class="mt-1 space-y-0.5">
+                    <template x-for="error in errors" x-bind:key="error">
+                        <li class="flex items-start gap-2"><span aria-hidden="true" class="flex min-h-6 pointer-coarse:min-h-11 items-center">•</span><button type="button" class="min-h-6 pointer-coarse:min-h-11 text-start underline" x-on:click="focus(error)" x-text="errorLabel(error)"></button></li>
+                    </template>
+                </ul>
+            </div>
+
             <template x-if="selected">
                 <div class="space-y-3">
                     <p class="text-sm font-semibold text-ink" x-text="blockLabel(selected.type)"></p>
-                    <p class="font-mono text-xs text-ink-3" x-text="'id: ' + selected.id"></p>
 
                     <template x-for="field in fields()" x-bind:key="selected.id + field.key">
                         <div data-variable-field>
-                            <label class="block text-xs text-ink-2">
-                                <span x-text="field.label"></span>
+                            <label class="block text-xs text-ink-2" x-bind:class="{ 'flex! items-start gap-2': field.kind === 'flag' }">
+                                <span x-bind:class="{ 'order-2 pt-1': field.kind === 'flag' }" x-text="field.label"></span>
 
                                 <template x-if="field.kind === 'textarea'">
                                     <textarea rows="4" class="mt-1 w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" x-model="selected.data[field.key]" x-on:input="apply()"></textarea>
@@ -209,7 +219,7 @@
                                     </select>
                                 </template>
                                 <template x-if="field.kind === 'flag'">
-                                    <span class="mt-1 inline-flex min-h-6 min-w-6 items-center justify-center"><input type="checkbox" class="block size-4" x-model="selected.data[field.key]" x-on:change="applyLater()"></span>
+                                    <span class="order-1 inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center"><input type="checkbox" class="block size-4" x-model="selected.data[field.key]" x-on:change="applyLater()"></span>
                                 </template>
                                 <template x-if="field.kind === 'user'">
                                     <select class="mt-1 w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" x-model.number="selected.data[field.key]" x-on:change="apply()">
@@ -239,6 +249,21 @@
                         </div>
                     </template>
 
+                    {{-- Ligar pelo teclado: uma lista por saída do bloco, sem precisar arrastar a bolinha. --}}
+                    <div x-show="links.length > 0" class="space-y-3" data-flow-links>
+                        <template x-for="link in links" x-bind:key="link.port">
+                            <label class="block text-xs text-ink-2">
+                                <span x-text="link.title"></span>
+                                <select class="mt-1 w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" x-on:change="connect(link.port, $event.target.value)">
+                                    <option value="" x-bind:selected="link.target === ''">Sem ligação</option>
+                                    <template x-for="choice in choices" x-bind:key="choice.id">
+                                        <option x-bind:value="choice.id" x-bind:selected="choice.id === link.target" x-text="choice.name"></option>
+                                    </template>
+                                </select>
+                            </label>
+                        </template>
+                    </div>
+
                     <p x-show="selected.type === 'mensagem' || selected.type === 'pergunta' || selected.type === 'menu' || selected.type === 'menu_setores'" class="text-xs text-ink-3">
                         Variáveis: &#123;&#123;nome&#125;&#125;, &#123;&#123;empresa&#125;&#125;, &#123;&#123;protocolo&#125;&#125;, &#123;&#123;setor&#125;&#125;, &#123;&#123;horario&#125;&#125;, &#123;&#123;proximo_horario&#125;&#125; e as das perguntas.
                     </p>
@@ -247,7 +272,7 @@
                 </div>
             </template>
             <div x-show="! selected" class="space-y-3">
-                <p class="text-xs text-ink-3">Clique em um bloco para editar. Arraste da bolinha de saída até a entrada de outro bloco para ligar.</p>
+                <p class="text-xs text-ink-3">Clique em um bloco para editar (ou use Tab até ele e Enter). Arraste da bolinha de saída até a entrada de outro bloco para ligar.</p>
 
                 <hr class="border-line">
 
@@ -294,4 +319,7 @@
             </div>
         </aside>
     </div>
+
+    {{-- Quem usa leitor de tela ouve aqui o que o teclado fez (mover, ligar). --}}
+    <p class="sr-only" role="status" x-text="announcement"></p>
 </div>

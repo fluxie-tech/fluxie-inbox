@@ -19,7 +19,8 @@ final class LiveTyping
     {
         $contact = $this->ticket->contact()->firstOrFail();
         $chatId = $contact->wa_id ?? (string) $contact->lid;
-        $client = new WahaClient($this->ticket->channel()->firstOrFail());
+        // As esperas de uma execução somam até 60 s num job de 120 s: com o WAHA lento, o "digitando" não gasta 15 s por chamada.
+        $client = new WahaClient($this->ticket->channel()->firstOrFail(), 3);
 
         try {
             $client->startTyping($chatId);

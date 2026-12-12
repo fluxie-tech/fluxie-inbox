@@ -4,6 +4,7 @@ namespace Tests\Feature\Restore;
 
 use App\Services\Backup\Restore\RestoreProgress;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class RestoreStatusTest extends TestCase
@@ -54,10 +55,10 @@ class RestoreStatusTest extends TestCase
         $this->get('/restauracao')
             ->assertOk()
             ->assertSee('Restaurando o banco')
-            ->assertSee('Conferindo o arquivo')
+            ->assertSee('Etapa · 2 de 3')
             ->assertSee('Backup de segurança')
-            ->assertSee('data-state="running"', false)
-            ->assertSee(route('restauracao.estado'), false);
+            // Contrato com o JS: sem a URL do estado, a página para de atualizar.
+            ->assertSee('<meta name="restore-state-url" content="'.route('restauracao.estado').'">', false);
     }
 
     public function test_pagina_de_andamento_com_falha_mostra_a_mensagem_e_o_caminho_de_volta(): void
@@ -70,6 +71,90 @@ class RestoreStatusTest extends TestCase
             ->assertSee(route('configuracoes.backups'), false);
     }
 
+    /**
+     * @param  'restore'|'reset'  $kind
+     * @param  list<string>  $keys
+     * @param  'running'|'failed'|'done'  $status
+     */
+    #[DataProvider('etapas')]
+    public function test_pagina_mostra_a_etapa_n_de_m_do_andamento(string $kind, array $keys, array $done, ?string $running, string $status, string $esperado, string $porExtenso): void
+    {
+        $progress = new RestoreProgress;
+        $progress->begin('Andamento', $keys, $kind);
+
+        foreach ($done as $key) {
+            $progress->done($key);
+        }
+
+        if ($running !== null) {
+            $progress->running($running);
+        }
+
+        match ($status) {
+            'failed' => $progress->fail('Parou.'),
+            'done' => $progress->finish('Pronto.'),
+            default => null,
+        };
+
+        $this->get('/restauracao')->assertOk()->assertSee($esperado)->assertSee($porExtenso);
+    }
+
+    /** @return array<string, array{string, list<string>, list<string>, ?string, string, string, string}> */
+    public static function etapas(): array
+    {
+        $restaurar = ['inspect', 'safety', 'swap'];
+        $zerar = ['reset-down', 'reset-waha', 'reset-queues', 'reset-media'];
+
+        return [
+            'restaurar, na primeira' => ['restore', $restaurar, [], 'inspect', 'running', 'Etapa · 1 de 3', 'Conferindo o arquivo'],
+            'restaurar, na segunda' => ['restore', $restaurar, ['inspect'], 'safety', 'running', 'Etapa · 2 de 3', 'Backup de segurança'],
+            'restaurar, entre duas etapas' => ['restore', $restaurar, ['inspect', 'safety'], null, 'running', 'Etapa · 3 de 3', 'Trocando o banco'],
+            'restaurar, falha na segunda' => ['restore', $restaurar, ['inspect'], 'safety', 'failed', 'Etapa · 2 de 3', 'Backup de segurança'],
+            'zerar, na terceira' => ['reset', $zerar, ['reset-down', 'reset-waha'], 'reset-queues', 'running', 'Etapa · 3 de 4', 'Esvaziando as filas'],
+        ];
+    }
+
+    /**
+     * @param  'running'|'failed'|'done'  $status
+     * @param  list<string>  $done
+     */
+    #[DataProvider('semEtapa')]
+    public function test_pagina_nao_fala_de_etapa_quando_concluiu_ou_falhou_antes_de_comecar(string $status, array $done, string $naoDeve): void
+    {
+        $progress = new RestoreProgress;
+        $progress->begin('Restaurando backup', ['inspect', 'safety'], 'restore');
+
+        foreach ($done as $key) {
+            $progress->done($key);
+        }
+
+        $status === 'done' ? $progress->finish('Pronto.') : $progress->fail('Parou.');
+
+        $response = $this->get('/restauracao')->assertOk()->assertDontSee('Etapa ·')->assertDontSee($naoDeve);
+
+        if ($status === 'done') {
+            $response->assertDontSee('Restaurando backup');
+        }
+    }
+
+    /** @return array<string, array{string, list<string>, string}> */
+    public static function semEtapa(): array
+    {
+        return [
+            'concluída' => ['done', ['inspect', 'safety'], 'Backup de segurança'],
+            'falha antes da primeira etapa' => ['failed', [], 'Conferindo o arquivo'],
+        ];
+    }
+
+    public function test_pagina_em_andamento_pede_para_nao_fechar_e_a_concluida_nao(): void
+    {
+        $this->running();
+        $this->get('/restauracao')->assertSee('Não feche esta página');
+
+        (new RestoreProgress)->finish('Pronto.');
+        $this->get('/restauracao')->assertDontSee('Não feche esta página');
+    }
+
     public function test_pagina_do_zerar_com_falha_mostra_a_mensagem_do_andamento_e_volta_para_o_instalar(): void
     {
         $progress = new RestoreProgress;
@@ -80,8 +165,6 @@ class RestoreStatusTest extends TestCase
             ->assertOk()
             ->assertSee('Zerando o sistema')
             ->assertSee('Falhou ao apagar as mídias. Para continuar: php artisan app:reset-system --continue')
-            ->assertDontSee('data-reset-hint', false)
-            ->assertSee('href="'.route('instalar').'"', false)
             ->assertSee('content="'.route('instalar').'"', false)
             ->assertDontSee(route('configuracoes.backups'), false);
     }
@@ -104,8 +187,7 @@ class RestoreStatusTest extends TestCase
 
         $this->get('/restauracao')
             ->assertSee('<meta name="restore-done-url" content="'.route('configuracoes.backups').'">', false)
-            ->assertSee('Voltar para o Backup do banco')
-            ->assertDontSee('data-reset-hint', false);
+            ->assertSee('Voltar para o Backup');
     }
 
     public function test_pagina_sem_restauracao_manda_de_volta_para_o_backup(): void

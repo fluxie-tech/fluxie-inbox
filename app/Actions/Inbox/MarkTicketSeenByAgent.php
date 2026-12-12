@@ -7,19 +7,20 @@ use App\Enums\TicketStatus;
 use App\Events\TicketSeen;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\Presence;
 
 /**
  * O atendente viu a conversa: zera as não lidas da Fila. Só vale para o responsável do ticket (ou para quem abre um ticket sem
- * responsável); quem só espia (supervisor, admin) não zera o contador de quem atende.
+ * responsável); quem só espia (supervisor, admin) não zera o contador de quem atende. O cliente não recebe "visto" aqui: ele sai só
+ * quando o atendente responde ({@see Presence::before}).
  */
 class MarkTicketSeenByAgent
 {
-    public function __invoke(Ticket $ticket, User $by, bool $announce = true): void
+    /** @return bool Gravou um visto novo (havia mensagem do cliente por ler). */
+    public function __invoke(Ticket $ticket, User $by, bool $announce = true): bool
     {
-        $mine = $ticket->assigned_user_id === null || $ticket->assigned_user_id === $by->id;
-
-        if (! $mine || $ticket->status === TicketStatus::ENCERRADO) {
-            return;
+        if (! $ticket->isMineOrUnassigned($by) || $ticket->status === TicketStatus::ENCERRADO) {
+            return false;
         }
 
         // A marca é o id da última mensagem do cliente lida AGORA: o que chegar depois tem id maior e segue não lido (sem corrida,
@@ -29,7 +30,7 @@ class MarkTicketSeenByAgent
         $latestId = is_numeric($max) ? (int) $max : null;
 
         if ($ticket->agent_seen_at !== null && ($latestId === null || $latestId <= ($ticket->agent_seen_message_id ?? 0))) {
-            return;
+            return false;
         }
 
         // Consulta direta: o visto não é uma edição do ticket (não mexe em `updated_at`).
@@ -39,5 +40,7 @@ class MarkTicketSeenByAgent
         if ($announce) {
             TicketSeen::dispatch($ticket->id);
         }
+
+        return true;
     }
 }

@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Attributes\Url;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** A busca Ctrl+K: telas, contatos e protocolos, sempre pelo que o usuário já pode ver. */
@@ -27,12 +28,30 @@ class PaletteTest extends TestCase
         return Livewire::actingAs($user)->test(Palette::class)->set('q', $q);
     }
 
-    public function test_o_campo_de_busca_tem_name_e_id(): void
+    /** @return array<string, array{string, string, string}> */
+    public static function destaques(): array
     {
-        $html = $this->palette($this->atendente())->html();
+        return [
+            'trecho no meio, sem caixa' => ['ana', 'Mariana Souza', 'Mari<b>ana</b> Souza'],
+            'sinal de menor vira texto' => ['<b', 'A<b>Z', 'A<b>&lt;b</b>&gt;Z'],
+            'e comercial vira texto' => ['r&', 'R&D Ltda', '<b>R&amp;</b>D Ltda'],
+            'nome com tag nao destaca nada e sai escapado' => ['zz', '<script>x</script>', '&lt;script&gt;x&lt;/script&gt;'],
+            'busca vazia nao destaca' => ['', 'Ana', 'Ana'],
+        ];
+    }
 
-        $this->assertStringContainsString('name="q"', $html);
-        $this->assertStringContainsString('id="palette-input"', $html);
+    #[DataProvider('destaques')]
+    public function test_o_trecho_digitado_sai_destacado_e_o_resto_escapado(string $term, string $text, string $expected): void
+    {
+        // Só a regra (trecho em <b>, resto escapado): a classe do destaque é visual e não entra na comparação.
+        $html = $this->palette($this->atendente(), $term)->instance()->highlight($text)->toHtml();
+
+        $this->assertSame($expected, preg_replace('/<b class="[^"]*">/', '<b>', $html));
+    }
+
+    public function test_busca_longa_e_cortada_em_100_caracteres(): void
+    {
+        $this->assertSame(100, mb_strlen($this->palette($this->atendente(), str_repeat('ã', 5000))->get('q')));
     }
 
     private function atendente(?Sector $sector = null): User

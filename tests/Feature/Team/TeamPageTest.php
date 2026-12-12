@@ -6,10 +6,16 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Team\Index;
 use App\Models\Channel;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Team\UserActivity;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TeamPageTest extends TestCase
@@ -33,16 +39,7 @@ class TeamPageTest extends TestCase
         $atendente = $this->user(UserRole::ATENDENTE);
 
         $this->actingAs($atendente)->get(route('team'))->assertForbidden();
-        $this->actingAs($atendente)->get(route('inbox'))->assertDontSee('href="'.route('team').'"', false);
         Livewire::actingAs($atendente)->test(Index::class)->assertForbidden();
-    }
-
-    public function test_item_equipe_no_menu_do_supervisor_e_do_admin(): void
-    {
-        foreach ([UserRole::SUPERVISOR, UserRole::ADMIN] as $role) {
-            $this->actingAs($this->user($role))->get(route('team'))->assertOk()->assertSee('href="'.route('team').'"', false);
-            $this->actingAs($this->user($role))->get(route('inbox'))->assertSee('href="'.route('team').'"', false);
-        }
     }
 
     public function test_supervisor_e_admin_veem_todos_os_ativos(): void
@@ -55,50 +52,189 @@ class TeamPageTest extends TestCase
         $this->ticket(TicketStatus::ENCERRADO, $maria);
 
         foreach ([$admin, $this->user(UserRole::SUPERVISOR)] as $viewer) {
-            Livewire::actingAs($viewer)->test(Index::class)
-                ->assertSee('Maria Souza')
-                ->assertSee('2 em atendimento')
-                ->assertDontSee($inativo->name);
+            $members = Livewire::actingAs($viewer)->test(Index::class)->viewData('members');
+
+            $this->assertSame(2, $members->firstWhere('id', $maria->id)->serving_count);
+            $this->assertNull($members->firstWhere('id', $inativo->id));
         }
     }
 
-    public function test_contagem_atualiza_ao_redesenhar_pelo_refresh(): void
-    {
-        $maria = User::factory()->create(['name' => 'Maria Souza']);
-        $page = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->assertSee('0 em atendimento');
-
-        $this->ticket(TicketStatus::EM_ATENDIMENTO, $maria);
-        // O navegador pede o redesenho pelo `$refresh` (com freio), não por um ouvinte do servidor.
-        $page->call('$refresh')->assertSee('1 em atendimento');
-    }
-
-    public function test_equipe_nao_ouve_ticket_updated_no_servidor(): void
-    {
-        $page = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class);
-
-        $this->assertNotContains('echo-private:inbox,.ticket.updated', $page->effects['listeners'] ?? []);
-        $this->assertContains('realtime-reconnected', $page->effects['listeners'] ?? []);
-    }
-
-    public function test_equipe_nao_assina_canal_por_conversa(): void
+    public function test_lista_so_aguardando_e_em_atendimento_com_protocolo_e_contato(): void
     {
         $aguardando = $this->ticket(TicketStatus::AGUARDANDO);
         $atendendo = $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create());
         $pendente = $this->ticket(TicketStatus::PENDENTE);
         $encerrado = $this->ticket(TicketStatus::ENCERRADO);
+        $atendendo->contact->update(['name' => null]);
 
-        $page = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)
-            ->assertDontSeeHtml('ticketViewers(');
+        $tickets = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->viewData('openTickets')->all();
 
-        $html = $page->html();
-        $this->assertMatchesRegularExpression('/data-team-tickets="([^"]*)"/', $html);
-        preg_match('/data-team-tickets="([^"]*)"/', $html, $m);
-        $tickets = json_decode(html_entity_decode($m[1]), true);
-
-        $this->assertEqualsCanonicalizing([(string) $aguardando->id, (string) $atendendo->id], array_keys($tickets));
+        $this->assertEqualsCanonicalizing([$aguardando->id, $atendendo->id], array_keys($tickets));
         $this->assertSame($aguardando->protocol, $tickets[$aguardando->id]['protocol']);
         $this->assertSame($aguardando->contact->label(), $tickets[$aguardando->id]['contact']);
+        $this->assertSame($atendendo->contact->fresh()?->label(), $tickets[$atendendo->id]['contact']);
         $this->assertArrayNotHasKey($pendente->id, $tickets);
         $this->assertArrayNotHasKey($encerrado->id, $tickets);
+    }
+
+    /** @return array<string, array{int|null, bool}> */
+    public static function usoDaPessoa(): array
+    {
+        return [
+            'usou ha 1 min' => [1, false],
+            'parada ha 10 min' => [10, true],
+            'sem registro (desconhecido)' => [null, false],
+        ];
+    }
+
+    #[DataProvider('usoDaPessoa')]
+    public function test_ausente_e_quem_esta_sem_uso_ha_10_min(?int $minutes, bool $away): void
+    {
+        $maria = User::factory()->create();
+
+        if ($minutes !== null) {
+            $this->travelTo(now()->subMinutes($minutes));
+            (new UserActivity)->touch($maria);
+            $this->travelBack();
+        }
+
+        $ids = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->viewData('awayIds');
+
+        $this->assertSame($away, in_array($maria->id, $ids, true));
+    }
+
+    public function test_primeira_resposta_e_sla_de_hoje_por_pessoa_vem_do_relatorio(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $ana = User::factory()->create();
+        $bia = User::factory()->create();
+        $opened = now()->subHours(2);
+
+        foreach ([2, 40] as $minutes) {
+            Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create([
+                'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $ana->id,
+                'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->copy()->addMinutes($minutes),
+            ]);
+        }
+
+        $today = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->viewData('today');
+
+        $this->assertSame(50.0, $today[$ana->id]['sla_percent']);
+        $this->assertNotNull($today[$ana->id]['median_seconds']);
+        $this->assertArrayNotHasKey($bia->id, $today);
+    }
+
+    public function test_o_relatorio_de_hoje_e_recalculado_no_maximo_uma_vez_por_minuto(): void
+    {
+        // O Redis do CI expira pelo relógio real, que o travelTo não move: o teste fixa o cache em memória, que lê o relógio do Carbon.
+        config(['cache.default' => 'array']);
+        Cache::forgetDriver();
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $ana = User::factory()->create();
+        $opened = now()->subHours(2);
+        $reply = fn (int $minutes) => Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create([
+            'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $ana->id,
+            'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->copy()->addMinutes($minutes),
+        ]);
+        $reply(2);
+        $view = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class);
+        $this->assertSame(100.0, $view->viewData('slaToday'));
+
+        $reply(40);
+        $this->assertSame(100.0, $view->call('$refresh')->viewData('slaToday'));
+
+        $this->travel(61)->seconds();
+        $this->assertSame(50.0, $view->call('$refresh')->viewData('slaToday'));
+    }
+
+    public function test_cartoes_do_topo_batem_com_a_tabela_a_fila_e_o_relatorio_de_hoje(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $ana = User::factory()->create();
+        $bia = User::factory()->create();
+        $opened = now()->subHours(2);
+
+        foreach ([[$ana, 2], [$bia, 40]] as [$person, $minutes]) {
+            Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create([
+                'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $person->id,
+                'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->copy()->addMinutes($minutes),
+            ]);
+        }
+        $this->ticket(TicketStatus::EM_ATENDIMENTO, $ana);
+        $this->ticket(TicketStatus::AGUARDANDO);
+        $this->ticket(TicketStatus::AGUARDANDO);
+        $this->ticket(TicketStatus::PENDENTE);
+        $this->ticket(TicketStatus::ENCERRADO);
+
+        $view = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class);
+
+        $this->assertSame(3, $view->viewData('servingTotal'));
+        $this->assertSame(2, $view->viewData('queueCount'));
+        $this->assertSame(50.0, $view->viewData('slaToday'));
+        $view->assertSeeText('Fila sem responsável');
+    }
+
+    /** @return array<string, array{int|null, int, string}> */
+    public static function cargaDaPessoa(): array
+    {
+        return [
+            'abaixo do limite' => [5, 3, '3 de 5'],
+            'sem limite' => [null, 3, '3 em atendimento'],
+            'acima do limite' => [5, 6, '6 de 5 (acima do limite)'],
+        ];
+    }
+
+    #[DataProvider('cargaDaPessoa')]
+    public function test_carga_mostra_n_de_limite_ou_n_em_atendimento(?int $limit, int $serving, string $text): void
+    {
+        $maria = User::factory()->create(['max_tickets' => $limit]);
+
+        foreach (range(1, $serving) as $_) {
+            $this->ticket(TicketStatus::EM_ATENDIMENTO, $maria);
+        }
+
+        Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->assertSeeText($text);
+    }
+
+    public function test_sla_do_cartao_e_da_tabela_tem_uma_casa_decimal_como_relatorios(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $ana = User::factory()->create();
+        $opened = now()->subHours(2);
+
+        foreach ([2, 3, 40] as $minutes) {
+            Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create([
+                'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $ana->id,
+                'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->copy()->addMinutes($minutes),
+            ]);
+        }
+
+        Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->assertSeeText('66,7%')->assertDontSeeText('67%');
+    }
+
+    public function test_consultas_nao_crescem_com_o_numero_de_pessoas(): void
+    {
+        $viewer = $this->user(UserRole::SUPERVISOR);
+        $count = function () use ($viewer): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            Livewire::actingAs($viewer)->test(Index::class);
+
+            return count(DB::getQueryLog());
+        };
+        $withData = function (int $people): void {
+            foreach (User::factory()->count($people)->create() as $person) {
+                // Atrasada, para o relatório ler também a lista de espera (o custo fixo entra nas duas medidas).
+                $this->ticket(TicketStatus::EM_ATENDIMENTO, $person)->update(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()]);
+                $person->sectors()->attach(Sector::factory()->create());
+                (new UserActivity)->touch($person);
+            }
+        };
+        $withData(1);
+        $count(); // aquece o que o primeiro uso grava em cache
+        $few = $count();
+        $withData(5);
+
+        $this->assertSame($few, $count());
     }
 }

@@ -12,6 +12,7 @@ use App\Models\User;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -29,11 +30,17 @@ class TicketTags extends Component
     #[Locked]
     public bool $readonly = false;
 
+    /** Digest do que a view desenhou (etiquetas aplicadas, disponíveis e `editable`): o evento sem mudança visível não redesenha. */
+    #[Locked]
+    public string $signature = '';
+
+    /** @var array{applied: Collection<int, Tag>, available: Collection<int, Tag>, editable: bool}|null */
+    private ?array $data = null;
+
     public function mount(int $ticketId, bool $readonly = false): void
     {
         $this->ticketId = $ticketId;
         $this->readonly = $readonly;
-        $this->ticket();
     }
 
     /** @return array<string, string> */
@@ -44,7 +51,7 @@ class TicketTags extends Component
 
     /**
      * Outra pessoa mudou o ticket: as etiquetas se atualizam sem esperar uma interação. Evento de outro ticket não redesenha;
-     * a reconexão (sem payload) relê sempre.
+     * a reconexão (sem payload) e o `tags.changed` relêem, e só redesenham se algo visível mudou.
      *
      * @param  array{ticket_id?: int|string}  $payload
      */
@@ -55,6 +62,12 @@ class TicketTags extends Component
         $id = $payload['ticket_id'] ?? null;
 
         if ($id !== null && (int) $id !== $this->ticketId) {
+            $this->skipRender();
+
+            return;
+        }
+
+        if ($this->signatureOf($this->read()) === $this->signature) {
             $this->skipRender();
         }
     }
@@ -89,7 +102,7 @@ class TicketTags extends Component
         // A conversa pode ter sido encerrada depois da remoção: aviso, e não o 403 (modal de erro) do `addTag`. Se ela sumiu ou deixou de ser
         // visível, o painel inteiro já responde 404 (`ticket()`), e nenhum aviso chegaria.
         if ($this->ticket()->status === TicketStatus::ENCERRADO) {
-            Flux::toast(variant: 'warning', text: 'A conversa foi encerrada; a etiqueta não voltou.');
+            Flux::toast(variant: 'warning', text: 'A conversa foi encerrada; a etiqueta não voltou.', duration: 6000);
 
             return;
         }
@@ -140,6 +153,7 @@ class TicketTags extends Component
             return null;
         }
 
+        $this->data = null;
         TicketUpdated::dispatch($ticket);
         // O aviso pelo Reverb chega a todos; este, ao navegador de quem editou, atualiza o card da fila sem depender dele.
         $this->dispatch('tags-changed');
@@ -156,15 +170,34 @@ class TicketTags extends Component
         return Ticket::query()->readableBy($user)->when($lock, fn ($query) => $query->lockForUpdate())->find($this->ticketId) ?? abort(404);
     }
 
-    public function render(): View
+    /** @return array{applied: Collection<int, Tag>, available: Collection<int, Tag>, editable: bool} lido uma vez por requisição */
+    private function read(): array
     {
+        if ($this->data !== null) {
+            return $this->data;
+        }
+
         $ticket = $this->ticket();
         $applied = Tag::sortedByName($ticket->tags()->get());
 
-        return view('livewire.inbox.ticket-tags', [
+        return $this->data = [
             'applied' => $applied,
             'available' => Tag::sortedByName(Tag::query()->ofTicket()->whereNotIn('id', $applied->pluck('id'))->get()),
             'editable' => ! $this->readonly && $ticket->status !== TicketStatus::ENCERRADO,
-        ]);
+        ];
+    }
+
+    /** @param  array{applied: Collection<int, Tag>, available: Collection<int, Tag>, editable: bool}  $data */
+    private function signatureOf(array $data): string
+    {
+        return sha1((string) json_encode([Tag::visible($data['applied']), Tag::visible($data['available']), $data['editable']]));
+    }
+
+    public function render(): View
+    {
+        $data = $this->read();
+        $this->signature = $this->signatureOf($data);
+
+        return view('livewire.inbox.ticket-tags', $data);
     }
 }

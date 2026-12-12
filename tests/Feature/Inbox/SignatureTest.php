@@ -104,8 +104,7 @@ Oi', Signature::apply('Oi', $this->me->fresh() ?? $this->me, null));
 
         $component = Livewire::actingAs($this->me->fresh() ?? $this->me)->test(Inbox::class)->call('select', $this->ticket->id)
             ->assertDontSee('Assinatura ligada')
-            ->assertDontSee('Assinatura desligada')
-            ->assertDontSeeHtml('toggleSign');
+            ->assertDontSee('Assinatura desligada');
 
         $component->set('draft', 'Bom dia!')->call('send');
 

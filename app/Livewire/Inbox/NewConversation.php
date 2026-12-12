@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Inbox\ConversationHandoff;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\NewConversationChoices;
+use App\Services\Inbox\TicketLookup;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -17,6 +18,8 @@ use Livewire\Component;
 /** A janela "Nova conversa": aberta pelo evento `start-conversation` (Fila, Contatos, ficha e cartão de contato recebido). */
 class NewConversation extends Component
 {
+    private const SEARCH_MAX = 100;
+
     public ?int $contactId = null;
 
     public string $search = '';
@@ -46,7 +49,7 @@ class NewConversation extends Component
 
             // Já há conversa aberta que o usuário vê: não faz sentido pedir canal, setor e mensagem; leva direto a ela.
             if ($open !== null) {
-                ConversationHandoff::flashExisting($this->user(), $open, Contact::query()->findOrFail($contactId), $this->text);
+                ConversationHandoff::flashExisting($this->user(), $open, Contact::query()->findOrFail($contactId), '');
                 $this->redirectRoute('inbox', ['ticket' => $open->id]);
 
                 return;
@@ -64,7 +67,20 @@ class NewConversation extends Component
 
     /** Uma etiqueta foi renomeada ou apagada em Configurações: os contatos da busca se releem. */
     #[On('echo-private:inbox,.tags.changed')]
-    public function tagsChanged(): void {}
+    public function tagsChanged(): void
+    {
+        // Sem contato escolhido e com busca curta a janela não desenha contato algum, logo nenhuma etiqueta.
+        // Espelha a regra de NewConversationChoices::forView (contato nulo e busca >= 2); as duas mudam juntas.
+        if ($this->contactId === null && mb_strlen(trim($this->search)) < 2) {
+            $this->skipRender();
+        }
+    }
+
+    /** Campo da busca com teto: texto colado além do limite é cortado no servidor. */
+    public function updatedSearch(): void
+    {
+        $this->search = mb_substr($this->search, 0, self::SEARCH_MAX);
+    }
 
     public function pick(int $id): void
     {
@@ -86,8 +102,9 @@ class NewConversation extends Component
         $this->resetErrorBag();
 
         $this->validate(
-            ['channelId' => ['required', 'integer'], 'sectorId' => ['required', 'integer'], 'text' => ['required', 'string', 'max:'.StartConversation::TEXT_LIMIT]],
-            ['channelId.required' => 'Escolha o canal.', 'sectorId.required' => 'Escolha o setor.', 'text.required' => 'Escreva a primeira mensagem.', 'text.max' => 'A mensagem passa de '.StartConversation::TEXT_LIMIT.' caracteres.'],
+            // Nome e telefone com o teto da tela de Contatos (a coluna `name` tem 120).
+            ['channelId' => ['required', 'integer'], 'sectorId' => ['required', 'integer'], 'text' => ['required', 'string', 'max:'.StartConversation::TEXT_LIMIT], 'name' => ['string', 'max:120'], 'phone' => ['string', 'max:32']],
+            ['channelId.required' => 'Escolha o canal.', 'sectorId.required' => 'Escolha o setor.', 'text.required' => 'Escreva a primeira mensagem.', 'text.max' => 'A mensagem passa de '.StartConversation::TEXT_LIMIT.' caracteres.', 'name.max' => 'O nome passa de 120 caracteres.', 'phone.max' => 'O telefone passa de 32 caracteres.'],
         );
 
         $channel = $this->choices()->channel($this->channelId);
@@ -108,6 +125,13 @@ class NewConversation extends Component
         }
 
         if (! $result['created']) {
+            // Quem não pode responder a esse ticket não perde o texto em silêncio: a janela fica aberta com ele e o aviso.
+            if (! $this->user()->can('reply', $result['ticket'])) {
+                $this->failure = ConversationHandoff::blocked($result['ticket'], app(TicketLookup::class)->canSee($this->user(), $result['ticket']->id));
+
+                return;
+            }
+
             ConversationHandoff::flashExisting($this->user(), $result['ticket'], $contact, $this->text);
         }
 

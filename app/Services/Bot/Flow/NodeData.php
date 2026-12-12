@@ -53,10 +53,4 @@ final class NodeData
 
         return is_array($value) ? array_values($value) : [];
     }
-
-    /** @return array<string, mixed> */
-    public function raw(): array
-    {
-        return $this->raw;
-    }
 }

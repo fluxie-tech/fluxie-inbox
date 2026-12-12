@@ -32,10 +32,19 @@ class IngestMessage
 
     public function __invoke(WahaEvent $event): ?Message
     {
-        $channel = $event->channel;
-        $incoming = $channel === null ? null : IncomingMessage::fromEvent($event);
+        if (CallReplyEcho::matches($event)) {
+            return null;
+        }
 
-        if ($channel === null || $incoming === null) {
+        $channel = $event->channel;
+
+        if ($channel === null) {
+            return null;
+        }
+
+        $incoming = IncomingMessage::fromEvent($event);
+
+        if ($incoming === null) {
             return null;
         }
 
@@ -55,15 +64,23 @@ class IngestMessage
             $mode = IngestMode::RECOVERED;
         }
 
-        $pending = $incoming->fromMe && in_array($incoming->type, ['text', 'media'], true) ? $this->echo->match($channel, $contact, $incoming) : null;
+        $adopted = $this->adoptPanelEcho($channel, $contact, $incoming);
 
-        if ($pending !== null) {
-            return $this->echo->adopt($pending, $incoming);
+        if ($adopted !== null) {
+            return $adopted;
         }
 
         $freshAt = $this->freshAt($event, $incoming, $mode);
 
         return ($this->store)($channel, $contact, $incoming, $mode, $freshAt, $event->received_at);
+    }
+
+    /** O eco de uma mensagem enviada pelo painel não é mensagem nova: a pendente é adotada. */
+    private function adoptPanelEcho(Channel $channel, Contact $contact, IncomingMessage $incoming): ?Message
+    {
+        $pending = $incoming->fromMe && in_array($incoming->type, ['text', 'media'], true) ? $this->echo->match($channel, $contact, $incoming) : null;
+
+        return $pending === null ? null : $this->echo->adopt($pending, $incoming);
     }
 
     /**
@@ -107,6 +124,6 @@ class IngestMessage
 
     private function find(Channel $channel, string $waId): ?Message
     {
-        return Message::query()->where('channel_id', $channel->id)->where('wa_message_id', $waId)->first();
+        return Message::query()->waMessage($channel->id, $waId)->first();
     }
 }

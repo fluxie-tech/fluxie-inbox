@@ -12,6 +12,9 @@ use App\Models\Channel;
  */
 final class ChannelLink
 {
+    /** Status e QR são lidos pelo poll de 5 s da tela de Canais: um WAHA lento não prende um worker do FPM por 15 s. */
+    private const READ_TIMEOUT_SECONDS = 5;
+
     public function __construct(private readonly WahaCalls $calls, private readonly ChannelPhone $phone) {}
 
     public function start(Channel $channel): void
@@ -64,7 +67,7 @@ final class ChannelLink
     public function refresh(Channel $channel): array
     {
         try {
-            $session = (new ChannelSession($channel))->session();
+            $session = (new ChannelSession($channel, self::READ_TIMEOUT_SECONDS))->session();
         } catch (WahaRequestException $exception) {
             if ($exception->statusCode !== 404) {
                 throw $exception;
@@ -95,7 +98,7 @@ final class ChannelLink
      */
     public function qr(Channel $channel, bool $preferPng): array
     {
-        $waha = WahaQr::forChannel($channel);
+        $waha = WahaQr::forChannel($channel, self::READ_TIMEOUT_SECONDS);
         $value = $preferPng ? null : $waha->raw();
 
         return ['value' => $value, 'png' => $value === null ? $waha->dataUri() : null];

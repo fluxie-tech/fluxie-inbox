@@ -13,6 +13,9 @@ use Livewire\Component;
 #[Title('Respostas rápidas')]
 class QuickReplies extends Component
 {
+    /** Tamanho máximo do texto de uma resposta; o contador do painel usa o mesmo número. */
+    public const MAX_BODY = 1000;
+
     public bool $showForm = false;
 
     public ?int $editingId = null;
@@ -58,14 +61,14 @@ class QuickReplies extends Component
 
         $this->validate([
             'shortcut' => ['required', 'regex:/^[a-z0-9_-]{1,30}$/', Rule::unique('quick_replies', 'shortcut')->ignore($this->editingId)],
-            'body' => ['required', 'string', 'max:1000'],
+            'body' => ['required', 'string', 'max:'.self::MAX_BODY],
             'sectorId' => ['nullable', 'integer', Rule::exists('sectors', 'id')],
         ], [
             'shortcut.required' => 'Informe o atalho.',
             'shortcut.regex' => 'Use só letras sem acento, números, hífen e sublinhado (até 30).',
             'shortcut.unique' => 'Já existe uma resposta com esse atalho.',
             'body.required' => 'Escreva o texto da resposta.',
-            'body.max' => 'O texto pode ter até 1000 caracteres.',
+            'body.max' => 'O texto pode ter até '.self::MAX_BODY.' caracteres.',
         ]);
 
         $reply = $this->editingId === null ? new QuickReply : QuickReply::query()->findOrFail($this->editingId);

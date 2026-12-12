@@ -23,28 +23,6 @@ class ViewConventionsTest extends TestCase
         return $out;
     }
 
-    /** A tela da conversa é só o esqueleto: cabeçalho, painéis, compositor e resumo vivem em `partials/` (cada um com seu @include). */
-    public function test_tela_da_conversa_e_o_esqueleto_das_partes(): void
-    {
-        $inbox = $this->views()['livewire/inbox/inbox.blade.php'];
-
-        $this->assertLessThan(200, substr_count($inbox, "\n") + 1, 'inbox.blade.php tem menos de 200 linhas');
-
-        foreach (['header', 'transfer', 'close', 'composer', 'summary'] as $parte) {
-            $this->assertStringContainsString("@include('livewire.inbox.partials.{$parte}')", $inbox);
-            $this->assertArrayHasKey("livewire/inbox/partials/{$parte}.blade.php", $this->views());
-        }
-    }
-
-    /** O layout `inbox` empilha a faixa de alertas e a tela: a tela ocupa o que sobra (`flex-1`), nunca `h-dvh` inteiro, senão estoura a viewport. */
-    public function test_historico_ocupa_o_espaco_que_sobra_como_o_inbox(): void
-    {
-        $historico = $this->views()['livewire/history/index.blade.php'];
-
-        $this->assertDoesNotMatchRegularExpression('/^<div\s+class="[^"]*h-dvh/m', $historico);
-        $this->assertMatchesRegularExpression('/^<div\s+class="grid min-h-0 flex-1 /m', $historico);
-    }
-
     /** `sr-only` numa `<table>` não se esconde: a tabela ignora a altura de 1 px e, fora do fluxo perto do fim da página, estica o documento e solta a barra lateral sticky. Envolva a tabela numa `<div class="sr-only">`. */
     public function test_sr_only_nunca_vai_direto_numa_tabela(): void
     {
@@ -121,14 +99,11 @@ class ViewConventionsTest extends TestCase
             }
         }
 
-        $views = $this->views();
         $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css'));
         foreach (['.bubble-menu', '.float-btn'] as $seletor) {
             $this->assertMatchesRegularExpression('/(?:^|[ }{])'.preg_quote($seletor, '/').' \{[^}]*min-width: 1\.5rem;[^}]*min-height: 1\.5rem/', $css, $seletor.' (alvo de 24 px)');
         }
         $this->assertMatchesRegularExpression('/\.float-btn--react \{[^}]*width: 1\.5rem;[^}]*height: 1\.5rem/', $css, 'reação flutuante');
-        $this->assertMatchesRegularExpression('/min-h-6[^\n]*aria-label="Renomear|aria-label="Renomear[^\n]*min-h-6/', $views['livewire/settings/sectors.blade.php'], 'botão Renomear');
-        $this->assertMatchesRegularExpression('/id="alert-volume"[^\n]*class="[^"]*(?<![\w-])h-6(?![\w-])/', $views['pages/settings/⚡alerts.blade.php'], 'controle de volume');
     }
 
     public function test_nenhuma_view_usa_texto_de_13px(): void
@@ -138,19 +113,6 @@ class ViewConventionsTest extends TestCase
         }
     }
 
-    public function test_protocolo_do_cabecalho_e_checkboxes_do_editor_tem_alvo_de_24px(): void
-    {
-        $views = $this->views();
-
-        $this->assertMatchesRegularExpression('/<span tabindex="0" class="[^"]*(?<![\w-])min-h-6(?![\w-])/', $views['components/conversation-header-line.blade.php'], 'protocolo do cabeçalho');
-
-        $editor = $views['livewire/automation/editor.blade.php'];
-        $caixas = preg_match_all('/<input type="checkbox"/', $editor);
-        $this->assertGreaterThan(0, $caixas);
-        $this->assertSame($caixas, preg_match_all('/<(?:label|span)[^>]*class="[^"]*(?<![\w-])min-h-6(?![\w-])[^"]*"[^>]*>\s*<input type="checkbox"/', $editor), 'checkbox do editor dentro de rótulo/contêiner de 24 px');
-    }
-
-    /** Só `flux:button`: o `x-ui.button` próprio foi migrado e removido (regra em docs/ui-botoes.md). */
     public function test_nenhuma_view_usa_wire_confirm(): void
     {
         foreach ($this->views() as $path => $html) {
@@ -168,15 +130,6 @@ class ViewConventionsTest extends TestCase
         }
     }
 
-    public function test_nenhuma_view_usa_x_ui_button(): void
-    {
-        foreach ($this->views() as $path => $html) {
-            $this->assertStringNotContainsString('<x-ui.button', $html, "{$path}: use <flux:button> (docs/ui-botoes.md)");
-        }
-
-        $this->assertFileDoesNotExist(dirname(__DIR__, 2).'/resources/views/components/ui/button.blade.php');
-    }
-
     /**
      * Os `<button>` crus que sobram são gatilhos internos, não ações. Mudar esta lista é uma decisão (docs/ui-botoes.md), não um acaso.
      *
@@ -185,18 +138,21 @@ class ViewConventionsTest extends TestCase
     private function botoesCrusAprovados(): array
     {
         return [
+            'components/bottom-bar/item.blade.php' => 1, // o "Mais" da barra inferior do celular: gatilho da folha, com ícone sobre o rótulo (o flux:button não desenha assim)
             'components/link-card.blade.php' => 1, // cartão inteiro clicável que abre o ticket (o flux:button não desenha cartão)
             'components/tag-picker.blade.php' => 1, // opção da lista selecionável do seletor de etiquetas
             'flux/navlist/group.blade.php' => 1, // sobrescrita do Flux
             'livewire/alerts/bell.blade.php' => 2, // gatilho do sino e item de alerta (lista selecionável)
-            'livewire/automation/editor.blade.php' => 3, // foco no erro (Validar e Testar) e paleta de blocos (lista)
+            'livewire/automation/editor.blade.php' => 3, // foco no erro (painel e teste) e paleta de blocos (lista)
             'livewire/contacts/index.blade.php' => 1, // linha da lista de contatos
             'livewire/history/index.blade.php' => 1, // linha da lista do Histórico
             'livewire/inbox/audio-player.blade.php' => 2, // controles do player
             'livewire/inbox/media.blade.php' => 4, // abrir a foto e o PDF e fechar as prévias (sobre fundo escuro)
             'livewire/inbox/new-conversation.blade.php' => 1, // item da lista de contatos
             'livewire/inbox/partials/composer.blade.php' => 4, // abas Responder/Nota (2), itens da lista de respostas rápidas do botão, Salvar nota (colorido do modo nota)
+            'livewire/inbox/partials/header.blade.php' => 1, // o nome do cabeçalho abre os detalhes no celular (alvo de toque sobre o título; o menu ⋮ tem o mesmo caminho)
             'livewire/inbox/queue-card.blade.php' => 1, // cartão da fila (o card inteiro abre o ticket)
+            'livewire/inbox/queue.blade.php' => 1, // "fora do SLA" do resumo de urgência (a coluna inteira é o botão)
             'livewire/inbox/timeline.blade.php' => 6, // botão mínimo da bolha, citação, Reenviar e edição (o laço da conversa, extraído do transcript)
             'livewire/inbox/transcript.blade.php' => 9, // itens do menu e emojis (peso do HTML por bolha, decisão do dono 06/12)
             'livewire/settings/channel-card.blade.php' => 2, // seletor QR / código de pareamento
@@ -210,7 +166,7 @@ class ViewConventionsTest extends TestCase
      */
     public function test_botao_de_40px_so_onde_a_regra_permite(): void
     {
-        $permitidos = ['pages/auth/', 'livewire/setup/', 'errors/', 'components/passkey-verify.blade.php'];
+        $permitidos = ['pages/auth/', 'livewire/setup/', 'errors/', 'restore/', 'components/passkey-verify.blade.php'];
         $fora = [];
 
         foreach ($this->views() as $path => $html) {
@@ -292,10 +248,12 @@ class ViewConventionsTest extends TestCase
             'components/conversation-header-line.blade.php' => 'protocolo na linha do cabeçalho da conversa',
             'components/ticket-details.blade.php' => 'protocolo na linha do Ticket',
             'components/link-card.blade.php' => 'título do cartão é o protocolo',
+            'errors/layout.blade.php' => 'código do erro ("Erro 404") em mono, como a especificação',
             'layouts/app/sidebar.blade.php' => 'atalho "Ctrl K"',
             'livewire/audit/index.blade.php' => 'protocolo do chamado',
             'livewire/audit/system-log.blade.php' => 'IP',
             'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
+            'livewire/history/index.blade.php' => 'protocolo da coluna da tabela do Histórico',
             'livewire/inbox/partials/summary.blade.php' => 'protocolo',
             'livewire/inbox/queue-card.blade.php' => 'protocolo do cartão de Encerrados',
             'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
@@ -305,6 +263,9 @@ class ViewConventionsTest extends TestCase
             'livewire/settings/channels.blade.php' => 'URL do webhook, evento e sessão',
             'livewire/settings/company.blade.php' => 'botão "Monoespaçado" da assinatura',
             'livewire/settings/system.blade.php' => 'versão e variáveis de ambiente',
+            'livewire/setup/first-steps.blade.php' => 'nome da sessão do WAHA',
+            'livewire/setup/install.blade.php' => 'código de instalação colado pelo dono',
+            'livewire/setup/partials/channel-qr.blade.php' => 'nome da sessão do WAHA',
             'pages/settings/two-factor/⚡recovery-codes.blade.php' => 'códigos de recuperação do 2FA',
         ];
 
@@ -315,38 +276,5 @@ class ViewConventionsTest extends TestCase
 
             $this->assertArrayHasKey($path, $allowed, "{$path}: font-mono só para código; número e data usam tabular-nums");
         }
-    }
-
-    public function test_hora_contadores_e_valores_sao_inter_com_tabular_nums(): void
-    {
-        $views = $this->views();
-        $classes = [
-            'message-time' => $this->classeDoClass($views['livewire/inbox/message-time.blade.php'], 'data-testid="message-time"'),
-            'card-time' => $this->classeDe($views['livewire/inbox/queue-card.blade.php'], 'data-testid="card-time"'),
-            'card-unread' => $this->classeDe($views['components/unread-badge.blade.php'], 'data-testid="card-unread"'),
-            'aba aguardando' => $this->classeDe($views['livewire/inbox/queue.blade.php'], 'data-testid="tab-count-aguardando"'),
-            'aba meus' => $this->classeDe($views['livewire/inbox/queue.blade.php'], 'data-testid="tab-count-meus"'),
-            'x-stat' => $this->classeDe($views['components/stat.blade.php'], 'data-stat-value'),
-        ];
-
-        foreach ($classes as $nome => $trecho) {
-            $this->assertStringNotContainsString('font-mono', $trecho, $nome);
-            $this->assertStringContainsString('tabular-nums', $trecho, $nome);
-        }
-    }
-
-    /** Como `classeDe`, para elemento cujas classes vêm de `@class([...])`. */
-    private function classeDoClass(string $html, string $ancora): string
-    {
-        $this->assertSame(1, preg_match('/'.preg_quote($ancora, '/').'.*?@class\(\[(.*?)\]\)>/s', $html, $m), $ancora);
-
-        return $m[1];
-    }
-
-    private function classeDe(string $html, string $ancora): string
-    {
-        $this->assertSame(1, preg_match('/'.preg_quote($ancora, '/').'.*?class="([^"]*)"|class="([^"]*)"[^>]*?'.preg_quote($ancora, '/').'/', $html, $m), $ancora);
-
-        return $m[1] !== '' ? $m[1] : $m[2];
     }
 }

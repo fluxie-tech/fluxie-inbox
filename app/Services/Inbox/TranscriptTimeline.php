@@ -2,16 +2,17 @@
 
 namespace App\Services\Inbox;
 
-use App\Enums\MessageDirection;
-use App\Enums\MessageOrigin;
 use App\Models\Message;
+use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
+use App\Support\TicketTimeline;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
-/** Monta a linha do tempo da conversa: mensagens e notas em ordem, com separador de dia e mensagens seguidas agrupadas por autor. */
+/** Monta a linha do tempo da conversa: mensagens, notas e eventos de sistema em ordem, com separador de dia e mensagens seguidas agrupadas por autor. */
 final class TranscriptTimeline
 {
     private const GROUP_SECONDS = 300;
@@ -24,20 +25,17 @@ final class TranscriptTimeline
      * @param  Collection<int, Message>  $messages
      * @param  Collection<int, TicketNote>  $notes
      * @param  array{at: CarbonInterface, message: Message|null}|null  $lead
+     * @param  Ticket|null  $ticket  o ticket da página, já lido; sem ele a primeira mensagem o carrega
+     * @param  Collection<int, TicketEvent>|null  $events  com `actor` já carregado; a frase de cada um vem de `TicketTimeline::sentence`
      * @return list<TimelineRow>
      */
-    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false, ?array $lead = null): array
+    public function build(Collection $messages, Collection $notes, string $tz, CarbonInterface $now, ?User $viewer, bool $readonly = false, ?array $lead = null, ?Ticket $ticket = null, ?Collection $events = null): array
     {
-        $replies = $this->replies($messages, $viewer, $readonly);
-        $items = [];
-
-        foreach ([...$messages, ...$notes] as $item) {
-            $items[] = [$item instanceof Message ? $item->sent_at : $item->created_at, $item];
-        }
-
-        // Estável: empate fica na ordem de chegada (mensagens antes de notas).
-        $order = array_keys($items);
-        usort($order, fn (int $a, int $b) => [$items[$a][0]->getTimestamp(), $a] <=> [$items[$b][0]->getTimestamp(), $b]);
+        $replies = $this->replies($messages, $viewer, $readonly, $ticket);
+        $known = $this->knownContacts($messages, $readonly);
+        $items = $this->ordered($messages, $notes, $events);
+        // Os nomes de setor e de pessoa dos eventos vêm de uma consulta por tipo para a lista toda.
+        $sentences = $events === null || $events->isEmpty() ? null : new TicketTimeline($events);
 
         $today = CarbonImmutable::instance($now)->setTimezone($tz);
         $rows = [];
@@ -45,8 +43,7 @@ final class TranscriptTimeline
         $day = $lead === null ? null : CarbonImmutable::instance($lead['at'])->setTimezone($tz)->toDateString();
         $previous = $lead['message'] ?? null;
 
-        foreach ($order as $index) {
-            [$at, $item] = $items[$index];
+        foreach ($items as [$at, $item]) {
             $local = CarbonImmutable::instance($at)->setTimezone($tz);
             $key = $local->toDateString();
 
@@ -56,6 +53,13 @@ final class TranscriptTimeline
                 $previous = null;
             }
 
+            if ($item instanceof TicketEvent) {
+                $rows[] = new TimelineRow('event', $item, sentence: $sentences?->sentence($item), time: $local->format('H:i'));
+                $previous = null;
+
+                continue;
+            }
+
             if ($item instanceof TicketNote) {
                 $rows[] = new TimelineRow('note', $item);
                 $previous = null;
@@ -63,15 +67,47 @@ final class TranscriptTimeline
                 continue;
             }
 
-            $continues = $previous !== null
-                && $this->groupKey($previous) === $this->groupKey($item)
-                && $item->sent_at->getTimestamp() - $previous->sent_at->getTimestamp() <= self::GROUP_SECONDS;
-
-            $rows[] = new TimelineRow('message', $item, continues: $continues, author: $continues ? null : $this->author($item, $viewer), view: new MessageView($item, $continues, $viewer, $replies, $readonly, $now));
+            $rows[] = $this->messageRow($item, $previous, $tz, $now, $viewer, $replies, $readonly, $known);
             $previous = $item;
         }
 
         return $rows;
+    }
+
+    /**
+     * Mensagens, notas e eventos juntos por horário. Estável: empate fica na ordem de chegada (mensagens, depois notas, depois eventos).
+     *
+     * @param  Collection<int, Message>  $messages
+     * @param  Collection<int, TicketNote>  $notes
+     * @param  Collection<int, TicketEvent>|null  $events
+     * @return list<array{0: CarbonInterface, 1: Message|TicketNote|TicketEvent}>
+     */
+    private function ordered(Collection $messages, Collection $notes, ?Collection $events): array
+    {
+        $items = [];
+
+        foreach ([...$messages, ...$notes, ...($events ?? [])] as $item) {
+            $items[] = [$item instanceof Message ? $item->sent_at : $item->created_at, $item];
+        }
+
+        $order = array_keys($items);
+        usort($order, fn (int $a, int $b) => [$items[$a][0]->getTimestamp(), $a] <=> [$items[$b][0]->getTimestamp(), $b]);
+
+        return array_map(fn (int $index): array => $items[$index], $order);
+    }
+
+    /** @param  array<string, true>  $known */
+    private function messageRow(Message $item, ?Message $previous, string $tz, CarbonInterface $now, ?User $viewer, bool $replies, bool $readonly, array $known): TimelineRow
+    {
+        $continues = $previous !== null
+            && $this->groupKey($previous) === $this->groupKey($item)
+            && $item->sent_at->getTimestamp() - $previous->sent_at->getTimestamp() <= self::GROUP_SECONDS;
+
+        $view = new MessageView($item, $continues, $viewer, $replies, $readonly, $now, $known);
+        $stamp = fn (?CarbonInterface $at): ?string => $at?->copy()->timezone($tz)->format('d/m H:i');
+        $stamps = ['sent' => (string) $stamp($item->sent_at), 'delivered' => $view->out ? $stamp($item->delivered_at) : null, 'read' => $view->out ? $stamp($item->read_at) : null];
+
+        return new TimelineRow('message', $item, continues: $continues, author: $continues ? null : MessageAuthor::label($item, $viewer), view: $view, stamps: $stamps);
     }
 
     private function dayLabel(CarbonImmutable $day, CarbonInterface $now): string
@@ -99,22 +135,22 @@ final class TranscriptTimeline
      *
      * @param  Collection<int, Message>  $messages
      */
-    private function replies(Collection $messages, ?User $viewer, bool $readonly): bool
+    private function replies(Collection $messages, ?User $viewer, bool $readonly, ?Ticket $ticket): bool
     {
-        $ticket = $readonly || $viewer === null ? null : $messages->first()?->ticket;
+        $ticket = $readonly || $viewer === null ? null : $ticket ?? $messages->first()?->ticket;
 
         return $ticket !== null && $viewer->can('reply', $ticket);
     }
 
-    private function author(Message $message, ?User $viewer): ?string
+    /**
+     * Quais cartões de contato da página já são cadastrados, numa consulta só. Somente leitura (Histórico) mostra só o link do
+     * WhatsApp, sem "já está nos contatos": nem consulta.
+     *
+     * @param  Collection<int, Message>  $messages
+     * @return array<string, true>
+     */
+    private function knownContacts(Collection $messages, bool $readonly): array
     {
-        // O cliente não leva nome: o cabeçalho da conversa já diz quem é. Automação e celular também não.
-        if ($message->direction === MessageDirection::IN || $message->origin !== MessageOrigin::PAINEL) {
-            return null;
-        }
-
-        return $message->author_user_id !== null && $message->author_user_id === $viewer?->id
-            ? 'Você'
-            : ($message->author->name ?? 'Equipe');
+        return $readonly ? [] : SpecialContent::knownWaIds($messages->where('type', 'contact')->map(fn (Message $message): string => $message->body)->values()->all());
     }
 }

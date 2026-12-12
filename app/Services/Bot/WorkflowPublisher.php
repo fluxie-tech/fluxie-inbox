@@ -11,6 +11,7 @@ use App\Models\WorkflowVersion;
 use App\Services\Bot\Flow\FlowValidator;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /** Tudo que muda um workflow: rascunho, publicação (versão imutável), restauração, ativação por canal, cópia e exclusão. */
@@ -18,18 +19,12 @@ class WorkflowPublisher
 {
     public function __construct(private readonly FlowValidator $validator) {}
 
-    /** `$template`: a chave de um modelo (`WorkflowTemplates`); `true` é o Atendimento padrão e `false`, o em branco. */
-    public function create(string $name, User $by, bool|string $template = false): Workflow
+    /** `$template`: a chave de um modelo (`WorkflowTemplates`). */
+    public function create(string $name, User $by, string $template = WorkflowTemplates::BLANK): Workflow
     {
-        $key = match ($template) {
-            true => WorkflowTemplates::STANDARD,
-            false => WorkflowTemplates::BLANK,
-            default => $template,
-        };
-
         return Workflow::create([
             'name' => $name,
-            'draft' => WorkflowTemplates::graph($key),
+            'draft' => WorkflowTemplates::graph($template),
             'updated_by' => $by->id,
         ]);
     }
@@ -104,7 +99,7 @@ class WorkflowPublisher
     public function activate(Workflow $workflow, Channel $channel): void
     {
         if ($workflow->latestVersion() === null) {
-            throw new DomainException('Publique o workflow antes de ativá-lo em um canal.');
+            throw new DomainException('Publique a automação antes de ativá-la em um canal.');
         }
 
         $channel->update(['workflow_id' => $workflow->id]);
@@ -117,14 +112,17 @@ class WorkflowPublisher
 
     public function duplicate(Workflow $workflow, User $by): Workflow
     {
-        return Workflow::create(['name' => $workflow->name.' (cópia)', 'draft' => $workflow->draft, 'updated_by' => $by->id]);
+        // A coluna tem 120 caracteres: o sufixo entra no lugar do fim do nome longo.
+        $suffix = ' (cópia)';
+
+        return Workflow::create(['name' => Str::limit($workflow->name, 120 - mb_strlen($suffix), '').$suffix, 'draft' => $workflow->draft, 'updated_by' => $by->id]);
     }
 
     /** @throws DomainException enquanto algum canal usa o workflow */
     public function delete(Workflow $workflow): void
     {
         if (Channel::query()->where('workflow_id', $workflow->id)->exists()) {
-            throw new DomainException('Desative o workflow nos canais antes de apagar.');
+            throw new DomainException('Desative a automação nos canais antes de apagar.');
         }
 
         $workflow->delete();

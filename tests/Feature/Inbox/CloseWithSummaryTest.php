@@ -69,7 +69,7 @@ class CloseWithSummaryTest extends TestCase
 
     public function test_o_painel_nao_encerra_sem_motivo(): void
     {
-        $this->inbox()->call('openPanel', 'close')->assertSee('Motivo do encerramento')
+        $this->inbox()->call('openPanel', 'close')
             ->call('close')->assertHasErrors(['closeReasonId'])
             ->set('closeReasonId', '999999')->call('close')->assertHasErrors(['closeReasonId']);
 
@@ -124,17 +124,6 @@ class CloseWithSummaryTest extends TestCase
         );
     }
 
-    public function test_evento_de_encerramento_guarda_o_id_do_motivo(): void
-    {
-        $motivo = $this->reason('Resolvido');
-
-        (new CloseTicket)($this->ticket, $this->me, ClosedReason::MANUAL, $motivo, 'x');
-
-        $payload = $this->ticket->events()->where('type', 'closed')->sole()->payload;
-        $this->assertSame($motivo->id, $payload['close_reason_id']);
-        $this->assertArrayNotHasKey('outcome', $payload);
-    }
-
     public function test_encerrar_duas_vezes_grava_um_evento_so_e_mantem_o_primeiro_resumo(): void
     {
         (new CloseTicket)($this->ticket, $this->me, ClosedReason::MANUAL, $this->reason('Resolvido'), 'Primeiro resumo');
@@ -143,26 +132,6 @@ class CloseWithSummaryTest extends TestCase
         $this->assertSame(1, $this->ticket->events()->where('type', 'closed')->count());
         $this->assertSame('Primeiro resumo', $this->ticket->fresh()?->close_summary);
         $this->assertSame($this->reason('Resolvido')->id, $this->ticket->fresh()?->close_reason_id);
-    }
-
-    public function test_encerrar_sem_motivo_mostra_a_mensagem_de_erro_uma_vez(): void
-    {
-        $html = $this->inbox()->call('openPanel', 'close')->call('close')->html();
-
-        $this->assertSame(1, substr_count($html, 'Escolha o motivo do encerramento.'));
-    }
-
-    public function test_erro_do_resumo_fica_visivel_mesmo_quando_o_motivo_nao_o_exige(): void
-    {
-        $component = $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id);
-
-        $this->assertStringContainsString('x-show="summary"', $component->html());
-
-        $html = $component->set('closeSummary', 'ab')->call('close')->assertHasErrors(['closeSummary'])->html();
-
-        preg_match('/<div data-testid="close-summary"[^>]*>/', $html, $m);
-        $this->assertNotEmpty($m);
-        $this->assertStringNotContainsString('x-show', $m[0]);
     }
 
     public function test_encerrar_descarta_os_anexos_pendentes_do_compositor(): void
@@ -188,7 +157,11 @@ class CloseWithSummaryTest extends TestCase
 
         (new CloseTicket)($this->ticket, User::factory()->create(['role' => UserRole::SUPERVISOR]), ClosedReason::MANUAL, $this->reason('Sem resposta'), 'Primeiro resumo');
 
-        $component->call('close')->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')->assertSet('panel', null);
+        $component->call('close')
+            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')
+            ->assertSet('panel', null)
+            ->assertDispatched('modal-close', name: 'close')
+            ->assertNotDispatched('toast-show');
         $this->assertSame('Primeiro resumo', $this->ticket->fresh()?->close_summary);
     }
 
@@ -197,12 +170,32 @@ class CloseWithSummaryTest extends TestCase
         $motivo = $this->reasonWithSummary();
         CloseReason::factory()->create(['name' => 'Motivo apagado', 'active' => false, 'position' => 11]);
 
-        $this->inbox()->call('openPanel', 'close')
-            ->assertSeeInOrder(['Resolvido', 'Sem resposta', 'Cliente pediu', 'Orcamento'])
-            ->assertDontSee('Motivo apagado')
-            ->assertSee('Opcional. Aparece no histórico')
-            ->set('closeReasonId', (string) $motivo->id)
-            ->assertSee('Obrigatório para este motivo.');
+        $component = $this->inbox()->call('openPanel', 'close');
+
+        $this->assertSame(['Resolvido', 'Sem resposta', 'Cliente pediu', 'Orcamento'], $component->viewData('closeReasons')->pluck('name')->all());
+        $this->assertFalse($component->viewData('summaryRequired'));
+        $this->assertTrue($component->set('closeReasonId', (string) $motivo->id)->viewData('summaryRequired'));
+    }
+
+    /** O Encerrar é modal: abrir, fechar e o toast de confirmação saem do servidor. */
+    public function test_o_modal_abre_fecha_e_confirma_com_o_toast_so_quando_encerra(): void
+    {
+        $resolvido = $this->reason('Resolvido');
+
+        $component = $this->inbox()
+            ->call('openPanel', 'close')
+            ->assertSet('panel', 'close')
+            ->assertDispatched('modal-show', name: 'close')
+            ->set('closeReasonId', (string) $resolvido->id)
+            ->call('closePanel')
+            ->assertSet('panel', null)
+            ->assertSet('closeReasonId', '')
+            ->assertDispatched('modal-close', name: 'close')
+            ->assertNotDispatched('toast-show');
+
+        $component->call('openPanel', 'close')->set('closeReasonId', (string) $resolvido->id)->call('close')
+            ->assertDispatched('modal-close', name: 'close')
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Ticket '.$this->ticket->protocol.' encerrado.' && ($params['duration'] ?? null) === 6000);
     }
 
     public function test_quem_nao_ve_o_ticket_nao_abre_o_painel_de_encerramento(): void

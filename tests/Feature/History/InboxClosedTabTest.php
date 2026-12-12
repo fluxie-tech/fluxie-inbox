@@ -121,7 +121,7 @@ class InboxClosedTabTest extends TestCase
     {
         $ticket = $this->closed('Joaquim', ['assigned_user_id' => $this->agent->id, 'closed_at' => now()->subHour()]);
 
-        $component = $this->inbox()->call('select', $ticket->id)->call('claim')->assertSet('notice', 'Outra pessoa assumiu este ticket antes de você.');
+        $component = $this->inbox()->call('select', $ticket->id)->call('claim')->assertNotDispatched('queue-reveal');
         $component->set('draft', 'oi')->call('send')->assertForbidden();
 
         $fresh = $ticket->fresh();
@@ -138,33 +138,32 @@ class InboxClosedTabTest extends TestCase
 
     public function test_aba_tem_link_para_a_busca_completa(): void
     {
-        $this->queue()->set('tab', 'encerrados')->assertSee('Busca completa')->assertSeeHtml('href="'.url('/historico').'"');
+        $this->queue()->set('tab', 'encerrados')->assertSee('Busca completa')->assertSee(url('/historico'), false);
     }
 
-    public function test_card_de_encerrado_usa_o_queue_card_sem_consultas_a_mais(): void
+    /** O card de encerrado mostra nome e protocolo e não lê etiquetas nem outras relações por ticket: as consultas não crescem com a lista. */
+    public function test_card_de_encerrado_mostra_nome_e_protocolo_sem_consultas_por_ticket(): void
     {
-        foreach (range(1, 10) as $i) {
-            $ticket = $this->closed('Encerrado '.$i, ['closed_reason' => ClosedReason::MANUAL]);
-            $ticket->contact->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONTATO]));
-        }
+        $count = function (int $tickets): int {
+            Ticket::query()->delete();
+            $last = null;
+            foreach (range(1, $tickets) as $i) {
+                $last = $this->closed('Encerrado '.$i, ['closed_reason' => ClosedReason::MANUAL]);
+                $last->contact->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONTATO]));
+            }
 
-        $screen = $this->queue();
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-        $screen->set('tab', 'encerrados');
-        $queries = count(DB::getQueryLog());
-        DB::disableQueryLog();
+            $screen = $this->queue();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $screen->set('tab', 'encerrados');
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
 
-        $html = $screen->html();
-        $this->assertSame(10, substr_count($html, 'data-card="closed"'));
-        foreach (['closed-card-name', 'closed-card-time', 'card-protocol'] as $testid) {
-            $this->assertSame(10, substr_count($html, 'data-testid="'.$testid.'"'), $testid);
-        }
-        $this->assertSame(10, substr_count($html, 'data-testid="card-status"'));
-        $this->assertStringNotContainsString('card-chip-', $html);
-        $this->assertStringNotContainsString('card-channel-icon', $html);
-        $this->assertStringNotContainsString('card-sla', $html);
-        $screen->assertDontSeeHtml('sr-only">Encerrado');
-        $this->assertLessThanOrEqual(6, $queries);
+            $screen->assertSee('Encerrado '.$tickets)->assertSee($last->protocol);
+
+            return $queries;
+        };
+
+        $this->assertSame($count(2), $count(10));
     }
 }

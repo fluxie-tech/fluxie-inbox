@@ -72,6 +72,30 @@ class ContactCardDataTest extends TestCase
         $data = app(ContactCardData::class)->for($contact, null, $agent, false, false);
 
         $this->assertSame(['mine' => false, 'href' => null, 'select' => false], $data['links'][$hidden->id]);
-        $this->assertArrayNotHasKey('openable', $data);
+    }
+
+    public static function atendentes(): array
+    {
+        return [
+            'atendeu e o usuário lê o ticket' => [true, true, 'Paula Souza Lima'],
+            'sem responsável' => [true, false, null],
+            'o usuário não lê o ticket' => [false, true, null],
+        ];
+    }
+
+    #[DataProvider('atendentes')]
+    public function test_atendimento_anterior_traz_quem_atendeu_so_para_quem_le_o_ticket(bool $readable, bool $assigned, ?string $expected): void
+    {
+        [$contact, $channel, $sector, $agent] = $this->scene();
+        $past = Ticket::factory()->create([
+            'channel_id' => $channel->id, 'contact_id' => $contact->id,
+            'sector_id' => $readable ? $sector->id : Sector::factory()->create()->id,
+            'assigned_user_id' => $assigned ? User::factory()->create(['name' => 'Paula Souza Lima'])->id : null,
+            'status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subDay(),
+        ]);
+
+        $data = app(ContactCardData::class)->for($contact, null, $agent, true, false);
+
+        $this->assertSame($expected, $data['attendants'][$past->id]);
     }
 }

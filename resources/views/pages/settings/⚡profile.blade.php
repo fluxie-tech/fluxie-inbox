@@ -1,20 +1,16 @@
 <?php
 
-use App\Concerns\ProfileValidationRules;
 use App\Livewire\Concerns\ReceivesAvatar;
+use App\Models\User;
 use App\Services\Media\AvatarImage;
-/* @chisel-email-verification */
-use Illuminate\Contracts\Auth\MustVerifyEmail;
-/* @end-chisel-email-verification */
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
-use Livewire\Attributes\Computed;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Perfil')] class extends Component {
-    use ProfileValidationRules, ReceivesAvatar;
+    use ReceivesAvatar;
 
     public string $name = '';
     public string $email = '';
@@ -35,7 +31,10 @@ new #[Title('Perfil')] class extends Component {
     {
         $user = Auth::user();
 
-        $validated = $this->validate($this->profileRules($user->id));
+        $validated = $this->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
+        ]);
 
         $user->fill($validated);
 
@@ -45,7 +44,9 @@ new #[Title('Perfil')] class extends Component {
 
         $user->save();
 
-        Flux::toast(variant: 'success', text: __('Profile updated.'));
+        Flux::toast(variant: 'success', text: __('Profile updated.'), duration: 6000);
+        // O Salvar some depois de salvar: o foco vai para o título do cartão, e não para o body.
+        $this->dispatch('focus-element', id: 'profile-title');
     }
 
     public function saveAvatar(): void
@@ -57,47 +58,14 @@ new #[Title('Perfil')] class extends Component {
     {
         Auth::user()->clearAvatar();
     }
-
-    /* @chisel-email-verification */
-    /**
-     * Send an email verification notification to the current user.
-     */
-    public function resendVerificationNotification(): void
-    {
-        $user = Auth::user();
-
-        if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('inbox', absolute: false));
-
-            return;
-        }
-
-        $user->sendEmailVerificationNotification();
-
-        Session::flash('status', 'verification-link-sent');
-    }
-
-    #[Computed]
-    public function hasUnverifiedEmail(): bool
-    {
-        return Auth::user() instanceof MustVerifyEmail && ! Auth::user()->hasVerifiedEmail();
-    }
-
-    #[Computed]
-    public function showDeleteUser(): bool
-    {
-        return ! Auth::user() instanceof MustVerifyEmail
-            || (Auth::user() instanceof MustVerifyEmail && Auth::user()->hasVerifiedEmail());
-    }
-    /* @end-chisel-email-verification */
 }; ?>
 
 <section class="w-full">
     <x-pages::settings.layout route="profile.edit" :heading="__('Profile')" :subheading="__('Update your name and email address')">
         <div class="space-y-5">
-            <x-panel title="Dados da conta">
+            <x-panel title="Dados da conta" title-id="profile-title" focusable>
                 <div class="border-b border-line p-4">
-                    <x-avatar-uploader model="photo" action="saveAvatar" :current="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round">
+                    <x-avatar-uploader model="photo" action="saveAvatar" :current="auth()->user()->avatarUrl()" :name="auth()->user()->name" shape="round" size="2xl">
                         @if (auth()->user()->avatar_path)
                             <flux:button size="sm" type="button" variant="ghost" icon="trash" wire:click="removeAvatar" data-confirm="Remover a sua foto?" data-confirm-label="Remover" data-confirm-tone="danger" class="hover:text-danger! focus-visible:text-danger!">Remover</flux:button>
                         @endif
@@ -108,46 +76,17 @@ new #[Title('Perfil')] class extends Component {
                     <div class="grid gap-4 p-4 md:grid-cols-2">
                         <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
-                        <div>
-                            <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
-
-                            {{-- @chisel-email-verification --}}
-                            @if ($this->hasUnverifiedEmail)
-                                <div>
-                                    <flux:text class="mt-4">
-                                        {{ __('Your email address is unverified.') }}
-
-                                        <flux:link class="text-sm cursor-pointer" wire:click.prevent="resendVerificationNotification">
-                                            {{ __('Click here to re-send the verification email.') }}
-                                        </flux:link>
-                                    </flux:text>
-
-                                    @if (session('status') === 'verification-link-sent')
-                                        <flux:text class="mt-2 font-medium !text-ok">
-                                            {{ __('A new verification link has been sent to your email address.') }}
-                                        </flux:text>
-                                    @endif
-                                </div>
-                            @endif
-                            {{-- @end-chisel-email-verification --}}
-                        </div>
+                        <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
                     </div>
 
-                    <div data-panel-footer class="flex items-center gap-3 border-t border-line px-4 py-3">
+                    {{-- Só aparece depois de uma alteração (wire:dirty); o foco fica no campo. --}}
+                    <div data-panel-footer wire:dirty.class.remove="hidden" wire:target="name,email" class="hidden border-t border-line px-4 py-3">
                         <flux:button variant="primary" type="submit" size="sm" data-test="update-profile-button">
                             {{ __('Save') }}
                         </flux:button>
                     </div>
                 </form>
             </x-panel>
-
-            {{-- @chisel-email-verification --}}
-            @if ($this->showDeleteUser)
-            {{-- @end-chisel-email-verification --}}
-                <livewire:pages::settings.delete-user-form />
-            {{-- @chisel-email-verification --}}
-            @endif
-            {{-- @end-chisel-email-verification --}}
         </div>
     </x-pages::settings.layout>
 </section>

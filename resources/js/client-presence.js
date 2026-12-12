@@ -12,13 +12,22 @@ document.addEventListener('alpine:init', () => {
     Alpine.store('clientPresence', {
         states: {},
         timers: {},
+        stoppedAt: {},
         ttlMs: 25000,
 
-        // Estado guardado no servidor (Redis) no momento em que a tela foi montada; quem abre no meio da digitação o vê.
+        // Estado guardado no servidor (Redis) na montagem e a cada redesenho: quem abre no meio da digitação, ou ganha um cartão, o vê.
+        // O que o store já sabe vale mais (veio do Reverb, mais novo que o atributo): só entra o id ausente.
+        // shortcut: cada seed reinicia o TTL cheio (o "digitando…" pode durar um TTL a mais que o aviso), trocar se houver queixa.
         seed(states, ttlSeconds) {
             this.ttlMs = ttlSeconds * 1000;
 
-            Object.entries(states ?? {}).forEach(([id, state]) => this.set(Number(id), state));
+            Object.entries(states ?? {}).forEach(([id, state]) => {
+                // Parou há menos de um TTL: o estado que o redesenho trouxe é velho, não repõe.
+                const parouEm = this.stoppedAt[id];
+                if (parouEm !== undefined && Date.now() - parouEm < this.ttlMs) return;
+
+                if (!(Number(id) in this.states)) this.set(Number(id), state);
+            });
         },
 
         set(ticketId, state) {
@@ -26,12 +35,15 @@ document.addEventListener('alpine:init', () => {
 
             if (!LABELS[state]) {
                 delete this.states[ticketId];
+                this.stoppedAt[ticketId] = Date.now();
 
                 return;
             }
 
+            delete this.stoppedAt[ticketId];
             this.states[ticketId] = state;
-            this.timers[ticketId] = setTimeout(() => this.set(ticketId, 'parou'), this.ttlMs);
+            // Vencer o TTL só apaga: não é um "parou" de verdade, então não grava `stoppedAt` (o seed pode repor o digitando).
+            this.timers[ticketId] = setTimeout(() => delete this.states[ticketId], this.ttlMs);
         },
 
         label(ticketId) {

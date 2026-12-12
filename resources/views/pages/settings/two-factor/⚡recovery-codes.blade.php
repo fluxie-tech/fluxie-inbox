@@ -37,7 +37,7 @@ new class extends Component {
             try {
                 $this->recoveryCodes = json_decode(decrypt($user->two_factor_recovery_codes), true);
             } catch (Exception) {
-                $this->addError('recoveryCodes', 'Failed to load recovery codes');
+                $this->addError('recoveryCodes', 'Não foi possível carregar os códigos de recuperação.');
 
                 $this->recoveryCodes = [];
             }
@@ -55,9 +55,9 @@ new class extends Component {
             <flux:icon.lock-closed variant="outline" class="size-4"/>
             <flux:heading level="3">{{ __('2FA recovery codes') }}</flux:heading>
         </div>
-        <flux:text variant="subtle">
+        <p class="text-ink-2">
             {{ __('Recovery codes let you regain access if you lose your 2FA device. Store them in a secure password manager.') }}
-        </flux:text>
+        </p>
     </div>
 
     <div>
@@ -126,9 +126,9 @@ new class extends Component {
                             </div>
                         @endforeach
                     </div>
-                    <flux:text variant="subtle" class="text-xs">
+                    <p class="text-xs text-ink-2">
                         {{ __('Each recovery code can be used once to access your account and will be removed after use. If you need more, click Regenerate codes above.') }}
-                    </flux:text>
+                    </p>
                 @endif
             </div>
         </div>

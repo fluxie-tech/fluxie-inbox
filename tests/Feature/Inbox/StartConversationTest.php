@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Actions\Inbox\OpenTicketByAgent;
 use App\Actions\Inbox\StartConversation;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
@@ -20,6 +21,7 @@ use App\Models\User;
 use App\Models\WahaEvent;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\IngestMessage;
+use App\Services\Inbox\WhatsAppNumber;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -27,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
+use RuntimeException;
 use Tests\TestCase;
 
 class StartConversationTest extends TestCase
@@ -256,6 +259,39 @@ class StartConversationTest extends TestCase
         $this->refuses(fn () => $this->start(sector: $stale, user: $this->supervisor()), 'Escolha um setor');
 
         $this->assertEquals(1, RateLimiter::attempts($channelKey));
+    }
+
+    public function test_corrida_que_acha_ticket_aberto_devolve_o_ritmo(): void
+    {
+        // Outra aba abre o ticket entre a leitura de fora da transação e a trava.
+        $this->mock(WhatsAppNumber::class)->shouldReceive('assertExists')->andReturnUsing(function (string $waId): void {
+            if ($waId === self::PEER) {
+                Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
+            }
+        });
+
+        $result = $this->start();
+
+        $this->assertFalse($result['created']);
+        $this->assertPaceNotSpent();
+        $second = Contact::factory()->create(['wa_id' => '5516988888888@c.us']);
+        $this->assertTrue($this->start(contact: $second)['created']);
+    }
+
+    public function test_falha_na_transacao_sobe_e_devolve_o_ritmo_uma_vez(): void
+    {
+        $this->mock(OpenTicketByAgent::class)->shouldReceive('__invoke')->once()->andThrow(new RuntimeException('falha ao abrir'));
+
+        try {
+            $this->start();
+            $this->fail('A exceção deveria subir.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('falha ao abrir', $e->getMessage());
+        }
+
+        // Duas devoluções deixariam as tentativas em -1, não em 0.
+        $this->assertPaceNotSpent();
+        $this->assertEquals(0, RateLimiter::attempts('start-conversation:channel:'.$this->channel->id));
     }
 
     public function test_supervisor_inicia_em_qualquer_setor_que_receba(): void

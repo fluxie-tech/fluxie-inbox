@@ -7,42 +7,71 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+@theme static {
+    --font-sans: 'Onest', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-    /* Tokens claros. Marca neutra (zinc-800 no claro, branco no escuro); verde, âmbar e vermelho são só estado e alerta (`ok`, `warn`, `danger`).
-       Cada um é redefinido em `.dark` abaixo; os pares de texto são medidos em tests/Unit/ThemeTokensTest.php. */
-    --color-ink: #18181b; /* zinc-900 */
-    --color-ink-2: #52525b; /* zinc-600 */
-    --color-ink-3: #71717a; /* zinc-500 */
-    --color-line: #e4e4e7; /* zinc-200 */
-    --color-canvas: #fafafa; /* zinc-50 */
-    --color-surface: #ffffff;
-    --color-muted: #f4f4f5; /* zinc-100: fundo discreto que aparece sobre surface */
-    --color-accent: #27272a; /* zinc-800 */
-    --color-accent-content: #27272a; /* zinc-800: texto/link de marca */
-    --color-accent-foreground: #ffffff; /* texto sobre a marca */
-    --color-accent-soft: #e4e4e7; /* zinc-200 */
-    --color-bubble-out: #e4e4e7; /* zinc-200: bolha da equipe */
-    --color-quote: #4338ca; /* indigo-700: nome na citação da bolha, 4,5:1 sobre a caixa da citação */
-    --color-talk: #f4f4f5; /* zinc-100: fundo da conversa, para a bolha branca do cliente aparecer sem borda */
-    --color-warn: #92400e; /* amber-800: legível sobre warn/10 e warn/20 */
-    --color-warn-foreground: #ffffff;
-    --color-warn-soft: #fffbeb; /* amber-50: fundo de aviso e de nota interna */
-    --color-warn-line: #fcd34d; /* amber-300 */
-    --color-danger: #b42318;
-    --color-danger-foreground: #ffffff;
-    --color-ok: #166534; /* green-800 */
-    --color-bot: #4338ca; /* indigo-700: quem respondeu foi o bot */
-    --color-read: #0369a1; /* sky-700: tique "Lida" (azul, como no WhatsApp), legível sobre as bolhas */
+    --color-ink: #0F1B2D; /* Texto principal */
+    --color-ink-2: #3D4A5E; /* Texto secundário, prévia */
+    --color-ink-3: #566478; /* Metadado, hora, rótulo */
+    --color-line: #DFE6EF; /* Borda e divisória */
+    --color-line-strong: #C3CEDC; /* Borda de campo e botão secundário (novo) */
+    --color-canvas: #F4F7FB; /* Fundo da página e do menu */
+    --color-surface: #FFFFFF; /* Cartão, painel, campo, bolha do cliente */
+    --color-muted: #EAF0F7; /* Hover, selo neutro, trilho */
+    --color-accent: #1763D1; /* Ação primária, seleção, não lidas */
+    --color-accent-hover: #1354B5; /* Hover do primário (novo) */
+    --color-accent-content: #1450AB; /* Texto/link/ícone de destaque, anel de foco (antes: mesmo valor do accent) */
+    --color-accent-foreground: #FFFFFF; /* Texto sobre accent */
+    --color-accent-soft: #E3EEFF; /* Fundo de item ativo e selo de destaque */
+    --color-bubble-out: #DDEBFF; /* Bolha da equipe */
+    --color-talk: #F4F7FB; /* Fundo da conversa */
+    --color-quote: #1450AB; /* Nome na citação */
+    --color-ok: #13703A; /* Conectado, dentro do SLA */
+    --color-ok-soft: #E5F4EB; /* Fundo de selo ok (novo) */
+    --color-warn: #8A4B00; /* Aviso, SLA a 80 % */
+    --color-warn-foreground: #FFFFFF; /* Texto sobre warn */
+    --color-warn-soft: #FFF3D6; /* Fundo de aviso e nota privada */
+    --color-warn-line: #E9B44C; /* Borda da nota e da faixa de aviso */
+    --color-danger: #BE1E2D; /* SLA estourado, erro, destrutivo */
+    --color-danger-foreground: #FFFFFF; /* Texto sobre danger */
+    --color-danger-soft: #FDECEC; /* Fundo de erro e de tempo estourado (novo) */
+    --color-bot: #6440C4; /* Automação (era índigo; agora violeta, longe do azul de ação) */
+    --color-bot-soft: #F0EBFF; /* Fundo da bolha e do selo da Automação (novo) */
+    --color-read: #006A8E; /* Tique de lida (azul-petróleo) */
 
+    /* Gráficos de Relatórios: ordem fixa, a cor segue o setor/série, nunca a posição (validado: luminosidade, croma, daltonismo, 3:1). */
+    --color-chart-1: #1763D1;
+    --color-chart-2: #E0731F;
+    --color-chart-3: #0E9488;
+    --color-chart-4: #7B4FD9;
+    --color-chart-5: #D9478A;
+    --color-chart-6: #8A9A10;
+    /* Mapa de calor: um tom só, de pouco a muito. */
+    --color-heat-0: #E6EFFC;
+    --color-heat-1: #BFD3ED;
+    --color-heat-2: #95B4DC;
+    --color-heat-3: #6792C8;
+    --color-heat-4: #346DB2;
+    --color-heat-5: #004A9D;
+
+    /* Raio, sombra e movimento */
+    --radius-xs: 4px;  /* etiqueta de contato, setor */
+    --radius-sm: 8px;  /* botão xs, item de menu, mídia */
+    --radius-md: 10px; /* botão, campo, segmentado */
+    --radius-lg: 14px; /* card da Fila, bolha, cartão, menu */
+    --radius-xl: 20px; /* diálogo, folha do celular */
+    --shadow-1: 0 1px 2px rgb(15 27 45 / .06), 0 1px 1px rgb(15 27 45 / .04);
+    --shadow-2: 0 8px 24px -6px rgb(15 27 45 / .18), 0 2px 6px rgb(15 27 45 / .06);
+    --shadow-3: 0 24px 48px -12px rgb(15 27 45 / .28), 0 4px 12px rgb(15 27 45 / .08);
+    --duration-fast: 120ms;
     --duration-base: 200ms;
+    --duration-slow: 320ms;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-    /* O botão `danger` do Flux usa red-500 (claro) e red-600 (escuro) com texto branco: sobem um degrau (red-600 e red-700 do Tailwind) para passar AA. */
-    --color-red-500: #dc2626;
-    --color-red-600: #b91c1c;
+    /* Botão danger do Flux (red-500 no claro, red-600 no escuro) com o vermelho do sistema. */
+    --color-red-500: #BE1E2D;
+    --color-red-600: #A51826;
 }
 
 @layer base {
@@ -64,77 +93,469 @@
     @apply  !mb-0 !leading-tight;
 }
 
-input:focus[data-flux-control],
-textarea:focus[data-flux-control],
-select:focus[data-flux-control] {
-    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-surface;
-}
 
 /* O Flux pinta o título dos grupos do menu com zinc-400 (contraste 2,5:1); usa o cinza de texto secundário do app. */
 [data-flux-sidebar-group] > div.px-3 {
     color: var(--color-ink-3);
 }
 
+/* Botões do Flux (docs/redesenho/02-componentes.md): o Flux desenha em zinc e com o raio do tamanho (o base usa rounded-lg, que no redesenho é 14 px). Cada variante é achada pela classe que o Flux põe nela, e o botão dentro de um flux:button.group fica de fora do que mexe em borda e raio, porque o grupo solda as bordas. */
+[data-flux-button] {
+    transition-property: transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+}
+[data-flux-button].h-10:not([data-flux-button-group] *) { border-radius: var(--radius-md); }
+[data-flux-button].h-6:not([data-flux-button-group] *) { border-radius: var(--radius-sm); }
+
+/* Secundário (filled) e outline: fundo surface, borda line-strong e shadow-1. */
+[data-flux-button][class~="bg-zinc-800/5"],
+[data-flux-button][class~="bg-white"] {
+    background-color: var(--color-surface);
+    border-color: var(--color-line-strong);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+[data-flux-button][class~="bg-zinc-800/5"]:not([data-flux-button-group] *),
+[data-flux-button][class~="bg-white"]:not([data-flux-button-group] *) {
+    border-width: 1px;
+    border-style: solid;
+}
+/* Sutil e fantasma: o texto do Flux é zinc-500 (sutil) e zinc-800 (fantasma). */
+[data-flux-button][class~="text-zinc-500"] { color: var(--color-ink-2); }
+[data-flux-button][class~="text-zinc-800"] { color: var(--color-ink); }
+
+@media (hover: hover) {
+    [data-flux-button][class~="bg-zinc-800/5"]:hover:not(:disabled),
+    [data-flux-button][class~="bg-white"]:hover:not(:disabled),
+    [data-flux-button][class~="bg-transparent"]:hover:not(:disabled) {
+        background-color: var(--color-muted);
+    }
+    [data-flux-button][class~="bg-[var(--color-accent)]"]:hover:not(:disabled) { background-color: var(--color-accent-hover); }
+    [data-flux-button][class~="hover:text-zinc-800"]:hover:not(:disabled) { color: var(--color-ink); }
+}
+[data-flux-button]:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }
+[data-flux-button]:disabled,
+[data-flux-button][aria-disabled="true"] {
+    opacity: .45;
+    box-shadow: none;
+}
+
+/* Campo, área de texto e select: borda line-strong, shadow-1 e, no foco, borda accent com o anel único do app (2 px em accent-content). */
+input[data-flux-control],
+textarea[data-flux-control],
+select[data-flux-control] {
+    background-color: var(--color-surface);
+    border-color: var(--color-line-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+input[data-flux-control]::placeholder,
+textarea[data-flux-control]::placeholder { color: var(--color-ink-3); }
+input[data-flux-control][data-invalid],
+textarea[data-flux-control][data-invalid],
+select[data-flux-control][data-invalid] { border-color: var(--color-danger); }
+input[data-flux-control]:disabled,
+textarea[data-flux-control]:disabled,
+select[data-flux-control]:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+input:focus[data-flux-control],
+textarea:focus[data-flux-control],
+select:focus[data-flux-control] {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: 2px;
+}
+input:focus[data-flux-control]:not([data-invalid]),
+textarea:focus[data-flux-control]:not([data-invalid]),
+select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-accent); }
+
+/* Nome da empresa no cabeçalho do menu: a marca tem a primeira linha inteira (o botão e o sino ficam na segunda) e o nome quebra em até 2 linhas em vez de cortar em uma. */
+[data-flux-sidebar-brand] { height: auto; min-height: 2.5rem; }
+[data-flux-sidebar-brand] > div.truncate {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    line-height: 1.25;
+}
+
+/* Menu lateral: o Flux pinta o texto de zinc-500 (4,49:1 sobre o canvas) e o hover de zinc-800. O item atual segue em accent-content, vindo do Flux. */
+[data-flux-sidebar-item],
+[data-flux-navlist-item] { border-radius: var(--radius-sm); }
+[data-flux-sidebar-item]:not([data-current]),
+[data-flux-navlist-item]:not([data-current]) { color: var(--color-ink-2); }
+@media (hover: hover) {
+    [data-flux-sidebar-item]:hover:not([data-current]),
+    [data-flux-navlist-item]:hover:not([data-current]) { color: var(--color-ink); background-color: var(--color-muted); }
+}
+
+/* Item ativo do menu lateral: surface com borda line, shadow-1 e ícone accent (o Flux usa branco, zinc-200 e texto accent-content); o texto fica em ink e a borda marca o item além da cor. */
+[data-flux-sidebar-item][data-current] {
+    background-color: var(--color-surface);
+    border-color: var(--color-line);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+[data-flux-sidebar-item][data-current] [data-flux-icon] { color: var(--color-accent); }
+
+/* Anel de foco único: os itens do menu e do submenu, o botão e o interruptor repetem o anel de 2 px em accent-content em vez de herdar o do Flux. Na lista que corta o anel de fora, o anel entra (-2px). */
+[data-flux-button]:focus-visible,
+[data-flux-switch]:focus-visible {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: 2px;
+}
+[data-flux-sidebar-item]:focus-visible,
+[data-flux-navlist-item]:focus-visible {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: -2px;
+}
+/* Sem transição no foco: o `transition` do Tailwind inclui outline-color, e o anel "piscava" passando pela cor do texto (ink-2) até chegar em accent-content. */
+:focus-visible { transition-property: none; }
+
+/* Mensagem de erro de campo: 12 px (o Flux usa text-sm). */
+[data-flux-error] { font-size: .75rem; line-height: 1rem; }
+
+/* Nome no rodapé do menu lateral: o Flux o pinta de zinc-500 (4,49:1 sobre o canvas); usa ink-2. */
+[data-flux-sidebar-profile] > span { color: var(--color-ink-2); }
+
+/* Seleção segmentada (Fila, Relatórios, Aparência): trilho muted com borda line; o item ligado sobe para surface com shadow-1 e texto ink, dos dois temas (o contador ink-2 do item ligado passa de 4,5:1 sobre surface). Item de 26 px no desktop (trilho sm de 34 px menos 3 px de folga e 1 px de borda) e de 40 px no toque (trilho de 44 px). */
+[data-flux-radio-group-segmented] {
+    background-color: var(--color-muted);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+}
+[data-flux-radio-segmented] {
+    border-radius: var(--radius-sm);
+    color: var(--color-ink-2);
+}
+[data-flux-radio-segmented][data-checked] {
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+[data-flux-radio-segmented] [data-flux-icon] { color: var(--color-ink-3); }
+[data-flux-radio-segmented][data-checked] [data-flux-icon] { color: var(--color-ink); }
+[data-flux-radio-segmented]:focus-visible {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: 2px;
+}
+@media (hover: hover) {
+    [data-flux-radio-segmented]:not([data-checked]):hover { color: var(--color-ink); }
+}
+@media (hover: none) {
+    [data-flux-radio-group-segmented] { height: 2.75rem; padding: 1px; }
+    [data-flux-radio-segmented] { min-height: 2.5rem; }
+}
+
+/* Menu e dropdown do Flux: surface, borda line, radius-lg, shadow-2 e itens de 32 px (44 no toque). O Flux marca o item da vez com data-active (mouse e teclado); o destrutivo é achado pela classe de texto vermelho que o Flux põe nele. */
+[data-flux-menu] {
+    background-color: var(--color-surface);
+    border-color: var(--color-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
+}
+[data-flux-menu-item],
+[data-flux-menu-checkbox],
+[data-flux-menu-radio] {
+    min-height: 2rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+}
+[data-flux-menu-item][data-active],
+[data-flux-menu-checkbox][data-active],
+[data-flux-menu-radio][data-active] { background-color: var(--color-muted); }
+[data-flux-menu-item][class~="data-active:text-red-600"] { color: var(--color-danger); }
+[data-flux-menu-item][class~="data-active:text-red-600"][data-active] { background-color: var(--color-danger-soft); }
+[data-flux-menu-item][class~="data-active:text-red-600"] [data-flux-menu-item-icon] { color: currentColor; }
+[data-flux-menu-item-icon] { color: var(--color-ink-3); }
+[data-flux-menu-item][data-active] [data-flux-menu-item-icon],
+[data-flux-menu-checkbox][data-active] [data-flux-menu-item-icon],
+[data-flux-menu-radio][data-active] [data-flux-menu-item-icon] { color: currentColor; }
+@media (hover: none) {
+    [data-flux-menu-item],
+    [data-flux-menu-checkbox],
+    [data-flux-menu-radio] { min-height: 2.75rem; }
+}
+
+/* O atalho do item de menu (ex.: "⌘K") sai em zinc-400 no Flux (contraste baixo); usa ink-3. */
+[data-flux-menu-item] .text-zinc-400 { color: var(--color-ink-3); }
+
+/* Diálogo de confirmação: quando o botão é o destrutivo, o texto vira a caixa danger-soft. */
+#confirm-dialog:has([data-confirm-ok="danger"]:not([hidden])) [data-confirm-text]:not([hidden]) {
+    background-color: var(--color-danger-soft);
+    border-radius: var(--radius-md);
+    color: var(--color-ink);
+    padding: .625rem .75rem;
+}
+
+/* Todo modal e flyout do Flux usa o fundo surface (o Flux põe zinc-800 no escuro; a variável troca sozinha com o tema, a utilidade do Tailwind não). Regra única: não precisa de classe em cada modal. */
+[data-flux-modal] > dialog { background-color: var(--color-surface); }
+
+/* Modais Transferir, Encerrar, Nova conversa e Mais: shadow-3 (o Flux põe a sombra do tema claro). */
+.inbox-modal { box-shadow: var(--shadow-3); }
+
+/* X "Fechar" dos modais e folhas do Flux: zinc-400 no claro dá 2,62:1 e o ícone precisa de 3:1 (WCAG 1.4.11); usa ink-3, que troca sozinho no escuro, e ink ao passar o mouse. */
+/* Na camada utilities: o text-zinc-400! do Flux é !important, e entre !important a camada decide antes da especificidade. */
+@layer utilities {
+    [data-flux-modal] [data-flux-button][class~="text-zinc-400!"]:not(:hover) { color: var(--color-ink-3) !important; }
+    [data-flux-modal] [data-flux-button][class~="text-zinc-400!"]:hover { color: var(--color-ink) !important; }
+}
+
+/* O X do modal (absoluto, 2 rem de lado a 1 rem das bordas) cobria o fim dos títulos longos ("Encerrar a conversa com ..."): o título reserva o lugar dele. */
+[data-flux-modal] > dialog :is(h1, h2, h3)[data-flux-heading] { padding-inline-end: 2rem; }
+
+/* Folha (Transferir, Encerrar, Nova conversa e o painel de detalhes, que é um <aside> com `fixed inset-0`: a altura pelo conteúdo e a margem auto o descem para baixo): abaixo de lg o <dialog> desce para baixo, com alça, até 88 % da altura e véu black/40; de 640 a 1023 px, no máximo 640 px, centrada. Acima de lg segue o modal central. */
+@media (width < 64rem) {
+    .sheet {
+        position: fixed;
+        width: 100%;
+        max-width: 40rem;
+        height: fit-content;
+        max-height: 88dvh;
+        margin: auto auto 0;
+        overflow-y: auto;
+        border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+        box-shadow: var(--shadow-3);
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); /* `viewport-fit=cover`: o fim da folha não fica sob o indicador do aparelho */
+    }
+    aside.sheet { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+    /* Painel lateral (flyout do Flux: `min-h-dvh`, `m-0`) vira folha embaixo: altura pelo conteúdo, até 90 % da tela, rolagem por dentro. A especificidade vence as utilidades do Flux. */
+    [data-flux-modal] > dialog.sheet[data-flux-flyout] { min-height: 0; max-height: 90dvh; max-width: 40rem; margin: auto auto 0; }
+    /* Entrada de baixo para cima em duration-slow (docs/redesenho/01-tokens.md): o Flux só faz fade e escala. O arrasto (sheet-drag.js) escreve o transform inline e vence esta regra. */
+    [data-flux-modal] > dialog.sheet { transform: translateY(100%); transition: all var(--duration-base) ease-out allow-discrete; }
+    [data-flux-modal] > dialog.sheet[open] { transform: translateY(0); transition: all var(--duration-slow) ease-out allow-discrete; }
+    @starting-style { [data-flux-modal] > dialog.sheet[open] { transform: translateY(100%); } }
+    aside.sheet { animation: sheet-in var(--duration-slow) ease-out; }
+    .sheet::before {
+        content: "";
+        position: absolute;
+        top: .5rem;
+        left: 50%;
+        width: 2.5rem;
+        height: .25rem;
+        translate: -50% 0;
+        border-radius: 9999px;
+        background-color: var(--color-line-strong);
+    }
+    html.sheet-open { overflow: hidden; }
+    /* Com o seletor do Flux no início, para vencer o véu de 10 % dele. */
+    [data-flux-modal] > dialog.sheet::backdrop { background-color: rgb(0 0 0 / .4); }
+}
+
+@keyframes sheet-in { from { transform: translateY(100%); } }
+
+/* Painel da transcrição do Histórico (de lg para cima): entra da direita em duration-slow, com a sombra do modal. */
+@media (width >= 64rem) {
+    .history-panel { animation: panel-in var(--duration-slow) ease-out; box-shadow: var(--shadow-3); }
+}
+@keyframes panel-in { from { transform: translateX(100%); } }
+
+/* Barras do celular (Tarefa 32): as telas descontam estas duas alturas (a barra inferior leva a área segura do aparelho). No desktop não há barra; dentro da conversa (Inbox e Histórico) o cabeçalho dela é o topo e o compositor fica colado embaixo, então as duas somem. */
+/* A barra superior é fixa (sticky): âncoras e o foco por Tab param abaixo dela. */
+/* O toast que fica (alert-toast.js) mede a altura que cobre embaixo em --alert-toast-h; o foco por Tab para acima dele. */
+html { scroll-padding-bottom: var(--alert-toast-h, 0px); }
+@media (width < 64rem) {
+    html { scroll-padding-top: 3.5rem; }
+    /* O mesmo para baixo: o foco por Tab não fica sob a barra inferior (que some com a conversa aberta). Mesma altura de --bottom-bar-h, que mora no body. */
+    html:not(:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open]))) { scroll-padding-bottom: max(calc(4.25rem + env(safe-area-inset-bottom, 0px)), var(--alert-toast-h, 0px)); }
+}
+body {
+    --top-bar-h: 3.5rem;
+    --bottom-bar-h: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
+@media (width >= 64rem) {
+    body { --top-bar-h: 0px; --bottom-bar-h: 0px; }
+}
+body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open])) { --top-bar-h: 0px; --bottom-bar-h: 0px; }
+body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open])) :is([data-top-bar], [data-bottom-bar]) { display: none; }
+/* "Nova conversa" da Fila no celular (Tarefa 33): 56 px, radius 18, acima da barra inferior e da área segura; a lista reserva o espaço (56 + 16 de margem + 16 de folga) para o botão não cobrir o último card. */
+@media (width < 64rem) {
+    .queue-fab { position: fixed; inset-inline-end: 1rem; bottom: calc(var(--bottom-bar-h) + 1rem); z-index: 20; width: 3.5rem !important; height: 3.5rem !important; border-radius: 18px !important; box-shadow: var(--shadow-3); }
+    .queue-list { padding-bottom: 5.5rem; }
+}
+/* Toast (docs/redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
+ui-toast-group { width: min(22.5rem, calc(100vw - 2rem)); }
+/* O toast que fica (alert-toast.blade.php): mesma posição do Flux (embaixo, ao centro), em camada própria (popover). */
+[data-alert-toast] {
+    position: fixed;
+    inset: auto auto 0 50%;
+    translate: -50% 0;
+    margin: 0 0 1.5rem;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background-color: transparent;
+    width: min(22.5rem, calc(100vw - 2rem));
+}
+[data-alert-toast]:popover-open { display: flex; flex-direction: column; gap: 0.5rem; }
+/* O toast sobe acima da barra inferior (com a conversa aberta a regra do compositor, abaixo, vale). Depois da regra base: a mesma especificidade, vence a última. */
+@media (width < 64rem) {
+    ui-toast-group, [data-alert-toast] { margin-bottom: calc(var(--bottom-bar-h) + 0.5rem); }
+}
+/* Com uma conversa aberta o toast sobe acima do compositor (cerca de 105 px de rodapé), em vez de cobri-lo. */
+body:has([data-conversation-footer]) :is(ui-toast-group, [data-alert-toast]) { margin-bottom: calc(var(--conversation-footer-h, 7.5rem) + 1rem); }
+@media (width >= 64rem) {
+    body:has([data-conversation-footer]) :is(ui-toast-group, [data-alert-toast]) { margin-bottom: max(8.5rem, calc(var(--conversation-footer-h, 0px) + 1rem)); }
+}
+ui-toast-group [data-flux-toast-dialog] { width: 100%; }
+[data-flux-toast-dialog] > div {
+    background-color: var(--color-ink);
+    border-color: var(--color-ink);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-3);
+}
+[data-flux-toast-dialog] .font-medium.text-sm { color: var(--color-canvas); }
+[data-flux-toast-dialog] [data-flux-toast-action-button],
+[data-flux-toast-dialog] [data-flux-toast-action-link] {
+    background-color: transparent;
+    color: var(--color-canvas);
+    text-decoration: underline;
+}
+[data-flux-toast-dialog] ui-close button,
+[data-flux-toast-dialog] [data-alert-toast-close],
+[data-flux-toast-dialog] a.underline { color: var(--color-canvas); }
+/* O anel de foco usa accent-content, que sobre o fundo ink do toast ficava em 2,28:1 (claro) e 1,76:1 (escuro): dentro do toast ele vira canvas (16,09:1 e 16,70:1). */
+[data-flux-toast-dialog] { --color-accent-content: var(--color-canvas); }
+/* No escuro o fundo do toast é claro, mas o Flux mantém os ícones -400 (1,4 a 1,6:1): usam os tons do tema claro de ok, warn, danger e read (5,5 a 6,1:1 sobre #EEF3FA). */
+.dark [data-flux-toast-dialog][data-variant="success"] svg.shrink-0 { color: #13703A; }
+.dark [data-flux-toast-dialog][data-variant="warning"] svg.shrink-0 { color: #8A4B00; }
+.dark [data-flux-toast-dialog][data-variant="danger"] svg.shrink-0 { color: #BE1E2D; }
+.dark [data-flux-toast-dialog][data-variant="info"] svg.shrink-0 { color: #006A8E; }
+/* O X do toast que fica é um botão do Flux (também tem svg.shrink-0): não leva a cor do ícone de aviso. */
+.dark [data-flux-toast-dialog][data-variant="danger"] [data-alert-toast-close] svg.shrink-0 { color: var(--color-canvas); }
+@media (hover: hover) {
+    [data-flux-toast-dialog] [data-flux-toast-action-button]:hover,
+    [data-flux-toast-dialog] [data-flux-toast-action-link]:hover,
+    [data-flux-toast-dialog] ui-close button:hover,
+    [data-flux-toast-dialog] [data-alert-toast-close]:hover { background-color: color-mix(in srgb, var(--color-canvas) 15%, transparent); }
+}
+
+/* Alvo mínimo de 24 px (WCAG 2.5.8): o interruptor tem 32x20 e o checkbox nativo do editor, 13x13. O interruptor ganha 2 px de área de toque acima e abaixo; o checkbox nativo cresce. */
+[data-flux-switch]::after {
+    content: "";
+    position: absolute;
+    inset: -2px 0;
+}
+/* A caixa de seleção do Flux tem 18 px: o ::before transparente leva a área clicável a 24 (o toque, abaixo, a leva a 44). */
+ui-checkbox { position: relative; }
+ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; width: 1.5rem; height: 1.5rem; transform: translate(-50%, -50%); }
+[data-flow-props] input[type="checkbox"]:not([data-flux-control]):not(.sr-only) {
+    width: 1.5rem;
+    height: 1.5rem;
+    accent-color: var(--color-accent);
+}
+
 @layer theme {
     .dark {
-        --color-ink: #fafafa; /* zinc-50 */
-        --color-ink-2: #d4d4d8; /* zinc-300 */
-        --color-ink-3: #a1a1aa; /* zinc-400 */
-        --color-line: #3f3f46; /* zinc-700 */
-        --color-canvas: #18181b; /* zinc-900 */
-        --color-surface: #27272a; /* zinc-800 */
-        --color-muted: #303036; /* entre zinc-800 e zinc-700, como no Pencil */
-        --color-accent: #ffffff;
-        --color-accent-content: #ffffff;
-        --color-accent-foreground: #27272a; /* zinc-800 */
-        --color-accent-soft: #3f3f46; /* zinc-700 */
-        --color-bubble-out: #52525b; /* zinc-600: bolha da equipe, acima do canvas e da barra */
-        --color-quote: #a5b4fc; /* indigo-300 */
-        --color-talk: #18181b; /* zinc-900: o mesmo canvas */
-        --color-warn: #fbbf24; /* amber-400 */
-        --color-warn-foreground: #18181b;
-        --color-warn-soft: #3b2f0d; /* amber-400 a ~12% sobre o fundo escuro */
-        --color-warn-line: #78561a;
-        --color-danger: #f87171; /* red-400 */
-        --color-danger-foreground: #18181b;
-        --color-ok: #4ade80; /* green-400 */
-        --color-bot: #a5b4fc; /* indigo-300 */
-        --color-read: #7dd3fc; /* sky-300 */
+        --color-ink: #EEF3FA;
+        --color-ink-2: #C3CDDB;
+        --color-ink-3: #93A0B4;
+        --color-line: #283346;
+        --color-line-strong: #3A475D;
+        --color-canvas: #0D131D;
+        --color-surface: #151D2A;
+        --color-muted: #1E2838;
+        --color-accent: #6FA8FF;
+        --color-accent-hover: #8AB9FF;
+        --color-accent-content: #8DBBFF;
+        --color-accent-foreground: #06172F;
+        --color-accent-soft: #14284A;
+        --color-bubble-out: #1B3358;
+        --color-talk: #0D131D;
+        --color-quote: #8DBBFF;
+        --color-ok: #5CD38C;
+        --color-ok-soft: #10291D;
+        --color-warn: #F4B547;
+        --color-warn-foreground: #0D131D;
+        --color-warn-soft: #33260A;
+        --color-warn-line: #7A5714;
+        --color-danger: #FF7B7B;
+        --color-danger-foreground: #1B0A0C;
+        --color-danger-soft: #3A1518;
+        --color-bot: #B9A4FF;
+        --color-bot-soft: #2A2147;
+        --color-read: #5CC8F0;
+        --color-chart-1: #4F86EC;
+        --color-chart-2: #D9752A;
+        --color-chart-3: #1B9C8E;
+        --color-chart-4: #8F78F5;
+        --color-chart-5: #DB5596;
+        --color-chart-6: #8E9E1C;
+        --color-heat-0: #1E2732;
+        --color-heat-1: #2D3E54;
+        --color-heat-2: #3F5A7C;
+        --color-heat-3: #5279AB;
+        --color-heat-4: #699EE2;
+        --color-heat-5: #82C7FF;
+        --shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+        --shadow-2: 0 10px 28px -6px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .04);
+        --shadow-3: 0 28px 56px -12px rgb(0 0 0 / .7), 0 0 0 1px rgb(255 255 255 / .05);
     }
 }
 
-/* Etiquetas: um tom por nome (enum TagColor). `--tag-bg`/`--tag-fg` é o chip cheio do contato; `--tag-line` é o contorno do chip da conversa. Medidos em ThemeTokensTest. */
-.tag-azul { --tag-bg: #dbeafe; --tag-fg: #1e40af; --tag-line: #2563eb; }
-.dark .tag-azul { --tag-bg: #1e3a8a; --tag-fg: #bfdbfe; --tag-line: #60a5fa; }
-.tag-ceu { --tag-bg: #e0f2fe; --tag-fg: #075985; --tag-line: #0284c7; }
-.dark .tag-ceu { --tag-bg: #0c4a6e; --tag-fg: #bae6fd; --tag-line: #38bdf8; }
-.tag-anil { --tag-bg: #e0e7ff; --tag-fg: #3730a3; --tag-line: #4f46e5; }
-.dark .tag-anil { --tag-bg: #312e81; --tag-fg: #c7d2fe; --tag-line: #818cf8; }
-.tag-violeta { --tag-bg: #ede9fe; --tag-fg: #5b21b6; --tag-line: #7c3aed; }
-.dark .tag-violeta { --tag-bg: #4c1d95; --tag-fg: #ddd6fe; --tag-line: #a78bfa; }
-.tag-lilas { --tag-bg: #f3e8ff; --tag-fg: #6b21a8; --tag-line: #9333ea; }
-.dark .tag-lilas { --tag-bg: #581c87; --tag-fg: #e9d5ff; --tag-line: #c084fc; }
-.tag-fucsia { --tag-bg: #fae8ff; --tag-fg: #86198f; --tag-line: #c026d3; }
-.dark .tag-fucsia { --tag-bg: #701a75; --tag-fg: #f5d0fe; --tag-line: #e879f9; }
-.tag-rosa { --tag-bg: #fce7f3; --tag-fg: #9d174d; --tag-line: #db2777; }
-.dark .tag-rosa { --tag-bg: #831843; --tag-fg: #fbcfe8; --tag-line: #f472b6; }
-.tag-turquesa { --tag-bg: #ccfbf1; --tag-fg: #115e59; --tag-line: #0d9488; }
-.dark .tag-turquesa { --tag-bg: #134e4a; --tag-fg: #99f6e4; --tag-line: #2dd4bf; }
-.tag-ciano { --tag-bg: #cffafe; --tag-fg: #155e75; --tag-line: #0891b2; }
-.dark .tag-ciano { --tag-bg: #164e63; --tag-fg: #a5f3fc; --tag-line: #22d3ee; }
-.tag-ardosia { --tag-bg: #f1f5f9; --tag-fg: #1e293b; --tag-line: #64748b; }
-.dark .tag-ardosia { --tag-bg: #334155; --tag-fg: #e2e8f0; --tag-line: #94a3b8; }
-.tag-pedra { --tag-bg: #f4f4f5; --tag-fg: #27272a; --tag-line: #71717a; }
-.dark .tag-pedra { --tag-bg: #3f3f46; --tag-fg: #e4e4e7; --tag-line: #a1a1aa; }
+/* Etiquetas: um tom por nome (enum TagColor). `--tag-bg`/`--tag-fg` é o chip cheio do contato; `--tag-line` é o contorno do chip da conversa, escurecido (mesmo matiz, misturado com o `--tag-fg`) até 3:1 sobre `surface`, para diferenciar etiqueta de conversa e de contato. Medidos em ThemeTokensTest. */
+.tag-azul { --tag-bg: #D8EDFF; --tag-fg: #0B4C92; --tag-line: #6395D1; }
+.dark .tag-azul { --tag-bg: #182E4B; --tag-fg: #A9D4FF; --tag-line: #406CA1; }
+.tag-ceu { --tag-bg: #CEF2FF; --tag-fg: #005785; --tag-line: #4D9BC3; }
+.dark .tag-ceu { --tag-bg: #003346; --tag-fg: #91DDFF; --tag-line: #067195; }
+.tag-anil { --tag-bg: #E2EAFF; --tag-fg: #3B4392; --tag-line: #848FD3; }
+.dark .tag-anil { --tag-bg: #252B4C; --tag-fg: #BFCDFF; --tag-line: #5C66A4; }
+.tag-violeta { --tag-bg: #EDE6FF; --tag-fg: #543A8B; --tag-line: #9A88CC; }
+.dark .tag-violeta { --tag-bg: #302749; --tag-fg: #D5C6FF; --tag-line: #71609E; }
+.tag-lilas { --tag-bg: #F7E3FF; --tag-fg: #67327D; --tag-line: #AE83C2; }
+.dark .tag-lilas { --tag-bg: #392442; --tag-fg: #E8C0FA; --tag-line: #825993; }
+.tag-fucsia { --tag-bg: #FFE0F7; --tag-fg: #752B69; --tag-line: #BD7EB0; }
+.dark .tag-fucsia { --tag-bg: #40213A; --tag-fg: #F7BBE9; --tag-line: #8F5583; }
+.tag-rosa { --tag-bg: #FFDFEA; --tag-fg: #81254A; --tag-line: #C97A95; }
+.dark .tag-rosa { --tag-bg: #46202D; --tag-fg: #FFB9CE; --tag-line: #9B546C; }
+.tag-turquesa { --tag-bg: #CBF6EF; --tag-fg: #006256; --tag-line: #45A297; }
+.dark .tag-turquesa { --tag-bg: #003732; --tag-fg: #89E5D9; --tag-line: #03776D; }
+.tag-ciano { --tag-bg: #CAF4FC; --tag-fg: #005D74; --tag-line: #439FB1; }
+.dark .tag-ciano { --tag-bg: #00353E; --tag-fg: #86E2F2; --tag-line: #037485; }
+.tag-oliva { --tag-bg: #EAEFCD; --tag-fg: #4C5400; --tag-line: #8F984F; }
+.dark .tag-oliva { --tag-bg: #2D3108; --tag-fg: #CFD994; --tag-line: #697022; }
+.tag-ardosia { --tag-bg: #E2E9F0; --tag-fg: #434E5B; --tag-line: #87929E; }
+.dark .tag-ardosia { --tag-bg: #2C3136; --tag-fg: #CBD6E1; --tag-line: #606A74; }
+.tag-pedra { --tag-bg: #EDE7DF; --tag-fg: #564B3E; --tag-line: #9C9185; }
+.dark .tag-pedra { --tag-bg: #342F2A; --tag-fg: #DDD2C6; --tag-line: #71675D; }
+
+/* Skeleton: barra com brilho próprio de 1,4 s (substitui o pulse do Flux). */
+.skeleton {
+    border-radius: var(--radius-xs);
+    background-color: var(--color-muted);
+    background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-surface) 70%, transparent), transparent);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
+    .skeleton { animation: none !important; background-image: none; }
+
     *,
     ::before,
-    ::after {
+    ::after,
+    ::backdrop {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
+    }
+
+    /* Folhas e diálogos entram sem transição nenhuma (o 0,01 ms acima ainda anima o Flux e o ::backdrop por um quadro). */
+    [data-flux-modal] > dialog, [data-flux-modal] > dialog::backdrop, aside.sheet, .history-panel { transition: none !important; animation: none !important; }
+
+    /* As View Transitions animam pseudo-elementos que o `*` acima não pega. */
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
     }
 }
 
@@ -161,17 +582,7 @@ select:focus[data-flux-control] {
     ::view-transition-new(*):only-child { animation: none !important; }
 }
 
-/* Variantes da Inter: cv05 (l com rabo) e cv08 (I maiúsculo com serifa) separam l, I e 1 em nomes e protocolos. Na mono, cv05/cv08
-   escolhem outros glifos: volta ao padrão. */
 @layer base {
-    body {
-        font-feature-settings: "cv05", "cv08";
-    }
-
-    .font-mono, code, kbd, samp, pre {
-        font-feature-settings: normal;
-    }
-
     /* Anel de foco do teclado: a cor de texto da marca (legível nos dois temas). Em `base` para os utilitários do Flux (`outline-hidden`) ainda vencerem. */
     :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
         outline: 2px solid var(--color-accent-content);
@@ -182,24 +593,24 @@ select:focus[data-flux-control] {
 /* Editor de workflows (/automacao/{id}): blocos, bolinhas e linhas desenhados em resources/js/flow-editor/editor.js.
    As cores de categoria são do editor, nos dois temas; o resto usa os tokens do projeto. */
 .flow-canvas {
-    --flow-cat-inicio: #3f3f46;
-    --flow-cat-fala: #1d4ed8;
-    --flow-cat-espera: #6d28d9;
-    --flow-cat-logica: #a21caf;
-    --flow-cat-acao: #0f766e;
-    --flow-cat-fim: #71717a;
+    --flow-cat-inicio: #137738;
+    --flow-cat-fala: #6453A7;
+    --flow-cat-espera: #8D5500;
+    --flow-cat-logica: #1666AA;
+    --flow-cat-acao: #007686;
+    --flow-cat-fim: #6E5F63;
     background-image: radial-gradient(circle, var(--color-line) 1px, transparent 1.5px);
     background-size: 24px 24px;
     touch-action: none;
 }
 
 .dark .flow-canvas {
-    --flow-cat-inicio: #d4d4d8;
-    --flow-cat-fala: #93c5fd;
-    --flow-cat-espera: #c4b5fd;
-    --flow-cat-logica: #f0abfc;
-    --flow-cat-acao: #5eead4;
-    --flow-cat-fim: #a1a1aa;
+    --flow-cat-inicio: #8CD19A;
+    --flow-cat-fala: #BCB2FC;
+    --flow-cat-espera: #E5B46F;
+    --flow-cat-logica: #89C3FE;
+    --flow-cat-acao: #5FD1DD;
+    --flow-cat-fim: #C7BABD;
 }
 
 flow-node { display: block; }
@@ -209,13 +620,15 @@ flow-node { display: block; }
     position: relative;
     width: 230px;
     border: 1.5px solid var(--color-line);
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     background: var(--color-surface);
     color: var(--color-ink);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+    box-shadow: var(--shadow-1);
     font-size: 12px;
     cursor: grab;
 }
+/* Foco do teclado no bloco e no canvas (Tab, Enter, setas): o anel único do app, em accent-content. */
+.flow-node:focus-visible, .flow-canvas:focus-visible { outline: 2px solid var(--color-accent-content); outline-offset: 2px; }
 .flow-node[data-category='inicio'] { --flow-cat: var(--flow-cat-inicio); }
 .flow-node[data-category='fala'] { --flow-cat: var(--flow-cat-fala); }
 .flow-node[data-category='espera'] { --flow-cat: var(--flow-cat-espera); }
@@ -224,7 +637,10 @@ flow-node { display: block; }
 .flow-node[data-category='fim'] { --flow-cat: var(--flow-cat-fim); }
 .flow-node.is-selected { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 40%, transparent); }
 .flow-node.is-invalid { border-color: var(--color-danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 30%, transparent); }
-.flow-node.is-active { border-color: var(--color-ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-ok) 35%, transparent); }
+/* Em execução: a borda `ok` e o anel pulsam (o pulso para com reduced-motion); o ícone do cabeçalho repete o estado sem depender da cor. */
+.flow-node.is-active { border-color: var(--color-ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-ok) 35%, transparent); animation: flow-pulse 1.6s ease-in-out infinite; }
+@keyframes flow-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-ok) 10%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .flow-node.is-active { animation: none; } }
 
 .flow-head {
     position: relative;
@@ -232,7 +648,7 @@ flow-node { display: block; }
     align-items: center;
     gap: 6px;
     padding: 8px 10px;
-    border-radius: 8px 8px 0 0;
+    border-radius: calc(var(--radius-lg) - 1.5px) calc(var(--radius-lg) - 1.5px) 0 0;
     border-bottom: 1px solid var(--color-line);
     background: var(--color-canvas);
     color: var(--color-ink);
@@ -240,7 +656,12 @@ flow-node { display: block; }
 }
 /* A categoria do bloco aparece só no ícone (o SVG desenha com currentColor). */
 .flow-head svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--flow-cat); }
-.flow-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
+.flow-head svg.flow-state { width: 16px; height: 16px; }
+.flow-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
+/* Ícone do estado (alerta, em execução): o desenho, não só a cor, diz que o bloco está assim. */
+.flow-head svg.flow-state { margin-inline-start: auto; }
+.flow-head .flow-state-invalid { color: var(--color-danger); }
+.flow-head .flow-state-active { color: var(--color-ok); }
 
 .flow-body { padding: 6px 10px; color: var(--color-ink-2); overflow-wrap: anywhere; }
 .flow-body p { margin: 0; line-height: 18px; }
@@ -253,25 +674,10 @@ flow-node { display: block; }
 .flow-socket-input { left: -8px; }
 .flow-socket-output { right: -8px; }
 
-/* O minimapa do editor só aparece com largura para não cobrir o canvas nem o painel de propriedades. */
+/* O minimapa do editor só aparece com largura para não cobrir o canvas: a 1280 px, com o painel de 360 px, o canvas tem só ~540 px. O quadro dele (canto inferior esquerdo) é posto em editor.js. */
 .flow-canvas rete-minimap { display: none; }
-@media (min-width: 1100px) {
-    .flow-canvas rete-minimap { display: block; filter: grayscale(1); }
-}
-
-/* Faixa de aviso dispensada (resources/js/alert-dismiss.js): some da tela e do leitor de tela, mas fica no DOM (o som repetido depende dela). */
-[data-dismissed] {
-    display: none !important;
-}
-
-/* A linha dos avisos do topo (banner.blade.php) fica na página, com as regiões de leitor de tela, mas sem ocupar espaço quando nenhum aviso está à vista. */
-[data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) {
-    padding: 0;
-    border-width: 0;
-    margin: 0 !important;
-}
-[data-alert-line]:not(:has([data-dismiss]:not([hidden]):not([data-dismissed]))) [data-dismiss-all] {
-    display: none;
+@media (min-width: 1536px) {
+    .flow-canvas rete-minimap { display: block; position: absolute; inset: 0; pointer-events: none; filter: grayscale(1); }
 }
 
 /* Fila com conversa aberta (`/inbox?ticket=ID`): some abaixo de `lg` já no HTML do servidor, sem esperar o Alpine (que a esconde dali em diante). */
@@ -279,21 +685,46 @@ flow-node { display: block; }
     [data-hide-below-lg] { display: none; }
 }
 
+/* Resumo de urgência da Fila: três números com ícone ao lado do título (fora do SLA, esperando resposta, espera mais antiga); "fora do SLA" é o botão. */
+.urg-row { container-type: inline-size; }
+.urg { display: flex; min-width: 0; align-items: center; gap: .5rem; white-space: nowrap; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
+.urg-item { display: inline-flex; align-items: center; gap: .25rem; }
+/* O botão tem 24 px de altura (alvo mínimo da 2.5.8) sem crescer a linha: a margem negativa devolve o espaço. */
+.urg-overdue, .urg-ok { display: inline-flex; align-items: center; gap: .25rem; font-weight: 700; }
+.urg-overdue { min-height: 1.5rem; padding-inline: .25rem; margin-inline: -.25rem; }
+.urg-overdue { cursor: pointer; border-radius: .25rem; color: var(--color-danger); }
+.urg-ok { color: var(--color-ok); }
+@media (hover: hover) {
+    .urg-overdue:hover { text-decoration: underline; }
+}
+
 /* Cards da Fila fora da tela não são desenhados; o `auto` guarda a altura real depois do primeiro desenho (reserva = moda medida em 1080p com 205 cards). Sem `overflow` no card, o selo de canal (-end-1 -bottom-1) segue visível. */
 .queue-card { content-visibility: auto; contain-intrinsic-size: auto 84px; }
-.queue-card--compact { contain-intrinsic-size: auto 64px; }
+.queue-card--compact { contain-intrinsic-size: auto 44px; }
 
 /* Classes fixas do card (antes repetidas em cada botão). O hover fica em `(hover: hover)`, como o Tailwind gera: no toque o fundo não gruda. O destaque do aberto é o `aria-current` posto pelo navegador. */
-.queue-card { display: flex; width: 100%; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; text-align: start; }
-.queue-card--compact { padding-block: .5rem; }
+.queue-card { container-type: inline-size; display: flex; width: 100%; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; text-align: start; }
+/* Compacto: uma linha só, de 44 px (avatar de 32 px + .375rem acima e abaixo). */
+.queue-card--compact { align-items: center; min-height: 44px; padding-block: .375rem; }
+.queue-card--compact .queue-avatar { width: 2rem; height: 2rem; font-size: .75rem; }
 .queue-card:not([data-card="closed"]) { scroll-margin-top: 2.25rem; }
 @media (hover: hover) {
     .queue-card:hover { background-color: var(--color-muted); }
+    /* Sobre `muted` o `ink-3` não chega a 4,5:1: o texto cinza do card sobe para `ink-2`. Estas regras estão fora de `@layer`, então vencem o utilitário `.text-ink-3` (que fica em `@layer utilities`). */
+    .queue-card:hover .text-ink-3, .queue-card:hover .queue-wait--respondido, .queue-card:hover .queue-wait--automacao { color: var(--color-ink-2); }
 }
 .queue-card:focus-visible { outline-offset: -2px; } /* anel por dentro: a lista corta o anel de fora nos lados */
-.queue-card[aria-current="true"] { background-color: var(--color-muted); }
-.queue-time { color: var(--color-ink-3); }
-.queue-card[aria-current="true"] .queue-time { color: var(--color-ink-2); }
+/* O aberto leva a barra de destaque (o hover tem o mesmo fundo, então só a barra o distingue); `inset` não ocupa espaço nem mexe no layout. */
+.queue-card[aria-current="true"] { background-color: var(--color-muted); box-shadow: inset 3px 0 0 var(--color-accent); }
+/* Tempo de espera do card: 4 estados, sempre com ícone e número ou texto (a cor só reforça). */
+.queue-wait { display: inline-flex; flex: none; align-items: center; gap: .25rem; border-radius: var(--radius-xs); font-size: .75rem; font-weight: 600; line-height: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.queue-wait--ok { color: var(--color-ok); }
+.queue-wait--perto { padding-inline: .375rem; background-color: var(--color-warn-soft); color: var(--color-warn); }
+.queue-wait--estourou { padding-inline: .375rem; background-color: var(--color-danger-soft); color: var(--color-danger); }
+.queue-wait--respondido, .queue-wait--automacao { color: var(--color-ink-3); font-weight: 400; }
+.queue-card[aria-current="true"] .text-ink-3, .queue-card[aria-current="true"] .queue-wait--respondido, .queue-card[aria-current="true"] .queue-wait--automacao { color: var(--color-ink-2); }
+/* O clique abre a conversa e zera o selo no servidor; aqui ele some na hora, sem esperar o redesenho da Fila. */
+.queue-card[data-seen-on-open][data-read] [data-unread-badge] { display: none; }
 
 /* Avatar próprio do card da Fila: mesmas medidas e cores do `flux:avatar` lg redondo, sem o custo do componente. */
 .queue-avatar { position: relative; display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 9999px; background: var(--color-accent-soft); color: var(--color-ink-2); font-size: 1rem; font-weight: 500; user-select: none; }
@@ -328,7 +759,7 @@ html:has([data-page-layout]) {
         --bubble-bg: var(--color-surface);
     }
     .bubble--out { --bubble-bg: var(--color-bubble-out); }
-    .bubble--bot { --bubble-bg: color-mix(in oklab, var(--color-bot) 15%, var(--color-canvas)); }
+    .bubble--bot { padding: 2px; border: 1px solid color-mix(in oklab, var(--color-bot) 25%, transparent); --bubble-bg: var(--color-bot-soft); }
     .bubble--outside { padding: 2px; border: 1px dashed var(--color-ink-3); --bubble-bg: var(--color-bubble-out); }
     .bubble--sticker { display: flex; flex-direction: column; gap: .75rem; align-items: flex-start; padding: 0; background: none; box-shadow: none; border-radius: 0; }
     .bubble--sticker.bubble--out { align-items: flex-end; }
@@ -422,11 +853,11 @@ html:has([data-page-layout]) {
         line-height: var(--text-xs--line-height);
         font-weight: 500;
         white-space: nowrap;
-        color: var(--color-zinc-500);
+        /* ink-2: o zinc-500 dava 4,00:1 sobre a bolha azul da equipe. */
+        color: var(--color-ink-2);
         cursor: pointer;
     }
     .bubble-action:hover { background: rgb(39 39 42 / .05); color: var(--color-zinc-800); }
-    .dark .bubble-action { color: var(--color-zinc-400); }
     .dark .bubble-action:hover { background: rgb(255 255 255 / .15); color: #fff; }
     .bubble-action:disabled { opacity: .5; cursor: default; pointer-events: none; }
     .bubble-action--primary, .bubble-action--primary:hover { color: var(--color-accent-foreground); }
@@ -444,3 +875,98 @@ html:has([data-page-layout]) {
     .bubble-menu::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
     [data-float] { display: none !important; }
 }
+
+/* Cartões de rádio dos modais (Setor, Para quem, motivo) e contatos achados na Nova conversa; reações e itens do menu "Ações da mensagem" (text-xs, py-1): 44 px no toque. */
+@media (hover: none) {
+    .inbox-modal label:has(> input[type="radio"]), .inbox-modal ul[aria-label="Contatos"] button { min-height: 2.75rem; }
+    [data-message-actions] [role="menuitem"] { min-height: 2.75rem; }
+    [data-palette-option] { min-height: 2.75rem; }
+    [data-message-actions] [aria-label="Reagir"] { flex-wrap: wrap; }
+    [data-message-actions] [aria-label="Reagir"] [role="menuitem"] { min-width: 2.75rem; }
+}
+
+/* Alvos de 44 px no toque (WCAG 2.5.8 e a regra do redesenho). Fora do `@layer`, para valer sobre as classes do Flux, e só sem mouse; no desktop os botões seguem com 32 px. O blade não troca `size`: o CSS leva `sm` e os de ícone a 44 e dá aos pequenos (`xs`, `.urg-overdue`, o reenvio da bolha) a área de 44 por um `::before` transparente, sem mudar o que se vê. */
+@media (hover: none) {
+    :is(button, a).h-8, :is(button, a).h-10 { height: 2.75rem; }
+    :is(button, a).h-8.w-8, :is(button, a).h-10.w-10 { width: 2.75rem; }
+    /* Transferir e Encerrar da folha de detalhes: 48 px (decisão 5), acima dos 44 da regra de cima. */
+    :is(button, a).h-8.sheet-action { height: 3rem; }
+    :is(input, select).h-8, :is(input, select).h-10 { height: 2.75rem; }
+    /* QR e Código de pareamento do cartão de canal (botões comuns, sem a classe do Flux). */
+    [data-pairing-method] { min-height: 2.75rem; }
+    /* Código de duas etapas: a célula do Flux tem 32 px de largura (`w-8!`, que o `!important` em camada deixa acima de qualquer largura nossa; por isso `min-width`); no toque vai a 44, encolhendo só em telas de 320 px para os 6 caberem sob 16 px de margem. */
+    [data-flux-otp] > div { min-width: clamp(2rem, calc((100vw - 4.5rem) / 6), 2.75rem); }
+    :where(button, a).h-6, a.min-h-6, .urg-overdue, .bubble-action,
+    [data-audio-player] :is(button, [role="slider"]), [data-document-card] > :is(button, a), [data-pdf-preview] :is(button, a) { position: relative; }
+    :where(button, a).h-6::before, a.min-h-6::before, .urg-overdue::before, .bubble-action::before,
+    [data-audio-player] :is(button, [role="slider"])::before, [data-document-card] > :is(button, a)::before, [data-pdf-preview] :is(button, a)::before {
+        content: ""; position: absolute; top: 50%; left: 50%;
+        width: max(100%, 2.75rem); height: 2.75rem; transform: translate(-50%, -50%);
+    }
+    :is(button, a).size-10 { width: 2.75rem; height: 2.75rem; }
+    /* Histórico e Conversar da folha de detalhes (`xs`, 24 px): ficam com o alvo inteiro de 44, não só pelo `::before`. */
+    .sheet :is(button, a).h-6 { height: 2.75rem; }
+    /* Paginação (resources/views/vendor/livewire/tailwind.blade.php): os botões de número têm ~32 de largura; no toque vão a 44 (a altura já é 44). */
+    [data-flux-button]:is([aria-label^="Página "], [aria-label^="Ir para a página"]) { min-width: 2.75rem; }
+    [data-test="sidebar-menu-button"] { min-height: 2.75rem; }
+    /* Cabeçalho dos blocos do painel de detalhes (x-disclosure): 36 -> 44. */
+    summary.min-h-9 { min-height: 2.75rem; }
+    [data-conversation-footer] textarea { min-height: 2.75rem; }
+    /* "Manter conectado" do Entrar: a linha toda (caixa de 18 px + rótulo) é alvo de 44; o `::before` da caixa cobre os 44 sem mudar o desenho. */
+    [data-remember-field] { min-height: 2.75rem; }
+    [data-remember-field] [data-flux-label] { min-height: 2.75rem; display: flex; align-items: center; }
+    [data-remember-field] ui-checkbox { position: relative; }
+    [data-remember-field] ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
+    /* Interruptor do Flux (32x20): a área de toque de 44 por um `::before` transparente, sem mudar o desenho. O volume (`range`) fica com 44 de altura. */
+    ui-switch { position: relative; }
+    ui-switch::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
+    /* Caixa de seleção do Flux (18 px): o mesmo `::before` do interruptor. */
+    ui-checkbox { position: relative; }
+    ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
+    /* Interruptor ou caixa com rótulo: a linha toda (controle + rótulo) é alvo de 44 de altura; o rótulo é um <label>, então clicar nele também liga o controle. */
+    ui-field:has(> :is(ui-switch, ui-checkbox)) > [data-flux-label] { min-height: 2.75rem; display: flex; align-items: center; }
+    ui-field:has(> :is(ui-switch, ui-checkbox)) > :is(ui-switch, ui-checkbox) { align-self: center; }
+    input[type="range"] { min-height: 2.75rem; }
+    /* Linhas dos gráficos de barras de Relatórios (focáveis, abrem a dica ao toque): 44 de altura de verdade, sem sobrepor a linha vizinha. */
+    [data-chart-row] { min-height: 2.75rem; }
+    /* Densidade da Fila em Aparência e período de Relatórios: os itens do segmentado (40 no trilho de 44) ganham os 44 pelo mesmo `::before`. */
+    :is([data-test="queue-density-segmented"], [data-test="reports-period"]) [data-flux-radio-segmented] { position: relative; }
+    :is([data-test="queue-density-segmented"], [data-test="reports-period"]) [data-flux-radio-segmented]::before { content: ""; position: absolute; inset-inline: 0; top: -.125rem; bottom: -.125rem; }
+    /* "Limpar campo" dos campos com `clearable`: o botão xs tem 24 px; no toque, 44. */
+    [data-flux-clear-button] { width: 2.75rem; height: 2.75rem; }
+    /* Abas Mensagem/Nota privada do compositor: o mesmo trilho de 44 e itens de 40 do segmentado do Flux. */
+    [data-testid="composer-modes"] [role="tablist"] { height: 2.75rem; padding: 1px; }
+    [data-testid="composer-modes"] [role="tab"] { min-height: 2.5rem; position: relative; }
+    [data-testid="composer-modes"] [role="tab"]::before { content: ""; position: absolute; inset-inline: 0; top: -.125rem; bottom: -.125rem; }
+}
+
+/* Tabela que vira card abaixo de `lg` (padrão `.table-cards`, em docs/ui-botoes.md). Fora do `@layer`, para valer sobre as classes do Flux. O cabeçalho fica só para leitor de tela, cada linha vira um card (1ª célula e última na primeira linha; as do meio, na largura toda; `data-empty` esconde a célula sem conteúdo) e o rótulo da coluna (`.table-cards-label`) só aparece aqui. O blade põe `role` explícito em tabela, grupos, linhas e células: com `display` trocado o Safari perde a semântica. */
+.table-cards-label { display: none; }
+@media (width < 64rem) {
+    .table-cards, .table-cards > tbody { display: block; }
+    .table-cards > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .table-cards > tbody { display: grid; gap: .75rem; }
+    .table-cards tr[data-flux-row] {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .75rem;
+        padding: .5rem .75rem; border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface);
+    }
+    .table-cards td { display: block; min-width: 0; padding: 0; border: 0; white-space: normal; }
+    .table-cards td:first-child { grid-column: 1; grid-row: 1; }
+    .table-cards td:last-child { grid-column: 2; grid-row: 1; }
+    .table-cards td:not(:first-child, :last-child) { grid-column: 1 / -1; }
+    .table-cards td[data-empty] { display: none; }
+    .table-cards-label { display: inline; margin-inline-end: .5rem; font-size: .75rem; color: var(--color-ink-3); }
+}
+
+/* "Mais filtros" do Histórico: <details> nativo abaixo de `lg`; de `lg` para cima os campos ficam sempre à mostra, soltos na linha dos filtros (o <details> e o conteúdo dele viram `contents`, então a ordem na tela é a do DOM) e o sumário some. Sem `::details-content` (navegador antigo) o sumário continua à vista para abrir. */
+@media (width >= 64rem) {
+    @supports selector(details::details-content) {
+        .filters-more { display: contents; }
+        .filters-more::details-content { content-visibility: visible; display: contents; }
+        .filters-more > summary { display: none; }
+    }
+}
+
+/* Recorte da foto de pessoa: máscara circular sobre o quadrado (o arquivo salvo continua quadrado). */
+.avatar-stage--round { position: relative; }
+.avatar-stage--round::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle closest-side at 50% 50%, transparent calc(100% - 1.5px), var(--color-surface) calc(100% - 1.5px), rgb(0 0 0 / .55) calc(100% - .5px)); }

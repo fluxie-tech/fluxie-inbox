@@ -1,16 +1,10 @@
-<x-panel title="Feriados" subtitle="Nas datas em que a empresa fecha o atendimento fica fechado o dia todo.">
-    <form wire:submit="addHoliday" class="flex flex-wrap items-end gap-2 border-b border-line p-4">
-        <div>
-            <flux:input size="sm" type="date" wire:model="holidayDate" label="Data" />
-            @error('holidayDate')
-                <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-            @enderror
-        </div>
+<x-settings-page route="configuracoes.feriados" title="Feriados" subtitle="Nas datas em que a empresa fecha, o atendimento fica fechado o dia todo.">
+<div class="mt-6">
+<x-panel>
+    <form wire:submit="addHoliday" class="flex flex-wrap items-start gap-2 border-b border-line p-4">
+        <flux:input size="sm" type="date" wire:model.live.blur="holidayDate" label="Data" />
         <div class="min-w-40 flex-1">
-            <flux:input size="sm" wire:model="holidayName" label="Nome" maxlength="120" />
-            @error('holidayName')
-                <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-            @enderror
+            <flux:input size="sm" wire:model.live.blur="holidayName" label="Nome" maxlength="120" />
         </div>
         <div>
             <flux:select size="sm" wire:model="holidayKind" label="Tipo">
@@ -18,23 +12,19 @@
                     <flux:select.option value="{{ $kind->value }}">{{ $kind->label() }}</flux:select.option>
                 @endforeach
             </flux:select>
-            @error('holidayKind')
-                <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-            @enderror
         </div>
-        <flux:button type="submit" size="sm">Adicionar</flux:button>
+        <flux:button type="submit" size="sm" class="mt-6.5">Adicionar</flux:button>
     </form>
 
-    @php
-        // O feriado é uma data de calendário (sem hora): o dia da semana vem direto dela, sem fuso.
-        $weekdays = [0 => 'dom', 1 => 'seg', 2 => 'ter', 3 => 'qua', 4 => 'qui', 5 => 'sex', 6 => 'sáb'];
-    @endphp
-
-    <ul class="text-sm">
-        @forelse ($holidays as $holiday)
+    @forelse ($holidaysByYear as $year => $holidays)
+        <section aria-labelledby="holidays-{{ $year }}" wire:key="holidays-year-{{ $year }}">
+            <h3 id="holidays-{{ $year }}" class="border-b border-line bg-muted px-4 py-2 text-xs font-medium text-ink-2">{{ $year }}</h3>
+            <ul class="text-sm">
+        @foreach ($holidays as $holiday)
             <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 last:border-b-0" wire:key="holiday-{{ $holiday->id }}">
                 <span class="min-w-0 flex-1">
-                    <span class="tabular-nums text-xs text-ink-3">{{ $holiday->date->format('d/m/Y') }} {{ $weekdays[$holiday->date->dayOfWeek] }}</span> · {{ $holiday->name }}
+                    <span class="tabular-nums text-xs text-ink-3">{{ $holiday->date->format('d/m/Y') }} {{-- Data de calendário, sem fuso: o dia da semana vem direto dela. --}}{{ \App\Livewire\Settings\Holidays::WEEKDAYS[$holiday->date->dayOfWeek] }}</span> · {{ $holiday->name }}
+                    <span class="mt-1 block"><x-status-badge :status="$holiday->kind" /></span>
                 </span>
                 <flux:select size="sm" class="w-36" wire:change="setKind({{ $holiday->id }}, $event.target.value)" aria-label="Tipo do feriado {{ $holiday->name }} em {{ $holiday->date->format('d/m/Y') }}">
                     @foreach (\App\Enums\HolidayKind::cases() as $kind)
@@ -44,10 +34,12 @@
                 <flux:switch :checked="$holiday->closes" wire:change="setCloses({{ $holiday->id }}, {{ $holiday->closes ? 'false' : 'true' }})" label="A empresa fecha" aria-label="A empresa fecha em {{ $holiday->name }} ({{ $holiday->date->format('d/m/Y') }})" />
                 <flux:button type="button" size="xs" variant="subtle" icon="trash" class="hover:text-danger! focus-visible:text-danger!" wire:click="removeHoliday({{ $holiday->id }})" data-confirm="Remover este feriado?" data-confirm-label="Remover" data-confirm-tone="danger" aria-label="Remover feriado" />
             </li>
-        @empty
-            <li class="px-4 py-3 text-xs text-ink-3">Nenhum feriado cadastrado.</li>
-        @endforelse
-    </ul>
+        @endforeach
+            </ul>
+        </section>
+    @empty
+        <p class="px-4 py-3 text-xs text-ink-3">Nenhum feriado cadastrado.</p>
+    @endforelse
 
     <div class="space-y-4 border-t border-line p-4">
         <h3 class="text-sm font-medium text-ink">Importar feriados</h3>
@@ -129,3 +121,5 @@
         @endif
     </div>
 </x-panel>
+</div>
+</x-settings-page>

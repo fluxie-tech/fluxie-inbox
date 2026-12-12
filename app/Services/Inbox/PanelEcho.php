@@ -9,12 +9,16 @@ use App\Events\TicketUpdated;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
+use App\Services\Waha\WahaMedia;
 
 /** O eco `fromMe` de uma mensagem que o painel já gravou: casa com a linha pendente e a completa. */
 class PanelEcho
 {
-    /** Janela para casar o eco `fromMe` com a mensagem que o painel gravou antes de enviar. */
-    private const ECHO_WINDOW_SECONDS = 60;
+    /**
+     * Janela para casar o eco `fromMe` com a mensagem que o painel gravou antes de enviar. Cobre o "digitando" e o upload de
+     * anexo (até `WahaMedia::SEND_TIMEOUT_SECONDS`): o eco de um anexo lento ainda é a mesma mensagem, não uma bolha "pelo celular".
+     */
+    private const ECHO_WINDOW_SECONDS = WahaMedia::SEND_TIMEOUT_SECONDS + 30;
 
     /** A resposta automática tem texto fixo e ninguém a digita no celular: casa pelo prazo da caixa de saída (24 h), para o eco tardio não virar "fora do painel" e parar o relógio de SLA. */
     private const BOT_ECHO_WINDOW_SECONDS = DrainOutbox::EXPIRES_AFTER_HOURS * 3600;

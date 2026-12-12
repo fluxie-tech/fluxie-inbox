@@ -38,8 +38,7 @@ class ContactsLiveTest extends TestCase
         $page = $this->page()->assertSee('Antiga');
         $tag->update(['name' => 'Renomeada']);
 
-        $result = $page->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
-        $this->assertArrayHasKey('html', $result->effects);
+        $page->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
     }
 
     public function test_filtro_de_etiqueta_apagada_ou_que_deixou_de_ser_do_contato_some_com_o_evento(): void
@@ -115,10 +114,8 @@ class ContactsLiveTest extends TestCase
         $page = $this->page()->set('search', 'Zeca')->assertSee('Zeca Velho');
 
         $contact->update(['name' => 'Ana Nova']);
-        $result = $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id]);
-
-        $this->assertArrayHasKey('html', $result->effects);
-        $result->assertDontSee('Ana Nova')->assertDontSee('Zeca Velho');
+        $page->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $contact->id])
+            ->assertDontSee('Ana Nova')->assertDontSee('Zeca Velho');
     }
 
     public function test_reconexao_tambem_re_renderiza(): void

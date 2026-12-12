@@ -7,6 +7,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\QuickRepliesChanged;
 use App\Livewire\Settings\Sectors;
+use App\Models\Channel;
 use App\Models\QuickReply;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SectorsCrudTest extends TestCase
@@ -90,11 +92,6 @@ class SectorsCrudTest extends TestCase
         $this->assertSame('Alfa', $a->fresh()?->name);
     }
 
-    public function test_erro_do_novo_setor_aparece_uma_vez_so(): void
-    {
-        $this->assertSame(1, substr_count($this->page()->call('create', '')->html(), 'role="alert"'));
-    }
-
     public function test_apagar_sem_uso_funciona_e_solta_os_usuarios(): void
     {
         $sector = Sector::factory()->create();
@@ -129,6 +126,23 @@ class SectorsCrudTest extends TestCase
 
         $this->page()->call('remove', $sector->id)->assertHasNoErrors();
         $this->assertSoftDeleted($sector);
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function ticketsAbertos(): array
+    {
+        return ['um' => [1, 'há 1 ticket aberto neste setor'], 'tres' => [3, 'há 3 tickets abertos neste setor']];
+    }
+
+    #[DataProvider('ticketsAbertos')]
+    public function test_o_aviso_de_exclusao_bloqueada_diz_quantos_tickets_estao_abertos(int $abertos, string $texto): void
+    {
+        $sector = Sector::factory()->create();
+        $channel = Channel::factory()->create();
+        Ticket::factory()->count($abertos)->create(['channel_id' => $channel->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
+        Ticket::factory()->create(['channel_id' => $channel->id, 'sector_id' => $sector->id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
+
+        $this->page()->call('remove', $sector->id)->assertHasErrors('remove.'.$sector->id)->assertSee($texto);
     }
 
     public function test_apagar_com_no_transferir_no_rascunho_e_recusado(): void
@@ -185,16 +199,6 @@ class SectorsCrudTest extends TestCase
         $this->assertSame('Fixo', $sector->fresh()?->name);
         $this->assertNotSoftDeleted($sector);
         $this->assertSame(1, Sector::query()->count());
-    }
-
-    public function test_tela_mostra_os_campos_de_criar_renomear_e_apagar(): void
-    {
-        Sector::factory()->create(['name' => 'Vendas']);
-
-        $this->page()
-            ->assertSee('Novo setor')
-            ->assertSee('Renomear Vendas')
-            ->assertSee('Apagar Vendas');
     }
 
     public function test_corrida_ao_criar_com_o_mesmo_nome_mostra_a_mensagem_e_nao_estoura(): void

@@ -7,7 +7,6 @@ use App\Enums\TicketStatus;
 use App\Livewire\Settings\Concerns\RecoversHistory;
 use App\Livewire\Settings\Concerns\SendsTestMessage;
 use App\Models\Channel;
-use App\Models\Ticket;
 use App\Services\Audit\Auditor;
 use App\Services\Waha\ChannelLink;
 use App\Services\Waha\ChannelSession;
@@ -15,6 +14,7 @@ use App\Services\Waha\WahaRequestException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\RateLimiter;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Throwable;
@@ -31,6 +31,10 @@ class ChannelCard extends Component
     use SendsTestMessage;
 
     public Channel $channel;
+
+    /** Primeiros passos: só o nome, o QR e o estado, sem o resto do cartão de Canais. */
+    #[Locked]
+    public bool $compact = false;
 
     private const ACTIONS = ['disconnect', 'deactivate', 'delete-session', 'delete-channel'];
 
@@ -69,6 +73,11 @@ class ChannelCard extends Component
     public function connect(ChannelLink $link): void
     {
         $this->reset('errorMessage', 'sentMessage');
+
+        // Desativado só volta por Reativar; uma aba antiga ainda pode mostrar o botão de conectar.
+        if (! $this->channel->active) {
+            return;
+        }
 
         $this->validate([
             'backfillDays' => $this->backfill
@@ -117,7 +126,7 @@ class ChannelCard extends Component
 
     /**
      * Apaga a sessão no WAHA e marca o canal como desligado de propósito: sem alerta de queda e sem resposta nos tickets dele.
-     * Delete, e não stop nem logout: com WHATSAPP_RESTART_ALL_SESSIONS=true o WAHA religa toda sessão STOPPED ao reiniciar, e uma
+     * Delete, e não stop nem logout: com WAHA_WORKER_RESTART_SESSIONS=true o WAHA religa toda sessão STOPPED ao reiniciar, e uma
      * sessão rodando que sofre logout reinicia em QR. O delete também desloga e desvincula o aparelho.
      */
     public function deactivate(ChannelLink $link): void
@@ -144,7 +153,7 @@ class ChannelCard extends Component
         }
     }
 
-    /** Remove a sessão no WAHA. O canal e os tickets ficam; readicionar a mesma sessão os reaproveita. */
+    /** Remove a sessão no WAHA. O canal e os tickets ficam; Conectar no cartão cria a sessão de novo. */
     public function deleteSession(ChannelLink $link): void
     {
         $this->reset('errorMessage', 'qr', 'qrValue', 'pairingCode', 'confirming');
@@ -163,7 +172,7 @@ class ChannelCard extends Component
     /** Remove a linha do canal, só se ele nunca atendeu ninguém (ticket e mensagem apontam para o canal). */
     public function deleteChannel(): void
     {
-        if (Ticket::query()->where('channel_id', $this->channel->id)->exists()) {
+        if ($this->channel->tickets()->exists()) {
             $this->errorMessage = 'Este canal tem histórico de atendimento e não pode ser apagado.';
             $this->confirming = null;
 
@@ -214,11 +223,13 @@ class ChannelCard extends Component
     {
         $this->reset('errorMessage', 'pairingCode');
 
-        $phone = $this->onlyDigits($this->pairingPhone);
+        if (! $this->channel->active) {
+            return;
+        }
 
-        if (! preg_match('/^\d{12,13}$/', $phone)) {
-            $this->addError('pairingPhone', 'Informe o telefone com DDI e DDD, só números.');
+        $phone = $this->validPhone('pairingPhone', $this->pairingPhone);
 
+        if ($phone === null) {
             return;
         }
 
@@ -246,9 +257,9 @@ class ChannelCard extends Component
 
     public function render(): View
     {
-        $tickets = Ticket::query()->where('channel_id', $this->channel->id);
+        $tickets = $this->channel->tickets();
 
-        return view('livewire.settings.channel-card', [
+        return view($this->compact ? 'livewire.setup.partials.channel-qr' : 'livewire.settings.channel-card', [
             'hasHistory' => $tickets->exists(),
             // A contagem só importa na janela de confirmação.
             'openTickets' => $this->confirming === null || $this->confirming === 'delete-channel'
@@ -292,8 +303,17 @@ class ChannelCard extends Component
         };
     }
 
-    private function onlyDigits(string $value): string
+    /** Só os dígitos do campo, se formam telefone com DDI e DDD; senão põe o erro no campo e devolve `null`. */
+    private function validPhone(string $field, string $value): ?string
     {
-        return preg_replace('/\D/', '', $value) ?? '';
+        $phone = preg_replace('/\D/', '', $value) ?? '';
+
+        if (! preg_match('/^\d{12,13}$/', $phone)) {
+            $this->addError($field, 'Informe o telefone com DDI e DDD, só números.');
+
+            return null;
+        }
+
+        return $phone;
     }
 }

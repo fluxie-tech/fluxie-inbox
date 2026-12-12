@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\BackupDownloadController;
 use App\Http\Controllers\CspReportController;
@@ -18,12 +19,14 @@ use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Reports\Index as ReportsIndex;
+use App\Livewire\Settings\AutoClose;
 use App\Livewire\Settings\Backups;
 use App\Livewire\Settings\BusinessHoursPage;
 use App\Livewire\Settings\Channels;
 use App\Livewire\Settings\Closing;
 use App\Livewire\Settings\Company;
 use App\Livewire\Settings\GoogleContacts;
+use App\Livewire\Settings\Holidays;
 use App\Livewire\Settings\QuickReplies;
 use App\Livewire\Settings\Retention;
 use App\Livewire\Settings\Sectors;
@@ -45,7 +48,10 @@ Route::redirect('/', '/inbox')->name('home');
 Route::get('instalar', Install::class)->name('instalar');
 Route::get('primeiros-passos', FirstSteps::class)->middleware(['auth', 'can:admin'])->name('primeiros-passos');
 
-Route::post('webhooks/waha', WahaWebhookController::class)->middleware('throttle:webhook')->name('webhooks.waha');
+// O WAHA não guarda cookie: com sessão, cada evento criaria uma sessão órfã no Redis. HMAC e limite não dependem dela.
+Route::post('webhooks/waha', WahaWebhookController::class)->middleware('throttle:webhook')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class])
+    ->name('webhooks.waha');
 // Coletor das violações da CSP: o navegador envia sem cookie e fora de qualquer tela, então não abre sessão nem passa pelo assistente.
 Route::post('csp-report', CspReportController::class)->middleware('throttle:csp-report')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class, RedirectToSetup::class])
@@ -60,6 +66,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('inbox', Inbox::class)->name('inbox');
     Route::get('contatos', ContactsIndex::class)->name('contatos');
     Route::get('historico', HistoryIndex::class)->name('historico');
+    Route::post('atividade', ActivityController::class)->middleware('throttle:activity')->name('atividade');
     Route::get('midia/{message}', MessageMediaController::class)->name('midia');
     Route::get('avatares/{type}/{id}', AvatarController::class)->whereIn('type', ['users', 'contacts'])->whereNumber('id')->name('avatar');
 });
@@ -79,6 +86,7 @@ Route::middleware(['auth', 'can:admin'])->group(function () {
     Route::get('auditoria/sistema', AuditSystemLog::class)->name('auditoria.sistema');
     Route::get('configuracoes/canais', Channels::class)->name('configuracoes.canais');
     Route::get('configuracoes/horario', BusinessHoursPage::class)->name('configuracoes.horario');
+    Route::get('configuracoes/feriados', Holidays::class)->name('configuracoes.feriados');
     Route::get('configuracoes/empresa', Company::class)->name('configuracoes.empresa');
     Route::get('configuracoes/google', GoogleContacts::class)->name('configuracoes.google');
     Route::get('configuracoes/google/redirect', [GoogleConnectionController::class, 'redirect'])->name('configuracoes.google.redirect');
@@ -88,7 +96,9 @@ Route::middleware(['auth', 'can:admin'])->group(function () {
     Route::get('configuracoes/backups', Backups::class)->name('configuracoes.backups');
     Route::get('configuracoes/backups/{name}', BackupDownloadController::class)->where('name', '[A-Za-z0-9._-]+')->name('configuracoes.backups.baixar');
     Route::get('configuracoes/setores', Sectors::class)->name('configuracoes.setores');
-    Route::get('configuracoes/encerramento', Closing::class)->name('configuracoes.encerramento');
+    Route::get('configuracoes/motivos-de-encerramento', Closing::class)->name('configuracoes.motivos');
+    Route::get('configuracoes/encerramento-automatico', AutoClose::class)->name('configuracoes.encerramento-automatico');
+    Route::redirect('configuracoes/encerramento', '/configuracoes/motivos-de-encerramento', 301);
 });
 
 require __DIR__.'/settings.php';

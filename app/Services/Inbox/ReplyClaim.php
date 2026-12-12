@@ -41,8 +41,31 @@ final class ReplyClaim
             return null;
         }
 
-        $name = $ticket->assignee?->name;
+        return $this->lost($user, $ticket);
+    }
 
-        return ($name === null ? 'Outra pessoa' : Str::before(trim($name), ' ')).' assumiu esta conversa antes de você.';
+    /**
+     * O aviso de quem não conseguiu assumir: "Você já assumiu" se a conversa é do próprio usuário (a mesma pessoa em outra aba),
+     * senão o primeiro nome de quem ficou com ela. Sem responsável (voltou ao bot, usuário inativado) ninguém assumiu: só não dá mais.
+     */
+    public function lost(User $user, Ticket $ticket): string
+    {
+        if ($ticket->assigned_user_id === $user->id) {
+            return 'Você já assumiu esta conversa.';
+        }
+
+        if ($ticket->assigned_user_id === null) {
+            return 'Esta conversa não está mais disponível para assumir.';
+        }
+
+        $name = $ticket->assignee?->name;
+        $first = $name === null ? null : Str::before(trim($name), ' ');
+
+        // Quem vê todos os setores não perdeu corrida: a barra pede "Assumir de <nome>" (takeover) antes de responder.
+        if ($user->canSeeAllSectors()) {
+            return 'Conversa de '.($first ?? 'outra pessoa').'. Assuma antes de responder.';
+        }
+
+        return ($first ?? 'Outra pessoa').' assumiu esta conversa antes de você.';
     }
 }

@@ -42,9 +42,10 @@ class DeleteSector
     private function reasonsInUse(Sector $sector): array
     {
         $flows = $this->flowsTransferringTo($sector);
+        $open = $sector->openTicketsCount();
 
         return array_values(array_filter([
-            $sector->hasOpenTickets() ? 'há tickets abertos neste setor (transfira ou encerre antes)' : null,
+            $open > 0 ? 'há '.$open.($open === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor (transfira ou encerre antes)' : null,
             $flows === [] ? null : 'ele é destino de transferência nos fluxos da Automação: '.implode(', ', $flows),
             QuickReply::query()->where('sector_id', $sector->id)->exists() ? 'há respostas rápidas deste setor (mude ou apague em Respostas rápidas)' : null,
         ]));

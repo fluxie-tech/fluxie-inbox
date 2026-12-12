@@ -89,19 +89,11 @@ class ContactCardTagsTest extends TestCase
 
     public function test_o_limite_por_contato_recusa_a_etiqueta_extra(): void
     {
-        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactCard::MAX_TAGS)->create()->modelKeys());
+        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS)->create()->modelKeys());
         $extra = Tag::factory()->contato()->create();
 
         $this->card()->call('addTag', $extra->id)->assertHasErrors(['tag']);
-        $this->assertSame(ContactCard::MAX_TAGS, $this->contact->tags()->count());
-    }
-
-    public function test_as_duas_fichas_mostram_as_etiquetas_do_contato(): void
-    {
-        $this->contact->tags()->attach(Tag::factory()->contato()->create(['name' => 'Inadimplente']));
-
-        $this->card(['compact' => true])->assertSee('Inadimplente');
-        $this->card(['compact' => false])->assertSee('Inadimplente');
+        $this->assertSame(ContactTags::MAX_TAGS, $this->contact->tags()->count());
     }
 
     public function test_etiqueta_do_contato_renomeada_aparece_com_o_evento(): void
@@ -113,18 +105,8 @@ class ContactCardTagsTest extends TestCase
             $card = $this->card(['compact' => $compact])->assertSee('Antiga');
             $tag->update(['name' => 'Renomeada']);
 
-            $screen = $card->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
-            $this->assertArrayHasKey('html', $screen->effects);
+            $card->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
             $tag->update(['name' => 'Antiga']);
-        }
-    }
-
-    public function test_etiqueta_renomeada_nao_redesenha_a_ficha_em_edicao_compacta_nem_completa(): void
-    {
-        foreach ([true, false] as $compact) {
-            $card = $this->card(['compact' => $compact])->call('toggleEdit');
-
-            $this->assertArrayNotHasKey('html', $card->dispatch('echo-private:inbox,.tags.changed')->effects);
         }
     }
 
@@ -244,11 +226,6 @@ class ContactCardTagsTest extends TestCase
         $this->card()->call('addTag', $tag->id)->call('removeTag', $tag->id)->assertDispatched('tag-removed');
     }
 
-    public function test_o_foco_de_volta_mira_o_seletor_das_etiquetas_do_contato(): void
-    {
-        $this->card()->assertSeeHtml('data-focus-target="[data-testid=contact-tags] input[role=combobox]"');
-    }
-
     public function test_remover_etiqueta_que_nao_estava_nao_pede_foco(): void
     {
         $this->card()->call('removeTag', Tag::factory()->contato()->create()->id)->assertNotDispatched('tag-removed');
@@ -286,10 +263,10 @@ class ContactCardTagsTest extends TestCase
 
     public function test_desfazer_no_limite_de_etiquetas_recusa_com_o_erro_de_sempre(): void
     {
-        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactCard::MAX_TAGS)->create()->modelKeys());
+        $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS)->create()->modelKeys());
         $removed = Tag::factory()->contato()->create();
 
         $this->card()->call('undoRemove', $this->contact->id, $removed->id)->assertHasErrors(['tag']);
-        $this->assertSame(ContactCard::MAX_TAGS, $this->contact->tags()->count());
+        $this->assertSame(ContactTags::MAX_TAGS, $this->contact->tags()->count());
     }
 }

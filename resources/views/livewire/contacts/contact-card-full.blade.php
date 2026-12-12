@@ -1,11 +1,12 @@
 {{-- Gaveta de Contatos: ficha de leitura; "Editar contato" troca para o formulário e salvar volta para cá. --}}
-{{-- Coluna da altura útil do flyout (`min-h-dvh` menos o `p-8`): o rodapé desce ao fim com `mt-auto` e gruda com `sticky` em contato longo. --}}
-<div wire:key="contact-card-full" data-testid="contact-sheet" class="flex min-h-[calc(100dvh-4rem)] flex-col gap-4 text-sm">
+{{-- Coluna da altura útil do flyout (`min-h-dvh` menos o padding, `p-8` a partir de `lg` e `p-4` abaixo, onde a ficha é tela cheia): o rodapé desce ao fim com `mt-auto` e gruda com `sticky` em contato longo. --}}
+<div wire:key="contact-card-full" data-testid="contact-sheet" class="flex min-h-[calc(100dvh-2rem)] flex-col gap-4 text-sm lg:min-h-[calc(100dvh-4rem)]">
     <div class="flex items-center gap-3">
         <x-avatar :src="$contact->avatarUrl()" :name="$contact->label()" shape="round" size="lg" decorative />
-        {{-- `pe-8`: o X do flyout é absoluto no canto e o nome longo não passa por baixo dele. --}}
-        <div class="min-w-0 pe-8">
-            <h2 class="text-base font-semibold break-words text-ink">{{ $contact->label() }}</h2>
+        {{-- `pe-12`: o X do flyout é absoluto no canto (44 px no toque) e o nome longo não passa por baixo dele. --}}
+        <div class="min-w-0 pe-12">
+            {{-- tabindex -1 + x-init: o flyout abre antes da ficha chegar (wire:model), então o foco do Flux fica no body; o título o recebe ao entrar. --}}
+            <h2 tabindex="-1" x-data="focusOnRender" class="text-base font-semibold break-words text-ink focus:outline-none">{{ $contact->label() }}</h2>
             <p class="tabular-nums text-ink-2">{{ $contact->phoneLabel() }}</p>
         </div>
     </div>
@@ -59,12 +60,21 @@
 
     <section>
         <h3 class="text-xs font-bold tracking-wider text-ink-3 uppercase">Atendimentos anteriores</h3>
-        <ul class="mt-2 space-y-2">
+        {{-- Linha do tempo: marcador (aberto em destaque) e a linha `line` que liga ao próximo. --}}
+        <ol class="mt-2">
             @forelse ($history as $past)
                 @php($link = $links[$past->id])
-                <li wire:key="history-{{ $past->id }}">
+                <li wire:key="history-{{ $past->id }}" class="relative ps-6 {{ $loop->last ? '' : 'pb-3' }}">
+                    <span aria-hidden="true" class="absolute start-0.5 top-3 size-2.5 rounded-full {{ $past->status === \App\Enums\TicketStatus::ENCERRADO ? 'bg-line-strong' : 'bg-accent' }}"></span>
+                    @unless ($loop->last)
+                        <span aria-hidden="true" class="absolute start-[0.4375rem] top-6 -bottom-3 w-px bg-line"></span>
+                    @endunless
                     <x-link-card :href="$link['href']" :title="$past->protocol">
                         <span class="block">{{ $past->opened_at->timezone($tz)->format('d/m/Y') }} · {{ $past->sector?->name ?? 'Fila geral' }}</span>
+                        {{-- Só para quem lê aquele ticket (ver `attendants` em ContactCardData). --}}
+                        @if ($attendants[$past->id] !== null)
+                            <span class="block">Atendido por {{ $attendants[$past->id] }}</span>
+                        @endif
                         <span class="mt-1 flex flex-wrap items-center gap-1"><x-status-badge :status="$past->status" />@if ($past->closeReason)<x-status-badge tone="neutral">{{ $past->closeReason->name }}</x-status-badge>@endif</span>
                         @if ($past->close_summary)
                             <span class="mt-1 block">{{ $past->close_summary }}</span>
@@ -74,7 +84,7 @@
             @empty
                 <li class="text-xs text-ink-3">Nenhum atendimento ainda.</li>
             @endforelse
-        </ul>
+        </ol>
         @if ($hasMore)
             <x-history-link :contact="$contact" />
         @endif
@@ -90,13 +100,13 @@
         @endif
     </div>
 
-    {{-- Rodapé fixo da gaveta, no arranjo do painel da Inbox. `-bottom-8 -mx-8 -mb-8` acertam o `p-8` do `flux:modal` flyout. --}}
-    <div data-testid="contact-actions" class="sticky -bottom-8 -mx-8 -mb-8 mt-auto bg-surface px-8 pt-1 pb-8">
+    {{-- Rodapé fixo da gaveta, no arranjo do painel da Inbox. As margens negativas acertam o padding do `flux:modal` flyout (`p-8`; `p-4` abaixo de `lg`, com a área segura do aparelho no fim). --}}
+    <div data-testid="contact-actions" class="sticky -bottom-4 -mx-4 -mb-4 mt-auto bg-surface px-4 pt-1 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] lg:-bottom-8 lg:-mx-8 lg:-mb-8 lg:px-8 lg:pb-8">
         <flux:separator class="mb-3" />
         <flux:button.group>
-            @include('livewire.contacts.chat-button', ['contact' => $contact, 'class' => 'flex-1', 'variant' => 'filled', 'size' => 'xs'])
+            @include('livewire.contacts.chat-button', ['contact' => $contact, 'class' => 'flex-1', 'variant' => 'filled', 'size' => 'sm', 'text' => 'Iniciar conversa'])
             @unless ($readonly)
-                <flux:button size="xs" variant="filled" icon="pencil-square" class="flex-1" wire:click="toggleEdit">Editar contato</flux:button>
+                <flux:button size="sm" variant="filled" icon="pencil-square" class="flex-1" wire:click="toggleEdit">Editar contato</flux:button>
             @endunless
         </flux:button.group>
     </div>

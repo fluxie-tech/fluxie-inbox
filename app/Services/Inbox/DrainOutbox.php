@@ -4,11 +4,9 @@ namespace App\Services\Inbox;
 
 use App\Enums\ChannelStatus;
 use App\Enums\DeliveryStatus;
-use App\Events\MessageStatusChanged;
 use App\Models\Channel;
 use App\Models\Message;
 use Illuminate\Database\Eloquent\Builder;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -28,7 +26,7 @@ class DrainOutbox
     /** Depois disto uma rodada não começa novos envios (sobrando mensagens, o job se agenda de novo). */
     public const TIME_BUDGET_SECONDS = 10;
 
-    public function __construct(private readonly SendTicketMessage $send) {}
+    public function __construct(private readonly SendTicketMessage $send, private readonly OutboundStatus $status) {}
 
     /**
      * @return bool `true` quando ainda sobram mensagens para esvaziar (o chamador agenda outra rodada)
@@ -78,14 +76,7 @@ class DrainOutbox
             ->where('delivery_status', DeliveryStatus::QUEUED->value)
             ->where('created_at', '<', now()->subHours(self::EXPIRES_AFTER_HOURS))
             ->when($channel !== null, fn ($q) => $q->where('channel_id', $channel?->id))
-            ->each(function (Message $message): void {
-                $message->update([
-                    'delivery_status' => DeliveryStatus::FAILED,
-                    'failure_code' => SendFailure::EXPIRED,
-                    'failure_reason' => SendFailure::reason(SendFailure::EXPIRED, new RuntimeException),
-                ]);
-                MessageStatusChanged::dispatch($message);
-            });
+            ->eachById(fn (Message $message) => $this->status->fail($message, SendFailure::EXPIRED));
     }
 
     /** @return Builder<Message> */

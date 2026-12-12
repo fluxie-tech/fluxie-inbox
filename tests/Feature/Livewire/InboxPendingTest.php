@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
-use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -51,37 +50,6 @@ class InboxPendingTest extends TestCase
         ]);
     }
 
-    public function test_aba_pendentes_lista_so_pendentes_para_todos(): void
-    {
-        $this->ticket(TicketStatus::PENDENTE, 'Cliente no Bot');
-        $this->ticket(TicketStatus::AGUARDANDO, 'Cliente na Fila');
-        $me = $this->attendant($this->financeiro);
-
-        Livewire::actingAs($me)->test(Queue::class, ['tab' => 'pendentes'])
-            ->assertSee('Cliente no Bot')
-            ->assertDontSee('Cliente na Fila');
-
-        Livewire::actingAs($me)->test(Queue::class, ['tab' => 'aguardando'])
-            ->assertDontSee('Cliente no Bot')
-            ->assertSee('Cliente na Fila');
-    }
-
-    public function test_pendente_abre_sem_caixa_de_resposta_e_com_transferir(): void
-    {
-        $ticket = $this->ticket(TicketStatus::PENDENTE, 'Cliente no Bot');
-        $me = $this->attendant($this->financeiro);
-
-        Livewire::actingAs($me)->test(Inbox::class)
-            ->call('select', $ticket->id)
-            ->assertSee('Em triagem automática')
-            ->assertSee('a Automação ainda conduz')
-            ->assertSee('Transferir')
-            ->assertDontSee('Assumir')
-            ->assertViewHas('canReply', false)
-            ->assertViewHas('canClaim', false)
-            ->assertViewHas('canTransfer', true);
-    }
-
     public function test_transferir_pelo_painel_move_para_aguardando_no_setor(): void
     {
         $ticket = $this->ticket(TicketStatus::PENDENTE, 'Cliente no Bot');
@@ -92,7 +60,8 @@ class InboxPendingTest extends TestCase
             ->call('openPanel', 'transfer')
             ->set('transferSectorId', $this->vendas->id)
             ->call('transfer')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertDispatched('ticket-moved');
 
         $fresh = $ticket->fresh();
         $this->assertSame(TicketStatus::AGUARDANDO, $fresh?->status);

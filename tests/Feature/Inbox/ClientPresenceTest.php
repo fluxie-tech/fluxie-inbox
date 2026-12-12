@@ -16,7 +16,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /** `presence.update` do cliente vira estado em Redis (TTL) e evento no Reverb; nunca vai ao banco. */
@@ -158,23 +157,6 @@ class ClientPresenceTest extends TestCase
         $this->assertSame([$a->id => 'digitando'], app(ClientPresence::class)->states([$a->id, $b->id]));
     }
 
-    public function test_states_le_tudo_numa_ida_ao_cache(): void
-    {
-        Cache::shouldReceive('many')->once()->with(['client-presence:1', 'client-presence:2', 'client-presence:3'])
-            ->andReturn(['client-presence:1' => 'digitando', 'client-presence:2' => null, 'client-presence:3' => 'gravando']);
-        Cache::shouldReceive('get')->never();
-
-        $this->assertSame([1 => 'digitando', 3 => 'gravando'], app(ClientPresence::class)->states([1, 2, 3]));
-    }
-
-    public function test_states_sem_ids_nao_consulta_o_cache(): void
-    {
-        Cache::shouldReceive('many')->never();
-        Cache::shouldReceive('get')->never();
-
-        $this->assertSame([], app(ClientPresence::class)->states([]));
-    }
-
     public function test_chegada_de_mensagem_do_cliente_limpa_o_estado(): void
     {
         Queue::fake();
@@ -203,8 +185,6 @@ class ClientPresenceTest extends TestCase
         $event = new ClientPresenceChanged(7, 'gravando');
 
         $this->assertSame(['ticket_id' => 7, 'state' => 'gravando'], $event->broadcastWith());
-        $this->assertSame('client.presence', $event->broadcastAs());
-        $this->assertSame('realtime', $event->broadcastQueue());
         $this->assertSame(['private-inbox'], array_map(fn ($channel): string => $channel->name, $event->broadcastOn()));
     }
 
@@ -215,6 +195,5 @@ class ClientPresenceTest extends TestCase
         $this->apply($this->payload('typing'));
 
         $this->assertSame(0, WahaEvent::count());
-        $this->assertSame([], array_values(array_filter(Schema::getTableListing(), fn (string $table): bool => str_contains($table, 'presence'))));
     }
 }

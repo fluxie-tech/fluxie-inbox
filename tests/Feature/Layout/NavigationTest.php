@@ -9,6 +9,7 @@ use App\Support\NavItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class NavigationTest extends TestCase
@@ -55,6 +56,56 @@ class NavigationTest extends TestCase
         $this->assertSame(['Fila', 'Contatos', 'Histórico', 'Equipe', 'Relatórios', 'Automação', 'Auditoria'], $this->primaryLabels(UserRole::ADMIN));
     }
 
+    /** O "Mais" da barra inferior do celular: o que a barra não mostra, só o que o papel pode abrir (Sair é o botão da folha, não um destino). A Automação só abre no computador (decisão 30): não aparece aqui. */
+    #[DataProvider('moreByRole')]
+    public function test_mais_lista_so_o_que_o_papel_abre(UserRole $role, array $expected): void
+    {
+        $more = array_map(fn (NavItem $item): array => [$item->label, $item->route], $this->nav()->more($this->user($role)));
+
+        $this->assertSame($expected, $more);
+    }
+
+    /** @return array<string, array{UserRole, list<array{string, string}>}> */
+    public static function moreByRole(): array
+    {
+        $account = [['Minha conta', 'profile.edit'], ['Aparência', 'appearance.edit']];
+
+        return [
+            'atendente' => [UserRole::ATENDENTE, $account],
+            'supervisor' => [UserRole::SUPERVISOR, [['Equipe', 'team'], ['Relatórios', 'relatorios'], ['Auditoria', 'auditoria'], ['Configuração', 'configuracoes.respostas'], ...$account]],
+            'admin' => [UserRole::ADMIN, [['Equipe', 'team'], ['Relatórios', 'relatorios'], ['Auditoria', 'auditoria'], ['Configuração', 'configuracoes.setores'], ...$account]],
+        ];
+    }
+
+    /** O destino aberto fica marcado no "Mais", inclusive as telas de Configuração sem item próprio e as outras de Minha conta. */
+    #[DataProvider('currentInMore')]
+    public function test_mais_marca_o_destino_aberto(string $url, array $expected): void
+    {
+        $request = Request::create($url);
+        $route = Route::getRoutes()->match($request);
+        $request->setRouteResolver(fn () => $route);
+        app()->instance('request', $request);
+
+        $current = array_values(array_map(
+            fn (NavItem $item): string => $item->label,
+            array_filter($this->nav()->more($this->user(UserRole::ADMIN)), fn (NavItem $item): bool => $this->nav()->isCurrent($item)),
+        ));
+
+        $this->assertSame($expected, $current);
+    }
+
+    /** @return array<string, array{string, list<string>}> */
+    public static function currentInMore(): array
+    {
+        return [
+            'configuração' => ['/configuracoes/horario', ['Configuração']],
+            'retorno do Google' => ['/configuracoes/google/callback', ['Configuração']],
+            'segurança' => ['/settings/security', ['Minha conta']],
+            'aparência' => ['/settings/appearance', ['Aparência']],
+            'fila' => ['/inbox', []],
+        ];
+    }
+
     public function test_settings_groups_por_papel(): void
     {
         $groups = fn (UserRole $role): array => array_map(
@@ -65,10 +116,10 @@ class NavigationTest extends TestCase
         $this->assertSame([], $groups(UserRole::ATENDENTE));
         $this->assertSame(['Atendimento' => ['Respostas rápidas', 'Etiquetas'], 'Equipe' => ['Usuários']], $groups(UserRole::SUPERVISOR));
         $this->assertSame([
-            'Atendimento' => ['Setores', 'Horário e SLA', 'Encerramento', 'Respostas rápidas', 'Etiquetas'],
+            'Atendimento' => ['Setores', 'Horário e SLA', 'Feriados', 'Encerramento automático', 'Motivos de encerramento', 'Respostas rápidas', 'Etiquetas'],
             'Equipe' => ['Usuários'],
-            'Conexões' => ['Canais', 'Google Contatos'],
-            'Empresa' => ['Empresa e assinatura', 'Anexos e retenção', 'Backup do banco', 'Sistema'],
+            'Canais e integrações' => ['Canais', 'Google Contatos'],
+            'Empresa e sistema' => ['Empresa', 'Anexos e retenção', 'Backup', 'Sistema'],
         ], $groups(UserRole::ADMIN));
     }
 

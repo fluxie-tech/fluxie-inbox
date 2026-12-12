@@ -49,6 +49,7 @@ export function askConfirm(message, label = 'Confirmar') {
         pending = null;
         dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
         dialog.returnValue = '';
+        window.dispatchEvent(new Event('modal-open'));
         dialog.showModal();
         dialog.querySelector('[value=cancel]')?.focus();
     });
@@ -68,6 +69,13 @@ function fillDialog(dialog, message, tone, label) {
 }
 
 if (typeof document !== 'undefined') {
+    // O servidor pergunta (reenvio de falha incerta): o "sim" volta por evento, sem elemento para reclicar.
+    document.addEventListener('livewire:init', () => {
+        Livewire.on('resend-confirmation', ({ messageId, question }) => {
+            askConfirm(question, 'Tentar de novo').then((ok) => ok && Livewire.dispatch('resend-confirmed', { messageId }));
+        });
+    });
+
     document.addEventListener(
         'click',
         (event) => {
@@ -102,6 +110,7 @@ if (typeof document !== 'undefined') {
             pending = element;
             pendingKey = actionKey(element);
             dialog.returnValue = '';
+            window.dispatchEvent(new Event('modal-open'));
             dialog.showModal();
             dialog.querySelector('[value=cancel]')?.focus();
         },

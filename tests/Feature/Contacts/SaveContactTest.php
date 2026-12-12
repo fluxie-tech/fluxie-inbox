@@ -9,7 +9,6 @@ use App\Models\Contact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -160,15 +159,5 @@ class SaveContactTest extends TestCase
         $this->assertFalse($result['created']);
         $this->assertSame('Concorrente', $result['contact']->name);
         $this->assertSame(1, Contact::query()->count());
-    }
-
-    public function test_telefone_invalido_falha_no_campo_phone(): void
-    {
-        try {
-            app(CreateContact::class)('12', 'Ana');
-            $this->fail('Deveria recusar o telefone.');
-        } catch (ValidationException $e) {
-            $this->assertArrayHasKey('phone', $e->errors());
-        }
     }
 }

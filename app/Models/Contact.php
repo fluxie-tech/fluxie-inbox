@@ -160,6 +160,12 @@ class Contact extends Model
         return $name !== '' ? $name : $this->phoneLabel();
     }
 
+    /** O chat do contato no WAHA: o `wa_id` ou, sem ele, o `lid`. */
+    public function chatId(): string
+    {
+        return $this->wa_id ?? (string) $this->lid;
+    }
+
     public function phoneLabel(): string
     {
         return PhoneFormat::display($this->wa_id);

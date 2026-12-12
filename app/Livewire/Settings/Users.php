@@ -40,6 +40,9 @@ class Users extends Component
 
     public bool $canTransfer = false;
 
+    /** Vazio = sem limite; só o admin vê e grava. */
+    public int|string|null $maxTickets = '';
+
     public function mount(): void
     {
         $this->authorize('viewAny', User::class);
@@ -65,6 +68,7 @@ class Users extends Component
         $this->email = $target->email;
         $this->role = $target->role->value;
         $this->canTransfer = $target->can_transfer;
+        $this->maxTickets = $target->max_tickets === null ? '' : (string) $target->max_tickets;
         $this->sectorIds = $target->sectors()->get()->map(fn (Sector $sector): int => $sector->id)->all();
     }
 
@@ -121,12 +125,18 @@ class Users extends Component
             return;
         }
 
-        $save($target, $role, [
+        $data = [
             'name' => $this->name,
             'email' => $this->email,
             'can_transfer' => $this->canTransfer,
             'password' => $this->password,
-        ], $this->sectorIds, $this->user());
+        ];
+
+        if ($this->user()->isAdmin()) {
+            $data['max_tickets'] = $this->maxTickets === '' || $this->maxTickets === null ? null : (int) $this->maxTickets;
+        }
+
+        $save($target, $role, $data, $this->sectorIds, $this->user());
         $this->resetForm();
     }
 
@@ -154,7 +164,8 @@ class Users extends Component
             $this->authorize('deactivate', $target);
             $target->forceFill(['active' => false])->save();
 
-            // O login já recusa quem está inativo; apagar as sessões derruba quem estava logado agora.
+            // O login já recusa quem está inativo; apagar as sessões derruba quem estava logado agora (com o driver `database`;
+            // com qualquer driver, o LogoutInactiveUser tira a pessoa na próxima requisição).
             DB::table('sessions')->where('user_id', $target->id)->delete();
             Auditor::record(AuditAction::UserDeactivated, $this->user(), $target->name);
 
@@ -184,7 +195,7 @@ class Users extends Component
 
     private function resetForm(): void
     {
-        $this->reset('showForm', 'editingId', 'name', 'email', 'role', 'password', 'sectorIds', 'canTransfer');
+        $this->reset('showForm', 'editingId', 'name', 'email', 'role', 'password', 'sectorIds', 'canTransfer', 'maxTickets');
         $this->resetErrorBag();
     }
 

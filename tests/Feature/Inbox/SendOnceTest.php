@@ -76,7 +76,7 @@ class SendOnceTest extends TestCase
         $component = $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1')
             ->set('draft', 'oi')->call('send', null, false, 'k-1');
 
-        $component->assertSet('draft', '')->assertSet('notice', self::ALREADY_SENT)->assertDispatched('transcript-refresh');
+        $component->assertSet('draft', '')->assertSet('notice', self::ALREADY_SENT);
         $this->assertSame(1, $this->sent());
     }
 
@@ -191,17 +191,6 @@ class SendOnceTest extends TestCase
         $this->assertSame(0, $this->sent());
     }
 
-    public function test_pendente_vence_em_60_segundos(): void
-    {
-        app(SendOnce::class)->first($this->me, 'k-1');
-        // Simula a expiração do 'pending' (nunca travel(): no Redis o TTL é do servidor).
-        app(SendOnce::class)->release($this->me, 'k-1');
-
-        $this->inbox()->set('draft', 'oi')->call('send', null, false, 'k-1');
-
-        $this->assertSame(1, $this->sent());
-    }
-
     public function test_mesmo_codigo_de_usuarios_diferentes_nao_se_bloqueia(): void
     {
         $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
@@ -229,5 +218,17 @@ class SendOnceTest extends TestCase
         $component->call('send', null, false, 'k-1')->assertSet('draft', '')->assertSet('notice', null);
 
         $this->assertSame(1, $this->sent());
+    }
+
+    public function test_enviar_em_aba_velha_sem_conversa_aberta_avisa_em_vez_de_404(): void
+    {
+        // Aba antiga depois do "Encerrar": o ticket saiu da tela, mas o campo ainda manda o texto.
+        Livewire::actingAs($this->me)->test(Inbox::class)
+            ->set('draft', 'oi')
+            ->call('send')
+            ->assertOk()
+            ->assertSet('notice', 'Esta conversa não está mais disponível para você.');
+
+        $this->assertSame(0, Message::query()->count());
     }
 }

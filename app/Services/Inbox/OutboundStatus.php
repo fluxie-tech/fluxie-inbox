@@ -10,7 +10,6 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use Illuminate\Support\Facades\Log;
-use RuntimeException;
 use Throwable;
 
 /** As transições de status da mensagem que sai: enviada, aguardando conexão, arquivo perdido e falha. */
@@ -66,21 +65,22 @@ class OutboundStatus
     /** Sem a cópia local não há o que enviar: falha com motivo (sem laço de reenvio) em vez de ficar esperando. */
     public function fileGone(Message $message): void
     {
-        $message->update([
-            'delivery_status' => DeliveryStatus::FAILED,
-            'failure_code' => SendFailure::REFUSED,
-            'failure_reason' => 'O arquivo deste anexo não está mais disponível no servidor. Envie-o de novo.',
-        ]);
-        MessageStatusChanged::dispatch($message);
+        $this->fail($message, SendFailure::REFUSED, 'O arquivo deste anexo não está mais disponível no servidor. Envie-o de novo.');
     }
 
     /** O aviso que esperava na fila e o chamado foi encerrado antes de sair: não se envia, e fica sem botão de reenvio. */
     public function cancel(Message $message): void
     {
+        $this->fail($message, SendFailure::CANCELLED);
+    }
+
+    /** Grava a falha (`failure_reason` é o `$reason` ou o texto fixo do tipo) e avisa a tela. */
+    public function fail(Message $message, string $code, ?string $reason = null): void
+    {
         $message->update([
             'delivery_status' => DeliveryStatus::FAILED,
-            'failure_code' => SendFailure::CANCELLED,
-            'failure_reason' => SendFailure::reason(SendFailure::CANCELLED, new RuntimeException),
+            'failure_code' => $code,
+            'failure_reason' => $reason ?? SendFailure::reason($code),
         ]);
         MessageStatusChanged::dispatch($message);
     }
@@ -108,12 +108,7 @@ class OutboundStatus
             Log::warning('WhatsApp limitou o envio (463/475): pausar, sem reiniciar nem repareiar a sessão', ['erro' => $e->getMessage()]);
         }
 
-        $message->update([
-            'delivery_status' => DeliveryStatus::FAILED,
-            'failure_code' => $kind,
-            'failure_reason' => SendFailure::reason($kind, $e),
-        ]);
-        MessageStatusChanged::dispatch($message);
+        $this->fail($message, $kind, SendFailure::reason($kind, $e));
 
         throw $e;
     }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { anchorFor, draftAfterSend, nextSendKey, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from '../../resources/js/draft-store.js';
+import { anchorFor, draftAfterSend, newSendKey, nextSendKey, draftTicketId, draftTicketIds, parseDraft, staleDraftKeys, visibleMax } from '../../resources/js/draft-store.js';
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -98,4 +98,9 @@ test('nextSendKey cria código na primeira vez, repete com o mesmo texto e troca
     assert.deepEqual(first, { key: 'k1', text: 'oi' });
     assert.equal(nextSendKey(first, 'oi', make), first);
     assert.deepEqual(nextSendKey(first, 'oi!', make), { key: 'k2', text: 'oi!' });
+});
+
+test('newSendKey gera códigos que o servidor aceita e que não se repetem', () => {
+    assert.match(newSendKey(), /^[A-Za-z0-9-]{1,64}$/);
+    assert.notEqual(newSendKey(), newSendKey());
 });

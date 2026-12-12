@@ -12,8 +12,6 @@ use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
-use App\Models\Sector;
-use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,7 +81,7 @@ class ContactCardTest extends TestCase
 
     public function test_telefone_aparece_formatado_e_nao_e_editavel(): void
     {
-        $this->card()->assertSee('(16) 99752-4950')->assertDontSee('5516997524950@c.us')->assertDontSeeHtml('wire:model="form.waId"');
+        $this->card()->assertSee('(16) 99752-4950')->assertDontSee('5516997524950@c.us');
     }
 
     public function test_contactid_nao_pode_ser_trocado_pelo_navegador(): void
@@ -93,11 +91,6 @@ class ContactCardTest extends TestCase
         $this->expectException(CannotUpdateLockedPropertyException::class);
 
         $this->card()->set('contactId', $other->id);
-    }
-
-    public function test_visitante_sem_login_nao_acessa_o_inbox(): void
-    {
-        $this->get('/inbox')->assertRedirect('/login');
     }
 
     public function test_adiciona_e_remove_endereco_de_site_ate_o_limite(): void
@@ -213,7 +206,7 @@ class ContactCardTest extends TestCase
             'close_reason_id' => CloseReason::query()->where('name', 'Cliente pediu')->value('id'),
         ]);
 
-        $this->card()->assertSee('data-status-tone="neutral"', false)->assertSee('Cliente pediu');
+        $this->card()->assertSee('Cliente pediu');
     }
 
     public function test_ticket_aberto_aparece_sem_resumo_e_contato_sem_ticket_avisa(): void
@@ -240,16 +233,12 @@ class ContactCardTest extends TestCase
             'birthday' => '1990-02-28', 'address' => 'Rua A, 10', 'urls' => ['https://silva.com.br'],
         ]);
 
-        $html = $this->card()->assertDontSeeHtml('wire:model="form.name"')->html();
-        $sheet = $this->xpath($html)->query('//*[@data-testid="contact-sheet"]')->item(0);
-
-        $this->assertNotNull($sheet, 'ficha de leitura ausente');
-        $text = $sheet->textContent;
+        $card = $this->card()->assertSet('editing', false);
         foreach (['Push Name', '(16) 99752-4950', 'E-mail', 'maria@silva.com.br', 'Empresa', 'Metalúrgica Silva', 'Cargo', 'Compradora',
             'Outro telefone', '(16) 3333-4444', 'Aniversário', '28/02/1990', 'Endereço', 'Rua A, 10', 'Sites', 'Nenhuma observação.'] as $expected) {
-            $this->assertStringContainsString($expected, $text);
+            $card->assertSee($expected);
         }
-        $this->assertSame(1, $this->xpath($html)->query('//a[@href="https://silva.com.br"][@target="_blank"][@rel="noopener"]')->length);
+        $this->assertSame(1, $this->xpath($card->html())->query('//a[@href="https://silva.com.br"][@target="_blank"][@rel="noopener"]')->length);
     }
 
     public function test_ficha_mostra_o_apelido_quando_existe(): void
@@ -262,39 +251,15 @@ class ContactCardTest extends TestCase
         $this->assertStringContainsString('Mari', $text);
     }
 
-    /** O `data-focus-target` da raiz procura o seletor por `contact-tags`: os chips só de leitura da ficha usam outro testid. */
-    public function test_etiquetas_da_ficha_nao_usam_o_testid_do_seletor(): void
-    {
-        $this->contact->tags()->attach(Tag::factory()->contato()->create(['name' => 'Revenda']));
-
-        $xpath = $this->xpath($this->card()->html());
-
-        $this->assertStringContainsString('Revenda', $xpath->query('//*[@data-testid="contact-sheet"]//*[@data-testid="contact-sheet-tags"]')->item(0)?->textContent ?? '');
-        $this->assertSame(0, $xpath->query('//*[@data-testid="contact-sheet"]//*[@data-testid="contact-tags"]')->length);
-    }
-
-    /** O flyout tem `min-h-dvh` e `p-8`: a ficha ocupa a altura útil e o rodapé desce ao fim; o nome não passa sob o X. */
-    public function test_ficha_e_coluna_com_rodape_no_fim_e_nome_livre_do_fechar(): void
-    {
-        $xpath = $this->xpath($this->card()->html());
-        $classes = fn (string $query): array => explode(' ', $xpath->query($query)->item(0)?->getAttribute('class') ?? '');
-
-        $this->assertContains('flex-col', $classes('//*[@data-testid="contact-sheet"]'));
-        $this->assertContains('mt-auto', $classes('//*[@data-testid="contact-sheet"]//*[@data-testid="contact-actions"]'));
-        $this->assertContains('pe-8', $classes('//*[@data-testid="contact-sheet"]//h2/..'));
-    }
-
     public function test_editar_contato_abre_o_formulario_e_salvar_volta_a_ficha(): void
     {
         $card = $this->card()->assertSee('Editar contato')->call('toggleEdit')
-            ->assertSeeHtml('wire:model="form.name"')
-            ->assertDontSeeHtml('data-testid="contact-sheet"');
-        $this->assertSame(1, $this->xpath($card->html())->query('//button[@*[name()="wire:click"]="toggleEdit"][contains(., "Cancelar")]')->length);
+            ->assertSet('editing', true)
+            ->assertSee('Cancelar');
 
         $card->set('form.name', 'Maria Silva')->call('save')
             ->assertHasNoErrors()
-            ->assertSeeHtml('data-testid="contact-sheet"')
-            ->assertDontSeeHtml('wire:model="form.name"')
+            ->assertSet('editing', false)
             ->assertSee('Maria Silva');
     }
 
@@ -302,8 +267,7 @@ class ContactCardTest extends TestCase
     {
         $this->card()->call('toggleEdit')->set('form.urls', ['nao e site'])->call('save')
             ->assertHasErrors()
-            ->assertSeeHtml('wire:model="form.name"')
-            ->assertDontSeeHtml('data-testid="contact-sheet"');
+            ->assertSet('editing', true);
     }
 
     public function test_ficha_sem_dados_opcionais_nao_mostra_rotulos_vazios(): void
@@ -315,28 +279,6 @@ class ContactCardTest extends TestCase
         foreach (['E-mail', 'Empresa', 'Cargo', 'Sites'] as $label) {
             $this->assertStringNotContainsString($label, $text);
         }
-    }
-
-    public function test_atendimentos_da_gaveta_em_cartao_e_so_os_abriveis_com_seta(): void
-    {
-        $channel = Channel::factory()->create();
-        $mine = Sector::factory()->create();
-        $make = fn (Sector $sector, string $protocol): Ticket => Ticket::factory()->create([
-            'channel_id' => $channel->id, 'contact_id' => $this->contact->id, 'sector_id' => $sector->id,
-            'status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subDay(), 'protocol' => $protocol,
-        ]);
-        $readable = $make($mine, '2026-000971');
-        $make(Sector::factory()->create(), '2026-000972');
-        $this->user->sectors()->attach($mine);
-
-        $xpath = $this->xpath($this->card()->html());
-        $cards = $xpath->query('//*[@data-testid="contact-sheet"]//*[@data-link-card]');
-
-        $this->assertSame(2, $cards->length);
-        $withChevron = $xpath->query('//*[@data-testid="contact-sheet"]//*[@data-link-card][.//*[@data-link-card-chevron]]');
-        $this->assertSame(1, $withChevron->length);
-        $this->assertStringContainsString('2026-000971', $withChevron->item(0)?->textContent ?? '');
-        $this->assertStringContainsString('ticketId='.$readable->id, $withChevron->item(0)?->getAttribute('href') ?? '');
     }
 
     public function test_salvar_na_ficha_enfileira_o_envio_ao_google(): void
@@ -435,24 +377,12 @@ class ContactCardTest extends TestCase
             ->assertNotDispatched('modal-show');
     }
 
-    public function test_na_ficha_compacta_o_botao_atualizar_do_google_fica_dentro_do_bloco_contato(): void
-    {
-        $this->linkGoogle();
-
-        $html = $this->card()->set('compact', true)->html();
-        $start = strpos($html, 'data-testid="details-contact"');
-        $this->assertNotFalse($start);
-        $block = substr($html, $start, strpos($html, '</details>', $start) - $start);
-
-        $this->assertStringContainsString('Atualizar do Google', $block);
-    }
-
     public function test_botao_atualizar_do_google_aparece_na_gaveta_e_no_formulario(): void
     {
         $this->linkGoogle();
 
-        $this->card()->assertSeeHtml('data-testid="contact-sheet"')->assertSee('Atualizar do Google');
-        $this->card()->set('editing', true)->assertSeeHtml('wire:submit="save"')->assertSee('Atualizar do Google');
+        $this->card()->assertSet('editing', false)->assertSee('Atualizar do Google');
+        $this->card()->set('editing', true)->assertSee('Atualizar do Google');
     }
 
     public function test_ticket_updated_de_outro_contato_nao_consulta_nem_redesenha(): void

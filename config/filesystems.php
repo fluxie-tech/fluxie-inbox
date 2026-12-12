@@ -70,12 +70,12 @@ return [
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => false,
-            'report' => false,
+            'report' => true, // falha no bucket (writeStream devolve false sem exceção) vai ao log
         ] : [
             'driver' => 'local',
             'root' => storage_path('app/backups'),
             'throw' => false,
-            'report' => false,
+            'report' => true, // falha no bucket (writeStream devolve false sem exceção) vai ao log
         ],
 
     ],

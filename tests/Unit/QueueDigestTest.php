@@ -3,11 +3,13 @@
 namespace Tests\Unit;
 
 use App\Enums\ChannelStatus;
+use App\Enums\MessageDirection;
 use App\Enums\TagScope;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
@@ -30,7 +32,7 @@ class QueueDigestTest extends TestCase
     private Ticket $first;
 
     /** @var array<string, mixed> */
-    private array $view = ['compact' => false, 'sort' => 'urgente', 'tab' => 'todos', 'tagId' => null, 'search' => '', 'openTicketId' => null];
+    private array $view = ['compact' => false, 'sort' => 'urgente', 'tab' => 'todos', 'tagId' => null, 'search' => ''];
 
     protected function setUp(): void
     {
@@ -64,40 +66,6 @@ class QueueDigestTest extends TestCase
         $this->assertSame($this->digest(), $this->digest());
     }
 
-    public function test_nao_lidas_mudam_o_digest(): void
-    {
-        $before = $this->digest();
-        $data = $this->data();
-        $data['waiting']->first()->setAttribute('unread', 3);
-
-        $this->assertNotSame($before, $this->digest($data));
-    }
-
-    public function test_previa_muda_o_digest(): void
-    {
-        $before = $this->digest();
-        $data = $this->data();
-        $data['waiting']->first()->setAttribute('preview', 'Oi, tudo bem?');
-
-        $this->assertNotSame($before, $this->digest($data));
-    }
-
-    public function test_etiqueta_do_ticket_muda_o_digest(): void
-    {
-        $before = $this->digest();
-        $this->first->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONVERSA]));
-
-        $this->assertNotSame($before, $this->digest());
-    }
-
-    public function test_setor_muda_o_digest(): void
-    {
-        $before = $this->digest();
-        $this->first->update(['sector_id' => Sector::factory()->create()->id]);
-
-        $this->assertNotSame($before, $this->digest());
-    }
-
     public function test_contagem_das_abas_muda_o_digest(): void
     {
         $before = $this->digest();
@@ -105,6 +73,25 @@ class QueueDigestTest extends TestCase
         $data['tabCounts']['meus']++;
 
         $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_a_urgencia_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['urgency']['overdue']++;
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    public function test_o_passar_do_tempo_nao_muda_o_digest(): void
+    {
+        $this->first->forceFill(['waiting_since' => now()->subMinutes(5), 'sla_due_at' => now()->addHour()])->save();
+        $before = $this->digest();
+
+        $this->travel(5)->minutes();
+
+        $this->assertSame($before, $this->digest());
     }
 
     public function test_densidade_muda_o_digest(): void
@@ -136,6 +123,14 @@ class QueueDigestTest extends TestCase
                 fn (Ticket $t) => $t->forceFill(['waiting_since' => now()->subMinutes(5), 'sla_due_at' => now()->subMinute()])->save(),
                 fn (Ticket $t) => $t->forceFill(['sla_alarm_muted_at' => now()])->save(),
             ],
+            'mensagem do cliente (não lidas e prévia)' => [$none, fn (Ticket $t) => Message::factory()->for($t)->create(['direction' => MessageDirection::IN, 'body' => 'Oi, tudo bem?'])],
+            // Só o prefixo "Você: " muda a prévia: o texto é o mesmo.
+            'última mensagem passa de entrada para saída' => [
+                fn (Ticket $t) => Message::factory()->for($t)->create(['direction' => MessageDirection::IN, 'body' => 'Combinado']),
+                fn (Ticket $t) => $t->messages()->update(['direction' => MessageDirection::OUT]),
+            ],
+            'etiqueta da conversa' => [$none, fn (Ticket $t) => $t->tags()->attach(Tag::factory()->create(['scope' => TagScope::CONVERSA]))],
+            'setor' => [$none, fn (Ticket $t) => $t->update(['sector_id' => Sector::factory()->create()->id])],
             'canal (nome)' => [$none, fn (Ticket $t) => $t->channel->update(['name' => 'Canal renomeado'])],
             'contato (rótulo)' => [$none, fn (Ticket $t) => $t->contact->update(['name' => 'Outro Nome'])],
             'contato (foto)' => [$none, fn (Ticket $t) => $t->contact->forceFill(['avatar_url' => 'https://exemplo.test/foto.jpg'])->save()],
@@ -158,7 +153,33 @@ class QueueDigestTest extends TestCase
     {
         $before = $this->digest();
         $data = $this->data();
-        $data['waiting']->first()->setAttribute('status', TicketStatus::PENDENTE);
+        $data['list']->first()->setAttribute('status', TicketStatus::PENDENTE);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    /**
+     * Em memória, para a urgência (que também cai quando a espera some) não mascarar: a resposta zera só `waiting_since`, o instante
+     * (`waiting_since ?? last_inbound_at`) continua o mesmo e o divisor muda de lugar.
+     */
+    public function test_responder_muda_o_digest_mesmo_com_o_mesmo_instante_de_espera(): void
+    {
+        $at = now()->subMinutes(5);
+        $this->first->forceFill(['waiting_since' => $at, 'last_inbound_at' => $at])->save();
+        $data = $this->data();
+        $before = $this->digest($data);
+
+        $data['list']->firstWhere('id', $this->first->id)->setAttribute('waiting_since', null);
+
+        $this->assertNotSame($before, $this->digest($data));
+    }
+
+    /** Em memória: a mesma lista em outra ordem (o divisor e o card mudam de lugar) não pode dar o mesmo digest. */
+    public function test_a_posicao_do_ticket_muda_o_digest(): void
+    {
+        $before = $this->digest();
+        $data = $this->data();
+        $data['list'] = $data['list']->reverse()->values();
 
         $this->assertNotSame($before, $this->digest($data));
     }

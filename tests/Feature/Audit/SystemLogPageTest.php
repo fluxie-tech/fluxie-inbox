@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Audit;
 
-use App\Enums\AuditAction;
 use App\Enums\UserRole;
 use App\Livewire\Audit\Index as TicketsAudit;
 use App\Livewire\Audit\SystemLog;
@@ -133,47 +132,28 @@ class SystemLogPageTest extends TestCase
         $this->assertSame('auditoria*', $item->match);
     }
 
-    private function xpath(string $html): \DOMXPath
+    public function test_registro_mostra_o_ip_ou_travessao_quando_nao_ha(): void
     {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->log('auth.logout', ip: '10.0.0.9');
+        $this->page()->assertSee('10.0.0.9')->assertDontSee('—');
 
-        return new \DOMXPath($dom);
-    }
-
-    public function test_auditoria_do_sistema_em_tabela_larga_num_painel(): void
-    {
-        $this->log('auth.logout');
-        $id = DB::table('audit_logs')->value('id');
-        $xpath = $this->xpath($this->page()->html());
-
-        $this->assertSame(1, $xpath->query("//section[contains(concat(' ', normalize-space(@class), ' '), ' max-w-[120rem] ')]")->length);
-        $this->assertSame(1, $xpath->query('//*[@data-panel]//table[caption[normalize-space()="Eventos do sistema"]]')->length);
-        $columns = array_map(fn (\DOMNode $th): string => trim($th->textContent), iterator_to_array($xpath->query('//*[@data-panel]//table//th')));
-        $this->assertSame(['Data e hora', 'Ação', 'O que aconteceu', 'IP'], $columns);
-
-        $row = $xpath->query('//*[@data-panel]//tr[@*[name()="wire:key"]="log-'.$id.'"]');
-        $this->assertSame(1, $row->length);
-        $badge = $xpath->query('.//*[@data-status-tone="neutral"]', $row->item(0));
-        $this->assertSame(1, $badge->length);
-        $this->assertSame(AuditAction::tryFrom('auth.logout')?->label() ?? 'auth.logout', trim($badge->item(0)->textContent));
-        $this->assertSame('10.0.0.9', trim($xpath->query('./td[4]', $row->item(0))->item(0)?->textContent ?? ''));
-    }
-
-    public function test_log_sem_ip_mostra_travessao_na_coluna_ip(): void
-    {
+        DB::table('audit_logs')->delete();
         $this->log('auth.logout', ip: null);
-        $id = DB::table('audit_logs')->value('id');
-        $row = $this->xpath($this->page()->html())->query('//*[@data-panel]//tr[@*[name()="wire:key"]="log-'.$id.'"]')->item(0);
-
-        $this->assertNotNull($row);
-        $this->assertSame('—', trim((new \DOMXPath($row->ownerDocument))->query('./td[4]', $row)->item(0)?->textContent ?? ''));
+        $this->page()->assertSee('—');
     }
 
-    public function test_auditoria_do_sistema_vazia_mostra_estado_vazio_com_circulo(): void
+    public function test_frase_longa_fica_recolhida_e_a_curta_aparece_direto(): void
     {
-        $xpath = $this->xpath($this->page()->html());
+        $this->log('auth.logout', actor: 'Fulano de Tal Com Nome Bem Comprido <fulano.de.tal.comprido@fluxie.test>');
+        $this->page()->assertSee('Ver detalhe')->assertSee('saiu do sistema');
 
-        $this->assertSame(1, $xpath->query('//*[@data-panel]//table//td//*[@data-empty-state-icon]')->length);
+        DB::table('audit_logs')->delete();
+        $this->log('auth.logout');
+        $this->page()->assertDontSee('Ver detalhe')->assertSee('saiu do sistema');
+    }
+
+    public function test_auditoria_do_sistema_vazia_diz_que_nao_ha_evento(): void
+    {
+        $this->page()->assertSee('Nenhum evento no período.');
     }
 }

@@ -5,6 +5,7 @@ namespace App\Livewire\Inbox;
 use App\Actions\Inbox\ContactFromCard;
 use App\Models\Message;
 use App\Models\User;
+use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketNoteTrash;
 use App\Services\Inbox\TranscriptQuery;
 use App\Services\Inbox\TranscriptTimeline;
@@ -42,7 +43,7 @@ class TranscriptPage extends Component
     #[Locked]
     public int $highlightNotesAfter = 0;
 
-    /** Página mais antiga carregada: sem lead, para o dia e o autor do topo aparecerem. */
+    /** Página mais antiga carregada: sem lead, para o dia e o autor do topo aparecerem. Só de montagem: quando surge página acima, o casco a remonta. */
     #[Locked]
     public bool $oldest = true;
 
@@ -67,16 +68,13 @@ class TranscriptPage extends Component
     #[On('transcript-page.{ticketId}.{pageId}')]
     public function refreshPage(): void {}
 
-    /** Surgiu uma página acima desta: ela passa a continuar o dia e o grupo do lead. (Servidor; `#[Locked]` só barra o navegador.) */
-    #[On('transcript-page.{ticketId}.{pageId}.lead')]
-    public function gainLead(): void
-    {
-        $this->oldest = false;
-    }
-
-    /** Só o autor apaga a própria nota; o aviso oferece "Desfazer" (ver `Transcript::restoreNote`). */
+    /** Só o autor apaga a própria nota, e só enquanto ainda lê o ticket; o aviso oferece "Desfazer" (ver `Transcript::restoreNote`). */
     public function deleteNote(int $noteId, TicketNoteTrash $trash): void
     {
+        if (! app(TicketLookup::class)->canSee($this->user(), $this->ticketId)) {
+            return;
+        }
+
         $note = $trash->find($this->ticketId, $noteId);
 
         if ($note === null) {
@@ -85,10 +83,7 @@ class TranscriptPage extends Component
 
         $this->authorize('delete', $note);
 
-        $user = auth()->user();
-        assert($user instanceof User);
-
-        $token = $trash->delete($note, $user);
+        $token = $trash->delete($note, $this->user());
 
         Flux::toast(text: 'Nota apagada.', duration: 8000, action: ['label' => 'Desfazer', 'event' => 'undo-note-delete', 'params' => ['token' => $token]]);
     }
@@ -143,7 +138,7 @@ class TranscriptPage extends Component
             'live' => $live,
             'anchor' => max($newest, $this->anchorFloor) ?: '',
             'oldest' => $this->oldest,
-            'timeline' => app(TranscriptTimeline::class)->build($messages, $data['notes'], $tz, now(), $user, false, $lead),
+            'timeline' => app(TranscriptTimeline::class)->build($messages, $data['notes'], $tz, now(), $user, false, $lead, $data['ticket'], $data['events']),
             'hasLead' => $lead !== null,
             'quoted' => $data['quoted'],
             'recentIds' => $messages->take(-20)->pluck('id'),

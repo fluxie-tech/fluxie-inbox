@@ -36,7 +36,7 @@
     <div wire:key="channel-card-qr" class="flex flex-col gap-4 p-4 @sm:flex-row">
         @if (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE && $qrValue)
             {{-- Desenhado no navegador com a logo; o `wire:ignore` impede o poll de apagar o canvas. A chave nova a cada QR redesenha. --}}
-            <div wire:key="qr-{{ md5($qrValue) }}" x-data="channelQr($wire, @js($qrValue), @js(\App\Settings\CompanySettings::logoUrl()))" class="shrink-0">
+            <div wire:key="qr-{{ md5($qrValue) }}" data-testid="channel-qr" x-data="channelQr($wire, @js($qrValue), @js(\App\Settings\CompanySettings::logoUrl()))" class="shrink-0">
                 <div wire:ignore x-ref="canvas" class="size-56 rounded-[10px] border border-line bg-white p-2 [&>canvas]:size-full" role="img" aria-label="QR do WhatsApp"></div>
             </div>
         @elseif (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE && $qr)
@@ -131,10 +131,10 @@
                         @if ($status === \App\Enums\ChannelStatus::WORKING)
                             <flux:menu.item wire:click="recover" wire:loading.attr="disabled">Recuperar mensagens</flux:menu.item>
                         @endif
-                        <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('disconnect')">Desconectar</flux:menu.item>
-                        <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('deactivate')">Desativar</flux:menu.item>
+                        <flux:menu.item variant="danger" wire:click="ask('disconnect')">Desconectar</flux:menu.item>
+                        <flux:menu.item variant="danger" wire:click="ask('deactivate')">Desativar</flux:menu.item>
                     @endif
-                    <flux:menu.item variant="danger" class="text-danger! dark:text-red-200!" data-testid="acao-destrutiva" wire:click="ask('delete-session')">Excluir sessão</flux:menu.item>
+                    <flux:menu.item variant="danger" wire:click="ask('delete-session')">Excluir sessão</flux:menu.item>
                 </flux:menu>
             </flux:dropdown>
             @unless ($hasHistory)
@@ -161,7 +161,7 @@
                     Um canal ativo sem sessão conta como queda e dispara o alerta de canal desconectado. Para parar sem alerta, use Desativar.
                 @endif
                 <div class="mt-2 flex gap-2">
-                    <flux:button size="sm" variant="primary" wire:click="{{ $confirmAction }}" wire:loading.attr="disabled">Confirmar {{ $confirmLabel }}</flux:button>
+                    <flux:button size="sm" variant="danger" wire:click="{{ $confirmAction }}" wire:loading.attr="disabled">{{ $confirmLabel }}</flux:button>
                     <flux:button size="sm" variant="filled" wire:click="cancel" x-on:click="focusMore">Cancelar</flux:button>
                 </div>
             </div>
@@ -175,17 +175,14 @@
     </div>
 
     <details wire:ignore.self wire:key="channel-card-more" class="group border-t border-line">
-        <summary class="cursor-pointer px-4 py-3 text-xs font-semibold text-ink-2 hover:text-ink">Mais opções</summary>
+        <summary class="cursor-pointer px-4 py-3 pointer-coarse:py-3.5 text-xs font-semibold text-ink-2 hover:text-ink">Mais opções</summary>
 
         <div class="space-y-5 px-4 pb-4">
-            <div wire:key="channel-card-rename" class="flex items-end gap-2">
+            <div wire:key="channel-card-rename" class="flex items-start gap-2">
                 <div class="flex-1">
                     <flux:input size="sm" wire:model="channelName" label="Nome do canal" />
-                    @error('channelName')
-                        <p class="mt-2 text-xs text-danger">{{ $message }}</p>
-                    @enderror
                 </div>
-                <flux:button wire:click="rename" size="sm">Salvar nome</flux:button>
+                <flux:button wire:click="rename" size="sm" class="mt-6.5">Salvar nome</flux:button>
             </div>
 
             @if (! $inactive && $status === \App\Enums\ChannelStatus::SCAN_QR_CODE)
@@ -196,6 +193,7 @@
                         <button
                             type="button"
                             wire:click="$set('authMethod', 'qr')"
+                            data-pairing-method
                             class="rounded-[10px] px-3 py-1.5 text-sm font-semibold {{ $authMethod === 'qr' ? 'bg-accent text-accent-foreground' : 'border border-line text-ink-2' }}"
                         >
                             QR
@@ -203,6 +201,7 @@
                         <button
                             type="button"
                             wire:click="$set('authMethod', 'code')"
+                            data-pairing-method
                             class="rounded-[10px] px-3 py-1.5 text-sm font-semibold {{ $authMethod === 'code' ? 'bg-accent text-accent-foreground' : 'border border-line text-ink-2' }}"
                         >
                             Código de pareamento
@@ -216,9 +215,6 @@
                                 label="Telefone do WhatsApp"
                                 placeholder="+55 (16) 99812-4477"
                             />
-                            @error('pairingPhone')
-                                <p class="text-xs text-danger">{{ $message }}</p>
-                            @enderror
 
                             <flux:button wire:key="channel-card-pairing-send" size="sm" variant="filled" wire:click="requestPairingCode" wire:loading.attr="disabled">
                                 Gerar código
@@ -246,12 +242,6 @@
                         <flux:input wire:model="testText" label="Mensagem" />
                     </div>
 
-                    @error('testPhone')
-                        <p class="mt-2 text-xs text-danger">{{ $message }}</p>
-                    @enderror
-                    @error('testText')
-                        <p class="mt-2 text-xs text-danger">{{ $message }}</p>
-                    @enderror
 
                     <div wire:key="channel-card-test-send" class="mt-3">
                         <flux:button size="sm" variant="filled" wire:click="sendTest" wire:loading.attr="disabled">

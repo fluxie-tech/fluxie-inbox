@@ -19,7 +19,14 @@ use Livewire\Component;
 /** Ficha editável do contato: vive no painel do inbox e na tela Contatos. */
 class ContactCard extends Component
 {
-    public const MAX_TAGS = ContactTags::MAX_TAGS;
+    /** Rótulos do formulário da ficha, por campo do `GoogleToContact`. */
+    private const GOOGLE_LABELS = [
+        'name' => 'Nome', 'phone2' => 'Outro telefone', 'email' => 'E-mail', 'company' => 'Empresa', 'job_title' => 'Cargo',
+        'address' => 'Endereço', 'notes' => 'Observações', 'birthday' => 'Aniversário', 'urls' => 'Sites',
+    ];
+
+    /** @var list<array{label: string, before: string, after: string}> o que o Google mudaria, para o modal de confirmação */
+    public array $googleChanges = [];
 
     #[Locked]
     public int $contactId;
@@ -69,15 +76,6 @@ class ContactCard extends Component
         $this->dispatch('contact-saved', contactId: $this->contactId);
     }
 
-    /** Rótulos do formulário da ficha, por campo do `GoogleToContact`. */
-    private const GOOGLE_LABELS = [
-        'name' => 'Nome', 'phone2' => 'Outro telefone', 'email' => 'E-mail', 'company' => 'Empresa', 'job_title' => 'Cargo',
-        'address' => 'Endereço', 'notes' => 'Observações', 'birthday' => 'Aniversário', 'urls' => 'Sites',
-    ];
-
-    /** @var list<array{label: string, before: string, after: string}> o que o Google mudaria, para o modal de confirmação */
-    public array $googleChanges = [];
-
     public function previewGoogle(PullContactFromGoogle $pull): void
     {
         abort_if($this->readonly, 403);
@@ -120,7 +118,7 @@ class ContactCard extends Component
             default => 'Não foi possível falar com o Google agora. Nada foi alterado.',
         };
 
-        Flux::toast(text: $text);
+        Flux::toast(text: $text, duration: 6000);
     }
 
     /**

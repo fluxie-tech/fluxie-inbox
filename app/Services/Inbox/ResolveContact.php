@@ -3,6 +3,7 @@
 namespace App\Services\Inbox;
 
 use App\Models\Contact;
+use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,7 +33,7 @@ class ResolveContact
 
             // O lid também pode mudar para o mesmo telefone: o atual substitui o guardado (e funde o registro só de lid dele).
             if ($lid !== null && $contact->lid !== $lid) {
-                $this->claimLid($contact, $lid);
+                $this->takeLid($contact, $lid);
             }
 
             // O push name é o que o cliente escolheu no WhatsApp: serve de nome até alguém editar o contato; depois, nunca.
@@ -48,9 +49,25 @@ class ResolveContact
 
     private function findExisting(?string $waId, ?string $lid): ?Contact
     {
-        $byPhone = $waId === null ? null : Contact::query()->where('wa_id', $waId)->first();
+        // Com e sem o nono dígito é o mesmo celular (ver `PhoneFormat::variants`); o id exato tem preferência.
+        $byPhone = $waId === null ? null : Contact::query()->whereIn('wa_id', PhoneFormat::variants($waId))->orderByRaw('wa_id = ? desc', [$waId])->first();
 
         return $byPhone ?? ($lid === null ? null : Contact::query()->where('lid', $lid)->first());
+    }
+
+    /**
+     * Contato novo recebe o lid direto: o `findExisting`, sob a trava consultiva `contact:<lid>` do `lockIdentities`, já
+     * provou que o lid não tem dono. Contato existente passa pelo `claimLid`, que trata o dono anterior do lid.
+     */
+    private function takeLid(Contact $contact, string $lid): void
+    {
+        if ($contact->exists) {
+            $this->claimLid($contact, $lid);
+
+            return;
+        }
+
+        $contact->lid = $lid;
     }
 
     /**
@@ -67,7 +84,7 @@ class ResolveContact
             return;
         }
 
-        if ($contact->exists && $owner->wa_id === null) {
+        if ($owner->wa_id === null) {
             app(MergeLidContact::class)($contact, $owner);
             $contact->lid = $lid;
         }
@@ -79,7 +96,8 @@ class ResolveContact
      */
     private function lockIdentities(string $from, ?string $waId): void
     {
-        $keys = array_unique(array_filter(['contact:'.$from, $waId === null ? null : 'contact:'.$waId]));
+        $phones = $waId === null ? [] : array_map(fn (string $id): string => 'contact:'.$id, PhoneFormat::variants($waId));
+        $keys = array_unique(['contact:'.$from, ...$phones]);
         sort($keys);
 
         foreach ($keys as $key) {

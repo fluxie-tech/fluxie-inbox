@@ -24,6 +24,8 @@ export const ICONS = {
     forward: '<path d="M4 12h14M13 6l6 6-6 6"/>',
     note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+    running: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
 };
 
 const BY_TYPE = {
@@ -121,6 +123,70 @@ export function errorNodeIds(errors, nodeIds) {
     }
 
     return found;
+}
+
+const NAMED_BY_TEXT = ['mensagem', 'pergunta', 'nota', 'midia'];
+
+/**
+ * O nome com que a pessoa conhece cada bloco: o rótulo do tipo e, nos blocos de texto, o começo do texto ("Pergunta “Qual é o seu nome?”").
+ * Blocos de mesmo nome ganham "(1º)", "(2º)"… na ordem do grafo. `labelOf(type)` é o rótulo do tipo.
+ *
+ * @returns {Map<string, string>} id do bloco -> nome
+ */
+export function blockNames(nodes, labelOf) {
+    const base = (node) => {
+        const label = labelOf(node.type);
+        const line = NAMED_BY_TEXT.includes(node.type) ? previewOf(node.type, node.data)[0] : null;
+
+        if (!line || line === '(sem texto)') return label;
+
+        return `${label} “${line.length > 32 ? `${line.slice(0, 31)}…` : line}”`;
+    };
+    const names = (nodes ?? []).map((node) => [node.id, base(node)]);
+    const seen = new Map();
+
+    return new Map(
+        names.map(([id, name]) => {
+            const total = names.filter(([, other]) => other === name).length;
+            const index = (seen.get(name) ?? 0) + 1;
+            seen.set(name, index);
+
+            return [id, total > 1 ? `${name} (${index}º)` : name];
+        }),
+    );
+}
+
+/**
+ * "<id>: mensagem" vira "<nome do bloco>: mensagem"; erro que não cita um bloco do canvas fica como veio. O erro de saída sem
+ * ligação ("saída \"true\" sem ligação.") cita a saída pelo rótulo que está no canvas (`portLabel(id, porta)`), não pela chave interna.
+ */
+export function errorText(error, names, portLabel = () => undefined) {
+    const text = String(error);
+    const cut = text.indexOf(': ');
+    const id = cut === -1 ? '' : text.slice(0, cut);
+    const name = names.get(id);
+
+    if (name === undefined) return text;
+
+    const open = text.slice(cut + 2).match(/^saída "(.*)" sem ligação\.$/);
+
+    if (!open) return `${name}${text.slice(cut)}`;
+
+    const label = portLabel(id, open[1]);
+
+    return `${name}: falta ligar a saída ${label ? `“${label}”` : 'do bloco'}.`;
+}
+
+/** Os blocos a que um bloco pode ser ligado pelo painel ("Ligar a…"): todos, menos ele mesmo e o Início (que não tem entrada). */
+export function linkChoices(nodes, names, id) {
+    return (nodes ?? []).filter((node) => node.id !== id && node.type !== 'inicio').map((node) => ({ id: node.id, name: names.get(node.id) ?? node.id }));
+}
+
+const DIRECTIONS = (dx, dy) => (dx < 0 ? 'para a esquerda' : dx > 0 ? 'para a direita' : dy < 0 ? 'para cima' : 'para baixo');
+
+/** O que o leitor de tela ouve quando o bloco se move pelas setas. */
+export function moveText(name, dx, dy) {
+    return `Bloco ${name} movido ${DIRECTIONS(dx, dy)}.`;
 }
 
 /** Algum bloco tem posição (`x` e `y` numéricos, `0` inclusive). Grafo de modelo vem sem nenhuma: o editor o organiza ao abrir. */
@@ -225,44 +291,14 @@ export function clampToViewport(x, y, width, height, viewWidth, viewHeight, marg
     };
 }
 
-/** O texto dos blocos tem 12 px: com 0,9 fica em 10,8 px, o menor que ainda se lê em 1280×720. Abaixo disso o fluxo inteiro vira mancha. */
-export const MIN_FIT_ZOOM = 0.9;
-
-/** O zoom do enquadramento, nunca abaixo do piso legível (fluxo que cabe com folga mantém o zoom que o enquadramento deu). */
-export function fitScale(zoomedTo, min = MIN_FIT_ZOOM) {
-    return Math.max(zoomedTo, min);
-}
-
 /** O `scale` do `zoomAt` (0,9 = folga de 5% por lado) reduzido para o fluxo caber na altura livre abaixo da barra (`inset` px). */
 export function insetScale(height, inset, base = 0.9) {
     return height > inset ? base * (1 - inset / height) : base;
 }
 
-/**
- * Onde pôr o canvas (translate absoluto) para o bloco Início ficar a `margin` px do canto no zoom `k`; sem Início, o bloco mais ao
- * canto (menor x e menor y); sem blocos, só a margem. `insetTop` é a altura coberta no topo (barra flutuante).
- *
- * @param {{type: string, x: number, y: number}[]} positions posições dos blocos em coordenadas do grafo
- */
-export function anchorTranslate(positions, k, insetTop = 0, margin = 24) {
-    const start = positions.find((p) => p.type === 'inicio');
-    const x = start ? start.x : positions.length ? Math.min(...positions.map((p) => p.x)) : 0;
-    const y = start ? start.y : positions.length ? Math.min(...positions.map((p) => p.y)) : 0;
-
-    return { x: margin - x * k, y: insetTop + margin - y * k };
-}
-
-/**
- * O que fazer depois do `zoomAt`, que deixou o canvas em zoom `k` e translate (`x`, `y`): se `k` ficou abaixo do piso, `scale` sobe
- * ao piso e o Início é ancorado; senão `scale` = `k` e o fluxo só desce meia barra (`inset`), centrando-se na parte livre.
- *
- * @param {() => {type: string, x: number, y: number}[]} positions função que devolve as posições dos blocos; só é chamada quando ancora o Início
- * @returns {{scale: number, x: number, y: number}} `scale` diferente de `k` pede também `zoom(scale)` antes do translate
- */
-export function fitPlan({ k, x, y, inset, positions }) {
-    const scale = fitScale(k);
-
-    return scale === k ? { scale, x, y: y + inset / 2 } : { scale, ...anchorTranslate(positions(), scale, inset) };
+/** A vista ao abrir: o fit se der zoom legível (>= `min`); senão zoom `min` com o Início (`start`, no plano) no canto superior esquerdo da área livre abaixo da barra (`inset` px). */
+export function openingView(fit, start, inset, min = 0.7, margin = 24) {
+    return fit.k >= min ? fit : { k: min, x: margin - start.x * min, y: inset + margin - start.y * min };
 }
 
 /** Cópia do bloco para o ponto 40 px abaixo e à direita, sem ligações; o Início não se duplica. */

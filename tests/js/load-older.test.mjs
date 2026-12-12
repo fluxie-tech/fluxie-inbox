@@ -66,3 +66,60 @@ test('segundo clique antes da resposta não repete a carga nem deixa a ancoragem
     assert.equal(calls, 1);
     assert.equal(list.style.overflowAnchor, '');
 });
+
+// Navegador falso: o rAF só roda no quadro e o layout (que reancora) vem DEPOIS dele, mas qualquer leitura/gravação de scrollTop força o layout antes.
+const browser = (loadOlder) => {
+    const queue = [];
+    let top = -2846;
+    let pending = false;
+    const list = { style: { overflowAnchor: '' } };
+    const layout = () => {
+        if (!pending) return;
+        pending = false;
+        if (list.style.overflowAnchor !== 'none') top -= 3227;
+    };
+
+    Object.defineProperty(list, 'scrollTop', {
+        get: () => { layout(); return top; },
+        set: (value) => { layout(); top = value; },
+    });
+
+    const component = factories.loadOlder();
+    component.$root = { closest: (selector) => (selector === '.vt-talk-list' ? list : null) };
+    component.$wire = { loadOlder: () => loadOlder(() => { pending = true; }) };
+
+    return {
+        component,
+        list,
+        frame: () => { queue.splice(0).forEach((fn) => fn()); layout(); },
+        withRaf: async (body) => {
+            const saved = globalThis.requestAnimationFrame;
+            globalThis.requestAnimationFrame = (fn) => { queue.push(fn); };
+            try { await body(); } finally { globalThis.requestAnimationFrame = saved; }
+        },
+    };
+};
+
+test('a página antiga entra sem mover a vista quando a ancoragem religaria antes do layout', async () => {
+    const { component, list, frame, withRaf } = browser(async (morph) => { morph(); });
+
+    await withRaf(async () => {
+        await component.run();
+        frame();
+    });
+
+    assert.equal(list.scrollTop, -2846);
+    assert.equal(list.style.overflowAnchor, '');
+});
+
+test('falha da chamada deixa a vista onde estava e religa a ancoragem', async () => {
+    const { component, list, frame, withRaf } = browser(async () => { throw new Error('rede'); });
+
+    await withRaf(async () => {
+        await assert.rejects(component.run(), /rede/);
+        frame();
+    });
+
+    assert.equal(list.scrollTop, -2846);
+    assert.equal(list.style.overflowAnchor, '');
+});

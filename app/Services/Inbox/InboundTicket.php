@@ -10,7 +10,6 @@ use App\Models\TicketEvent;
 use App\Services\Alerts\TicketAlerts;
 use App\Services\Bot\BotEntry;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
 
 /** O ticket de uma mensagem que chegou: o aberto do contato no canal, o importado, ou um novo. */
 class InboundTicket
@@ -43,7 +42,7 @@ class InboundTicket
     {
         // Serializa a abertura de ticket por contato e canal: duas mensagens simultâneas do mesmo cliente
         // não disputam o índice único (o job perdedor perderia a mensagem, pois o WAHA não reenvia).
-        DB::select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$contact->id.':'.$channel->id]);
+        Ticket::lockOpening($contact->id, $channel->id);
 
         $ticket = Ticket::query()
             ->open()

@@ -241,7 +241,7 @@ class PreflightTest extends TestCase
     public function test_sem_latest_guardado_pede_nova_consulta(): void
     {
         $this->fakeWorld();
-        Setting::query()->where('key', 'update.latest')->delete();
+        Setting::forget('update.latest');
 
         $this->expectExceptionMessage('Consulte as versões de novo');
 

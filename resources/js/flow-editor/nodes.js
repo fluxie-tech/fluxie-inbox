@@ -53,7 +53,7 @@ export const BLOCKS = {
         palette: true,
         data: { kind: 'horario' },
         fields: [
-            { key: 'kind', label: 'Testar', kind: 'select', options: [['horario', 'Dentro do horário de funcionamento'], ['nome', 'O contato já tem nome (inclusive o do perfil do WhatsApp)'], ['retorno', 'O cliente já foi atendido antes'], ['etiqueta', 'Tem uma etiqueta (do contato ou da conversa)'], ['variavel', 'Valor de uma variável']] },
+            { key: 'kind', label: 'Verificar', kind: 'select', options: [['horario', 'Dentro do horário de funcionamento'], ['nome', 'O contato já tem nome (inclusive o do perfil do WhatsApp)'], ['retorno', 'O cliente já foi atendido antes'], ['etiqueta', 'Tem uma etiqueta (do contato ou da conversa)'], ['variavel', 'Valor de uma variável']] },
             { key: 'tag_id', label: 'Etiqueta', kind: 'tag', when: { kind: 'etiqueta' } },
             { key: 'var', label: 'Variável', kind: 'text', when: { kind: 'variavel' } },
             { key: 'op', label: 'Comparação', kind: 'select', when: { kind: 'variavel' }, options: [['igual', 'é igual a'], ['diferente', 'é diferente de'], ['contem', 'contém'], ['preenchida', 'está preenchida']] },
@@ -70,10 +70,11 @@ export const BLOCKS = {
     midia: {
         icon: 'image',
         label: 'Enviar mídia',
-        palette: true,
+        // Fora da paleta até existir envio do arquivo pela tela: hoje nada grava em bot/. Fluxos antigos com o bloco continuam abrindo.
+        palette: false,
         data: { path: '', legenda: '' },
         fields: [
-            { key: 'path', label: 'Caminho do arquivo no armazenamento', kind: 'text' },
+            { key: 'path', label: 'Caminho do arquivo (na pasta bot/ do armazenamento)', kind: 'text' },
             { key: 'legenda', label: 'Legenda (opcional)', kind: 'textarea' },
         ],
     },

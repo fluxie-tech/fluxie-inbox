@@ -5,16 +5,17 @@
 
 import { qrOptions } from './channel-qr-options.js';
 
+// Tamanho padrão do cartão de Canais; o assistente de primeiros passos pede 240 pelo quarto argumento.
 const SIZE = 224;
 
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('channelQr', ($wire, value, logoUrl) => ({
+    window.Alpine.data('channelQr', ($wire, value, logoUrl, size = SIZE) => ({
         async init() {
             try {
                 const { default: QRCodeStyling } = await import('qr-code-styling');
 
                 this.$refs.canvas.replaceChildren();
-                new QRCodeStyling(qrOptions(value, SIZE, logoUrl)).append(this.$refs.canvas);
+                new QRCodeStyling(qrOptions(value, size, logoUrl)).append(this.$refs.canvas);
             } catch {
                 $wire.qrFallback();
             }

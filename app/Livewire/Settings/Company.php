@@ -19,7 +19,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Title('Empresa e assinatura')]
+#[Title('Empresa')]
 class Company extends Component
 {
     use ReceivesAvatar;
@@ -97,6 +97,12 @@ class Company extends Component
         }
 
         $this->saved = true;
+    }
+
+    /** Qualquer edição depois de salvar tira o "Salvo." da tela. */
+    public function updated(): void
+    {
+        $this->saved = false;
     }
 
     /** @return Collection<int, User> */

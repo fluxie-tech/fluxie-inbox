@@ -16,26 +16,7 @@ use Illuminate\Support\Collection;
 final class TicketTimeline
 {
     /** Eventos de conversa: a conversa já está na tela, então a linha do tempo só mostra o que mudou o ticket. */
-    private const CONVERSATION = ['message_in', 'message_out', 'after_hours_reply', 'media_purged'];
-
-    private const VERBS = [
-        'opened' => 'abriu o ticket',
-        'claimed' => 'assumiu',
-        'closed' => 'encerrou',
-        'transferred' => 'transferiu',
-        'reassigned' => 'reatribuiu',
-        'taken_over' => 'tomou o ticket',
-        'merged' => 'mesclou o ticket',
-        'sla_breached' => 'estourou o SLA',
-        'message_reacted' => 'reagiu a uma mensagem',
-        'message_edited' => 'editou uma mensagem',
-        'message_revoked_by_agent' => 'apagou uma mensagem para todos',
-        'note_deleted' => 'apagou uma nota interna',
-        'note_restored' => 'restaurou uma nota interna',
-        'tag_added' => 'adicionou a etiqueta',
-        'tag_removed' => 'removeu a etiqueta',
-        'opened_by_agent' => 'iniciou a conversa',
-    ];
+    public const CONVERSATION = ['message_in', 'message_out', 'after_hours_reply', 'media_purged'];
 
     /** Por que o bot passou o ticket para a equipe. `fluxo` (o bloco Transferir) e motivo desconhecido não levam sufixo. */
     private const HANDOFF_REASONS = [
@@ -57,26 +38,46 @@ final class TicketTimeline
     /** @param  Collection<int, TicketEvent>  $events */
     public function __construct(Collection $events)
     {
+        [$sectorIds, $userIds] = self::referencedIds($events);
+
+        // Sem id para buscar (ou sem encerramento na lista) a consulta nem sai.
+        $closes = $events->contains(fn (TicketEvent $event): bool => $event->type === 'closed');
+        $this->sectors = $sectorIds === [] ? new Collection : Sector::query()->whereIn('id', $sectorIds)->get()->mapWithKeys(fn (Sector $sector): array => [$sector->id => $sector->name]);
+        $this->closeReasons = ! $closes ? new Collection : CloseReason::query()->get()->mapWithKeys(fn (CloseReason $reason): array => [$reason->id => $reason->name]);
+        $this->users = $userIds === [] ? new Collection : User::query()->whereIn('id', $userIds)->get()->mapWithKeys(fn (User $user): array => [$user->id => $user->name]);
+    }
+
+    /**
+     * Os ids de setor e de pessoa que os eventos citam (o ator e o payload).
+     *
+     * @param  Collection<int, TicketEvent>  $events
+     * @return array{0: list<int>, 1: list<int>}
+     */
+    private static function referencedIds(Collection $events): array
+    {
         $sectorIds = [];
         $userIds = [];
 
         foreach ($events as $event) {
+            // Quem fez entra na mesma consulta dos nomes de pessoa do payload (sem carregar `actor` evento a evento).
+            if ($event->actor_user_id !== null) {
+                $userIds[] = $event->actor_user_id;
+            }
+
             foreach ($event->payload ?? [] as $key => $id) {
                 if (! is_int($id)) {
                     continue;
                 }
 
-                if ($key === 'from_sector' || $key === 'to_sector' || $key === 'sector_id') {
+                if (in_array($key, ['from_sector', 'to_sector', 'sector_id'], true)) {
                     $sectorIds[] = $id;
-                } elseif ($key === 'from_user' || $key === 'to_user') {
+                } elseif (in_array($key, ['from_user', 'to_user'], true)) {
                     $userIds[] = $id;
                 }
             }
         }
 
-        $this->sectors = Sector::query()->whereIn('id', $sectorIds)->get()->mapWithKeys(fn (Sector $sector): array => [$sector->id => $sector->name]);
-        $this->closeReasons = CloseReason::query()->get()->mapWithKeys(fn (CloseReason $reason): array => [$reason->id => $reason->name]);
-        $this->users = User::query()->whereIn('id', $userIds)->get()->mapWithKeys(fn (User $user): array => [$user->id => $user->name]);
+        return [$sectorIds, $userIds];
     }
 
     /**
@@ -108,7 +109,7 @@ final class TicketTimeline
                 'para '.$this->user($payload['to_user'] ?? null),
                 is_string($payload['note'] ?? null) ? $payload['note'] : null,
             ])),
-            'taken_over' => 'para '.$this->user($payload['to_user'] ?? null),
+            'taken_over' => 'de '.$this->user($payload['from_user'] ?? null),
             'merged' => 'em outro ticket do mesmo cliente',
             'closed' => $this->closedDetail($payload),
             'sla_breached' => TicketEventText::detail($event),
@@ -140,9 +141,9 @@ final class TicketTimeline
         }
 
         $detail = $this->detail($event);
-        $actor = $event->actor_user_id === null ? null : $event->actor;
+        $actorName = $event->actor_user_id === null ? null : ($event->relationLoaded('actor') ? $event->actor?->name : $this->users->get($event->actor_user_id));
 
-        if ($actor === null) {
+        if ($actorName === null) {
             $label = TicketEventText::label($event->type);
 
             return match (true) {
@@ -152,9 +153,9 @@ final class TicketTimeline
             };
         }
 
-        $verb = self::VERBS[$event->type] ?? mb_strtolower(TicketEventText::label($event->type));
+        $verb = TicketEventText::VERBS[$event->type] ?? mb_strtolower(TicketEventText::label($event->type));
 
-        return trim($actor->name.' '.$verb.($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail));
+        return trim($actorName.' '.$verb.($detail === '' ? '' : ($event->type === 'closed' ? ': ' : ' ').$detail));
     }
 
     /**

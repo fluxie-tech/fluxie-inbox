@@ -79,10 +79,10 @@ class Tags extends Component
         }
 
         $tag->fill(['name' => $this->name, 'scope' => $this->scope, 'color' => $this->color]);
-        $renamed = $tag->exists && $tag->isDirty(['name', 'scope', 'color']);
+        $changed = $tag->exists && $tag->isDirty(['name', 'scope', 'color']);
         $tag->save();
 
-        if ($renamed) {
+        if ($changed) {
             TagsChanged::dispatch();
         }
 

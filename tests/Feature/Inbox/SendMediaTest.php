@@ -134,7 +134,10 @@ class SendMediaTest extends TestCase
         app(SendTicketMessage::class)->deliver($this->send('musica.mp3', self::MP3, 'ignorada no audio'));
 
         $this->assertSame('application/pdf', $this->sentTo('/api/sendFile')['file']['mimetype'] ?? null);
-        $this->assertSame('Veja', $this->sentTo('/api/sendVideo')['caption'] ?? null);
+        $video = $this->sentTo('/api/sendVideo');
+        $this->assertSame('Veja', $video['caption'] ?? null);
+        // O OpenAPI do WAHA exige `convert` no vídeo; falso mantém o arquivo como veio (o padrão de quando o campo faltava).
+        $this->assertFalse($video['convert'] ?? null);
         $voice = $this->sentTo('/api/sendVoice');
         $this->assertTrue($voice['convert'] ?? false);
         $this->assertNull($voice['caption'] ?? null);
@@ -183,9 +186,7 @@ class SendMediaTest extends TestCase
         $this->assertSame('application/pdf', $message->media_mime);
         $this->assertSame('orcamento.pdf', $message->media_name);
         $this->assertSame(strlen(self::PDF), $message->media_size);
-        $this->assertNull($message->media_ref);
         Storage::disk('local')->assertExists((string) $message->media_path);
-        $this->assertStringStartsWith('outbound/', (string) $message->media_path);
     }
 
     public function test_arquivo_recusado_nao_cria_mensagem_nem_deixa_arquivo_no_disco(): void

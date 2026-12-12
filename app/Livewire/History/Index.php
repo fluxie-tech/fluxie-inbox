@@ -35,6 +35,9 @@ class Index extends Component
     #[Url(as: 'q')]
     public string $q = '';
 
+    /** Preset do período (hoje, 7, 30 dias ou datas livres): só escolhe o `De`; a URL continua com `from` e `to`. */
+    public string $period = '30';
+
     #[Url]
     public string $from = '';
 
@@ -79,6 +82,40 @@ class Index extends Component
         if ($this->from === '') {
             $this->from = $this->defaultFrom;
         }
+
+        $this->period = $this->periodOfDates();
+    }
+
+    /** O preset que as datas da URL representam; qualquer outra combinação é "Personalizado". */
+    private function periodOfDates(): string
+    {
+        if ($this->to !== '') {
+            return 'custom';
+        }
+
+        $today = now(config()->string('app.display_timezone'));
+
+        foreach (['hoje' => 0, '7' => 7, '30' => 30] as $period => $days) {
+            if ($this->from === $today->copy()->subDays($days)->toDateString()) {
+                return (string) $period;
+            }
+        }
+
+        return 'custom';
+    }
+
+    public function updatedPeriod(): void
+    {
+        $days = ['hoje' => 0, '7' => 7, '30' => 30][$this->period] ?? null;
+
+        if ($days === null) {
+            $this->period = 'custom';
+
+            return;
+        }
+
+        $this->from = now(config()->string('app.display_timezone'))->subDays($days)->toDateString();
+        $this->to = '';
     }
 
     /** Volta os filtros do popover ao padrão: o período padrão e nenhuma data final, setor, motivo ou atendente. A busca e o contato filtrado ficam. */
@@ -86,6 +123,7 @@ class Index extends Component
     {
         $this->from = $this->defaultFrom;
         $this->reset('to', 'sectorId', 'outcome', 'userId');
+        $this->period = $this->periodOfDates();
         $this->resetPage();
     }
 
@@ -95,6 +133,17 @@ class Index extends Component
         return count(array_filter([
             $this->from !== $this->defaultFrom,
             $this->to !== '',
+            $this->sectorId !== null,
+            $this->userId !== null,
+            $this->closeReasonId() !== null,
+        ]));
+    }
+
+    /** Quantos dos filtros que ficam em "Mais filtros" (abaixo de `lg`) estão ativos: datas do "Personalizado", setor, atendente e motivo. */
+    private function moreFilters(): int
+    {
+        return count(array_filter([
+            $this->period === 'custom' && ($this->from !== $this->defaultFrom || $this->to !== ''),
             $this->sectorId !== null,
             $this->userId !== null,
             $this->closeReasonId() !== null,
@@ -202,6 +251,7 @@ class Index extends Component
 
         return view('livewire.history.index', [
             'activeFilters' => $this->activeFilters(),
+            'moreFilters' => $this->moreFilters(),
             'showChannel' => Channel::showsNumberInHeader(),
             'tickets' => $tickets,
             ...$ticketView->for($user, $this->ticketId),

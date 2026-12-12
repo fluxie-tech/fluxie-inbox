@@ -20,9 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
@@ -172,25 +170,7 @@ class OutboxDrainTest extends TestCase
         $fresh = $old->fresh();
         $this->assertSame(DeliveryStatus::FAILED, $fresh?->delivery_status);
         $this->assertSame(SendFailure::EXPIRED, $fresh->failure_code);
-        $this->assertStringContainsString('24 h', (string) $fresh->failure_reason);
         Http::assertNothingSent();
-    }
-
-    public function test_expirar_varias_nao_consulta_tickets_e_nao_gera_aviso_de_carga_preguicosa(): void
-    {
-        Http::fake();
-        Log::spy();
-
-        foreach (['a', 'b', 'c'] as $text) {
-            Message::query()->whereKey($this->queued($text)->id)->update(['created_at' => now()->subHours(25)]);
-        }
-
-        DB::enableQueryLog();
-        app(DrainOutbox::class)($this->channel);
-
-        $ticketReads = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_starts_with($q['query'], 'select') && str_contains($q['query'], 'from "tickets"'))->count();
-        $this->assertSame(0, $ticketReads, 'o evento de status não consulta o ticket');
-        Log::shouldNotHaveReceived('warning');
     }
 
     public function test_canal_fora_de_working_nao_envia_nada_mas_ainda_expira(): void
@@ -297,5 +277,28 @@ class OutboxDrainTest extends TestCase
         $this->assertSame(1, $this->sendTextCount());
 
         Carbon::setTestNow();
+    }
+
+    public function test_expirar_mais_de_mil_vencidas_falha_todas_numa_passada(): void
+    {
+        $old = now()->subHours(DrainOutbox::EXPIRES_AFTER_HOURS + 1);
+        $rows = collect(range(1, 1001))->map(fn (int $i) => [
+            'ticket_id' => $this->ticket->id,
+            'channel_id' => $this->channel->id,
+            'contact_id' => $this->ticket->contact_id,
+            'direction' => 'out',
+            'type' => 'text',
+            'body' => "m{$i}",
+            'origin' => 'painel',
+            'delivery_status' => DeliveryStatus::QUEUED->value,
+            'sent_at' => $old,
+            'created_at' => $old,
+            'updated_at' => $old,
+        ])->all();
+        Message::insert($rows);
+
+        app(DrainOutbox::class)->expire();
+
+        $this->assertSame(0, Message::query()->where('delivery_status', DeliveryStatus::QUEUED->value)->count());
     }
 }

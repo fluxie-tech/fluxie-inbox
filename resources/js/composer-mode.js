@@ -10,7 +10,10 @@ import { consumeEscape } from './escape-consumer.js';
 import { applyMention, filterMentions, mentionAt, mentionQuery, resolveMentions } from './mention-search.js';
 import { createQuickReplyCache, filterQuickReplies, quickReplyQuery } from './quick-reply-search.js';
 import { isReloadingForVersion } from './reload-marker.js';
-import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
+import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, newSendKey, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
+
+// Toque (ponteiro grosso): o Enter quebra a linha e o envio é pelo botão; o teclado do celular não tem Shift+Enter. A mesma regra decide o foco ao abrir.
+const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches === true;
 
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -53,8 +56,11 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    window.Alpine.data('composerMode', ($wire, ticketId, userId) => ({
-        mode: 'reply',
+    window.Alpine.data('composerMode', ($wire, ticketId, userId, noteOnly = false) => ({
+        mode: noteOnly ? 'note' : 'reply',
+
+        // Conversa de outra pessoa: só nota privada (escrever ao cliente exige assumir antes; a barra do compositor tem o botão).
+        noteOnly,
 
         // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em partials/composer.blade.php).
         filled: false,
@@ -74,20 +80,17 @@ document.addEventListener('alpine:init', () => {
         mentionItems: [],
         mentionOpen: false,
         mentionActive: 0,
-        mentionActiveId: null,
         mentionStatus: '',
         found: null,
 
         // Respostas rápidas: a lista vem do servidor uma vez por página (`quickCache`) e de novo depois de um aviso; o resto filtra aqui.
         // `quickStatus` é próprio: o `onMention` zera o `mentionStatus` a cada tecla sem `@`.
         quickReplies: null,
-        quickSlash: false,
         quickToken: 0,
         quickMenuOpen: false,
         quickItems: [],
         quickOpen: false,
         quickActive: 0,
-        quickActiveId: null,
         quickStatus: '',
 
         get quickList() {
@@ -99,8 +102,25 @@ document.addEventListener('alpine:init', () => {
             return this.quickReplies !== null && this.quickReplies.length === 0;
         },
 
+        // No toque o campo é estreito (cabe ao lado de três botões de 44 px): a dica "só a equipe vê" já está na linha de cima.
+        get placeholder() {
+            if (this.mode !== 'note') {
+                return 'Escreva uma resposta';
+            }
+
+            return isTouch() ? 'Nota privada' : 'Nota privada: só a equipe vê';
+        },
+
         get listControls() {
             return this.quickOpen ? 'quick-reply-list' : (this.mode === 'note' ? 'mention-list' : null);
+        },
+
+        get quickActiveId() {
+            return this.quickOpen ? (this.quickItems[this.quickActive]?.domId ?? null) : null;
+        },
+
+        get mentionActiveId() {
+            return this.mentionOpen ? (this.mentionItems[this.mentionActive]?.domId ?? null) : null;
         },
 
         get listActiveId() {
@@ -114,9 +134,9 @@ document.addEventListener('alpine:init', () => {
             this.footer = this.$el;
             this.$nextTick(() => {
                 // Só volta ao modo nota quem tem rascunho de nota: sem ele, abre em Responder (ninguém salva nota achando que respondeu).
-                const note = this.savedMode() === 'note' ? this.load('note') : '';
+                const note = this.noteOnly || this.savedMode() === 'note' ? this.load('note') : '';
 
-                if (note !== '') {
+                if (this.noteOnly || note !== '') {
                     this.mode = 'note';
                     this.set(note, false);
                     this.$dispatch('composer-mode', 'note');
@@ -136,7 +156,8 @@ document.addEventListener('alpine:init', () => {
 
                 lastOpenedTicket = ticketId;
 
-                if (firstOpen && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
+                // No toque o foco abriria o teclado por cima da conversa: o campo só ganha foco por toque.
+                if (firstOpen && !isTouch() && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
                     this.focusField();
                 }
             });
@@ -218,6 +239,29 @@ document.addEventListener('alpine:init', () => {
             this.sync();
         },
 
+        // Escreve no campo pelo código: evento sintético, rascunho do modo atual e botão; com `caret`, cursor e foco ali.
+        write(value, caret = null) {
+            const field = this.field();
+
+            if (field === null) {
+                return;
+            }
+
+            field.value = value;
+
+            if (caret !== null) {
+                field.setSelectionRange(caret, caret);
+            }
+
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            this.save(this.mode, value);
+            this.sync();
+
+            if (caret !== null) {
+                field.focus();
+            }
+        },
+
         // Emoji e respostas rápidas entram no cursor, sem apagar o que já está escrito; o rascunho do modo atual é guardado.
         insert(text) {
             const field = this.field();
@@ -228,13 +272,8 @@ document.addEventListener('alpine:init', () => {
 
             const at = insertAt(field.value, field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length, text);
 
-            field.value = at.value;
-            field.setSelectionRange(at.caret, at.caret);
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            this.save(this.mode, at.value);
-            this.sync();
+            this.write(at.value, at.caret);
             this.reanchor('typing');
-            field.focus();
         },
 
         // Digitar no formulário: guarda o rascunho e atualiza se há texto (o mic vira Enviar).
@@ -265,6 +304,32 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
+        },
+
+        // Botão "Mencionar" (só em nota): põe um "@" no cursor e abre a lista de colegas; com a lista aberta, fecha. Um "@" colado numa
+        // palavra parece e-mail e não abre a lista, então ganha um espaço antes.
+        mention() {
+            const field = this.field();
+
+            if (this.mode !== 'note' || field === null) {
+                return Promise.resolve();
+            }
+
+            if (this.mentionOpen) {
+                this.closeMention();
+                this.focusField();
+
+                return Promise.resolve();
+            }
+
+            const from = field.selectionStart ?? field.value.length;
+            const glued = from > 0 && !/\s/.test(field.value[from - 1]);
+            const at = insertAt(field.value, from, field.selectionEnd ?? from, glued ? ' @' : '@');
+
+            this.write(at.value, at.caret);
+            this.reanchor('typing');
+
+            return this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
         },
 
         // A lista de quem pode ser mencionado: uma ida ao servidor por conversa.
@@ -304,7 +369,6 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.quickSlash = true;
             this.loadQuickReplies().then(() => !this.sending && document.activeElement === event.target && this.refreshQuickList()).catch(() => this.closeQuickList());
         },
 
@@ -314,18 +378,15 @@ document.addEventListener('alpine:init', () => {
             this.quickItems = items;
             this.quickOpen = items.length > 0;
             this.quickActive = 0;
-            this.quickActiveId = this.quickOpen ? items[0].domId : null;
             this.quickStatus = this.quickOpen ? `${items.length} ${items.length === 1 ? 'resposta' : 'respostas'}. Use as setas e Enter para escolher.` : '';
         },
 
+        // Escolher, enviar, sair do campo e Esc fecham a lista do `/`.
         closeQuickList(event = null) {
             const was = this.quickOpen;
 
-            // Escolher, enviar, sair do campo e Esc fecham a abertura do `/`.
-            this.quickSlash = false;
             this.quickOpen = false;
             this.quickItems = [];
-            this.quickActiveId = null;
             this.quickStatus = '';
 
             if (event !== null && was) {
@@ -339,17 +400,11 @@ document.addEventListener('alpine:init', () => {
             this.closeQuickList();
         },
 
-        // O campo inteiro era `/prefixo`: troca tudo pelo texto, editável; o rascunho grava (`set()` sozinho não grava).
+        // O campo inteiro era `/prefixo`: troca tudo pelo texto, editável; `write()` grava o rascunho.
         pickQuickReply(reply) {
-            this.set(reply.body);
-            this.save(this.mode, reply.body);
+            this.write(reply.body, reply.body.length);
             this.reanchor('typing');
             this.closeQuickList();
-
-            const field = this.field();
-
-            field?.setSelectionRange(reply.body.length, reply.body.length);
-            field?.focus();
         },
 
         // Com a lista aberta, o cursor andou sem digitar (clique, Home, End, setas laterais): recalcula o trecho ou fecha.
@@ -377,7 +432,6 @@ document.addEventListener('alpine:init', () => {
             this.mentionItems = items;
             this.mentionOpen = items.length > 0;
             this.mentionActive = 0;
-            this.mentionActiveId = this.mentionOpen ? items[0].domId : null;
             this.mentionStatus = this.mentionOpen ? `${items.length} pessoas. Use as setas e Enter para escolher.` : '';
         },
 
@@ -386,7 +440,6 @@ document.addEventListener('alpine:init', () => {
 
             this.mentionOpen = false;
             this.mentionItems = [];
-            this.mentionActiveId = null;
             this.mentionStatus = '';
 
             if (event !== null && was) {
@@ -401,7 +454,6 @@ document.addEventListener('alpine:init', () => {
             if (this.quickOpen && step !== undefined) {
                 event.preventDefault();
                 this.quickActive = (this.quickActive + step + this.quickItems.length) % this.quickItems.length;
-                this.quickActiveId = this.quickItems[this.quickActive].domId;
 
                 return;
             }
@@ -412,7 +464,6 @@ document.addEventListener('alpine:init', () => {
 
             event.preventDefault();
             this.mentionActive = (this.mentionActive + step + this.mentionItems.length) % this.mentionItems.length;
-            this.mentionActiveId = this.mentionItems[this.mentionActive].domId;
         },
 
         pickMention(person) {
@@ -428,25 +479,20 @@ document.addEventListener('alpine:init', () => {
 
             const next = applyMention(field.value, field.selectionStart, found, person);
 
-            field.value = next.value;
-            field.setSelectionRange(next.caret, next.caret);
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            this.save(this.mode, next.value);
-            this.sync();
+            this.write(next.value, next.caret);
 
             if (!this.chosen.some((p) => p.id === person.id)) {
                 this.chosen.push({ id: person.id, name: person.name });
             }
 
             this.closeMention();
-            field.focus();
         },
 
         focusField() {
             this.field()?.focus();
         },
 
-        // Enter envia (Shift+Enter quebra a linha); não envia enquanto há arquivo subindo.
+        // Enter envia (Shift+Enter quebra a linha; no toque o Enter também quebra); não envia enquanto há arquivo subindo.
         enter(event, uploading) {
             // Com a lista do @ aberta, Enter escolhe a pessoa e não envia a nota.
             if (this.mentionOpen) {
@@ -464,7 +510,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            if (event.shiftKey) {
+            if (event.shiftKey || isTouch()) {
                 return;
             }
 
@@ -495,7 +541,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         toggle(to = null) {
-            const next = to ?? (this.mode === 'note' ? 'reply' : 'note');
+            const next = this.noteOnly ? 'note' : (to ?? (this.mode === 'note' ? 'reply' : 'note'));
 
             if (next === this.mode) {
                 return;
@@ -517,14 +563,26 @@ document.addEventListener('alpine:init', () => {
             this.field()?.focus();
         },
 
-        // "Adicionar texto às notas" (menu da bolha): leva o texto da mensagem ao campo, no modo nota, sem gravar.
+        // Abas Responder/Nota (padrão WAI-ARIA Tabs): com duas abas, setas/Home/End levam à de um lado ou à do outro e o foco vai para a aba, não para o campo.
+        tabKeys(event) {
+            const to = { ArrowLeft: 'reply', ArrowUp: 'reply', Home: 'reply', ArrowRight: 'note', ArrowDown: 'note', End: 'note' }[event.key];
+
+            if (to === undefined) {
+                return;
+            }
+
+            event.preventDefault();
+            this.toggle(to);
+            event.currentTarget.querySelector(`[data-testid="mode-${to}"]`).focus();
+        },
+
+        // "Adicionar texto às notas" (menu da bolha): leva o texto da mensagem ao campo, no modo nota e grava o rascunho da nota.
         addToNote(text) {
             this.toggle('note');
 
             const current = this.field()?.value ?? '';
 
-            this.set(current.trim() === '' ? text : `${current}\n${text}`);
-            this.save('note', this.field()?.value ?? '');
+            this.write(current.trim() === '' ? text : `${current}\n${text}`);
         },
 
         // O rascunho sai do storage antes do envio: se a resposta do Enviar fizer a página recarregar (versão nova), o texto que já
@@ -568,7 +626,7 @@ document.addEventListener('alpine:init', () => {
 
         sendReply(text, confirmed) {
             // O código depende do texto e da citação: trocar a citação depois de uma falha é outro envio.
-            this.sendKey = nextSendKey(this.sendKey, `${$wire.replyToId ?? ''}:${text}`, () => globalThis.crypto?.randomUUID?.() ?? `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`);
+            this.sendKey = nextSendKey(this.sendKey, `${$wire.replyToId ?? ''}:${text}`, newSendKey);
 
             return $wire.send(this.anchor, confirmed, this.sendKey.key);
         },

@@ -11,6 +11,7 @@ use App\Models\TicketNote;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
@@ -33,7 +34,7 @@ class AutomationSimulatorTest extends TestCase
 
         $this->vendas = Sector::factory()->create(['name' => 'Vendas', 'menu_order' => 1]);
         $this->user = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Sílvia Supervisora']);
-        $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: true);
+        $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: WorkflowTemplates::STANDARD);
     }
 
     /** @return array<string, mixed> Início → Mensagem → Menu(Vendas) → Transferir */
@@ -138,18 +139,6 @@ class AutomationSimulatorTest extends TestCase
 
         $this->assertSame('Fechado', $closed['log'][0]['text']);
         $this->assertSame('real', $unknown['clock'], 'valor fora da lista vale o horário real');
-    }
-
-    public function test_painel_testar_aparece_no_editor_com_relogio_silencio_e_reiniciar(): void
-    {
-        $this->editor()
-            ->assertSee('Testar o fluxo')
-            ->assertSee('Simular silêncio')
-            ->assertSee('Reiniciar')
-            ->assertSee('Agora: horário real')
-            ->assertSee('Dentro do expediente')
-            ->assertSee('Fora do expediente')
-            ->assertSee('Nada é enviado nem gravado');
     }
 
     public function test_grafo_com_bloco_de_tipo_desconhecido_e_recusado_como_no_validar(): void

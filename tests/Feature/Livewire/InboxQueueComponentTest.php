@@ -4,10 +4,8 @@ namespace Tests\Feature\Livewire;
 
 use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Enums\MessageDirection;
-use App\Enums\QueueDensity;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -15,11 +13,12 @@ use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Inbox\ClientPresence;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboxQueueComponentTest extends TestCase
@@ -49,102 +48,111 @@ class InboxQueueComponentTest extends TestCase
         return Livewire::actingAs($this->me)->test(Queue::class, $params);
     }
 
-    public function test_clicar_num_card_nao_redesenha_a_fila(): void
-    {
-        $aberto = $this->ticket('Alice Aberta');
-        $this->ticket('Beto Outro');
-
-        $html = Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $aberto->id)->html();
-
-        $this->assertStringNotContainsString('data-testid="queue-search-field"', $html);
-        $this->assertStringNotContainsString('Beto Outro', $html);
-        $this->queue(['openTicketId' => $aberto->id])->assertSee('Alice Aberta')->assertSee('Beto Outro');
-    }
-
-    /** Aberta por `?ticket=ID`, a Fila já nasce escondida abaixo de `lg` (sem esperar o Alpine); sem conversa aberta, não. */
-    public function test_fila_com_conversa_aberta_nasce_marcada_para_esconder_no_celular(): void
-    {
-        $aberto = $this->ticket('Alice Aberta');
-
-        $this->queue(['openTicketId' => $aberto->id])->assertSeeHtml('data-hide-below-lg');
-        $this->queue()->assertDontSeeHtml('data-hide-below-lg');
-    }
-
-    /** Redesenhada pelo Livewire (eco, ação), a Fila não repõe o atributo: o morph o copiaria de volta depois do "Voltar". */
-    public function test_redesenho_pelo_livewire_nao_remarca_para_esconder(): void
-    {
-        $aberto = $this->ticket('Alice Aberta');
-
-        $queue = $this->queue(['openTicketId' => $aberto->id]);
-        $novo = $this->ticket('Beto Novo');
-
-        // Um dado visível novo, para a Fila redesenhar (sem mudança o digest pula o render).
-        $queue->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $novo->id])
-            ->assertSee('Beto Novo')
-            ->assertDontSeeHtml('data-hide-below-lg');
-    }
-
     public function test_visto_e_mensagem_nova_redesenham_a_fila(): void
     {
         $ticket = $this->ticket('Alice Aberta');
         // O visto só redesenha cartão desenhado com não lidas; a mensagem vem antes da montagem, que grava o `unreadIds`.
         Message::factory()->for($ticket)->create(['direction' => MessageDirection::IN]);
-        $queue = $this->queue();
+        $queue = $this->queue()->assertSet('unreadIds', [$ticket->id]);
 
         app(MarkTicketSeenByAgent::class)($ticket->fresh(), $this->me, false);
-        $seen = $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id]);
-        $this->assertArrayHasKey('html', $seen->effects);
+        $queue->dispatch('echo-private:inbox,.ticket.seen', ['ticket_id' => $ticket->id])->assertSet('unreadIds', []);
 
         // Dados iguais não redesenham, nem para animar: a resposta precisa mudar a prévia do cartão.
         $other = $this->queue();
         $reply = Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'body' => 'Resposta nova', 'sent_at' => now()->addMinute()]);
-        $created = $other->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => $reply->id, 'type' => 'message.created', 'direction' => 'out']);
-        $this->assertArrayHasKey('html', $created->effects);
+        $other->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $ticket->id, 'message_id' => $reply->id, 'type' => 'message.created', 'direction' => 'out'])->assertSee('Resposta nova');
     }
 
-    public function test_card_chama_o_pai_e_destaca_no_navegador(): void
+    /** Quem encerra vê o card sumir na hora: o aviso do websocket passa pela fila `realtime` e chega depois. */
+    public function test_encerrar_no_painel_tira_o_card_sem_esperar_o_websocket(): void
     {
-        $this->ticket('Alice Aberta');
+        $ticket = $this->ticket('Bruno Encerrado');
+        $queue = $this->queue()->assertSee('Bruno Encerrado');
 
-        $this->queue()
-            ->assertSeeHtml('wire:click="$parent.select(')
-            ->assertSeeHtml('x-on:click="$store.openTicket.set(')
-            ->assertSeeHtml('x-bind:aria-current="$store.openTicket.is(');
+        $ticket->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+
+        $queue->dispatch('ticket-moved')->assertDontSee('Bruno Encerrado');
     }
 
-    /** Card fora da tela não custa desenho: a classe do card e a regra do CSS (altura guardada pelo `auto`, medida no navegador). */
-    public function test_card_fora_da_tela_nao_e_desenhado(): void
-    {
-        $this->ticket('Alice Aberta');
-
-        $this->queue()->assertSeeHtml('queue-card');
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN, 'queue_density' => QueueDensity::COMPACTO]))
-            ->test(Queue::class)->assertSeeHtml('queue-card--compact');
-
-        $css = (string) file_get_contents(resource_path('css/app.css'));
-        $this->assertStringContainsString('content-visibility: auto', $css);
-        $this->assertStringContainsString('contain-intrinsic-size: auto 84px', $css);
-        $this->assertStringContainsString('contain-intrinsic-size: auto 64px', $css);
-        $this->assertStringContainsString('.queue-card--compact {', $css);
-    }
-
-    public function test_aba_e_etiqueta_ficam_na_url(): void
+    public function test_aba_etiqueta_e_botao_da_automacao_ficam_na_url(): void
     {
         $tag = Tag::factory()->create();
+        $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
 
-        Livewire::actingAs($this->me)->withQueryParams(['tab' => 'meus', 'tagId' => $tag->id])->test(Queue::class)
-            ->assertSet('tab', 'meus')
-            ->assertSet('tagId', $tag->id);
+        Livewire::actingAs($this->me)->withQueryParams(['tab' => 'aguardando', 'tagId' => $tag->id, 'bot' => '1'])->test(Queue::class)
+            ->assertSet('tab', 'aguardando')
+            ->assertSet('tagId', $tag->id)
+            ->assertSet('bot', true);
     }
 
-    public function test_pendente_aberto_por_link_abre_o_grupo_da_automacao(): void
+    /** A aba Pendentes saiu: um link ou valor antigo cai em Todos (o `#[Url]` hidrata depois do `mount`). */
+    #[DataProvider('abasAntigas')]
+    public function test_aba_pendentes_abre_todos(Closure $open): void
+    {
+        $open($this)->assertSet('tab', 'todos');
+    }
+
+    /** @return array<string, array{Closure(self): Testable}> */
+    public static function abasAntigas(): array
+    {
+        return [
+            'link com ?tab=pendentes' => [fn (self $t): Testable => Livewire::actingAs($t->me)->withQueryParams(['tab' => 'pendentes'])->test(Queue::class)],
+            'aba trocada na tela' => [fn (self $t): Testable => $t->queue()->set('tab', 'pendentes')],
+        ];
+    }
+
+    /** Os cards desenhados são a lista: é isso que o ouvinte de `ticket.updated` e o selo de não lidas consultam. Ligado, o botão troca a lista pelos da Automação. */
+    public function test_botao_da_automacao_troca_a_lista_pelos_tickets_da_automacao(): void
     {
         $pendente = $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
+        $aguardando = $this->ticket('Alice Aberta');
 
-        $html = $this->queue(['openTicketId' => $pendente->id])->html();
+        $queue = $this->queue()->assertSet('drawnIds', [$aguardando->id]);
 
-        $this->assertSame(1, preg_match('/<details[^>]*data-testid="queue-bot-section"[^>]*>/', $html, $m));
-        $this->assertMatchesRegularExpression('/\sopen[\s>]/', $m[0]);
+        $queue->set('bot', true)->assertSet('drawnIds', [$pendente->id]);
+        $queue->set('bot', false)->assertSet('drawnIds', [$aguardando->id]);
+    }
+
+    public function test_fila_vazia_diz_ninguem_esperando(): void
+    {
+        $this->queue()->assertSee('Ninguém esperando')->assertDontSee('Nada por aqui');
+    }
+
+    /** Filtro ou busca sem resultado diz "Nada por aqui" e "Limpar filtro" tira busca, etiqueta e botão da Automação de uma vez. */
+    public function test_filtro_sem_resultado_diz_nada_por_aqui_e_limpar_filtro_desfaz_tudo(): void
+    {
+        $this->ticket('Alice Aberta');
+        $tag = Tag::factory()->create();
+
+        $this->queue()->set('tagId', $tag->id)->set('search', 'zzz')
+            ->assertSee('Nada por aqui')->assertDontSee('Ninguém esperando')
+            ->call('clearFilters')
+            ->assertSet('search', '')->assertSet('tagId', null)->assertSet('bot', false)
+            ->assertSee('Alice Aberta')->assertDontSee('Nada por aqui');
+    }
+
+    /** Trocar de aba desliga o botão: voltar a Todos não o religa sozinho. */
+    public function test_trocar_de_aba_desliga_o_botao_da_automacao(): void
+    {
+        $this->ticket('Pendente Paulo', TicketStatus::PENDENTE);
+
+        $this->queue()->set('bot', true)->assertSet('bot', true)
+            ->set('tab', 'meus')->assertSet('bot', false)
+            ->set('tab', 'todos')->assertSet('bot', false);
+    }
+
+    /** Sem ninguém na Automação o botão some; se estava ligado, a Fila volta à lista normal em vez de ficar vazia. */
+    public function test_botao_ligado_desliga_quando_a_automacao_esvazia(): void
+    {
+        $pendente = $this->ticket('Zeferino Pendente', TicketStatus::PENDENTE);
+        $aguardando = $this->ticket('Alice Aberta');
+        $queue = $this->queue()->set('bot', true)->assertSet('drawnIds', [$pendente->id]);
+
+        $pendente->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()])->save();
+        $queue->dispatch('ticket-moved');
+
+        $queue->assertSet('bot', false)->assertSet('drawnIds', [$aguardando->id]);
     }
 
     public function test_etiqueta_apagada_volta_o_filtro_a_todas(): void
@@ -161,32 +169,17 @@ class InboxQueueComponentTest extends TestCase
     {
         $ticket = $this->ticket('Alice Aberta');
 
-        $screen = $this->queue()->dispatch('queue-reveal', id: $ticket->id);
-
-        $this->assertArrayHasKey('html', $screen->effects);
-        $screen->assertDispatched('queue-revealed', ticketId: $ticket->id);
+        $this->queue()->dispatch('queue-reveal', id: $ticket->id)->assertDispatched('queue-revealed', ticketId: $ticket->id);
     }
 
-    public function test_raiz_da_fila_semeia_presenca_com_ttl(): void
+    public function test_redesenho_pelo_livewire_le_a_presenca(): void
     {
         $this->ticket('Alice Aberta');
+        $queue = $this->queue();
 
-        $this->queue()
-            ->assertSeeHtml('x-data="queuePresence"')
-            ->assertSeeHtml('data-client-presence=')
-            ->assertSeeHtml('data-presence-ttl=');
-    }
+        $beto = $this->ticket('Beto Novo');
+        Cache::put('client-presence:'.$beto->id, 'digitando', 60);
 
-    public function test_redesenho_pelo_livewire_nao_le_a_presenca(): void
-    {
-        $ticket = $this->ticket('Alice Aberta');
-        Cache::put('client-presence:'.$ticket->id, 'digitando', 60);
-
-        $queue = $this->queue()->assertSeeHtml('digitando');
-
-        $this->mock(ClientPresence::class, fn ($m) => $m->shouldNotReceive('states'));
-
-        $this->ticket('Beto Novo');
-        $queue->call('refresh')->assertSee('Beto Novo')->assertSeeHtml('data-client-presence="[]"');
+        $queue->call('refresh')->assertSee('Beto Novo')->assertViewHas('clientPresence', [$beto->id => 'digitando']);
     }
 }

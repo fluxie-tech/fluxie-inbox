@@ -76,6 +76,16 @@ class WahaWebhookTest extends TestCase
         Queue::assertPushed(HandleWahaEvent::class);
     }
 
+    /** Com a sessão no Redis, cada POST do WAHA criava uma sessão órfã de 120 min e dois cookies. */
+    public function test_webhook_nao_abre_sessao_nem_devolve_cookie(): void
+    {
+        Channel::factory()->create(['waha_session' => 'main']);
+
+        $response = $this->sendEvent()->assertOk();
+
+        $this->assertSame([], $response->headers->getCookies());
+    }
+
     public function test_evento_repetido_nao_duplica(): void
     {
         Channel::factory()->create(['waha_session' => 'main']);

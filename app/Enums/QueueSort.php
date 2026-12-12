@@ -15,9 +15,4 @@ enum QueueSort: string
             self::RECENTE => 'Mais recente',
         };
     }
-
-    public function other(): self
-    {
-        return $this === self::URGENTE ? self::RECENTE : self::URGENTE;
-    }
 }

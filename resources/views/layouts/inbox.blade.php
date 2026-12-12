@@ -1,5 +1,5 @@
 <x-layouts::app.sidebar :title="$title ?? null">
-    <flux:main role="main" class="flex h-[calc(100dvh-3.5rem)] flex-col !p-0 lg:h-dvh">
+    <flux:main id="conteudo" role="main" tabindex="-1" class="flex h-[calc(100dvh-var(--top-bar-h)-var(--bottom-bar-h))] flex-col !p-0 focus:outline-none">
         <livewire:alerts.banner />
         {{ $slot }}
     </flux:main>

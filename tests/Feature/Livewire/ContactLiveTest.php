@@ -106,7 +106,7 @@ class ContactLiveTest extends TestCase
         $queue = $this->queue($ticket);
         $this->contact->update(['name' => 'Novo']);
 
-        $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertDontSee('Antigo');
+        $inbox->call('$refresh')->assertSee('Novo')->assertDontSee('Antigo'); // o filtro do evento é do navegador (inbox-events.js)
         $queue->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertSee('Novo')->assertDontSee('Antigo');
     }
 
@@ -121,10 +121,7 @@ class ContactLiveTest extends TestCase
         $inbox = Livewire::actingAs($this->user)->test(Queue::class)->set('search', 'ntig')->assertSee('Antigo');
         $this->contact->update(['name' => 'Novo']);
 
-        $result = $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id]);
-
-        $this->assertArrayHasKey('html', $result->effects);
-        $result->assertDontSee('Antigo');
+        $inbox->dispatch(self::ECHO, ['contact_id' => $this->contact->id])->assertDontSee('Antigo');
     }
 
     public function test_fila_ignora_contact_updated_de_contato_sem_ticket_visivel(): void

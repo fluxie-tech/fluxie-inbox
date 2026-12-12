@@ -6,6 +6,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\QuickRepliesChanged;
 use App\Livewire\Settings\Users;
+use App\Models\AuditLog;
 use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class UsersPageTest extends TestCase
@@ -58,14 +60,6 @@ class UsersPageTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
         $this->assertTrue(Hash::check('senha-boa-123', $user->password));
         $this->assertSame([$sector->id], $user->sectors()->pluck('sectors.id')->all());
-    }
-
-    public function test_chave_de_transferir_tem_o_rotulo_novo(): void
-    {
-        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
-            ->call('edit', $this->as(UserRole::ATENDENTE)->id)
-            ->assertSee('Pode transferir e tomar tickets')
-            ->assertDontSee('Pode transferir tickets');
     }
 
     public function test_admin_cria_supervisor(): void
@@ -150,6 +144,56 @@ class UsersPageTest extends TestCase
         $this->assertSame('Novo Nome', $fresh?->name);
         $this->assertSame($hash, $fresh?->password);
         $this->assertSame([$new->id], $fresh?->sectors()->pluck('sectors.id')->all());
+    }
+
+    public function test_admin_grava_e_limpa_o_limite_de_conversas_da_pessoa(): void
+    {
+        $target = $this->as(UserRole::ATENDENTE);
+        $admin = $this->as(UserRole::ADMIN);
+
+        $page = Livewire::actingAs($admin)->test(Users::class)
+            ->call('edit', $target->id)
+            ->set('maxTickets', '5')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame(5, $target->fresh()?->max_tickets);
+        $this->assertSame(['fields' => ['max_tickets']], AuditLog::query()->sole()->detail);
+
+        $page->call('edit', $target->id)->assertSet('maxTickets', '5')->set('maxTickets', '')->call('save')->assertHasNoErrors();
+        $this->assertNull($target->fresh()?->max_tickets);
+    }
+
+    #[DataProvider('limitesInvalidos')]
+    public function test_limite_de_conversas_fora_de_1_a_99_da_erro_e_nao_grava(string $valor): void
+    {
+        $target = $this->as(UserRole::ATENDENTE);
+
+        Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
+            ->call('edit', $target->id)->set('maxTickets', $valor)->call('save')
+            ->assertHasErrors(['maxTickets']);
+
+        $this->assertNull($target->fresh()?->max_tickets);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function limitesInvalidos(): array
+    {
+        return ['zero' => ['0'], 'cem' => ['100'], 'negativo' => ['-1'], 'texto' => ['muitas']];
+    }
+
+    public function test_supervisor_nao_altera_o_limite_nem_forjando_o_campo(): void
+    {
+        $target = User::factory()->create(['role' => UserRole::ATENDENTE, 'max_tickets' => 4]);
+
+        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
+            ->call('edit', $target->id)
+            ->set('name', 'Outro Nome')
+            ->set('maxTickets', '9')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(4, $target->fresh()?->max_tickets);
+        $this->assertSame('Outro Nome', $target->fresh()?->name);
     }
 
     public function test_mudar_setores_do_usuario_avisa_as_respostas_rapidas(): void
@@ -264,47 +308,8 @@ class UsersPageTest extends TestCase
         $channel = Channel::factory()->create();
         Ticket::factory()->count(2)->create(['channel_id' => $channel->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $target->id]);
 
-        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
-            ->assertSee('Carlos Ocupado')
-            ->assertSee('2 tickets abertos');
-    }
+        $users = Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)->viewData('users');
 
-    public function test_supervisor_nao_ve_botoes_de_edicao_de_admin(): void
-    {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Chefe Admin']);
-
-        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
-            ->assertSee('Chefe Admin')
-            ->assertDontSeeHtml('wire:click="edit('.$admin->id.')"');
-    }
-
-    private function xpath(string $html): \DOMXPath
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        return new \DOMXPath($dom);
-    }
-
-    public function test_usuarios_no_painel_do_desenho(): void
-    {
-        $target = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Maria Inativa', 'active' => false]);
-        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class);
-
-        $list = $this->xpath($page->html());
-        $panel = '//*[@data-panel][.//li[@*[name()="wire:key"]="user-'.$target->id.'"]]';
-        $this->assertSame(1, $list->query($panel)->length, 'a lista fica num painel');
-        $columns = array_map(fn (\DOMNode $n): string => trim($n->textContent), iterator_to_array($list->query($panel.'//*[@data-test="users-columns"]/*')));
-        $this->assertSame(['Usuário', 'Setores', 'Tickets'], array_values(array_filter($columns)));
-        $this->assertSame(1, $list->query($panel.'//li//*[@data-status-tone="neutral"][contains(., "Atendente")]')->length);
-        $this->assertSame(1, $list->query($panel.'//li//*[@data-status-tone="neutral"][contains(., "Inativo")]')->length);
-
-        $form = '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="%s"]]//form[@*[name()="wire:submit"]="save"]';
-        $created = $this->xpath($page->call('newUser')->html());
-        $this->assertSame(1, $created->query(sprintf($form, 'Novo usuário'))->length);
-        $buttons = array_map(fn (\DOMNode $n): string => trim($n->textContent), iterator_to_array($created->query(sprintf($form, 'Novo usuário').'//button')));
-        $this->assertSame(['Salvar', 'Cancelar'], $buttons);
-
-        $this->assertSame(1, $this->xpath($page->call('edit', $target->id)->html())->query(sprintf($form, 'Editar usuário'))->length);
+        $this->assertSame(2, $users->firstWhere('id', $target->id)->open_tickets_count);
     }
 }

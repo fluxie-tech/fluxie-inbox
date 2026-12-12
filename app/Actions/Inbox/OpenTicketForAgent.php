@@ -3,7 +3,6 @@
 namespace App\Actions\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Jobs\MarkTicketSeenJob;
 use App\Models\Ticket;
 use App\Models\User;
 
@@ -12,11 +11,9 @@ final class OpenTicketForAgent
 {
     public function __construct(private readonly MarkTicketSeenByAgent $seen) {}
 
-    public function __invoke(Ticket $ticket, User $by): void
+    /** @return bool Zerou não lidas (o "(N)" do título muda). */
+    public function __invoke(Ticket $ticket, User $by): bool
     {
-        if ($ticket->status !== TicketStatus::ENCERRADO) {
-            MarkTicketSeenJob::dispatch($ticket->id);
-            ($this->seen)($ticket, $by);
-        }
+        return $ticket->status !== TicketStatus::ENCERRADO && ($this->seen)($ticket, $by);
     }
 }

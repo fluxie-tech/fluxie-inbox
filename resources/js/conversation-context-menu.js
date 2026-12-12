@@ -54,6 +54,8 @@ document.addEventListener('alpine:init', () => {
         editText: '',
         // Aviso (região `aria-live`) na edição aberta.
         editNotice: '',
+        // Mensagens com o "Antes:" aberto (o botão "editada ·" da hora).
+        beforeOpen: [],
         // Conta as aberturas do menu de ações: a que ficou para trás (outra bolha abriu, ou fechou) não posiciona nem foca.
         openSeq: 0,
 
@@ -147,7 +149,7 @@ document.addEventListener('alpine:init', () => {
                 bubble: rect,
                 out: 'out' in bubble.dataset,
                 round: 'overMedia' in bubble.dataset,
-                area: this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null,
+                area: this.scrollArea(),
                 viewportWidth: window.innerWidth,
             });
 
@@ -158,6 +160,11 @@ document.addEventListener('alpine:init', () => {
             this.floatReact = react.visible && 'react' in bubble.dataset;
             this.menuPos = `top:${menu.top}px;left:${menu.left}px;--bubble-bg:${getComputedStyle(bubble).getPropertyValue('--bubble-bg')}`;
             this.reactPos = `top:${react.top}px;left:${react.left}px`;
+        },
+
+        // Retângulo da área rolável da conversa (null fora dela).
+        scrollArea() {
+            return this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null;
         },
 
         untrack() {
@@ -323,6 +330,11 @@ document.addEventListener('alpine:init', () => {
             this.actionsStyle = 'top:0;left:0;visibility:hidden';
             // Os itens mostram ou escondem pelo alvo: só depois do tick o tamanho do menu é o certo.
             await this.$nextTick();
+            // Fechado (ou outra abertura) antes do tick: abrir agora deixaria o menu aberto e invisível.
+            if (seq !== this.openSeq) {
+                return;
+            }
+
             this.actionsOpen = true;
             await this.$nextTick();
 
@@ -340,7 +352,7 @@ document.addEventListener('alpine:init', () => {
                 button: point ? pointRect(point.x, point.y, menu.offsetWidth) : this.anchor.getBoundingClientRect(),
                 menuWidth: menu.offsetWidth,
                 menuHeight: menu.offsetHeight,
-                area: this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null,
+                area: this.scrollArea(),
                 viewportWidth: window.innerWidth,
                 viewportHeight: window.innerHeight,
             });
@@ -514,6 +526,14 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        isBefore(id) {
+            return this.beforeOpen.includes(id);
+        },
+
+        toggleBefore(id) {
+            this.beforeOpen = this.isBefore(id) ? this.beforeOpen.filter((open) => open !== id) : [...this.beforeOpen, id];
+        },
+
         clearNotice() {
             this.editNotice = '';
         },
@@ -562,7 +582,7 @@ document.addEventListener('alpine:init', () => {
                     button: pointRect(x, y, menu.offsetWidth),
                     menuWidth: menu.offsetWidth,
                     menuHeight: menu.offsetHeight,
-                    area: this.$root.closest('.overflow-y-auto')?.getBoundingClientRect() ?? null,
+                    area: this.scrollArea(),
                     viewportWidth: window.innerWidth,
                     viewportHeight: window.innerHeight,
                 });

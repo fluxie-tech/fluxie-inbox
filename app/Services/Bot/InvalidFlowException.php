@@ -10,6 +10,6 @@ final class InvalidFlowException extends RuntimeException
     /** @param  list<string>  $errors */
     public function __construct(public readonly array $errors)
     {
-        parent::__construct('O workflow tem erros: '.implode(' ', $errors));
+        parent::__construct('A automação tem erros: '.implode(' ', $errors));
     }
 }

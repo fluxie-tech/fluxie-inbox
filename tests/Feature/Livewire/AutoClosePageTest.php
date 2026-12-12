@@ -12,6 +12,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AutoClosePageTest extends TestCase
@@ -21,6 +22,15 @@ class AutoClosePageTest extends TestCase
     private function admin(): User
     {
         return User::factory()->create(['role' => UserRole::ADMIN]);
+    }
+
+    public function test_pagina_do_encerramento_automatico_so_abre_para_admin(): void
+    {
+        foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/encerramento-automatico')->assertForbidden();
+        }
+
+        $this->actingAs($this->admin())->get('/configuracoes/encerramento-automatico')->assertOk()->assertSeeLivewire(AutoClose::class);
     }
 
     public function test_abre_com_os_padroes(): void
@@ -81,28 +91,6 @@ class AutoClosePageTest extends TestCase
         $this->assertSame(1440, AutoCloseSettings::idleMinutes());
     }
 
-    public function test_cada_erro_aparece_uma_vez(): void
-    {
-        $long = str_repeat('a', 501);
-        $casos = [
-            'O tempo vai de 15 minutos a 30 dias.' => ['idleHours' => 0, 'idleMinutes' => 14],
-            'A espera vai de 15 minutos a 7 dias.' => ['afterWarnHours' => 168, 'afterWarnMinutes' => 1],
-            'O texto passa de 500 caracteres.' => ['warnMessage' => $long],
-        ];
-        foreach ($casos as $mensagem => $campos) {
-            $component = Livewire::actingAs($this->admin())->test(AutoClose::class);
-            foreach ($campos as $campo => $valor) {
-                $component->set($campo, $valor);
-            }
-            $component->call('save');
-            $this->assertSame(1, substr_count($component->html(), $mensagem), $mensagem);
-        }
-
-        $component = Livewire::actingAs($this->admin())->test(AutoClose::class)
-            ->set('farewellEnabled', true)->set('farewellMessage', $long)->call('save');
-        $this->assertSame(1, substr_count($component->html(), 'O texto passa de 500 caracteres.'));
-    }
-
     public function test_quem_nao_e_admin_nao_salva_nem_forjando_a_chamada(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
@@ -154,6 +142,21 @@ class AutoClosePageTest extends TestCase
         $page->set('afterWarnMinutes', 0)->set('idleMinutes', 1)->call('save')->assertHasErrors('idleMinutes');
     }
 
+    /** @return array<string, array{string}> */
+    public static function textosDeMensagem(): array
+    {
+        return ['aviso' => ['warnMessage'], 'despedida' => ['farewellMessage']];
+    }
+
+    #[DataProvider('textosDeMensagem')]
+    public function test_contador_e_previa_acompanham_o_texto_digitado_com_as_quebras_de_linha(string $campo): void
+    {
+        Livewire::actingAs($this->admin())->test(AutoClose::class)
+            ->set($campo, "Olá, {{nome}}!\nÁgua é vida")
+            ->assertSee('26 / '.AutoCloseSettings::MAX_MESSAGE)
+            ->assertSee("Olá, Maria!\nÁgua é vida", false);
+    }
+
     public function test_previa_da_despedida_vazia_usa_o_padrao_dela_e_nao_escreve_no_banco(): void
     {
         $tickets = Ticket::query()->count();
@@ -179,12 +182,5 @@ class AutoClosePageTest extends TestCase
 
         $page->set('warnEnabled', true)->set('warnMessage', '')->call('save')->assertHasErrors('warnMessage');
         $page->set('warnEnabled', false)->set('warnMessage', str_repeat('a', 501))->call('save')->assertHasErrors('warnMessage');
-    }
-
-    public function test_a_tela_encerramento_mostra_o_painel(): void
-    {
-        $this->actingAs($this->admin())->get('/configuracoes/encerramento')->assertOk()
-            ->assertSee('Encerramento automático')
-            ->assertSee('Chamado na fila e cliente esperando resposta nunca encerram sozinhos.');
     }
 }

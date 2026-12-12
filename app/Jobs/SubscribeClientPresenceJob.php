@@ -43,7 +43,7 @@ class SubscribeClientPresenceJob implements ShouldQueue
             return;
         }
 
-        $chatId = $contact->wa_id ?? (string) $contact->lid;
+        $chatId = $contact->chatId();
 
         if ($chatId !== '') {
             $presence->openClientWindow(new WahaClient($channel), $channel, $chatId);

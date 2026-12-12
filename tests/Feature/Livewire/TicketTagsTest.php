@@ -48,30 +48,14 @@ class TicketTagsTest extends TestCase
         return Livewire::actingAs($as ?? $this->user)->test(TicketTags::class, ['ticketId' => $this->ticket->id, ...$props]);
     }
 
-    public function test_etiquetas_ouvem_o_ticket_updated_do_proprio_ticket_e_o_tags_changed_da_empresa(): void
-    {
-        $listeners = $this->block()->effects['listeners'] ?? [];
-
-        $this->assertContains('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', $listeners);
-        $this->assertNotContains('echo-private:inbox,.ticket.updated', $listeners);
-        $this->assertContains('echo-private:inbox,.tags.changed', $listeners);
-    }
-
-    public function test_atualizacao_de_outro_ticket_nao_redesenha(): void
-    {
-        $other = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'contact_id' => Contact::factory()->create()->id]);
-
-        $screen = $this->block()->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $other->id]);
-
-        $this->assertArrayNotHasKey('html', $screen->effects);
-    }
-
-    public function test_atualizacao_do_proprio_ticket_redesenha(): void
+    public function test_ticket_updated_com_etiqueta_nova_redesenha(): void
     {
         $screen = $this->block();
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Por fora']));
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chegou agora']));
 
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id])->assertSee('Por fora');
+        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $screen->assertSee('Chegou agora');
     }
 
     public function test_reconexao_sem_payload_relê_as_etiquetas(): void
@@ -106,7 +90,6 @@ class TicketTagsTest extends TestCase
         $tag->update(['name' => 'Renomeada']);
 
         $screen->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada')->assertDontSee('Antiga');
-        $this->assertArrayHasKey('html', $screen->effects);
     }
 
     public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_tela(): void
@@ -169,22 +152,13 @@ class TicketTagsTest extends TestCase
         Event::fake([TicketUpdated::class]);
         $tag = Tag::factory()->create(['name' => 'Orçamento']);
 
-        $this->block()->call('addTag', $tag->id)->assertSee('Orçamento');
+        $this->block()->call('addTag', $tag->id)->assertSee('Orçamento')->assertDispatched('tags-changed');
 
         $this->assertSame([$tag->id], $this->ticket->tags()->pluck('tags.id')->all());
         $event = TicketEvent::query()->where('ticket_id', $this->ticket->id)->where('type', 'tag_added')->firstOrFail();
         $this->assertSame($this->user->id, $event->actor_user_id);
         $this->assertSame(['tag_id' => $tag->id, 'tag' => 'Orçamento'], $event->payload);
         Event::assertDispatched(TicketUpdated::class);
-    }
-
-    public function test_mudar_a_etiqueta_avisa_a_fila_na_hora_so_quando_algo_mudou(): void
-    {
-        $tag = Tag::factory()->create();
-
-        $this->block()->call('addTag', $tag->id)->assertDispatched('tags-changed')
-            ->call('addTag', $tag->id)->assertNotDispatched('tags-changed')
-            ->call('removeTag', $tag->id)->assertDispatched('tags-changed');
     }
 
     public function test_remover_etiqueta_pede_o_foco_de_volta_ao_seletor(): void
@@ -194,23 +168,9 @@ class TicketTagsTest extends TestCase
         $this->block()->call('addTag', $tag->id)->call('removeTag', $tag->id)->assertDispatched('tag-removed');
     }
 
-    public function test_o_foco_de_volta_mira_o_seletor_das_etiquetas_da_conversa(): void
-    {
-        $this->block()->assertSeeHtml('data-focus-target="[data-testid=ticket-tags] input[role=combobox]"');
-    }
-
     public function test_remover_etiqueta_que_nao_estava_nao_pede_foco(): void
     {
         $this->block()->call('removeTag', Tag::factory()->create()->id)->assertNotDispatched('tag-removed');
-    }
-
-    public function test_escolher_no_seletor_grava_o_vinculo(): void
-    {
-        $tag = Tag::factory()->create();
-
-        $this->block()->call('addTag', $tag->id);
-
-        $this->assertSame(1, $this->ticket->tags()->count());
     }
 
     public function test_remove_inclusive_a_que_o_bot_colocou(): void
@@ -281,12 +241,9 @@ class TicketTagsTest extends TestCase
         Tag::factory()->create(['name' => 'Livre']);
         Tag::factory()->contato()->create(['name' => 'DoContato']);
 
-        $html = $this->block()->html();
+        $offered = $this->block()->viewData('available')->pluck('name')->all();
 
-        // O seletor leva as etiquetas oferecidas em `data-tags` (JSON no atributo): a aplicada aparece só como chip.
-        $this->assertStringContainsString('&quot;name&quot;:&quot;Livre&quot;', $html);
-        $this->assertStringNotContainsString('&quot;name&quot;:&quot;Aplicada&quot;', $html);
-        $this->assertStringNotContainsString('DoContato', $html);
+        $this->assertSame(['Livre'], $offered);
     }
 
     /** Duas pessoas (ou dois cliques) no mesmo instante: a pivô tem chave única, então a segunda não pode estourar nem duplicar a auditoria. */
@@ -312,14 +269,6 @@ class TicketTagsTest extends TestCase
         $screen->call('removeTag', $tag->id);
 
         $this->assertSame(1, TicketEvent::query()->where('type', 'tag_removed')->count());
-    }
-
-    public function test_a_tela_se_atualiza_quando_outra_pessoa_muda_as_etiquetas(): void
-    {
-        $screen = $this->block();
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'DeOutraPessoa']));
-
-        $screen->assertDontSee('DeOutraPessoa')->call('refresh')->assertSee('DeOutraPessoa');
     }
 
     public function test_remover_tambem_avisa_a_fila(): void

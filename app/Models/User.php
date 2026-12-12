@@ -30,6 +30,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property UserRole $role
  * @property bool $active
  * @property bool $can_transfer
+ * @property int|null $max_tickets
  * @property bool $sign_messages sem uso desde que a assinatura ficou sempre ativa (a coluna fica, sem migração destrutiva)
  * @property array<string, mixed>|null $alert_settings
  * @property QueueDensity $queue_density
@@ -69,6 +70,7 @@ class User extends Authenticatable implements PasskeyUser
             'role' => UserRole::class,
             'active' => 'boolean',
             'can_transfer' => 'boolean',
+            'max_tickets' => 'integer',
             'sign_messages' => 'boolean',
             'alert_settings' => 'array',
             'queue_density' => QueueDensity::class,
@@ -82,7 +84,7 @@ class User extends Authenticatable implements PasskeyUser
         return 'users.'.$this->id;
     }
 
-    /** Cala o som do alerta crítico por 15 min ou 1 h; qualquer outro prazo é recusado. A faixa visual não depende disto. */
+    /** Cala o som do alerta crítico por 15 min ou 1 h; qualquer outro prazo é recusado. O aviso no sino não depende disto. */
     public function muteCriticalFor(int $minutes): bool
     {
         if (! in_array($minutes, [15, 60], true)) {

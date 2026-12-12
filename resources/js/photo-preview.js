@@ -6,15 +6,27 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('photoPreview', () => ({
         open: false,
 
+        // Foco no X ao abrir e de volta à foto ao fechar: sem isso o foco ficaria atrás do véu e o Esc não chegaria aqui.
+        show() {
+            this.open = true;
+            this.$nextTick(() => this.$refs.closer.focus());
+        },
+
+        // Depois que o x-trap solta: antes disso ele puxaria o foco de volta ao X, que some, e o foco cairia no body.
+        close() {
+            this.open = false;
+            this.$nextTick(() => this.$refs.opener.focus());
+        },
+
         // Esc na captura da janela: fecha só a prévia aberta, sem fechar junto o painel da conversa.
         escape(event) {
             if (consumeEscape(this.open, event)) {
-                this.open = false;
+                this.close();
             }
         },
     }));
 
-    // PDF: igual à foto, mas devolve o foco ao botão que abriu. O `iframe` só nasce com a prévia aberta (`x-if` na view).
+    // PDF: a mesma janela da foto. O `iframe` só nasce com a prévia aberta (`x-if` na view).
     window.Alpine.data('pdfPreview', () => ({
         open: false,
 
@@ -24,9 +36,10 @@ document.addEventListener('alpine:init', () => {
             this.$nextTick(() => this.$refs.closer.focus());
         },
 
+        // Depois que o x-trap solta: antes disso ele puxaria o foco de volta ao X, que some, e o foco cairia no body.
         close() {
             this.open = false;
-            this.$refs.opener.focus();
+            this.$nextTick(() => this.$refs.opener.focus());
         },
 
         escape(event) {

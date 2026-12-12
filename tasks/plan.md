@@ -1,0 +1,552 @@
+# Plano de implementação: Redesenho 2026-12 · Fase 1 (Fundação)
+
+Especificação: `design-system-novo/` (vai para `docs/redesenho/` na tarefa 2). Inventário das telas: `docs/redesenho/05-inventario.md`.
+
+## Visão geral
+
+A fase 1 cobre os itens 1 a 3 do pacote: tokens e fontes, ícone e `<head>`, componentes base. Ela muda a cara do app inteiro (de zinc para o azul Oceano) sem mudar comportamento. Sai em **uma PR** (decisão de 10/12: PR por fase).
+
+## Decisões de arquitetura
+
+- Os tokens novos substituem os blocos `@theme`, `.dark`, `.tag-*` e `--flow-cat-*` do `app.css`. Todos os nomes antigos continuam (conferido: nenhum some, entram 36).
+- **Fontes:** hoje Inter e JetBrains Mono vêm pelo `bunny()` do `laravel-vite-plugin` 3.2.1, que busca em `fonts.bunny.net` no build e emite os arquivos em `public/build` (conferido no código do plugin e nos `.woff2` gerados). Falta conferir se o Bunny tem a Onest; o peso 700 entra na lista. Trocar `bunny('Inter')` por `bunny('Onest')` dispensa os 2 pacotes `@fontsource` do pacote e o `@import`. A CSP não muda nos dois caminhos. → **decisão do dono.**
+- **Simulação do `ThemeTokensTest` com os tokens novos (10/12):** todas as asserções de contraste passam, menos duas. (1) O valor exato de `bubble-out` muda, como esperado. (2) **Os 12 contornos novos de etiqueta (`--tag-line`) ficam entre 1,9:1 e 2,9:1 sobre `surface`, e o teste exige 3:1.** Como `swatch()` é por definição o contorno claro (o teste e a migração de etiquetas usam isso), a bolinha do seletor também ficaria pálida. → **Decidido (10/12):** escurecer cada contorno, misturando-o com o próprio `--tag-fg`, até 3:1 (mesmo matiz). O contorno é o que diferencia a etiqueta de conversa da de contato. O teste e o `swatch()` não mudam de regra.
+- Componente base = CSS por token sobre o Flux (`[data-flux-*]`) e ajustes nos componentes próprios que já existem (`confirm-dialog`, `popover`, `alerts/banner`). Não entra componente novo.
+
+## Tarefas
+
+Ver `tasks/todo.md`.
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| `--radius-xs…xl` no `@theme` redefine os `rounded-*` do Tailwind no app inteiro (≈130 usos; `rounded-lg` passa de 8 para 14 px, inclusive dentro do Flux) | Alto (visual) | Conferir as telas principais no DevTools. Se o botão do Flux ficar com 14 px, fixar 10 px por CSS no `[data-flux-button]` |
+| Onest não estar no Bunny (não conferido) | Médio | O `npm run build` falha na hora; o plano B é o `@fontsource` do pacote |
+| `ThemeTokensTest` confere valores exatos (ex.: `bubble-out` = `#e4e4e7`) | Baixo | Atualizar para os valores novos na mesma tarefa |
+| Azul em todo `primary`, selo e foco: regressão visual espalhada | Médio | Checkpoint visual claro/escuro antes da PR |
+
+## Achados do checkpoint A para fases seguintes
+
+- Fase Conversa: bolha da Automação com fundo `bot/15` (lavanda escuro) em vez de `bot-soft`, sem borda `bot` 25 % nem `cpu-chip`.
+- Fase Celular: alvos de toque abaixo de 44 px (menu 40, "Nova conversa" 32, segmentado 28, "Dispensar avisos" 24, amostras de cor 28).
+- Demais telas (Automação): a 390 px a barra do canvas cobre o painel; a especificação pede só leitura com a faixa "Para editar, use um computador".
+- Ambiente local: a faixa "Reconectando" aparece com o Reverb no ar (provável `REVERB_PUBLIC_URL` localhost × página em 127.0.0.1); não é do redesenho.
+
+## Perguntas em aberto
+
+- ~~Fontes~~: decidido `bunny()` com Onest; `@fontsource` só se o Bunny não tiver a Onest.
+- ~~Título~~: decidido só o separador "Tela · Empresa" agora; o "(N)" fica para a fase Inbox.
+- O manifest fica estático ("Atendimento"), sem rota com o nome da empresa (o pacote diz "se der")?
+
+## Fase 2 · Inbox desktop (Fila + Conversa)
+
+Especificação: `docs/redesenho/02-componentes.md` e `03-telas.md` (Inbox). Inventário: `05-inventario.md`, Parte A. O celular fica para a Fase 3. A entrega sai na **mesma PR da Fase 1**: o dono decidiu em 10/12 juntar Fundação e Inbox numa PR só, na branch `redesign/fundacao`.
+
+### Decisões do dono (10/12/2026)
+
+- **Aba Pendentes:**
+  - a aba sai e os tickets na Automação viram o grupo recolhido "Na automação", no topo de Todos e de Aguardando;
+  - `?tab=pendentes` passa a abrir Todos;
+  - o rótulo do status muda de "Pendente" para "Na automação" no app inteiro.
+- **Lista:**
+  - deixa de agrupar por status e fica plana;
+  - na ordem "Mais urgente", um divisor "Já respondidos · aguardam o cliente" separa quem espera de quem já foi respondido;
+  - na ordem "Mais recente", não há divisor.
+- **SLA âmbar a 80 %:** hoje é 75 % (`SlaClock::WARN_RATIO`). O `sla_warn_at` é gravado uma vez por espera, então a cor do card, o `slaState()` e o alerta `SlaWarning` mudam juntos.
+- **Resumo de urgência:** mostra quem espera resposta, quantos estão fora do SLA e a espera mais antiga. O número "fora do SLA" é um botão que abre Todos em "Mais urgente", com o foco no primeiro card.
+- **Filtro por etiqueta:**
+  - um botão de ícone (`funnel`, 32 px) na linha da busca abre o `tag-picker` atual num popover;
+  - com uma etiqueta ativa, aparece um chip "× Etiqueta" para limpar.
+- **Densidade:** o controle vai para o cabeçalho da Fila e sai do menu do usuário. No modo compacto, a linha 3 do card some.
+- **Card:**
+  - a prévia mostra "Você: …" quando a última mensagem é de saída;
+  - o tempo de espera aparece colorido pelo SLA e sempre com número;
+  - o cadeado e o ícone do canal ficam como estão.
+- **Pegar a conversa (decidido depois de o dono relatar que o fluxo atual confunde):**
+  - **Um lugar só:** o botão fica na barra do compositor. O cabeçalho deixa de ter Assumir e Tomar e fica com Transferir e Encerrar.
+  - **Ticket sem dono:** quem envia a mensagem assume, como hoje (`ReplyClaim`). Se um colega estiver na conversa, a barra mostra "Sem responsável · [Assumir]" antes de liberar.
+  - **Ticket de outra pessoa:** a barra mostra "Conversa de Paula · [Assumir de Paula]", com confirmação. Só depois disso dá para escrever ao cliente. Nota privada continua liberada sem assumir.
+  - **Regra nova:** supervisor e admin deixam de responder ao cliente sem ser donos. Muda `TicketPolicy::reply`.
+  - O nome "Tomar" sai; o evento gravado continua `taken_over`.
+- **Transferir e Encerrar:** viram modal (`flux:modal`, 480 e 440 px), com as mesmas regras do servidor. Transferir mostra o toast "Transferido para Setor · Pessoa".
+- **Faixa da Automação:** mantém a regra atual, em que o ticket na Automação não tem compositor. O texto passa a descrever o que acontece hoje.
+- **Conversa:**
+  - eventos de sistema (assumiu, transferiu, encerrou) aparecem como uma linha central;
+  - textos: "Nota privada", "Pelo celular da empresa" e "Tentar de novo";
+  - "Antes:" das edições fica recolhido;
+  - o menu da bolha fica completo;
+  - "Não fecha sozinho" e "Silenciar alarme" continuam no menu "Mais ações";
+  - os avatares de quem está vendo ficam.
+
+### Arquitetura
+
+- **Consulta da Fila:**
+  - `TicketQueueQuery::queue()` passa a devolver `list` (os não pendentes, na ordem do SQL) e `pending` (sem o filtro de status da aba);
+  - o ramo `pendentes` e a chave dele em `counts()` saem;
+  - normalizar a aba no `mount()` e também ao ler, porque o `#[Url]` hidrata depois.
+- **Divisor:** `QueueOverview::dividerBefore(list, sort)` devolve o id do primeiro ticket sem `waiting_since`. Efeito pretendido: um `em_atendimento` com espera passa na frente de um `aguardando` já respondido.
+- **Urgência:**
+  - `TicketQueueQuery::urgency($user)` faz uma consulta só, com `Ticket::slaOverdue` + `visibleTo` e um escopo público `awaiting`, que expõe o `waitingForHuman`;
+  - não usa `SidebarState`, porque ele exclui o alarme silenciado;
+  - entra no `QueueDigest`, com o mais antigo gravado como instante ISO.
+- **"Você:":** um prefixo no `PREVIEW_SQL`. O `QueueDigest` passa a ler `list` + `pending` e `waiting_since !== null`.
+- **Modais:**
+  - `openPanel()` autoriza e despacha `modal-show`;
+  - fechar pelo X, por Esc ou clicando fora chama `closePanel()`;
+  - `transfer()`, `close()`, `TicketPanel::*Rules` e o `$panel` com `#[Locked]` não mudam;
+  - o `inbox-panel.js` e os forms inline saem.
+- **Eventos na conversa:**
+  - `TranscriptQuery::range()` passa a trazer os `TicketEvent` (`claimed`, `transferred`, `reassigned`, `taken_over`, `closed`);
+  - `TranscriptTimeline` cria a linha `event`, com a frase de `TicketTimeline::sentence()`;
+  - a assinatura da página selada (`TranscriptSync`) passa a contar os eventos.
+
+### Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Testes da Fila presos à estrutura antiga (`InboxSectionOrderTest`, `InboxViewSwitchTest`, `QueueBotSectionTest`, `TicketQueueQueryCountsTest`, `QueueDigestTest`, `InboxQueueComponentTest`) | Alto | Chamar o `revisor-de-testes` antes das tarefas marcadas com [testes]; reescrever as asserções por estado |
+| `QueueDigest`/`skipRender` esconder uma mudança nova (divisor, "Você:", urgência) | Alto | Teste do digest para cada campo; orçamento de consultas (`QueueRenderCountTest`, `InboxQueryCountTest`) |
+| Regra nova de responder (supervisor precisa assumir) | Alto | doubt-driven; testes de política com cenários; nota privada liberada |
+| Modal com o `$panel` fora de sincronia | Médio | Testar o ciclo abrir → fechar com X e Esc → reabrir |
+| Eventos na paginação selada | Alto | Dividir em duas tarefas (dados e visual); doubt-driven |
+| Esperas em curso continuarem a 75 % | Médio | Pergunta em aberto 1 |
+
+### Decisões técnicas das tarefas 12–13 (orquestrador, 10/12)
+- Ordem em Encerrados: só a interface desabilita. Esc na busca fixa limpa o termo. O filtro de etiqueta aplica ao escolher. O listener morto `queue-density-changed` sai.
+
+### Decisões técnicas das tarefas 14–15 (orquestrador, 10/12)
+- Compacto mantém cadeado e alarme silenciado como ícones. Leitor de tela: estado + minutos. "Você:" em toda saída, inclusive apagada; nota não entra. Tempo: agora / N min / N h / N d; respondido sem tempo. Meus esconde o responsável. Teste de N+1 do card fica.
+
+### Perguntas respondidas pelo dono (10/12): todas no padrão abaixo, exceto a 5, em que o botão "Mencionar" ENTRA (`at-symbol`, só em nota, insere "@" e abre a lista)
+
+1. Esperas já em curso ficam em 75 % até a próxima resposta? (Padrão: sim, sem recálculo.)
+2. Encerrados vira a 4ª aba fixa, sem o menu "Mais" e sem contador? (Padrão: sim.)
+3. "Fora do SLA" conta também o alarme silenciado? (Padrão: sim, com a mesma definição do card; o selo do menu pode dar outro número.)
+4. Os eventos de sistema também aparecem no Histórico, que usa a mesma timeline? E o `bot_handoff`? (Padrão: aparecem no Histórico; o `bot_handoff` fica de fora.)
+5. O botão "Mencionar" (`at-symbol`) entra? (Padrão: não; o "@" no texto continua.)
+6. A busca vira campo fixo? (Padrão: sim.) E o segmentado de ordem em Encerrados? (Padrão: desabilitado, com o motivo escrito.)
+7. Ticket já respondido mostra "respondido" em `ink-3`, e o tempo vira "13 min" sem o "há"? (Padrão: sim, mudando `WaitLabel` e `relative-time.js` juntos.)
+8. "Você:" vale para toda mensagem de saída (equipe, celular, Automação)? (Padrão: sim.)
+9. Se ninguém espera, o divisor aparece no topo? (Padrão: não aparece.)
+
+## Fase 3 · Celular (Inbox e shell)
+
+Especificação: `docs/redesenho/03-telas.md` (Shell, Inbox › Celular, cinco estados) e `02-componentes.md` (botão de ícone, segmentado, menu, toast, barra inferior, folha, compositor). Inventário: `05-inventario.md`, Parte B §2 e "Inbox · Fila e Celular" §5. Achados: checkpoints A, F e H (pasta `scratchpad/checkpoint-h` e `correcoes-f-relatorio.md`).
+
+### Visão geral
+
+- Larguras: 390 px (celular) e 768 px (de 640 a 1023 px vale o layout de celular com conteúdo mais largo). Abaixo de `lg` (1024 px) o app já mostra uma coluna por vez; a Fase 3 não muda isso.
+- Escopo: o celular das telas do Inbox que já existem (Fila, Conversa, Detalhes, Transferir, Encerrar, Nova conversa), o shell (barra superior, barra inferior, "Mais") e o celular dos estados globais que já existem (faixas de aviso, vazio, toast).
+- Fora: Contatos, Histórico, Configuração etc. (Fase 4). Estado de erro e skeletons novos continuam pendentes no inventário (decisões 9 e 19 da Parte B) e não entram aqui.
+- A Fase 3 deixa três padrões para a Fase 4 usar sem código novo: alvo de 44 px no toque, a classe `.sheet` (folha) e a barra superior/inferior.
+- **Entrega:** sem PR própria. O dono decidiu (10/12) uma PR só depois da Fase 4, que vai para staging, é testada e segue para produção. As Fases 5 e 6 vêm depois.
+
+### Decisões já tomadas que valem no celular
+
+- A ordem da Fila é o botão de ícone da tarefa 13b (`fire`/`clock`), não o segmentado de 40 px de Tela 1.
+- As abas da Fila continuam o segmentado da Fase 2 (as 4 cabem a 390 px; o CSS já leva o trilho a 44 px no toque). Não rolam na horizontal.
+- O lugar de assumir é a barra do compositor (Fase 2). Ver a decisão em aberto 5.
+- O texto digitado não se perde por Esc nem clique fora (`inboxModal`); a regra vale também para arrastar a folha e tocar no véu.
+
+### Arquitetura
+
+- **Alvo de 44 px:** um gatilho só, `@media (hover: none)`, o que o `app.css` já usa (segmentado, itens de menu, botão da bolha). O layout (barras, folha) muda pela largura (`< lg`); o tamanho do alvo muda pelo toque. O blade não troca `size` (o `ViewConventionsTest::test_botao_de_40px_so_onde_a_regra_permite` continua valendo): o CSS leva `flux:button` e `flux:input size="sm"` a 44 px. Botão `xs` em linha densa (faixa, bolha, chip) ganha a área de 44 px por um `::before` transparente, sem mudar o que se vê, como o `.bubble-menu` de hoje.
+  - **Consequência para os checkpoints:** o conferente emula toque (DevTools › dispositivo móvel). Sem isso ele mede 32 px a 390 e reprova. Não está claro se o checkpoint H emulou toque (as capturas mostram o trilho das abas com 44 px e o botão da bolha sempre visível, que só existem em `hover: none`); por isso a tarefa 26 mede de novo "Ações da mensagem" e os itens de menu de 40 px.
+- **Folha:** `variant` e `position` do `flux:modal` são do servidor e não mudam pela largura, e um segundo modal duplicaria `wire:model` e ids. Por isso a folha é uma classe CSS (`.sheet`) sobre o mesmo `<dialog>`: abaixo de `lg` ele vai para baixo, com topo `radius-xl`, alça de 40×4 (`::before`), até 88 % da altura, rolagem por dentro e véu no `::backdrop`. No desktop nada muda. O token `overlay` citado em 02-componentes não existe em `01-tokens.md`: o véu usa o mesmo do Ctrl+K (`black/40`).
+  - O `<aside>` dos detalhes não é `<dialog>`: ganha o mesmo visual por um atributo (`data-sheet`) e um véu próprio. Ele é usado também pelo Histórico, que herda a folha.
+  - **Arrastar para fechar:** um ouvinte delegado no documento para `.sheet` e `[data-sheet]`, num arquivo só (`sheet-drag.js`), sem tocar nos blades. No `<dialog>`, fechar passa pelo mesmo `cancel` do Esc, então a guarda de texto do `inboxModal` vale. No `<aside>`, dispara um evento que fecha a folha.
+- **Voltar do sistema:** o ticket aberto não está na URL, e o `wire:navigate` tem o próprio `popstate`. O Chrome do Android já fecha `<dialog>` modal no voltar (close watcher); a tarefa confere isso antes de escrever código. Sobram o `<aside>` e a conversa aberta. Ver a decisão 6.
+- **Shell:**
+  - A barra superior e a barra inferior entram em `layouts/app/sidebar.blade.php`, só abaixo de `lg`.
+  - O sino e o item da Fila são componentes Livewire com uma instância só hoje. Uma segunda instância duplicaria ids (`alerts-audio-enable`, `alerts-audio-status`) e a consulta de contagens a cada `ticket.updated`. Critério: uma instância carregada por página (por exemplo, `lazy` com carga ao aparecer na tela, já que a parte escondida por `display: none` nunca aparece).
+  - A barra inferior some na conversa pelo CSS `body:has([data-open-ticket]:not([data-open-ticket=""]))`. O atributo vem do servidor no primeiro desenho e o morph o atualiza, sem depender do Alpine (mesma ideia do `data-hide-below-lg`). Nas folhas, o `<dialog>` fica na camada de cima e cobre a barra.
+  - Alturas: `layouts/inbox` hoje é `h-[calc(100dvh-3.5rem)]` (`SidebarTest:24` confere a string). Com a barra inferior, a Fila desconta 56 + 68 px e a área segura do iPhone (`env(safe-area-inset-bottom)`, que pede `viewport-fit=cover` no `<meta viewport>`). A conversa desconta só a barra de cima (ou nenhuma: ver a decisão 4).
+- **1024 a 1279 px:** a especificação não cobre. Os detalhes continuam abrindo por cima em tela cheia, como hoje (decisão das correções do H: coluna a partir de `xl`).
+- **Toast:** o `margin-bottom: 8.5rem` fixo (`app.css:282`) depende da altura do compositor e da barra inferior, então fica para a última tarefa.
+
+### Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| CSS de 44 px no toque cresce linhas densas (faixa de aviso, chips, bolha) | Médio | `xs` ganha só a área de toque por `::before`; conferir a 390 com toque nos dois temas |
+| Segunda instância de sino ou de item da Fila (ids repetidos, consultas em dobro) | Alto | Critério explícito na tarefa; [doubt] |
+| Histórico do navegador × `wire:navigate` (voltar sai do Inbox ou entra em laço) | Alto | Tarefa separada, [doubt], conferir o comportamento nativo antes |
+| Folha no `<aside>` quebra o foco preso (`x-trap`) ou o Histórico | Médio | `ticket-details-trap.test.mjs` e `storage-blocked.test.mjs` verdes; Histórico no aceite |
+| Testes que conferem marcação do shell (`SidebarTest`, `AlertBannersCompactTest`, `InboxHeaderTest`) | Médio | `revisor-de-testes` antes das tarefas [testes]; trocar a conferência de string por estado quando der |
+| Arrastar fecha com texto digitado | Médio | O arrasto passa pelo `cancel` do `<dialog>`; teste em `tests/js` |
+
+### Decisões em aberto para o dono
+
+Cada uma diz quais tarefas muda. O orquestrador pergunta ao dono antes da primeira tarefa que a decisão muda: a 26 não espera nenhuma; a 27 e a 28 esperam só a 9; a 30 espera a 6; a 31 e a 32, a 1 a 4; a 34 e a 35, a 4 e a 5; a 36, a 7 e a 8.
+
+1. **Gaveta × barra inferior.** Hoje o celular tem o botão de gaveta (`flux:sidebar.toggle`) e nenhuma barra inferior. Muda as tarefas 31 e 32.
+   - A. A barra inferior (Fila, Contatos, Histórico, Mais) substitui a gaveta, que sai do celular. **Recomendado:** é o que a especificação pede, e o "Mais" cobre o resto.
+   - B. Barra inferior e gaveta juntas (a gaveta fica no topo, com o menu do usuário).
+   - C. Fica só a gaveta, e a barra inferior vai para depois. Neste caso a tarefa 32 sai, e a 31 só ganha título, busca e sino.
+2. **O que vai no "Mais".** A especificação lista Equipe, Relatórios, Automação, Auditoria, Configuração e Minha conta. Não cita Aparência nem Sair, que hoje ficam no menu do usuário (`desktop-user-menu`). Para o atendente, só sobra Minha conta. Muda a tarefa 32.
+   - A. Os itens da especificação, por papel (`Navigation::primary` e `settingsEntry`), mais Aparência (claro, escuro, sistema) e Sair no fim. **Recomendado:** sem isso, quem usa só o celular não sai nem troca o tema.
+   - B. Só os itens da especificação, com Sair dentro de Minha conta.
+   - C. Os itens da especificação e Sair, sem Aparência.
+3. **Selo da Fila na barra inferior.** A especificação diz "selo vermelho de atrasados". O menu lateral mostra aguardando (amarelo) e estourados (vermelho, sem o alarme silenciado). O resumo de urgência conta o silenciado. Muda a tarefa 32.
+   - A. Só o vermelho, com o número de `SidebarState` (igual ao menu e à faixa). **Recomendado:** é o mesmo número que a pessoa já vê no desktop.
+   - B. Vermelho com estourados e, sem estourados, um ponto `accent` com aguardando (como o menu recolhido).
+   - C. O número "fora do SLA" do resumo de urgência (conta o silenciado).
+4. **Barra superior dentro da conversa.** A especificação diz que só a barra inferior some na conversa. Mas a Tela 2 já tem a própria barra (Voltar, nome, ações): com a de cima são duas barras, mais de 110 px num celular de 844. Muda as tarefas 32 e 34.
+   - A. Na conversa, as duas barras somem; o cabeçalho da conversa é a barra (o Voltar leva à Fila, onde ficam busca e sino). **Recomendado.**
+   - B. A barra de cima fica na conversa, como diz a especificação.
+5. **Cabeçalho da conversa no celular (Tela 2) × Fase 2.** A Tela 2 pede "Assumir ou Encerrar" no cabeçalho, mas na Fase 2 o Assumir foi para a barra do compositor. A Tela 3 põe Transferir e Encerrar na folha de detalhes. O que vai no menu `ellipsis-vertical` ("Mais ações e detalhes") não está escrito. Muda as tarefas 34 e 35.
+   - A. Vale a Fase 2, sem Assumir no cabeçalho. O primário é Encerrar, só para a dona. O menu tem Detalhes, Transferir, Encerrar (quando não é o primário), "Não fecha sozinho" e "Silenciar alarme". A folha de detalhes também tem Transferir e Encerrar de 48 px no topo. **Recomendado:** um lugar só para assumir, e o menu reaproveita o dropdown que já existe.
+   - B. Como a especificação: Assumir volta ao cabeçalho no celular (primário de 44 px), além da barra do compositor.
+   - C. O `ellipsis-vertical` abre direto a folha de detalhes, sem menu. A folha tem Transferir, Encerrar, "Não fecha sozinho" e "Silenciar alarme".
+6. **Voltar do sistema.** A especificação pede: "o voltar fecha a folha antes de sair da conversa". Hoje o voltar sai do Inbox, porque o ticket aberto não fica no histórico. Muda a tarefa 30.
+   - A. A folha e a conversa entram no histórico do navegador: o voltar fecha a folha, depois a conversa (volta à Fila) e só então sai. Só abaixo de `lg`. **Recomendado:** é o que o celular espera.
+   - B. Só a folha entra no histórico; com a conversa aberta, o voltar sai do Inbox, como hoje.
+   - C. Não mexer no histórico; ficam o botão Voltar da tela e o Esc. A tarefa 30 sai.
+7. **Enter no celular.** No teclado do celular não há Shift: hoje o Enter sempre envia, e não dá para quebrar a linha. A dica "Enter envia · Shift+Enter…" aparece cortada. Muda a tarefa 36.
+   - A. No toque (`hover: none`), o Enter quebra a linha e o envio é pelo botão redondo; a dica some. **Recomendado:** é o padrão do WhatsApp, que o cliente final usa.
+   - B. O Enter continua enviando, e a dica só some.
+8. **Linha única do compositor.** A especificação diz "anexar, texto, respostas rápidas e microfone". Não diz onde ficam o emoji, o segmentado Mensagem/Nota privada e o Mencionar (este só em nota, decisão da Fase 2). Muda a tarefa 36.
+   - A. O emoji sai no toque, porque o teclado do celular já tem. O segmentado fica numa linha acima, com 40 px. O Mencionar fica na linha única, só em nota, no lugar do anexar (que não existe em nota). **Recomendado.**
+   - B. O emoji fica, e a linha tem 5 alvos de 44 px, com um campo mais estreito.
+   - C. O segmentado vai para dentro do menu "+" do compositor.
+9. **Folha entre 640 e 1023 px.** "Conteúdo mais largo" não diz a largura da folha. Muda as tarefas 27 e 28.
+   - A. Largura total, como no celular.
+   - B. No máximo 640 px, centrada embaixo. **Recomendado:** a 768 px, uma folha de largura total estica campos e cartões demais.
+   - C. Modal central, como no desktop.
+
+#### Decisões do dono (11/12)
+1. Barra inferior substitui a gaveta no celular.
+2. "Mais": itens da especificação por papel + Aparência + Sair.
+3. Selo da Fila na barra inferior: só o vermelho de estourados, o mesmo número do menu lateral e da faixa (sem silenciados).
+4. Dentro da conversa somem as barras do app; o cabeçalho da conversa é o topo.
+5. Cabeçalho da conversa no celular segue a Fase 2 (sem Assumir no topo; Encerrar primário só para a dona; menu ⋮ com Detalhes, Transferir, Encerrar, Não fecha sozinho e Silenciar alarme; folha de detalhes com Transferir e Encerrar de 48 px).
+6. Voltar do sistema: fecha a folha → sai da conversa para a Fila → sai do app.
+7. No toque, Enter quebra a linha e o envio é pelo botão; no desktop nada muda.
+8. Compositor no toque sem emoji; Mensagem/Nota privada numa linha acima (40 px); Mencionar no lugar do anexo em nota.
+9. Folhas entre 640 e 1023 px: no máximo 640 px, centradas embaixo.
+Sequência (11/12): Fases 3 e 4 seguidas; PR única depois da Fase 4.
+
+#### Decisões técnicas do orquestrador (Fase 3, sobre `testes-fase3.md`)
+- Etiquetas no card: continuam 2 + "+N" (decidido no Checkpoint E); o "6" do plano da T33 está superado.
+- Selo da barra inferior: o mesmo número do menu lateral (SidebarState/slaBreachedFor, sem silenciados). O resumo "fora do SLA" da Fila continua contando silenciados — diferença intencional.
+- Telefone continua no bloco Contato (decisão da Fase 2, Tarefa 25); a T35 não o move.
+- O "Mais" sai de um método em Navigation, testado por estado por papel.
+- Foco ao fechar a folha (T28/T35): teste JS só se a lógica ficar em JS.
+- T36: os nomes acessíveis "Enviar" e "Gravar áudio" continuam.
+- SidebarTest: escopar o helper linksTo a ui-sidebar.
+- T37 também dá nome acessível "Fechar" ao X do toast do Flux (texto fixo no componente; resolver no JS do toast ou com o menor ajuste possível).
+- T34 cobre também o cabeçalho da conversa do Histórico a 390 (mesmo componente de linha).
+- Para a Fase 4 (vistos no Checkpoint K/L a 390): alvos < 44 px no toque em Contatos (botão do nome 36/32 px), abas de Configuração (40), seletor de período de Relatórios (40), abas de Auditoria (38), "Ativar em…" da Automação (24); rótulos sobrepostos em Relatórios › Desempenho por atendente.
+- Abas da Fila (segmentado do Flux) ficam com 40 px dentro do trilho de 44 — exceção aceita (T26).
+
+## Fase 4 · Demais telas (desktop e celular)
+
+Especificação: `docs/redesenho/03-telas.md` (Shell, Acesso, Minha conta, Instalação, Contatos, Histórico, Equipe, Relatórios, Auditoria, Automação, Configuração, Erros e os cinco estados), `02-componentes.md` e `01-tokens.md`. Inventário: `05-inventario.md`, partes B (globais), C (Acesso, Minha conta, Instalação) e "Parte B: Contatos … Configuração". **O inventário é de 10/12, antes das Fases 1 a 3**: o mapeamento abaixo diz o que já saiu.
+
+### Visão geral
+
+- Escopo: tudo o que falta do redesenho fora do Inbox, no desktop (1280 e 1920 px) e no celular (390 e 768 px). Ficam de fora as 7 ideias (Fase 5) e o `DESIGN.md`/`PRODUCT.md` (Fase 6).
+- **Regra da especificação (03-telas, primeira linha):** fora do Inbox ela só redesenha o que já existe. O que o inventário marca como NÃO EXISTE (função nova) ou MUDA COMPORTAMENTO não entra numa tarefa sem a resposta do dono: está em "Decisões em aberto", com "não entra" como opção. Cada tarefa bloqueada está escrita para a opção recomendada e diz o que muda nas outras.
+- Ordem: primeiro os componentes e estados globais e o shell (todas as telas usam), depois as telas na ordem de `03-telas.md` (as de layout de Acesso juntas). Dentro de cada grupo, as tarefas que não esperam decisão vêm antes.
+- **Tarefas que não esperam nenhuma decisão:** todas (as 36 foram decididas em 11/12). As decisões que mudaram (1, 25, 30, 31 e o topo da Fila) têm tarefas reescritas: 41 a 41e, 45c, 45d, 64a a 65, 74, 76 a 76c. As perguntas P1 a P6 (casos extremos, no fim desta fase): cada tarefa afetada está escrita para a recomendada; só a 64c espera a resposta (P1 muda quem recebe conversa).
+- Densidade da Fila em Minha conta › Aparência vem da especificação (03-telas), não de decisão do dono: o botão do cabeçalho da Fila (Fase 2) continua, e a página ganha o mesmo controle sobre `users.queue_density`.
+- **Entrega:** sem PR intermediária. A PR única (Fases 1 a 4) sai depois do checkpoint final, quando o dono pedir.
+
+### Decisões já tomadas que valem aqui
+
+- Alvo de 44 px no toque é CSS (`@media (hover: none)`, Tarefa 26); o blade não troca `size`. A Fase 4 só corrige os alvos que ficaram de fora (pendências do Checkpoint K/L).
+- Folha (`.sheet`, `sheet-drag.js`, `sheet-history.js`), barras do celular, `toast-position.js` e `inboxModal` (texto digitado não se perde) são reusados como estão. Painel lateral no celular vira folha ou tela cheia com esses padrões; nada de folha nova em JS.
+- Vocabulário fixo do README (Automação, Fila, Histórico, Configuração, nota privada…). "Novo workflow" vira "Nova automação" (a especificação manda trocar).
+- 12 tons de etiqueta, ícone, manifest estático e `theme-color`: feitos na Fase 1.
+
+### Arquitetura (padrões compartilhados, definidos uma vez)
+
+- **Tabela que vira card no celular** (Contatos, Histórico, Equipe, Usuários, Auditoria, Respostas rápidas): a mesma `flux:table`, com a classe `.table-cards` no `app.css`. Abaixo de `lg` (o layout de celular vai até 1023 px), o cabeçalho fica só para leitor de tela, cada linha vira um card (`display: grid`, borda `line`, `radius-lg`) e a célula mostra o rótulo num `<span aria-hidden="true">` só abaixo de `lg`. A tabela leva `role="table"`/`row`/`cell` explícitos para o Safari não perder a semântica ao trocar o `display`. Nada de segunda marcação (lista e tabela duplicadas). Nasce na Tarefa 58 (Contatos) e entra em `docs/ui-botoes.md`.
+- **Layout de Acesso** (Entrar, Confirmar senha, Duas etapas, Instalar, Primeiros passos, Restauração, Erros): coluna de 400 px sobre `canvas`, marca de 48 px centrada no topo, cartão `surface` `radius-xl` com 32 px; abaixo de `sm` sem cartão e com 16 px nas laterais. Fica em `layouts/auth/simple.blade.php` (Tarefa 46), com um slot opcional para o indicador de passos ("1 de 3"). O `errors/layout.blade.php` e o `restore/progress.blade.php` imitam o mesmo visual sem banco (não incluem `partials.head`).
+- **Largura do `settings-page`:** uma coluna. Minha conta com 640 px (Tarefa 50); Configuração com 720 px (Tarefa 75, decisão 31). Somem `width="wide"` e `split`; tabela que não cabe vira card (padrão acima) ou rola dentro do cartão.
+- **Estado vazio** (Tarefa 38): uma ilustração SVG inline (balões, `accent-soft`/`line-strong`, `aria-hidden`), título 16/600 e frase 14 em `ink-2`. O `compact` continua com ícone (Fila, sino). As telas não mudam a chamada do componente.
+- **Skeleton** (Tarefa 39): `x-skeleton-rows` ganha formatos (`list`, `table`, `cards`, `stats`) com brilho de 1,4 s que para em reduced-motion. Só onde já existe espera (`wire:loading`), conforme a decisão 3.
+- **Prévia em bolha** (se a decisão 32 aceitar): reusa as classes `.bubble*` do Inbox num componente só leitura; sem JS novo além do `x-model` que já alimenta o campo.
+
+### Como chegar às telas (para o conferente)
+
+- Quatro larguras em todo checkpoint: 1280 × 800 e 1920 × 1080 (mouse), 390 × 844 e 768 × 1024 (DevTools › dispositivo móvel, **com emulação de toque**; sem ela o `hover: none` não vale e os alvos medem 32 px). Temas claro e escuro.
+- Papéis: atendente, supervisor e admin (Equipe, Relatórios, Automação e Auditoria são de supervisor; a maior parte da Configuração é de admin; Auditoria › Sistema só admin).
+- 403: atendente abrindo `/relatorios`. 404: qualquer URL que não existe. 419: abrir o login, apagar o cookie de sessão no DevTools e enviar. 500 sem banco: parar o serviço do Postgres do `docker-compose.yml` e abrir qualquer tela (religar depois). 503: `php artisan down` (e `php artisan up`); o 503 de restauração, com o estado de restauração no Redis como o `RestoreStatusTest` monta.
+- Instalar e Primeiros passos: **só num banco descartável** (outro `DB_DATABASE` + `migrate:fresh`, nunca o `dimetal`), com o `SETUP_CODE` do `.env`. Restauração: `/restauracao` (pública) com o estado montado no Redis.
+- Duas etapas: ligar o 2FA num usuário de teste em Minha conta › Segurança e entrar de novo. Confirmar senha: abrir Minha conta › Segurança depois do tempo de confirmação.
+
+### Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Testes de marcação presos ao visual antigo (`EmptyStateTest`, `AlertBannersCompactTest`, `DismissibleBannersTest`, os de marcação do `BannerTest`, `SplitLayoutTest`, `ReportsMarkupTest`, `SidebarTest`) | Médio | `revisor-de-testes` antes das tarefas [testes]; apagar teste de CSS/marcação em vez de reescrevê-lo (CLAUDE.md) |
+| Histórico em tabela + painel mexe no que a Fase 3 fez (folha de detalhes, `data-conversation-open`, voltar do sistema, `sheet-history.js`) | Alto | Tarefas 62 e 63 com [doubt]; `tests/js/inbox-history`, `ticket-details-trap` e `HistoryLiveTest` verdes; conferir o voltar a 390 |
+| Página de erro 500 passar a depender do banco ao mostrar a marca | Alto | Decisão 14; `ErrorPagesTest::test_500_renderiza_sem_banco` continua; conferir com o Postgres parado |
+| Interceptar falha de requisição do Livewire (estado de erro) esconder o 419 ou um erro de validação | Alto | Tarefa 40 com [doubt]: só status ≥ 500 e falha de rede; 419 segue o tratamento do Livewire |
+| `.table-cards` tirar a semântica de tabela no leitor de tela | Médio | `role` explícitos; conferir a árvore de acessibilidade no DevTools na Tarefa 58 |
+| Automação escondida abaixo de 1024 px só por CSS: atalho do editor agindo escondido, ou alteração não salva perdida ao girar o tablet | Médio | Decisão 30; o editor só inicia a partir de 1024 e não é destruído ao girar; [doubt] na Tarefa 74 |
+| Sem a faixa, o som repetido e o aviso de queda perdem a fonte (hoje leem `[data-alert]` da faixa); o sino é `lazy`, tem duas cópias e some na conversa do celular | Alto | Decisão 1; a fonte fica no `Banner` sempre montado, num store do Alpine (Tarefa 41); a faixa só sai na 41d, depois de o sino e o toast funcionarem; [doubt] em 41 a 41c |
+| "Ausente" muda quem recebe da Automação; o servidor hoje não sabe quem está online | Alto | Decisão 25; sinal de "último uso" por pessoa (64a/64b), regra na 64c com cenários e o simulador igual à entrega; [doubt] e pergunta P1 |
+| Muitas tarefas em `app.css` | Médio | `implementador` em sequência, uma tarefa por chamada; cada tarefa cita o bloco do CSS que mexe |
+
+### Mapeamento do inventário (cada item tem um destino)
+
+Destinos: **T** = tarefa da Fase 4; **D** = decisão em aberto (abaixo); **F1/F2/F3** = feito naquela fase; **fora** = função nova que não entra (vira ideia).
+
+- **Consolidado das partes A/B globais (1–20):** 1 barra inferior F3 (T32) · 2 folha F3 (T27–29) · 3 barra superior F3 (T31) · 4 e 5 trilho e memória D5/T43 · 6 título "(N)" D6/T44 · 7 manifest e `theme-color` F1 (T3); manifest por rota D7 · 8 marca nos e-mails: fora (o app não tem e-mail próprio; ver D9) · 9 estado de erro D2/T40 · 10, 11 e 12 faixas: saem, avisos no sino D1/T41–T41e e T45c · 13 faixa da Automação F2 (decisão do dono) · 14 faixa Encerrado F2; variante `info` sem uso: fora · 15 marca no erro D14/T47 · 16 textos dos erros T47 + D15 · 17 e 18 frases do 419/500 D16 · 19 skeleton D3/T39 · 20 textos da Fila vazia F2.
+- **Shell (tabela da Parte B §2):** menu de 240 px, "Pessoa · Papel", títulos de grupo, Configuração no rodapé, item ativo D4/T42 · barra superior fixa ao rolar (pendência F3) D8/T45.
+- **Parte C (1–18):** 1 e 3 Esqueci/Verificar D9 · 2 chave de acesso no login D10/T48 · 4 requisitos ao vivo D13 · 5 erro de credencial D11/T48 · 6 "Salvar" do Perfil D17/T51 · 7 e 8 Meus alertas D18/T54 · 9 densidade em Aparência T53 · 10 Instalar em dois passos D19/T55 · 11 a 16 Primeiros passos D20/T56 · 17 Restauração D21/T57 · 18 vocabulário D12.
+- **Parte B, NÃO EXISTE (1–17):** 1, 2 e 3 Contatos D22/T59 · 4 Histórico (etiqueta, presets) D24/T61 · 5 Equipe D25/T64a–T65 · 6 Relatórios D26 e D27/T66–67 · 7 Log do sistema D28/T70 · 8 Automação D29 e D30/T71, T74 (fora do celular) · 9 a 12 e 14 a 17 Configuração D32 (e T77–T82) · 13 12ª cor F1 (T1).
+- **Parte B, MUDA (1–9):** 1 Histórico D23 e D24/T61–63 · 2 Relatórios D26/T66 · 3 Auditoria D28/T69 · 4 Automação: estado D29/T71; rótulo "Nova automação" T71 (a especificação decide) · 5 Configuração D31/T75–T76c · 6 Setores D33/T77 · 7 Backup e Sistema D35/T83 · 8 Horário D34/T78 · 9 Assinatura: sem conflito (a escolha por pessoa, `users.sign_messages`, está sem uso desde que a assinatura ficou sempre da empresa) T82.
+- **Linhas de `02-componentes.md` fora do Inbox:** botão, campo, segmentado, menu, popover, diálogo, toast e selo de status F1/F2 · faixa global sai (D1, T41d; ficam as da conversa) · skeleton T39 · estado vazio T38 · menu lateral T42 (D4) · barra inferior e folha F3 · abas das páginas T69 e T75 · tabela T58 (padrão) · cartão de número T65 e T66 · gráficos T67, T68 e T68b · busca Ctrl+K T45b · sino de alertas T41, T41b e T45c (D1 e D36); toast que fica T41c · avatar com selo de canal e etiqueta F2.
+- **Pendências da Fase 3:** alvos < 44 px no toque: Contatos T58, abas de Configuração T75, período de Relatórios T66, abas de Auditoria T69, "Ativar em…" da Automação T71 (a 1024 com toque; abaixo de `lg` a Automação não abre) · rótulos sobrepostos em Relatórios T67 · dois `p-6` aninhados na Configuração T75 · achado do Checkpoint A (barra do canvas cobre o painel a 390): sai com a D30 (T74) · topo da Fila no celular T45d.
+
+### Decisões em aberto para o dono
+
+Respondidas em 11/12 (ver "Decisões do dono (11/12, Fase 4)" no fim desta fase); ficam aqui como registro das opções.
+
+#### Globais e shell
+
+1. **Faixas de aviso.** A especificação pede callout (ícone de 20, texto de 14, ação em botão `xs`) só com WhatsApp desconectado e Reconectando. Hoje é uma linha compacta de 12 px (decisão antiga "spec 4a", travada no `AlertBannersCompactTest`), com mais quatro avisos que a especificação não cita: "SLA estourado · Abrir", "WhatsApp voltou", "Sem conexão com o servidor" (vermelho, depois de 30 s) e o menu "Silenciar som / Ver canais" + "Dispensar avisos". Bloqueia a 41.
+   - A. Callout da especificação para todas as faixas, mantendo os quatro avisos extras e o "Dispensar"; "Ver canais" vira botão `xs` (só admin) e o reconectando ganha "Pode continuar escrevendo.". **Recomendado:** o visual pedido, sem mudar nenhuma regra de alerta.
+   - B. Fica a linha compacta; só entram o texto "Pode continuar escrevendo." e o botão "Ver canais" fora do menu.
+   - C. Callout e só as duas faixas da especificação (os outros avisos saem; muda regra e `BannerTest`).
+2. **Estado de erro de carregamento** ("Não deu para carregar…", "Nada se perdeu.", "Tentar de novo"). Não existe; hoje uma falha de requisição do Livewire cai no tratamento padrão. Bloqueia a 40.
+   - A. Um tratamento global: requisição do Livewire com status ≥ 500 ou sem rede mostra o estado de erro no lugar do aviso padrão, e "Tentar de novo" repete a ação (`$refresh` do componente). O 419 e erros de validação seguem como hoje. **Recomendado:** vale em toda tela sem código por tela.
+   - B. Um componente `x-load-error` que cada tela usa nos trechos que carregam depois (hoje quase nenhum).
+   - C. Não entra.
+3. **Skeleton: em quais telas.** As telas são desenhadas no servidor; só há espera quando um filtro ou busca muda. Bloqueia a parte de aplicar da 39.
+   - A. Onde já existe espera (`wire:loading`): busca de Contatos, filtros do Histórico, período de Relatórios, filtros da Auditoria. **Recomendado.**
+   - B. A + carregar Equipe, Relatórios e Auditoria em `lazy` para mostrar o skeleton na primeira carga (muda como as telas carregam).
+   - C. Só o visual novo do componente, sem aplicar em tela nova.
+4. **Menu lateral do desktop.** A especificação pede 240 px, empresa no topo com "Pessoa · Papel", títulos de grupo "Atendimento" e "Acompanhamento", Configuração colada embaixo e item ativo em `surface` com borda e ícone `accent`. Hoje o menu é plano de propósito (comentário em `Navigation::items` e `SidebarTest` exigem que "Acompanhamento" não apareça) e tem 256 px. Bloqueia a 42.
+   - A. Tudo da especificação. **Recomendado.**
+   - B. Só o visual (240 px, item ativo, Configuração embaixo); continua sem títulos e sem "Pessoa · Papel".
+5. **Trilho no Inbox por padrão e memória.** Hoje o menu abre expandido em toda tela e não lembra a escolha. A especificação quer o trilho de 64 px por padrão no Inbox, com a escolha "lembrada por pessoa". Bloqueia a 43.
+   - A. Trilho por padrão só no Inbox; a escolha fica no navegador (`localStorage`, como o painel de detalhes). **Recomendado:** sem migração e igual ao que já existe.
+   - B. Trilho por padrão no Inbox; a escolha fica em `users` (coluna nova), vale em qualquer navegador.
+   - C. Nada muda.
+6. **Título da aba com "(N)".** A especificação diz "(não lidas) Tela · Empresa", sem dizer o que conta. Bloqueia a 44.
+   - A. N = conversas com mensagens não lidas que a pessoa vê na Fila (o mesmo critério do selo do card), atualizado pelo mesmo evento da Fila e ao navegar. **Recomendado.**
+   - B. N = conversas esperando resposta (o "esperando" do resumo de urgência).
+   - C. Sem contador; fica "Tela · Empresa" (a 44 sai).
+7. **Manifest por rota com o nome da empresa** (pergunta aberta da Fase 1; a especificação diz "se der"). Não bloqueia; com B entra uma tarefa XS.
+   - A. Fica estático ("Atendimento"). **Recomendado:** o ícone e a cor já são da empresa no navegador; o nome só aparece ao instalar como app.
+   - B. Rota que serve o manifest com `name` = nome da empresa.
+8. **Barra superior do celular fixa ao rolar** (pendência dos Checkpoints K e L). Bloqueia a 45.
+   - A. Fixa no topo em todas as telas (busca e sino sempre à mão). **Recomendado.**
+   - B. Rola junto com a página, como hoje (a 45 sai).
+
+#### Acesso
+
+9. **Esqueci a senha, Redefinir senha e Verificar e-mail.** As rotas estão desligadas no Fortify (o acesso é criado pelo administrador, e `LoginScreenTest` exige que "Esqueci" não apareça); as três views são código morto, em inglês. Não bloqueia; B acrescenta a 49b, e C exige plano próprio.
+   - A. Não ligar; as views ficam como estão.
+   - B. Não ligar e apagar as views mortas e os testes que só pulam (`PasswordResetTest`, `EmailVerificationTest`). **Recomendado:** some o que ninguém alcança.
+   - C. Ligar recuperação e verificação (exige e-mail de saída configurado, e a marca nos e-mails passa a valer).
+10. **"Entrar com chave de acesso" no login.** O backend e o componente (`x-passkey-verify`) já existem; só não estão na tela de entrada. Bloqueia a 48.
+    - A. Entra, abaixo do divisor "ou", como secundário com `finger-print`. **Recomendado.**
+    - B. Não entra.
+11. **Erro de credencial.** A especificação põe o erro no topo do cartão sem dizer qual campo errou; hoje o e-mail fica marcado (`aria-invalid`, travado no `LoginScreenTest`). Bloqueia a 48.
+    - A. Erro no topo do cartão, sem marcar campo. **Recomendado:** não sugere que o e-mail existe ou não.
+    - B. Erro no topo e o e-mail continua marcado.
+    - C. Como hoje.
+12. **"Passkey" ou "chave de acesso".** O app diz "chave de acesso" (`lang/pt_BR.json`); a especificação diz "passkey". Bloqueia a 48, a 49 e a 52.
+    - A. "Chave de acesso" em todo lugar. **Recomendado:** interface toda em português.
+    - B. "Passkey" em todo lugar.
+13. **Requisitos de senha ao vivo** (lista com check enquanto digita). Não existem em nenhuma tela; Redefinir senha não tem rota. Não bloqueia; B acrescenta itens à 52 e à 55.
+    - A. Não entra (vira ideia). **Recomendado.**
+    - B. Entra em Segurança (trocar senha) e em Instalar.
+
+#### Erros
+
+14. **Marca do cliente nas páginas de erro.** O layout de erro não lê o banco de propósito, para o 500 funcionar com o banco fora. Bloqueia a 47.
+    - A. Tenta ler nome e logo da empresa e cai no `app.name` e no monograma se o banco falhar. **Recomendado.**
+    - B. Sempre `app.name` com o monograma, sem ler o banco.
+15. **503: um texto ou dois.** Hoje há "Restauração do banco em andamento" e "Sistema em manutenção"; a especificação tem só "Estamos em manutenção". Bloqueia a 47.
+    - A. Mantém os dois, com o texto da especificação no de manutenção. **Recomendado.**
+    - B. Só o da especificação.
+16. **Frases do 419 e do 500.** "O que você escrevia foi guardado neste navegador" só vale para o compositor do Inbox; "Nada se perdeu." não dá para garantir num 500 no meio de uma gravação. Bloqueia a 47.
+    - A. Como a especificação.
+    - B. Ajustadas ao que é verdade: 419 "Por segurança, entre de novo. Se você escrevia uma mensagem, o rascunho ficou guardado neste navegador."; 500 "O erro foi registrado. Tente de novo em instantes.". **Recomendado.**
+
+#### Minha conta
+
+17. **"Salvar" do Perfil só depois de uma alteração.** Hoje está sempre visível. Bloqueia a 51.
+    - A. Aparece só depois de uma alteração (estado "sujo" no Alpine). **Recomendado:** é a especificação e não muda regra.
+    - B. Sempre visível, como hoje.
+    - C. Sempre visível e desabilitado até alterar.
+18. **Meus alertas por tipo.** A especificação pede 5 tipos (SLA estourado, transferido para mim, menção, nova conversa no meu setor, WhatsApp desconectado) com "Na tela" e "Som" cada. Hoje são 4 sons (inclui "mensagem em ticket meu", que a especificação não lista), um balão global e o volume. Bloqueia a 54.
+    - A. Os 5 tipos × "Na tela"/"Som" (muda `AlertSettings`, o JSON salvo e `alerts-rules.js`; precisa migrar as preferências).
+    - B. As preferências de hoje com o visual novo (cartões e `flux:switch`) e o estado da permissão do navegador (permitida, bloqueada, não pedida). **Recomendado.**
+    - C. B + chaves próprias para menção e WhatsApp desconectado.
+
+#### Instalação
+
+19. **Instalar com código em dois passos.** Hoje é um formulário só (código, nome, e-mail, senha). A especificação desenha só o código e "Continuar", e cita um "e-mail de instalação" que não existe (o código vem do `SETUP_CODE`). Bloqueia a 55.
+    - A. Dois passos: código e "Continuar", depois a criação do administrador.
+    - B. Um formulário, com o visual novo, o código em mono e o erro "Código não reconhecido. Confira o código de instalação.". **Recomendado.**
+20. **Primeiros passos.** A especificação junta Empresa e Segmento numa tela, tem QR próprio de 240 px, para em "Conectado" e tem um passo "Pronto" com "Convidar equipe". Hoje: Empresa, Segmento (aplica o modelo ao clicar) e Canal (o cartão completo de Canais), e conectar já leva à Fila. Bloqueia a 56.
+    - A. Como a especificação (muda a gravação e a ordem; "Convidar equipe" leva a Configuração › Usuários).
+    - B. Os três passos de hoje no layout de Acesso com "N de 3"; segmento em cartões de rádio que aplicam ao clicar, como hoje; QR de 240 px com moldura e instruções numeradas; prévia do monograma ao vivo enquanto digita o nome. **Recomendado.**
+    - C. B + o passo "Pronto" (resumo, link para a Fila e "Convidar equipe").
+21. **Restauração: fim e etapas.** Hoje uma lista de 7 etapas e, no fim, redirecionamento automático em 2,5 s. A especificação quer barra de progresso "Etapa · N de M", "Não feche esta página" e, no fim, "Entrar". Bloqueia a 57.
+    - A. Como a especificação (botão "Entrar", sem redirecionar).
+    - B. Barra com "N de M" sobre as etapas de hoje, "Não feche esta página", estado `ok` no fim e o redirecionamento de hoje. **Recomendado.**
+    - C. B + botão "Entrar" que também aparece no fim.
+
+#### Contatos
+
+22. **Funções novas de Contatos:** (a) coluna "Último atendimento"; (b) "Importar do Google" em massa no menu "Mais" (hoje a sincronização é só de ida); (c) estado vazio com "Conectar Google Contatos" (rota só de admin). Bloqueia a 59.
+    - A. Nenhuma; o vazio fica com "Novo contato".
+    - B. (a) e (c), esta só para admin; (b) vira ideia. **Recomendado:** o dado de (a) existe e a consulta é uma subconsulta.
+    - C. As três.
+
+#### Histórico
+
+23. **Lista e transcrição.** A especificação quer tabela de largura total (protocolo, contato, setor, atendente, motivo, duração, encerrado em) e a transcrição num painel lateral de 640 px. Hoje é mestre-detalhe (lista, conversa e detalhes em colunas), que a Fase 3 adaptou ao celular (folha, voltar do sistema). Bloqueia a 62 e a 63.
+    - A. Como a especificação a partir de `lg`; abaixo de `lg` fica o que a Fase 3 fez (lista em cards, conversa em tela cheia). **Recomendado.**
+    - B. Fica o mestre-detalhe, com o visual novo e a duração na linha (a 63 sai).
+24. **Filtros do Histórico.** Hoje ficam num popover com "Aplicar". A especificação quer uma linha visível com presets de período (Hoje, 7 dias, 30 dias, Personalizado) e filtro por etiqueta (não existe). Bloqueia a 61.
+    - A. Linha visível que aplica a cada mudança, com presets e filtro de etiqueta novo.
+    - B. Linha visível com presets, sem etiqueta. **Recomendado.**
+    - C. Fica o popover.
+
+#### Equipe
+
+25. **O que a Equipe mostra.** Existe: online/offline por pessoa, setores, quantos atende, a mediana de primeira resposta (Relatórios) e o SLA do dia (Relatórios). Não existe: estado "Ausente", capacidade por pessoa ("3 de 5" com barra) e SLA cumprido por pessoa. Bloqueia a 64 e a 65.
+    - A. Só o que existe: tabela com avatar e ponto, setor, Online/Offline com selo e texto, "N em atendimento" e a mediana de primeira resposta de hoje; cartões Online agora, Em atendimento, Fila sem responsável e SLA cumprido hoje. **Recomendado.**
+    - B. A + "Ausente" (regra nova de inatividade).
+    - C. Tudo da especificação (Ausente, capacidade e SLA por pessoa).
+
+#### Relatórios
+
+26. **Indicadores e filtros.** A especificação quer "tempo médio" (o código usa mediana em horário de expediente), "tempo médio de atendimento" (não existe) no lugar de "Sem resposta além do SLA", e filtros de setor e atendente (não existem). Bloqueia a 66.
+    - A. Mantém mediana e os 4 cartões de hoje, com os rótulos novos ("Atendimentos", "Primeira resposta (mediana)"…); sem filtros novos. **Recomendado.**
+    - B. A + filtros de setor e atendente (o `AttendanceReport` passa a filtrar).
+    - C. Tudo da especificação.
+27. **Cor das barras por setor.** "A cor segue o setor", mas setor não tem cor. Bloqueia a 67.
+    - A. Uma cor só (`chart-1`); o rótulo direto identifica o setor. **Recomendado.**
+    - B. `chart-*` pela ordem do setor (estável, sem dado novo).
+    - C. Cor no cadastro do setor (função nova; ver a 32).
+
+#### Auditoria
+
+28. **Abas e "Log do sistema".** Hoje: "Tickets" (eventos de ticket) e "Sistema" (ações administrativas, sem nível), duas rotas. A especificação: "Trilha de ações" e "Log do sistema" com nível (Info/Aviso/Erro) e contexto técnico, que não existe. Bloqueia a 69 e a 70.
+    - A. Ficam os nomes e o conteúdo de hoje, com o visual novo (selo do grupo no lugar do nível). **Recomendado:** os nomes da especificação descrevem outro conteúdo.
+    - B. Renomeia para "Trilha de ações" e "Log do sistema", com o conteúdo de hoje.
+    - C. Cria o log técnico com nível (função nova, fica para depois).
+
+#### Automação
+
+29. **Estado do fluxo e "conversas hoje".** A especificação: Ativo / Rascunho / Com erro e "conversas hoje". Hoje: "Publicado · versão N" / "Nunca publicado" e "Ativo em canal" por canal; "Com erro" e "conversas hoje" não existem. Bloqueia a 71 e o selo de estado da 73.
+    - A. Estados derivados do que existe: "Ativo" (publicado e ligado a um canal), "Publicado" (sem canal) e "Rascunho" (nunca publicado); sem "Com erro" e sem "conversas hoje". **Recomendado.**
+    - B. A + "conversas hoje" (contagem de `BotSession` por fluxo no dia).
+    - C. Tudo da especificação ("Com erro" vira estado gravado).
+30. **Editor no celular só leitura.** Hoje dá para editar em qualquer largura, e a 390 a barra cobre o painel. Bloqueia a 74.
+    - A. Abaixo de `lg`, só leitura com a faixa "Para editar, use um computador": sem paleta, sem arrastar ou ligar blocos, painel sem campos, sem Salvar/Publicar. O servidor não muda. **Recomendado.**
+    - B. O mesmo só abaixo de `md` (768 continua editável).
+    - C. Continua editável; só a sobreposição é corrigida.
+
+#### Configuração
+
+31. **Padrão da página e submenu.** A especificação: conteúdo de 720 px numa coluna (somem as duas colunas de Horário, Sistema e Backup) e grupos "Atendimento", "Equipe", "Canais e integrações", "Empresa e sistema", com Feriados e Encerramento automático como itens próprios. Hoje Feriados fica dentro de Horário e SLA, e Encerramento junta Motivos (que a especificação não cita) e o automático. Bloqueia a 75 e a 76.
+    - A. 720 px numa coluna, grupos e rótulos da especificação ("Empresa", "Backup"), sem separar páginas: Feriados continua em Horário e SLA, Encerramento continua com Motivos e automático. **Recomendado.**
+    - B. A + Feriados e Encerramento automático como páginas próprias (rotas novas; Motivos fica em "Encerramento").
+    - C. Só a largura; o submenu fica como está.
+32. **Funções novas de Configuração.** Do inventário: cor/ícone e SLA por setor; "Importar nacionais" sem arquivo; "motivo usado" no encerramento automático; último acesso do usuário; última sincronização do Google; segmento da empresa; prazo de retenção editável; logo por arrastar arquivo; contador de caracteres e prévias em bolha (Encerramento automático, Respostas rápidas, assinatura). Bloqueia da 77 à 82 (só nos itens citados em cada uma).
+    - A. Nenhuma; só o visual.
+    - B. Só o que exibe dado que já existe: pessoas por setor, prévia "âmbar a partir de N min, vermelho depois de M" do SLA global (a regra de 80 % já existe), prévias em bolha e contador de caracteres. **Recomendado.**
+    - C. B + último acesso (lido da auditoria de login, sem coluna nova) e última sincronização do Google.
+33. **Excluir setor com tickets abertos.** A especificação: a confirmação "diz para onde vão os tickets abertos". Hoje a exclusão é bloqueada com ticket aberto. Bloqueia a 77.
+    - A. Continua bloqueada (`DeleteSector` já recusa e diz "transfira ou encerre antes"); o aviso passa a dizer quantos tickets estão abertos. **Recomendado.**
+    - B. A confirmação escolhe o setor de destino e move os tickets (regra nova).
+34. **Horário: "Fechado" por interruptor.** A grade da especificação (abre/fecha por dia) não comporta as várias faixas por dia de hoje (almoço). Bloqueia a 78.
+    - A. Interruptor "Aberto" por dia; ligado, mostra as faixas (uma ou mais) e "+ Faixa". **Recomendado:** o interruptor da especificação sem perder o almoço.
+    - B. Uma faixa por dia (perde o almoço).
+    - C. Como hoje (dia sem faixa = fechado).
+35. **Confirmação de Backup (restaurar) e Sistema (atualizar, zerar).** Hoje se digita uma palavra; a especificação mostra o diálogo com o texto da perda ("Tudo o que foi feito depois de 09/12, 03:00 se perde. Isso não pode ser desfeito."). Bloqueia a 83.
+    - A. Fica a palavra digitada, e o diálogo ganha o texto da perda com a data do backup. **Recomendado:** a ação não tem volta.
+    - B. Diálogo de confirmação simples (`x-confirm-dialog`), sem a palavra.
+
+#### Shell: sino de alertas (acrescentada na revisão do plano)
+
+36. **Selo do sino.** A especificação: "ponto vermelho de 8 px só com SLA estourado; o resto conta no próprio alerta". Hoje o sino mostra o número de alertas não lidos numa pílula vermelha (o README reserva o vermelho para SLA estourado, erro e ação destrutiva). Bloqueia a 45c.
+    - A. Como a especificação: só o ponto vermelho com SLA estourado; o número sai (cada alerta continua marcado como não lido na lista).
+    - B. O número continua, em `accent`; o ponto vermelho aparece só com SLA estourado. **Recomendado:** a pessoa não perde a contagem, e o vermelho fica só para o SLA.
+    - C. Como hoje.
+
+#### Decisões técnicas do orquestrador (Fase 4, sobre testes-fase4.md)
+- Contagem de render (quantas vezes renderiza) sai: BannerTest:214/:300, QueueItemTest:98. Contagem de consultas que prova N+1 fica ou é criada (BannerTest:273, QueueItemTest:120 ficam; tarefas 44, 59, 64 e 77 criam a sua).
+- Tarefa 52: antes de trocar o modal de remoção por x-confirm-dialog, escrever a prova que falta (cadastrar/remover chave de acesso e ligar 2FA pela tela, por estado/banco).
+- Textos "Configuração > Backup do banco" fixos em BackupRestoredBellTest, BackupAlertsTest e RestoreStatusTest mudam junto com a Tarefa 76.
+- T72: ligações do editor ficam em ink-3 (line-strong da especificação dá ~1,4:1, abaixo dos 3:1 da WCAG 1.4.11); selecionar ligação sozinha fica de fora (função nova).
+- T73: a 1280 o canvas já fica estreito e o fluxo corta à direita; alargar o painel para 360 px piora — resolver junto (painel recolhível ou canvas com mínimo).
+- T73 também: ligar blocos pelo teclado (WCAG 2.1.1) com "Ligar a…" no painel do bloco (escolhe a saída e o bloco de destino); erros de saída com o nome da saída, não a porta interna; anúncio ao leitor de tela quando o bloco é movido pelo teclado.
+  - Feito na 73: paleta de 144 px e minimapa só a partir de 1536 px (canvas de ~540 px a 1280); "Ligar a…" é uma lista por saída no painel do bloco; erro "falta ligar a saída “Aberto”"; anúncio "Bloco X movido para a direita" e "Ligado a Y". Ligações em `ink-3`; selecionar ligação ficou de fora. O botão "Validar" saiu da barra.
+
+
+#### Decisões do dono (11/12, Fase 4)
+Rodadas de perguntas de 11/12. Onde não diz o contrário, vale a opção recomendada da lista acima: 2, 3, 4, 5, 6, 7, 8, 9 (apagar), 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 26, 27, 28, 29, 32, 33, 34, 35 e 36 (número em `accent` + ponto vermelho). Mudaram:
+- **1 · Faixas de aviso: saem.** Nada no topo empurra o layout. Os avisos passam para o sino, que é revisado (pesquisa em `scratchpad/sino/pesquisa.md`; protótipo aprovado no artefato "Sino e Ausente"):
+  - painel com a seção **"Agora"** (estados que valem agora: WhatsApp desconectado, conversas fora do SLA, "Sem conexão com o servidor" depois de 30 s) acima de **"Recentes"** (eventos de hoje). Estado some sozinho quando resolve; o "Dispensar" sai;
+  - **ponto vermelho** de 8 px no sino com qualquer estado de "Agora"; o número azul (`accent`) conta os não vistos (decisão 36);
+  - "Reconectando" (primeiros 30 s) não acende nada;
+  - **toast que fica** (só some quando a pessoa fecha ou quando resolve) uma vez por ocorrência, quando o WhatsApp cai ou o servidor fica fora; o som de hoje continua;
+  - **"Silenciar som" (15 min / 1 h) e "Ver canais" (só admin) na linha do estado**, dentro de "Agora";
+  - o atendente comum vê "WhatsApp caído" como hoje;
+  - "WhatsApp voltou" vira evento em "Recentes"; o "SLA estourado · Abrir" vira o estado de SLA com "Abrir na Fila";
+  - o som repetido hoje depende da faixa existir (`alerts.js:162-165`): precisa de outra fonte;
+  - a especificação (02-componentes › Faixa de aviso e Sino; 03-telas, linhas 14-15) e os testes `BannerTest`, `DismissibleBannersTest`, `AlertBannersCompactTest`, `BellTest`, `alerts-rules.test.mjs` mudam com isto.
+- **22 · Contatos:** entram "Último atendimento" e "Conectar Google Contatos" no vazio (só admin); importar em massa vira ideia (= recomendada B).
+- **25 · Equipe: tudo da especificação, nesta PR.**
+  - **Ausente automático:** app aberto e sem uso (mouse, teclado, toque) há **10 min**; volta a Online no primeiro movimento. Offline = app fechado ou sem conexão;
+  - **Ausente conta como inativo para a entrega:** o bloco Transferir da Automação que aponta para uma pessoa ausente deixa a conversa na Fila do setor (como já faz com inativo, `LiveQueue::assignable`); na transferência manual a lista mostra "Ausente" ao lado do nome e deixa transferir;
+  - **capacidade por pessoa só exibe** ("3 de 5" com barra; limite definido pelo admin por pessoa); não bloqueia nada;
+  - **SLA cumprido por pessoa** entra.
+- **30 · Automação sai do celular:** abaixo de 1024 px some do "Mais"; quem abre um link da Automação vê "A Automação abre só no computador" e um botão para a Fila. O editor só leitura deixa de existir.
+- **31 · Configuração como a especificação:** 720 px numa coluna, grupos "Atendimento", "Equipe", "Canais e integrações", "Empresa e sistema"; **Feriados e Encerramento automático viram páginas próprias**, e Motivos de encerramento fica em página separada.
+- **Perguntas do planejador (11/12):** P1 offline não recebe da Automação (como inativo); P2 "Recentes" = últimos 20 de até 7 dias; P3 estado ativo também aparece como evento em "Recentes" (orquestrador); P4 SLA e primeira resposta por pessoa = hoje; P5 Ctrl+K lista a Automação no celular e ela abre com o aviso (orquestrador); P6 nada novo na conversa do celular depois de fechar o toast.
+- **Um número só de "fora do SLA" (11/12):** o resumo de urgência da Fila deixa de contar as conversas com alarme silenciado, igual ao sino, ao menu lateral e ao selo da barra inferior. Revoga a diferença intencional da Fase 2 (teste "inclusive silenciado" de 9fd26654 muda). O card continua com o tempo em vermelho.
+- **Fase 3 pendente · topo da Fila no celular: compactar** (resumo de urgência numa linha, menos espaço entre os blocos; nada some).
+
+#### Como as decisões que mudaram viram tarefas (planejador, 11/12)
+- **Sino (D1), tarefas 41 a 41e e 45c.** Estados ("Agora") e eventos ("Recentes") num lugar só; nada reserva altura no layout.
+  - A fonte dos estados fica no `Banner` (sempre montado nos layouts, sem `lazy`), que já calcula canal caído, SLA estourado da pessoa e o silenciar. Ele publica num store do Alpine (`alertState`); o sino, o ponto vermelho, o som repetido (`alerts.js` `STATES`) e o toast leem do store. O sino não serve de fonte: é `lazy`, tem duas cópias e some dentro da conversa no celular.
+  - "Sem conexão com o servidor" vive só no navegador (o Livewire não redesenha com o servidor fora): o `alerts.js` já calcula a fase e escreve no mesmo store.
+  - "Uma vez por ocorrência" conta pelo fechar: o toast volta em F5, `wire:navigate` e outras abas até alguém fechar ou a ocorrência resolver; ao fechar, as assinaturas de hoje (`downSignature`, `droppedAt`) vão para o `localStorage` e fecham o toast nas outras abas. O "Dispensar" sai; esse controle fica.
+  - Ordem: primeiro o sino mostra (41, 41b), depois o toast (41c), só então as faixas saem (41d). O app nunca fica sem aviso entre as tarefas.
+  - Toast que fica: `duration: 0` no Flux (documentação conferida no Context7); se o Flux não fechar um toast específico por código, elemento próprio no visual do toast.
+- **Equipe (D25), tarefas 64a a 65.** O servidor não sabe quem está online (o canal `team` só autoriza; whispers não chegam a ele). Entra um sinal de "último uso" por pessoa (rota pequena + cache), mandado pelo navegador no máximo uma vez por minuto quando há mouse, teclado, toque ou rolagem.
+  - Ausente = sem uso há 10 min. Um valor por pessoa: uma aba parada não derruba quem usa outra aba ou outro aparelho.
+  - A tela Equipe junta isso à presença do canal `team` (Online, Ausente, Offline) e relê a cada 60 s.
+  - Entrega: só `LiveQueue::assignable` muda (o simulador usa o mesmo método). A transferência manual mostra "Ausente" e deixa transferir.
+  - Capacidade: coluna `users.max_tickets`, só exibida; editada só pelo admin.
+  - SLA por pessoa: `AttendanceReport::byAgent` ganha o %, sem consulta nova.
+- **Automação (D30), tarefa 74.** Sai do "Mais" (`Navigation::more`); abaixo de `lg` a lista e o editor mostram o estado vazio "A Automação abre só no computador" com "Ir para a Fila". O conteúdo fica escondido por CSS; o editor só inicia a partir de 1024 px e não é destruído ao girar o tablet. O servidor não muda.
+- **Configuração (D31), tarefas 76 a 76c.** Páginas novas: `configuracoes/feriados`, `configuracoes/encerramento-automatico` e `configuracoes/motivos-de-encerramento`, todas `can:admin` (os componentes já fazem `authorize('admin')`). `configuracoes/encerramento` redireciona (301) para Motivos. Depois, os grupos e rótulos da especificação. A especificação não cita Motivos: o item fica no grupo Atendimento, junto do automático.
+- **Topo da Fila no celular, tarefa 45d (XS).** Só CSS e espaçamento do cabeçalho da Fila abaixo de `lg`.
+- **Especificação:** `02-componentes.md` e `03-telas.md` mudam na 41e (faixa, sino, toast, "Mais", Automação no celular, submenu de Configuração).
+
+#### Perguntas em aberto da Fase 4 (casos extremos, 11/12)
+Cada tarefa afetada está escrita para a recomendada. Só a 64c espera a resposta (P1); as outras podem começar.
+- **P1. Pessoa offline (app fechado) recebe da Automação?** Hoje recebe. Afeta a 64a e a 64c.
+  - A. Não: conta como ausente e a conversa fica na Fila do setor. **Recomendado:** o servidor só sabe o "último uso", e quem fechou o app atende menos ainda que quem está parado. Efeito colateral: logo depois de um deploy que limpe o cache, ninguém recebe por atribuição até o primeiro movimento.
+  - B. Sim: só o ausente com o app aberto vai para a fila. Exige o servidor perguntar ao Reverb quem está no canal `team` (tarefa nova antes da 64c, e a entrega passa a depender do Reverb no ar).
+- **P2. O que "Recentes" mostra?** Afeta a 45c.
+  - A. Os últimos 20 de até 7 dias, como hoje, com "há N min", "ontem" ou a data. **Recomendado:** cortar em hoje esconde, por exemplo, o backup que falhou de madrugada.
+  - B. Só os de hoje; os anteriores continuam guardados 7 dias, mas sem tela.
+- **P3. Um estado ativo também aparece como evento em "Recentes"?** (Ex.: "WhatsApp desconectado" em "Agora" e o item "caiu às 14:02" na lista.) Afeta a 41 e a 45c.
+  - A. Sim: "Agora" diz o que vale, "Recentes" guarda o histórico, e o evento conta no número azul. **Recomendado:** nenhuma regra nova.
+  - B. Enquanto o estado vale, o evento correspondente some de "Recentes" e não conta no número.
+- **P4. Período do SLA e da primeira resposta por pessoa na Equipe** (a tela não tem seletor). Afeta a 64f e a 64.
+  - A. Hoje, como o cartão "SLA cumprido hoje". **Recomendado.**
+  - B. Últimos 7 dias (mais estável para quem atende pouco).
+- **P5. A busca Ctrl+K lista a Automação abaixo de 1024 px?** Afeta a 74.
+  - A. Lista; abrir mostra a mensagem "abre só no computador". **Recomendado:** a mesma lista em toda largura e sem regra por tamanho no servidor.
+  - B. Não lista abaixo de 1024 px (a busca passa a depender da largura).
+- **P6. Dentro da conversa no celular, o que avisa que o WhatsApp caiu?** Lá as barras somem (Fase 3); sem a faixa, depois de a pessoa fechar o toast nada visível diz que o canal caiu (o som continua, e a mensagem enviada já mostra "Aguardando o WhatsApp reconectar"). Afeta a 41 e a 41c.
+  - A. Nada novo: toast enquanto não fechado, som, ponto aceso ao voltar à Fila e o "Aguardando" em cada mensagem. **Recomendado:** nada empurra o layout, como o dono pediu.
+  - B. Uma linha discreta dentro do compositor ("WhatsApp desconectado: a mensagem sai quando voltar"), só quando o canal desta conversa está caído, sem mudar a altura do compositor (tarefa XS nova depois da 41d).
+

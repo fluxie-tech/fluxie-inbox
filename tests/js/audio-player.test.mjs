@@ -23,12 +23,10 @@ await import('../../resources/js/audio-player.js');
 initHandler();
 
 after(() => {
-    for (const [nome, original] of [['document', originalDocument], ['window', originalWindow]]) {
+    for (const [nome, original] of [['document', originalDocument], ['window', originalWindow], ['IntersectionObserver', originalObserver], ['ResizeObserver', originalResize]]) {
         if (original === undefined) delete globalThis[nome];
         else globalThis[nome] = original;
     }
-    globalThis.IntersectionObserver = originalObserver;
-    globalThis.ResizeObserver = originalResize;
 });
 
 test('o objeto de dados declara visibility, resizer e onOtherPlay', () => {
@@ -172,4 +170,40 @@ test('seekKey com onda do servidor, antes de tocar, anda a partir de current e r
     seta('ArrowLeft');
     seta('ArrowLeft');
     assert.equal(player.current, 0);
+});
+
+test('destruído durante o download não cria o blob', async () => {
+    globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+
+    const fetchOriginal = globalThis.fetch;
+    const createObjectURLOriginal = URL.createObjectURL;
+    const audioContextOriginal = globalThis.window.AudioContext;
+    let blobs = 0;
+    let contextos = 0;
+    let liberaResposta;
+    globalThis.fetch = () => new Promise((resolve) => { liberaResposta = resolve; });
+    URL.createObjectURL = () => { blobs++; return 'blob:x'; };
+    globalThis.window.AudioContext = class { constructor() { contextos++; } };
+
+    try {
+        const audio = { addEventListener() {}, paused: true, pause() {}, src: '' };
+        const player = factories.audioPlayer();
+        player.$refs = { audio, wave: {} };
+        player.$el = { dataset: { src: '/m/9', messageId: '9' } };
+        player.init();
+
+        const pronto = player.prepare();
+        player.destroy();
+        liberaResposta({ ok: true, headers: { get: () => null }, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+        await pronto;
+
+        assert.equal(blobs, 0);
+        assert.equal(contextos, 0);
+        assert.equal(audio.src, '');
+    } finally {
+        globalThis.fetch = fetchOriginal;
+        URL.createObjectURL = createObjectURLOriginal;
+        globalThis.window.AudioContext = audioContextOriginal;
+    }
 });

@@ -113,7 +113,11 @@ if (typeof document !== 'undefined') {
         }
     };
 
-    const applyHint = () => document.querySelectorAll('[data-palette-hint]').forEach((hint) => (hint.textContent = shortcutLabel(navigator.platform)));
+    // O nome do botão tem de conter o texto visível (WCAG 2.5.3): a dica muda para ⌘K no Mac, o rótulo acompanha.
+    const applyHint = () => document.querySelectorAll('[data-palette-hint]').forEach((hint) => {
+        hint.textContent = shortcutLabel(navigator.platform);
+        hint.closest('[data-palette-open]')?.setAttribute('aria-label', `Buscar ${hint.textContent}`);
+    });
 
     applyHint();
     document.addEventListener('livewire:navigated', applyHint);
@@ -134,6 +138,7 @@ if (typeof document !== 'undefined') {
             pending = true;
         }
 
+        window.dispatchEvent(new Event('modal-open'));
         root.showModal();
         afterContent(root, () => {
             watch(root);

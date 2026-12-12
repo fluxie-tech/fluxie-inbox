@@ -29,12 +29,15 @@ class TicketPolicy
             && $user->canHandleSector($ticket->sector_id);
     }
 
+    /**
+     * Escrever ao cliente: só o dono do ticket, nem supervisor nem admin em ticket de outro (antes, assumir: takeover).
+     * Conversa sem dono não passa aqui: quem pode assumir responde pelo ReplyClaim.
+     */
     public function reply(User $user, Ticket $ticket): bool
     {
         return $user->active
             && $ticket->status === TicketStatus::EM_ATENDIMENTO
-            && $ticket->assigned_user_id !== null
-            && ($ticket->assigned_user_id === $user->id || $user->canSeeAllSectors())
+            && $ticket->assigned_user_id === $user->id
             && $ticket->channel?->active === true;
     }
 

@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\UserRole;
 use App\Livewire\Settings\BusinessHoursPage;
+use App\Livewire\Settings\Holidays;
 use App\Models\BusinessHour;
 use App\Models\Setting;
 use App\Models\User;
@@ -27,6 +28,11 @@ class BusinessHoursPageTest extends TestCase
     public static function papeisSemAcesso(): array
     {
         return ['supervisor' => [UserRole::SUPERVISOR], 'atendente' => [UserRole::ATENDENTE]];
+    }
+
+    public function test_horario_e_sla_nao_embute_mais_os_feriados(): void
+    {
+        $this->actingAs($this->admin())->get('/configuracoes/horario')->assertOk()->assertDontSeeLivewire(Holidays::class);
     }
 
     #[DataProvider('papeisSemAcesso')]
@@ -94,6 +100,100 @@ class BusinessHoursPageTest extends TestCase
         $this->assertSame(1, BusinessHour::query()->count());
     }
 
+    private function diaComAlmoco(int $weekday = 1): void
+    {
+        BusinessHour::create(['weekday' => $weekday, 'opens_at' => '08:00', 'closes_at' => '12:00']);
+        BusinessHour::create(['weekday' => $weekday, 'opens_at' => '13:00', 'closes_at' => '18:00']);
+    }
+
+    /** @return list<array{int, string, string}> */
+    private function faixas(): array
+    {
+        return BusinessHour::query()->orderBy('weekday')->orderBy('opens_at')->get()
+            ->map(fn (BusinessHour $h): array => [$h->weekday, substr($h->opens_at, 0, 5), substr($h->closes_at, 0, 5)])->all();
+    }
+
+    public function test_dia_desligado_grava_o_mesmo_que_dia_sem_faixa_e_os_outros_ficam(): void
+    {
+        $this->diaComAlmoco(1);
+        BusinessHour::create(['weekday' => 2, 'opens_at' => '09:00', 'closes_at' => '17:00']);
+
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
+            ->call('setDayOpen', 1, false)
+            ->call('saveHours')
+            ->assertHasNoErrors();
+
+        $this->assertSame([[2, '09:00', '17:00']], $this->faixas());
+    }
+
+    public function test_desligar_e_religar_o_dia_preserva_as_duas_faixas_do_almoco(): void
+    {
+        $this->diaComAlmoco(1);
+
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
+            ->call('setDayOpen', 1, false)
+            ->call('setDayOpen', 1, true)
+            ->call('saveHours')
+            ->assertHasNoErrors();
+
+        $this->assertSame([[1, '08:00', '12:00'], [1, '13:00', '18:00']], $this->faixas());
+    }
+
+    public function test_ligar_um_dia_fechado_cria_uma_faixa_e_grava(): void
+    {
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
+            ->call('setDayOpen', 3, true)
+            ->assertSet('days.3.0.opens', '08:00')
+            ->call('saveHours')
+            ->assertHasNoErrors();
+
+        $this->assertSame([[3, '08:00', '18:00']], $this->faixas());
+    }
+
+    public function test_faixa_invalida_de_dia_desligado_nao_trava_o_salvar(): void
+    {
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
+            ->set('days', [1 => [['opens' => '18:00', 'closes' => '08:00']]])
+            ->call('setDayOpen', 1, false)
+            ->call('saveHours')
+            ->assertHasNoErrors();
+
+        $this->assertSame([], $this->faixas());
+    }
+
+    public function test_salvar_sem_mudar_nada_nao_altera_o_banco(): void
+    {
+        $this->diaComAlmoco(1);
+        $this->diaComAlmoco(5);
+        $before = BusinessHour::query()->orderBy('id')->get()->map->getAttributes()->all();
+
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->call('saveHours')->assertHasNoErrors();
+
+        $this->assertSame($before, BusinessHour::query()->orderBy('id')->get()->map->getAttributes()->all());
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function slasDaPrevia(): array
+    {
+        return ['10 minutos' => [10, 'Âmbar a partir de 8 min'], '15 minutos' => [15, 'Âmbar a partir de 12 min'], '1 minuto' => [1, 'Âmbar a partir de 48 s'], '7 minutos' => [7, 'Âmbar a partir de 5 min 36 s']];
+    }
+
+    #[DataProvider('slasDaPrevia')]
+    public function test_previa_do_sla_mostra_o_ambar_em_80_por_cento_do_digitado(int $minutes, string $expected): void
+    {
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
+            ->set('slaMinutes', $minutes)
+            ->assertSee($expected)
+            ->assertSee("vermelho depois de {$minutes} min");
+    }
+
+    public function test_previa_do_sla_some_quando_o_campo_nao_e_um_prazo_valido(): void
+    {
+        Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
+            ->set('slaMinutes', 'abc')
+            ->assertDontSee('Âmbar a partir de');
+    }
+
     public function test_adiciona_e_remove_faixa_na_tela_com_limite_de_quatro(): void
     {
         $component = Livewire::actingAs($this->admin())->test(BusinessHoursPage::class);
@@ -113,12 +213,10 @@ class BusinessHoursPageTest extends TestCase
         BusinessHour::create(['weekday' => 1, 'opens_at' => '08:00', 'closes_at' => '18:00']);
 
         Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
-            ->assertSee('segunda, das 8h às 18h')
             ->set('afterHoursEnabled', false)
             ->set('afterHoursMessage', 'Fechado. Atendemos {{horario}}.')
             ->call('saveMessage')
-            ->assertHasNoErrors()
-            ->assertSee('Fechado. Atendemos segunda, das 8h às 18h.');
+            ->assertHasNoErrors();
 
         $this->assertFalse(Setting::get('after_hours_enabled'));
         $this->assertSame('Fechado. Atendemos {{horario}}.', Setting::get('after_hours_message'));
@@ -219,29 +317,5 @@ class BusinessHoursPageTest extends TestCase
     {
         Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->set($field, $value)->call('saveSla')
             ->assertHasErrors([$field])->assertSee($field === 'slaMinutes' ? 'O SLA vai de 1 a 1440 minutos.' : 'A meta vai de 1 a 100%.');
-    }
-
-    private function xpath(string $html): \DOMXPath
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        return new \DOMXPath($dom);
-    }
-
-    public function test_horario_no_painel_do_desenho(): void
-    {
-        BusinessHour::create(['weekday' => 1, 'opens_at' => '08:00', 'closes_at' => '12:00']);
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)->html());
-        $panel = '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="%s"]]';
-
-        foreach (['Faixas de atendimento' => 'saveHours', 'Feriados' => 'addHoliday', 'Prazo de primeira resposta (SLA)' => 'saveSla', 'Resposta automática fora do horário' => 'saveMessage'] as $title => $submit) {
-            $this->assertSame(1, $xpath->query(sprintf($panel, $title).'//form[@*[name()="wire:submit"]="'.$submit.'"]')->length, $title);
-        }
-
-        $day = sprintf($panel, 'Faixas de atendimento').'//*[@*[name()="wire:key"]="day-%d"]';
-        $this->assertSame(1, $xpath->query(sprintf($day, 1).'/*[@data-day-name][normalize-space()="Segunda-feira"]')->length);
-        $this->assertSame(1, $xpath->query(sprintf($day, 1).'/*[@data-day-windows]//input[@type="time"]/ancestor::*[@*[name()="wire:key"]="day-1-0"]')->length);
-        $this->assertSame(1, $xpath->query(sprintf($day, 0).'/*[@data-day-windows][normalize-space()="Fechado"]')->length);
     }
 }

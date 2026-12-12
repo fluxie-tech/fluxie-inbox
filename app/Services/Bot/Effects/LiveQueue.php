@@ -11,6 +11,7 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Alerts\TicketAlerts;
+use App\Services\Team\UserActivity;
 
 /** A entrada do ticket na fila, com ou sem atribuição a uma pessoa. */
 final class LiveQueue
@@ -35,10 +36,19 @@ final class LiveQueue
         return $assigned;
     }
 
-    /** A pessoa, se ela existe, está ativa e atende o setor (ticket sem setor é de todos); senão nulo. */
+    /**
+     * A pessoa, se ela existe, está ativa, atende o setor (ticket sem setor é de todos) e está em uso; senão nulo. Sem uso há 10 min
+     * ou sem sinal nenhum (app fechado, ou cache limpo num deploy) conta como ausente: a conversa fica na fila do setor.
+     */
     public static function assignable(?User $user, ?Sector $sector): ?User
     {
-        return $user !== null && $user->active && $user->canHandleSector($sector?->id) ? $user : null;
+        if ($user === null || ! $user->active || ! $user->canHandleSector($sector?->id)) {
+            return null;
+        }
+
+        $lastUse = app(UserActivity::class)->lastUse($user);
+
+        return $lastUse === null || UserActivity::isAway($lastUse) ? null : $user;
     }
 
     /** Passa o ticket (já na fila) à pessoa; devolve o id dela, ou nulo se ele já tinha dono ou foi assumido antes. */
@@ -56,7 +66,7 @@ final class LiveQueue
     private function queue(?Sector $sector, bool $announce): void
     {
         if ($sector !== null) {
-            (new TransferTicket)($this->ticket, null, $sector, announce: $announce);
+            (new TransferTicket)($this->ticket, null, $sector, announce: $announce, endBot: false);
 
             return;
         }

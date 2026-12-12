@@ -15,7 +15,7 @@ final class NoteBody
      */
     public static function namesOf(array $ids): array
     {
-        return $ids === [] ? [] : array_values(User::query()->whereKey($ids)->get()->map(fn (User $u): string => $u->name)->all());
+        return $ids === [] ? [] : array_values(User::query()->whereKey($ids)->get(['name'])->map(fn (User $u): string => $u->name)->all());
     }
 
     public static function html(TicketNote $note): HtmlString
@@ -30,6 +30,7 @@ final class NoteBody
             return new HtmlString($html);
         }
 
+        // shortcut: nome com `*`, `_` ou `~` nas pontas perde o destaque (o WhatsAppText roda antes); subir com marcador opaco se alguém reclamar.
         // Nome mais longo primeiro: "@Ana Maria" não pode virar "@Ana" + " Maria".
         usort($names, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
         $pattern = '/(?<![\p{L}\p{N}])@('.implode('|', array_map(fn (string $n): string => preg_quote($n, '/'), $names)).')(?![\p{L}\p{N}])/u';

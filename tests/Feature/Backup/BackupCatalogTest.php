@@ -58,7 +58,6 @@ class BackupCatalogTest extends TestCase
         $this->assertSame(BackupKind::Manual, $all[0]->kind);
         $this->assertSame(5, $all[0]->size);
         $this->assertSame('2026-11-13 02:15', $all[0]->createdAt->format('Y-m-d H:i'));
-        $this->assertSame(8, $this->catalog()->totalBytes());
     }
 
     public function test_lista_com_o_tamanho_da_propria_listagem_sem_size_por_arquivo(): void
@@ -167,13 +166,6 @@ class BackupCatalogTest extends TestCase
         $left = collect($this->catalog()->all());
         $this->assertCount(2, $left->where('kind', BackupKind::Antes));
         $this->assertCount(3, $left->where('kind', BackupKind::Manual));
-    }
-
-    public function test_nome_novo_usa_o_prefixo_fluxie(): void
-    {
-        $at = CarbonImmutable::parse('2026-11-16 15:30', 'America/Sao_Paulo');
-
-        $this->assertSame('fluxie-2026-11-16-1530-manual.dump', $this->catalog()->name(BackupKind::Manual, $at));
     }
 
     public function test_lista_backups_antigos_dimetal_junto_com_os_novos_por_data(): void

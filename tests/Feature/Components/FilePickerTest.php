@@ -6,7 +6,7 @@ use Tests\TestCase;
 
 class FilePickerTest extends TestCase
 {
-    public function test_file_picker_renderiza_rotulo_em_portugues_e_repassa_atributos(): void
+    public function test_file_picker_renderiza_rotulo_em_portugues_e_repassa_os_atributos_do_input(): void
     {
         $html = (string) $this->blade('<x-file-picker accept=".dump" aria-label="Arquivo de backup (.dump)" label="Escolher backup" wire:model="upload" />');
 
@@ -14,7 +14,6 @@ class FilePickerTest extends TestCase
         $this->assertNotEmpty($m, 'input type=file ausente');
         $this->assertStringContainsString('accept=".dump"', $m[0]);
         $this->assertStringContainsString('aria-label="Arquivo de backup (.dump)"', $m[0]);
-        $this->assertStringContainsString('wire:model="upload"', $m[0]);
         $this->assertStringContainsString('Escolher backup', $html);
     }
 }

@@ -12,6 +12,12 @@ document.addEventListener('alpine:init', () => {
         set(id) {
             this.id = id;
         },
+
+        // O selo de não lidas some no clique; o próximo redesenho da Fila apaga o atributo.
+        open(id, el) {
+            this.set(id);
+            if (el.hasAttribute('data-seen-on-open')) el.setAttribute('data-read', '');
+        },
     });
 });
 
@@ -22,3 +28,9 @@ const hookCommit = () => window.Livewire.hook('commit', ({ component, fail }) =>
     if (component.name === 'inbox.inbox') fail(() => window.Alpine.store('openTicket').set(component.$wire.ticketId ?? null));
 });
 window.Livewire ? hookCommit() : document.addEventListener('livewire:init', hookCommit, { once: true });
+
+// Depois de Assumir, o card troca de seção: a Fila se redesenha (`queue-reveal`) e avisa (`queue-revealed`); aí a lista rola até ele
+// (só o necessário) para o atendente não perdê-lo de vista.
+window.addEventListener('queue-revealed', (event) => {
+    requestAnimationFrame(() => document.querySelector(`[wire\\:key="ticket-${event.detail.ticketId}"]`)?.scrollIntoView({ block: 'nearest' }));
+});

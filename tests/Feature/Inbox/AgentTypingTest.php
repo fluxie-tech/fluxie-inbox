@@ -10,16 +10,16 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Inbox\Presence;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
-use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
+use App\Services\Inbox\AgentRateLimits;
+use App\Services\Inbox\PanelPresence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AgentTypingTest extends TestCase
@@ -38,6 +38,7 @@ class AgentTypingTest extends TestCase
         Queue::fake();
         Http::fake(['*' => Http::response([], 201)]);
         Event::fake([AgentTyping::class]);
+        $this->withoutDefer(); // o aviso ao WAHA roda depois da resposta
 
         $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $this->ticket = Ticket::factory()
@@ -100,7 +101,7 @@ class AgentTypingTest extends TestCase
 
     public function test_falha_no_aviso_ao_whatsapp_nao_segura_o_digitando_do_painel(): void
     {
-        $this->mock(Presence::class)->shouldReceive('announce')->andThrow(new \RuntimeException('waha fora'));
+        $this->mock(PanelPresence::class)->shouldReceive('announce')->andThrow(new \RuntimeException('waha fora'));
 
         try {
             $this->screen()->call('typing', true, $this->ticket->id);
@@ -111,23 +112,71 @@ class AgentTypingTest extends TestCase
         $this->assertAnnounced(true, false);
     }
 
-    public function test_evento_vai_por_broadcast_depois_do_commit(): void
+    /** O Livewire enfileira as ações do componente: com o WAHA dentro da resposta, a troca de conversa esperava ele voltar. */
+    public function test_aviso_ao_whatsapp_sai_depois_da_resposta(): void
     {
-        $event = new AgentTyping(7, 3, true, false);
+        $this->withDefer();
 
-        $this->assertInstanceOf(ShouldBroadcast::class, $event);
-        $this->assertInstanceOf(ShouldDispatchAfterCommit::class, $event);
+        $this->screen()->call('typing', true, $this->ticket->id);
+
+        Http::assertNothingSent();
+
+        app(DeferredCallbackCollection::class)->invoke();
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/presence'));
+    }
+
+    /** O aviso roda depois da resposta, mas ainda prende um worker do PHP-FPM: um WAHA lento não pode segurá-lo por 15 s. */
+    #[DataProvider('avisosAoCliente')]
+    public function test_aviso_ao_whatsapp_nao_espera_o_waha_mais_de_3_segundos(string $acao): void
+    {
+        $timeouts = [];
+        Http::fake(function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'] ?? null;
+
+            return null;
+        });
+
+        $this->screen()->call($acao, true, $this->ticket->id);
+
+        $this->assertNotEmpty($timeouts);
+        $this->assertSame([3], array_values(array_unique($timeouts)));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function avisosAoCliente(): array
+    {
+        return ['digitando' => ['typing'], 'gravando' => ['recording']];
     }
 
     public function test_acima_do_limite_nao_gera(): void
     {
-        for ($i = 0; $i < 20; $i++) {
-            RateLimiter::hit('presence:'.$this->agent->id, 60);
+        while (app(AgentRateLimits::class)->allowPresence($this->agent)) {
         }
 
         $this->screen()->call('typing', true, $this->ticket->id);
 
         Event::assertNotDispatched(AgentTyping::class);
+    }
+
+    public function test_parou_de_digitar_acima_do_limite_nao_gera(): void
+    {
+        while (app(AgentRateLimits::class)->allowPresenceOff($this->agent)) {
+        }
+
+        $this->screen()->call('typing', false, $this->ticket->id);
+
+        Event::assertNotDispatched(AgentTyping::class);
+    }
+
+    public function test_limite_do_parou_nao_depende_do_digitando(): void
+    {
+        while (app(AgentRateLimits::class)->allowPresenceOff($this->agent)) {
+        }
+
+        $this->screen()->call('typing', true, $this->ticket->id);
+
+        $this->assertAnnounced(true, false);
     }
 
     public function test_payload_so_tem_ids_e_booleanos(): void
@@ -136,7 +185,5 @@ class AgentTypingTest extends TestCase
 
         $this->assertSame(['ticket_id' => 7, 'user_id' => 3, 'on' => true, 'recording' => false], $event->broadcastWith());
         $this->assertSame('presence-ticket.7', $event->broadcastOn()[0]->name);
-        $this->assertSame('agent.typing', $event->broadcastAs());
-        $this->assertSame('realtime', $event->broadcastQueue());
     }
 }

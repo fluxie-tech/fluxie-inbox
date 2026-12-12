@@ -10,9 +10,11 @@ use App\Models\Sector;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\WorkflowPublisher;
+use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AutomationIndexTest extends TestCase
@@ -33,21 +35,10 @@ class AutomationIndexTest extends TestCase
         return Livewire::actingAs($this->user)->test(Index::class);
     }
 
-    /** A Automação é uma página da barra lateral, não do hub de Configuração: sem a navegação de Configuração ao lado. */
-    public function test_a_pagina_nao_traz_a_navegacao_de_configuracao_mas_traz_o_titulo_e_o_botao(): void
-    {
-        $html = (string) $this->actingAs($this->user)->get('/automacao')->assertOk()->getContent();
-
-        $this->assertStringNotContainsString('<nav aria-label="Configuração"', $html);
-        $this->assertStringNotContainsString('data-test="settings-group-title"', $html);
-        $this->assertStringContainsString('Novo workflow', $html);
-        $this->assertStringContainsString('Workflows do pré-atendimento', $html);
-    }
-
     private function published(string $name = 'Fluxo A'): Workflow
     {
         $publisher = app(WorkflowPublisher::class);
-        $workflow = $publisher->create($name, $this->user, template: true);
+        $workflow = $publisher->create($name, $this->user, template: WorkflowTemplates::STANDARD);
         $publisher->publish($workflow, $this->user);
 
         return $workflow;
@@ -59,7 +50,26 @@ class AutomationIndexTest extends TestCase
         $this->actingAs($this->user)->get('/automacao')->assertOk()->assertSee('Automação');
     }
 
-    public function test_cria_workflow_vazio_e_do_modelo(): void
+    /** Decisão 30: abaixo de 1024 px a página é só o aviso e o caminho para a Fila (o CSS esconde o resto; o servidor serve a página igual). */
+    #[DataProvider('paginasDaAutomacao')]
+    public function test_pagina_da_automacao_traz_o_aviso_e_o_botao_para_a_fila(string $rota): void
+    {
+        $workflow = $this->published();
+        $url = $rota === 'automacao' ? route($rota) : route($rota, $workflow);
+
+        $this->actingAs($this->user)->get($url)
+            ->assertOk()
+            ->assertSee('A Automação abre só no computador')
+            ->assertSee('href="'.route('inbox').'"', false);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function paginasDaAutomacao(): array
+    {
+        return ['lista' => ['automacao'], 'editor' => ['automacao.editar']];
+    }
+
+    public function test_cria_automacao_vazia_e_do_modelo(): void
     {
         $this->page()->set('newName', 'Triagem')->set('template', 'em_branco')->call('create')->assertHasNoErrors();
         $this->page()->set('newName', 'Do modelo')->set('template', 'padrao')->call('create');
@@ -69,30 +79,18 @@ class AutomationIndexTest extends TestCase
         $this->assertCount(1, Workflow::query()->where('name', 'Triagem')->firstOrFail()->draft['nodes']);
     }
 
-    public function test_a_galeria_agrupa_os_modelos_em_basicos_e_por_segmento(): void
-    {
-        $html = $this->page()->call('$set', 'showNew', true)->html();
-        $positions = array_map(fn (string $text): int|false => strpos($html, $text), ['Básicos', 'Em branco', 'Atendimento padrão', 'Por segmento', 'Distribuidora']);
-
-        $this->assertNotContains(false, $positions);
-        $sorted = $positions;
-        sort($sorted);
-        $this->assertSame($sorted, $positions, 'grupos e modelos na ordem da galeria');
-    }
-
     public function test_criar_de_modelo_com_setor_faltando_avisa_quais(): void
     {
         Sector::factory()->create(['name' => 'Vendas']);
 
         $this->page()->set('newName', 'Distribuição')->set('template', 'distribuidora')->call('create')
             ->assertHasNoErrors()
-            ->assertSet('notice', 'Criado. Estes setores do modelo não existem aqui: Financeiro, SAC. Escolha o setor nos blocos Transferir.')
-            ->assertSee('Estes setores do modelo não existem aqui');
+            ->assertSet('notice', 'Criado. Estes setores do modelo não existem aqui: Financeiro, SAC. Escolha o setor nos blocos Transferir.');
 
         $this->assertSame(1, Workflow::query()->where('name', 'Distribuição')->count());
     }
 
-    public function test_abrir_novo_workflow_limpa_o_aviso_da_criacao_anterior(): void
+    public function test_abrir_nova_automacao_limpa_o_aviso_da_criacao_anterior(): void
     {
         $this->page()->set('newName', 'Distribuição')->set('template', 'distribuidora')->call('create')
             ->assertSet('notice', 'Criado. Estes setores do modelo não existem aqui: Vendas, Financeiro, SAC. Escolha o setor nos blocos Transferir.')
@@ -109,14 +107,9 @@ class AutomationIndexTest extends TestCase
         $this->page()->set('newName', 'Distribuição')->set('template', 'distribuidora')->call('create')->assertSet('notice', null);
     }
 
-    public function test_novo_workflow_lista_os_modelos_e_cria_o_escolhido(): void
+    public function test_nova_automacao_lista_os_modelos_e_cria_o_escolhido(): void
     {
-        $page = $this->page()->call('$set', 'showNew', true)
-            ->assertSet('template', 'padrao')
-            ->assertSee('Em branco')
-            ->assertSee('Atendimento padrão')
-            ->assertDontSee('Atendimento com horário')
-            ->assertSee('fora do expediente avisa o horário');
+        $page = $this->page()->call('$set', 'showNew', true)->assertSet('template', 'padrao');
 
         $page->set('newName', 'Antigo')->set('template', 'horario')->call('create')->assertHasErrors(['template']);
 
@@ -135,8 +128,17 @@ class AutomationIndexTest extends TestCase
             ['id' => 'c', 'type' => 'transferir', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $s4->id]],
         ], 'edges' => []]]);
 
-        $this->page()
-            ->assertSeeInOrder(['Fixos', '3 blocos', '2 setores', 'Outro padrão', '8 blocos', 'Padrão', '8 blocos']);
+        $summaries = $this->summaries();
+
+        $this->assertSame(['nodes' => 3, 'sectors' => 2], $summaries[Workflow::query()->where('name', 'Fixos')->value('id')]);
+        $this->assertSame(['nodes' => 8, 'sectors' => 2], $summaries[Workflow::query()->where('name', 'Padrão')->value('id')]);
+        $this->assertSame(['nodes' => 8, 'sectors' => 2], $summaries[Workflow::query()->where('name', 'Outro padrão')->value('id')]);
+    }
+
+    /** @return array<int, array{nodes: int, sectors: int}> resumo do rascunho por workflow, como o card recebe */
+    private function summaries(): array
+    {
+        return $this->page()->viewData('summaries')->all();
     }
 
     /** @param  list<int|string>  $fixed */
@@ -154,7 +156,7 @@ class AutomationIndexTest extends TestCase
         $sectors = Sector::factory()->count(5)->create();
         $this->flowWithMenu('Menu', [$sectors[0]->id]);
 
-        $this->page()->assertSee('5 setores');
+        $this->assertSame(5, array_values($this->summaries())[0]['sectors']);
     }
 
     public function test_setor_fora_do_menu_em_transferir_soma_uma_vez(): void
@@ -163,7 +165,7 @@ class AutomationIndexTest extends TestCase
         $hidden = Sector::factory()->create(['status' => SectorStatus::FORA_DO_MENU]);
         $this->flowWithMenu('Menu', [$hidden->id]);
 
-        $this->page()->assertSee('3 setores');
+        $this->assertSame(3, array_values($this->summaries())[0]['sectors']);
     }
 
     public function test_sem_menu_de_setores_conta_so_os_fixos(): void
@@ -173,7 +175,7 @@ class AutomationIndexTest extends TestCase
         $node = fn (string $i): array => ['id' => $i, 'type' => 'transferir', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $id]];
         Workflow::factory()->create(['name' => 'Fixos', 'draft' => ['nodes' => [$node('a'), $node('b')], 'edges' => []]]);
 
-        $this->page()->assertSee('1 setor')->assertDontSee('1 setores');
+        $this->assertSame(1, array_values($this->summaries())[0]['sectors']);
     }
 
     public function test_setor_id_string_no_rascunho_conta_uma_vez(): void
@@ -181,7 +183,7 @@ class AutomationIndexTest extends TestCase
         $sector = Sector::factory()->create();
         $this->flowWithMenu('Menu', [(string) $sector->id]);
 
-        $this->page()->assertSee('1 setor')->assertDontSee('2 setores');
+        $this->assertSame(1, array_values($this->summaries())[0]['sectors']);
     }
 
     public function test_setor_id_que_nao_e_inteiro_nao_conta(): void
@@ -197,7 +199,7 @@ class AutomationIndexTest extends TestCase
             range(0, 4),
         ), 'edges' => []]]);
 
-        $this->page()->assertSee('1 setor')->assertDontSee('2 setores')->assertDontSee('3 setores');
+        $this->assertSame(1, array_values($this->summaries())[0]['sectors']);
     }
 
     public function test_setor_desativado_ou_apagado_nao_conta_no_menu(): void
@@ -207,7 +209,7 @@ class AutomationIndexTest extends TestCase
         Sector::factory()->create()->delete();
         $this->flowWithMenu('Menu', []);
 
-        $this->page()->assertSee('1 setor')->assertDontSee('2 setores')->assertDontSee('3 setores');
+        $this->assertSame(1, array_values($this->summaries())[0]['sectors']);
     }
 
     public function test_setor_fixo_apagado_nao_conta(): void
@@ -217,21 +219,43 @@ class AutomationIndexTest extends TestCase
         $node = ['id' => 'a', 'type' => 'transferir', 'x' => 0, 'y' => 0, 'data' => ['setor_id' => $sector->id]];
         Workflow::factory()->create(['name' => 'Fixos', 'draft' => ['nodes' => [$node], 'edges' => []]]);
 
-        $this->page()->assertSee('1 bloco')->assertDontSee('1 setor');
+        $this->assertSame(['nodes' => 1, 'sectors' => 0], array_values($this->summaries())[0]);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function estados(): array
+    {
+        return [
+            'nunca publicado' => ['nunca', 'Rascunho'],
+            'publicado sem canal' => ['publicado', 'Publicado'],
+            'publicado e ligado a um canal' => ['ligado', 'Ativo'],
+        ];
+    }
+
+    #[DataProvider('estados')]
+    public function test_estado_do_cartao_vem_das_versoes_e_dos_canais(string $cenario, string $esperado): void
+    {
+        $workflow = $cenario === 'nunca' ? Workflow::factory()->create() : $this->published();
+        if ($cenario === 'ligado') {
+            Channel::factory()->create(['workflow_id' => $workflow->id]);
+        }
+
+        $this->assertSame($esperado, $this->page()->viewData('states')[$workflow->id]);
+    }
+
+    public function test_gatilho_cita_os_canais_ligados_a_automacao(): void
+    {
+        $workflow = $this->published();
+        Channel::factory()->create(['name' => 'Vendas', 'waha_session' => 'vendas', 'workflow_id' => $workflow->id]);
+        Channel::factory()->create(['name' => 'Suporte', 'waha_session' => 'suporte', 'workflow_id' => $workflow->id]);
+        Channel::factory()->create(['name' => 'Outro', 'waha_session' => 'outro']);
+
+        $this->assertSame('Toda conversa nova no WhatsApp Suporte e Vendas', $this->page()->viewData('triggers')[$workflow->id]);
     }
 
     public function test_nome_e_obrigatorio(): void
     {
         $this->page()->set('newName', '  ')->call('create')->assertHasErrors(['newName' => 'required']);
-    }
-
-    public function test_duplicar_e_apagar_ficam_juntos_sem_quebrar_linha(): void
-    {
-        Workflow::factory()->create(['name' => 'Original']);
-
-        $html = $this->page()->html();
-
-        $this->assertMatchesRegularExpression('/<div class="[^"]*flex-nowrap[^"]*">\s*<button[^>]*aria-label="Duplicar Original"[^>]*>.*?<\/button>\s*<button[^>]*aria-label="Apagar Original"/s', $html);
     }
 
     public function test_duplica_e_apaga(): void
@@ -251,7 +275,7 @@ class AutomationIndexTest extends TestCase
         $page = $this->page()->call('activate', $workflow->id, $channel->id);
         $this->assertSame($workflow->id, $channel->fresh()?->workflow_id);
 
-        $page->call('delete', $workflow->id)->assertSee('Desative o workflow nos canais antes de apagar.');
+        $page->call('delete', $workflow->id)->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Desative a automação nos canais antes de apagar.');
         $this->assertNotNull(Workflow::query()->find($workflow->id));
 
         $page->call('deactivate', $channel->id);
@@ -263,9 +287,16 @@ class AutomationIndexTest extends TestCase
         $workflow = Workflow::factory()->create();
         $channel = Channel::factory()->create();
 
-        $this->page()->call('activate', $workflow->id, $channel->id)->assertSee('Publique o workflow antes de ativá-lo em um canal.');
+        $this->page()->call('activate', $workflow->id, $channel->id)->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Publique a automação antes de ativá-la em um canal.');
 
         $this->assertNull($channel->fresh()?->workflow_id);
+    }
+
+    public function test_modelo_fora_da_lista_nao_cria_e_aponta_o_erro_no_modelo(): void
+    {
+        $this->page()->set('newName', 'Teste')->set('template', 'nao-existe')->call('create')->assertHasErrors('template');
+
+        $this->assertSame(0, Workflow::query()->count());
     }
 
     public function test_lista_versoes_com_quem_publicou_e_restaura_no_rascunho(): void
@@ -274,49 +305,12 @@ class AutomationIndexTest extends TestCase
         $first = $workflow->latestVersion();
         app(WorkflowPublisher::class)->saveDraft($workflow, ['nodes' => [], 'edges' => []], $this->user);
 
-        $page = $this->page()->call('toggle', $workflow->id)->assertSee('Versão 1')->assertSee($this->user->name);
+        $page = $this->page()->call('toggle', $workflow->id)->assertSet('expanded', $workflow->id);
+        $listed = $page->viewData('workflows')->firstWhere('id', $workflow->id)?->versions->first();
+        $this->assertSame(1, $listed?->number);
+        $this->assertSame($this->user->name, $listed?->publisher?->name);
         $page->call('restore', $workflow->id, $first?->id);
 
         $this->assertCount(8, $workflow->fresh()?->draft['nodes']);
-    }
-
-    private function xpath(string $html): \DOMXPath
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        return new \DOMXPath($dom);
-    }
-
-    public function test_automacao_no_painel_do_desenho(): void
-    {
-        $panel = fn (string $title): string => '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="'.$title.'"]]';
-
-        $empty = $this->xpath($this->page()->html());
-        $this->assertSame(1, $empty->query("//section[contains(concat(' ', normalize-space(@class), ' '), ' max-w-[120rem] ')]")->length);
-        $this->assertSame(1, $empty->query($panel('Workflows').'//*[@data-empty-state]')->length);
-
-        $workflow = Workflow::factory()->create(['name' => 'Fluxo X']);
-        $xpath = $this->xpath($this->page()->set('showNew', true)->html());
-        $this->assertSame(1, $xpath->query($panel('Workflows').'//*[@*[name()="wire:key"]="workflow-'.$workflow->id.'"]')->length);
-        $this->assertSame('1 workflow', trim($xpath->query($panel('Workflows').'//*[@data-panel-subtitle]')->item(0)?->textContent ?? ''));
-        $this->assertSame(1, $xpath->query($panel('Novo workflow').'//form[@*[name()="wire:submit"]="create"]')->length);
-
-        Workflow::factory()->create(['name' => 'Fluxo Y']);
-        $two = $this->xpath($this->page()->html());
-        $this->assertSame('2 workflows', trim($two->query($panel('Workflows').'//*[@data-panel-subtitle]')->item(0)?->textContent ?? ''));
-    }
-
-    /** O editor registra o `flowEditor` em `alpine:init` (flow-editor.js), que só dispara em carga completa: o link não pode navegar por SPA. */
-    public function test_link_editar_abre_o_editor_por_carga_completa(): void
-    {
-        app(WorkflowPublisher::class)->create('Triagem', $this->user, template: true);
-
-        $html = Livewire::actingAs($this->user)->test(Index::class)->html();
-
-        $link = collect(explode('<a ', $html))->first(fn (string $tag): bool => str_starts_with($tag, 'href="http://localhost/automacao/'));
-
-        $this->assertNotNull($link);
-        $this->assertStringNotContainsString('wire:navigate', explode('</a>', $link)[0]);
     }
 }

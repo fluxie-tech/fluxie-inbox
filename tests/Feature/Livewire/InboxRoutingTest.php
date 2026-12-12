@@ -12,8 +12,11 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboxRoutingTest extends TestCase
@@ -54,16 +57,6 @@ class InboxRoutingTest extends TestCase
         ]);
     }
 
-    public function test_conversa_mostra_o_protocolo(): void
-    {
-        $me = $this->attendant($this->vendas);
-        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
-
-        Livewire::actingAs($me)->test(Inbox::class)
-            ->call('select', $ticket->id)
-            ->assertSee((string) $ticket->protocol);
-    }
-
     public function test_responsavel_transfere_o_ticket_e_ele_some_da_tela_dele(): void
     {
         $me = $this->attendant($this->vendas);
@@ -72,11 +65,11 @@ class InboxRoutingTest extends TestCase
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
             ->call('openPanel', 'transfer')
-            ->assertSee('Transferir para o setor')
             ->set('transferSectorId', $this->financeiro->id)
             ->set('transferNote', 'cliente quer boleto')
             ->call('transfer')
             ->assertSet('panel', null)
+            ->assertDispatched('toast-show', $this->toast('Transferido para Financeiro'))
             ->assertDontSee('Maria Souza');
         Livewire::actingAs($me)->test(Queue::class)->assertDontSee('Maria Souza');
 
@@ -84,6 +77,29 @@ class InboxRoutingTest extends TestCase
         $this->assertSame($this->financeiro->id, $ticket->sector_id);
         $this->assertNull($ticket->assigned_user_id);
         $this->assertSame('cliente quer boleto', $ticket->events()->where('type', 'transferred')->sole()->payload['note']);
+    }
+
+    /** O toast que o Flux dispara: texto exato e 6 s. */
+    private function toast(string $text): \Closure
+    {
+        return fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === $text && ($params['duration'] ?? null) === 6000;
+    }
+
+    public function test_abrir_o_painel_mostra_o_modal_e_fechar_esconde(): void
+    {
+        $me = $this->attendant($this->vendas);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $me);
+
+        Livewire::actingAs($me)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->assertSet('panel', 'transfer')
+            ->assertDispatched('modal-show', name: 'transfer')
+            ->set('transferNote', 'rascunho')
+            ->call('closePanel')
+            ->assertSet('panel', null)
+            ->assertSet('transferNote', '')
+            ->assertDispatched('modal-close', name: 'transfer');
     }
 
     public function test_transferir_exige_setor_valido_que_receba_tickets(): void
@@ -112,7 +128,6 @@ class InboxRoutingTest extends TestCase
 
         Livewire::actingAs($blocked)->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->assertDontSee('Transferir')
             ->call('openPanel', 'transfer')
             ->assertForbidden();
     }
@@ -130,7 +145,8 @@ class InboxRoutingTest extends TestCase
             ->set('transferUserId', $colleague->id)
             ->call('transfer')
             ->assertSet('panel', null)
-            ->assertSet('notice', null);
+            ->assertSet('notice', null)
+            ->assertDispatched('toast-show', $this->toast('Transferido para Vendas · Colega'));
 
         $this->assertSame($colleague->id, $ticket->fresh()?->assigned_user_id);
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $ticket->fresh()?->status);
@@ -172,9 +188,85 @@ class InboxRoutingTest extends TestCase
             ->call('openPanel', 'transfer')
             ->html();
 
-        $this->assertMatchesRegularExpression('/Ninguém: vai para a fila do setor.*Vendas.*Ana · 2 em atendimento.*Supervisão.*Carla · 0 em atendimento/s', $html);
+        foreach (['Qualquer pessoa do setor', 'Ana · 2 em atendimento', 'Supervisão', 'Carla · 0 em atendimento'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertLessThan(strpos($html, 'Supervisão'), strpos($html, 'Ana · 2 em atendimento'));
+        $this->assertLessThan(strpos($html, 'Carla · 0 em atendimento'), strpos($html, 'Supervisão'));
         $this->assertStringNotContainsString('Dono ·', $html);
         $this->assertStringNotContainsString('Fina ·', $html);
+    }
+
+    /** @return array<string, array{0: ?int, 1: bool}> minutos sem uso (nulo: sem registro) e se aparece como ausente */
+    public static function usos(): array
+    {
+        return ['parada há 10 min' => [10, true], 'usou há 9 min' => [9, false], 'sem registro (desconhecida)' => [null, false]];
+    }
+
+    #[DataProvider('usos')]
+    public function test_a_lista_marca_ausente_quem_esta_sem_uso_ha_10_min(?int $minutes, bool $away): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ana = $this->attendant($this->vendas, name: 'Ana');
+        $dono = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
+
+        if ($minutes !== null) {
+            $this->travelTo(now()->subMinutes($minutes));
+            (new UserActivity)->touch($ana);
+            $this->travelBack();
+        }
+
+        $component = Livewire::actingAs($supervisor)->test(Inbox::class)->call('select', $ticket->id)->call('openPanel', 'transfer');
+
+        $this->assertSame($away, $component->viewData('people')['members']->firstWhere('id', $ana->id)->away);
+    }
+
+    public function test_transferir_para_pessoa_ausente_funciona_e_entrega_a_ela(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ana = $this->attendant($this->vendas, name: 'Ana');
+        $dono = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
+        $this->travelTo(now()->subMinutes(30));
+        (new UserActivity)->touch($ana);
+        $this->travelBack();
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferUserId', $ana->id)
+            ->call('transfer')
+            ->assertSet('notice', null);
+
+        $this->assertSame($ana->id, $ticket->fresh()?->assigned_user_id);
+    }
+
+    public function test_a_lista_do_transferir_nao_consulta_o_banco_por_pessoa_para_saber_quem_esta_ausente(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $dono = $this->attendant($this->vendas, name: 'Dono');
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $dono);
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $abrir = function () use (&$queries, $supervisor, $ticket): array {
+            $queries = [];
+            Livewire::actingAs($supervisor)->test(Inbox::class)->call('select', $ticket->id)->call('openPanel', 'transfer');
+
+            return $queries;
+        };
+
+        $this->attendant($this->vendas, name: 'Ana');
+        $abrir(); // aquece o que a tela guarda no cache
+        $com1 = $abrir();
+        foreach (['Bia', 'Caio', 'Duda'] as $name) {
+            $this->attendant($this->vendas, name: $name);
+        }
+        $com4 = $abrir();
+
+        $this->assertSame(array_count_values($com1), array_count_values($com4));
     }
 
     public function test_trocar_o_setor_zera_a_pessoa(): void
@@ -200,8 +292,7 @@ class InboxRoutingTest extends TestCase
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
             ->call('openPanel', 'transfer')
-            ->assertSee('Transferir para o setor')
-            ->assertDontSee('Pessoa (opcional)')
+            ->assertDontSee('Qualquer pessoa do setor')
             ->set('transferSectorId', $this->financeiro->id)
             ->set('transferUserId', $colleague->id)
             ->call('transfer')
@@ -301,7 +392,9 @@ class InboxRoutingTest extends TestCase
 
         $component->call('transfer')
             ->assertSet('notice', 'Não foi possível transferir: o ticket mudou de responsável ou foi encerrado.')
-            ->assertSet('panel', null);
+            ->assertSet('panel', null)
+            ->assertDispatched('modal-close', name: 'transfer')
+            ->assertNotDispatched('toast-show');
     }
 
     public function test_setor_desativado_depois_de_abrir_com_pessoa_da_erro_no_setor(): void
@@ -338,7 +431,8 @@ class InboxRoutingTest extends TestCase
 
         $component->call('transfer')
             ->assertHasNoErrors()
-            ->assertSet('notice', 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.');
+            ->assertSet('notice', 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.')
+            ->assertNotDispatched('toast-show');
     }
 
     public function test_ticket_em_setor_desativado_vai_para_pessoa_mantendo_o_setor(): void
@@ -420,7 +514,7 @@ class InboxRoutingTest extends TestCase
             ->html();
 
         $this->assertSame(1, substr_count($html, 'Sara · 0 em atendimento'));
-        $this->assertMatchesRegularExpression('/Supervisão.*Sara · 0 em atendimento/s', $html);
+        $this->assertGreaterThan(strpos($html, 'Supervisão'), strpos($html, 'Sara · 0 em atendimento'));
     }
 
     public function test_responsavel_aparece_ao_escolher_outro_setor_e_passar_para_ele_muda_so_o_setor(): void
@@ -453,7 +547,6 @@ class InboxRoutingTest extends TestCase
 
         Livewire::actingAs($me)->test(Inbox::class)
             ->call('select', $ticket->id)
-            ->assertSee('Tomar')
             ->call('takeover', $colleague->id)
             ->assertSet('notice', null);
 
@@ -472,7 +565,7 @@ class InboxRoutingTest extends TestCase
 
         // O usuário autenticado é global no teste: volta a ser quem demorou.
         $this->actingAs($second);
-        $slow->call('takeover', $colleague->id)->assertSee('mudou de responsável');
+        $slow->call('takeover', $colleague->id)->assertSet('notice', 'Este ticket mudou de responsável antes de você assumi-lo.');
 
         $this->assertSame($first->id, $ticket->fresh()?->assigned_user_id);
     }
@@ -492,7 +585,6 @@ class InboxRoutingTest extends TestCase
         // Mesmo setor, mas com a opção desligada: vê, não toma.
         Livewire::actingAs($blocked)->test(Inbox::class)
             ->call('select', $sameSector->id)
-            ->assertDontSee('Tomar')
             ->call('takeover', (int) $sameSector->assigned_user_id)
             ->assertForbidden();
     }

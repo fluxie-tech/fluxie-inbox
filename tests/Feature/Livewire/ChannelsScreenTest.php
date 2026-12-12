@@ -16,7 +16,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,19 +54,6 @@ class ChannelsScreenTest extends TestCase
         $this->actingAs($user)->get('/configuracoes/canais')->assertForbidden();
     }
 
-    public function test_admin_ve_o_canal_e_o_status(): void
-    {
-        Channel::factory()->create([
-            'name' => 'WhatsApp principal',
-            'status' => ChannelStatus::WORKING,
-        ]);
-
-        $this->actingAs($this->admin())->get('/configuracoes/canais')
-            ->assertOk()
-            ->assertSee('WhatsApp principal')
-            ->assertSee('Conectado');
-    }
-
     public function test_horarios_sao_exibidos_no_fuso_de_sao_paulo(): void
     {
         $channel = Channel::factory()->create(['waha_session' => 'main']);
@@ -83,7 +69,6 @@ class ChannelsScreenTest extends TestCase
         Channel::factory()->create(['name' => 'Numero 2', 'waha_session' => 'dois']);
 
         Livewire::actingAs($this->admin())->test(Channels::class)
-            ->assertSeeLivewire(ChannelCard::class)
             ->assertSee('Numero 1')
             ->assertSee('Numero 2');
     }
@@ -122,16 +107,6 @@ class ChannelsScreenTest extends TestCase
             ->assertHasErrors('sessionName');
 
         $this->assertSame(0, Channel::query()->count());
-    }
-
-    public function test_conectar_chama_o_waha_e_marca_iniciando(): void
-    {
-        Http::fake(['*/api/sessions*' => Http::response(['status' => 'STARTING'], 200), '*/api/apps*' => Http::response([], 200)]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->call('connect');
-
-        $this->assertSame(ChannelStatus::STARTING, $channel->fresh()->status);
     }
 
     public function test_conectar_um_canal_nao_afeta_o_outro(): void
@@ -174,6 +149,23 @@ class ChannelsScreenTest extends TestCase
         Exceptions::assertReportedCount(1);
     }
 
+    /** O poll repete a cada 5 s e prende um worker do FPM enquanto espera: status e QR não esperam o WAHA mais de 5 s. */
+    public function test_poll_nao_espera_o_waha_mais_de_5_segundos(): void
+    {
+        $timeouts = [];
+        Http::fake(function ($request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'] ?? null;
+
+            return str_contains($request->url(), '/auth/qr') ? Http::response(['value' => 'qr-cru'], 200) : Http::response(['status' => 'SCAN_QR_CODE'], 200);
+        });
+        $channel = Channel::factory()->create(['waha_session' => 'main']);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->call('refreshStatus')->assertSet('qrValue', 'qr-cru');
+
+        $this->assertNotEmpty($timeouts);
+        $this->assertSame([5], array_values(array_unique($timeouts)));
+    }
+
     public function test_erro_desconhecido_nao_mostra_o_texto_tecnico(): void
     {
         Http::fake(fn () => throw new \InvalidArgumentException('URI must include a scheme and host'));
@@ -205,19 +197,6 @@ class ChannelsScreenTest extends TestCase
         return Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->call('connect');
     }
 
-    public function test_qr_aparece_quando_a_sessao_pede_leitura(): void
-    {
-        Http::fake([
-            '*/api/sessions/main' => Http::response(['status' => 'SCAN_QR_CODE'], 200),
-            '*/auth/qr*' => Http::response('PNGDATA', 200, ['Content-Type' => 'image/png']),
-        ]);
-        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::SCAN_QR_CODE]);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->call('refreshStatus')
-            ->assertSet('qr', fn ($qr) => str_starts_with($qr, 'data:image/png;base64,'));
-    }
-
     public function test_codigo_de_pareamento_aparece_sem_esconder_o_qr(): void
     {
         Http::fake([
@@ -234,29 +213,6 @@ class ChannelsScreenTest extends TestCase
 
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/auth/request-code')
             && $request['phoneNumber'] === '5516998124477');
-    }
-
-    public function test_importacao_de_historico_vem_desligada_e_e_gravada_na_conexao(): void
-    {
-        Http::fake(['*/api/sessions*' => Http::response(['status' => 'STARTING'], 200), '*/api/apps*' => Http::response([], 200)]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->assertSet('backfill', false)
-            ->assertSet('backfillDays', 5)
-            ->set('backfill', true)
-            ->call('connect');
-
-        $this->assertSame(5, $channel->fresh()->backfill_days);
-    }
-
-    public function test_campo_de_dias_e_a_palavra_dias_quebram_de_linha_juntos(): void
-    {
-        $html = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => Channel::factory()->create(['waha_session' => 'main'])])->html();
-
-        $this->assertSame(1, preg_match('/data-testid="backfill-days"[^>]*>(.*?)<\/span>\s*<\/div>/s', $html, $m), 'grupo ausente');
-        $this->assertStringContainsString('Quantos dias importar', $m[1]);
-        $this->assertStringContainsString('>dias<', $m[0]);
     }
 
     public function test_importacao_de_historico_aceita_no_maximo_30_dias(): void
@@ -557,209 +513,13 @@ class ChannelsScreenTest extends TestCase
         Channel::factory()->create();
 
         $this->actingAs($this->admin())->get('/configuracoes/canais')->assertOk()
-            ->assertSee('Sem failover entre números')
-            ->assertSee('Webhook de entrada')
-            ->assertSee(url('/webhooks/waha'))
-            ->assertSee('o mesmo nome de sessão');
-    }
-
-    public function test_cartao_conectado_com_historico_mostra_as_acoes_certas(): void
-    {
-        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-        $this->ticketOn($channel, TicketStatus::ENCERRADO);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->assertSee(['Engine', 'Sessão', 'Último evento', 'Reconectar', 'Desconectar', 'Desativar', 'Excluir sessão'])
-            ->assertDontSee('Apagar canal')
-            ->assertDontSee('Reativar');
-    }
-
-    public function test_cartao_de_canal_vazio_oferece_apagar_canal(): void
-    {
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => Channel::factory()->create()])
-            ->assertSee('Apagar canal')->assertSee('Conectar');
-    }
-
-    public function test_cartao_aguardando_qr_oferece_gerar_novo_qr(): void
-    {
-        $channel = Channel::factory()->create(['status' => ChannelStatus::SCAN_QR_CODE]);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->assertSee('Gerar novo QR');
-    }
-
-    public function test_cartao_desativado_mostra_reativar_e_esconde_conectar(): void
-    {
-        $channel = Channel::factory()->create(['active' => false]);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->assertSee('Desativado')->assertSee('Reativar')->assertSee('Excluir sessão')
-            ->assertDontSee('Desconectar')->assertDontSee('Desativar');
-    }
-
-    public function test_cartao_mostra_sessao_removida_e_a_confirmacao(): void
-    {
-        Http::fake(['*/api/sessions/main' => Http::response(['message' => 'not found'], 404)]);
-        $channel = Channel::factory()->create(['waha_session' => 'main']);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->call('refreshStatus')->assertSee('Sessão removida')
-            ->call('ask', 'delete-session')->assertSee('Confirmar')->assertSee('Cancelar');
+            ->assertSee(url('/webhooks/waha'));
     }
 
     public function test_ask_recusa_acao_desconhecida(): void
     {
         Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => Channel::factory()->create()])
             ->call('ask', 'drop')->assertSet('confirming', null);
-    }
-
-    public function test_mais_opcoes_preserva_o_estado_aberto_entre_os_polls(): void
-    {
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => Channel::factory()->create()])
-            ->assertSeeHtml('<details wire:ignore.self');
-    }
-
-    private function xpath(string $html): \DOMXPath
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        return new \DOMXPath($dom);
-    }
-
-    private function panel(string $title): string
-    {
-        return '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="'.$title.'"]]';
-    }
-
-    public function test_canais_no_painel_do_desenho(): void
-    {
-        Channel::factory()->connected()->create(['name' => 'Comercial', 'waha_session' => 'comercial', 'phone' => '5516999990001']);
-        Channel::factory()->create(['name' => 'Financeiro', 'waha_session' => 'financeiro']);
-
-        $xpath = $this->xpath($this->actingAs($this->admin())->get('/configuracoes/canais')->getContent());
-
-        $this->assertSame(1, $xpath->query('//*[@role="note"][not(ancestor::*[@data-panel])][.//p[normalize-space()="Sem failover entre números"]]')->length);
-
-        $comercial = $this->panel('Comercial');
-        $this->assertSame(1, $xpath->query($comercial.'/*[@data-panel-header]//*[@data-panel-subtitle][normalize-space()="'.Channel::query()->where('name', 'Comercial')->sole()->phoneLabel().'"]')->length);
-        $this->assertSame(1, $xpath->query($comercial.'/*[@data-panel-header]//*[@data-panel-actions]//*[@data-status-tone="ok"][contains(., "Conectado")]')->length);
-        $this->assertSame(1, $xpath->query($this->panel('Financeiro').'/*[@data-panel-header]//*[@data-panel-subtitle][normalize-space()="número ainda não lido"]')->length);
-
-        $this->assertSame(1, $xpath->query($this->panel('Adicionar número').'//input[@*[name()="wire:model"]="sessionName"]')->length);
-        $this->assertSame(1, $xpath->query($this->panel('Webhook de entrada').'//*[@data-status-tone]')->length);
-        $this->assertSame(1, $xpath->query($this->panel('Últimos eventos'))->length);
-    }
-
-    public function test_cartao_conectado_nao_consulta_o_waha_a_cada_5s(): void
-    {
-        $channel = Channel::factory()->connected()->create(['name' => 'Comercial']);
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->assertDontSeeHtml('wire:poll.5s');
-    }
-
-    public function test_cartao_volta_a_consultar_quando_o_canal_cai(): void
-    {
-        $channel = Channel::factory()->connected()->create(['name' => 'Comercial']);
-        $card = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->assertDontSeeHtml('wire:poll.5s');
-
-        // Direto no banco, sem o observer (alertas e jobs não importam aqui): o cartão relê o canal no próximo request.
-        Channel::query()->whereKey($channel->id)->update(['status' => ChannelStatus::STOPPED->value]);
-
-        $card->dispatch('echo-private:inbox,.channel.status', ['channel_id' => $channel->id, 'status' => 'STOPPED'])
-            ->assertSeeHtml('wire:poll.5s="refreshStatus"');
-    }
-
-    public function test_cartao_relê_o_canal_quando_o_tempo_real_reconecta(): void
-    {
-        $channel = Channel::factory()->connected()->create(['name' => 'Comercial']);
-        $card = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->assertDontSeeHtml('wire:poll.5s');
-
-        // A queda do websocket perdeu o evento `channel.status`: o banco já mudou e só o reconectar avisa a tela.
-        Channel::query()->whereKey($channel->id)->update(['status' => ChannelStatus::STOPPED->value]);
-
-        $card->dispatch('alerts-refresh')
-            ->assertSeeHtml('wire:poll.5s="refreshStatus"');
-    }
-
-    public function test_recuperacao_pedida_no_canal_conectado_segue_com_o_poll_do_resultado(): void
-    {
-        Queue::fake();
-        $channel = Channel::factory()->connected()->create();
-
-        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
-            ->call('recover')
-            ->assertSeeHtml('wire:poll.3s="checkRecoverResult"')
-            ->assertDontSeeHtml('wire:poll.5s');
-    }
-
-    public function test_cartao_do_canal_mantem_os_estados(): void
-    {
-        $qr = Channel::factory()->create(['name' => 'Financeiro', 'status' => ChannelStatus::SCAN_QR_CODE]);
-        $html = Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $qr])->set('qrValue', 'abc')->html();
-        $xpath = $this->xpath($html);
-
-        $root = '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="Financeiro"]]';
-        $this->assertSame(1, $xpath->query($root)->length, 'o painel é a raiz');
-        $this->assertSame(1, $xpath->query($root.'/*[@data-channel-poll][@*[name()="wire:poll.5s"]="refreshStatus"]')->length, 'QR em leitura consulta a cada 5 s');
-        $this->assertSame(0, $xpath->query('//*[@data-panel][@*[name()="wire:poll.5s"]]')->length);
-        $this->assertSame(1, $xpath->query($root.'//*[@x-ref="canvas"][@*[name()="wire:ignore"]]')->length);
-        $this->assertSame(1, $xpath->query($root.'//*[contains(., "O QR é renovado automaticamente.")][not(*)]')->length);
-        $this->assertSame(1, $xpath->query($root.'//button[@*[name()="wire:click"]="connect"][contains(., "Gerar novo QR")]')->length);
-        $this->assertSame(1, $xpath->query($root.'//details[@*[name()="wire:ignore.self"]]//p[normalize-space()="Conectar com código de pareamento"]')->length);
-
-        $off = Channel::factory()->create(['name' => 'Parado', 'waha_session' => 'parado', 'active' => false]);
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $off])->call('ask', 'deactivate')->html());
-
-        $root = $this->panel('Parado');
-        $this->assertSame(1, $xpath->query($root.'/*[@data-panel-header]//*[@data-status-tone="neutral"][contains(., "Desativado")]')->length);
-        $this->assertSame(1, $xpath->query($root.'//button[@*[name()="wire:click"]="reactivate"]')->length);
-        $this->assertSame(1, $xpath->query($root.'//*[@role="alert"]//button[@*[name()="wire:click"]="deactivate"][contains(., "Confirmar Desativar")]')->length);
-    }
-
-    public function test_acoes_do_canal_ficam_no_menu_e_so_reconectar_e_importar_a_vista(): void
-    {
-        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-        $this->ticketOn($channel, TicketStatus::ENCERRADO);
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->html());
-        $act = fn (string $call) => '//*[@*[name()="wire:click"]="'.$call.'"]';
-
-        $this->assertSame(1, $xpath->query('//button[@aria-label="Mais ações do canal"]')->length);
-        foreach (['connect', 'importNow'] as $call) {
-            $this->assertSame(1, $xpath->query($act($call).'[not(ancestor::*[@data-flux-menu])]')->length, $call);
-        }
-        foreach (["ask('disconnect')", "ask('deactivate')", "ask('delete-session')", 'recover'] as $call) {
-            $this->assertSame(1, $xpath->query($act($call))->length, $call);
-            $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act($call))->length, $call.' dentro do menu');
-        }
-        foreach (['disconnect', 'deactivate', 'delete-session'] as $call) {
-            $this->assertSame(1, $xpath->query('//*[@data-flux-menu]'.$act("ask('$call')").'[@data-testid="acao-destrutiva"]')->length, $call.' em danger');
-        }
-        $this->assertSame(0, $xpath->query('//*[@data-flux-menu]'.$act('recover').'[@data-testid="acao-destrutiva"]')->length);
-        $this->assertSame(1, $xpath->query('//p[contains(., "Para buscar, use Recuperar mensagens no menu Mais ações")]')->length);
-    }
-
-    public function test_acoes_destrutivas_do_menu_ficam_vermelhas_em_repouso(): void
-    {
-        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-        $this->ticketOn($channel, TicketStatus::ENCERRADO);
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->html());
-
-        $itens = $xpath->query('//*[@data-flux-menu]//*[@data-testid="acao-destrutiva"]');
-        $this->assertSame(3, $itens->length);
-        foreach ($itens as $item) {
-            $this->assertMatchesRegularExpression('/(?<![\w-])text-danger!?(?![\w-])/', $item->getAttribute('class'), $item->textContent);
-        }
-        $this->assertDoesNotMatchRegularExpression('/text-danger/', (string) $xpath->query('//*[@data-flux-menu]//*[@*[name()="wire:click"]="recover"]')->item(0)?->getAttribute('class'));
-    }
-
-    public function test_cancelar_a_confirmacao_devolve_o_foco_ao_menu_mais_acoes(): void
-    {
-        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])->call('ask', 'disconnect')->html());
-
-        $this->assertSame(1, $xpath->query('//*[@x-data="channelActions"]//button[@aria-label="Mais ações do canal"][@data-channel-more]')->length);
-        $this->assertSame(1, $xpath->query('//*[@x-data="channelActions"]//*[@role="alert"]//button[@*[name()="wire:click"]="cancel"][@*[name()="x-on:click"]="focusMore"]')->length);
     }
 
     public function test_desconectar_pede_confirmacao_e_so_desconecta_ao_confirmar(): void

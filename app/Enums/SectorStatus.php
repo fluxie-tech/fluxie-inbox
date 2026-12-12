@@ -36,4 +36,13 @@ enum SectorStatus: string
     {
         return $this !== self::DESATIVADO;
     }
+
+    /** @return list<string> */
+    public static function receiving(): array
+    {
+        return array_values(array_map(
+            fn (self $status): string => $status->value,
+            array_filter(self::cases(), fn (self $status): bool => $status->receivesTickets()),
+        ));
+    }
 }

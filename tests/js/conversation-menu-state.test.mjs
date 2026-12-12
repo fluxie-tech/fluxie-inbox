@@ -157,6 +157,17 @@ test('trocar de bolha com o menu aberto nunca grava actionsOpen=false no caminho
     assert.equal(bubbles[2].button.aria, 'true');
 });
 
+test('fechar logo depois de abrir não deixa o menu aberto invisível', async () => {
+    const { component, bubbles } = swapRig();
+
+    const opening = component.openActions(bubbles[1], null);
+
+    component.closeActions();
+    await opening;
+
+    assert.equal(component.actionsOpen, false);
+});
+
 test('botão direito noutra bolha com o menu aberto também troca sem passar por false', async () => {
     const { component, bubbles, writes } = swapRig();
 
@@ -233,4 +244,15 @@ test('closeAll com os flutuantes escondidos ainda limpa o hoverId', () => {
     component.closeAll();
 
     assert.equal(component.hoverId, null);
+});
+
+test('o "editada ·" abre e fecha o "Antes:" só da mensagem dele', () => {
+    const { component } = menu({ messageMenu: '7' });
+
+    component.toggleBefore(7);
+    component.toggleBefore(8);
+    assert.deepEqual([component.isBefore(7), component.isBefore(8), component.isBefore(9)], [true, true, false]);
+
+    component.toggleBefore(7);
+    assert.deepEqual([component.isBefore(7), component.isBefore(8)], [false, true]);
 });

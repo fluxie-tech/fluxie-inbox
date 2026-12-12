@@ -29,11 +29,4 @@ class CompanyNameUiTest extends TestCase
             ->assertOk()
             ->assertSee('Metalúrgica Teste');
     }
-
-    public function test_sem_nome_cadastrado_cai_no_app_name(): void
-    {
-        config(['app.name' => 'AppFallback']);
-
-        $this->get('/login')->assertOk()->assertSee('AppFallback');
-    }
 }

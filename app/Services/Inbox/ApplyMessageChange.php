@@ -80,33 +80,49 @@ class ApplyMessageChange
             return true;
         }
 
-        $target = $this->find($event, $messageId);
+        $actionId = is_string($data['id'] ?? null) ? Message::waKey($data['id']) : null;
+        $changed = $this->applyEdit($event, $messageId, $body, $actionId);
 
-        if ($target === null) {
+        if ($changed === null) {
             return false;
         }
 
-        $actionId = is_string($data['id'] ?? null) ? Message::waKey($data['id']) : null;
+        if ($changed !== false) {
+            MessageStatusChanged::dispatch($changed);
+        }
 
-        // Trava a linha: o mesmo evento repetido pelo WAHA (mesmo tarde, depois de outras edições) não vale duas vezes.
-        $changed = DB::transaction(function () use ($target, $body, $actionId): bool {
-            $locked = Message::query()->lockForUpdate()->findOrFail($target->id);
+        return true;
+    }
+
+    /**
+     * Trava a linha: o mesmo evento repetido pelo WAHA (mesmo tarde, depois de outras edições) não vale duas vezes.
+     * Devolve null (mensagem ainda não gravada), false (nada mudou) ou a mensagem já alterada.
+     */
+    private function applyEdit(WahaEvent $event, string $waId, string $body, ?string $actionId): Message|false|null
+    {
+        $channelId = $event->channel_id;
+
+        if ($channelId === null) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($channelId, $waId, $body, $actionId): Message|false|null {
+            $locked = Message::query()->waMessage($channelId, Message::waKey($waId))->lockForUpdate()->first();
+
+            if ($locked === null) {
+                return null;
+            }
 
             if ($locked->body === $body || ($actionId !== null && MessageEdit::query()->where('action_id', $actionId)->exists())) {
                 return false;
             }
 
-            MessageEdit::query()->create(['message_id' => $locked->id, 'previous_body' => $locked->body, 'edited_at' => now(), 'action_id' => $actionId]);
-            $locked->update(['body' => $body, 'edited_at' => now()]);
+            $now = now();
+            MessageEdit::query()->create(['message_id' => $locked->id, 'previous_body' => $locked->body, 'edited_at' => $now, 'action_id' => $actionId]);
+            $locked->update(['body' => $body, 'edited_at' => $now]);
 
-            return true;
+            return $locked;
         });
-
-        if ($changed) {
-            MessageStatusChanged::dispatch($target->refresh());
-        }
-
-        return true;
     }
 
     public function revoked(WahaEvent $event): bool
@@ -179,7 +195,7 @@ class ApplyMessageChange
 
     private function find(WahaEvent $event, string $waId): ?Message
     {
-        return Message::query()->where('channel_id', $event->channel_id)->where('wa_message_id', Message::waKey($waId))->first();
+        return $event->channel_id === null ? null : Message::query()->waMessage($event->channel_id, Message::waKey($waId))->first();
     }
 
     private function time(mixed $timestamp): CarbonImmutable

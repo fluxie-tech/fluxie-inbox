@@ -1,5 +1,5 @@
 {{-- O laço da conversa, de quem inclui: `$timeline` (montado por ele), `$quoted` (wa_message_id => id das citadas com âncora), `$hasLead` (a página tem
-     item antes dela: a primeira linha leva a folga de linha do meio) e `$resendOn` (o componente que responde ao Reenviar). --}}
+     item antes dela: a primeira linha leva a folga de linha do meio) e `$resendOn` (o componente que responde ao Tentar de novo). --}}
 @php
     $firstGap = ! ($hasLead ?? false);
 @endphp
@@ -10,6 +10,16 @@
             <span class="h-px flex-1 bg-ink-3/40"></span>
             <span>{{ $row->dayLabel }}</span>
             <span class="h-px flex-1 bg-ink-3/40"></span>
+        </div>
+        @continue
+    @endif
+
+    @if ($row->kind === 'event')
+        {{-- Evento de sistema: linha central de 12 px em ink-3, com ícone micro e a hora (02-componentes.md). A chave segue o id do evento. --}}
+        <div wire:key="event-{{ $row->item->id }}" data-testid="event-line" class="flex items-center justify-center gap-1.5 px-3 py-1 text-center text-xs text-ink-3 {{ $loop->first && $firstGap ? '' : 'mt-2' }}">
+            <flux:icon.arrow-path-rounded-square variant="micro" class="size-3 shrink-0" aria-hidden="true" />
+            <span>{{ $row->sentence }}</span>
+            <time class="tabular-nums" datetime="{{ $row->item->created_at->toIso8601String() }}">{{ $row->time }}</time>
         </div>
         @continue
     @endif
@@ -25,7 +35,7 @@
 
     <div wire:key="message-{{ $message->id }}" @if (($animate ?? false) && $recentIds->contains($message->id)) wire:transition="message-{{ $message->id }}" @endif id="message-{{ $message->id }}" @class(['msg-row', 'msg-row--out' => $v->out, 'msg-row--react' => $message->reactions->isNotEmpty() && ! $v->sticker, 'msg-row--cont' => $row->continues, 'msg-row--first' => ! $row->continues && $loop->first && $firstGap])>
         {{-- Folga igual dos dois lados (px-3). Com mouse o menu e a reação são os botões flutuantes da conversa, que seguem o mouse; o botão mínimo da bolha só aparece no foco do teclado. Só no toque (sem hover) o botão mínimo fica sempre visível e pe-9 reserva o espaço dele. --}}
-        <div data-bubble @class(['bubble', 'bubble--sticker' => $v->sticker, 'bubble--tail' => $v->tail, 'bubble--out' => $v->out, 'bubble--bot' => ! $v->sticker && ! $v->outside && $message->origin === \App\Enums\MessageOrigin::BOT, 'bubble--outside' => ! $v->sticker && $v->outside, 'bubble--menu' => $v->hasMenu && ! $v->sticker]) @if ($v->tail) data-tail @endif @if ($v->sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($v->hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @if ($v->menuOverMedia) data-over-media @endif @if ($v->canReact) data-react @endif @if ($v->hasText) data-body="{{ $message->body }}" @endif @if ($v->canNote) data-note @endif @if ($v->canEdit) data-edit @endif @if ($v->canRevoke) data-revoke @endif @if ($v->out) data-out @endif data-sent="{{ $message->sent_at->timezone($tz)->format('d/m H:i') }}" @if ($v->out && $message->delivered_at) data-delivered="{{ $message->delivered_at->timezone($tz)->format('d/m H:i') }}" @endif @if ($v->out && $message->read_at) data-read="{{ $message->read_at->timezone($tz)->format('d/m H:i') }}" @endif @endif>
+        <div data-bubble @class(['bubble', 'bubble--sticker' => $v->sticker, 'bubble--tail' => $v->tail, 'bubble--out' => $v->out, 'bubble--bot' => ! $v->sticker && ! $v->outside && $message->origin === \App\Enums\MessageOrigin::BOT, 'bubble--outside' => ! $v->sticker && $v->outside, 'bubble--menu' => $v->hasMenu && ! $v->sticker]) @if ($v->tail) data-tail @endif @if ($v->sticker) data-testid="sticker-standalone" @endif @if ($row->continues) data-continues="1" @endif @if ($v->hasMenu) data-message-menu="{{ $message->id }}" tabindex="-1" @if ($v->menuOverMedia) data-over-media @endif @if ($v->canReact) data-react @endif @if ($v->hasText) data-body="{{ $message->body }}" @endif @if ($v->hasMenu && $v->hasText) data-note @endif @if ($v->canEdit) data-edit @endif @if ($v->canRevoke) data-revoke @endif @if ($v->out) data-out @endif data-sent="{{ $row->stamps['sent'] }}" @if ($row->stamps['delivered']) data-delivered="{{ $row->stamps['delivered'] }}" @endif @if ($row->stamps['read']) data-read="{{ $row->stamps['read'] }}" @endif @endif>
             @if ($v->hasMenu)
                 {{-- O único botão nativo da bolha, o primeiro filho (chave `mb-`: nada se insere antes dele e o foco e o `aria-expanded` sobrevivem ao morph). Invisível até o foco; o ícone vem do CSS. O menu é o único da raiz e lê os `data-*` desta bolha. --}}
                 <button type="button" wire:key="mb-{{ $message->id }}" wire:ignore.self data-menu-button class="bubble-menu" aria-haspopup="menu" aria-label="Ações da mensagem"></button>
@@ -42,13 +52,13 @@
 
             @if ($message->origin === \App\Enums\MessageOrigin::BOT)
                 <div class="px-1.5 py-[3px]">
-                    <p class="mb-0.5 font-mono text-xs tracking-wide text-bot uppercase">Automação · resposta automática</p>
+                    <p class="mb-0.5 flex items-center gap-1 text-xs font-semibold text-bot"><flux:icon.cpu-chip variant="micro" class="size-3.5" aria-hidden="true" />Automação</p>
                 </div>
             @endif
 
             @if ($v->outside)
                 <div class="px-1.5 py-[3px]">
-                    <p class="flex items-center gap-1 text-xs text-ink-2"><flux:icon.device-phone-mobile class="size-3.5" />Enviada pelo celular</p>
+                    <p class="flex items-center gap-1 text-xs text-ink-2"><flux:icon.device-phone-mobile class="size-3.5" />Pelo celular da empresa</p>
                 </div>
             @endif
 
@@ -64,7 +74,7 @@
                 </div>
             @endif
 
-            @if ($message->hasMedia() || in_array($message->type, ['view_once', 'location', 'contact'], true))
+            @if ($v->mediaKind !== 'none')
                 <div wire:key="media-{{ $message->id }}" class="contents">
                     @include('livewire.inbox.media', ['message' => $message])
                 </div>
@@ -95,10 +105,11 @@
             @endif
 
             @if ($message->edits->isNotEmpty())
-                <div class="px-1.5 py-[3px]">
+                {{-- Recolhido até o "editada ·" da hora abrir; o texto anterior fica no HTML. --}}
+                <div id="before-{{ $message->id }}" x-cloak x-show="isBefore({{ $message->id }})" class="px-1.5 py-[3px]">
                     <div class="space-y-0.5 border-l-2 border-line pl-2 text-xs text-ink-2">
                         @foreach ($message->edits as $edit)
-                            <p class="break-words whitespace-pre-wrap"><span class="font-mono text-xs uppercase">Antes:</span> {{ $edit->previous_body }}</p>
+                            <p class="break-words whitespace-pre-wrap"><span class="font-semibold">Antes:</span> {{ $edit->previous_body }}</p>
                         @endforeach
                     </div>
                 </div>
@@ -122,11 +133,11 @@
 
             @if ($v->resend === 'safe')
                 <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }}, true)">Reenviar</button>
+                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }})">Tentar de novo</button>
                 </div>
             @elseif ($v->resend === 'confirm')
                 <div class="px-1.5 py-[3px]">
-                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }}, true)" data-confirm="Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de reenviar. Reenviar mesmo assim?" data-confirm-label="Reenviar" data-confirm-tone="primary">Reenviar</button>
+                    <button type="button" class="bubble-action" wire:click="{{ $resendOn ?? '$parent' }}.resend({{ $message->id }})">Tentar de novo</button>
                 </div>
             @endif
 

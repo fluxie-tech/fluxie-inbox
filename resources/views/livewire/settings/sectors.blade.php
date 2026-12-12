@@ -1,28 +1,32 @@
-<x-settings-page route="configuracoes.setores" title="Setores" subtitle="Ativo aparece no menu e recebe tickets. Fora do menu não aparece no menu, mas continua recebendo transferências. Desativado não recebe nada novo; o histórico permanece. Só dá para apagar um setor sem uso." width="wide">
+<x-settings-page route="configuracoes.setores" title="Setores" subtitle="Ativo aparece no menu e recebe tickets. Fora do menu não aparece no menu, mas continua recebendo transferências. Desativado não recebe nada novo; o histórico permanece. Só dá para apagar um setor sem uso. A lista segue a ordem do menu da Automação.">
     <div class="mt-6 space-y-5">
         <x-panel title="Novo setor">
-            <form wire:submit="create($wire.newName)" class="flex flex-wrap items-end gap-2 p-4">
+            <form wire:submit="create($wire.newName)" class="flex flex-wrap items-start gap-2 p-4">
                 <div class="min-w-48 flex-1">
                     <flux:input size="sm" wire:model="newName" label="Nome" placeholder="Ex.: Logística" maxlength="60" autocomplete="off" />
                 </div>
-                <flux:button type="submit" variant="primary" size="sm" icon="plus">Criar setor</flux:button>
+                <flux:button type="submit" variant="primary" size="sm" icon="plus" class="sm:mt-6.5">Criar setor</flux:button>
             </form>
         </x-panel>
 
-        <x-panel title="Setores" subtitle="Na ordem do menu da Automação">
+        <x-panel>
             <ul>
                 @foreach ($sectors as $sector)
                     <li class="border-b border-line px-4 py-3 last:border-b-0" wire:key="sector-{{ $sector->id }}">
                         <div class="flex flex-wrap items-center gap-3">
-                            <div class="flex flex-col">
+                            <div class="flex flex-col pointer-coarse:flex-row pointer-coarse:gap-5">
                                 <flux:button size="xs" variant="subtle" icon="chevron-up" wire:click="move({{ $sector->id }}, 'up')" aria-label="Subir {{ $sector->name }}" />
                                 <flux:button size="xs" variant="subtle" icon="chevron-down" wire:click="move({{ $sector->id }}, 'down')" aria-label="Descer {{ $sector->name }}" />
                             </div>
 
-                            <div class="min-w-36 flex-1" x-data="sectorRow(@js($sector->name))">
+                            <div class="min-w-36 flex-1" x-data="inlineRename(@js($sector->name))">
                                 <p x-show="! editing" class="flex items-center gap-1 text-sm font-semibold text-ink">
                                     <span class="me-1 tabular-nums text-xs text-ink-3">{{ $loop->iteration }}</span>
                                     <span class="truncate">{{ $sector->name }}</span>
+                                    @if ($sector->status === \App\Enums\SectorStatus::DESATIVADO)
+                                        <x-status-badge :tone="$sector->status->tone()">{{ $sector->status->label() }}</x-status-badge>
+                                    @endif
+                                    <span class="ms-1 text-xs font-normal text-ink-3">{{ $sector->users_count }} {{ $sector->users_count === 1 ? 'pessoa' : 'pessoas' }}</span>
                                     <flux:button size="xs" variant="subtle" icon="pencil-square" class="min-h-6! min-w-6!" x-on:click="start()" aria-label="Renomear {{ $sector->name }}" />
                                 </p>
                                 <form x-show="editing" x-cloak class="flex items-center gap-1" x-on:submit.prevent="save({{ $sector->id }})" x-on:keydown.escape="cancel(@js($sector->name))">
@@ -32,7 +36,7 @@
                                 </form>
                             </div>
 
-                            <div class="w-44">
+                            <div class="w-44" wire:key="status-{{ $sector->id }}-{{ $refusals }}">
                                 <flux:select size="sm" :value="$sector->status->value" wire:change="setStatus({{ $sector->id }}, $event.target.value)" aria-label="Estado de {{ $sector->name }}">
                                     @foreach ($statuses as $status)
                                         <flux:select.option :value="$status->value" :selected="$status === $sector->status">{{ $status->label() }}</flux:select.option>

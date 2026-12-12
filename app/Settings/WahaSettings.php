@@ -29,11 +29,6 @@ final class WahaSettings
         return self::config('services.waha.webhook_url') ?: url('/webhooks/waha');
     }
 
-    public static function isConfigured(): bool
-    {
-        return self::baseUrl() !== '' && self::apiKey() !== '';
-    }
-
     private static function config(string $key): string
     {
         $value = config($key);

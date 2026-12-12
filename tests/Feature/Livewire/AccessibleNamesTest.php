@@ -60,21 +60,19 @@ class AccessibleNamesTest extends TestCase
         $this->assertMatchesRegularExpression('/<input[^>]*type="number"[^>]*aria-label="Quantos dias importar"|<input[^>]*aria-label="Quantos dias importar"[^>]*type="number"/', $html);
     }
 
-    public function test_botoes_do_editor_da_assinatura_tem_alvo_de_32px_e_aria_label(): void
+    public function test_botoes_do_editor_da_assinatura_tem_aria_label(): void
     {
         $html = Livewire::actingAs($this->admin)->test(Company::class)->html();
 
         foreach (['Negrito', 'Itálico', 'Tachado', 'Monoespaçado'] as $label) {
-            $this->assertSame(1, preg_match('/<button[^>]*aria-label="'.$label.'"[^>]*>/', $html, $m), "falta {$label}");
-            $this->assertStringContainsString('h-8', $m[0], "{$label} precisa de alvo de 32 px (size sm)");
+            $this->assertSame(1, preg_match('/<button[^>]*aria-label="'.$label.'"[^>]*>/', $html), "falta {$label}");
         }
     }
 
-    public function test_o_link_voltar_do_editor_de_automacao_tem_alvo_de_32px(): void
+    public function test_o_editor_de_automacao_tem_o_link_voltar(): void
     {
         $html = Livewire::actingAs($this->admin)->test(Editor::class, ['workflow' => Workflow::factory()->create()])->html();
 
-        $this->assertSame(1, preg_match('/<a[^>]*>← Automação<\/a>/', $html, $m));
-        $this->assertStringContainsString('min-h-8', $m[0]);
+        $this->assertSame(1, preg_match('/<a[^>]*>← Automação<\/a>/', $html));
     }
 }

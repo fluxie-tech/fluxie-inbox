@@ -42,7 +42,6 @@ class Cutover
             $run->inMaintenance = false;
             // Daqui o sistema grava no banco novo: uma falha nos passos seguintes não pode desfazer a troca.
             $run->swapped = false;
-            $run->committed = true;
         });
 
         $this->progress->step('recover', function () use ($run): void {

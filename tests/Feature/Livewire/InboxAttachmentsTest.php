@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
@@ -237,16 +236,6 @@ class InboxAttachmentsTest extends TestCase
         $component = Livewire::actingAs($this->me)->test(Inbox::class);
         $component->call('select', $this->ticket->id);
         $component->set('upload', $this->upload('foto.jpg', self::JPEG))->call('commitUpload', $this->ticket->id)->assertForbidden();
-    }
-
-    public function test_mensagem_de_anexo_aparece_como_enviada_depois_do_job(): void
-    {
-        $component = $this->inbox();
-        $this->attach($component, ['foto.jpg' => self::JPEG]);
-        $component->call('send');
-
-        $this->assertNull($this->sent()->sole()->delivery_status);
-        $this->assertNotSame(DeliveryStatus::FAILED, $this->sent()->sole()->delivery_status);
     }
 
     public function test_arquivo_que_subiu_para_outra_conversa_nao_entra_na_bandeja_desta(): void

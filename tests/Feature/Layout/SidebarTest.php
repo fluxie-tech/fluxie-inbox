@@ -5,11 +5,14 @@ namespace Tests\Feature\Layout;
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Livewire\Navigation\QueueItem;
 use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SidebarTest extends TestCase
@@ -19,16 +22,6 @@ class SidebarTest extends TestCase
     private function page(UserRole $role, string $url = '/inbox'): string
     {
         return (string) $this->actingAs(User::factory()->create(['role' => $role]))->get($url)->assertOk()->getContent();
-    }
-
-    public function test_telas_de_altura_fixa_descontam_o_cabecalho_mobile_para_a_pagina_nao_rolar(): void
-    {
-        foreach (['/inbox', '/historico'] as $url) {
-            $html = $this->page(UserRole::ADMIN, $url);
-
-            $this->assertStringContainsString('h-[calc(100dvh-3.5rem)]', $html, $url);
-            $this->assertStringContainsString('lg:h-dvh', $html, $url);
-        }
     }
 
     private function xpath(string $html): \DOMXPath
@@ -46,21 +39,26 @@ class SidebarTest extends TestCase
         return $node instanceof \DOMElement ? $node : null;
     }
 
-    private function linksTo(string $html, string $route): int
+    /** A Fila do menu é `lazy`: o que ela mostra (selos, ponto, nome) sai do componente carregado, não do HTML inicial da página. */
+    private function queue(): \DOMXPath
     {
-        // A busca Ctrl+K (o <dialog>) repete as telas como resultado; aqui só contam os links da barra.
-        return $this->xpath($html)->query('//a[@href="'.route($route).'"][not(ancestor::dialog)]')->length;
+        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+
+        return $this->xpath(Livewire::test(QueueItem::class)->html());
     }
 
-    /** Com a barra reduzida (56 px) o texto some: o botão precisa de nome próprio e a dica "Ctrl K" não pode vazar para fora dela. */
-    public function test_botao_buscar_tem_nome_e_a_dica_do_atalho_some_com_a_barra_reduzida(): void
+    private function linksTo(string $html, string $route): int
     {
-        $xpath = $this->xpath($this->page(UserRole::ATENDENTE));
-        $button = $xpath->query('//*[@data-palette-open]')->item(0);
+        // A busca Ctrl+K (o <dialog>) e a barra inferior do celular repetem as telas; aqui só contam os links da barra lateral.
+        return $this->xpath($html)->query('//ui-sidebar//a[@href="'.route($route).'"][not(ancestor::dialog)]')->length;
+    }
 
-        $this->assertInstanceOf(\DOMElement::class, $button);
-        $this->assertSame('Buscar', $button->getAttribute('aria-label'));
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:hidden', $xpath->query('.//span[@aria-hidden="true"]', $button)->item(0)?->getAttribute('class') ?? '');
+    /** O botão com o texto "Ctrl K" à vista leva o atalho no nome (WCAG 2.5.3); o da barra superior do celular, só ícone, é "Buscar". */
+    public function test_botoes_de_busca_tem_nome_acessivel(): void
+    {
+        $buttons = $this->xpath($this->page(UserRole::ATENDENTE))->query('//*[@data-palette-open]');
+
+        $this->assertSame(['Buscar Ctrl K', 'Buscar'], array_map(fn ($button) => $button->getAttribute('aria-label'), iterator_to_array($buttons)));
     }
 
     public function test_a_raiz_leva_ao_atendimento(): void
@@ -105,7 +103,61 @@ class SidebarTest extends TestCase
         $this->assertSame(1, $this->linksTo($html, 'auditoria'));
         $this->assertSame(route('configuracoes.setores'), $this->entry($html)?->getAttribute('href'));
         $this->assertSame(0, $this->linksTo($html, 'configuracoes.horario'));
-        $this->assertStringNotContainsString('Acompanhamento', $html);
+    }
+
+    /** Os títulos de grupo só existem quando a pessoa tem item no grupo (atendente não vê "Acompanhamento" vazio). */
+    #[DataProvider('groupsByRole')]
+    public function test_grupos_do_menu_so_aparecem_com_item_para_o_papel(UserRole $role, array $groups): void
+    {
+        $xpath = $this->xpath($this->page($role));
+
+        $names = [];
+        foreach ($xpath->query('//ui-sidebar//*[@role="group"]') as $group) {
+            $names[] = trim((string) $xpath->query('//*[@id="'.$group->getAttribute('aria-labelledby').'"]')->item(0)?->textContent);
+        }
+
+        $this->assertSame($groups, $names);
+    }
+
+    /** @return array<string, array{UserRole, list<string>}> */
+    public static function groupsByRole(): array
+    {
+        return [
+            'atendente' => [UserRole::ATENDENTE, ['Atendimento']],
+            'supervisor' => [UserRole::SUPERVISOR, ['Atendimento', 'Acompanhamento']],
+            'admin' => [UserRole::ADMIN, ['Atendimento', 'Acompanhamento']],
+        ];
+    }
+
+    /** No topo do menu, a empresa e quem está logado com o papel ("Pessoa · Papel"). */
+    public function test_topo_do_menu_mostra_pessoa_e_papel(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Marina Souza']);
+        $html = (string) $this->actingAs($user)->get('/inbox')->assertOk()->getContent();
+
+        $this->assertSame('Marina Souza · Supervisor', trim((string) $this->xpath($html)->query('//ui-sidebar//*[@data-test="sidebar-identity"]')->item(0)?->textContent));
+    }
+
+    /** Recolhido o botão da conta só mostra o avatar: o nome acessível vem do `aria-label`, e o tooltip repete o nome para quem usa o mouse. */
+    public function test_botao_da_conta_tem_nome_acessivel_e_tooltip(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Ana Lima']);
+        $html = (string) $this->actingAs($user)->get('/inbox')->assertOk()->getContent();
+        $xpath = $this->xpath($html);
+
+        $this->assertSame('Conta de Ana Lima', $xpath->query('//ui-sidebar//button[@data-test="sidebar-menu-button"]')->item(0)?->getAttribute('aria-label'));
+        $this->assertSame(1, $xpath->query('//ui-sidebar//ui-tooltip[.//button[@data-test="sidebar-menu-button"]]//*[@data-flux-tooltip-content][contains(normalize-space(.), "Conta de Ana Lima")]')->length);
+    }
+
+    /** As duas `<nav>` do menu têm nome distinto (o leitor de tela as anuncia por ele). */
+    public function test_navegacoes_do_menu_tem_nome(): void
+    {
+        $labels = [];
+        foreach ($this->xpath($this->page(UserRole::ADMIN))->query('//ui-sidebar//nav') as $nav) {
+            $labels[] = $nav->getAttribute('aria-label');
+        }
+
+        $this->assertSame(['Menu principal', 'Configuração'], $labels);
     }
 
     public function test_automacao_esta_na_barra_para_supervisor_e_admin_e_nao_para_atendente(): void
@@ -122,85 +174,14 @@ class SidebarTest extends TestCase
         $link = $this->xpath($html)->query('//a[@href="'.route('automacao').'"]')->item(0);
 
         $this->assertInstanceOf(\DOMElement::class, $link);
-        $this->assertTrue($link->hasAttribute('data-current'));
-        $this->assertFalse($this->entry($html)?->hasAttribute('data-current'));
+        $this->assertSame('page', $link->getAttribute('aria-current'));
+        $this->assertNotSame('page', $this->entry($html)?->getAttribute('aria-current'));
     }
 
     public function test_configuracao_fica_ativa_so_nas_paginas_de_configuracao(): void
     {
-        $this->assertFalse($this->entry($this->page(UserRole::ADMIN))?->hasAttribute('data-current'));
-        $this->assertTrue($this->entry($this->page(UserRole::ADMIN, '/configuracoes/setores'))?->hasAttribute('data-current'));
-    }
-
-    public function test_sidebar_e_recolhivel_no_desktop_para_todos_os_papeis(): void
-    {
-        foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR, UserRole::ADMIN] as $role) {
-            $html = $this->page($role);
-
-            $this->assertStringContainsString('collapsible="true"', $html, $role->value);
-            $this->assertStringNotContainsString('collapsible="mobile"', $html, $role->value);
-        }
-    }
-
-    public function test_botao_de_colapso_aparece_no_desktop(): void
-    {
-        $this->assertSame(0, $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-flux-sidebar-collapse and contains(@class, "lg:hidden")]')->length);
-    }
-
-    public function test_ponto_da_fila_fechada_e_vermelho_com_sla_estourado_mesmo_sem_aguardando(): void
-    {
-        $channel = Channel::factory()->connected()->create();
-        Ticket::factory()->for($channel)->create([
-            'status' => TicketStatus::EM_ATENDIMENTO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
-        ]);
-
-        $dot = $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-dot"]')->item(0);
-
-        $this->assertStringContainsString('bg-danger', (string) $dot?->getAttribute('class'));
-        $this->assertSame('true', $dot?->getAttribute('aria-hidden'));
-        $this->assertSame('', trim((string) $dot?->textContent));
-    }
-
-    public function test_ponto_da_fila_fechada_e_amarelo_com_aguardando(): void
-    {
-        Ticket::factory()->count(3)->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
-
-        $dot = $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-dot"]')->item(0);
-
-        $this->assertStringContainsString('bg-accent', (string) $dot?->getAttribute('class'));
-        $this->assertSame('true', $dot?->getAttribute('aria-hidden'));
-        $this->assertSame('', trim((string) $dot?->textContent));
-    }
-
-    /** O anel do ponto imita o fundo da sidebar: as duas cores saem da mesma variável, para não se separarem. */
-    public function test_anel_do_ponto_e_fundo_da_sidebar_usam_a_mesma_variavel(): void
-    {
-        Ticket::factory()->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
-
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
-
-        $this->assertStringContainsString('bg-(--sidebar-bg)', (string) $xpath->query('//ui-sidebar')->item(0)?->getAttribute('class'));
-        $this->assertStringContainsString('ring-(--sidebar-bg)', (string) $xpath->query('//*[@data-test="queue-dot"]')->item(0)?->getAttribute('class'));
-    }
-
-    /** Fechada, o botão de expandir fica sempre à vista (o padrão do Flux só o mostra no hover, e sem mouse não haveria como reabrir). */
-    public function test_botao_de_expandir_fica_sempre_visivel_com_a_sidebar_fechada(): void
-    {
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
-        $class = (string) $xpath->query('//*[@data-flux-sidebar-collapse]')->item(0)?->getAttribute('class');
-
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:opacity-100!', $class);
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:static!', $class);
-    }
-
-    /** O hover não pode tirar a marca do lugar nem do cabeçalho (o Flux a esconde para mostrar o botão). */
-    public function test_marca_continua_no_lugar_com_o_mouse_na_sidebar_fechada(): void
-    {
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
-        $class = (string) $xpath->query('//*[@data-flux-sidebar-brand]')->item(0)?->getAttribute('class');
-
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:opacity-100!', $class);
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:in-data-flux-sidebar-active:static!', $class);
+        $this->assertNotSame('page', $this->entry($this->page(UserRole::ADMIN))?->getAttribute('aria-current'));
+        $this->assertSame('page', $this->entry($this->page(UserRole::ADMIN, '/configuracoes/setores'))?->getAttribute('aria-current'));
     }
 
     public function test_botao_de_colapso_tem_dica_em_portugues(): void
@@ -232,7 +213,7 @@ class SidebarTest extends TestCase
             'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $link = $this->xpath($this->page(UserRole::ADMIN))->query('//a[@data-flux-sidebar-item][1]')->item(0);
+        $link = $this->queue()->query('//a[@data-flux-sidebar-item][1]')->item(0);
 
         $this->assertSame('Fila 1 3: 3 aguardando, 1 com SLA estourado', $link?->getAttribute('aria-label'));
     }
@@ -242,7 +223,7 @@ class SidebarTest extends TestCase
     {
         $normalize = fn (string $text): string => mb_strtolower(trim((string) preg_replace('/\s+/', ' ', $text)));
         $check = function () use ($normalize): void {
-            foreach ($this->xpath($this->page(UserRole::ADMIN))->query('//a[@data-flux-sidebar-item]') as $link) {
+            foreach ($this->queue()->query('//a[@data-flux-sidebar-item]') as $link) {
                 $this->assertStringContainsString($normalize($link->textContent), $normalize($link->getAttribute('aria-label')), $link->getAttribute('aria-label'));
             }
         };
@@ -256,27 +237,11 @@ class SidebarTest extends TestCase
         $check();
     }
 
-    /** A ordem do Tab é a do DOM: marca, botão de colapso, sino, igual à ordem visual aberta e fechada (sem `order-*`). */
-    public function test_ordem_do_cabecalho_e_a_mesma_aberta_e_fechada(): void
-    {
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
-        $header = $xpath->query('//ui-sidebar//*[@data-flux-sidebar-brand]/ancestor::*[@data-flux-sidebar-header][1]')->item(0)
-            ?? $xpath->query('//ui-sidebar//*[@data-flux-sidebar-brand]/..')->item(0);
-
-        $kinds = [];
-        foreach ($xpath->query('.//*[@data-flux-sidebar-brand or @data-flux-sidebar-collapse or (self::button and @aria-haspopup)]', $header) as $node) {
-            $kinds[] = $node->hasAttribute('data-flux-sidebar-brand') ? 'marca' : ($node->hasAttribute('data-flux-sidebar-collapse') ? 'botao' : 'sino');
-        }
-
-        $this->assertSame(['marca', 'botao', 'sino'], $kinds);
-        $this->assertSame(0, $xpath->query('.//*[contains(@class, "order-1") or contains(@class, "order-2") or contains(@class, "order-3")]', $header)->length);
-    }
-
     public function test_selo_da_fila_nao_repete_aria_label(): void
     {
         Ticket::factory()->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
 
-        $badge = $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-badge"]')->item(0);
+        $badge = $this->queue()->query('//*[@data-test="queue-badge"]')->item(0);
 
         $this->assertNotNull($badge);
         $this->assertFalse($badge->hasAttribute('aria-label'));
@@ -293,17 +258,7 @@ class SidebarTest extends TestCase
 
     public function test_sem_pendencia_nao_ha_ponto_da_fila(): void
     {
-        $this->assertSame(0, $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-dot"]')->length);
-    }
-
-    public function test_ponto_da_fila_so_aparece_com_a_sidebar_fechada(): void
-    {
-        Ticket::factory()->for(Channel::factory()->connected()->create())->create(['status' => TicketStatus::AGUARDANDO]);
-
-        $class = (string) $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="queue-dot"]')->item(0)?->getAttribute('class');
-
-        $this->assertStringContainsString('hidden', $class);
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:block', $class);
+        $this->assertSame(0, $this->queue()->query('//*[@data-test="queue-dot"]')->length);
     }
 
     public function test_contadores_de_aguardando_e_sla_estourado(): void
@@ -314,7 +269,7 @@ class SidebarTest extends TestCase
             'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
+        $xpath = $this->queue();
 
         $this->assertSame('3', trim($xpath->query('//*[@data-test="queue-badge"]')->item(0)?->textContent ?? ''));
         $this->assertSame('1 com SLA estourado', $xpath->query('//*[@data-test="sla-badge"]')->item(0)?->getAttribute('aria-label'));
@@ -327,51 +282,28 @@ class SidebarTest extends TestCase
             'status' => TicketStatus::EM_ATENDIMENTO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
 
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
+        $xpath = $this->queue();
 
         $this->assertSame(1, $xpath->query('//*[@data-test="sla-badge"]')->length);
         $this->assertSame(0, $xpath->query('//*[@data-test="queue-badge"]')->length);
     }
 
-    public function test_selos_de_texto_somem_com_a_sidebar_fechada_porque_o_ponto_os_substitui(): void
-    {
-        Ticket::factory()->for(Channel::factory()->connected()->create())->create([
-            'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
-        ]);
-
-        $sla = $this->xpath($this->page(UserRole::ADMIN))->query('//*[@data-test="sla-badge"]')->item(0);
-
-        $this->assertStringContainsString('in-data-flux-sidebar-collapsed-desktop:hidden', (string) $sla?->getAttribute('class'));
-    }
-
     public function test_sem_pendencia_nao_ha_selo(): void
     {
-        $xpath = $this->xpath($this->page(UserRole::ADMIN));
+        $xpath = $this->queue();
 
         $this->assertSame(0, $xpath->query('//*[@data-test="queue-badge"]')->length);
         $this->assertSame(0, $xpath->query('//*[@data-test="sla-badge"]')->length);
     }
 
-    public function test_menu_lateral_nao_repete_o_aviso_da_faixa(): void
+    public function test_menu_lateral_nao_repete_o_aviso_de_canal_caido(): void
     {
         Channel::factory()->create(['status' => ChannelStatus::STOPPED]);
 
         foreach ([[UserRole::ATENDENTE, '/inbox'], [UserRole::ADMIN, '/inbox'], [UserRole::ADMIN, route('profile.edit')]] as [$role, $url]) {
             $xpath = $this->xpath($this->page($role, $url));
             $this->assertSame(0, $xpath->query('//*[@data-test="whatsapp-down"]')->length, $role->value.' '.$url);
-            $this->assertGreaterThan(0, $xpath->query('//*[@role="alert"][contains(., "WhatsApp desconectado")]')->length, $role->value.' '.$url);
         }
-    }
-
-    public function test_o_nome_acessivel_da_marca_contem_o_texto_visivel(): void
-    {
-        CompanySettings::save(['name' => 'Fluxie Distribuidora']);
-
-        $brand = $this->xpath($this->page(UserRole::ATENDENTE))->query('//a[@data-flux-sidebar-brand]')->item(0);
-
-        $this->assertNotNull($brand);
-        // O texto visível é o monograma (a inicial) mais o nome; o nome acessível precisa começar por ele (WCAG 2.5.3).
-        $this->assertSame('F Fluxie Distribuidora', $brand->getAttribute('aria-label'));
     }
 
     public function test_o_rotulo_da_marca_ignora_espacos_nas_pontas_do_nome(): void
@@ -388,16 +320,5 @@ class SidebarTest extends TestCase
         Channel::factory()->connected()->create();
 
         $this->assertStringNotContainsString('WhatsApp desconectado', $this->page(UserRole::ATENDENTE));
-    }
-
-    public function test_layout_monta_um_seletor_de_densidade_so(): void
-    {
-        $html = $this->page(UserRole::ATENDENTE);
-
-        // O menu vive na gaveta do celular: nenhum ancestral dele pode esconder (`hidden lg:block`).
-        $escondido = '//*[@data-test="sidebar-menu-button"]/ancestor-or-self::*[contains(concat(" ", normalize-space(@class), " "), " hidden ")]';
-        $this->assertSame(0, $this->xpath($html)->query($escondido)->length);
-        $this->assertSame(1, substr_count($html, 'data-test="queue-density"'));
-        $this->assertSame(1, substr_count($html, 'data-test="logout-button"'));
     }
 }

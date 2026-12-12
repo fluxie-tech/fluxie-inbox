@@ -30,7 +30,7 @@ class BusinessHours
     /** @var array<int, list<BusinessHour>>|null faixas já lidas por `snapshot()` */
     private ?array $windowsMemo = null;
 
-    /** @var list<string>|null feriados já lidos por `snapshot()` */
+    /** @var array<string, true>|null feriados (`Y-m-d`) já lidos por `snapshot()` */
     private ?array $holidaysMemo = null;
 
     /** Uma cópia que lê as faixas e os feriados uma vez só, para uma rotina que decide centenas de chamados; vale só por esta rodada. */
@@ -52,14 +52,11 @@ class BusinessHours
         }
 
         $local = $this->local($at);
-
-        if (in_array($local->toDateString(), $this->holidays(), true)) {
-            return false;
-        }
+        $holidays = $this->holidays();
 
         $time = $local->format('H:i:s');
 
-        foreach ($windows[$local->dayOfWeek] ?? [] as $window) {
+        foreach ($this->windowsOn($local, $windows, $holidays) as $window) {
             if ($window->opens_at <= $time && $time < $window->closes_at) {
                 return true;
             }
@@ -82,11 +79,7 @@ class BusinessHours
         for ($d = 0; $d <= self::LOOKAHEAD_DAYS; $d++) {
             $day = $local->startOfDay()->addDays($d);
 
-            if (in_array($day->toDateString(), $holidays, true)) {
-                continue;
-            }
-
-            foreach ($windows[$day->dayOfWeek] ?? [] as $window) {
+            foreach ($this->windowsOn($day, $windows, $holidays) as $window) {
                 $opening = $day->setTimeFromTimeString($window->opens_at);
 
                 if ($opening->greaterThan($local)) {
@@ -145,11 +138,7 @@ class BusinessHours
         for ($d = 0; $d <= self::LOOKAHEAD_DAYS; $d++) {
             $day = $cursor->startOfDay()->addDays($d);
 
-            if (in_array($day->toDateString(), $holidays, true)) {
-                continue;
-            }
-
-            foreach ($windows[$day->dayOfWeek] ?? [] as $window) {
+            foreach ($this->windowsOn($day, $windows, $holidays) as $window) {
                 $begin = $day->setTimeFromTimeString($window->opens_at)->max($cursor);
                 $end = $day->setTimeFromTimeString($window->closes_at);
                 $available = $end->getTimestamp() - $begin->getTimestamp();
@@ -190,15 +179,11 @@ class BusinessHours
             return $end->getTimestamp() - $start->getTimestamp();
         }
 
-        $holidays = array_flip($this->holidays());
+        $holidays = $this->holidays();
         $total = 0;
 
         for ($day = $start->startOfDay(); $day <= $end; $day = $day->addDay()) {
-            if (isset($holidays[$day->toDateString()])) {
-                continue;
-            }
-
-            foreach ($windows[$day->dayOfWeek] ?? [] as $window) {
+            foreach ($this->windowsOn($day, $windows, $holidays) as $window) {
                 $begin = $day->setTimeFromTimeString($window->opens_at)->max($start);
                 $finish = $day->setTimeFromTimeString($window->closes_at)->min($end);
 
@@ -262,10 +247,25 @@ class BusinessHours
         return $byDay;
     }
 
-    /** @return list<string> datas `Y-m-d` */
+    /** @return array<string, true> datas `Y-m-d` que fecham, como conjunto */
     private function holidays(): array
     {
-        return $this->holidaysMemo ?? array_values(array_map(fn (Holiday $h): string => $h->date->toDateString(), Holiday::query()->where('closes', true)->get()->all()));
+        return $this->holidaysMemo ?? array_fill_keys(
+            Holiday::query()->where('closes', true)->pluck('date')->map(fn (mixed $d): string => $d instanceof CarbonInterface ? $d->toDateString() : (is_string($d) ? $d : ''))->all(),
+            true,
+        );
+    }
+
+    /**
+     * As faixas de `$day` (dia local): nenhuma em feriado que fecha, senão as da semana.
+     *
+     * @param  array<int, list<BusinessHour>>  $windows
+     * @param  array<string, true>  $holidays
+     * @return list<BusinessHour>
+     */
+    private function windowsOn(CarbonImmutable $day, array $windows, array $holidays): array
+    {
+        return isset($holidays[$day->toDateString()]) ? [] : ($windows[$day->dayOfWeek] ?? []);
     }
 
     private function local(CarbonInterface $at): CarbonImmutable

@@ -5,6 +5,7 @@ namespace Tests\Unit\Bot;
 use App\Services\Bot\Flow\FlowGraph;
 use App\Services\Bot\Flow\FlowValidator;
 use App\Services\Bot\Flow\NodeType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class FlowValidatorTest extends TestCase
@@ -137,6 +138,41 @@ class FlowValidatorTest extends TestCase
         $this->assertSame([], (new FlowValidator)->validate($graph));
     }
 
+    /** @return array<string, array{list<array{string, string, array<string, mixed>}>, list<array{string, string, string}>, bool}> */
+    public static function esperas(): array
+    {
+        $wait = fn (string $id, int $seconds): array => [$id, 'esperar', ['segundos' => $seconds]];
+
+        return [
+            'seguidas acima de 60 s' => [[['i', 'inicio', []], $wait('a', 30), $wait('b', 30), $wait('c', 5), ['t', 'transferir', []]], [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 'c'], ['c', 'out', 't']], false],
+            'exatos 60 s' => [[['i', 'inicio', []], $wait('a', 30), $wait('b', 30), ['t', 'transferir', []]], [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 't']], true],
+            'acima de 30 s conta como 30' => [[['i', 'inicio', []], $wait('a', 999), $wait('b', 30), ['t', 'transferir', []]], [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 't']], true],
+            // Cada resposta do cliente é uma execução nova: o teto vale entre duas perguntas, não no fluxo inteiro.
+            'um menu no meio separa as execuções' => [
+                [['i', 'inicio', []], $wait('a', 30), $wait('b', 30), ['m', 'menu', ['texto' => 'Escolha', 'opcoes' => ['Um', 'Dois']]], $wait('c', 30), $wait('d', 30), ['t', 'transferir', []]],
+                [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 'm'], ['m', 'opt:1', 'c'], ['m', 'opt:2', 'c'], ['c', 'out', 'd'], ['d', 'out', 't']],
+                true,
+            ],
+            'ramos de uma condição não se somam' => [
+                [['i', 'inicio', []], ['c', 'condicao', ['kind' => 'horario']], $wait('a', 30), $wait('b', 30), $wait('x', 30), $wait('y', 30), ['t', 'transferir', []]],
+                [['i', 'out', 'c'], ['c', 'true', 'a'], ['a', 'out', 'b'], ['b', 'out', 't'], ['c', 'false', 'x'], ['x', 'out', 'y'], ['y', 'out', 't']],
+                true,
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<array{string, string, array<string, mixed>}>  $nodes
+     * @param  list<array{string, string, string}>  $edges
+     */
+    #[DataProvider('esperas')]
+    public function test_esperas_de_uma_execucao_tem_teto_de_60_segundos(array $nodes, array $edges, bool $valid): void
+    {
+        $errors = (new FlowValidator)->validate($this->graph($nodes, $edges));
+
+        $valid ? $this->assertSame([], $errors) : $this->assertHasError($errors, 'Esperar');
+    }
+
     public function test_menu_exige_uma_ligacao_por_opcao(): void
     {
         $graph = $this->graph(
@@ -190,6 +226,29 @@ class FlowValidatorTest extends TestCase
         );
 
         $this->assertHasError((new FlowValidator)->validate($graph), 'm: escolha o arquivo');
+    }
+
+    /** O bot preenche estas sozinho e sobrescreveria a resposta: {{nome}} nunca mostraria o que o cliente respondeu. */
+    public function test_pergunta_nao_guarda_em_variavel_do_sistema(): void
+    {
+        $graph = $this->graph(
+            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => 'nome', 'validacao' => 'texto']], ['t', 'transferir', []]],
+            [['i', 'out', 'p'], ['p', 'out', 't']],
+        );
+
+        $this->assertHasError((new FlowValidator)->validate($graph), 'p: "nome" já é uma variável do sistema');
+    }
+
+    public function test_midia_so_da_pasta_bot(): void
+    {
+        foreach (['.env', 'backups/fluxie.dump', 'bot/../segredo.txt'] as $path) {
+            $graph = $this->graph(
+                [['i', 'inicio', []], ['m', 'midia', ['path' => $path]], ['t', 'transferir', []]],
+                [['i', 'out', 'm'], ['m', 'out', 't']],
+            );
+
+            $this->assertHasError((new FlowValidator)->validate($graph), 'm: o arquivo precisa estar na pasta bot/');
+        }
     }
 
     public function test_flow_graph_navega_pelas_ligacoes(): void

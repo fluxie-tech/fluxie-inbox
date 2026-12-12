@@ -5,6 +5,7 @@ namespace App\Livewire\Settings;
 use App\Actions\Sectors\DeleteSector;
 use App\Actions\Sectors\SectorInUse;
 use App\Enums\SectorStatus;
+use App\Livewire\Concerns\MovesRows;
 use App\Models\Sector;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -21,11 +22,16 @@ use Livewire\Component;
 #[Title('Setores')]
 class Sectors extends Component
 {
-    public const NAME_LIMIT = 60;
+    use MovesRows;
+
+    private const NAME_LIMIT = 60;
 
     private const DUPLICATE_MESSAGE = 'Já existe um setor com esse nome.';
 
     public string $newName = '';
+
+    /** Sobe a cada recusa do estado: troca a chave do seletor para o navegador redesenhá-lo com o estado do servidor. */
+    public int $refusals = 0;
 
     public function mount(): void
     {
@@ -115,12 +121,16 @@ class Sectors extends Component
 
         if ($new === null) {
             $this->addError('status.'.$id, 'Estado inválido.');
+            $this->refusals++;
 
             return;
         }
 
-        if ($new === SectorStatus::DESATIVADO && $sector->hasOpenTickets()) {
-            $this->addError('status.'.$id, 'Há tickets abertos neste setor. Transfira ou encerre antes de desativá-lo.');
+        $count = $new === SectorStatus::DESATIVADO ? $sector->openTicketsCount() : 0;
+
+        if ($count > 0) {
+            $this->addError('status.'.$id, 'Há '.$count.($count === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor. Transfira ou encerre antes de desativá-lo.');
+            $this->refusals++;
 
             return;
         }
@@ -132,28 +142,7 @@ class Sectors extends Component
     {
         $this->authorize('admin');
 
-        DB::transaction(function () use ($id, $direction): void {
-            $ordered = Sector::query()->orderBy('menu_order')->orderBy('id')->lockForUpdate()->get()->values();
-            $index = $ordered->search(fn (Sector $sector): bool => $sector->id === $id);
-
-            if ($index === false) {
-                return;
-            }
-
-            $target = $direction === 'up' ? $index - 1 : $index + 1;
-
-            if ($target < 0 || $target >= $ordered->count()) {
-                return;
-            }
-
-            $ids = $ordered->map(fn (Sector $sector): int => $sector->id)->all();
-            [$ids[$index], $ids[$target]] = [$ids[$target], $ids[$index]];
-
-            // Renumera de 1 a n: a sequência fica contínua mesmo que tenha nascido com saltos.
-            foreach ($ids as $position => $sectorId) {
-                Sector::query()->whereKey($sectorId)->update(['menu_order' => $position + 1]);
-            }
-        });
+        $this->moveRow(Sector::query()->orderBy('menu_order')->orderBy('id'), 'menu_order', $id, $direction);
     }
 
     /** Mensagem de erro do nome (vazio, longo ou repetido entre os setores não apagados) ou `null`. */
@@ -171,7 +160,7 @@ class Sectors extends Component
     public function render(): View
     {
         return view('livewire.settings.sectors', [
-            'sectors' => Sector::query()->orderBy('menu_order')->orderBy('id')->get(),
+            'sectors' => Sector::query()->withCount('users')->orderBy('menu_order')->orderBy('id')->get(),
             'statuses' => SectorStatus::cases(),
         ]);
     }

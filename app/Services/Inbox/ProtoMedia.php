@@ -38,14 +38,26 @@ final class ProtoMedia
     public static function dimensions(mixed $message): array
     {
         foreach (['imageMessage', 'videoMessage', 'stickerMessage'] as $kind) {
-            $node = is_array($message) ? ($message[$kind] ?? $message[ucfirst($kind)] ?? null) : null;
+            $node = self::key($message, $kind);
 
             if (is_array($node)) {
-                return self::pair($node['width'] ?? $node['Width'] ?? null, $node['height'] ?? $node['Height'] ?? null);
+                return self::pair(self::key($node, 'width'), self::key($node, 'height'));
             }
         }
 
         return [null, null];
+    }
+
+    /**
+     * Largura e altura de exibição de um vídeo local (MP4/MOV) enviado pelo painel; nulas se não der para ler.
+     *
+     * @return array{?int, ?int}
+     */
+    public static function videoFile(string $path): array
+    {
+        $size = Mp4Size::of($path);
+
+        return $size === null ? [null, null] : self::pair($size[0], $size[1]);
     }
 
     /**

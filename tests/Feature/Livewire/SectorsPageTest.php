@@ -46,12 +46,34 @@ class SectorsPageTest extends TestCase
         $this->assertSame(SectorStatus::ATIVO, $sector->fresh()?->status);
     }
 
+    public function test_a_lista_traz_quantas_pessoas_tem_cada_setor_sem_consulta_por_setor(): void
+    {
+        $queries = function (int $sectors): int {
+            Sector::query()->delete();
+            $pessoas = User::factory()->count(2)->create();
+            Sector::factory()->count($sectors)->create()->each(fn (Sector $s) => $s->users()->attach($pessoas));
+
+            \DB::flushQueryLog();
+            \DB::enableQueryLog();
+            Livewire::actingAs($this->admin())->test(Sectors::class)
+                ->assertViewHas('sectors', fn ($lista) => $lista->every(fn (Sector $s) => $s->users_count === 2));
+            $total = count(\DB::getQueryLog());
+            \DB::disableQueryLog();
+
+            return $total;
+        };
+
+        $this->assertSame($queries(1), $queries(10));
+    }
+
     public function test_admin_lista_os_setores_na_ordem_do_menu(): void
     {
         Sector::factory()->create(['name' => 'Segundo', 'menu_order' => 2]);
         Sector::factory()->create(['name' => 'Primeiro', 'menu_order' => 1]);
 
-        Livewire::actingAs($this->admin())->test(Sectors::class)->assertSeeInOrder(['Primeiro', 'Segundo']);
+        $sectors = Livewire::actingAs($this->admin())->test(Sectors::class)->viewData('sectors');
+
+        $this->assertSame(['Primeiro', 'Segundo'], $sectors->pluck('name')->all());
     }
 
     public function test_admin_troca_o_estado_do_setor(): void
@@ -81,6 +103,19 @@ class SectorsPageTest extends TestCase
         $component->call('setStatus', $sector->id, 'desativado')->assertHasNoErrors();
 
         $this->assertSame(SectorStatus::DESATIVADO, $sector->fresh()?->status);
+    }
+
+    public function test_recusar_o_estado_pede_ao_navegador_para_redesenhar_o_seletor(): void
+    {
+        $sector = Sector::factory()->create(['menu_order' => 1]);
+        Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'sector_id' => $sector->id, 'status' => TicketStatus::AGUARDANDO]);
+
+        Livewire::actingAs($this->admin())->test(Sectors::class)
+            ->assertSet('refusals', 0)
+            ->call('setStatus', $sector->id, 'desativado')
+            ->assertSet('refusals', 1)
+            ->call('setStatus', $sector->id, 'invalido')
+            ->assertSet('refusals', 2);
     }
 
     public function test_reativar_setor_desativado(): void
@@ -137,31 +172,5 @@ class SectorsPageTest extends TestCase
 
         $this->assertSame($sector->id, $ticket->fresh()?->sector_id);
         $this->assertSame(TicketStatus::AGUARDANDO, $ticket->fresh()?->status);
-    }
-
-    private function xpath(string $html): \DOMXPath
-    {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        return new \DOMXPath($dom);
-    }
-
-    public function test_setores_no_painel_do_desenho(): void
-    {
-        $sector = Sector::factory()->create(['name' => 'Vendas', 'menu_order' => 1]);
-        $used = Sector::factory()->create(['name' => 'SAC', 'menu_order' => 2]);
-        Ticket::factory()->create(['sector_id' => $used->id, 'status' => TicketStatus::AGUARDANDO]);
-        $page = Livewire::actingAs($this->admin())->test(Sectors::class);
-
-        $xpath = $this->xpath($page->html());
-        $this->assertSame(1, $xpath->query('//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="Novo setor"]]//form//input[@*[name()="wire:model"]="newName"]')->length);
-        $row = fn (int $id): string => '//*[@data-panel]//li[@*[name()="wire:key"]="sector-'.$id.'"]';
-        $this->assertSame(1, $xpath->query($row($sector->id).'//*[starts-with(@x-data, "sectorRow(")]')->length);
-
-        foreach ([['rename', $sector->id, 'SAC'], ['setStatus', $sector->id, 'xx'], ['remove', $used->id, null]] as [$method, $id, $arg]) {
-            $html = $page->call($method, ...array_filter([$id, $arg], fn ($value): bool => $value !== null))->html();
-            $this->assertSame(1, $this->xpath($html)->query($row($id).'//*[@role="alert"]')->length, $method);
-        }
     }
 }

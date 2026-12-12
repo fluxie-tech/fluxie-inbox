@@ -27,6 +27,8 @@ class HandleClientPresence implements ShouldQueue
         Log::debug('presence.update bruto', ['channel_id' => $this->channelId, 'payload' => $this->payload]);
 
         $channel = Channel::query()->find($this->channelId);
-        $channel !== null && $presence->apply($channel, $this->payload);
+        if ($channel !== null) {
+            $presence->apply($channel, $this->payload);
+        }
     }
 }

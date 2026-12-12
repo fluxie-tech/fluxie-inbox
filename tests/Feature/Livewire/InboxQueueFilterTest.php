@@ -13,6 +13,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboxQueueFilterTest extends TestCase
@@ -49,6 +50,38 @@ class InboxQueueFilterTest extends TestCase
         $this->ticket('Sem Etiqueta');
 
         $this->page()->set('tagId', $tag->id)->assertSee('Com Etiqueta')->assertDontSee('Sem Etiqueta');
+    }
+
+    /** @return array<string, array{0: bool, 1: bool, 2: bool}> */
+    public static function etiquetasCadastradas(): array
+    {
+        return [
+            'nenhuma' => [false, false, false],
+            'só do contato' => [true, false, true],
+            'só da conversa' => [false, true, true],
+        ];
+    }
+
+    #[DataProvider('etiquetasCadastradas')]
+    public function test_o_botao_do_filtro_so_aparece_com_etiquetas_cadastradas(bool $contato, bool $conversa, bool $aparece): void
+    {
+        $contato && Tag::factory()->contato()->create();
+        $conversa && Tag::factory()->create();
+
+        $aparece ? $this->page()->assertSee('Filtrar por etiqueta') : $this->page()->assertDontSee('Filtrar por etiqueta');
+    }
+
+    public function test_com_etiqueta_ativa_o_chip_mostra_o_nome_e_limpar_devolve_a_lista(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Orçamento']);
+        $this->ticket('Com Etiqueta')->tags()->attach($tag);
+        $this->ticket('Sem Etiqueta');
+
+        $page = $this->page()->assertDontSee('Remover filtro: Orçamento');
+
+        $page->set('tagId', $tag->id)->assertSee('Remover filtro: Orçamento')->assertDontSee('Sem Etiqueta');
+
+        $page->set('tagId', null)->assertDontSee('Remover filtro: Orçamento')->assertSee('Sem Etiqueta');
     }
 
     public function test_o_seletor_agrupa_as_etiquetas_por_escopo(): void

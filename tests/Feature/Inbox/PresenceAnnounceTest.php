@@ -5,10 +5,11 @@ namespace Tests\Feature\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
+use App\Services\Inbox\PanelPresence;
 use App\Services\Inbox\Presence;
-use App\Services\Waha\WahaMedia;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -23,7 +24,7 @@ class PresenceAnnounceTest extends TestCase
 
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
         Queue::fake();
-        Http::fake(['*' => Http::response([], 201)]);
+        $this->withoutDefer(); // o aviso ao WAHA roda depois da resposta
     }
 
     private function ticketOn(Channel $channel): Ticket
@@ -33,28 +34,60 @@ class PresenceAnnounceTest extends TestCase
 
     public function test_canal_conectado_avisa_digitando_no_waha(): void
     {
+        Http::fake(['*' => Http::response([], 201)]);
         $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
 
-        app(Presence::class)->announce($this->ticketOn($channel), true, false);
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/main/presence') && ($r['presence'] ?? null) === 'typing');
     }
 
     public function test_canal_desconectado_nao_chama_o_waha(): void
     {
+        Http::fake(['*' => Http::response([], 201)]);
         $channel = Channel::factory()->create(['waha_session' => 'main']);
 
-        app(Presence::class)->announce($this->ticketOn($channel), true, false);
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
 
         Http::assertNothingSent();
     }
 
-    public function test_media_for_channel_usa_a_sessao_do_canal(): void
+    /** O envio do próprio atendente vem logo atrás na fila: precisa achar a conversa humana antes de o WAHA responder. */
+    public function test_marca_o_atendente_ativo_antes_do_aviso_ao_waha(): void
     {
-        $channel = Channel::factory()->connected()->create(['waha_session' => 'sessao-x']);
+        Http::fake(['*' => Http::response([], 201)]);
+        $this->withDefer();
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
 
-        WahaMedia::forChannel($channel)->streamFile('abc.jpg');
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
 
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/api/files/sessao-x/abc.jpg'));
+        $this->assertTrue(app(Presence::class)->isHumanActive($channel, '5516997524950@c.us'));
+        Http::assertNothingSent();
+    }
+
+    public function test_digitando_atrasado_nao_chega_ao_waha_depois_do_parou(): void
+    {
+        Http::fake(['*' => Http::response([], 201)]);
+        $this->withDefer();
+        $ticket = $this->ticketOn(Channel::factory()->connected()->create(['waha_session' => 'main']));
+
+        app(PanelPresence::class)->announce($ticket, true, false);
+        app(PanelPresence::class)->announce($ticket, false, false);
+        app(DeferredCallbackCollection::class)->invoke();
+
+        Http::assertNotSent(fn (Request $r) => ($r['presence'] ?? null) === 'typing');
+        Http::assertSent(fn (Request $r) => ($r['presence'] ?? null) === 'paused');
+    }
+
+    /** Cada aviso prende um worker do PHP-FPM até o timeout: com o WAHA sem responder, os seguintes ficam de fora por um tempo. */
+    public function test_waha_sem_resposta_pausa_os_avisos_do_canal(): void
+    {
+        Http::fake(['*' => Http::failedConnection()]);
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+
+        app(PanelPresence::class)->announce($this->ticketOn($channel), true, false);
+        app(PanelPresence::class)->announce(Ticket::factory()->for(Contact::factory()->create(['wa_id' => '5516900000000@c.us']))->for($channel)->create(), true, false);
+
+        Http::assertSentCount(1);
     }
 }

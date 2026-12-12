@@ -62,7 +62,7 @@ class GoogleAutoCreateSettingTest extends TestCase
         $this->assertNull($contact->fresh()?->google_auto_at);
     }
 
-    public function test_tela_mostra_rotulo_descricao_e_contagem(): void
+    public function test_contagem_de_cadastrados_automaticamente_e_trazidos_do_google(): void
     {
         Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => 'people/c1']);
         Contact::factory()->create(['google_auto_at' => now(), 'google_resource_name' => null]);
@@ -71,10 +71,9 @@ class GoogleAutoCreateSettingTest extends TestCase
         Contact::factory()->create(['google_pulled_at' => now(), 'name_source' => 'whatsapp']);
         Contact::factory()->create(['name_source' => 'google']);
 
-        Livewire::actingAs($this->admin())->test(GoogleContacts::class)
-            ->assertSee('Ligar os novos clientes ao Google Contatos')
-            ->assertSee('Quem chegar pelo WhatsApp com nome e celular entra na agenda do Google. Se o número já estiver lá, o app traz o nome salvo no Google e preenche os campos vazios da ficha.')
-            ->assertSee('1 cadastrado automaticamente')
-            ->assertSee('1 trazido do Google');
+        $page = Livewire::actingAs($this->admin())->test(GoogleContacts::class);
+
+        $this->assertSame(1, $page->viewData('autoCreated'));
+        $this->assertSame(1, $page->viewData('pulled'));
     }
 }

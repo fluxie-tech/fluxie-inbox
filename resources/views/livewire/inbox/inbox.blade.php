@@ -5,7 +5,7 @@
 
 <div
     data-open-ticket="{{ $ticketId }}"
-    class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? '2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : '2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]' }}"
+    class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]' }}"
     x-data="ticketDetails"
     x-bind:style="details ? '' : '--details-w: 0px'"
     x-effect="syncOpenTicket()"
@@ -14,21 +14,38 @@
 >
     {{-- Limpeza dos rascunhos vencidos ou de ticket encerrado, uma vez por carga (resources/js/composer-mode.js) --}}
     <div class="hidden" x-data="draftCleanup($wire, {{ auth()->id() }})"></div>
+    {{-- Websocket: só o evento do ticket aberto (ou do contato dele) relê o Inbox (resources/js/inbox-events.js) --}}
+    <div class="hidden" x-data="inboxEvents" data-contact-id="{{ $ticket?->contact_id }}"></div>
+
+    {{-- Com conversa aberta, o Tab não precisa atravessar todos os cards da Fila (um por ticket aberto). --}}
+    @if ($ticket)
+        <a href="#conversa" wire:key="skip-to-conversation" class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent-content">Pular para a conversa</a>
+    @endif
 
     {{-- Lista: componente próprio (inbox.queue); o destaque do card aberto é do navegador (store openTicket). --}}
     <livewire:inbox.queue :open-ticket-id="$ticketId" wire:key="queue" />
 
     {{-- Conversa --}}
     {{-- `@container`: o cabeçalho e o compositor mudam pela largura desta coluna (muda com a sidebar aberta ou fechada e com o painel de detalhes), não pela da janela. --}}
-    <section data-testid="conversation-column" class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
+    <section id="conversa" aria-label="Conversa" data-testid="conversation-column" class="@container flex min-h-0 flex-col bg-canvas {{ $ticket ? '' : 'hidden lg:flex' }}">
         @if ($ticket)
             @include('livewire.inbox.partials.header')
 
-            @if ($panel === 'transfer')
-                @include('livewire.inbox.partials.transfer')
-            @elseif ($panel === 'close')
-                @include('livewire.inbox.partials.close')
+            @if ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
+                @php
+                    $closeLabel = $ticket->closeReason?->name ?? $ticket->closed_reason?->label();
+                @endphp
+                <div wire:key="conversation-closed" class="border-b border-line bg-ok-soft px-4 py-2 text-xs text-ok" role="status">
+                    {{-- No celular cada frase numa linha (motivo longo reticente), para a faixa não passar de 2; o resumo fica só nos Detalhes. --}}
+                    <p><span class="max-lg:block max-lg:truncate">Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}.</span> <span class="max-lg:block">Se o cliente escrever de novo, abre um ticket novo.</span></p>
+                    @if ($ticket->close_summary)
+                        <p class="mt-0.5 max-h-16 overflow-y-auto break-words text-ink-2 max-lg:hidden">{{ $ticket->close_summary }}</p>
+                    @endif
+                </div>
             @endif
+
+            @include('livewire.inbox.partials.transfer')
+            @include('livewire.inbox.partials.close')
 
             @if ($ticket->status === \App\Enums\TicketStatus::PENDENTE)
                 <div wire:key="conversation-pending" class="border-b border-line bg-surface px-4 py-2 text-xs text-ink-2" role="status">Em triagem automática: a Automação ainda conduz esta conversa. Você pode ler e transferir.</div>
@@ -48,9 +65,14 @@
                 {{-- Coluna de leitura: a rolagem e a largura ficam na área da conversa, que acompanha a tela. --}}
                 <div data-testid="reading-column" class="flex flex-col-reverse w-full has-[[data-empty-state]]:min-h-full">
                     {{-- Primeiro filho de um `flex-col-reverse` fica no fim da conversa: o "digitando…" do cliente, como uma bolha dele. --}}
-                    <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2" role="status" aria-live="polite">
-                        <div class="animate-pulse rounded-lg bg-surface px-2.5 py-1.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
+                    {{-- Região viva permanente (como a do composer): o leitor de tela só anuncia o texto que muda numa região que já estava no DOM; o `x-show` fica no filho. --}}
+                    <div role="status" aria-live="polite">
+                        <div x-cloak x-show="$store.clientPresence.label({{ $ticket->id }})" class="flex justify-start pt-2">
+                            <div class="animate-pulse rounded-lg bg-surface px-2.5 py-1.5 shadow-[0_1px_0.5px_rgb(0_0_0/0.13)] text-sm font-medium text-accent-content" x-text="$store.clientPresence.label({{ $ticket->id }})"></div>
+                        </div>
                     </div>
+                    {{-- Mensagem nova do cliente anunciada ao leitor de tela (resources/js/arrival-announcer.js); `sr-only`, fora do fluxo. --}}
+                    <div wire:key="arrival-{{ $ticket->id }}" x-data="arrivalAnnouncer({{ $ticket->id }})" role="status" aria-live="polite" class="sr-only" x-text="text"></div>
                     <livewire:inbox.transcript :ticket-id="$ticket->id" :key="'transcript-'.$ticket->id" />
                 </div>
             </div>
@@ -65,6 +87,6 @@
 
     {{-- Detalhes --}}
     @if ($ticket)
-        <x-ticket-details :ticket="$ticket" :tz="$tz" />
+        <x-ticket-details :ticket="$ticket" :tz="$tz" :can-transfer="$canTransfer" :can-close="$canClose" />
     @endif
 </div>

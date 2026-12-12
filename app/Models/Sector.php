@@ -51,7 +51,12 @@ class Sector extends Model
     /** Ticket ainda não encerrado neste setor (impede apagar e desativar). */
     public function hasOpenTickets(): bool
     {
-        return Ticket::query()->where('sector_id', $this->id)->where('status', '<>', TicketStatus::ENCERRADO->value)->exists();
+        return $this->openTicketsCount() > 0;
+    }
+
+    public function openTicketsCount(): int
+    {
+        return Ticket::query()->where('sector_id', $this->id)->where('status', '<>', TicketStatus::ENCERRADO->value)->count();
     }
 
     /**
@@ -78,6 +83,6 @@ class Sector extends Model
      */
     public function scopeReceivingTickets(Builder $query): void
     {
-        $query->whereIn('status', [SectorStatus::ATIVO, SectorStatus::FORA_DO_MENU]);
+        $query->whereIn('status', SectorStatus::receiving());
     }
 }

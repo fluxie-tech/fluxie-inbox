@@ -2,14 +2,15 @@
 
 namespace App\Livewire\Inbox;
 
-use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
 use App\Livewire\Inbox\Concerns\TakesNotes;
+use App\Livewire\Inbox\Concerns\TogglesTicketOptions;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\TicketLookup;
 use App\Services\Inbox\TicketPanel;
@@ -25,13 +26,14 @@ use Livewire\Component;
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods") o componente da tela é uma ação pública por interação (o Livewire exige)
  */
-#[Title('Atendimento')]
+#[Title('Fila')]
 #[Layout('layouts::inbox')]
 class Inbox extends Component
 {
     use ActsOnMessages;
     use ComposesMessages;
     use TakesNotes;
+    use TogglesTicketOptions;
 
     private const ALREADY_CLOSED = 'Este ticket já foi encerrado por outra pessoa.';
 
@@ -43,7 +45,8 @@ class Inbox extends Component
 
     public ?string $notice = null;
 
-    /** Painel aberto sobre a conversa: `transfer`, `close` ou nenhum. */
+    /** Painel aberto sobre a conversa: `transfer`, `close` ou nenhum. Travado: só `openPanel`/`closePanel` o escrevem. */
+    #[Locked]
     public ?string $panel = null;
 
     public ?int $transferSectorId = null;
@@ -62,11 +65,13 @@ class Inbox extends Component
     {
         $id = request()->integer('ticket');
 
-        if ($id > 0 && $this->lookup()->canSee($this->user(), $id)) {
-            $this->select($id);
+        $ticket = $id > 0 ? $this->lookup()->readable($this->user(), $id) : null;
+
+        if ($ticket !== null) {
+            $this->open($ticket);
 
             // Vindo da janela "Nova conversa" com um ticket que já existia: o aviso e, se pode responder, o texto digitado.
-            $handoff = $this->lookup()->handoff($this->user(), $id);
+            $handoff = $this->lookup()->handoff($this->user(), $ticket);
             $this->notice = $handoff['notice'];
             $this->draft = $handoff['draft'] ?? $this->draft;
         }
@@ -77,9 +82,18 @@ class Inbox extends Component
         $ticket = Ticket::findOrFail($ticketId);
         $this->authorize('view', $ticket);
 
-        app(OpenTicketForAgent::class)($ticket, $this->user());
+        $this->open($ticket);
+    }
 
-        if ($this->ticketId !== $ticketId) {
+    /** O corpo do `select`, para quem já leu o ticket e sabe que o usuário pode vê-lo. */
+    private function open(Ticket $ticket): void
+    {
+        // O "(N)" do título da aba (menu) não ouve o visto desta aba: o websocket não o devolve a quem o gerou.
+        if (app(OpenTicketForAgent::class)($ticket, $this->user())) {
+            $this->dispatch('ticket-seen');
+        }
+
+        if ($this->ticketId !== $ticket->id) {
             // Abrir um encerrado (do histórico ou de "Atendimentos anteriores") não pode fazer o atual sumir sem volta. Trocar de card na
             // fila é navegação comum: não deixa "Voltar ao ticket anterior" na tela.
             $this->previousTicketId = $ticket->isClosed() ? ($this->ticketId ?? $this->previousTicketId) : null;
@@ -87,7 +101,7 @@ class Inbox extends Component
             $this->reset('draft');
         }
 
-        $this->ticketId = $ticketId;
+        $this->ticketId = $ticket->id;
         $this->notice = null;
         $this->replyToId = null;
         $this->discardAttachments();
@@ -110,8 +124,10 @@ class Inbox extends Component
         $id = $this->previousTicketId;
         $this->previousTicketId = null;
 
-        if ($id !== null && $this->lookup()->canSee($this->user(), $id)) {
-            $this->select($id);
+        $ticket = $id !== null ? $this->lookup()->readable($this->user(), $id) : null;
+
+        if ($ticket !== null) {
+            $this->open($ticket);
             $this->previousTicketId = null;
         }
     }
@@ -121,8 +137,16 @@ class Inbox extends Component
         // Sem o filtro de visibilidade: quem perde a corrida ainda precisa receber o aviso, não um 404.
         $ticket = Ticket::findOrFail($this->ticketId);
 
-        if (! $this->user()->can('claim', $ticket) || ! (new ClaimTicket)($ticket, $this->user())) {
-            $this->notice = 'Outra pessoa assumiu este ticket antes de você.';
+        // Tela velha de ticket já encerrado: o aviso é o de encerrado, não o de "fulano assumiu antes".
+        if ($this->closedNotice($ticket)) {
+            return;
+        }
+
+        $replyClaim = app(ReplyClaim::class);
+        $notice = $this->user()->can('claim', $ticket) ? $replyClaim->claim($this->user(), $ticket) : $replyClaim->lost($this->user(), $ticket);
+
+        if ($notice !== null) {
+            $this->notice = $notice;
 
             return;
         }
@@ -142,7 +166,7 @@ class Inbox extends Component
 
         $this->notice = (new TakeoverTicket)($ticket, $this->user(), $seenAssignee)
             ? null
-            : 'Este ticket mudou de responsável antes de você tomá-lo.';
+            : 'Este ticket mudou de responsável antes de você assumi-lo.';
     }
 
     public function openPanel(string $panel): void
@@ -155,47 +179,31 @@ class Inbox extends Component
         $this->transferSectorId = $panel === 'transfer' ? $ticket->sector_id : null;
         $this->transferUserId = null;
         $this->resetErrorBag();
+
+        $this->dispatch('modal-show', name: $panel);
     }
 
     public function closePanel(): void
     {
+        // O servidor também fecha o painel (transferiu, corrida): o modal precisa fechar junto. Se o diálogo já fechou, é inofensivo.
+        if ($this->panel !== null) {
+            $this->dispatch('modal-close', name: $this->panel);
+        }
+
         $this->reset('panel', 'transferSectorId', 'transferNote', 'transferUserId', 'closeReasonId', 'closeSummary');
         $this->resetErrorBag();
     }
 
-    /**
-     * Leva o "Não fecha sozinho" do ticket aberto ao estado que a tela mostrava ao clicar (`$paused`); só quem pode encerrar. Pedir o
-     * estado, e não inverter o do banco, impede uma tela velha de desmarcar o que outra pessoa acabou de marcar.
-     */
-    public function toggleAutoClosePause(bool $paused): void
+    /** Se o ticket já foi encerrado por outra pessoa, põe o aviso e devolve verdadeiro. */
+    private function closedNotice(Ticket $ticket): bool
     {
-        $ticket = $this->selected();
+        $closed = $this->ticketPanel()->alreadyClosed($ticket);
 
-        if ($this->ticketPanel()->alreadyClosed($ticket)) {
+        if ($closed) {
             $this->notice = self::ALREADY_CLOSED;
-
-            return;
         }
 
-        $this->authorize('close', $ticket);
-
-        $this->notice = $this->ticketPanel()->setAutoClosePause($ticket, $this->user(), $paused) ? null : 'Outra pessoa já tinha mudado esta opção.';
-    }
-
-    /** Silencia (ou religa) o alarme repetido do SLA estourado até a próxima resposta; mesma regra e mesmo cuidado do "Não fecha sozinho". */
-    public function toggleSlaAlarm(bool $muted): void
-    {
-        $ticket = $this->selected();
-
-        if ($this->ticketPanel()->alreadyClosed($ticket)) {
-            $this->notice = self::ALREADY_CLOSED;
-
-            return;
-        }
-
-        $this->authorize('close', $ticket);
-
-        $this->notice = $this->ticketPanel()->setSlaAlarmMuted($ticket, $this->user(), $muted) ? null : 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.';
+        return $closed;
     }
 
     /** A lista de pessoas é a do setor escolhido: trocar o setor desfaz a escolha. */
@@ -224,6 +232,11 @@ class Inbox extends Component
 
         $moved = $this->ticketPanel()->transfer($ticket, $this->user(), $this->transferSectorId, $this->transferUserId, $this->transferNote);
 
+        if ($moved) {
+            $this->dispatch('ticket-moved');
+            Flux::toast(text: TicketPanel::transferToast($this->transferSectorId ?? $ticket->sector_id, $this->transferUserId), duration: 6000);
+        }
+
         $this->notice = match (true) {
             $moved => null,
             $this->transferUserId !== null => 'Não foi possível transferir: essa pessoa já está com o ticket ou ele foi encerrado.',
@@ -237,8 +250,7 @@ class Inbox extends Component
         $ticket = $this->selected();
 
         // Outra pessoa encerrou enquanto o painel estava aberto: aviso, não erro 403.
-        if ($this->ticketPanel()->alreadyClosed($ticket)) {
-            $this->notice = self::ALREADY_CLOSED;
+        if ($this->closedNotice($ticket)) {
             $this->closePanel();
 
             return;
@@ -259,7 +271,8 @@ class Inbox extends Component
         }
 
         // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
-        Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success');
+        Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success', duration: 6000);
+        $this->dispatch('ticket-moved');
         $this->notice = null;
         $this->reset('ticketId', 'draft', 'replyToId');
         $this->discardAttachments();
@@ -277,49 +290,26 @@ class Inbox extends Component
         $result = (new ResendTicketMessage)->forTicket($ticket, $messageId, $this->user(), $confirmed);
 
         $this->notice = match ($result) {
-            ResendTicketMessage::CONFIRM => 'Confirme antes de reenviar: a mensagem pode já ter sido enviada.',
+            ResendTicketMessage::CONFIRM => 'Confirme antes de tentar de novo: a mensagem pode já ter sido enviada.',
             ResendTicketMessage::NONE => 'Esta mensagem não pode ser reenviada.',
             default => null,
         };
+
+        if ($result === ResendTicketMessage::CONFIRM) {
+            // O navegador abre o diálogo e, se a pessoa confirma, volta por `resend-confirmed`.
+            $this->dispatch('resend-confirmation', messageId: $messageId, question: 'Tentar de novo mesmo assim? Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de tentar de novo.');
+        }
 
         if ($result === ResendTicketMessage::SENT || $result === ResendTicketMessage::PENDING) {
             $this->dispatch('transcript-refresh');
         }
     }
 
-    /**
-     * O cabeçalho e o compositor só mudam com evento do ticket aberto; sem ticket aberto, o resumo do dia usa as contagens e
-     * relê. O resto da fila é da `Queue`. O texto nunca viaja pelo websocket.
-     *
-     * @param  array{ticket_id?: int|string}  $payload
-     */
-    #[On('echo-private:inbox,.ticket.updated')]
-    public function ticketUpdated(array $payload = []): void
+    /** O "sim" do diálogo aberto por `resend-confirmation`. */
+    #[On('resend-confirmed')]
+    public function resendConfirmed(int $messageId): void
     {
-        $id = filter_var($payload['ticket_id'] ?? null, FILTER_VALIDATE_INT);
-
-        // Sem ticket aberto (`??`) qualquer id válido relê, para o resumo.
-        if ($id === false || $id !== ($this->ticketId ?? $id)) {
-            $this->skipRender();
-        }
-    }
-
-    /**
-     * O nome do contato aparece no cabeçalho só do ticket aberto; sem ticket aberto o resumo espera a próxima leitura.
-     *
-     * @param  array{contact_id?: int|string}  $payload
-     */
-    #[On('echo-private:inbox,.contact.updated')]
-    public function contactUpdated(array $payload = []): void
-    {
-        $contactId = filter_var($payload['contact_id'] ?? null, FILTER_VALIDATE_INT);
-
-        if ($contactId !== match ($this->ticketId) {
-            null => null,
-            default => Ticket::query()->readableBy($this->user())->whereKey($this->ticketId)->value('contact_id'),
-        }) {
-            $this->skipRender();
-        }
+        $this->resend($messageId, true);
     }
 
     /** Eventos raros que mudam o cabeçalho e o compositor: só pedem nova leitura do banco. */

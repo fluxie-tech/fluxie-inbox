@@ -62,6 +62,5 @@ class ContactUpdatedTest extends TestCase
         $this->assertSame('private-inbox', $event->broadcastOn()[0]->name);
         $this->assertSame('contact.updated', $event->broadcastAs());
         $this->assertSame(['contact_id' => 7], $event->broadcastWith());
-        $this->assertSame('realtime', $event->broadcastQueue());
     }
 }

@@ -30,7 +30,12 @@ final class TicketNoteTrash
 
         $note->delete();
         TicketEvent::create(['ticket_id' => $note->ticket_id, 'type' => 'note_deleted', 'actor_user_id' => $by->id, 'payload' => ['note_id' => $note->id]]);
-        $this->touchTicket($note->ticket_id);
+
+        $ticket = Ticket::query()->find($note->ticket_id);
+
+        if ($ticket !== null) {
+            $this->touchTicket($ticket);
+        }
 
         return $token;
     }
@@ -43,10 +48,14 @@ final class TicketNoteTrash
 
         $createdAt = is_array($saved) ? ($saved['created_at'] ?? null) : null;
 
-        // Quem apagou pode ter sido inativado, ou o ticket ter sumido (mesclado, apagado), na janela de 60 s: nada é recriado e o token não é gasto.
-        if (! is_array($saved) || ($saved['ticket_id'] ?? null) !== $ticketId || ! is_string($createdAt)
-            || ! Ticket::query()->readableBy($by)->whereKey($ticketId)->exists()
-            || ! Cache::forget($this->undoKey($by->id, $token))) {
+        // Quem apagou pode ter sido inativado, o ticket encerrado ou ter sumido (mesclado, apagado), na janela de 60 s: nada é recriado e o token não é gasto.
+        if (! is_array($saved) || ($saved['ticket_id'] ?? null) !== $ticketId || ! is_string($createdAt)) {
+            return false;
+        }
+
+        $ticket = Ticket::query()->find($ticketId);
+
+        if ($ticket === null || ! $by->can('note', $ticket) || ! Cache::forget($this->undoKey($by->id, $token))) {
             return false;
         }
 
@@ -55,7 +64,7 @@ final class TicketNoteTrash
         $note->save();
 
         TicketEvent::create(['ticket_id' => $ticketId, 'type' => 'note_restored', 'actor_user_id' => $by->id, 'payload' => ['note_id' => $note->id]]);
-        $this->touchTicket($ticketId);
+        $this->touchTicket($ticket);
 
         return true;
     }
@@ -66,12 +75,8 @@ final class TicketNoteTrash
         return 'undo-note:'.$userId.':'.$token;
     }
 
-    private function touchTicket(int $ticketId): void
+    private function touchTicket(Ticket $ticket): void
     {
-        $ticket = Ticket::find($ticketId);
-
-        if ($ticket !== null) {
-            TicketUpdated::dispatch($ticket);
-        }
+        TicketUpdated::dispatch($ticket);
     }
 }

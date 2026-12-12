@@ -26,7 +26,7 @@ class ContactPhotoProxy
     {
         $url = $contact->avatar_url;
 
-        abort_if($url === null || ! str_starts_with($url, 'https://'), 404);
+        abort_unless($url !== null && self::fromWhatsAppCdn($url), 404);
 
         try {
             // Tempo curto: cada foto da tela prende um worker enquanto espera; `stream` deixa recusar pelo cabeçalho sem ler o corpo.
@@ -53,6 +53,15 @@ class ContactPhotoProxy
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, max-age=86400',
         ]);
+    }
+
+    /** Só o CDN do WhatsApp: a URL vem do WAHA e é buscada pelo servidor, então outro host abriria a rede interna (SSRF). */
+    private static function fromWhatsAppCdn(string $url): bool
+    {
+        $parts = parse_url($url);
+        $host = strtolower($parts['host'] ?? '');
+
+        return ($parts['scheme'] ?? '') === 'https' && ! isset($parts['user']) && ! isset($parts['port']) && str_ends_with($host, '.whatsapp.net');
     }
 
     /** O CDN recusou a URL (vencida): tira-a da tela de uma vez e pede outra ao WAHA, com a trava de 1 h do `queueFor`. */

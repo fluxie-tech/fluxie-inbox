@@ -46,9 +46,9 @@ final class TicketLookup
      *
      * @return array{notice: ?string, draft: ?string}
      */
-    public function handoff(User $user, int $ticketId): array
+    public function handoff(User $user, Ticket $ticket): array
     {
-        return ConversationHandoff::pull($user, Ticket::query()->findOrFail($ticketId));
+        return ConversationHandoff::pull($user, $ticket);
     }
 
     /** O ticket de um aviso de presença: nasce da conversa do gravador, não da seleção atual (ver `ComposesMessages`). */

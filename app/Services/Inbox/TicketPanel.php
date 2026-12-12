@@ -15,6 +15,7 @@ use App\Models\CloseReason;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Team\UserActivity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -55,12 +56,23 @@ final class TicketPanel
         return [
             'transferSectorId' => $keepsSector
                 ? ['nullable', 'integer']
-                : ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', self::receivingStatuses())],
+                : ['required', 'integer', Rule::exists('sectors', 'id')->whereIn('status', SectorStatus::receiving())],
             'transferUserId' => $userId === null
                 ? ['nullable', 'integer']
                 : ['integer', Rule::in(collect($this->people($ticket, $by, $sectorId, keepOwner: true))->flatten()->pluck('id')->all())],
             'transferNote' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    /** "Transferido para Setor · Pessoa"; sem pessoa, só o setor; sem setor (ticket sem setor), só a pessoa. */
+    public static function transferToast(?int $sectorId, ?int $userId): string
+    {
+        $parts = array_filter([
+            $sectorId === null ? null : Sector::find($sectorId)?->name,
+            $userId === null ? null : User::find($userId)?->name,
+        ]);
+
+        return 'Transferido para '.implode(' · ', $parts);
     }
 
     /**
@@ -199,23 +211,18 @@ final class TicketPanel
             ->when(! $keepOwner && $sectorId === $ticket->sector_id && $ticket->assigned_user_id !== null, fn (Builder $q) => $q->whereKeyNot($ticket->assigned_user_id))
             ->orderBy('name');
 
-        return [
-            'members' => $people()->where('role', UserRole::ATENDENTE->value)
-                ->when($by->role === UserRole::ATENDENTE, fn (Builder $q) => $q->whereKeyNot($by->id))
-                ->when($sectorId !== null, fn (Builder $q) => $q->whereHas('sectors', fn (Builder $s) => $s->whereKey($sectorId)))
-                ->get(),
-            'supervision' => $people()->whereIn('role', [UserRole::SUPERVISOR->value, UserRole::ADMIN->value])->get(),
-        ];
-    }
+        $members = $people()->where('role', UserRole::ATENDENTE->value)
+            ->when($by->role === UserRole::ATENDENTE, fn (Builder $q) => $q->whereKeyNot($by->id))
+            ->when($sectorId !== null, fn (Builder $q) => $q->whereHas('sectors', fn (Builder $s) => $s->whereKey($sectorId)))
+            ->get();
+        $supervision = $people()->whereIn('role', [UserRole::SUPERVISOR->value, UserRole::ADMIN->value])->get();
 
-    /**
-     * @return list<string>
-     */
-    private static function receivingStatuses(): array
-    {
-        return array_values(array_map(
-            fn (SectorStatus $status): string => $status->value,
-            array_filter(SectorStatus::cases(), fn (SectorStatus $status): bool => $status->receivesTickets()),
-        ));
+        // Uma ida ao cache para todos; a tela mostra "Ausente" a quem está no canal e sem uso, e a pessoa continua escolhível.
+        $uses = (new UserActivity)->lastUseMany($members->concat($supervision));
+        foreach ($members->concat($supervision) as $person) {
+            $person->setAttribute('away', UserActivity::isAway($uses[$person->id]));
+        }
+
+        return ['members' => $members, 'supervision' => $supervision];
     }
 }

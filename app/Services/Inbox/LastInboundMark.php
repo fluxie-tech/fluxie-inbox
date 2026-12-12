@@ -2,6 +2,7 @@
 
 namespace App\Services\Inbox;
 
+use App\Enums\MessageDirection;
 use App\Models\Message;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -59,7 +60,7 @@ final class LastInboundMark
 
         return Message::query()
             ->where('ticket_id', $ticketId)
-            ->where('direction', 'in')
+            ->where('direction', MessageDirection::IN->value)
             ->whereNotNull('wa_message_id')
             ->where('id', '>', $seenUpTo)
             ->latest('sent_at')

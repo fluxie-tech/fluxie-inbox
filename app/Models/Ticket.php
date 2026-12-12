@@ -71,6 +71,15 @@ class Ticket extends Model
     /** @use HasFactory<TicketFactory> */
     use HasFactory;
 
+    /**
+     * Serializa a abertura de ticket do contato no canal até o fim da transação: duas aberturas simultâneas não disputam o
+     * índice único de um aberto por contato e canal. Ingestão, importação, Nova conversa e fusão de lid usam a mesma chave.
+     */
+    public static function lockOpening(int $contactId, int $channelId): void
+    {
+        DB::select('select pg_advisory_xact_lock(hashtext(?))', ['ticket:'.$contactId.':'.$channelId]);
+    }
+
     protected static function booted(): void
     {
         static::creating(function (Ticket $ticket): void {
@@ -109,6 +118,12 @@ class Ticket extends Model
         return $this->status === TicketStatus::ENCERRADO;
     }
 
+    /** Sem responsável, ou o responsável é este usuário: só então ele atende (e o cliente recebe o "visto"). */
+    public function isMineOrUnassigned(User $user): bool
+    {
+        return $this->assigned_user_id === null || $this->assigned_user_id === $user->id;
+    }
+
     /** Em triagem automática: só neste estado o bot conduz a conversa. */
     public function inBotTriage(): bool
     {
@@ -131,7 +146,7 @@ class Ticket extends Model
      */
     public function scopeSlaOverdue(Builder $query, CarbonInterface $now): void
     {
-        $this->waitingForHuman($query)->where('sla_due_at', '<=', $now);
+        $this->scopeAwaiting($query)->where('sla_due_at', '<=', $now);
     }
 
     /**
@@ -141,7 +156,7 @@ class Ticket extends Model
      */
     public function scopeSlaNear(Builder $query, CarbonInterface $now): void
     {
-        $this->waitingForHuman($query)->where('sla_due_at', '>', $now)->where('sla_warn_at', '<=', $now);
+        $this->scopeAwaiting($query)->where('sla_due_at', '>', $now)->where('sla_warn_at', '<=', $now);
     }
 
     /**
@@ -176,12 +191,13 @@ class Ticket extends Model
     }
 
     /**
-     * Base do SLA. O `open()` fica junto do `whereIn`: o `status <> 'encerrado'` é o predicado dos índices parciais (ver SlaClock).
+     * Esperando resposta humana (aberto, aguardando ou em atendimento, com `waiting_since`): a base do SLA e o conjunto que o resumo de
+     * urgência conta. O `open()` fica junto do `whereIn`: o `status <> 'encerrado'` é o predicado dos índices parciais (ver SlaClock).
      *
      * @param  Builder<Ticket>  $query
      * @return Builder<Ticket>
      */
-    private function waitingForHuman(Builder $query): Builder
+    public function scopeAwaiting(Builder $query): Builder
     {
         return $query->open()
             ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])

@@ -4,32 +4,33 @@ namespace Tests\Unit;
 
 use App\Support\WaitLabel;
 use Carbon\CarbonImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class WaitLabelTest extends TestCase
 {
-    /** O texto do servidor é o mesmo que o navegador escreve depois (`relativeTime(..., 'narrow')`), para o card não piscar ao carregar. */
-    public function test_o_texto_do_servidor_e_o_do_navegador(): void
+    /** @return iterable<string, array{int, string}> a tabela é a mesma que `tests/js/relative-time.test.mjs` lê: servidor e navegador escrevem o mesmo texto */
+    public static function casos(): iterable
     {
-        $now = CarbonImmutable::parse('2026-11-07 12:00:00');
-
-        $this->assertSame('há 0 seg.', WaitLabel::narrow($now, $now));
-        $this->assertSame('há 5 seg.', WaitLabel::narrow($now->subSeconds(5), $now));
-        $this->assertSame('há 59 seg.', WaitLabel::narrow($now->subSeconds(59), $now));
-        $this->assertSame('há 1 min.', WaitLabel::narrow($now->subMinute(), $now));
-        $this->assertSame('há 12 min.', WaitLabel::narrow($now->subMinutes(12), $now));
-        $this->assertSame('há 59 min.', WaitLabel::narrow($now->subMinutes(59), $now));
-        $this->assertSame('há 1 h', WaitLabel::narrow($now->subMinutes(60), $now));
-        $this->assertSame('há 23 h', WaitLabel::narrow($now->subMinutes(23 * 60 + 59), $now));
-        $this->assertSame('há 1 dia', WaitLabel::narrow($now->subDay(), $now));
-        $this->assertSame('há 2 dias', WaitLabel::narrow($now->subDays(2), $now));
-        $this->assertSame('há 40 dias', WaitLabel::narrow($now->subDays(40), $now));
+        foreach (json_decode((string) file_get_contents(__DIR__.'/../Fixtures/wait-label.json'), true, flags: JSON_THROW_ON_ERROR) as $case) {
+            yield "{$case['seconds']} s" => [$case['seconds'], $case['text']];
+        }
     }
 
-    public function test_instante_no_futuro_vira_zero(): void
+    /** O texto do servidor é o mesmo que o navegador escreve depois (`relativeTime(iso)`), para o card não piscar ao carregar. */
+    #[DataProvider('casos')]
+    public function test_o_texto_do_servidor_e_o_do_navegador(int $seconds, string $text): void
     {
         $now = CarbonImmutable::parse('2026-11-07 12:00:00');
 
-        $this->assertSame('há 0 seg.', WaitLabel::narrow($now->addMinutes(5), $now));
+        $this->assertSame($text, WaitLabel::narrow($now->subSeconds($seconds), $now));
+    }
+
+    public function test_o_cabecalho_da_conversa_diz_a_espera_e_o_prazo_do_sla(): void
+    {
+        $now = CarbonImmutable::parse('2026-11-07 12:00:00');
+
+        $this->assertSame('13 min · SLA 15 min', WaitLabel::narrow($now->subMinutes(13), $now).WaitLabel::slaSuffix(15));
+        $this->assertSame('2 h', WaitLabel::narrow($now->subHours(2), $now).WaitLabel::slaSuffix(null));
     }
 }
