@@ -43,7 +43,7 @@
                             @if ($item->route === 'inbox')
                                 <livewire:navigation.queue-item lazy :current="request()->routeIs($item->match)" />
                             @else
-                                <flux:sidebar.item :href="route($item->route)" :current="request()->routeIs($item->match)" :aria-current="request()->routeIs($item->match) ? 'page' : null" aria-label="{{ $item->label }}" wire:navigate>
+                                <flux:sidebar.item :href="route($item->route)" :current="request()->routeIs($item->match)" :aria-current="request()->routeIs($item->match) ? 'page' : null" aria-label="{{ $item->label }}" wire:navigate.hover>
                                     <x-slot:icon>
                                         <flux:icon :icon="$item->icon" class="size-4" />
                                     </x-slot:icon>
@@ -59,7 +59,7 @@
 
             @if ($entry !== null)
                 <flux:sidebar.nav aria-label="Configuração">
-                    <flux:sidebar.item icon="cog-6-tooth" :href="route($entry->route)" :current="$nav->settingsActive(auth()->user())" :aria-current="$nav->settingsActive(auth()->user()) ? 'page' : null" data-test="settings-entry" aria-label="Configuração" wire:navigate>
+                    <flux:sidebar.item icon="cog-6-tooth" :href="route($entry->route)" :current="$nav->settingsActive(auth()->user())" :aria-current="$nav->settingsActive(auth()->user()) ? 'page' : null" data-test="settings-entry" aria-label="Configuração" wire:navigate.hover>
                         Configuração
                     </flux:sidebar.item>
                 </flux:sidebar.nav>

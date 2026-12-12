@@ -546,6 +546,9 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
 @keyframes pending-skeleton-in { from { visibility: hidden; } }
 @media (max-width: 63.999rem) { .pending-skeleton { animation: none; } }
 
+/* Barra de progresso do wire:navigate na cor de destaque do tema (o Livewire a lê desta variável; `html:root` vence o `:root` do style dele). O movimento já é zerado pelo reduced-motion abaixo. */
+html:root { --livewire-progress-bar-color: var(--color-accent); }
+
 @media (prefers-reduced-motion: reduce) {
     .skeleton { animation: none !important; background-image: none; }
 

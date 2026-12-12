@@ -8,7 +8,7 @@
     $interactive = $tag !== 'div';
 @endphp
 <{{ $tag }}
-    @if ($tag === 'a') href="{{ $href }}" wire:navigate @endif
+    @if ($tag === 'a') href="{{ $href }}" wire:navigate.hover @endif
     @if ($tag === 'button') type="button" @endif
     data-link-card
     {{ $attributes->class(['flex w-full min-h-6 items-center gap-2 rounded-lg bg-canvas px-2.5 py-2 text-left text-xs', 'hover:bg-muted' => $interactive]) }}
