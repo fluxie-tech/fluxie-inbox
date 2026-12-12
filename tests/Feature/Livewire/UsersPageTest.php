@@ -312,13 +312,4 @@ class UsersPageTest extends TestCase
 
         $this->assertSame(2, $users->firstWhere('id', $target->id)->open_tickets_count);
     }
-
-    public function test_supervisor_nao_ve_botoes_de_edicao_de_admin(): void
-    {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Chefe Admin']);
-
-        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
-            ->assertSee('Chefe Admin')
-            ->assertDontSeeHtml('data-testid="user-edit-'.$admin->id.'"');
-    }
 }

@@ -68,53 +68,73 @@
             </x-panel>
         @endif
 
-        <x-panel title="Equipe" :subtitle="$users->count().' '.($users->count() === 1 ? 'pessoa' : 'pessoas')">
-            <ul>
-                @foreach ($users as $user)
-                    @php
-                        $tickets = $user->open_tickets_count === 0
-                            ? 'sem tickets abertos'
-                            : $user->open_tickets_count.' '.($user->open_tickets_count === 1 ? 'ticket aberto' : 'tickets abertos');
-                    @endphp
-                    <li class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 last:border-b-0" wire:key="user-{{ $user->id }}">
-                        <div class="flex min-w-0 grow basis-64 items-center gap-3">
-                            <x-avatar :src="$user->avatarUrl()" :name="$user->name" shape="round" size="sm" decorative />
-                            <div class="min-w-0 flex-1">
-                                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
-                                    <span data-test="user-name" class="max-w-full truncate">{{ $user->name }}</span>
-                                    <x-status-badge tone="neutral">{{ $user->role->label() }}</x-status-badge>
-                                    @unless ($user->active)
-                                        <x-status-badge tone="neutral">Inativo</x-status-badge>
-                                    @endunless
-                                </p>
-                                <p class="text-xs wrap-anywhere text-ink-3">
-                                    {{ $user->email }}
-                                    <span>
-                                        @if ($user->sectors->isNotEmpty())
-                                            · {{ $user->sectors->pluck('name')->implode(', ') }}
-                                        @endif
-                                        · {{ $tickets }}
+        {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada pessoa é um card (pessoa e ações na primeira linha). --}}
+        <div data-panel class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
+            <p class="mb-2 text-xs text-ink-3 lg:px-4 lg:pt-3 lg:mb-0">{{ $users->count() }} {{ $users->count() === 1 ? 'pessoa' : 'pessoas' }}</p>
+            <flux:table role="table" aria-label="Equipe" class="table-cards w-full">
+                <thead role="rowgroup" class="bg-canvas" data-flux-columns>
+                    <tr role="row">
+                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-[34%]"><span class="text-xs font-semibold text-ink-3">Pessoa</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Papel</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:min-w-40"><span class="text-xs font-semibold text-ink-3">Setores</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Estado</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="sr-only">Ações</span></flux:table.column>
+                    </tr>
+                </thead>
+                <flux:table.rows role="rowgroup">
+                    @foreach ($users as $user)
+                        @php
+                            $tickets = $user->open_tickets_count === 0
+                                ? 'sem tickets abertos'
+                                : $user->open_tickets_count.' '.($user->open_tickets_count === 1 ? 'ticket aberto' : 'tickets abertos');
+                            $sectorNames = $user->sectors->pluck('name')->implode(', ');
+                        @endphp
+                        <flux:table.row wire:key="user-{{ $user->id }}" role="row">
+                            <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal">
+                                <span class="flex min-w-0 items-center gap-3">
+                                    <x-avatar :src="$user->avatarUrl()" :name="$user->name" shape="round" size="sm" decorative />
+                                    <span class="min-w-0 flex-1">
+                                        <span data-test="user-name" class="block text-sm wrap-anywhere font-semibold text-ink">{{ $user->name }}</span>
+                                        <span class="block text-xs wrap-anywhere text-ink-3">{{ $user->email }}</span>
                                     </span>
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="ms-auto flex flex-wrap items-center gap-2">
-                            @can('update', $user)
-                                <flux:button size="xs" icon="pencil-square" wire:click="edit({{ $user->id }})" data-testid="user-edit-{{ $user->id }}">Editar</flux:button>
-
-                                @if ($user->active)
-                                    @can('deactivate', $user)
-                                        <flux:button size="xs" variant="subtle" wire:click="toggleActive({{ $user->id }})" data-confirm="Desativar {{ $user->name }}? A pessoa é desconectada agora{{ $user->open_tickets_count > 0 ? ' e os '.$user->open_tickets_count.' tickets abertos dela continuam atribuídos a ela até alguém reatribuir' : '' }}." data-confirm-label="Desativar" data-confirm-tone="danger">Desativar</flux:button>
-                                    @endcan
-                                @else
-                                    <flux:button size="xs" variant="subtle" wire:click="toggleActive({{ $user->id }})">Reativar</flux:button>
-                                @endif
-                            @endcan
-                        </div>
-                    </li>
-                @endforeach
-            </ul>
-        </x-panel>
+                                </span>
+                            </flux:table.cell>
+                            <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal">
+                                <span class="table-cards-label" aria-hidden="true">Papel</span>
+                                <x-status-badge tone="neutral">{{ $user->role->label() }}</x-status-badge>
+                            </flux:table.cell>
+                            <flux:table.cell :data-empty="$sectorNames === '' ? true : null" role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal">
+                                <span class="table-cards-label" aria-hidden="true">Setores</span>
+                                <span class="text-sm text-ink-2">{{ $sectorNames }}</span>
+                            </flux:table.cell>
+                            <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! whitespace-normal">
+                                <span class="table-cards-label" aria-hidden="true">Estado</span>
+                                <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <x-status-badge :tone="$user->active ? 'ok' : 'neutral'">{{ $user->active ? 'Ativo' : 'Inativo' }}</x-status-badge>
+                                    <span class="text-xs text-ink-3">{{ $tickets }}</span>
+                                </span>
+                            </flux:table.cell>
+                            <flux:table.cell role="cell" class="lg:px-3! lg:py-[11px] border-line! text-end">
+                                @can('update', $user)
+                                    <flux:dropdown align="end">
+                                        <flux:button size="sm" variant="subtle" icon="ellipsis-horizontal" aria-label="Ações de {{ $user->name }}" data-testid="user-actions-{{ $user->id }}" />
+                                        <flux:menu>
+                                            <flux:menu.item icon="pencil-square" wire:click="edit({{ $user->id }})">Editar</flux:menu.item>
+                                            @if ($user->active)
+                                                @can('deactivate', $user)
+                                                    <flux:menu.item variant="danger" wire:click="toggleActive({{ $user->id }})" data-confirm="Desativar {{ $user->name }}? A pessoa é desconectada agora{{ $user->open_tickets_count > 0 ? ' e os '.$user->open_tickets_count.' tickets abertos dela continuam atribuídos a ela até alguém reatribuir' : '' }}." data-confirm-label="Desativar" data-confirm-tone="danger">Desativar</flux:menu.item>
+                                                @endcan
+                                            @else
+                                                <flux:menu.item wire:click="toggleActive({{ $user->id }})">Reativar</flux:menu.item>
+                                            @endif
+                                        </flux:menu>
+                                    </flux:dropdown>
+                                @endcan
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
+        </div>
     </div>
 </x-settings-page>

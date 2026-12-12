@@ -1701,6 +1701,23 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Depende de:** 76b
 **Tamanho:** S
 
+### Checkpoint AB0 (75 a 76b): páginas de Configuração
+- [ ] Suíte, PHPStan, Pint e build verdes.
+- [ ] `conferente-visual` em 1280 e 390 (toque), claro e escuro, como admin: 720 px em todas as telas; Feriados, Motivos de encerramento e Encerramento automático como páginas; o endereço antigo de Encerramento.
+
+## Tarefa 76c: Grupos e rótulos do submenu (decisão 31)  [testes]
+**Descrição:**
+- Grupos da especificação em `Navigation::items`: "Atendimento" (Setores, Horário e SLA, Feriados, Encerramento automático, Motivos de encerramento, Respostas rápidas, Etiquetas), "Equipe" (Usuários), "Canais e integrações" (Canais, Google Contatos; hoje "Conexões") e "Empresa e sistema" (Empresa, Anexos e retenção, Backup, Sistema; hoje "Empresa").
+- Rótulos "Empresa" (hoje "Empresa e assinatura") e "Backup" (hoje "Backup do banco").
+**Critérios:**
+- [x] Supervisor e admin veem os grupos só com os itens que podem abrir; nenhum grupo vazio.
+- [x] A busca Ctrl+K encontra as telas pelos rótulos novos.
+**Verificação:** `--filter "Navigation|Sidebar|SettingsPage|Palette|BackupRestoredBell|BackupAlerts|RestoreStatus"`; DevTools.
+**Arquivos:** `app/Support/Navigation.php`, `tests/Feature/Layout/NavigationTest.php`
+**Testes que mudam:** `NavigationTest` (grupos e rótulos); os textos "Configuração > Backup do banco" de `BackupRestoredBellTest`, `BackupAlertsTest` e `RestoreStatusTest` (decisão técnica do orquestrador).
+**Depende de:** 76b
+**Tamanho:** S
+
 ## Tarefa 77: Setores e Usuários (decisões 32 e 33)  [testes]
 **Descrição:**
 - Setores: lista com nome, estado (Ativo / Fora do menu / Desativado com selo), pessoas do setor (contagem de `sector_user`; decisão 32, B) e ordem. Excluir com ticket aberto (decisão 33, A): `DeleteSector` já recusa com "transfira ou encerre antes"; o aviso ganha o número de tickets.
