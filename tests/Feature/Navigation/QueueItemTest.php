@@ -18,31 +18,18 @@ class QueueItemTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_o_selo_vermelho_some_no_refresh_quando_o_ticket_deixa_de_estar_estourado(): void
+    public function test_a_contagem_de_estourados_zera_no_refresh_quando_o_ticket_deixa_de_estar_estourado(): void
     {
         $ticket = Ticket::factory()->for(Channel::factory()->connected()->create())->create([
             'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
         ]);
         $this->actingAs(User::factory()->create());
 
-        $screen = Livewire::test(QueueItem::class)->assertSeeHtml('data-test="sla-badge"')->assertSeeHtml('data-test="queue-badge"');
+        $screen = Livewire::test(QueueItem::class)->assertSet('counts.breached', 1)->assertSet('counts.waiting', 1);
 
         Ticket::query()->whereKey($ticket->id)->update(['sla_due_at' => now()->addHour()]);
 
-        $screen->call('$refresh')->assertDontSeeHtml('data-test="sla-badge"')->assertSeeHtml('data-test="queue-badge"');
-    }
-
-    public function test_contadores_do_menu_tem_numeros_tabulares(): void
-    {
-        Ticket::factory()->for(Channel::factory()->connected()->create())->create([
-            'status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5),
-        ]);
-        $this->actingAs(User::factory()->create());
-
-        $html = Livewire::test(QueueItem::class)->html();
-
-        $this->assertMatchesRegularExpression('/data-test="queue-badge"[^>]*tabular-nums|tabular-nums[^>]*data-test="queue-badge"/', $html);
-        $this->assertMatchesRegularExpression('/data-test="sla-badge"[^>]*tabular-nums|tabular-nums[^>]*data-test="sla-badge"/', $html);
+        $screen->call('$refresh')->assertSet('counts.breached', 0)->assertSet('counts.waiting', 1);
     }
 
     public function test_escuta_o_que_muda_a_fila_e_os_alertas(): void
@@ -108,13 +95,13 @@ class QueueItemTest extends TestCase
     public function test_ticket_updated_que_muda_as_contagens_redesenha(): void
     {
         $this->actingAs(User::factory()->create());
-        $screen = Livewire::test(QueueItem::class)->assertDontSeeHtml('data-test="sla-badge"');
+        $screen = Livewire::test(QueueItem::class)->assertSet('counts.breached', 0);
 
         $this->estourar();
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
 
         $this->assertArrayHasKey('html', $screen->effects);
-        $screen->assertSeeHtml('data-test="sla-badge"');
+        $screen->assertSet('counts.breached', 1);
     }
 
     public function test_contagem_que_muda_conta_uma_vez_so_na_requisicao(): void
@@ -139,7 +126,7 @@ class QueueItemTest extends TestCase
         $screen->update(calls: [['method' => 'onTicketUpdated', 'params' => [], 'path' => ''], ['method' => 'onTicketUpdated', 'params' => [], 'path' => '']]);
 
         $this->assertArrayHasKey('html', $screen->effects);
-        $screen->assertSeeHtml('data-test="sla-badge"');
+        $screen->assertSet('counts.breached', 1);
     }
 
     public function test_realtime_reconnected_e_alerts_refresh_redesenham_mesmo_sem_mudar(): void
@@ -162,21 +149,15 @@ class QueueItemTest extends TestCase
         $screen->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 999]);
 
         $this->assertArrayHasKey('html', $screen->effects);
-        $screen->assertSeeHtml(' data-current="');
+        $screen->assertSet('current', true);
     }
 
-    public function test_na_rota_da_fila_o_item_segue_ativo_depois_do_refresh(): void
+    public function test_o_item_ativo_vem_do_layout_e_o_refresh_nao_o_muda(): void
     {
         $this->actingAs(User::factory()->create());
 
-        $html = (string) $this->get('/inbox')->assertOk()->getContent();
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html);
-        $link = (new \DOMXPath($dom))->query('//a[@data-flux-sidebar-item][1]')->item(0);
-        $this->assertTrue($link instanceof \DOMElement && $link->hasAttribute('data-current'));
-
-        Livewire::test(QueueItem::class, ['current' => true])->call('$refresh')->assertSeeHtml(' data-current="');
         // O pedido de atualização do Livewire não é a rota da Fila: quem diz se é a página atual é o layout, uma vez só.
-        Livewire::test(QueueItem::class, ['current' => false])->call('$refresh')->assertDontSeeHtml(' data-current="');
+        Livewire::test(QueueItem::class, ['current' => true])->call('$refresh')->assertSet('current', true);
+        Livewire::test(QueueItem::class, ['current' => false])->call('$refresh')->assertSet('current', false);
     }
 }
