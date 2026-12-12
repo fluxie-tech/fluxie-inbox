@@ -3,6 +3,7 @@
 namespace App\Livewire\Inbox\Concerns;
 
 use App\Actions\Inbox\ReopenTicket;
+use App\Enums\TicketStatus;
 use Flux\Flux;
 
 /**
@@ -14,6 +15,13 @@ trait ReopensTicket
     public function reopen(): void
     {
         $ticket = $this->selected();
+
+        // Outra pessoa foi mais rápida (a tela ainda mostra a faixa do encerrado): o motivo é este, não o prazo.
+        if ($ticket->status !== TicketStatus::ENCERRADO) {
+            Flux::toast(text: 'Este atendimento já foi reaberto.', variant: 'warning', duration: 6000);
+
+            return;
+        }
 
         if (! $this->user()->can('reopen', $ticket) || ! app(ReopenTicket::class)($ticket, $this->user())) {
             Flux::toast(text: 'Não dá para reabrir: o prazo acabou ou o cliente já tem outro atendimento.', variant: 'warning', duration: 6000);
