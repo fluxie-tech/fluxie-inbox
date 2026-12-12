@@ -97,6 +97,7 @@ O par mais justo de cada paleta está em negrito; o 4,56 do ciano é o valor do 
 
 ## Perguntas em aberto
 
+- **Respostas do dono (12/12): P1 = 4 cartões (Oceano, Índigo, Roxo, Fúcsia); P2 = ciano do documento para a Automação nas três cores novas; P3 = sem aviso pelo Reverb (vale na próxima navegação; quem escolhe vê na hora).**
 - **P1. Quantas cores.** As regras deixam 3 cores distintas além do Oceano (4 cartões). Uma quinta seria Violeta (a 0,044 do Roxo, quase igual) ou Rosa (a 0,070 do vermelho de erro). **Recomendação: ficar com 4 cartões** (Oceano, Índigo, Roxo, Fúcsia).
 - **P2. Automação nas paletas novas.** Ciano do documento (quase a cor do tique de lida) ou outra cor. **Recomendação: ciano do documento**; não há outra livre que fique longe das três paletas, do estado e do `read` ao mesmo tempo.
 - **P3. Aplicar para todos na hora** (broadcast pelo Reverb) ou na próxima navegação. **Recomendação: próxima navegação**; quem escolhe vê na hora.

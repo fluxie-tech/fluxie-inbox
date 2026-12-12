@@ -27,8 +27,9 @@ class ThemeTokensTest extends TestCase
     private function themes(): array
     {
         $css = $this->css();
-        preg_match('/\.dark\s*\{([^}]*)\}/', $css, $dark);
-        $light = $this->hexes((string) preg_replace('/\.dark\s*\{[^}]*\}/', '', $css));
+        preg_match('/@theme static\s*\{([^}]*)\}/', $css, $base);
+        preg_match('/@layer theme\s*\{\s*\.dark\s*\{([^}]*)\}/', $css, $dark);
+        $light = $this->hexes($base[1] ?? '');
 
         return ['light' => $light, 'dark' => [...$light, ...$this->hexes($dark[1] ?? '')]];
     }

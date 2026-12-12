@@ -2676,8 +2676,8 @@ Plano: `tasks/plan.md`, seção "Ideia 5" (tabela de valores e contraste lá). E
 - `themes()` passa a ler o claro só do bloco `@theme static { … }` e o escuro só do `.dark { … }` de `@layer theme` (por cima do claro, como hoje). Nada mais do arquivo entra na conta, para que blocos `[data-accent=…]` futuros não sobrescrevam o Oceano.
 - Sem mudar CSS nem valores: é a preparação da 113.
 **Critérios:**
-- [ ] Todos os testes do `ThemeTokensTest` passam sem mudar nenhuma asserção (o Oceano lido é o mesmo de antes: conferir com um dump temporário das duas versões de `themes()`, não commitado).
-- [ ] Um bloco `[data-accent="x"] { --color-bubble-out: #000000; }` colado no fim do `app.css` (só local, desfeito depois) não muda o resultado de `themes()`.
+- [x] Todos os testes do `ThemeTokensTest` passam sem mudar nenhuma asserção (o Oceano lido é o mesmo de antes: conferir com um dump temporário das duas versões de `themes()`, não commitado).
+- [x] Um bloco `[data-accent="x"] { --color-bubble-out: #000000; }` colado no fim do `app.css` (só local, desfeito depois) não muda o resultado de `themes()`.
 **Verificação:** `php artisan test --filter=ThemeTokens`, PHPStan e Pint. `revisor-de-testes` antes (mudança no auxiliar que todos os testes usam).
 **Arquivos:** `tests/Unit/ThemeTokensTest.php`
 **Testes que mudam:** só o auxiliar `themes()`.
