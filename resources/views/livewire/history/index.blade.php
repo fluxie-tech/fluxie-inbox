@@ -115,7 +115,7 @@
                         </thead>
                         <flux:table.rows role="rowgroup">
                             @foreach ($tickets as $item)
-                                <flux:table.row wire:key="history-{{ $item->id }}" role="row" class="relative hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}">
+                                <flux:table.row wire:key="history-{{ $item->id }}" role="row" class="relative has-data-loading:pointer-events-none has-data-loading:opacity-60 hover:bg-muted {{ $ticketId === $item->id ? 'bg-muted' : '' }}">
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!">
                                         {{-- Área de clique esticada: o ::after cobre a linha toda, então qualquer ponto dela abre a conversa. --}}
                                         <button type="button" wire:click="select({{ $item->id }})" class="flex min-h-9 w-full min-w-0 items-center gap-3 text-start after:absolute after:inset-0 [@media(hover:none)]:min-h-11">
