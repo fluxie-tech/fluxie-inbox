@@ -116,6 +116,16 @@ class TicketTimelineTest extends TestCase
         $this->assertSame('para usuário removido', $timeline->detail($reassign));
     }
 
+    public function test_reabertura_le_com_o_ator_e_sem_ele_como_rotulo(): void
+    {
+        $byAna = $this->event('reopened', $this->ana, ['previous' => ['closed_at' => '2026-10-30T13:00:00+00:00', 'assigned_user_id' => 1]]);
+        $system = $this->event('reopened');
+        $timeline = $this->timeline([$byAna, $system]);
+
+        $this->assertSame('Ana Atendente reabriu o ticket', $timeline->sentence($byAna));
+        $this->assertSame('Reaberto', $timeline->sentence($system));
+    }
+
     public function test_eventos_do_sistema_leem_como_rotulo(): void
     {
         $opened = $this->event('opened');

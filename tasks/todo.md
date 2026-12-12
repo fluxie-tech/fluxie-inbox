@@ -2349,9 +2349,9 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - O `detail()` não muda: o payload não vira texto.
 - Vem antes da ação, para o teste "todo tipo gravado pelo app tem rótulo" nunca ficar vermelho entre as tarefas.
 **Critérios:**
-- [ ] O selo da Auditoria e o filtro por tipo listam "Reabriu o ticket".
-- [ ] Cenário novo no provider de `TranscriptQueryTest`: o evento `reopened` entra na conversa.
-- [ ] A frase da linha do tempo é "Ana reabriu o ticket"; sem ator, "Reaberto".
+- [x] O selo da Auditoria e o filtro por tipo listam "Reabriu o ticket".
+- [x] Cenário novo no provider de `TranscriptQueryTest`: o evento `reopened` entra na conversa.
+- [x] A frase da linha do tempo é "Ana reabriu o ticket"; sem ator, "Reaberto".
 **Verificação:** `php artisan test --filter='TicketEventVerb|TicketTimeline|TranscriptQuery|AuditPage'`, PHPStan e Pint
 **Arquivos:** `app/Support/TicketEventText.php`, `app/Services/Inbox/TranscriptQuery.php`, `tests/Feature/Inbox/TranscriptQueryTest.php` e, se precisar, `tests/Feature/Timeline/TicketTimelineTest.php`
 **Testes que mudam:**
