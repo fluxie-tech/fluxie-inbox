@@ -17,6 +17,18 @@ final class WaitLabel
         return $slaMinutes === null ? '' : " · SLA {$slaMinutes} min";
     }
 
+    /** Da abertura ao encerramento no mesmo formato ("12 min", "5 h", "4 d"); menos de um minuto é "< 1 min". Vazio se ainda não encerrou. */
+    public static function duration(CarbonInterface $opened, ?CarbonInterface $closed): string
+    {
+        if ($closed === null) {
+            return '';
+        }
+
+        $label = self::narrow($opened, $closed);
+
+        return $label === 'agora' ? '< 1 min' : $label;
+    }
+
     public static function narrow(CarbonInterface $since, CarbonInterface $now): string
     {
         $seconds = (int) max(0, round($since->diffInSeconds($now, false)));

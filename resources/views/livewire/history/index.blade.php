@@ -136,7 +136,7 @@
                                             <span class="text-xs text-ink-3">—</span>
                                         @endif
                                     </flux:table.cell>
-                                    <flux:table.cell role="cell" class="@max-[54rem]:lg:hidden lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Duração</span><span class="tabular-nums text-xs text-ink-2">{{ $item->durationLabel() }}</span></flux:table.cell>
+                                    <flux:table.cell role="cell" class="@max-[54rem]:lg:hidden lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Duração</span><span class="tabular-nums text-xs text-ink-2">{{ \App\Support\WaitLabel::duration($item->opened_at, $item->closed_at) }}</span></flux:table.cell>
                                     <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="tabular-nums text-xs text-ink-3">{{ $item->closed_at?->timezone($tz)->format('d/m/Y H:i') }}</span></flux:table.cell>
                                 </flux:table.row>
                             @endforeach
@@ -176,7 +176,7 @@
             {{-- Cada parte é inteira (`flex-wrap`); o "·" fica pendurado à esquerda da duração e é cortado quando ela desce para a segunda linha (`overflow-x-clip`). --}}
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 overflow-x-clip">
                 <span>Encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif</span>
-                <span class="relative whitespace-nowrap before:absolute before:end-[calc(100%+0.3125rem)] before:content-['·']">duração {{ $ticket->durationLabel() }}</span>
+                <span class="relative whitespace-nowrap before:absolute before:end-[calc(100%+0.3125rem)] before:content-['·']">duração {{ \App\Support\WaitLabel::duration($ticket->opened_at, $ticket->closed_at) }}</span>
                 @if ($ticket->closeReason)
                     <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
                 @elseif ($ticket->closed_reason)

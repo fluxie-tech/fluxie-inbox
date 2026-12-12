@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Services\Inbox\TicketProtocol;
-use App\Support\WaitLabel;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\TicketFactory;
@@ -119,18 +118,6 @@ class Ticket extends Model
         return $this->status === TicketStatus::ENCERRADO;
     }
 
-    /** Da abertura ao encerramento, no formato curto da Fila ("12 min", "5 h", "4 d"); menos de um minuto é "< 1 min". Vazio se ainda não encerrou. */
-    public function durationLabel(): string
-    {
-        if ($this->closed_at === null) {
-            return '';
-        }
-
-        $label = WaitLabel::narrow($this->opened_at, $this->closed_at);
-
-        return $label === 'agora' ? '< 1 min' : $label;
-    }
-
     /** Sem responsável, ou o responsável é este usuário: só então ele atende (e o cliente recebe o "visto"). */
     public function isMineOrUnassigned(User $user): bool
     {
@@ -159,17 +146,7 @@ class Ticket extends Model
      */
     public function scopeSlaOverdue(Builder $query, CarbonInterface $now): void
     {
-        $this->waitingForHuman($query)->where('sla_due_at', '<=', $now);
-    }
-
-    /**
-     * Esperando resposta humana (aberto, aguardando ou em atendimento, com `waiting_since`): o conjunto que o resumo de urgência conta.
-     *
-     * @param  Builder<Ticket>  $query
-     */
-    public function scopeAwaiting(Builder $query): void
-    {
-        $this->waitingForHuman($query);
+        $this->scopeAwaiting($query)->where('sla_due_at', '<=', $now);
     }
 
     /**
@@ -179,7 +156,7 @@ class Ticket extends Model
      */
     public function scopeSlaNear(Builder $query, CarbonInterface $now): void
     {
-        $this->waitingForHuman($query)->where('sla_due_at', '>', $now)->where('sla_warn_at', '<=', $now);
+        $this->scopeAwaiting($query)->where('sla_due_at', '>', $now)->where('sla_warn_at', '<=', $now);
     }
 
     /**
@@ -214,12 +191,13 @@ class Ticket extends Model
     }
 
     /**
-     * Base do SLA. O `open()` fica junto do `whereIn`: o `status <> 'encerrado'` é o predicado dos índices parciais (ver SlaClock).
+     * Esperando resposta humana (aberto, aguardando ou em atendimento, com `waiting_since`): a base do SLA e o conjunto que o resumo de
+     * urgência conta. O `open()` fica junto do `whereIn`: o `status <> 'encerrado'` é o predicado dos índices parciais (ver SlaClock).
      *
      * @param  Builder<Ticket>  $query
      * @return Builder<Ticket>
      */
-    private function waitingForHuman(Builder $query): Builder
+    public function scopeAwaiting(Builder $query): Builder
     {
         return $query->open()
             ->whereIn('status', [TicketStatus::AGUARDANDO->value, TicketStatus::EM_ATENDIMENTO->value])
