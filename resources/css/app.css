@@ -7,7 +7,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+@theme static {
     --font-sans: 'Onest', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
     --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
@@ -912,6 +912,8 @@ html:has([data-page-layout]) {
     ui-switch { position: relative; }
     ui-switch::before { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); }
     input[type="range"] { min-height: 2.75rem; }
+    /* Linhas dos gráficos de barras de Relatórios (focáveis, abrem a dica ao toque): 44 de altura de verdade, sem sobrepor a linha vizinha. */
+    [data-chart-row] { min-height: 2.75rem; }
     /* Densidade da Fila em Aparência e período de Relatórios: os itens do segmentado (40 no trilho de 44) ganham os 44 pelo mesmo `::before`. */
     :is([data-test="queue-density-segmented"], [data-test="reports-period"]) [data-flux-radio-segmented] { position: relative; }
     :is([data-test="queue-density-segmented"], [data-test="reports-period"]) [data-flux-radio-segmented]::before { content: ""; position: absolute; inset-inline: 0; top: -.125rem; bottom: -.125rem; }
