@@ -1879,3 +1879,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] 2. Folha de Detalhes a 390 com toque: "Histórico" e "Conversar" com 44 px (`.sheet .h-6` no CSS do toque).
 - [x] 3. Alvos de toque a 390: player de áudio, "Abrir"/"Baixar", `.bubble-menu` e `.urg-overdue` já têm o `::before` de 44 px e ele vale (conferido com `elementFromPoint` acima e abaixo de cada alvo); sem mudança. Abas do compositor e rádio "Todos": exceção aceita (segmentados do Flux).
 - [x] 4. `echo.js`: o meta "csrf-token" não existe; o `/broadcasting/auth` responde 200 porque o Laravel 13 aceita o mesmo site pelo `Sec-Fetch-Site`. O token passa a vir do `[data-csrf]` do Livewire (navegador sem esse cabeçalho não leva 419).
+
+### Rodapé da conversa sem piscar o Assumir (12/12, fix/rodape-assumir)
+- [x] Presença ainda desconhecida conta como sem colega: campo de resposta direto; o Assumir só aparece com colega confirmado e campo vazio (`ticket-presence.js`, teste em `tests/js/ticket-presence.test.mjs`). A corrida de dois envios segue no servidor (`ReplyClaim`).
+- [x] Skeleton: conferido no Chrome (390 com toque e 1280, inclusive Slow 4G com CPU 6x). Não há quadro vazio nem quebrado entre o clique e a conversa pronta (troca num quadro só, rodapé já na altura final), então nenhum skeleton foi adicionado.
