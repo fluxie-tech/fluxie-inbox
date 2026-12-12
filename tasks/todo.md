@@ -2755,7 +2755,7 @@ Plano: `tasks/plan.md`, seção "Ideia 5" (tabela de valores e contraste lá). E
 ## Tarefa 117: Documento da Ideia 5 com a decisão
 **Descrição:** `docs/redesenho/04-ideias.md`, seção 5: trocar Violeta/Amora por Índigo, Roxo e Fúcsia (origem: temas do Flux, Tailwind 4), com a tabela de valores final (a da 113, se mudou algum tom), a regra do ciano da Automação nas três, a seleção recusada com o motivo (estado, `read`, Oceano, Violeta ≈ Roxo), "grava ao escolher; quem escolhe vê na hora, os demais na próxima navegação" e as respostas de P1 a P3.
 **Critérios:**
-- [ ] A seção 5 descreve o que foi entregue; nenhuma menção a Violeta/Amora como opção.
+- [x] A seção 5 descreve o que foi entregue; nenhuma menção a Violeta/Amora como opção.
 **Verificação:** leitura; links e nomes de arquivo conferidos.
 **Arquivos:** `docs/redesenho/04-ideias.md`
 **Depende de:** 115, 116

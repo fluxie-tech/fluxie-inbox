@@ -171,7 +171,7 @@ class CompanyPageTest extends TestCase
     {
         $this->page()->set('accentPalette', $palette->value)
             ->assertHasNoErrors()
-            ->assertDispatched('accent-changed', palette: $palette->value);
+            ->assertDispatched('accent-changed', palette: $palette->value, themeColor: $palette->themeColor());
 
         $this->assertSame($palette, CompanySettings::accentPalette());
         $this->page()->assertSet('accentPalette', $palette->value);
