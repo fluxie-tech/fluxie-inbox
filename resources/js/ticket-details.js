@@ -24,6 +24,20 @@ document.addEventListener('alpine:init', () => {
         // Tocou em Transferir ou Encerrar na folha: ela fecha e, quando a folha da ação fechar, o foco volta à conversa (o botão tocado ficou escondido).
         actionPending: false,
 
+        // Clicou numa conversa e o servidor ainda não respondeu (store `openTicket`): a coluna esmaece e o esqueleto aparece (app.css).
+        get pending() {
+            return window.Alpine.store('openTicket').pending;
+        },
+
+        get pendingAttr() {
+            return this.pending ? 'true' : null;
+        },
+
+        // Abaixo de `lg` a Fila já saiu e a coluna está `hidden` até o ticket chegar: o esqueleto a mostra.
+        get pendingClass() {
+            return this.pending ? 'max-lg:flex!' : '';
+        },
+
         // Busca Ctrl+K ou confirmação (<dialog> modal) aberta por cima: o trap da folha brigaria com o foco do diálogo e o Tab não andaria.
         modal: false,
 

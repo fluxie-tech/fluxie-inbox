@@ -4,6 +4,8 @@
 document.addEventListener('alpine:init', () => {
     window.Alpine.store('openTicket', {
         id: null,
+        // O que o servidor confirmou (`set`): o card clicado (`id`) à frente dele é uma abertura esperando resposta.
+        confirmed: null,
 
         is(id) {
             return this.id === id;
@@ -11,11 +13,17 @@ document.addEventListener('alpine:init', () => {
 
         set(id) {
             this.id = id;
+            this.confirmed = id;
+        },
+
+        // Clicou num card e o servidor ainda não respondeu: a conversa mostra o estado de espera (resources/views/livewire/inbox/inbox.blade.php).
+        get pending() {
+            return this.id !== null && this.id !== this.confirmed;
         },
 
         // O selo de não lidas some no clique; o próximo redesenho da Fila apaga o atributo.
         open(id, el) {
-            this.set(id);
+            this.id = id;
             if (el.hasAttribute('data-seen-on-open')) el.setAttribute('data-read', '');
         },
     });

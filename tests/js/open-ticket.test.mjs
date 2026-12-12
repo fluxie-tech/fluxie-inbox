@@ -82,3 +82,23 @@ test('queue-revealed rola a lista até o card, só o necessário, no próximo qu
     assert.deepEqual(seletores, ['[wire\\:key="ticket-7"]']);
     assert.deepEqual(rolagens, [{ block: 'nearest' }]);
 });
+
+test('pending: o card clicado espera a confirmação do servidor; confirmar ou a falha (set) encerram a espera', () => {
+    const store = stores.openTicket;
+
+    store.set(7);
+    assert.equal(store.pending, false);
+
+    store.open(8, cartao(false));
+    assert.equal(store.pending, true);
+
+    store.set(8);
+    assert.equal(store.pending, false);
+
+    store.open(9, cartao(false));
+    store.set(8);
+    assert.equal(store.pending, false);
+
+    store.set(null);
+    assert.equal(store.pending, false);
+});
