@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Automation;
 
+use App\Models\Channel;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\EditorConfig;
@@ -260,6 +261,13 @@ class Editor extends Component
 
     public function render(): View
     {
-        return view('livewire.automation.editor', ['config' => $this->config->for($this->workflow)]);
+        // O mesmo estado da lista (Rascunho, Publicado, Ativo); publicar pela primeira vez o muda no navegador, sem nova carga.
+        $state = match (true) {
+            ! $this->workflow->versions()->exists() => 'Rascunho',
+            Channel::query()->where('workflow_id', $this->workflow->id)->exists() => 'Ativo',
+            default => 'Publicado',
+        };
+
+        return view('livewire.automation.editor', ['config' => [...$this->config->for($this->workflow), 'state' => $state]]);
     }
 }

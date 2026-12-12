@@ -494,6 +494,24 @@ export async function createEditor(container, graph, hooks) {
             }
         },
 
+        /** Liga a saída `port` do bloco `sourceId` ao bloco `targetId` (nulo desliga); uma saída leva a um só destino. */
+        async connect(sourceId, port, targetId) {
+            const from = editor.getNode(sourceId);
+            const to = targetId ? editor.getNode(targetId) : null;
+
+            if (!from?.outputs[port]) {
+                return;
+            }
+
+            for (const c of editor.getConnections().filter((c) => c.source === sourceId && c.sourceOutput === port)) {
+                await editor.removeConnection(c.id);
+            }
+
+            if (to?.inputs.in) {
+                await editor.addConnection(new ClassicPreset.Connection(from, port, to, 'in'));
+            }
+        },
+
         async focus(id) {
             const node = editor.getNode(id);
 
@@ -582,7 +600,7 @@ export async function createEditor(container, graph, hooks) {
 
         if (move) {
             event.preventDefault();
-            api.nudge(id, ...move);
+            api.nudge(id, ...move).then(() => hooks.onMove?.(id, ...move));
         } else if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             pick(id).then(() => hooks.onOpen?.(describe(editor.getNode(id))));

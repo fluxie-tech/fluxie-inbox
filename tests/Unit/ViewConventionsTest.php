@@ -190,7 +190,7 @@ class ViewConventionsTest extends TestCase
             'components/tag-picker.blade.php' => 1, // opção da lista selecionável do seletor de etiquetas
             'flux/navlist/group.blade.php' => 1, // sobrescrita do Flux
             'livewire/alerts/bell.blade.php' => 2, // gatilho do sino e item de alerta (lista selecionável)
-            'livewire/automation/editor.blade.php' => 3, // foco no erro (Validar e Testar) e paleta de blocos (lista)
+            'livewire/automation/editor.blade.php' => 3, // foco no erro (painel e teste) e paleta de blocos (lista)
             'livewire/contacts/index.blade.php' => 1, // linha da lista de contatos
             'livewire/history/index.blade.php' => 1, // linha da lista do Histórico
             'livewire/inbox/audio-player.blade.php' => 2, // controles do player

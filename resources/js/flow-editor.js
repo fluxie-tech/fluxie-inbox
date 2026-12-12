@@ -1,8 +1,8 @@
 // Alpine do editor de workflows (/automacao/{id}). O canvas (Rete) só é baixado quando a tela abre; o estado fica aqui
 // e a gravação vai para o Livewire (`$wire`), que valida no servidor. Ver flow-editor/editor.js.
 
-import { CATEGORIES, blockNames, categoryOf, clampToViewport, errorNodeIds, errorText } from './flow-editor/appearance.js';
-import { BLOCKS, PALETTE_SHORTCUTS } from './flow-editor/nodes.js';
+import { CATEGORIES, blockNames, categoryOf, clampToViewport, errorNodeIds, errorText, linkChoices, moveText } from './flow-editor/appearance.js';
+import { BLOCKS, PALETTE_SHORTCUTS, outputsFor } from './flow-editor/nodes.js';
 import { messagesOf, withMessages } from './flow-editor/serialize.js';
 import { token, variableChoices } from './flow-editor/variables.js';
 import { insertAt } from './composer-insert.js';
@@ -38,6 +38,10 @@ whenAlpineInit(() => {
             messages: {},
             selected: null,
             errors: [],
+            state: 'Rascunho', // Rascunho, Publicado ou Ativo (o mesmo selo da lista)
+            links: [], // as saídas do bloco selecionado e o destino de cada uma ("Ligar a…")
+            choices: [], // os blocos a que ele pode ser ligado
+            announcement: '', // o que o leitor de tela ouve (mover, ligar)
             status: '',
             dirty: false,
             busy: false,
@@ -54,6 +58,7 @@ whenAlpineInit(() => {
                 this.tags = config.tags;
                 this.users = config.users;
                 this.versions = config.versions;
+                this.state = config.state;
                 this.catalog = config.messages;
                 this.builtinVariables = config.variables;
                 this.messages = messagesOf(config.graph);
@@ -65,8 +70,13 @@ whenAlpineInit(() => {
                         onSelect: (node) => {
                             this.selected = node;
                             this.refreshVariables();
+                            this.refreshLinks();
                         },
-                        onChange: () => (this.dirty = true),
+                        onChange: () => {
+                            this.dirty = true;
+                            this.refreshLinks();
+                        },
+                        onMove: (id, dx, dy) => this.announce(moveText(this.nameOf(id), dx, dy)),
                         onOpen: (node) => this.openPanel(node),
                         onHistory: (state) => Object.assign(this, state),
                         onContextMenu: (info) => {
@@ -242,9 +252,55 @@ whenAlpineInit(() => {
                 this.markErrors();
             },
 
-            /** O erro com o nome do bloco no lugar do id interno ("n8x2k: saída…" vira "Pergunta “Qual…”: saída…"). */
+            /** O erro com o nome do bloco no lugar do id interno ("n8x2k: saída…" vira "Pergunta “Qual…”: falta ligar a saída “Sim”"). */
             errorLabel(error) {
-                return errorText(error, blockNames(api?.getGraph().nodes ?? [], (type) => BLOCKS[type]?.label ?? type));
+                const nodes = api?.getGraph().nodes ?? [];
+                const portLabel = (id, port) => outputsFor(nodes.find((n) => n.id === id)?.type, nodes.find((n) => n.id === id)?.data).find((o) => o.port === port)?.label;
+
+                return errorText(error, this.names(nodes), portLabel);
+            },
+
+            names(nodes) {
+                return blockNames(nodes, (type) => BLOCKS[type]?.label ?? type);
+            },
+
+            nameOf(id) {
+                return this.names(api?.getGraph().nodes ?? []).get(id) ?? id;
+            },
+
+            /** Diz ao leitor de tela o que aconteceu; limpa antes para repetir a mesma frase (várias setas) ser lida de novo. */
+            announce(text) {
+                this.announcement = '';
+                this.$nextTick(() => (this.announcement = text));
+            },
+
+            /** As saídas do bloco selecionado com o destino de cada uma, lidas do grafo do canvas. */
+            refreshLinks() {
+                const graph = api?.getGraph();
+                const node = graph?.nodes.find((n) => n.id === this.selected?.id);
+
+                if (!node) {
+                    this.links = [];
+                    this.choices = [];
+
+                    return;
+                }
+
+                const outputs = outputsFor(node.type, node.data);
+
+                this.choices = linkChoices(graph.nodes, this.names(graph.nodes), node.id);
+                this.links = outputs.map(({ port, label }) => ({
+                    port,
+                    title: label && outputs.length > 1 ? `Saída “${label}”: ligar a…` : 'Ligar a…',
+                    target: graph.edges.find((e) => e.from === node.id && e.port === port)?.to ?? '',
+                }));
+            },
+
+            /** "Ligar a…": liga a saída ao bloco escolhido (ou a desliga) e diz o resultado. */
+            async connect(port, target) {
+                await api.connect(this.selected.id, port, target || null);
+                this.refreshLinks();
+                this.announce(target ? `Ligado a ${this.nameOf(target)}.` : 'Ligação removida.');
             },
 
             /** Enter num bloco: mostra as propriedades dele e leva o foco ao primeiro campo. */
@@ -345,6 +401,13 @@ whenAlpineInit(() => {
                 api?.focus(error.split(':')[0]);
             },
 
+            /** Com problemas, o painel de propriedades (onde a lista mora) volta no lugar da conversa de teste. */
+            showProblems() {
+                if (this.errors.length > 0 && this.panel === 'test') {
+                    this.closeTest();
+                }
+            },
+
             /** Pinta de vermelho os blocos citados pelos erros atuais (nenhum, se não há erro). */
             markErrors() {
                 api?.setErrors(errorNodeIds(this.errors, api.getGraph().nodes.map((node) => node.id)));
@@ -369,24 +432,13 @@ whenAlpineInit(() => {
                 this.dirty = !result.saved;
                 this.errors = result.errors ?? [];
                 this.markErrors();
+                this.showProblems();
                 this.status = result.saved ? `Rascunho salvo às ${this.now()}.` : '';
             },
 
             /** HH:MM de agora, para dizer quando o rascunho foi gravado. */
             now() {
                 return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-            },
-
-            async validate() {
-                const result = await this.run((graph) => $wire.validateDraft(graph));
-
-                this.dirty = !result.saved;
-                this.errors = result.errors ?? [];
-                this.markErrors();
-                // Validar grava o rascunho antes de conferir (validateDraft): a tela diz isso.
-                const saved = result.saved ? `Rascunho salvo às ${this.now()}. ` : '';
-
-                this.status = this.errors.length === 0 ? `${saved}Tudo certo: o workflow pode ser publicado.` : saved.trim();
             },
 
             async publish() {
@@ -399,7 +451,10 @@ whenAlpineInit(() => {
 
                 if (result.ok) {
                     this.versions = result.versions;
+                    this.state = this.state === 'Rascunho' ? 'Publicado' : this.state;
                 }
+
+                this.showProblems();
             },
 
             // A conversa de teste vive no servidor (`$wire.sim`, só leitura aqui); o motor é o mesmo do bot, sem gravar nem enviar nada.

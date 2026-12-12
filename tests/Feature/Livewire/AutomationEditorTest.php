@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\UserRole;
 use App\Livewire\Automation\Editor;
+use App\Models\Channel;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workflow;
@@ -39,6 +40,31 @@ class AutomationEditorTest extends TestCase
 
         $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get($url)->assertForbidden();
         $this->actingAs($this->user)->get($url)->assertOk()->assertSee('Triagem');
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function estados(): array
+    {
+        return [
+            'nunca publicado' => ['nunca', 'Rascunho'],
+            'publicado sem canal' => ['publicado', 'Publicado'],
+            'publicado e ligado a um canal' => ['ligado', 'Ativo'],
+        ];
+    }
+
+    #[DataProvider('estados')]
+    public function test_editor_entrega_o_estado_da_automacao_igual_ao_da_lista(string $cenario, string $esperado): void
+    {
+        if ($cenario !== 'nunca') {
+            app(WorkflowPublisher::class)->publish($this->workflow, $this->user);
+        }
+        if ($cenario === 'ligado') {
+            Channel::factory()->create(['workflow_id' => $this->workflow->id]);
+        }
+
+        $page = Livewire::actingAs($this->user)->test(Editor::class, ['workflow' => $this->workflow]);
+
+        $this->assertSame($esperado, $page->viewData('config')['state']);
     }
 
     public function test_editor_entrega_as_variaveis_embutidas_para_o_botao_inserir_variavel(): void
