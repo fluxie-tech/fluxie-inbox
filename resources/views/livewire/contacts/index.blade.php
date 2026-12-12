@@ -98,8 +98,8 @@
     </div>
 
     {{-- A ficha abre numa gaveta lateral de 480 px (a lista fica com a largura toda); abaixo de `lg` ocupa a tela inteira (`sheet-full`: o voltar do sistema a fecha, sheet-history.js). --}}
-    {{-- Sem `.live`: o servidor abre a ficha (`select`) e o modal, ao abrir, mandava um segundo pedido só para repetir o valor. O fechar avisa o servidor à mão. --}}
-    <flux:modal wire:model.self="showCard" x-on:close="$wire.showCard && $wire.$set('showCard', false)" variant="flyout" position="right" class="sheet-full w-full max-lg:max-w-none max-lg:p-4 lg:max-w-[30rem]" data-testid="contact-drawer" :closable="false">
+    {{-- Sem `.live`: o servidor abre a ficha (`select`) e o modal, ao abrir, mandava um segundo pedido só para repetir o valor. O fechar avisa o servidor à mão, enquanto há contato escolhido: o `wire:model.self` já pôs `showCard` em falso aqui, então só `selectedId` mostra que o servidor ainda não soube (`updatedShowCard` o zera e a URL volta limpa). --}}
+    <flux:modal wire:model.self="showCard" x-on:close="$wire.selectedId !== null && $wire.$set('showCard', false)" variant="flyout" position="right" class="sheet-full w-full max-lg:max-w-none max-lg:p-4 lg:max-w-[30rem]" data-testid="contact-drawer" :closable="false">
         <x-flyout-close />
         @if ($selectedId)
             <livewire:contacts.contact-card :contact-id="$selectedId" :key="'contact-'.$selectedId" />
