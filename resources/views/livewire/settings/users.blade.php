@@ -74,7 +74,7 @@
             <flux:table role="table" aria-label="Equipe" class="table-cards w-full">
                 <thead role="rowgroup" class="bg-canvas" data-flux-columns>
                     <tr role="row">
-                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-[28%]"><span class="text-xs font-semibold text-ink-3">Pessoa</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:w-[34%]"><span class="text-xs font-semibold text-ink-3">Pessoa</span></flux:table.column>
                         <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:min-w-32"><span class="text-xs font-semibold text-ink-3">Papel</span></flux:table.column>
                         <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal lg:min-w-40"><span class="text-xs font-semibold text-ink-3">Setores</span></flux:table.column>
                         <flux:table.column role="columnheader" class="lg:px-3! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Estado</span></flux:table.column>
@@ -95,7 +95,7 @@
                                     <x-avatar :src="$user->avatarUrl()" :name="$user->name" shape="round" size="sm" decorative />
                                     <span class="min-w-0 flex-1">
                                         <span data-test="user-name" class="block text-sm wrap-anywhere font-semibold text-ink">{{ $user->name }}</span>
-                                        <span class="block text-xs wrap-anywhere text-ink-3">{{ $user->email }}</span>
+                                        <span class="block truncate text-xs text-ink-3" title="{{ $user->email }}">{{ $user->email }}</span>
                                     </span>
                                 </span>
                             </flux:table.cell>
