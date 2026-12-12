@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Reports;
 
+use App\Actions\Inbox\ReopenTicket;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
@@ -257,6 +258,20 @@ class AttendanceReportTest extends TestCase
             ['id' => $this->ana->id, 'name' => 'Ana', 'assigned' => 2, 'closed' => 1, 'median_seconds' => 750, 'sla_percent' => 50.0],
             ['id' => $this->bia->id, 'name' => 'Bia', 'assigned' => 1, 'closed' => 1, 'median_seconds' => 120, 'sla_percent' => 100.0],
         ], $report['by_agent']);
+    }
+
+    public function test_ticket_reaberto_e_encerrado_de_novo_conta_uma_vez_no_nome_de_quem_ficou_com_ele(): void
+    {
+        $this->bia->sectors()->attach($this->a->id);
+        $ticket = $this->ticket($this->a, '10:00', '10:05', TicketStatus::ENCERRADO, $this->ana, ['closed_at' => now()->subHour(), 'closed_reason' => ClosedReason::MANUAL]);
+
+        $this->assertTrue((new ReopenTicket)($ticket, $this->bia));
+        $ticket->refresh()->forceFill(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'closed_reason' => ClosedReason::MANUAL])->save();
+
+        $report = $this->report();
+
+        $this->assertSame([['name' => 'Comercial', 'count' => 1]], $report['by_sector']);
+        $this->assertSame([['id' => $this->bia->id, 'name' => 'Bia', 'assigned' => 1, 'closed' => 1, 'median_seconds' => 300, 'sla_percent' => 100.0]], $report['by_agent']);
     }
 
     public function test_periodo_sem_tickets_nao_divide_por_zero(): void

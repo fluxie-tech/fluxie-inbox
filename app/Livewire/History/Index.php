@@ -72,6 +72,14 @@ class Index extends Component
     #[Locked]
     public array $shownContactIds = [];
 
+    /**
+     * Os tickets da página desenhada: um que foi reaberto deixa o resultado e a linha velha precisa sair.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $shownTicketIds = [];
+
     public function mount(): void
     {
         // Vindo do "Ver todos" de um contato, o que interessa são os antigos: sem a janela padrão.
@@ -192,9 +200,8 @@ class Index extends Component
 
         $ticketId = filter_var($id, FILTER_VALIDATE_INT);
 
-        // Ticket encerrado nunca sai do resultado filtrado (não há reabertura: `OpenTicketByAgent` cria ticket novo), então ignorar o de fora não deixa linha velha.
-
-        if ($ticketId === false || ($ticketId !== $this->ticketId && ! $this->results()->hasTicket($ticketId))) {
+        // Ticket que está na tela sempre relê (o reaberto sai do resultado); o de fora do resultado e fora da tela não muda nada.
+        if ($ticketId === false || ($ticketId !== $this->ticketId && ! in_array($ticketId, $this->shownTicketIds, true) && ! $this->results()->hasTicket($ticketId))) {
             $this->skipRender();
         }
     }
@@ -247,6 +254,7 @@ class Index extends Component
         assert($user instanceof User);
 
         $tickets = $this->results()->page(self::PER_PAGE);
+        $this->shownTicketIds = array_values($tickets->getCollection()->map(fn (Ticket $ticket): int => (int) $ticket->id)->all());
         $this->shownContactIds = array_values(array_unique($tickets->getCollection()->map(fn (Ticket $ticket): int => (int) $ticket->contact_id)->all()));
 
         return view('livewire.history.index', [

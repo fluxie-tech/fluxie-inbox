@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Ticket;
 use App\Settings\AutoCloseSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AutoCloseSettingsTest extends TestCase
@@ -53,6 +54,29 @@ class AutoCloseSettingsTest extends TestCase
         AutoCloseSettings::save(['idle_minutes' => $minutes]);
 
         return AutoCloseSettings::idleMinutes();
+    }
+
+    /** @return array<string, array{mixed, int}> */
+    public static function janelasDeReabertura(): array
+    {
+        return [
+            'sem valor' => [null, 24],
+            'zero desliga' => [0, 0],
+            'limite alto' => [168, 168],
+            'acima do limite' => [169, 24],
+            'negativo' => [-1, 24],
+            'texto' => ['muito', 24],
+        ];
+    }
+
+    #[DataProvider('janelasDeReabertura')]
+    public function test_janela_de_reabertura_le_de_0_a_168_e_o_resto_volta_a_24(mixed $saved, int $expected): void
+    {
+        if ($saved !== null) {
+            AutoCloseSettings::save(['reopen_hours' => $saved]);
+        }
+
+        $this->assertSame($expected, AutoCloseSettings::reopenHours());
     }
 
     public function test_render_troca_nome_e_protocolo_e_texto_vazio_usa_o_padrao(): void

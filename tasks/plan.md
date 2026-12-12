@@ -1,3 +1,159 @@
+# Ideia 2 — Reabrir ticket encerrado
+
+Branch `feat/reabrir-ticket` (a partir de `origin/main`, com a Ideia 1 já na main). Uma PR só, quando o dono pedir. Tarefas 97 a 102 em `tasks/todo.md` (seção "Ideia 2"). Especificação: `docs/redesenho/04-ideias.md`, seção 2. As tarefas seguem as recomendações das perguntas R1 a R3. Se o dono escolher outra opção, só a tarefa citada na pergunta muda.
+
+## Decisões do dono (12/12)
+
+1. **Quem pode reabrir:** atendente do setor do ticket, supervisor e admin. Quem reabre vira o responsável.
+2. **IA depois da v1:** o evento guarda o ator pessoa (`actor_user_id`), como no Desfazer. A coluna de origem (`actor_origin`) fica para quando a IA vier, e nada aqui a impede.
+3. **Reaproveitar a Ideia 1:**
+   - as travas (`Ticket::lockOpening`, `Sector::lockForReceiving`);
+   - os tipos de evento em `TicketEventText` e `TranscriptQuery::EVENTS`;
+   - o padrão de aviso (toast do `UndoesTicketChange`);
+   - o "nulo nunca casa com nulo".
+   Valem também as lições da Ideia 1:
+   - build CSP do Alpine: uma instrução por expressão;
+   - componente montado no Inbox não vira célula do grid;
+   - o PHPStan roda na config inteira.
+
+4. **R1, R2 e R3 respondidas (12/12), todas como recomendadas.** R1: recomeça (cliente sem resposta: a espera do SLA recomeça na reabertura; última mensagem nossa: sem espera). R2: só o ticket mais recente do mesmo contato e canal reabre, dentro da janela. R3: sem a métrica de tempo de atendimento agora; o evento `reopened` guarda as datas (`previous.closed_at` e `created_at`) para somar depois. As tarefas 99 e 100 já estavam escritas assim.
+
+## O que o código mostra (base das tarefas)
+
+- **Índice do CodeGraph velho.** O checkout `C:/Projetos/chatbot` está em `main` no #218 (`8d269da2`). Os 16 arquivos de `app/` que mudaram depois disso (a Ideia 1 e a PR A: `UndoTicketChange`, `TicketPolicy`, `TicketEventText`, `TranscriptQuery`, `CloseTicket`, `Inbox`, `PreviousTicket`…) foram lidos direto do worktree.
+- **Um aberto por contato e canal.**
+  - `InboundTicket::openFor` trava `Ticket::lockOpening(contato, canal)`, procura o aberto do par e, se não acha, cria outro.
+  - O índice `tickets_one_open_per_contact_channel` garante o mesmo no banco.
+  - O par é contato **e canal**: o mesmo contato pode ter outro aberto em outro canal, já hoje.
+- **Encerrado na tela.**
+  - Ticket encerrado chega ao Inbox pela aba "Encerrados" da Fila (`TicketQueueQuery::closedTab`: últimos 7 dias, até 50), pela busca, pelo Ctrl+K e pelo link `/inbox?ticket=`.
+  - A faixa `ok` está em `resources/views/livewire/inbox/inbox.blade.php:34-45` e já diz: "Se o cliente escrever de novo, abre um ticket novo."
+- **A folha do atendimento anterior** (`PreviousTicket`) abre por cima da conversa atual do **mesmo contato**. Ali o contato quase sempre tem um ticket aberto mais novo, e a reabertura seria recusada. Sem botão nela.
+- **Histórico.**
+  - `inHistoryOf` filtra `status = encerrado`, então o reaberto sai do Histórico e da aba "Encerrados". Ao encerrar de novo, volta, com o `closed_at` novo.
+  - O `History\Index::select` dá 404 para quem não está encerrado.
+  - O painel já aberto se redesenha pelo `HistoryTicketView::for`, que usa `inHistoryOf` e devolve `ticket` nulo, sem 404. A tarefa 102 trava isso.
+- **Encerramento automático (bloqueia).**
+  - `AutoCloseClock::step` conta a partir da última mensagem que conta (`LastCountingMessage`) ou da marca `auto_close_warned_at`. Os dois são de **antes** do encerramento.
+  - Por isso, um ticket encerrado por inatividade e reaberto voltaria a fechar na rodada seguinte (a cada minuto), com uma segunda despedida.
+  - Um encerrado à mão, com a última mensagem nossa e velha, levaria na hora o aviso "Ainda está por aí?".
+  - O pré-filtro SQL `AutoCloseCandidates` usa a mesma base.
+  - É preciso um piso "desde a reabertura" nos dois lugares (tarefa 98).
+- **SLA (bloqueia).**
+  - O `CloseTicket` não zera `waiting_since` nem `sla_*`. Um ticket encerrado com o cliente esperando guarda a espera velha.
+  - Ao voltar a `em_atendimento`, o `SlaClock` o estoura na rodada seguinte: evento `sla_breached`, alarme e som.
+  - Zerar só a espera não basta. O passo "adotar" do `SlaClock` reabre a espera com a última mensagem do cliente (`last_inbound_at`), que também é velha.
+  - Pergunta R1.
+- **Automação.** O `CloseTicket` fecha a `BotSession`. A reabertura vai para `em_atendimento`, nunca para `pendente`, e não toca a sessão. O comentário dos `lockBotSession` ("nada devolve um ticket a pendente") continua verdadeiro.
+- **Relatórios.**
+  - O `AttendanceReport` conta tickets por `opened_at`, uma linha por ticket. O reaberto já conta uma vez.
+  - A 1ª resposta (`first_wait_started_at`/`first_human_reply_at`) não muda, então a mediana e o % de SLA medem só a primeira espera.
+  - `by_agent` usa o responsável atual: a reabertura passa o ticket para quem reabriu, como a transferência já faz.
+  - **Não existe métrica de "tempo de atendimento"** (nada lê `closed_at` nos Relatórios). "Soma os trechos" não tem onde entrar (pergunta R3).
+- **Desfazer (Ideia 1).**
+  - O `UndoTicketChange::untouched` recusa quando há evento posterior. Depois do `reopened`, desfazer o encerramento é recusado sem código novo, e só ganha um cenário.
+  - Desfazer a reabertura fica fora: quem reabriu por engano encerra de novo.
+- **Encerrados que não reabrem.**
+  - `IMPORTADO`: o `closed_at` é a data da mensagem importada e pode cair na janela.
+  - `MESCLADO`: é o perdedor de `MergeLidContact`, cujo contato foi absorvido.
+- **Configuração.**
+  - `AutoCloseSettings::minutes()` recusa valores abaixo de 15, por isso o campo novo precisa de leitor próprio, que aceite 0.
+  - As chaves aceitas ficam em `KEYS`.
+  - A tela é `App\Livewire\Settings\AutoClose` + `settings/auto-close.blade.php`.
+- **Tempo real.**
+  - O `TicketUpdated` vai para `inbox` e `ticket.N`.
+  - A Fila dos colegas tira o ticket de "Encerrados" e o mostra em atendimento com o novo dono.
+  - Quem está com a conversa aberta vê a faixa sumir e a barra de "assumir", porque o dono é outro.
+  - O Histórico relê a lista.
+
+## Arquitetura
+
+- **`App\Actions\Inbox\ReopenTicket` (100).** `__invoke(Ticket $ticket, User $by): bool`. Falso quer dizer recusado, com um aviso só, como no Desfazer.
+  - Numa transação, as travas vão na ordem da casa: `Ticket::lockOpening(contato, canal)` → setor (`Sector::lockForReceiving`, quando há setor) → ticket (`lockForUpdate`). É a mesma ordem do `UndoTicketChange` e da ingestão.
+  - Recusa quando:
+    - o ticket não está `encerrado`;
+    - `closed_reason` é `importado` ou `mesclado`;
+    - a janela é 0 ou `closed_at` passou de N horas;
+    - o par contato e canal tem ticket mais novo (qualquer status, fora `importado` e `mesclado`) ou outro aberto (R2);
+    - o setor não recebe mais;
+    - `$by` está inativo ou não pode pelo setor (`canHandleSector`).
+  - Grava:
+    - `status = em_atendimento` e `assigned_user_id = $by`;
+    - `closed_at`, `closed_reason`, `close_reason_id`, `close_summary` e `auto_close_warned_at` nulos;
+    - `reopened_at = now()`;
+    - SLA conforme R1.
+  - Evento `reopened`: ator `$by`, payload `['previous' => [closed_at, closed_reason, close_reason_id, close_summary, assigned_user_id]]`. Fica aninhado para o `TicketTimeline::referencedIds` não ler como setor ou pessoa. Só ids e o texto do resumo, sem nomes.
+  - `TicketUpdated` sai depois do commit.
+- **`TicketPolicy::reopen(User, Ticket)` (100).** Guarda a mesma regra, sem as travas, para o botão aparecer só quando vale. A ação confere de novo sob as travas, porque é ela que protege contra corrida.
+- **Corrida com mensagem do cliente.** As duas pegam o `lockOpening` do par. A trava também é pega por todo outro caminho que cria ou move ticket do par: `StartConversation` (que chama o `OpenTicketByAgent`), `ImportedTicket` e `MergeLidContact`.
+  - Se a mensagem chega antes, o `openFor` cria o ticket novo e a reabertura é recusada (ticket mais novo).
+  - Se a reabertura chega antes, a mensagem cai no ticket reaberto, que agora é o aberto do par.
+  - Nos dois casos, nunca há dois abertos.
+- **`tickets.reopened_at` (98).** Coluna nova, `timestamp` nulo, sem índice. É o piso do relógio do encerramento automático: `AutoCloseClock` conta de `max(última mensagem, reopened_at)`, e `AutoCloseCandidates` usa `greatest(...)` no mesmo corte.
+- **Inbox (101).**
+  - Concern novo `ReopensTicket` (no molde do `UndoesTicketChange`), com `reopen()`.
+  - O `render` passa `canReopen` só quando o ticket aberto está encerrado: uma consulta.
+  - Botão "Reabrir" na faixa `ok`, com `wire:click="reopen"` (uma instrução, por causa do build CSP).
+- **Onde fica o botão:** só na faixa do Inbox. Ela cobre a aba "Encerrados", a busca, o Ctrl+K e os links.
+  - Na folha do anterior, quase sempre seria recusado.
+  - O Histórico é tela de busca e leitura.
+  - Não é pergunta ao dono.
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| O encerramento automático fecha o reaberto na rodada seguinte (2ª despedida ao cliente) | Alto | 98: piso `reopened_at` no relógio e no pré-filtro, e a reabertura limpa `auto_close_warned_at` |
+| SLA estoura na hora com a espera de antes do encerramento | Alto | R1: a reabertura regrava a espera; cenário com `SlaClock` rodando depois |
+| Mensagem do cliente no meio da reabertura | Alto | `lockOpening` antes de tudo e a recusa por ticket mais novo; cenário de ordem nos testes de 100 |
+| Dois atendentes clicam juntos | Médio | `lockForUpdate` no ticket e status conferido sob a trava; o segundo recebe o aviso |
+| Ticket reaberto some do Histórico com o painel aberto | Baixo | O `HistoryTicketView::for` devolve nulo; 102 trava sem 404 |
+| Testes que exigem a lista completa de tipos | Médio | 99 marcada [testes]: `TicketEventVerbTest`, `TicketTimelineTest::test_todo_tipo_gravado_pelo_app_tem_rotulo`, `TranscriptQueryTest` |
+| Faixa no celular passa de 2 linhas com o botão | Baixo | 101: botão `xs` na mesma linha; conferente a 390 px |
+
+## Perguntas em aberto
+
+- **R1. SLA do reaberto: conta de onde?** A espera de antes do encerramento estouraria o SLA na hora.
+  - **Recomendação: A.**
+    - Se o cliente estava sem resposta (`last_inbound_at > last_outbound_at`), a espera recomeça na reabertura: `waiting_since = now()`, com `sla_warn_at`, `sla_due_at`, `sla_warned_at`, `sla_breached_at` e `sla_alarm_muted_at` nulos, para o `SlaClock` recalcular.
+    - Se a última mensagem foi nossa, a espera fica nula e recomeça na próxima mensagem do cliente.
+    - O tempo encerrado não conta contra a equipe.
+    - A 1ª resposta dos Relatórios não muda quando o ticket já tinha resposta humana. Se ele foi encerrado sem nenhuma, a primeira resposta depois da reabertura grava `first_wait_started_at` com a espera nova, e o relatório mede a espera desde a reabertura (com B, mediria desde a mensagem original, contando o tempo encerrado).
+  - B: manter a espera de antes (estoura na hora se já tinha passado do prazo).
+  - Tarefa afetada: 100.
+- **R2. Qual ticket pode ser reaberto?** A especificação barra só o "aberto mais novo". Se o cliente escreveu depois do encerramento e esse ticket novo também já foi encerrado, reabrir o antigo partiria a conversa em dois tickets fora de ordem.
+  - **Recomendação: só o ticket mais recente do par contato e canal** (nenhum mais novo, aberto ou encerrado; um `importado` ou `mesclado` mais novo não conta). O par é o mesmo do índice: aberto em outro canal não bloqueia.
+  - Alternativa: só barrar aberto mais novo, como está no documento.
+  - Tarefa afetada: 100 (uma condição).
+- **R3. "Tempo de atendimento soma os trechos."** Essa métrica não existe nos Relatórios. Hoje há abertos, mediana da 1ª resposta, % no SLA, por setor e por pessoa.
+  - **Recomendação: não criar a métrica nesta PR.** O evento `reopened` guarda o `closed_at` anterior, e uma métrica futura pode somar os trechos pelos eventos `closed`/`reopened`.
+  - A 102 só trava "conta uma vez".
+  - Se o dono quiser a métrica agora, entra uma tarefa nova de Relatórios (M), com a definição do que é "atendimento".
+
+## Decisões tomadas no plano (sem pergunta)
+
+- Janela `reopen_hours` de 0 a 168 (7 dias, o mesmo da aba "Encerrados"), padrão 24, 0 desliga.
+  - Não depende do "Encerrar chamados parados" ligado.
+  - Valor inválido volta ao padrão na leitura, como os outros campos.
+- `importado` e `mesclado` não reabrem.
+- Ticket sem setor (fila geral): sem trava de setor; reabre quem o `canHandleSector(null)` aceita (qualquer atendente ativo, como no assumir).
+- **Nota ao dono (não é pergunta):** pela regra de hoje (`openFor`), o cliente que volta escrevendo já abre um ticket novo, e aí o "Reabrir" do antigo some. O "por quê" da especificação só se cumpre quando o atendente reabre antes de o cliente escrever (ex.: encerrou cedo demais ou quer retomar). Recomendação: seguir a especificação (a reabertura é sempre manual); juntar a mensagem nova ao encerrado mudaria a regra de SLA, e o documento recusa isso.
+- A Automação não volta.
+- Não há "Desfazer" da reabertura.
+- Sem diálogo de confirmação: a reabertura é reversível (encerrar de novo).
+- Recusa: um toast `warning` só, "Não dá para reabrir: o prazo acabou ou o cliente já tem outro atendimento."
+- Sucesso: toast "Ticket {protocolo} reaberto.", e a conversa fica aberta com o compositor liberado.
+
+## Consultas ao CodeGraph (checkout `C:/Projetos/chatbot`, índice no #218)
+
+`UndoTicketChange TicketPolicy TicketEventText`; `CloseTicket ClosedReason Ticket lockOpening`; `AttendanceReport AutoCloseSettings`; `Inbox undo open selected TicketPanel`; `InboundTicket openFor`; `auto close tickets job AutoCloseMessages auto_close_paused_at`; `SLA waiting_since sla_due_at sla_breached first_response`; `AutoCloseClock LastCountingMessage AutoCloseRun`; `InboundTicket openFor resolve`; `AutoCloseCandidates ids TicketUpdated broadcastOn canHandleSector`.
+
+Lidos direto do worktree: o que mudou depois do #218 (`git diff --name-only 8d269da2 HEAD -- app`) e o que o CodeGraph cortou (`AttendanceReport`, `TicketQueueQuery`, `Ticket`, `SlaClock`, `ClaimTicket`, `TicketTimeline`, `History\Index`, `HistoryTicketView`, `AutoClose` blade). As buscas em blade foram por grep.
+
+Doubt: o plano foi feito por um subagente. Não houve revisor de contexto limpo nem revisão cruzada entre modelos (contexto não interativo, então essa revisão foi pulada). As tarefas [doubt] levam `doubt-driven-development` no pedido ao `revisor`.
+
+---
+
 # Ideia 1 — Desfazer transferir/encerrar
 
 Branch `feat/desfazer-transferir-encerrar` (a partir de `origin/main`). Uma PR só, quando o dono pedir. Tarefas 92 a 96 em `tasks/todo.md` (seção "Ideia 1"). A 96 só entra se a pergunta D1 for respondida com a opção B. Especificação: `docs/redesenho/04-ideias.md`, seção 1.

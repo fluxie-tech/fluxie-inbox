@@ -30,8 +30,8 @@ const navegacao = (url, { history = false, defaultPrevented = false } = {}) => (
 
 const montar = (dirty = true) => {
     const win = janela();
-    const estado = { dirty, perguntas: 0 };
-    const guard = createLeaveGuard({ win, isDirty: () => estado.dirty, ask: () => estado.perguntas++ });
+    const estado = { dirty, perguntas: 0, agora: 1000 };
+    const guard = createLeaveGuard({ win, isDirty: () => estado.dirty, ask: () => estado.perguntas++, now: () => estado.agora });
 
     guard.arm();
 
@@ -159,6 +159,36 @@ test('fechar a aba com mudança mostra o aviso do navegador; sem mudança, não'
     assert.equal(semAviso.prevented, false);
 });
 
+test('clique num link guarda o link para devolver o foco; o teclado e o "continuar editando" o esquecem', () => {
+    const { win, guard } = montar();
+    const link = { closest: (seletor) => (seletor === 'a[href]' ? link : null) };
+    const botao = { closest: () => null };
+    const disparar = (tipo, evento) => [...win.ouvintes[tipo]].forEach((fn) => fn(evento));
+
+    disparar('pointerdown', { target: botao });
+    assert.equal(guard.pressed, null);
+
+    disparar('pointerdown', { target: link });
+    assert.equal(guard.pressed, link);
+
+    disparar('keydown', {});
+    assert.equal(guard.pressed, null);
+
+    disparar('pointerdown', { target: link });
+    guard.stay();
+    assert.equal(guard.pressed, null);
+});
+
+test('link clicado que não navegou não volta a valer num Voltar do navegador muito depois', () => {
+    const { win, estado, guard } = montar();
+    const link = { closest: () => link };
+
+    [...win.ouvintes.pointerdown].forEach((fn) => fn({ target: link }));
+    estado.agora += 10_000;
+
+    assert.equal(guard.pressed, null);
+});
+
 test('armar e desarmar 3 vezes não deixa ouvinte para trás', () => {
     const { win, guard } = montar();
 
@@ -171,4 +201,6 @@ test('armar e desarmar 3 vezes não deixa ouvinte para trás', () => {
 
     assert.equal(win.ouvintes['livewire:navigate'].size, 0);
     assert.equal(win.ouvintes.beforeunload.size, 0);
+    assert.equal(win.ouvintes.pointerdown.size, 0);
+    assert.equal(win.ouvintes.keydown.size, 0);
 });

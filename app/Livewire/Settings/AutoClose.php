@@ -35,6 +35,8 @@ class AutoClose extends Component
 
     public bool $businessHoursOnly = false;
 
+    public int|string|null $reopenHours = 24;
+
     public function mount(): void
     {
         $this->authorize('admin');
@@ -47,6 +49,7 @@ class AutoClose extends Component
         $this->farewellEnabled = AutoCloseSettings::farewellEnabled();
         $this->farewellMessage = AutoCloseSettings::farewellMessage();
         $this->businessHoursOnly = AutoCloseSettings::businessHoursOnly();
+        $this->reopenHours = AutoCloseSettings::reopenHours();
     }
 
     public function save(): void
@@ -57,11 +60,15 @@ class AutoClose extends Component
         $this->validate([
             'idleMinutes' => ['required', $this->range($this->idleHours, $this->idleMinutes, AutoCloseSettings::MAX_IDLE_MINUTES, 'O tempo vai de 15 minutos a 30 dias.')],
             'afterWarnMinutes' => ['required', $this->range($this->afterWarnHours, $this->afterWarnMinutes, AutoCloseSettings::MAX_AFTER_WARN_MINUTES, 'A espera vai de 15 minutos a 7 dias.')],
+            'reopenHours' => ['required', 'integer', 'between:0,'.AutoCloseSettings::MAX_REOPEN_HOURS],
             'warnMessage' => [Rule::requiredIf($this->warnEnabled), 'nullable', 'string', $max],
             'farewellMessage' => [Rule::requiredIf($this->farewellEnabled), 'nullable', 'string', $max],
         ], [
             'idleMinutes.required' => 'O tempo vai de 15 minutos a 30 dias.',
             'afterWarnMinutes.required' => 'A espera vai de 15 minutos a 7 dias.',
+            'reopenHours.required' => 'Use de 0 a 168 horas.',
+            'reopenHours.integer' => 'Use de 0 a 168 horas.',
+            'reopenHours.between' => 'Use de 0 a 168 horas.',
             'required' => 'Escreva o texto.',
             'warnMessage.max' => 'O texto passa de '.AutoCloseSettings::MAX_MESSAGE.' caracteres.',
             'farewellMessage.max' => 'O texto passa de '.AutoCloseSettings::MAX_MESSAGE.' caracteres.',
@@ -76,6 +83,7 @@ class AutoClose extends Component
             'farewell_enabled' => $this->farewellEnabled,
             'farewell_message' => trim($this->farewellMessage) === '' ? AutoCloseSettings::DEFAULT_FAREWELL : $this->farewellMessage,
             'business_hours_only' => $this->businessHoursOnly,
+            'reopen_hours' => (int) $this->reopenHours,
         ]);
 
         session()->flash('saved-auto-close', 'Encerramento automático salvo.');

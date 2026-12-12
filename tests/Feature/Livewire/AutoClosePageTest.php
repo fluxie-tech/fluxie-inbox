@@ -5,6 +5,7 @@ namespace Tests\Feature\Livewire;
 use App\Enums\UserRole;
 use App\Livewire\Settings\AutoClose;
 use App\Models\Contact;
+use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\AutoCloseSettings;
@@ -44,6 +45,7 @@ class AutoClosePageTest extends TestCase
             ->assertSet('afterWarnMinutes', 0)
             ->assertSet('farewellEnabled', false)
             ->assertSet('businessHoursOnly', false)
+            ->assertSet('reopenHours', 24)
             ->assertSet('warnMessage', AutoCloseSettings::DEFAULT_WARN)
             ->assertSee('Encerramento automático');
     }
@@ -72,6 +74,35 @@ class AutoClosePageTest extends TestCase
         $this->assertSame(45, AutoCloseSettings::closeAfterWarnMinutes());
         $this->assertTrue(AutoCloseSettings::farewellEnabled());
         $this->assertTrue(AutoCloseSettings::businessHoursOnly());
+    }
+
+    public function test_salva_a_janela_de_reabertura_mesmo_com_o_encerramento_desligado(): void
+    {
+        Livewire::actingAs($this->admin())->test(AutoClose::class)
+            ->set('enabled', false)
+            ->set('reopenHours', 48)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(48, AutoCloseSettings::reopenHours());
+    }
+
+    #[DataProvider('janelasInvalidas')]
+    public function test_janela_de_reabertura_fora_da_faixa_da_erro_e_nao_grava(mixed $value): void
+    {
+        Livewire::actingAs($this->admin())->test(AutoClose::class)
+            ->set('reopenHours', $value)
+            ->call('save')
+            ->assertHasErrors(['reopenHours']);
+
+        $this->assertSame(24, AutoCloseSettings::reopenHours());
+        $this->assertNull(Setting::get('auto_close.reopen_hours'));
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function janelasInvalidas(): array
+    {
+        return ['acima' => [169], 'negativo' => [-1], 'texto' => ['abc']];
     }
 
     public function test_tempo_fora_da_faixa_e_texto_longo_sao_recusados(): void

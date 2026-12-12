@@ -20,6 +20,7 @@ class TicketEventVerbTest extends TestCase
             'alarme do SLA religado' => ['sla_alarm_unmuted', 'religou o alarme do SLA'],
             'transferência desfeita' => ['transfer_undone', 'desfez a transferência'],
             'encerramento desfeito' => ['close_undone', 'desfez o encerramento'],
+            'ticket reaberto' => ['reopened', 'reabriu o ticket'],
             'Automação encaminhou' => ['bot_handoff', 'encaminhou'],
         ];
     }

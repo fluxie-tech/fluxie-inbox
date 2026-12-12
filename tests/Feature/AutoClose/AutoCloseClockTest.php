@@ -10,11 +10,13 @@ use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Services\AutoClose\AutoCloseCandidates;
 use App\Services\AutoClose\AutoCloseClock;
 use App\Services\AutoClose\AutoCloseStep;
 use App\Settings\AutoCloseSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AutoCloseClockTest extends TestCase
@@ -165,6 +167,36 @@ class AutoCloseClockTest extends TestCase
         $ticket->forceFill(['auto_close_warned_at' => $sent->addMinutes(61)])->save();
         $this->assertSame(AutoCloseStep::NONE, $this->step($ticket, $sent->addMinutes(90)));
         $this->assertSame(AutoCloseStep::CLOSE, $this->step($ticket, $sent->addMinutes(91)));
+    }
+
+    /** @return array<string, array{?string, ?string, AutoCloseStep}> */
+    public static function reaberturas(): array
+    {
+        return [
+            'reaberto agora recomeça o prazo' => ['-1 hour', null, AutoCloseStep::NONE],
+            'reabertura mais velha que o prazo avisa como hoje' => ['-2 days', null, AutoCloseStep::WARN],
+            'aviso anterior à reabertura não vale' => ['-2 days', '-60 hours', AutoCloseStep::WARN],
+            'aviso posterior à reabertura vale' => ['-2 days', '-1 day', AutoCloseStep::CLOSE],
+            'sem reabertura é como hoje' => [null, null, AutoCloseStep::WARN],
+        ];
+    }
+
+    #[DataProvider('reaberturas')]
+    public function test_prazo_conta_da_reabertura_no_relogio_e_no_pre_filtro(?string $reopened, ?string $warned, AutoCloseStep $expected): void
+    {
+        AutoCloseSettings::save(['warn_enabled' => true, 'idle_minutes' => 1440, 'close_after_warn_minutes' => 60]);
+        $now = CarbonImmutable::now();
+        $ticket = $this->ticket([
+            'reopened_at' => $reopened === null ? null : $now->modify($reopened),
+            'auto_close_warned_at' => $warned === null ? null : $now->modify($warned),
+        ]);
+        $this->ours($ticket, $now->subDays(3));
+
+        $this->assertSame($expected, $this->step($ticket, $now));
+        $this->assertSame(
+            $expected === AutoCloseStep::NONE ? [] : [$ticket->id],
+            (new AutoCloseCandidates)->ids($now, AutoCloseSettings::snapshot()),
+        );
     }
 
     public function test_so_horario_de_atendimento_pula_o_fim_de_semana(): void

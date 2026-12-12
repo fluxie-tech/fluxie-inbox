@@ -2,10 +2,14 @@
 
 namespace App\Policies;
 
+use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Settings\AutoCloseSettings;
+use Illuminate\Database\Eloquent\Builder;
 
 class TicketPolicy
 {
@@ -53,6 +57,38 @@ class TicketPolicy
     public function undo(User $user, TicketEvent $event): bool
     {
         return $user->active && $event->actor_user_id !== null && $event->actor_user_id === $user->id;
+    }
+
+    /**
+     * Reabrir o encerrado: dentro da janela de "Reabrir até N horas", sem ser importado nem mesclado, só o mais recente do par
+     * contato e canal (nenhum mais novo, nenhum outro aberto), com o setor ainda recebendo e quem reabre podendo atender nele.
+     * A ação repete esta regra sob as travas; aqui ela só decide se o botão aparece.
+     */
+    public function reopen(User $user, Ticket $ticket): bool
+    {
+        $hours = AutoCloseSettings::reopenHours();
+
+        return $user->active
+            && $ticket->status === TicketStatus::ENCERRADO
+            && ! in_array($ticket->closed_reason, [ClosedReason::IMPORTADO, ClosedReason::MESCLADO], true)
+            && $hours > 0 && $ticket->closed_at !== null && ! $ticket->closed_at->lt(now()->subHours($hours))
+            && ($ticket->sector_id === null || Sector::query()->whereKey($ticket->sector_id)->receivingTickets()->exists())
+            && $user->canHandleSector($ticket->sector_id)
+            && ! $this->hasNewerOrOpenSibling($ticket);
+    }
+
+    /** Outro ticket do par contato e canal que vem depois (fora importado e mesclado) ou que está aberto. */
+    private function hasNewerOrOpenSibling(Ticket $ticket): bool
+    {
+        return Ticket::query()
+            ->where('contact_id', $ticket->contact_id)
+            ->where('channel_id', $ticket->channel_id)
+            ->whereKeyNot($ticket->id)
+            ->where(fn (Builder $q) => $q
+                ->where('status', '<>', TicketStatus::ENCERRADO->value)
+                ->orWhere(fn (Builder $newer) => $newer->where('id', '>', $ticket->id)
+                    ->where(fn (Builder $reason) => $reason->whereNull('closed_reason')->orWhereNotIn('closed_reason', [ClosedReason::IMPORTADO->value, ClosedReason::MESCLADO->value]))))
+            ->exists();
     }
 
     /**

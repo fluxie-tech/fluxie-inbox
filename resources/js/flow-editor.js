@@ -476,7 +476,7 @@ whenAlpineInit(() => {
             },
 
             askLeave() {
-                trigger = document.activeElement;
+                trigger = guard.pressed ?? document.activeElement;
                 this.$dispatch('modal-show', { name: 'leave-editor' });
             },
 

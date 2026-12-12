@@ -19,10 +19,22 @@ export function planChoice({ choice, saved }) {
     return 'stay';
 }
 
-export function createLeaveGuard({ win, isDirty, ask }) {
+/** Entre o clique e o `livewire:navigate` passam milissegundos. */
+const PRESS_MAX_MS = 2000;
+
+export function createLeaveGuard({ win, isDirty, ask, now = Date.now }) {
     let armed = false;
     let entry = null;
     let pending = null;
+    let pressed = null;
+    let pressedAt = 0;
+
+    // O clique do mouse num link do menu navega sem passar o foco para ele: quem tem o foco segue sendo o botão de antes (a paleta). O teclado já deixa o foco no link.
+    const onPress = (event) => {
+        pressed = event.target?.closest?.('a[href]') ?? null;
+        pressedAt = now();
+    };
+    const onKey = () => (pressed = null);
 
     const onNavigate = (event) => {
         const plan = planLeave({ dirty: isDirty(), defaultPrevented: event.defaultPrevented, history: event.detail?.history });
@@ -55,6 +67,12 @@ export function createLeaveGuard({ win, isDirty, ask }) {
             return pending;
         },
 
+        /** O link clicado agora há pouco (null se a saída veio do teclado, que já deixa o foco no lugar certo): para onde o foco volta em "Continuar editando". */
+        get pressed() {
+            // Clique que não navegou (âncora #, outra aba, arrastar): o link fica velho e um Voltar muito depois não pode devolver o foco a ele.
+            return now() - pressedAt < PRESS_MAX_MS ? pressed : null;
+        },
+
         arm() {
             if (armed) {
                 return;
@@ -65,12 +83,16 @@ export function createLeaveGuard({ win, isDirty, ask }) {
             // Captura na janela: roda antes do history-fresh.js (que recarrega no Voltar) e antes de qualquer ouvinte do document.
             win.addEventListener('livewire:navigate', onNavigate, true);
             win.addEventListener('beforeunload', onUnload);
+            win.addEventListener('pointerdown', onPress, true);
+            win.addEventListener('keydown', onKey, true);
         },
 
         disarm() {
             armed = false;
             win.removeEventListener('livewire:navigate', onNavigate, true);
             win.removeEventListener('beforeunload', onUnload);
+            win.removeEventListener('pointerdown', onPress, true);
+            win.removeEventListener('keydown', onKey, true);
         },
 
         /** Confirmada a saída: desarma (o aviso nativo também) e só então segue. No Voltar, o destino está uma entrada atrás da que foi reposta. */
@@ -98,6 +120,7 @@ export function createLeaveGuard({ win, isDirty, ask }) {
             const had = pending !== null;
 
             pending = null;
+            pressed = null;
 
             return had;
         },

@@ -28,6 +28,9 @@ class AutoCloseCandidates
             ->orderByDesc('id')
             ->limit(1);
 
+        // A base do prazo é a última mensagem que conta ou a reabertura, a que for mais recente.
+        $base = 'greatest(lm.sent_at, coalesce(tickets.reopened_at, lm.sent_at))';
+
         // Só entra quem tem a última mensagem que conta nossa. Com marca de aviso válida (posterior a ela) só importa o prazo Y
         // desde o aviso; sem marca, o prazo X desde a mensagem. Os minutos corridos nunca passam dos de expediente, então este
         // corte nunca exclui quem o relógio daria como vencido (o horário de atendimento só adia o vencimento).
@@ -37,7 +40,7 @@ class AutoCloseCandidates
             ->whereNull('tickets.auto_close_paused_at')
             ->where('lm.direction', MessageDirection::OUT->value)
             ->whereRaw(
-                'case when tickets.auto_close_warned_at is not null and tickets.auto_close_warned_at > lm.sent_at then tickets.auto_close_warned_at < ? else lm.sent_at < ? end',
+                "case when tickets.auto_close_warned_at is not null and tickets.auto_close_warned_at > {$base} then tickets.auto_close_warned_at < ? else {$base} < ? end",
                 [$now->subMinutes($config->closeAfterWarnMinutes), $now->subMinutes($config->idleMinutes)],
             )
             // Pendente com a sessão do bot esperando resposta não entra (o relógio também recusa); sem isto ocuparia vagas à toa.
