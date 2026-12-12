@@ -20,8 +20,10 @@ final class AutoCloseSettings
 
     public const MAX_MESSAGE = 500;
 
+    public const MAX_REOPEN_HOURS = 168;
+
     /** Chaves aceitas em `save()`, sem o prefixo `auto_close.`. */
-    private const KEYS = ['enabled', 'idle_minutes', 'warn_enabled', 'warn_message', 'close_after_warn_minutes', 'farewell_enabled', 'farewell_message', 'business_hours_only'];
+    private const KEYS = ['enabled', 'idle_minutes', 'warn_enabled', 'warn_message', 'close_after_warn_minutes', 'farewell_enabled', 'farewell_message', 'business_hours_only', 'reopen_hours'];
 
     public static function enabled(): bool
     {
@@ -73,6 +75,14 @@ final class AutoCloseSettings
     public static function farewellMessage(): string
     {
         return self::text('farewell_message', self::DEFAULT_FAREWELL);
+    }
+
+    /** Horas depois de encerrado em que o botão Reabrir aparece; 0 desliga. Vale com o encerramento automático desligado. */
+    public static function reopenHours(): int
+    {
+        $value = Setting::get('auto_close.reopen_hours', 24);
+
+        return is_int($value) && $value >= 0 && $value <= self::MAX_REOPEN_HOURS ? $value : 24;
     }
 
     /** Os minutos contam só dentro do horário de atendimento. */

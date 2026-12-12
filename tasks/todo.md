@@ -2308,9 +2308,9 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - `AutoCloseSettings::reopenHours(): int` lê `auto_close.reopen_hours` com leitor próprio: inteiro de 0 a 168, padrão 24 (o `minutes()` recusa menos de 15 e não serve). `reopen_hours` entra em `KEYS`. Fica fora do `snapshot()`: a rodada do encerramento automático não o usa.
 - A tela ganha uma seção própria, depois da despedida: campo numérico "Reabrir até (horas)", com a ajuda "0 desliga o botão Reabrir. Vale mesmo com o encerramento automático desligado." A validação vai de 0 a 168, com a mensagem "Use de 0 a 168 horas.". O campo não fica escondido nem desabilitado pelo switch "Encerrar chamados parados".
 **Critérios:**
-- [ ] Cenários de leitura (data provider): sem valor → 24; 0 → 0; 168 → 168; 169, -1, texto → 24.
-- [ ] Salvar pela tela grava a chave; valor fora da faixa dá erro de validação e não grava.
-- [ ] Os campos atuais da tela não mudam (os testes de `AutoClosePageTest` passam sem ajuste).
+- [x] Cenários de leitura (data provider): sem valor → 24; 0 → 0; 168 → 168; 169, -1, texto → 24.
+- [x] Salvar pela tela grava a chave; valor fora da faixa dá erro de validação e não grava.
+- [x] Os campos atuais da tela não mudam (os testes de `AutoClosePageTest` passam sem ajuste).
 **Verificação:** `php artisan test --filter='AutoCloseSettings|AutoClosePage|SettingsForms'`, PHPStan e Pint
 **Arquivos:** `app/Settings/AutoCloseSettings.php`, `app/Livewire/Settings/AutoClose.php`, `resources/views/livewire/settings/auto-close.blade.php`, `tests/Feature/AutoClose/AutoCloseSettingsTest.php`, `tests/Feature/Livewire/AutoClosePageTest.php`
 **Testes que mudam:** os dois ganham cenários; nenhum é apagado.

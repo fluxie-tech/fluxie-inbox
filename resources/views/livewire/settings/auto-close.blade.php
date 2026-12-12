@@ -43,6 +43,10 @@
                 <p class="text-xs text-ink-3">Prévia</p>
                 <x-bubble-preview :text="$farewellPreview" />
             </div>
+
+            <div class="space-y-3 border-t border-line pt-4">
+                <flux:input type="number" min="0" max="168" wire:model="reopenHours" label="Reabrir até (horas)" description="0 desliga o botão Reabrir. Vale mesmo com o encerramento automático desligado." class="max-w-40" />
+            </div>
         </div>
 
         <div data-panel-footer class="flex items-center gap-3 border-t border-line px-4 py-3">
