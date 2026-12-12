@@ -207,7 +207,4 @@
     {{-- Véu atrás do painel: o clique fora o fecha. --}}
     <div class="fixed inset-0 z-30 bg-black/40 max-lg:hidden" aria-hidden="true" wire:click="$set('ticketId', null)"></div>
     @endif
-
-    {{-- A janela do "Conversar" do painel de detalhes (a raiz dela sai do fluxo da grade). --}}
-    <livewire:inbox.new-conversation defer :key="'new-conversation'" />
 </div>

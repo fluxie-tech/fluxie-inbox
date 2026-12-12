@@ -176,14 +176,9 @@ class HistoryPageTest extends TestCase
     {
         $ticket = $this->closed('Maria');
 
-        $page = $this->page()->assertSeeLivewire('inbox.new-conversation');
-        $child = $page->snapshot['memo']['children']['new-conversation'][1];
-
-        $page->call('select', $ticket->id)
+        $this->page()->call('select', $ticket->id)
             ->assertSee('Conversar')
             ->assertDontSee('Editar contato');
-
-        $this->assertSame($child, $page->snapshot['memo']['children']['new-conversation'][1]);
     }
 
     public function test_painel_de_contato_so_com_lid_mostra_o_conversar_desabilitado(): void

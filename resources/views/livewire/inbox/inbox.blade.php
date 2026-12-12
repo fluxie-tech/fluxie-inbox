@@ -98,8 +98,6 @@
     {{-- Fora da coluna: ela fica `inert` na espera (sem `aria-busy`: as regiões vivas dela, o digitando e as mensagens novas, seriam seguradas), e o leitor de tela precisa ouvir este aviso. --}}
     <p role="status" class="sr-only" x-text="pendingText"></p>
 
-    <livewire:inbox.new-conversation defer :key="'new-conversation'" />
-
     @if ($shortcuts)
         @include('livewire.inbox.partials.shortcuts-help')
     @endif

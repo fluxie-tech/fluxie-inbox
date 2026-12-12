@@ -90,6 +90,9 @@
             <livewire:search.palette defer />
         </dialog>
 
+        {{-- A janela "Nova conversa" (evento `start-conversation`): uma vez no layout, para abrir de qualquer tela e pela paleta Ctrl+K. --}}
+        <livewire:inbox.new-conversation defer />
+
         @persist('toast')
             <flux:toast.group position="bottom center">
                 <flux:toast />
