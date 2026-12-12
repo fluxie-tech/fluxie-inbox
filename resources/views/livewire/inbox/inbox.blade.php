@@ -85,9 +85,10 @@
         {{-- Espera da conversa clicada: a de antes fica esmaecida na hora e o esqueleto entra depois do atraso (celular: na hora, a Fila já saiu). --}}
         <div wire:key="conversation-wait" class="contents">
             <x-conversation-skeleton />
-            <p role="status" class="sr-only" x-text="pendingText"></p>
         </div>
     </section>
+    {{-- Fora da coluna: ela fica `aria-busy` e `inert` na espera, e o leitor de tela precisa ouvir este aviso. --}}
+    <p role="status" class="sr-only" x-text="pendingText"></p>
 
     <livewire:inbox.new-conversation defer :key="'new-conversation'" />
 

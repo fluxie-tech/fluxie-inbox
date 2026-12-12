@@ -92,9 +92,9 @@
     {{-- Abaixo de `lg` o "Nova conversa" do cabeçalho some (`hidden`: o leitor de tela vê um só) e este botão flutua acima da barra inferior; a lista reserva o espaço do fim para ele não cobrir o último card. --}}
     <flux:button size="sm" variant="primary" icon="pencil-square" class="queue-fab lg:hidden" aria-label="Nova conversa" x-on:click="$dispatch('start-conversation')" />
 
-    {{-- A lista de antes esmaece (depois de 100 ms, sem piscar em resposta rápida) enquanto a aba, a busca ou um filtro carrega; o leitor de tela é avisado pelo aria-busy. O wire:target nomeia as ações: sem ele a lista esmaeceria a cada evento do websocket. --}}
+    {{-- A lista de antes esmaece (depois de 100 ms, sem piscar em resposta rápida) enquanto a aba, a busca ou um filtro carrega; o leitor de tela é avisado pelo role="status" irmão da lista (fora do aria-busy). O wire:target nomeia as ações: sem ele a lista esmaeceria a cada evento do websocket. --}}
+    <p role="status" class="sr-only"><span wire:loading.delay.shorter wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">Atualizando a lista…</span></p>
     <div class="vt-queue-list queue-list relative min-h-0 flex-1 overflow-y-auto" wire:loading.delay.shorter.class="opacity-60" wire:loading.delay.shorter.attr="aria-busy" wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">
-        <p role="status" class="sr-only"><span wire:loading.delay.shorter wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">Atualizando a lista…</span></p>
         @php
             $searching = trim($search) !== '';
         @endphp

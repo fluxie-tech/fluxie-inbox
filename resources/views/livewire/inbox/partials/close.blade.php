@@ -27,7 +27,6 @@
 
             <p class="text-sm text-ink-3">O cliente não recebe aviso. Se ele escrever de novo, abre um ticket novo com outro protocolo.</p>
 
-            <p role="status" class="sr-only"><span wire:loading wire:target="close">Encerrando…</span></p>
             <p role="status" x-text="warning" class="text-sm text-warn empty:hidden"></p>
 
             <div class="flex justify-end gap-2">
@@ -37,5 +36,7 @@
                 <flux:button type="submit" size="sm" variant="primary" :disabled="$closeReasonId === ''">Encerrar</flux:button>
             </div>
         </form>
+        {{-- Irmão do formulário: dentro dele (`aria-busy` durante o envio) o leitor de tela poderia segurar o aviso. --}}
+        <p role="status" class="sr-only"><span wire:loading wire:target="close">Encerrando…</span></p>
     @endif
 </flux:modal>

@@ -63,7 +63,6 @@
 
             <flux:textarea wire:model="transferNote" name="transferNote" rows="2" resize="vertical" label="Nota para quem recebe (opcional)" placeholder="Só a equipe vê esta nota" maxlength="500" />
 
-            <p role="status" class="sr-only"><span wire:loading wire:target="transfer">Transferindo…</span></p>
             <p role="status" x-text="warning" class="text-sm text-warn empty:hidden"></p>
 
             <div class="flex justify-end gap-2">
@@ -73,5 +72,7 @@
                 <flux:button type="submit" size="sm" variant="primary">Transferir</flux:button>
             </div>
         </form>
+        {{-- Irmão do formulário: dentro dele (`aria-busy` durante o envio) o leitor de tela poderia segurar o aviso. --}}
+        <p role="status" class="sr-only"><span wire:loading wire:target="transfer">Transferindo…</span></p>
     @endif
 </flux:modal>

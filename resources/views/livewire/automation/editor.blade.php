@@ -55,9 +55,9 @@
         </aside>
 
         {{-- O canvas é do Rete: o Livewire não pode reescrever o que está aqui dentro. --}}
+        {{-- Aviso ao leitor de tela: o role="status" fica sempre na página, fora do elemento `aria-busy`, e só ganha o texto enquanto o canvas monta. --}}
+        <p role="status" class="sr-only" x-text="loading ? 'Carregando o editor…' : ''"></p>
         <div class="relative min-w-0 flex-1" x-bind:aria-busy="loading">
-            {{-- Aviso ao leitor de tela: o role="status" fica sempre na página e só ganha o texto enquanto o canvas monta. --}}
-            <p role="status" class="sr-only" x-text="loading ? 'Carregando o editor…' : ''"></p>
             <p id="flow-keys-help" class="sr-only">Enter abre as propriedades do bloco, Delete o apaga e as setas o movem (com Shift, mais longe).</p>
             <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" aria-label="Canvas da automação"></div>
             <x-flow-canvas-skeleton />

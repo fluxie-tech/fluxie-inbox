@@ -9,8 +9,8 @@
 
 {{-- Duas linhas: a de cima tem avatar, nome, estado e as ações à direita; a de baixo (`x-conversation-header-line`) tem protocolo, telefone, canal, setor, responsável e a espera. Em coluna estreita as ações descem para a linha de baixo do nome (`flex-wrap`), nunca para dentro dos dados da conversa.
      Abaixo de `lg` (celular e tablet) é uma barra de uma linha só: Voltar, avatar, nome com estado (tocar abre os detalhes), Encerrar (primário, só para a dona) e o menu ⋮ com Detalhes, Transferir, Encerrar e as ações do desktop; a linha de baixo fica com a espera e o protocolo (telefone, setor e responsável ficam nos detalhes). O que muda de lugar só abaixo de `lg` tem a cópia escondida com `hidden` (`max-lg:hidden`/`lg:hidden`), para o leitor de tela não ler duas vezes. --}}
-{{-- Transferir e Encerrar (botões, menu ⋮ e folha) esperam o servidor abrir o painel: o cabeçalho esmaece depois de 100 ms. --}}
-<header wire:key="conversation-header" class="border-b border-line bg-surface px-3 py-1.5 lg:px-4 lg:py-2" wire:loading.delay.shorter.class="opacity-60" wire:loading.delay.shorter.attr="aria-busy" wire:target="openPanel">
+{{-- Transferir e Encerrar (botões, menu ⋮ e folha) esperam o servidor abrir o painel: o cabeçalho esmaece depois de 100 ms (sem `aria-busy`: ele guarda regiões vivas, o SLA e quem está vendo, e o leitor de tela poderia segurar os avisos delas). --}}
+<header wire:key="conversation-header" class="border-b border-line bg-surface px-3 py-1.5 lg:px-4 lg:py-2" wire:loading.delay.shorter.class="opacity-60" wire:target="openPanel">
 <div class="flex items-center gap-x-2 max-lg:flex-nowrap lg:flex-wrap lg:gap-x-3 lg:gap-y-1">
     <flux:button variant="subtle" size="sm" icon="arrow-left" class="lg:hidden" wire:click="deselect" aria-label="Voltar para a lista" />
     <x-avatar :src="$ticket->contact->avatarUrl()" :name="$name" shape="round" size="lg" decorative class="max-sm:hidden" />
