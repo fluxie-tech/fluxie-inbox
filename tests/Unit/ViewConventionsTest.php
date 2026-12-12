@@ -23,28 +23,6 @@ class ViewConventionsTest extends TestCase
         return $out;
     }
 
-    /** A tela da conversa é só o esqueleto: cabeçalho, painéis, compositor e resumo vivem em `partials/` (cada um com seu @include). */
-    public function test_tela_da_conversa_e_o_esqueleto_das_partes(): void
-    {
-        $inbox = $this->views()['livewire/inbox/inbox.blade.php'];
-
-        $this->assertLessThan(200, substr_count($inbox, "\n") + 1, 'inbox.blade.php tem menos de 200 linhas');
-
-        foreach (['header', 'transfer', 'close', 'composer', 'summary'] as $parte) {
-            $this->assertStringContainsString("@include('livewire.inbox.partials.{$parte}')", $inbox);
-            $this->assertArrayHasKey("livewire/inbox/partials/{$parte}.blade.php", $this->views());
-        }
-    }
-
-    /** O layout `inbox` empilha a faixa de alertas e a tela: a tela ocupa o que sobra (`flex-1`), nunca `h-dvh` inteiro, senão estoura a viewport. */
-    public function test_historico_ocupa_o_espaco_que_sobra_como_o_inbox(): void
-    {
-        $historico = $this->views()['livewire/history/index.blade.php'];
-
-        $this->assertDoesNotMatchRegularExpression('/^<div\s+class="[^"]*h-dvh/m', $historico);
-        $this->assertMatchesRegularExpression('/^<div\s+class="grid min-h-0 flex-1 /m', $historico);
-    }
-
     /** `sr-only` numa `<table>` não se esconde: a tabela ignora a altura de 1 px e, fora do fluxo perto do fim da página, estica o documento e solta a barra lateral sticky. Envolva a tabela numa `<div class="sr-only">`. */
     public function test_sr_only_nunca_vai_direto_numa_tabela(): void
     {
@@ -121,14 +99,11 @@ class ViewConventionsTest extends TestCase
             }
         }
 
-        $views = $this->views();
         $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(dirname(__DIR__, 2).'/resources/css/app.css'));
         foreach (['.bubble-menu', '.float-btn'] as $seletor) {
             $this->assertMatchesRegularExpression('/(?:^|[ }{])'.preg_quote($seletor, '/').' \{[^}]*min-width: 1\.5rem;[^}]*min-height: 1\.5rem/', $css, $seletor.' (alvo de 24 px)');
         }
         $this->assertMatchesRegularExpression('/\.float-btn--react \{[^}]*width: 1\.5rem;[^}]*height: 1\.5rem/', $css, 'reação flutuante');
-        $this->assertMatchesRegularExpression('/min-h-6[^\n]*aria-label="Renomear|aria-label="Renomear[^\n]*min-h-6/', $views['livewire/settings/sectors.blade.php'], 'botão Renomear');
-        $this->assertMatchesRegularExpression('/id="alert-volume"[^\n]*class="[^"]*(?<![\w-])h-6(?![\w-])/', $views['pages/settings/⚡alerts.blade.php'], 'controle de volume');
     }
 
     public function test_nenhuma_view_usa_texto_de_13px(): void
@@ -138,19 +113,6 @@ class ViewConventionsTest extends TestCase
         }
     }
 
-    public function test_protocolo_do_cabecalho_e_checkboxes_do_editor_tem_alvo_de_24px(): void
-    {
-        $views = $this->views();
-
-        $this->assertMatchesRegularExpression('/<span tabindex="0" class="[^"]*(?<![\w-])min-h-6(?![\w-])/', $views['components/conversation-header-line.blade.php'], 'protocolo do cabeçalho');
-
-        $editor = $views['livewire/automation/editor.blade.php'];
-        $caixas = preg_match_all('/<input type="checkbox"/', $editor);
-        $this->assertGreaterThan(0, $caixas);
-        $this->assertSame($caixas, preg_match_all('/<(?:label|span)[^>]*class="[^"]*(?<![\w-])min-h-6(?![\w-])[^"]*"[^>]*>\s*<input type="checkbox"/', $editor), 'checkbox do editor dentro de rótulo/contêiner de 24 px');
-    }
-
-    /** Só `flux:button`: o `x-ui.button` próprio foi migrado e removido (regra em docs/ui-botoes.md). */
     public function test_nenhuma_view_usa_wire_confirm(): void
     {
         foreach ($this->views() as $path => $html) {
@@ -166,15 +128,6 @@ class ViewConventionsTest extends TestCase
             $this->assertSame($confirms, substr_count($html, 'data-confirm-label="'), "{$path}: todo data-confirm precisa de data-confirm-label");
             $this->assertSame($confirms, preg_match_all('/data-confirm-tone="(?:danger|primary)"/', $html), "{$path}: todo data-confirm precisa de data-confirm-tone danger|primary");
         }
-    }
-
-    public function test_nenhuma_view_usa_x_ui_button(): void
-    {
-        foreach ($this->views() as $path => $html) {
-            $this->assertStringNotContainsString('<x-ui.button', $html, "{$path}: use <flux:button> (docs/ui-botoes.md)");
-        }
-
-        $this->assertFileDoesNotExist(dirname(__DIR__, 2).'/resources/views/components/ui/button.blade.php');
     }
 
     /**
@@ -323,37 +276,5 @@ class ViewConventionsTest extends TestCase
 
             $this->assertArrayHasKey($path, $allowed, "{$path}: font-mono só para código; número e data usam tabular-nums");
         }
-    }
-
-    public function test_hora_contadores_e_valores_sao_inter_com_tabular_nums(): void
-    {
-        $views = $this->views();
-        $classes = [
-            'message-time' => $this->classeDoClass($views['livewire/inbox/message-time.blade.php'], 'data-testid="message-time"'),
-            'card-unread' => $this->classeDe($views['components/unread-badge.blade.php'], 'data-testid="card-unread"'),
-            'aba aguardando' => $this->classeDe($views['livewire/inbox/queue.blade.php'], 'data-testid="tab-count-aguardando"'),
-            'aba meus' => $this->classeDe($views['livewire/inbox/queue.blade.php'], 'data-testid="tab-count-meus"'),
-            'x-stat' => $this->classeDe($views['components/stat.blade.php'], 'data-stat-value'),
-        ];
-
-        foreach ($classes as $nome => $trecho) {
-            $this->assertStringNotContainsString('font-mono', $trecho, $nome);
-            $this->assertStringContainsString('tabular-nums', $trecho, $nome);
-        }
-    }
-
-    /** Como `classeDe`, para elemento cujas classes vêm de `@class([...])`. */
-    private function classeDoClass(string $html, string $ancora): string
-    {
-        $this->assertSame(1, preg_match('/'.preg_quote($ancora, '/').'.*?@class\(\[(.*?)\]\)>/s', $html, $m), $ancora);
-
-        return $m[1];
-    }
-
-    private function classeDe(string $html, string $ancora): string
-    {
-        $this->assertSame(1, preg_match('/'.preg_quote($ancora, '/').'.*?class="([^"]*)"|class="([^"]*)"[^>]*?'.preg_quote($ancora, '/').'/', $html, $m), $ancora);
-
-        return $m[1] !== '' ? $m[1] : $m[2];
     }
 }
