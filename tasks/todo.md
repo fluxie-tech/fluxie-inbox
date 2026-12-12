@@ -2617,7 +2617,7 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 ## Tarefa 110: Nova conversa com o telefone preenchido  [testes]
 **Descrição:** `NewConversation::open(?int $contactId = null, string $phone = '')`: depois do `reset`, sem contato, `$this->phone = mb_substr(trim($phone), 0, 32)`. Contato escolhido ignora o telefone.
 **Critérios:**
-- [ ] Cenário novo (no provider existente do `NewConversationModalTest`, se houver): `start-conversation` com `phone` abre a janela com o campo "Ou um telefone novo" preenchido; sem `phone`, vazio como hoje; texto acima de 32 é cortado.
+- [x] Cenário novo (no provider existente do `NewConversationModalTest`, se houver): `start-conversation` com `phone` abre a janela com o campo "Ou um telefone novo" preenchido; sem `phone`, vazio como hoje; texto acima de 32 é cortado.
 **Verificação:** `php artisan test --filter='NewConversationModal'`, PHPStan e Pint
 **Arquivos:** `app/Livewire/Inbox/NewConversation.php`, `tests/Feature/Livewire/NewConversationModalTest.php`
 **Testes que mudam:** só ganham cenários.
