@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Team\UserActivity;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -125,6 +126,9 @@ class TeamPageTest extends TestCase
 
     public function test_o_relatorio_de_hoje_e_recalculado_no_maximo_uma_vez_por_minuto(): void
     {
+        // O Redis do CI expira pelo relógio real, que o travelTo não move: o teste fixa o cache em memória, que lê o relógio do Carbon.
+        config(['cache.default' => 'array']);
+        Cache::forgetDriver();
         $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
         $ana = User::factory()->create();
         $opened = now()->subHours(2);
