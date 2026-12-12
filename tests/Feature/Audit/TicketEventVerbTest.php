@@ -18,6 +18,8 @@ class TicketEventVerbTest extends TestCase
             'SLA estourado' => ['sla_breached', 'estourou o SLA'],
             'alarme do SLA silenciado' => ['sla_alarm_muted', 'silenciou o alarme do SLA'],
             'alarme do SLA religado' => ['sla_alarm_unmuted', 'religou o alarme do SLA'],
+            'transferência desfeita' => ['transfer_undone', 'desfez a transferência'],
+            'encerramento desfeito' => ['close_undone', 'desfez o encerramento'],
             'Automação encaminhou' => ['bot_handoff', 'encaminhou'],
         ];
     }

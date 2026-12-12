@@ -141,8 +141,10 @@ class AuditPageTest extends TestCase
     {
         $this->event('sla_breached', null, ['waiting_since' => '2026-10-30T13:00:00+00:00', 'due_at' => '2026-10-30T13:10:00+00:00']);
         $this->event('sla_alarm_muted', User::factory()->create());
+        $this->event('transfer_undone', User::factory()->create(), ['undone_event_id' => 1]);
+        $this->event('close_undone', User::factory()->create(), ['undone_event_id' => 2]);
 
-        $this->page()->assertSee('estourou o SLA')->assertSee('silenciou o alarme do SLA');
+        $this->page()->assertSee('estourou o SLA')->assertSee('silenciou o alarme do SLA')->assertSee('desfez a transferência')->assertSee('desfez o encerramento');
     }
 
     public function test_detalhe_longo_fica_recolhido_e_o_curto_aparece_direto(): void

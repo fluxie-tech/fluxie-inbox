@@ -2173,11 +2173,11 @@ Plano em `tasks/plan.md` (seção "Ideia 1"). Branch `feat/desfazer-transferir-e
   - `VERBS`: "desfez a transferência" e "desfez o encerramento".
 - **`TicketPolicy::undo(User $user, TicketEvent $event)`:** `$user->active && $event->actor_user_id !== null && $event->actor_user_id === $user->id`.
 **Critérios:**
-- [ ] Desfaz (data provider: transferir para a fila, entregar em outro setor, reatribuir, encerrar):
+- [x] Desfaz (data provider: transferir para a fila, entregar em outro setor, reatribuir, encerrar):
   - o ticket volta a status, setor, responsável, `closed_*`, `close_reason_id`, `close_summary` e `auto_close_paused_at` de antes;
   - o evento novo é gravado com o ator;
   - o original continua lá.
-- [ ] Recusa (data provider), sem mudar o ticket nem gravar evento:
+- [x] Recusa (data provider), sem mudar o ticket nem gravar evento:
   - 11 s depois;
   - mensagem nova do cliente no ticket;
   - mensagem que abriu um ticket novo depois do encerramento;
@@ -2188,8 +2188,8 @@ Plano em `tasks/plan.md` (seção "Ideia 1"). Branch `feat/desfazer-transferir-e
   - setor de origem apagado;
   - dono anterior inativo;
   - evento sem ator (encerramento automático).
-- [ ] `TicketPolicy::undo` só para quem fez (cenário no `TicketPolicyTest`).
-- [ ] O selo da Auditoria mostra os dois verbos, e o filtro por tipo os lista.
+- [x] `TicketPolicy::undo` só para quem fez (cenário no `TicketPolicyTest`).
+- [x] O selo da Auditoria mostra os dois verbos, e o filtro por tipo os lista.
 **Verificação:** `php artisan test --filter='UndoTicketChange|TicketPolicy|TicketEventVerb|AuditPage'`, PHPStan e Pint
 **Arquivos:** `app/Actions/Inbox/UndoTicketChange.php` (novo), `app/Policies/TicketPolicy.php`, `app/Support/TicketEventText.php`, `tests/Feature/Inbox/UndoTicketChangeTest.php` (novo), `tests/Feature/Inbox/TicketPolicyTest.php`
 **Testes que mudam:**
