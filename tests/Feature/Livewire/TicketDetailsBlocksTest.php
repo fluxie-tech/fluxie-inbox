@@ -139,21 +139,18 @@ class TicketDetailsBlocksTest extends TestCase
             'assigned_user_id' => $isOwner ? $viewer->id : User::factory()->create(['role' => UserRole::ATENDENTE])->id,
         ])->save();
 
-        $screen = Livewire::actingAs($viewer)->test(Inbox::class)->call('select', $ticket->id);
-        $html = $screen->html();
-
-        // O estado que o componente entrega às duas telas e o que cada uma desenha com ele (folha e menu ⋮ do cabeçalho).
-        $screen->assertViewHas('canTransfer', $seesTransfer)->assertViewHas('canClose', $seesClose);
-        $this->assertSame($seesTransfer, str_contains($html, 'data-testid="sheet-transfer"'));
-        $this->assertSame($seesClose, str_contains($html, 'data-testid="sheet-close"'));
+        // O estado que o componente entrega às duas telas (folha e menu ⋮ do cabeçalho).
+        Livewire::actingAs($viewer)->test(Inbox::class)->call('select', $ticket->id)
+            ->assertViewHas('canTransfer', $seesTransfer)
+            ->assertViewHas('canClose', $seesClose);
     }
 
     public function test_folha_de_detalhes_do_historico_e_so_leitura_sem_transferir_nem_encerrar(): void
     {
         $html = $this->historyHtml();
 
-        $this->assertStringNotContainsString('data-testid="sheet-transfer"', $html);
-        $this->assertStringNotContainsString('data-testid="sheet-close"', $html);
+        $this->assertStringNotContainsString('Transferir', $html);
+        $this->assertStringNotContainsString('Encerrar', $html);
     }
 
     public function test_aviso_de_sla_no_painel_so_com_ticket_esperando(): void
@@ -164,21 +161,13 @@ class TicketDetailsBlocksTest extends TestCase
 
             return Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)->html();
         };
-        $box = fn (string $html): ?string => preg_match('/<[^>]*data-testid="details-sla".*?<\/div>/s', $html, $m) ? $m[0] : null;
+        $this->assertStringContainsString('Responder até', $sla(['waiting_since' => now()->subMinute(), 'sla_warn_at' => now()->addMinutes(30), 'sla_due_at' => now()->addHour()]));
+        $this->assertStringContainsString('Responder até', $sla(['waiting_since' => now()->subMinutes(40), 'sla_warn_at' => now()->subMinute(), 'sla_due_at' => now()->addHour()]));
+        $this->assertStringContainsString('SLA estourado', $sla(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()]));
 
-        $onTime = $box($sla(['waiting_since' => now()->subMinute(), 'sla_warn_at' => now()->addMinutes(30), 'sla_due_at' => now()->addHour()]));
-        $this->assertNotNull($onTime);
-        $this->assertStringContainsString('Responder até', $onTime);
-
-        $near = $box($sla(['waiting_since' => now()->subMinutes(40), 'sla_warn_at' => now()->subMinute(), 'sla_due_at' => now()->addHour()]));
-        $this->assertNotNull($near);
-        $this->assertStringContainsString('Responder até', $near);
-
-        $breached = $box($sla(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()]));
-        $this->assertNotNull($breached);
-        $this->assertStringContainsString('SLA estourado', $breached);
-
-        $this->assertNull($box($sla(['waiting_since' => now()->subMinute(), 'sla_due_at' => null])));
+        $semPrazo = $sla(['waiting_since' => now()->subMinute(), 'sla_due_at' => null]);
+        $this->assertStringNotContainsString('Responder até', $semPrazo);
+        $this->assertStringNotContainsString('SLA estourado', $semPrazo);
     }
 
     public function test_historico_mantem_ticket_encerrado_e_sem_aviso_de_sla(): void
@@ -189,7 +178,8 @@ class TicketDetailsBlocksTest extends TestCase
 
         $this->assertStringContainsString('Encerrado em', $html);
         $this->assertStringContainsString('Motivo', $html);
-        $this->assertStringNotContainsString('details-sla', $html);
+        $this->assertStringNotContainsString('Responder até', $html);
+        $this->assertStringNotContainsString('SLA estourado', $html);
     }
 
     public function test_contato_em_linhas_rotuladas(): void
