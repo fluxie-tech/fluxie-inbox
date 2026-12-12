@@ -1568,9 +1568,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - "Nova automação" abre os modelos de hoje.
 - Outras opções: B acrescenta "conversas hoje" (contagem de `BotSession` por fluxo, sem N+1); C cria o estado "Com erro" (dado novo).
 **Critérios:**
-- [ ] Nenhum "workflow" visível na tela (grep no blade e na classe).
-- [ ] O estado de cada cartão bate com versões e canais; ativar e desativar funcionam como hoje.
-- [ ] A 1024 com toque (tablet deitado) todo alvo tem 44 px (inclui "Ativar em Comercial · (11)…", hoje 231x35 a 390); abaixo de `lg` a tela é a mensagem da 74.
+- [x] Nenhum "workflow" visível na tela (grep no blade e na classe).
+- [x] O estado de cada cartão bate com versões e canais; ativar e desativar funcionam como hoje.
+- [x] A 1024 com toque (tablet deitado) todo alvo tem 44 px (inclui "Ativar em Comercial · (11)…", hoje 231x35 a 390); abaixo de `lg` a tela é a mensagem da 74.
 **Verificação:** `--filter "AutomationIndex|Navigation"`; DevTools.
 **Arquivos:** `livewire/automation/index.blade.php`, `app/Livewire/Automation/Index.php` (textos e estado)
 **Testes que mudam:** `AutomationIndexTest` (textos "workflow"); `NavigationTest` (se tiver o texto).
