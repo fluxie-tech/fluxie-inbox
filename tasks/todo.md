@@ -2656,3 +2656,13 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 - [x] `accessibility-engineering`: opções-botão dentro do listbox (`role=option`, `aria-activedescendant`), leitura dos grupos.
 - [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` nas tarefas [doubt] (106, 108, 111).
 - [ ] Abrir a PR quando o dono pedir.
+
+### Correções da revisão (PR B)
+Revisão independente do `d4fb9a85` (aprovar com ajustes menores). Decisão do dono em R1: manter a busca por trecho do protocolo e pôr o protocolo exato em primeiro (já feito).
+- [x] Menor 1: lista "?" com `wire:ignore`, não fecha quando a Fila é redesenhada (conferido no Chrome com `$refresh`).
+- [x] Menor 2: Assumir/Encerrar da paleta levam o id do ticket do rótulo (`data-ticket-id` no evento); `shortcut()` não age se a conversa aberta é outra. Teste: cenário "ticket do pedido não é o aberto" no data provider `ignored`.
+- [x] Menor 3: `assertOk()` nos testes de "não faz nada"; mutação sem `can('close')` agora morre (403). A mutação sem `readableBy` em `PaletteActions` é equivalente: assumir (setor ou sem setor, fila humana) e encerrar (dono ou todos os setores) já implicam leitura, então não há cenário que a mate; fica como defesa em profundidade.
+- [x] Menor 4: `defer.bundle` na paleta e na Nova conversa (3 requisições em /relatorios, antes 4).
+- [x] Menor 5: `data-key-nav` sai com qualquer tecla que não seja J/K (Tab, Enter, R...), `keepsKeyNav` com teste em node.
+- [x] Menor 6: PaletteTest sem os 3 testes repetidos (a regra fica no PaletteActionsTest; um cenário de `ticketId` chegando ao serviço).
+- [x] Nits: telefone no replay da Nova conversa; ⌘K na lista de atalhos (`data-palette-hint`); nome do teste do Histórico; teste de guest removido; `shouldListen` exportado com teste (WCAG 2.1.4) e teste de servidor (`assertViewHas('shortcuts')`) do desligamento na conta.
