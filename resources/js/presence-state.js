@@ -92,6 +92,13 @@ export function initialsBadge(viewers, max = 3) {
     return { shown: viewers.slice(0, max), extra: Math.max(0, viewers.length - max) };
 }
 
+/** Estado de quem está na lista da Equipe: no canal `team` e sem uso há 10 min (o servidor sabe) é ausente; fora do canal, offline. */
+export function memberState(online, away) {
+    if (!online) return 'offline';
+
+    return away ? 'away' : 'online';
+}
+
 export const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0];
 
 export function typingLabel(typist) {

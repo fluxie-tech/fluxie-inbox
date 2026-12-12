@@ -1,4 +1,4 @@
-import { createCoalescer, createRequestGate, createTeamViewing, parseViewing } from './presence-state.js';
+import { createCoalescer, createRequestGate, createTeamViewing, memberState, parseViewing } from './presence-state.js';
 
 // Quem da equipe está online (canal de presença `team`). Entra uma vez por página logada; o wire:navigate não recarrega este módulo.
 
@@ -11,6 +11,7 @@ document.addEventListener('alpine:init', () => {
         // Quem vê qual conversa (avisos do canal `team`); `tickets` vem da página Equipe; `version` ensina o Alpine a reavaliar.
         viewing: createTeamViewing(),
         tickets: {},
+        away: [], // quem está sem uso há 10 min, lido do HTML da tela Equipe (`data-team-away`)
         version: 0,
         joined: false, // verdadeiro entre o `here` e uma queda do socket
 
@@ -73,6 +74,13 @@ document.addEventListener('alpine:init', () => {
         get online() {
             return Alpine.store('teamPresence').online(userId);
         },
+        get state() {
+            const store = Alpine.store('teamPresence');
+
+            void store.version;
+
+            return memberState(this.online, store.away.includes(Number(userId)));
+        },
         get where() {
             const store = Alpine.store('teamPresence');
 
@@ -116,6 +124,7 @@ document.addEventListener('alpine:init', () => {
             const store = Alpine.store('teamPresence');
 
             store.tickets = Object.fromEntries(Object.entries(raw).map(([id, t]) => [id, { ...t, id: Number(id) }]));
+            store.away = JSON.parse(this.$el.dataset.teamAway || '[]').map(Number);
             store.version++;
         },
 

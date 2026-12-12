@@ -4,7 +4,11 @@ namespace App\Livewire\Team;
 
 use App\Enums\TicketStatus;
 use App\Models\User;
+use App\Services\Reports\AttendanceReport;
+use App\Services\Team\UserActivity;
+use App\Settings\CompanySettings;
 use App\Support\PhoneFormat;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +17,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use stdClass;
 
-/** Quem da equipe está online e em qual conversa (presença pelo navegador); a contagem de atendimentos vem do banco. */
+/** Quem da equipe está online e em qual conversa (presença pelo navegador); carga, primeira resposta e SLA de hoje vêm do banco. */
 #[Title('Equipe')]
 class Index extends Component
 {
@@ -26,12 +30,23 @@ class Index extends Component
     #[On('realtime-reconnected')]
     public function refresh(): void {}
 
-    public function render(): View
+    public function render(AttendanceReport $report): View
     {
+        $members = User::query()->where('active', true)->orderBy('name')->with('sectors:id,name')
+            ->withCount(['assignedTickets as serving_count' => fn (Builder $query) => $query->where('status', TicketStatus::EM_ATENDIMENTO->value)])
+            ->get();
+        // Sem uso há 10 min (o canal `team` diz quem está online; o navegador junta os dois). Uma leitura do cache para todos.
+        $uses = (new UserActivity)->lastUseMany($members);
+        // "Hoje" é o dia de Brasília (como Relatórios › Hoje); a mediana e o SLA por pessoa saem da mesma conta do relatório, sem consulta por pessoa.
+        $now = CarbonImmutable::now(config()->string('app.display_timezone'));
+        $zone = config()->string('app.timezone');
+        $today = $report->for($now->startOfDay()->setTimezone($zone), $now->setTimezone($zone), CompanySettings::slaMinutes());
+
         return view('livewire.team.index', [
-            'members' => User::query()->where('active', true)->orderBy('name')
-                ->withCount(['assignedTickets as serving_count' => fn (Builder $query) => $query->where('status', TicketStatus::EM_ATENDIMENTO->value)])
-                ->get(),
+            'members' => $members,
+            'awayIds' => $members->filter(fn (User $member): bool => UserActivity::isAway($uses[$member->id]))->pluck('id')->values()->all(),
+            'target' => CompanySettings::slaTargetPercent(),
+            'today' => collect($today['by_agent'])->keyBy('id')->all(),
             // Pendente (automação) e encerrada ninguém atende: ficam fora da lista de conversas.
             // Sem hidratar modelos (com 2 mil abertos: 205 ms → 13 ms); o rótulo é o de Contact::label().
             'openTickets' => DB::table('tickets')->leftJoin('contacts', 'contacts.id', '=', 'tickets.contact_id')

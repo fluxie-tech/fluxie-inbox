@@ -6,10 +6,15 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Livewire\Team\Index;
 use App\Models\Channel;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Team\UserActivity;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TeamPageTest extends TestCase
@@ -69,5 +74,100 @@ class TeamPageTest extends TestCase
         $this->assertSame($atendendo->contact->fresh()?->label(), $tickets[$atendendo->id]['contact']);
         $this->assertArrayNotHasKey($pendente->id, $tickets);
         $this->assertArrayNotHasKey($encerrado->id, $tickets);
+    }
+
+    /** @return array<string, array{int|null, bool}> */
+    public static function usoDaPessoa(): array
+    {
+        return [
+            'usou ha 1 min' => [1, false],
+            'parada ha 10 min' => [10, true],
+            'sem registro (desconhecido)' => [null, false],
+        ];
+    }
+
+    #[DataProvider('usoDaPessoa')]
+    public function test_ausente_e_quem_esta_sem_uso_ha_10_min(?int $minutes, bool $away): void
+    {
+        $maria = User::factory()->create();
+
+        if ($minutes !== null) {
+            $this->travelTo(now()->subMinutes($minutes));
+            (new UserActivity)->touch($maria);
+            $this->travelBack();
+        }
+
+        $ids = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->viewData('awayIds');
+
+        $this->assertSame($away, in_array($maria->id, $ids, true));
+    }
+
+    public function test_primeira_resposta_e_sla_de_hoje_por_pessoa_vem_do_relatorio(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-30 15:00:00'));
+        $ana = User::factory()->create();
+        $bia = User::factory()->create();
+        $opened = now()->subHours(2);
+
+        foreach ([2, 40] as $minutes) {
+            Ticket::factory()->for($this->channel ??= Channel::factory()->create())->create([
+                'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $ana->id,
+                'opened_at' => $opened, 'first_wait_started_at' => $opened, 'first_human_reply_at' => $opened->copy()->addMinutes($minutes),
+            ]);
+        }
+
+        $today = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->viewData('today');
+
+        $this->assertSame(50.0, $today[$ana->id]['sla_percent']);
+        $this->assertNotNull($today[$ana->id]['median_seconds']);
+        $this->assertArrayNotHasKey($bia->id, $today);
+    }
+
+    /** @return array<string, array{int|null, int, string}> */
+    public static function cargaDaPessoa(): array
+    {
+        return [
+            'abaixo do limite' => [5, 3, '3 de 5'],
+            'sem limite' => [null, 3, '3 em atendimento'],
+            'acima do limite' => [5, 6, '6 de 5'],
+        ];
+    }
+
+    #[DataProvider('cargaDaPessoa')]
+    public function test_carga_mostra_n_de_limite_ou_n_em_atendimento(?int $limit, int $serving, string $text): void
+    {
+        $maria = User::factory()->create(['max_tickets' => $limit]);
+
+        foreach (range(1, $serving) as $_) {
+            $this->ticket(TicketStatus::EM_ATENDIMENTO, $maria);
+        }
+
+        Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class)->assertSeeText($text);
+    }
+
+    public function test_consultas_nao_crescem_com_o_numero_de_pessoas(): void
+    {
+        $viewer = $this->user(UserRole::SUPERVISOR);
+        $count = function () use ($viewer): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            Livewire::actingAs($viewer)->test(Index::class);
+
+            return count(DB::getQueryLog());
+        };
+        $withData = function (int $people): void {
+            foreach (User::factory()->count($people)->create() as $person) {
+                // Atrasada, para o relatório ler também a lista de espera (o custo fixo entra nas duas medidas).
+                $this->ticket(TicketStatus::EM_ATENDIMENTO, $person)->update(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()]);
+                $person->sectors()->attach(Sector::factory()->create());
+                (new UserActivity)->touch($person);
+            }
+        };
+        $withData(1);
+        $count(); // aquece o que o primeiro uso grava em cache
+        $few = $count();
+        $withData(5);
+
+        $this->assertSame($few, $count());
     }
 }

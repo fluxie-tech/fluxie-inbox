@@ -1447,9 +1447,9 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Carga: "3 de 5" com barra fina `accent`; sem limite, "3 em atendimento" sem barra; acima do limite, barra cheia e o número real ("6 de 5").
 - Online/Offline vêm da presença (`teamPresence`, como hoje); Ausente = online e sem uso (64a). A tela relê a cada 60 s (`wire:poll.60s`) para o Ausente aparecer e sumir sem recarregar. "Em qual conversa" continua.
 **Critérios:**
-- [ ] Online em uso: Online; online parado há 10 min: Ausente em até 1 min; app fechado: Offline.
-- [ ] Carga, SLA e mediana batem com a Fila e com Relatórios › Hoje.
-- [ ] A 390 cada pessoa é um card; as consultas não crescem com o número de pessoas.
+- [x] Online em uso: Online; online parado há 10 min: Ausente em até 1 min; app fechado: Offline.
+- [x] Carga, SLA e mediana batem com a Fila e com Relatórios › Hoje.
+- [x] A 390 cada pessoa é um card; as consultas não crescem com o número de pessoas.
 **Verificação:** `--filter "TeamPage|AttendanceReport|UserActivity"` + `tests/js/presence-state`; DevTools com duas sessões (o "parado há 10 min" pelo cache ajustado à mão).
 **Arquivos:** `livewire/team/index.blade.php`, `app/Livewire/Team/Index.php`, `resources/js/team-presence.js` (estado por linha), `tests/Feature/Team/TeamPageTest.php`
 **Depende de:** 58, 64a, 64e, 64f

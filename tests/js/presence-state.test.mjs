@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs, createAuthHandler,
+    advance, createPresence, createTeamViewing, parseViewing, createCoalescer, createRequestGate, initialsBadge, typingLabel, reconnectDelay, authDelay, markOffline, createChannelRefs, createAuthHandler, memberState,
     VIEWING_TTL_MS, TYPING_TTL_MS, RECONNECT_JITTER_MS, REQUEST_MIN_MS,
 } from '../../resources/js/presence-state.js';
 
@@ -392,4 +392,11 @@ test('createAuthHandler leva o status do erro', async () => {
     assert.equal(error.status, 403);
     assert.equal(error.message, 'HTTP 403');
     assert.equal(data, null);
+});
+
+test('memberState: fora do canal é offline; no canal, ausente só se está sem uso', () => {
+    assert.equal(memberState(false, false), 'offline');
+    assert.equal(memberState(false, true), 'offline');
+    assert.equal(memberState(true, false), 'online');
+    assert.equal(memberState(true, true), 'away');
 });
