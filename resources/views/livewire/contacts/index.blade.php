@@ -26,10 +26,11 @@
             @endif
         </div>
 
-        <x-skeleton-rows shape="table" :rows="4" wire:loading.delay wire:target="search" class="mt-4 rounded-xl border border-line bg-surface" />
+        <x-loading-region target="search" busy="select" class="mt-4 min-h-[17rem]">
+        <x-slot:skeleton><x-skeleton-rows shape="table" :rows="8" class="lg:rounded-xl lg:border lg:border-line lg:bg-surface" /></x-slot:skeleton>
 
         {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}
-        <div wire:loading.remove.delay wire:target="search" class="mt-4 lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
+        <div class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
             {{-- Sem contatos não há tabela: um <td> dentro do card do .table-cards sai deslocado. --}}
             @if ($contacts->isEmpty())
                 @if ($search === '' && $tagId === null)
@@ -93,6 +94,7 @@
                 <div class="py-3 lg:border-t lg:border-line lg:px-4">{{ $contacts->links() }}</div>
             @endif
         </div>
+        </x-loading-region>
     </div>
 
     {{-- A ficha abre numa gaveta lateral de 480 px (a lista fica com a largura toda); abaixo de `lg` ocupa a tela inteira (`sheet-full`: o voltar do sistema a fecha, sheet-history.js). --}}

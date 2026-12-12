@@ -23,10 +23,11 @@
         </flux:select>
     </div>
 
-    <x-skeleton-rows shape="table" :rows="8" wire:loading.delay wire:target="period,userId,type,page,gotoPage,nextPage,previousPage" class="overflow-hidden rounded-xl border border-line bg-surface" />
+    <x-loading-region target="period,userId,type,page,gotoPage,nextPage,previousPage" class="min-h-[22rem]">
+        <x-slot:skeleton><x-skeleton-rows shape="table" :rows="14" class="lg:rounded-xl lg:border lg:border-line lg:bg-surface" /></x-slot:skeleton>
 
     {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada evento é um card; o protocolo, por último, vai ao canto do card. --}}
-    <div data-panel wire:loading.remove.delay wire:target="period,userId,type,page,gotoPage,nextPage,previousPage" class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
+    <div data-panel class="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface">
         {{-- Sem eventos não há tabela: o estado vazio ocupa a largura do painel, inclusive no celular. --}}
         @if ($events->isEmpty())
             <x-empty-state icon="clipboard-document-list" title="Nenhum evento no período." description="Ajuste os filtros para ampliar a busca." />
@@ -77,4 +78,5 @@
             <div class="border-t border-line px-4 py-3">{{ $events->links() }}</div>
         @endif
     </div>
+    </x-loading-region>
 </section>

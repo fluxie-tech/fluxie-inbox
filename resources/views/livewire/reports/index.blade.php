@@ -10,13 +10,16 @@
         </flux:radio.group>
     </div>
 
-    {{-- Troca de período: o skeleton tem o formato do que vem (números e painéis), sem spinner de página. --}}
-    <div wire:loading.delay wire:target="period" class="w-full space-y-6">
-        <x-skeleton-rows shape="stats" />
-        <x-skeleton-rows shape="cards" :rows="3" />
-    </div>
+    {{-- Troca de período: o esqueleto cobre a área visível no formato do que vem (números e painéis), sem spinner de página. --}}
+    <x-loading-region target="period" class="min-h-[40rem]">
+    <x-slot:skeleton>
+        <div class="w-full space-y-6">
+            <x-skeleton-rows shape="stats" />
+            <x-skeleton-rows shape="cards" :rows="3" />
+        </div>
+    </x-slot:skeleton>
 
-    <div wire:loading.remove.delay wire:target="period" class="space-y-6">
+    <div class="space-y-6">
     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-stat label="Atendimentos" :value="number_format($data['opened'], 0, ',', '.')" :note="$notes['opened']['text'] ?? null" :trend="$notes['opened']['direction'] ?? null" />
         <x-stat label="Primeira resposta (mediana)" :value="\App\Livewire\Reports\Index::duration($data['median_seconds'])" :note="$notes['median']['text'] ?? null" :trend="$notes['median']['direction'] ?? null" />
@@ -142,4 +145,5 @@
         </x-panel>
     </div>
     </div>
+    </x-loading-region>
 </section>
