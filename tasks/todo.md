@@ -1551,8 +1551,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Descrição:**
 - Opção A: a tabela de `audit_logs` de hoje com o padrão `.table-cards`, selo do grupo (no lugar do "nível" da especificação), "O que aconteceu", IP em mono e detalhe que expande. Filtros de hoje.
 **Critérios:**
-- [ ] Dados e filtros iguais aos de hoje; só admin vê.
-- [ ] A 390 cada registro é um card legível.
+- [x] Dados e filtros iguais aos de hoje; só admin vê. (Colunas Data, Grupo, Ação, O que aconteceu, IP; frase com mais de 70 caracteres expande.)
+- [x] A 390 cada registro é um card legível (sem rolagem horizontal; Enter abre e Espaço recolhe o detalhe).
 **Verificação:** `--filter "SystemLogPage|SystemLogBadge|AuditAction"`; DevTools como admin.
 **Arquivos:** `livewire/audit/system-log.blade.php`
 **Depende de:** 69
