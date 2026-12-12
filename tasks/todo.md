@@ -1738,6 +1738,15 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Suíte, PHPStan, Pint e build verdes.
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como admin e supervisor: submenu (grupos e rótulos), Setores, Usuários.
 
+### Correções dos checkpoints AB0 e AB (12/12)
+- [x] Alvos de 44 px no toque: a regra global já dava 44 px aos botões `xs` por `::before` (medição por clique, não pelo retângulo); faltava espaço entre alvos vizinhos. Subir/Descer (Setores e Motivos) ficam lado a lado e Editar/Apagar (Etiquetas) e o interruptor ao lado da lixeira (Motivos) ganham folga no toque (`pointer-coarse:`), sem sobreposição.
+- [x] Interruptor e caixa de seleção com rótulo: linha de 44 px de altura (o rótulo é `<label>`) e `::before` de 44 na caixa (Canais, Sistema); alvo medido: 324x44 e 143x44.
+- [x] Seletor de arquivo de Feriados e Backup com 44 px no toque; "Mais opções" de Canais com 44.
+- [x] Setores e Motivos sem o título do painel repetido.
+- [x] Setores: recusa do servidor (ticket aberto, estado inválido) redesenha o seletor com o valor real (`refusals` na chave, como em Motivos).
+- [x] Canais: "Mais ações do canal", "Salvar nome" e "Enviar teste" têm nome acessível (snapshot de acessibilidade).
+- [x] Usuários a 1280: selo Administrador sem encostar em Setores; Motivos a 390 sem linha desalinhada.
+
 ## Tarefa 78: Horário e SLA, e Feriados (decisões 32 e 34)  [testes] [doubt]
 **Descrição:**
 - Grade da semana (decisão 34, A): uma linha por dia com o interruptor "Aberto" (`flux:switch`); ligado, as faixas do dia (uma ou mais) e "+ Faixa"; desligado = dia sem faixa (o que já significa "fechado" hoje).
