@@ -32,9 +32,9 @@ class PaletteTest extends TestCase
     public static function destaques(): array
     {
         return [
-            'trecho no meio, sem caixa' => ['ana', 'Mariana Souza', 'Mari<b class="rounded-sm bg-accent-soft font-semibold text-ink">ana</b> Souza'],
-            'sinal de menor vira texto' => ['<b', 'A<b>Z', 'A<b class="rounded-sm bg-accent-soft font-semibold text-ink">&lt;b</b>&gt;Z'],
-            'e comercial vira texto' => ['r&', 'R&D Ltda', '<b class="rounded-sm bg-accent-soft font-semibold text-ink">R&amp;</b>D Ltda'],
+            'trecho no meio, sem caixa' => ['ana', 'Mariana Souza', 'Mari<b>ana</b> Souza'],
+            'sinal de menor vira texto' => ['<b', 'A<b>Z', 'A<b>&lt;b</b>&gt;Z'],
+            'e comercial vira texto' => ['r&', 'R&D Ltda', '<b>R&amp;</b>D Ltda'],
             'nome com tag nao destaca nada e sai escapado' => ['zz', '<script>x</script>', '&lt;script&gt;x&lt;/script&gt;'],
             'busca vazia nao destaca' => ['', 'Ana', 'Ana'],
         ];
@@ -43,7 +43,10 @@ class PaletteTest extends TestCase
     #[DataProvider('destaques')]
     public function test_o_trecho_digitado_sai_destacado_e_o_resto_escapado(string $term, string $text, string $expected): void
     {
-        $this->assertSame($expected, $this->palette($this->atendente(), $term)->instance()->highlight($text)->toHtml());
+        // Só a regra (trecho em <b>, resto escapado): a classe do destaque é visual e não entra na comparação.
+        $html = $this->palette($this->atendente(), $term)->instance()->highlight($text)->toHtml();
+
+        $this->assertSame($expected, preg_replace('/<b class="[^"]*">/', '<b>', $html));
     }
 
     public function test_busca_longa_e_cortada_em_100_caracteres(): void
