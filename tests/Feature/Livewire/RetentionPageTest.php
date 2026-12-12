@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Console\Commands\PurgeMediaCommand;
 use App\Enums\UserRole;
 use App\Livewire\Settings\Retention;
 use App\Models\Message;
@@ -58,6 +59,8 @@ class RetentionPageTest extends TestCase
         $page = Livewire::actingAs($this->admin())->test(Retention::class);
 
         $this->assertSame([90, 2, 5_000_000, 1], [$page->viewData('days'), $page->viewData('files'), $page->viewData('bytes'), $page->viewData('expired')]);
+        // A consequência por extenso usa o prazo real do expurgo, não um número escrito à mão.
+        $page->assertSee('Anexos com mais de '.PurgeMediaCommand::RETENTION_DAYS.' dias são apagados toda noite');
     }
 
     public function test_executar_o_expurgo_agora_apaga_so_o_vencido_e_mostra_o_resultado(): void

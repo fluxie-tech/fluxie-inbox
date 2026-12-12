@@ -1,6 +1,7 @@
 <x-settings-page route="configuracoes.retencao" title="Anexos e retenção" subtitle="O texto das mensagens, o protocolo e a linha do tempo ficam para sempre. Só os arquivos têm prazo.">
     <div class="mt-6 space-y-5">
         <x-panel title="Prazo e uso">
+            <p class="border-b border-line px-4 py-3 text-sm text-ink">Anexos com mais de {{ $days }} dias são apagados toda noite, às 03:30. O texto das mensagens, os protocolos e os relatórios ficam.</p>
             <dl class="text-sm">
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Anexos e mídia</dt>
