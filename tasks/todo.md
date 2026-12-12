@@ -2534,8 +2534,8 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 **Tamanho:** M
 
 ### Checkpoint AM (103 a 105): preferência e teclado
-- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes; `php artisan migrate` no banco local.
-- [ ] DevTools: Minha conta › Aparência mostra o interruptor ligado; desligar, recarregar e ver desligado (claro e escuro, 1280 e 390).
+- [x] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes; `php artisan migrate` no banco local.
+- [x] DevTools: Minha conta › Aparência mostra o interruptor ligado; desligar, recarregar e ver desligado (claro e escuro, 1280 e 390).
 
 ## Tarefa 106: Inbox atende `ticket-shortcut` e mostra as dicas  [testes] [doubt]
 **Descrição:**
@@ -2543,9 +2543,9 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 - `inbox.blade.php`: `data-queue-keys` na raiz só com `auth()->user()->keyboard_shortcuts` (passar `$shortcuts` pelo `render`).
 - Com `$shortcuts`: `tooltip:kbd="E"` + `aria-keyshortcuts="E"` no Encerrar do cabeçalho (`header.blade.php`); `tooltip:kbd="A"` + `aria-keyshortcuts="A"` no Assumir e no "Assumir de <nome>" (`composer.blade.php`). `data-shortcut="a"` nos dois botões de assumir sempre (é gancho do JS). Conferir no Context7 se `tooltip:kbd` exige `tooltip`; se exigir, `tooltip="Encerrar"`.
 **Critérios:**
-- [ ] Cenários (data provider) do `shortcut`: `close` da dona abre o painel (`panel = 'close'`, `modal-show`); `close` de atendente em ticket de outro, de ticket encerrado e sem ticket: nada; `claim` em ticket sem dono do setor: fica com quem apertou; `claim` em ticket de outro: nada muda e `notice` segue nulo; ação desconhecida: nada.
-- [ ] Nenhum teste existente de `claim`, `openPanel` ou `takeover` muda.
-- [ ] Com a preferência desligada, o Inbox não ativa o `queue-keys` (conferido no navegador, não por marcação).
+- [x] Cenários (data provider) do `shortcut`: `close` da dona abre o painel (`panel = 'close'`, `modal-show`); `close` de atendente em ticket de outro, de ticket encerrado e sem ticket: nada; `claim` em ticket sem dono do setor: fica com quem apertou; `claim` em ticket de outro: nada muda e `notice` segue nulo; ação desconhecida: nada.
+- [x] Nenhum teste existente de `claim`, `openPanel` ou `takeover` muda.
+- [x] Com a preferência desligada, o Inbox não ativa o `queue-keys` (conferido no navegador, não por marcação).
 **Verificação:** `php artisan test --filter='InboxShortcut|ClaimOnReply|CloseWithSummary|TicketPolicy|InboxTest|InboxUndo|InboxPending|MorphKeys|ViewConventions'`, PHPStan e Pint; `revisor` com `doubt-driven-development` neste diff (ação em ticket por evento de navegador).
 **Arquivos:** `app/Livewire/Inbox/Inbox.php`, `resources/views/livewire/inbox/inbox.blade.php`, `resources/views/livewire/inbox/partials/header.blade.php`, `resources/views/livewire/inbox/partials/composer.blade.php`, `tests/Feature/Inbox/InboxShortcutTest.php`
 **Testes que mudam:** nenhum; um arquivo novo.
@@ -2557,9 +2557,9 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 - Novo `resources/views/livewire/inbox/partials/shortcuts-help.blade.php`: `<dialog id="queue-keys-help" aria-labelledby="queue-keys-help-title">` com título "Atalhos de teclado", lista `<dl>` (J "Próxima conversa", K "Conversa anterior", E "Encerrar", A "Assumir", R "Responder", ? "Esta lista", Ctrl K "Buscar") e botão "Fechar" (`flux:button type="submit"` dentro de `<form method="dialog">`, sem Alpine; `<button>` cru entraria na contagem do `ViewConventionsTest`). Estilo do `#command-palette`.
 - Incluído em `inbox.blade.php` só com `$shortcuts`, no mesmo nível dos outros diálogos (fora das células do grid). Esc e foco de volta são do `<dialog>` nativo.
 **Critérios:**
-- [ ] "?" abre a lista; Esc e "Fechar" fecham e o foco volta ao que estava.
-- [ ] Com a lista aberta, J/K/E/A/R não fazem nada (`dialog[open]`).
-- [ ] Contraste e foco visível nos dois temas.
+- [x] "?" abre a lista; Esc e "Fechar" fecham e o foco volta ao que estava.
+- [x] Com a lista aberta, J/K/E/A/R não fazem nada (`dialog[open]`).
+- [x] Contraste e foco visível nos dois temas.
 **Verificação:** `npm run build`; DevTools no Inbox a 1280 px, claro e escuro; console sem erro de CSP
 **Arquivos:** `resources/views/livewire/inbox/partials/shortcuts-help.blade.php`, `resources/views/livewire/inbox/inbox.blade.php`
 **Testes que mudam:** nenhum (só marcação; o `ViewConventionsTest` passa sem ajuste, ou ganha a contagem do partial novo se a convenção pedir).
@@ -2567,8 +2567,8 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 **Tamanho:** S
 
 ### Checkpoint AN (106 e 107): atalhos na Fila
-- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
-- [ ] `conferente-visual` a 1280 (teclado) e a 390 (toque), claro e escuro:
+- [x] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [x] `conferente-visual` a 1280 (teclado) e a 390 (toque), claro e escuro:
   - J, J, J, K na Fila: cada um abre o card certo, o foco fica no card e nada é digitado no compositor;
   - R foca o campo sem escrever "r"; com o foco no campo, J/K/E/A/R são texto comum;
   - E na conversa da dona abre o diálogo Encerrar (não encerra); E em ticket de outro (atendente) e em encerrado não faz nada;
@@ -2579,7 +2579,7 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
   - "?" num teclado ABNT2 (com e sem AltGr) abre a lista;
   - celular: sem tooltip, nada quebra;
   - console limpo (CSP).
-- [ ] `accessibility-engineering`: `aria-keyshortcuts`, diálogo "?" (nome, foco, Esc) e o interruptor (rótulo, estado).
+- [x] `accessibility-engineering`: `aria-keyshortcuts`, diálogo "?" (nome, foco, Esc) e o interruptor (rótulo, estado).
 
 ## Tarefa 108: `App\Services\Search\PaletteActions`  [testes] [doubt]
 **Descrição:**
