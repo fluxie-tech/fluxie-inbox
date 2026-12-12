@@ -161,7 +161,7 @@
                     Um canal ativo sem sessão conta como queda e dispara o alerta de canal desconectado. Para parar sem alerta, use Desativar.
                 @endif
                 <div class="mt-2 flex gap-2">
-                    <flux:button size="sm" variant="danger" wire:click="{{ $confirmAction }}" wire:loading.attr="disabled">Confirmar {{ $confirmLabel }}</flux:button>
+                    <flux:button size="sm" variant="danger" wire:click="{{ $confirmAction }}" wire:loading.attr="disabled">{{ $confirmLabel }}</flux:button>
                     <flux:button size="sm" variant="filled" wire:click="cancel" x-on:click="focusMore">Cancelar</flux:button>
                 </div>
             </div>
