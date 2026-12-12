@@ -2498,7 +2498,7 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 
 ## Tarefa 104: Interruptor "Atalhos de teclado" em Minha conta › Aparência  [testes]
 **Descrição:**
-- Novo `App\Livewire\Account\KeyboardShortcuts` (como `QueueDensity`): `public bool $on` lido da conta no `mount`; `updatedOn` grava com `forceFill`; sem usuário, não grava. View com `flux:switch` rotulado "Atalhos de teclado".
+- Novo `App\Livewire\Account\KeyboardShortcuts` (como `QueueDensity`): `public bool $enabled` (não `$on`: no navegador `$wire.on` é função do Livewire) lido da conta no `mount`; `updatedEnabled` grava com `forceFill`; sem usuário, não grava. View com `flux:switch` rotulado "Atalhos de teclado".
 - `⚡appearance.blade.php`: painel novo "Atalhos de teclado", com o subtítulo "J e K trocam de conversa, E encerra, A assume e R vai para a resposta. Aperte ? na Fila para ver todos." e o componente.
 **Critérios:**
 - [x] Desligar e religar grava na conta (data provider: `false`, `true`).
@@ -2590,11 +2590,11 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
   4. "Ir para": `Navigation::visible($user)` (mesmo `gate` das rotas), rótulo "Ir para <item>" e, na seção Configuração, "Ir para Configuração › <item>"; `url: route(...)`.
 - Filtro: o mesmo dobrado (`Str::lower(Str::ascii())`) de `Palette::screens`, sobre o rótulo; termo vazio lista tudo.
 **Critérios:**
-- [ ] Cada papel (atendente, supervisor, admin; data provider) vê só os "Ir para" que `Navigation::visible` dá, com "Configuração › " nos de Configuração; usuário inativo não vê "Nova conversa".
-- [ ] Termo telefone (data provider: "16 99999-9999", "(16) 99999-9999", "+55 16 99999 9999") vira "Nova conversa com (16) 99999-9999" com `phone`; não vira: "123", "2026-000901" e "2026-0009" (protocolo), "16 9999" (menos de 10 dígitos), texto com letras.
-- [ ] Assumir/Encerrar seguem a política (sem dono, da dona, de outro com atendente e com supervisor, encerrado) e somem com id que o usuário não lê.
-- [ ] O filtro acha "configuracao" em "Configuração › Setores".
-- [ ] A ordem é: ações do ticket, Nova conversa, Trocar tema, Ir para.
+- [x] Cada papel (atendente, supervisor, admin; data provider) vê só os "Ir para" que `Navigation::visible` dá, com "Configuração › " nos de Configuração; usuário inativo não vê "Nova conversa".
+- [x] Termo telefone (data provider: "16 99999-9999", "(16) 99999-9999", "+55 16 99999 9999") vira "Nova conversa com (16) 99999-9999" com `phone`; não vira: "123", "2026-000901" e "2026-0009" (protocolo), "16 9999" (menos de 10 dígitos), texto com letras.
+- [x] Assumir/Encerrar seguem a política (sem dono, da dona, de outro com atendente e com supervisor, encerrado) e somem com id que o usuário não lê.
+- [x] O filtro acha "configuracao" em "Configuração › Setores".
+- [x] A ordem é: ações do ticket, Nova conversa, Trocar tema, Ir para.
 **Verificação:** `php artisan test --filter='PaletteActions|Navigation'`, PHPStan e Pint
 **Arquivos:** `app/Services/Search/PaletteActions.php`, `tests/Feature/Search/PaletteActionsTest.php`
 **Testes que mudam:** nenhum; um arquivo novo.
