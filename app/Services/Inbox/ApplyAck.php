@@ -27,13 +27,15 @@ class ApplyAck
         $waId = is_string($data['id'] ?? null) ? Message::waKey($data['id']) : null;
         $status = DeliveryStatus::fromAck($data['ack'] ?? null);
 
-        if ($event->channel === null || $waId === null || $status === null) {
+        $channel = $event->channel;
+
+        if ($channel === null || $waId === null || $status === null) {
             return true;
         }
 
         // Entregue e lido chegam quase juntos e em workers diferentes: a linha é lida com trava para que
         // o job que leu "entregue" não grave por cima de "lido".
-        return DB::transaction(fn (): bool => $this->apply($event, $event->channel->id, $waId, $status));
+        return DB::transaction(fn (): bool => $this->apply($event, $channel->id, $waId, $status));
     }
 
     private function apply(WahaEvent $event, int $channelId, string $waId, DeliveryStatus $status): bool
