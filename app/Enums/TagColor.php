@@ -17,6 +17,7 @@ enum TagColor: string
     case ROSA = 'rosa';
     case TURQUESA = 'turquesa';
     case CIANO = 'ciano';
+    case OLIVA = 'oliva';
     case ARDOSIA = 'ardosia';
     case PEDRA = 'pedra';
 
@@ -32,6 +33,7 @@ enum TagColor: string
             self::ROSA => 'Rosa',
             self::TURQUESA => 'Turquesa',
             self::CIANO => 'Ciano',
+            self::OLIVA => 'Oliva',
             self::ARDOSIA => 'Ardósia',
             self::PEDRA => 'Pedra',
         };
@@ -41,17 +43,18 @@ enum TagColor: string
     public function swatch(): string
     {
         return match ($this) {
-            self::AZUL => '#2563eb',
-            self::CEU => '#0284c7',
-            self::ANIL => '#4f46e5',
-            self::VIOLETA => '#7c3aed',
-            self::LILAS => '#9333ea',
-            self::FUCSIA => '#c026d3',
-            self::ROSA => '#db2777',
-            self::TURQUESA => '#0d9488',
-            self::CIANO => '#0891b2',
-            self::ARDOSIA => '#64748b',
-            self::PEDRA => '#71717a',
+            self::AZUL => '#6395d1',
+            self::CEU => '#4d9bc3',
+            self::ANIL => '#848fd3',
+            self::VIOLETA => '#9a88cc',
+            self::LILAS => '#ae83c2',
+            self::FUCSIA => '#bd7eb0',
+            self::ROSA => '#c97a95',
+            self::TURQUESA => '#45a297',
+            self::CIANO => '#439fb1',
+            self::OLIVA => '#8f984f',
+            self::ARDOSIA => '#87929e',
+            self::PEDRA => '#9c9185',
         };
     }
 

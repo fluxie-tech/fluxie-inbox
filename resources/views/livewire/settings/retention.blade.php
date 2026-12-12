@@ -1,6 +1,7 @@
 <x-settings-page route="configuracoes.retencao" title="Anexos e retenção" subtitle="O texto das mensagens, o protocolo e a linha do tempo ficam para sempre. Só os arquivos têm prazo.">
     <div class="mt-6 space-y-5">
         <x-panel title="Prazo e uso">
+            <p class="border-b border-line px-4 py-3 text-sm text-ink">Anexos com mais de {{ $days }} dias são apagados toda noite, às 03:30. O texto das mensagens, os protocolos e os relatórios ficam.</p>
             <dl class="text-sm">
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Anexos e mídia</dt>
@@ -12,7 +13,7 @@
                 </div>
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Passaram do prazo</dt>
-                    <dd class="text-right tabular-nums text-xs text-ink">{{ $expired }} já passou{{ $expired === 1 ? '' : 'ram' }} do prazo</dd>
+                    <dd class="text-right tabular-nums text-xs text-ink">{{ $expired }} {{ $expired === 1 ? 'anexo' : 'anexos' }}</dd>
                 </div>
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
                     <dt class="text-ink-2">Expurgo automático</dt>

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Google\GoogleAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Facades\Socialite;
@@ -364,25 +365,17 @@ class GoogleConnectionTest extends TestCase
         $this->assertSame(1, GoogleConnection::query()->count());
     }
 
-    private function xpath(string $html): \DOMXPath
+    public function test_google_mostra_estado_conta_acoes_e_ultima_sincronizacao(): void
     {
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $tela = fn () => Livewire::actingAs($this->admin())->test(GoogleContacts::class);
 
-        return new \DOMXPath($dom);
-    }
-
-    public function test_google_no_painel_do_desenho(): void
-    {
-        $panel = '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="Conta do Google"]]';
-
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(GoogleContacts::class)->html());
-        $this->assertSame(1, $xpath->query($panel.'[contains(., "Nenhuma conta conectada.")]//a[contains(., "Conectar conta Google")]')->length);
+        $tela()->assertSee('Nenhuma conta conectada.')->assertSee('Conectar conta Google')->assertDontSee('Última sincronização');
 
         $this->connection();
-        $xpath = $this->xpath(Livewire::actingAs($this->admin())->test(GoogleContacts::class)->html());
-        $this->assertSame(1, $xpath->query($panel.'[contains(., "fluxie@gmail.com")]//*[@data-status-tone]')->length);
-        $this->assertSame(3, $xpath->query($panel.'//dl/div/dt')->length);
-        $this->assertSame(1, $xpath->query($panel.'//*[@data-panel-footer][contains(., "Reconectar")]//*[@*[name()="wire:click"]="disconnect"]')->length);
+        $tela()->assertSee('fluxie@gmail.com')->assertSee('Reconectar')->assertSee('Desconectar')->assertSee('Última sincronização')->assertSee('nenhuma ainda');
+
+        Contact::factory()->edited()->create(['google_synced_at' => '2026-12-10 15:30:00', 'updated_at' => '2026-12-10 15:30:00', 'google_resource_name' => 'people/c1']);
+        Contact::factory()->edited()->create(['google_synced_at' => '2026-12-09 09:00:00', 'updated_at' => '2026-12-09 09:00:00', 'google_resource_name' => 'people/c2']);
+        $tela()->assertSee(Carbon::parse('2026-12-10 15:30:00', 'UTC')->timezone(config('app.display_timezone'))->format('d/m/Y H:i'))->assertDontSee('nenhuma ainda');
     }
 }

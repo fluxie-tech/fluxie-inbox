@@ -51,11 +51,6 @@ class Index extends Component
         $this->resetPage();
     }
 
-    public static function typeLabel(string $type): string
-    {
-        return TicketEventText::label($type);
-    }
-
     public function render(): View
     {
         $now = CarbonImmutable::now(config()->string('app.display_timezone'));
@@ -74,7 +69,7 @@ class Index extends Component
             'events' => $events,
             'timeline' => new TicketTimeline($events->getCollection()),
             'users' => User::query()->orderBy('name')->get(['id', 'name']),
-            'types' => TicketEventText::TYPES,
+            'types' => array_map(mb_ucfirst(...), TicketEventText::VERBS),
         ]);
     }
 }

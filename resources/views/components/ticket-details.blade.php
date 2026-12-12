@@ -1,42 +1,56 @@
-@props(['ticket', 'tz', 'readonly' => false, 'events' => null, 'timeline' => null, 'closer' => null])
+@props(['ticket', 'tz', 'panel' => false, 'readonly' => false, 'canTransfer' => false, 'canClose' => false, 'events' => null, 'timeline' => null, 'closer' => null])
 
-{{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Em tela pequena abre por cima da conversa.
+{{-- Painel de detalhes: o estado (`details`, `sheet`) vive no x-data da tela que o contém. Com `panel` (o painel de 640 px do Histórico) os detalhes só abrem como folha, por cima do painel (o `contain: layout` do painel é o bloco dela). Em tela pequena abre por cima da conversa: abaixo de `lg` como folha de baixo (classe `sheet`, com véu próprio que a fecha ao toque), de `lg` a `xl` em tela cheia.
      Coluna flex de rolagem com `p-4`: o rodapé de ações do cartão do contato (`sticky -bottom-4 -mx-4 -mb-4`) depende desse `p-4`; se mudar o padding, mude os negativos.
-     Bloco Ticket nos dois (desenho do Pencil), mesmo repetindo a linha do cabeçalho da conversa; Encerrado em, Motivo e Resumo só quando existem.
+     Bloco Ticket nos dois (protocolo, setor, responsável, canal e aberto em), mesmo repetindo a linha do cabeçalho da conversa; Encerrado em, Motivo e Resumo só quando existem.
+     Ele fica entre as Etiquetas da conversa e as do contato: o `contact-card` desenha a parte de cima, o slot e a parte de baixo.
      Aviso de SLA no fim do bloco, só na Inbox, com a mesma condição e o mesmo texto do cabeçalho. --}}
+{{-- Véu da folha: irmão do painel (fora do `overflow` dele), só abaixo de `lg`; o toque nele fecha a folha. --}}
+<div x-show="sheet" x-cloak aria-hidden="true" class="fixed inset-0 z-40 bg-black/40 lg:hidden" x-on:click="sheet = false"></div>
 <aside
     id="ticket-details"
     aria-label="Detalhes do ticket"
-    class="overflow-y-auto border-s border-line bg-surface p-4"
-    x-bind:class="sheet ? 'flex flex-col fixed inset-0 z-40' : (details ? 'hidden 2xl:flex 2xl:flex-col' : 'hidden')"
+    class="overflow-y-auto bg-surface p-4"
+    x-bind:class="sheet ? 'sheet flex flex-col fixed inset-0 z-40' : {{ $panel ? "'hidden'" : "(details ? 'hidden border-s border-line xl:flex xl:flex-col' : 'hidden')" }}"
     x-trap="trapped"
     x-on:modal-open.window="modal = true"
     x-on:close.window.capture="modalClosed"
     x-on:keydown.escape="closeSheet($event)"
+    x-on:sheet-close="sheet = false"
 >
-    <flux:button size="sm" variant="subtle" icon="arrow-left" class="mb-3 self-start 2xl:hidden" x-on:click="sheet = false">Voltar à conversa</flux:button>
+    <flux:button size="sm" variant="subtle" icon="x-mark" :class="$panel ? 'mb-3 shrink-0 self-start' : 'mb-3 shrink-0 self-start xl:hidden'" x-on:click="sheet = false">Fechar</flux:button>
 
-    {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha logo antes do rodapé de ações, e assim a ordem do DOM (e da tabulação) é a da tela. --}}
+    {{-- Só abaixo de `lg`, onde o cabeçalho não tem os botões (decisão 5): tocar fecha a folha e abre a folha da ação; o foco volta à conversa em `ticketDetails.actionClosed`. Nunca no Histórico (só leitura). --}}
+    @if (! $readonly && ($canTransfer || $canClose))
+        <div class="mb-3 flex shrink-0 gap-2 lg:hidden">
+            @if ($canTransfer)
+                <flux:button data-testid="sheet-transfer" size="sm" icon="arrows-right-left" class="h-12 sheet-action flex-1" wire:click="openPanel('transfer')" x-on:click="actionOpened()">Transferir</flux:button>
+            @endif
+            @if ($canClose)
+                <flux:button data-testid="sheet-close" size="sm" icon="check-circle" class="h-12 sheet-action flex-1" wire:click="openPanel('close')" x-on:click="actionOpened()">Encerrar</flux:button>
+            @endif
+        </div>
+    @endif
+
+    {{-- Ticket e Linha do tempo vão como slot do cartão: ele os desenha entre a parte de cima (Contato, Etiquetas da conversa) e a de baixo (Etiquetas do contato, Atendimentos), e assim a ordem do DOM (e da tabulação) é a da tela. --}}
     <livewire:contacts.contact-card :contact-id="$ticket->contact_id" :compact="true" :readonly="$readonly" :current-ticket-id="$ticket->id" :key="'contact-'.$ticket->contact_id">
         <x-disclosure title="Ticket" remember="ticket" testid="details-ticket">
-            <p data-testid="details-ticket-line" class="text-sm text-ink">
-                <span class="font-mono font-medium">{{ $ticket->protocol }}</span>
-                <span class="tabular-nums text-ink-2">aberto {{ $ticket->opened_at->timezone($tz)->format('d/m H:i') }}</span>
-            </p>
-
-            @if ($ticket->closed_at !== null || $ticket->closeReason !== null || $ticket->closed_reason !== null)
-                <dl class="mt-2.5 space-y-2.5">
-                    @foreach (array_filter([
-                        'Encerrado em' => $ticket->closed_at?->timezone($tz)->format('d/m/Y H:i'),
-                        'Motivo' => $ticket->closeReason?->name ?? $ticket->closed_reason?->label(),
-                    ], fn ($value) => $value !== null) as $label => $value)
-                        <div class="space-y-0.5">
-                            <dt class="text-xs text-ink-3">{{ $label }}</dt>
-                            <dd class="text-sm font-medium break-words text-ink">{{ $value }}</dd>
-                        </div>
-                    @endforeach
-                </dl>
-            @endif
+            <dl class="space-y-2.5">
+                @foreach (array_filter([
+                    'Protocolo' => $ticket->protocol,
+                    'Setor' => $ticket->sector?->name ?? 'Fila geral',
+                    'Responsável' => $ticket->assignee?->name ?? 'Não atribuído',
+                    'Canal' => $ticket->channel->name,
+                    'Aberto em' => $ticket->opened_at->timezone($tz)->format('d/m/Y H:i'),
+                    'Encerrado em' => $ticket->closed_at?->timezone($tz)->format('d/m/Y H:i'),
+                    'Motivo' => $ticket->closeReason?->name ?? $ticket->closed_reason?->label(),
+                ], fn ($value) => $value !== null) as $label => $value)
+                    <div class="space-y-0.5">
+                        <dt class="text-xs text-ink-3">{{ $label }}</dt>
+                        <dd @class(['text-sm font-medium break-words text-ink', 'font-mono' => $label === 'Protocolo', 'tabular-nums' => in_array($label, ['Aberto em', 'Encerrado em'], true)])>{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
 
             @if ($ticket->close_summary)
                 <h2 class="mt-4 text-xs font-semibold text-ink-3">Resumo do atendimento</h2>
@@ -47,7 +61,7 @@
                 @php($slaState = $ticket->slaState())
                 @php($breached = $slaState === 'estourou')
                 @php($when = app(\App\Services\Inbox\BusinessHours::class)->whenLabel($ticket->sla_due_at, now()))
-                {{-- Sem `role="status"`: o anúncio ao leitor de tela fica só no `header-sla` do cabeçalho. --}}
+                {{-- Sem `role="status"`: o anúncio ao leitor de tela fica só na região viva do SLA do cabeçalho (`header.blade.php`). --}}
                 <div data-testid="details-sla" @class(['mt-2.5 text-xs font-semibold', 'text-danger' => $breached, 'text-warn' => $slaState === 'perto', 'text-ink-2' => $slaState === null])>
                     {{ $breached ? 'SLA estourado: venceu '.$when : 'Responder até '.$when }}
                 </div>

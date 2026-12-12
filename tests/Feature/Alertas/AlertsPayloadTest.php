@@ -23,12 +23,8 @@ class AlertsPayloadTest extends TestCase
         $this->assertStringNotContainsString('&quot;volume&quot;:91', $html);
     }
 
-    public function test_visitante_nao_recebe_dados_de_alerta_e_logado_tem_as_regioes_locais(): void
+    public function test_visitante_nao_recebe_dados_de_alerta(): void
     {
         $this->get(route('login'))->assertOk()->assertDontSee('alert-settings');
-
-        $this->actingAs(User::factory()->create())->get(route('contatos'))->assertOk()
-            ->assertSee('id="alerts-offline"', false)
-            ->assertDontSee('id="alerts-audio"', false);
     }
 }

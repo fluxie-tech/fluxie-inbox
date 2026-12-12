@@ -12,6 +12,9 @@ import { createQuickReplyCache, filterQuickReplies, quickReplyQuery } from './qu
 import { isReloadingForVersion } from './reload-marker.js';
 import { anchorFor, draftAfterSend, draftTicketId, draftTicketIds, newSendKey, nextSendKey, parseDraft, staleDraftKeys, visibleMax } from './draft-store.js';
 
+// Toque (ponteiro grosso): o Enter quebra a linha e o envio é pelo botão; o teclado do celular não tem Shift+Enter. A mesma regra decide o foco ao abrir.
+const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches === true;
+
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // O último ticket aberto por um `init`: o footer é recriado em tempo real (colega assume ou devolve) e aí o foco não salta.
@@ -53,8 +56,11 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    window.Alpine.data('composerMode', ($wire, ticketId, userId) => ({
-        mode: 'reply',
+    window.Alpine.data('composerMode', ($wire, ticketId, userId, noteOnly = false) => ({
+        mode: noteOnly ? 'note' : 'reply',
+
+        // Conversa de outra pessoa: só nota privada (escrever ao cliente exige assumir antes; a barra do compositor tem o botão).
+        noteOnly,
 
         // O campo tem texto não vazio: com ele o mic vira Enviar (ver o form em partials/composer.blade.php).
         filled: false,
@@ -96,6 +102,15 @@ document.addEventListener('alpine:init', () => {
             return this.quickReplies !== null && this.quickReplies.length === 0;
         },
 
+        // No toque o campo é estreito (cabe ao lado de três botões de 44 px): a dica "só a equipe vê" já está na linha de cima.
+        get placeholder() {
+            if (this.mode !== 'note') {
+                return 'Escreva uma resposta';
+            }
+
+            return isTouch() ? 'Nota privada' : 'Nota privada: só a equipe vê';
+        },
+
         get listControls() {
             return this.quickOpen ? 'quick-reply-list' : (this.mode === 'note' ? 'mention-list' : null);
         },
@@ -119,9 +134,9 @@ document.addEventListener('alpine:init', () => {
             this.footer = this.$el;
             this.$nextTick(() => {
                 // Só volta ao modo nota quem tem rascunho de nota: sem ele, abre em Responder (ninguém salva nota achando que respondeu).
-                const note = this.savedMode() === 'note' ? this.load('note') : '';
+                const note = this.noteOnly || this.savedMode() === 'note' ? this.load('note') : '';
 
-                if (note !== '') {
+                if (this.noteOnly || note !== '') {
                     this.mode = 'note';
                     this.set(note, false);
                     this.$dispatch('composer-mode', 'note');
@@ -141,7 +156,8 @@ document.addEventListener('alpine:init', () => {
 
                 lastOpenedTicket = ticketId;
 
-                if (firstOpen && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
+                // No toque o foco abriria o teclado por cima da conversa: o campo só ganha foco por toque.
+                if (firstOpen && !isTouch() && (!active || (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) && !active.isContentEditable))) {
                     this.focusField();
                 }
             });
@@ -288,6 +304,32 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
+        },
+
+        // Botão "Mencionar" (só em nota): põe um "@" no cursor e abre a lista de colegas; com a lista aberta, fecha. Um "@" colado numa
+        // palavra parece e-mail e não abre a lista, então ganha um espaço antes.
+        mention() {
+            const field = this.field();
+
+            if (this.mode !== 'note' || field === null) {
+                return Promise.resolve();
+            }
+
+            if (this.mentionOpen) {
+                this.closeMention();
+                this.focusField();
+
+                return Promise.resolve();
+            }
+
+            const from = field.selectionStart ?? field.value.length;
+            const glued = from > 0 && !/\s/.test(field.value[from - 1]);
+            const at = insertAt(field.value, from, field.selectionEnd ?? from, glued ? ' @' : '@');
+
+            this.write(at.value, at.caret);
+            this.reanchor('typing');
+
+            return this.loadPeople().then(() => this.mode === 'note' && this.refreshMention()).catch(() => this.closeMention());
         },
 
         // A lista de quem pode ser mencionado: uma ida ao servidor por conversa.
@@ -450,7 +492,7 @@ document.addEventListener('alpine:init', () => {
             this.field()?.focus();
         },
 
-        // Enter envia (Shift+Enter quebra a linha); não envia enquanto há arquivo subindo.
+        // Enter envia (Shift+Enter quebra a linha; no toque o Enter também quebra); não envia enquanto há arquivo subindo.
         enter(event, uploading) {
             // Com a lista do @ aberta, Enter escolhe a pessoa e não envia a nota.
             if (this.mentionOpen) {
@@ -468,7 +510,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            if (event.shiftKey) {
+            if (event.shiftKey || isTouch()) {
                 return;
             }
 
@@ -499,7 +541,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         toggle(to = null) {
-            const next = to ?? (this.mode === 'note' ? 'reply' : 'note');
+            const next = this.noteOnly ? 'note' : (to ?? (this.mode === 'note' ? 'reply' : 'note'));
 
             if (next === this.mode) {
                 return;

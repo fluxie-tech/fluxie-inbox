@@ -5,7 +5,7 @@ namespace App\Services\Backup;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * O andamento do backup manual (botão "Fazer backup agora"), no Redis: a tela consulta enquanto roda e mostra o resultado.
+ * O andamento do backup manual (botão "Criar backup agora"), no Redis: a tela consulta enquanto roda e mostra o resultado.
  * Um "em andamento" que ficou para trás (job morto) expira sozinho.
  */
 class ManualBackupState

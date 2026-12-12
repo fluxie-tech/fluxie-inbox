@@ -66,10 +66,12 @@ class TranscriptPageTest extends TestCase
         $m = [1 => $this->msg(1, ['body' => 'msg-um']), 2 => $this->msg(2, ['body' => 'msg-dois']), 3 => $this->msg(3, ['body' => 'msg-tres']), 4 => $this->msg(4, ['body' => 'msg-quatro']), 5 => $this->msg(5, ['body' => 'msg-cinco'])];
         TicketNote::factory()->for($this->ticket)->create(['body' => 'nota-fora', 'created_at' => $this->t->addMinutes(1)]);
         TicketNote::factory()->for($this->ticket)->create(['body' => 'nota-dentro', 'created_at' => $this->t->addMinutes(2)->addSeconds(30)]);
+        $this->ticketEvent($this->ticket, 'claimed', $this->t->addMinutes(3), User::factory()->create(['name' => 'Ana Dentro']));
+        $this->ticketEvent($this->ticket, 'closed', $this->t->addMinutes(1), User::factory()->create(['name' => 'Beto Fora']));
 
         $this->page($m[2], $m[4], ['oldest' => false])
-            ->assertSee('msg-dois')->assertSee('msg-tres')->assertSee('nota-dentro')
-            ->assertDontSee('msg-um')->assertDontSee('msg-quatro')->assertDontSee('msg-cinco')->assertDontSee('nota-fora');
+            ->assertSee('msg-dois')->assertSee('msg-tres')->assertSee('nota-dentro')->assertSee('Ana Dentro assumiu')
+            ->assertDontSee('msg-um')->assertDontSee('msg-quatro')->assertDontSee('msg-cinco')->assertDontSee('nota-fora')->assertDontSee('Beto Fora');
     }
 
     public function test_apagar_nota_adicionar_e_conversar_funcionam_na_pagina(): void
@@ -112,10 +114,11 @@ class TranscriptPageTest extends TestCase
     {
         $this->msg(1, ['body' => 'segredo']);
         TicketNote::factory()->for($this->ticket)->create(['body' => 'nota-secreta']);
+        $this->ticketEvent($this->ticket, 'claimed', $this->t->addMinute(), User::factory()->create(['name' => 'Ana Secreta']));
         $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
         $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
 
-        $this->page(null, null, ['oldest' => true], $agente)->assertDontSee('segredo')->assertDontSee('nota-secreta');
+        $this->page(null, null, ['oldest' => true], $agente)->assertDontSee('segredo')->assertDontSee('nota-secreta')->assertDontSee('Ana Secreta');
     }
 
     public function test_usuario_sem_leitura_nao_cadastra_o_contato_do_cartao(): void

@@ -16,10 +16,11 @@ use App\Services\Inbox\Presence;
  */
 class MarkTicketSeenByAgent
 {
-    public function __invoke(Ticket $ticket, User $by, bool $announce = true): void
+    /** @return bool Gravou um visto novo (havia mensagem do cliente por ler). */
+    public function __invoke(Ticket $ticket, User $by, bool $announce = true): bool
     {
         if (! $ticket->isMineOrUnassigned($by) || $ticket->status === TicketStatus::ENCERRADO) {
-            return;
+            return false;
         }
 
         // A marca é o id da última mensagem do cliente lida AGORA: o que chegar depois tem id maior e segue não lido (sem corrida,
@@ -29,7 +30,7 @@ class MarkTicketSeenByAgent
         $latestId = is_numeric($max) ? (int) $max : null;
 
         if ($ticket->agent_seen_at !== null && ($latestId === null || $latestId <= ($ticket->agent_seen_message_id ?? 0))) {
-            return;
+            return false;
         }
 
         // Consulta direta: o visto não é uma edição do ticket (não mexe em `updated_at`).
@@ -39,5 +40,7 @@ class MarkTicketSeenByAgent
         if ($announce) {
             TicketSeen::dispatch($ticket->id);
         }
+
+        return true;
     }
 }

@@ -86,14 +86,16 @@ class MessagePolicyTest extends TestCase
 
         $this->assertFalse($this->me->can('edit', $theirs));
         $this->assertFalse($this->me->can('revoke', $theirs));
-        $this->assertTrue($other->can('react', $mine), 'o admin responde e reage');
+        $this->assertFalse($other->can('reply', $mine), 'o admin só responde ao cliente no ticket que é dele');
+        $this->assertFalse($other->can('react', $mine), 'nem reage');
         $this->assertFalse($other->can('edit', $mine), 'nem o admin edita a de outro');
         $this->assertFalse($other->can('revoke', $mine), 'nem apaga');
     }
 
     public function test_edicao_vale_ate_15_min_e_apagar_tem_janela_maior(): void
     {
-        $inside = $this->message($this->mine(['sent_at' => now()->subSeconds(900)]));
+        $this->travelTo(now()->startOfSecond());
+        $inside = $this->message($this->mine(['sent_at' => now()->subMinutes(Message::EDIT_WINDOW_MINUTES)]));
         $outside = $this->message($this->mine(['sent_at' => now()->subSeconds(901)]));
 
         $this->assertTrue($this->me->can('edit', $inside));
@@ -103,6 +105,8 @@ class MessagePolicyTest extends TestCase
 
     public function test_apagar_para_todos_vale_ate_2_dias(): void
     {
+        $this->travelTo(now()->startOfSecond());
+        $this->assertTrue($this->me->can('revoke', $this->message($this->mine(['sent_at' => now()->subHours(Message::REVOKE_WINDOW_HOURS)]))));
         $this->assertTrue($this->me->can('revoke', $this->message($this->mine(['sent_at' => now()->subHours(47)]))));
         $this->assertFalse($this->me->can('revoke', $this->message($this->mine(['sent_at' => now()->subHours(49)]))));
     }

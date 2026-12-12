@@ -26,7 +26,7 @@ use Livewire\Component;
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods") o componente da tela é uma ação pública por interação (o Livewire exige)
  */
-#[Title('Atendimento')]
+#[Title('Fila')]
 #[Layout('layouts::inbox')]
 class Inbox extends Component
 {
@@ -88,7 +88,10 @@ class Inbox extends Component
     /** O corpo do `select`, para quem já leu o ticket e sabe que o usuário pode vê-lo. */
     private function open(Ticket $ticket): void
     {
-        app(OpenTicketForAgent::class)($ticket, $this->user());
+        // O "(N)" do título da aba (menu) não ouve o visto desta aba: o websocket não o devolve a quem o gerou.
+        if (app(OpenTicketForAgent::class)($ticket, $this->user())) {
+            $this->dispatch('ticket-seen');
+        }
 
         if ($this->ticketId !== $ticket->id) {
             // Abrir um encerrado (do histórico ou de "Atendimentos anteriores") não pode fazer o atual sumir sem volta. Trocar de card na
@@ -163,7 +166,7 @@ class Inbox extends Component
 
         $this->notice = (new TakeoverTicket)($ticket, $this->user(), $seenAssignee)
             ? null
-            : 'Este ticket mudou de responsável antes de você tomá-lo.';
+            : 'Este ticket mudou de responsável antes de você assumi-lo.';
     }
 
     public function openPanel(string $panel): void
@@ -176,10 +179,17 @@ class Inbox extends Component
         $this->transferSectorId = $panel === 'transfer' ? $ticket->sector_id : null;
         $this->transferUserId = null;
         $this->resetErrorBag();
+
+        $this->dispatch('modal-show', name: $panel);
     }
 
     public function closePanel(): void
     {
+        // O servidor também fecha o painel (transferiu, corrida): o modal precisa fechar junto. Se o diálogo já fechou, é inofensivo.
+        if ($this->panel !== null) {
+            $this->dispatch('modal-close', name: $this->panel);
+        }
+
         $this->reset('panel', 'transferSectorId', 'transferNote', 'transferUserId', 'closeReasonId', 'closeSummary');
         $this->resetErrorBag();
     }
@@ -224,6 +234,7 @@ class Inbox extends Component
 
         if ($moved) {
             $this->dispatch('ticket-moved');
+            Flux::toast(text: TicketPanel::transferToast($this->transferSectorId ?? $ticket->sector_id, $this->transferUserId), duration: 6000);
         }
 
         $this->notice = match (true) {
@@ -260,7 +271,7 @@ class Inbox extends Component
         }
 
         // Fim do atendimento: confirma numa linha e volta ao resumo da fila, com o próximo cliente em destaque.
-        Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success');
+        Flux::toast(text: 'Ticket '.$ticket->protocol.' encerrado.', variant: 'success', duration: 6000);
         $this->dispatch('ticket-moved');
         $this->notice = null;
         $this->reset('ticketId', 'draft', 'replyToId');
@@ -279,14 +290,26 @@ class Inbox extends Component
         $result = (new ResendTicketMessage)->forTicket($ticket, $messageId, $this->user(), $confirmed);
 
         $this->notice = match ($result) {
-            ResendTicketMessage::CONFIRM => 'Confirme antes de reenviar: a mensagem pode já ter sido enviada.',
+            ResendTicketMessage::CONFIRM => 'Confirme antes de tentar de novo: a mensagem pode já ter sido enviada.',
             ResendTicketMessage::NONE => 'Esta mensagem não pode ser reenviada.',
             default => null,
         };
 
+        if ($result === ResendTicketMessage::CONFIRM) {
+            // O navegador abre o diálogo e, se a pessoa confirma, volta por `resend-confirmed`.
+            $this->dispatch('resend-confirmation', messageId: $messageId, question: 'Tentar de novo mesmo assim? Esta mensagem pode já ter sido enviada. Confira no celular do cliente antes de tentar de novo.');
+        }
+
         if ($result === ResendTicketMessage::SENT || $result === ResendTicketMessage::PENDING) {
             $this->dispatch('transcript-refresh');
         }
+    }
+
+    /** O "sim" do diálogo aberto por `resend-confirmation`. */
+    #[On('resend-confirmed')]
+    public function resendConfirmed(int $messageId): void
+    {
+        $this->resend($messageId, true);
     }
 
     /** Eventos raros que mudam o cabeçalho e o compositor: só pedem nova leitura do banco. */

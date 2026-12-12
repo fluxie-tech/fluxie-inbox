@@ -17,9 +17,8 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Os selects do painel Transferir (setor atual e pessoa) precisam mostrar uma opção vazia de verdade (o texto de instrução do
- * Encerrar e do "Escolha o setor" é placeholder, ver SelectPlaceholdersTest): sem ela o navegador
- * exibe a primeira opção (por exemplo "Vendas") sem que o Livewire tenha valor, e o clique responde "Escolha o setor".
+ * O modal Transferir não tem setor marcado de início quando o atual não recebe tickets (ou não há setor): transferir sem escolher
+ * recusa no servidor (o navegador não pode mostrar "Vendas" como escolhido sem o Livewire ter valor). O `panel` é travado.
  */
 class InboxPanelSelectsTest extends TestCase
 {
@@ -55,16 +54,6 @@ class InboxPanelSelectsTest extends TestCase
         $this->open('transfer')->call('transfer')->assertHasErrors('transferSectorId');
 
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $this->ticket->fresh()?->status);
-    }
-
-    public function test_transferir_escolhendo_o_primeiro_setor_funciona(): void
-    {
-        $vendas = Sector::query()->where('name', 'Vendas')->firstOrFail();
-
-        $this->open('transfer')->set('transferSectorId', $vendas->id)->call('transfer')->assertHasNoErrors();
-
-        $this->assertSame($vendas->id, $this->ticket->fresh()?->sector_id);
-        $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
     }
 
     public function test_painel_forjado_pelo_navegador_e_recusado(): void

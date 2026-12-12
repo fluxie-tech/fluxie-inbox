@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CATEGORIES, History, ICONS, arrange, categoryOf, clampToViewport, connectionPath, duplicate, errorNodeIds, hasPositions, previewOf } from '../../resources/js/flow-editor/appearance.js';
+import { CATEGORIES, History, ICONS, arrange, categoryOf, clampToViewport, connectionPath, duplicate, blockNames, errorNodeIds, errorText, hasPositions, linkChoices, moveText, previewOf } from '../../resources/js/flow-editor/appearance.js';
 import { BLOCKS } from '../../resources/js/flow-editor/nodes.js';
 
 const lookups = { sectors: [{ id: 1, name: 'Vendas' }], tags: [{ id: 7, name: 'VIP' }] };
@@ -148,33 +148,6 @@ test('hasPositions: sem coordenada é falso; 0,0 explícito e um nó com posiç�
     assert.equal(hasPositions([{ id: 'a', x: 10 }]), false);
 });
 
-test('fitScale: nunca abaixo do piso legível, e fluxo pequeno segue enquadrado', async () => {
-    const { MIN_FIT_ZOOM, fitScale } = await import('../../resources/js/flow-editor/appearance.js');
-
-    assert.equal(MIN_FIT_ZOOM, 0.9);
-    assert.equal(fitScale(0.15), 0.9);
-    assert.equal(fitScale(0.9), 0.9);
-    assert.equal(fitScale(1.3), 1.3);
-    assert.equal(fitScale(0.3, 0.5), 0.5);
-});
-
-test('anchorTranslate: ancora o Início a 24 px; sem Início, o bloco mais ao canto', async () => {
-    const { anchorTranslate } = await import('../../resources/js/flow-editor/appearance.js');
-    const positions = [{ type: 'mensagem', x: 300, y: 200 }, { type: 'inicio', x: 100, y: 50 }, { type: 'transferir', x: 900, y: 700 }];
-
-    assert.deepEqual(anchorTranslate(positions, 0.9), { x: 24 - 100 * 0.9, y: 24 - 50 * 0.9 });
-    assert.deepEqual(anchorTranslate(positions.filter((p) => p.type !== 'inicio'), 1), { x: 24 - 300, y: 24 - 200 });
-    assert.deepEqual(anchorTranslate([], 1), { x: 24, y: 24 });
-});
-
-test('anchorTranslate: o Início fica abaixo do recuo da barra; sem recuo, igual ao de antes', async () => {
-    const { anchorTranslate } = await import('../../resources/js/flow-editor/appearance.js');
-    const positions = [{ type: 'inicio', x: 100, y: 50 }];
-
-    assert.deepEqual(anchorTranslate(positions, 0.9, 56), { x: 24 - 100 * 0.9, y: 56 + 24 - 50 * 0.9 });
-    assert.deepEqual(anchorTranslate(positions, 0.9), anchorTranslate(positions, 0.9, 0));
-});
-
 test('insetScale: o enquadramento cabe na área livre abaixo da barra', async () => {
     const { insetScale } = await import('../../resources/js/flow-editor/appearance.js');
 
@@ -183,30 +156,54 @@ test('insetScale: o enquadramento cabe na área livre abaixo da barra', async ()
     assert.equal(insetScale(0, 56), 0.9);
 });
 
-test('fitPlan: fluxo pequeno mantém o zoom e só desce meia barra', async () => {
-    const { fitPlan } = await import('../../resources/js/flow-editor/appearance.js');
+for (const [nome, fit, esperado] of [
+    ['o fit legível fica como está', { k: 0.8, x: 10, y: 20 }, { k: 0.8, x: 10, y: 20 }],
+    ['o fit no limite fica como está', { k: 0.7, x: 10, y: 20 }, { k: 0.7, x: 10, y: 20 }],
+    ['o fit pequeno vira zoom 0,7 com o Início no canto livre', { k: 0.3, x: 10, y: 20 }, { k: 0.7, x: 24 - 100 * 0.7, y: 70 + 24 - 50 * 0.7 }],
+]) {
+    test(`openingView: ${nome}`, async () => {
+        const { openingView } = await import('../../resources/js/flow-editor/appearance.js');
 
-    assert.deepEqual(fitPlan({ k: 1, x: 10, y: 20, inset: 56, positions: () => [] }), { scale: 1, x: 10, y: 48 });
+        assert.deepEqual(openingView(fit, { x: 100, y: 50 }, 70), esperado);
+    });
+}
+
+test('os erros citam o nome do bloco, não o id interno; blocos de mesmo nome são numerados', () => {
+    const nodes = [
+        { id: 'n1', type: 'inicio', data: {} },
+        { id: 'nmxiu6nj4fs', type: 'pergunta', data: { texto: 'Qual é o seu nome?' } },
+        { id: 'n3', type: 'etiquetar', data: {} },
+        { id: 'n4', type: 'etiquetar', data: {} },
+        { id: 'n5', type: 'mensagem', data: { texto: '' } },
+    ];
+    const names = blockNames(nodes, (type) => BLOCKS[type].label);
+
+    assert.equal(errorText('nmxiu6nj4fs: saída "out" sem ligação.', names), 'Pergunta “Qual é o seu nome?”: falta ligar a saída do bloco.');
+    assert.equal(errorText('n4: escolha a etiqueta.', names), 'Etiquetar (2º): escolha a etiqueta.');
+    assert.equal(errorText('n5: escreva o texto.', names), 'Mensagem: escreva o texto.');
+    assert.equal(errorText('fantasma: não é alcançado.', names), 'fantasma: não é alcançado.');
+    assert.equal(errorText('O fluxo precisa de um bloco Encerrar.', names), 'O fluxo precisa de um bloco Encerrar.');
 });
 
-test('fitPlan não lê as posições quando o zoom fica', async () => {
-    const { fitPlan } = await import('../../resources/js/flow-editor/appearance.js');
-    const positions = () => {
-        throw new Error('lido');
-    };
+test('errorText troca a porta do erro pelo nome da saída que a pessoa vê', () => {
+    const names = new Map([['n1', 'Condição'], ['n2', 'Mensagem']]);
+    const label = (id, port) => ({ 'n1|true': 'Aberto', 'n2|out': '' })[`${id}|${port}`];
 
-    assert.deepEqual(fitPlan({ k: 1, x: 10, y: 20, inset: 56, positions }), { scale: 1, x: 10, y: 48 });
+    assert.equal(errorText('n1: saída "true" sem ligação.', names, label), 'Condição: falta ligar a saída “Aberto”.');
+    assert.equal(errorText('n2: saída "out" sem ligação.', names, label), 'Mensagem: falta ligar a saída do bloco.');
+    assert.equal(errorText('n2: escreva o texto.', names, label), 'Mensagem: escreva o texto.');
 });
 
-test('fitPlan: fluxo médio, acima do piso, não ancora o Início', async () => {
-    const { fitPlan } = await import('../../resources/js/flow-editor/appearance.js');
+test('linkChoices lista os outros blocos, nunca o próprio nem o Início', () => {
+    const nodes = [{ id: 'a', type: 'inicio' }, { id: 'b', type: 'mensagem' }, { id: 'c', type: 'encerrar' }];
+    const names = new Map([['a', 'Início'], ['b', 'Mensagem'], ['c', 'Encerrar']]);
 
-    assert.deepEqual(fitPlan({ k: 0.95, x: 5, y: 10, inset: 56, positions: () => [{ type: 'inicio', x: 100, y: 50 }] }), { scale: 0.95, x: 5, y: 38 });
+    assert.deepEqual(linkChoices(nodes, names, 'b'), [{ id: 'c', name: 'Encerrar' }]);
+    assert.deepEqual(linkChoices(nodes, names, 'a'), [{ id: 'b', name: 'Mensagem' }, { id: 'c', name: 'Encerrar' }]);
 });
 
-test('fitPlan: fluxo alto cai no piso e ancora o Início abaixo da barra', async () => {
-    const { fitPlan } = await import('../../resources/js/flow-editor/appearance.js');
-    const positions = () => [{ type: 'inicio', x: 100, y: 50 }];
-
-    assert.deepEqual(fitPlan({ k: 0.5, x: 7, y: 9, inset: 56, positions }), { scale: 0.9, x: 24 - 100 * 0.9, y: 56 + 24 - 50 * 0.9 });
-});
+for (const [dx, dy, text] of [[-10, 0, 'para a esquerda'], [10, 0, 'para a direita'], [0, -50, 'para cima'], [0, 50, 'para baixo']]) {
+    test(`moveText anuncia o movimento ${text}`, () => {
+        assert.equal(moveText('Mensagem', dx, dy), `Bloco Mensagem movido ${text}.`);
+    });
+}

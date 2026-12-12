@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * tickets por rodada (o resto sai na seguinte), todos sobre tickets abertos e lidos pelos índices parciais:
  *
  * 1. adotar: quem já esperava antes da implantação ganha `waiting_since` (o instante da última mensagem do cliente);
- * 2. calcular: o aviso (75% do limite) e o vencimento (100%) em segundos de expediente, uma vez por espera;
+ * 2. calcular: o aviso (80% do limite) e o vencimento (100%) em segundos de expediente, uma vez por espera;
  * 3. avisar e 4. estourar: gravam a marca e avisam a tela; o estouro também cria o evento `sla_breached`.
  *
  * A rodada lê e depois grava, e leva segundos: uma resposta humana ou uma mensagem do cliente pode chegar no meio. Por isso
@@ -29,9 +29,15 @@ final class SlaClock
 {
     public const BATCH = 200;
 
-    private const WARN_RATIO = 0.75;
+    public const WARN_RATIO = 0.8;
 
     public function __construct(private readonly BusinessHours $hours, private readonly TicketAlerts $alerts) {}
+
+    /** Segundos de expediente até o aviso (âmbar) de um prazo em minutos; a tela de Horário e SLA mostra o mesmo número. */
+    public static function warnSeconds(int $minutes): int
+    {
+        return (int) round($minutes * 60 * self::WARN_RATIO);
+    }
 
     /**
      * @return array{adopted: int, scheduled: int, warned: int, breached: int}
@@ -115,6 +121,8 @@ final class SlaClock
         // Lido só depois de saber que há o que agendar: a rodada do minuto quase sempre vem vazia.
         $hours = $this->hours->snapshot();
 
+        $warn = self::warnSeconds(intdiv($seconds, 60));
+
         foreach ($tickets as $ticket) {
             $since = $ticket->waiting_since;
 
@@ -124,7 +132,7 @@ final class SlaClock
 
             // A espera tem de ser a mesma de quando o vencimento foi calculado: se acabou ou recomeçou no meio, não grava.
             $scheduled += $this->open()->whereKey($ticket->id)->where('waiting_since', $since)->whereNull('sla_due_at')->update([
-                'sla_warn_at' => $hours->addBusinessSeconds($since, (int) round($seconds * self::WARN_RATIO)),
+                'sla_warn_at' => $hours->addBusinessSeconds($since, $warn),
                 'sla_due_at' => $hours->addBusinessSeconds($since, $seconds),
             ]);
         }

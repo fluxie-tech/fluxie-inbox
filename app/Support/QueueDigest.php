@@ -4,11 +4,12 @@ namespace App\Support;
 
 use App\Models\Tag;
 use App\Models\Ticket;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
- * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, pending: EloquentCollection<int, Ticket>, waiting: EloquentCollection<int, Ticket>, active: EloquentCollection<int, Ticket>, tabCounts: array{pendentes: int, aguardando: int, meus: int}, showSector: bool, showChannel: bool}
+ * @phpstan-type QueueData array{contactTags: Collection<int, Tag>, ticketTags: Collection<int, Tag>, list: EloquentCollection<int, Ticket>, tabCounts: array{aguardando: int, meus: int, automacao: int}, urgency: array{waiting: int, overdue: int, oldestSince: ?CarbonImmutable}, showSector: bool, showChannel: bool}
  *
  * Impressão do que a Fila desenha: se não mudou entre duas leituras, redesenhar daria o mesmo HTML. Só entram dados que o cartão e o
  * cabeçalho mostram; a presença do cliente fica fora, porque vive na store do navegador.
@@ -17,22 +18,23 @@ final class QueueDigest
 {
     /**
      * @param  QueueData  $data  o retorno de `TicketQueueQuery::queue`
-     * @param  array{compact: bool, sort: string, tab: string, tagId: ?int, search: string, openInPending: bool}  $view
+     * @param  array{compact: bool, sort: string, tab: string, tagId: ?int, search: string}  $view
      */
     public static function of(array $data, array $view): string
     {
         $tickets = [];
 
-        foreach (['pending', 'waiting', 'active'] as $group) {
-            foreach ($data[$group] as $ticket) {
-                $tickets[] = self::ticket($ticket);
-            }
+        // A ordem entra no digest: trocar dois tickets de lugar muda o desenho.
+        foreach ($data['list'] as $ticket) {
+            $tickets[] = self::ticket($ticket);
         }
 
         return sha1(serialize([
             $view,
             $tickets,
             $data['tabCounts'],
+            // O mais antigo entra como instante, não como minutos: o passar do tempo sozinho não muda o desenho gravado.
+            [$data['urgency']['waiting'], $data['urgency']['overdue'], $data['urgency']['oldestSince']?->toIso8601String()],
             self::tags($data['contactTags']),
             self::tags($data['ticketTags']),
             $data['showSector'],
@@ -54,6 +56,8 @@ final class QueueDigest
             $t->getAttribute('preview'),
             $t->slaState(),
             ($t->waiting_since ?? $t->last_inbound_at ?? $t->opened_at)->toIso8601String(),
+            // Responder zera `waiting_since` sem mexer em `last_inbound_at`: o instante acima fica igual, mas o divisor muda de lugar.
+            $t->waiting_since !== null,
             $t->auto_close_paused_at !== null,
             $t->isSlaAlarmMuted(),
             $t->assignee?->name,

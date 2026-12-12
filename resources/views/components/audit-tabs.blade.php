@@ -9,7 +9,7 @@
             href="{{ route($route) }}"
             wire:navigate
             @if ($active === $key) aria-current="page" @endif
-            class="-mb-px border-b-2 px-3 py-2 text-sm {{ $active === $key ? 'border-ink font-medium text-ink' : 'border-transparent text-ink-3 hover:text-ink' }}"
+            class="-mb-px inline-flex min-h-10 items-center border-b-2 px-3 text-sm [@media(hover:none)]:min-h-11 {{ $active === $key ? 'border-accent font-medium text-accent-content' : 'border-transparent text-ink-3 hover:text-ink' }}"
         >{{ $label }}</a>
     @endforeach
 </nav>

@@ -22,6 +22,7 @@ use App\Models\WorkflowVersion;
 use App\Notifications\TicketAssigned;
 use App\Services\Bot\BotEngine;
 use App\Services\Inbox\SlaClock;
+use App\Services\Team\UserActivity;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -162,6 +163,8 @@ class EngineBlocksTest extends TestCase
         if ($inVendas) {
             $user->sectors()->attach(Sector::query()->where('name', 'Vendas')->firstOrFail());
         }
+
+        app(UserActivity::class)->touch($user); // em uso agora: só quem usa o app recebe da Automação
 
         return $user;
     }

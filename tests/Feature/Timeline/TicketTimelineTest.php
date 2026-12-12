@@ -103,7 +103,7 @@ class TicketTimelineTest extends TestCase
         $timeline = $this->timeline([$reassigned, $taken]);
 
         $this->assertSame('Ana Atendente reatribuiu para Beto Souza', $timeline->sentence($reassigned));
-        $this->assertSame('Beto Souza tomou o ticket para Beto Souza', $timeline->sentence($taken));
+        $this->assertSame('Beto Souza assumiu a conversa de Ana Atendente', $timeline->sentence($taken));
     }
 
     public function test_setor_ou_usuario_apagado_vira_removido_sem_erro(): void
@@ -265,14 +265,15 @@ class TicketTimelineTest extends TestCase
             $timeline->sentence($event);
         }
 
-        $this->assertSame(3, $queries, 'um select de setores, um de usuários e um de motivos, não um por evento');
+        // Sem evento de encerramento na lista, a consulta dos motivos nem sai.
+        $this->assertSame(2, $queries, 'um select de setores e um de usuários, não um por evento');
     }
 
     public function test_nota_restaurada_tem_rotulo_e_frase(): void
     {
         $event = $this->event('note_restored', $this->ana);
 
-        $this->assertSame('Nota interna restaurada', TicketEventText::label('note_restored'));
-        $this->assertSame('Ana Atendente restaurou uma nota interna', $this->timeline([$event])->sentence($event));
+        $this->assertSame('Nota privada restaurada', TicketEventText::label('note_restored'));
+        $this->assertSame('Ana Atendente restaurou uma nota privada', $this->timeline([$event])->sentence($event));
     }
 }

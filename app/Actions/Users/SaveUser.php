@@ -21,6 +21,8 @@ class SaveUser
         'email.unique' => 'Já existe um usuário com esse e-mail.',
         'password.required' => 'Defina uma senha.',
         'password.min' => 'A senha precisa ter ao menos :min caracteres.',
+        'maxTickets.integer' => 'Use um número de 1 a 99, ou deixe vazio para sem limite.',
+        'maxTickets.between' => 'Use um número de 1 a 99, ou deixe vazio para sem limite.',
     ];
 
     /**
@@ -32,13 +34,14 @@ class SaveUser
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target?->id)],
             'password' => [$target === null ? 'required' : 'nullable', 'string', Password::default()],
+            'maxTickets' => ['nullable', 'integer', 'between:1,99'],
             'sectorIds' => ['array'],
             'sectorIds.*' => ['integer', Rule::exists('sectors', 'id')],
         ];
     }
 
     /**
-     * @param  array{name: string, email: string, can_transfer: bool, password: string}  $data
+     * @param  array{name: string, email: string, can_transfer: bool, password: string, max_tickets?: int|null}  $data
      * @param  array<int, int>  $sectorIds
      */
     public function __invoke(?User $target, UserRole $role, array $data, array $sectorIds, User $actor): void
@@ -52,6 +55,11 @@ class SaveUser
             'role' => $role,
             'can_transfer' => $data['can_transfer'],
         ]);
+
+        // Só o admin define o limite: sem a chave, o valor gravado fica.
+        if (array_key_exists('max_tickets', $data)) {
+            $user->forceFill(['max_tickets' => $data['max_tickets']]);
+        }
 
         if ($creating) {
             $user->forceFill(['active' => true, 'email_verified_at' => now()]);
@@ -95,7 +103,7 @@ class SaveUser
             return;
         }
 
-        $fields = [...array_values(array_intersect(['name', 'email', 'can_transfer'], $dirty)), ...($sectorsChanged ? ['sectors'] : [])];
+        $fields = [...array_values(array_intersect(['name', 'email', 'can_transfer', 'max_tickets'], $dirty)), ...($sectorsChanged ? ['sectors'] : [])];
 
         if ($fields !== []) {
             Auditor::record(AuditAction::UserUpdated, $actor, $user->name, ['fields' => $fields]);

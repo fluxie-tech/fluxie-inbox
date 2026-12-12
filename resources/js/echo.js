@@ -26,7 +26,8 @@ window.Echo = new Echo({
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
                     Accept: 'application/json',
-                    'X-CSRF-TOKEN': meta('csrf-token') ?? '',
+                    // Sem meta "csrf-token" nas views: o token é o do Livewire (`data-csrf`), como em activity.js. O Laravel 13 também aceita o mesmo site (`Sec-Fetch-Site`), mas só os navegadores novos o mandam.
+                    'X-CSRF-TOKEN': document.querySelector('[data-csrf]')?.getAttribute('data-csrf') ?? '',
                 },
                 body: new URLSearchParams({ socket_id: socketId, channel_name: channelName }),
             }),

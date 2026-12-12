@@ -2,6 +2,7 @@
 
 namespace App\Services\Inbox;
 
+use App\Enums\QueueSort;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
@@ -22,10 +23,27 @@ final class QueueOverview
     }
 
     /**
+     * O id do ticket antes do qual vai o divisor "Já respondidos": o primeiro que não espera resposta, em "Mais urgente" (quem espera
+     * vem antes). `null` sem divisor: em "Mais recente", se ninguém espera ou se todos esperam.
+     *
+     * @param  Collection<int, Ticket>  $list
+     */
+    public static function dividerBefore(Collection $list, QueueSort $sort): ?int
+    {
+        if ($sort !== QueueSort::URGENTE) {
+            return null;
+        }
+
+        $first = $list->search(fn (Ticket $t): bool => $t->waiting_since === null);
+
+        return is_int($first) && $first > 0 ? $list->get($first)?->id : null;
+    }
+
+    /**
      * O resumo da Fila sem ticket aberto: quantos aguardam, quantos são do usuário e o ticket com o prazo de resposta mais perto (ou já
      * vencido). Só olha tickets que o usuário vê, sem os filtros da lista: é um retrato do dia, não da busca. `null` com ticket aberto.
      *
-     * @param  array{pendentes: int, aguardando: int, meus: int}  $counts
+     * @param  array{aguardando: int, meus: int}  $counts
      * @return array{waiting: int, mine: int, nearest: ?Ticket}|null
      */
     public static function summary(?Ticket $open, User $user, array $counts): ?array

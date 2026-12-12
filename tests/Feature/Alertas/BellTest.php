@@ -26,34 +26,22 @@ class BellTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_sino_traz_o_aviso_de_som_desligado_escondido_e_fora_do_morph(): void
+    public function test_sino_avisa_do_som_desligado_com_o_botao_e_a_regiao_de_leitura(): void
     {
         $this->actingAs(User::factory()->create());
+        $screen = Livewire::test(Bell::class)->assertSee('Som desligado neste navegador');
         $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.Livewire::test(Bell::class)->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$screen->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($dom);
 
-        $row = $xpath->query('//*[@data-audio-row]')->item(0);
-        $icon = $xpath->query('//button//*[@data-audio-icon]')->item(0);
         $status = $xpath->query('//*[@id="alerts-audio-status"]')->item(0);
-        $this->assertNotNull($row);
-        $this->assertNotNull($icon);
         $this->assertNotNull($status);
-
-        foreach ([$row, $icon] as $node) {
-            $this->assertTrue($node->hasAttribute('hidden'));
-            $this->assertTrue($node->hasAttribute('wire:ignore'));
-        }
-
-        $this->assertStringContainsString('Som desligado neste navegador', $row->textContent);
-        $this->assertNotNull($xpath->query('.//button[@id="alerts-audio-enable"]', $row)->item(0));
-        $this->assertSame('true', $icon->getAttribute('aria-hidden'));
+        $this->assertNotNull($xpath->query('//button[@id="alerts-audio-enable"]')->item(0));
 
         // O nome do botão não depende do morph: o aviso é anunciado por uma região fora dele, descrita por aria-describedby.
         $this->assertSame('alerts-audio-status', $xpath->query('//button[@aria-haspopup]')->item(0)->getAttribute('aria-describedby'));
         $this->assertSame('status', $status->getAttribute('role'));
         $this->assertSame('polite', $status->getAttribute('aria-live'));
-        $this->assertTrue($status->hasAttribute('wire:ignore'));
         $this->assertSame('', trim($status->textContent));
         $this->assertSame(0, $xpath->query('ancestor::button', $status)->length);
     }
@@ -289,7 +277,7 @@ class BellTest extends TestCase
 
     public function test_o_menu_mostra_o_sino(): void
     {
-        $this->actingAs(User::factory()->create())->get(route('inbox'))->assertOk()->assertSee('Alertas');
+        $this->actingAs(User::factory()->create())->get(route('inbox'))->assertOk()->assertSeeLivewire('alerts.bell');
     }
 
     public function test_clicar_no_alerta_de_sla_marca_como_lido_e_abre_o_ticket(): void

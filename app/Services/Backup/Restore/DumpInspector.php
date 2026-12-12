@@ -78,7 +78,7 @@ class DumpInspector
         }
 
         if ($result->failed()) {
-            throw new InvalidDump('Este arquivo não parece um backup do PostgreSQL (formato custom, `pg_dump -Fc`).');
+            throw new InvalidDump('Este arquivo não parece um backup do PostgreSQL (formato custom, pg_dump -Fc).');
         }
 
         return $result->output();

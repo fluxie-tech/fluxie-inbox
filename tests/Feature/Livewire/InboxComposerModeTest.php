@@ -29,12 +29,9 @@ class InboxComposerModeTest extends TestCase
         $ticket = $this->ticketFor($me);
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
-            ->assertSeeHtml('data-testid="mode-reply"')
-            ->assertSeeHtml('data-testid="mode-note"')
             ->assertSee('Nota privada')
-            ->assertSee('Só a equipe vê')
-            ->assertSee('Salvar nota')
-            ->assertDontSee('Alt+P');
+            ->assertSee('Só a equipe vê · @ avisa um colega')
+            ->assertSee('Salvar nota');
     }
 
     public function test_trocar_de_ticket_nao_leva_o_texto_do_campo_para_o_outro(): void
@@ -54,11 +51,9 @@ class InboxComposerModeTest extends TestCase
     public function test_quem_nao_pode_responder_nao_ve_o_seletor(): void
     {
         $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
         $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::PENDENTE]);
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
-            ->assertDontSeeHtml('data-testid="mode-note"');
-        $this->assertNotNull($outro);
+            ->assertDontSee('Salvar nota');
     }
 }

@@ -38,6 +38,6 @@ class EscapeSoDoAbertoTest extends TestCase
     /** @return array<string, array{0: string}> */
     public static function scripts(): array
     {
-        return [['queue-search.js'], ['popover.js'], ['alert-ui.js'], ['photo-preview.js'], ['composer-mode.js'], ['emoji-picker.js']];
+        return [['search-escape.js'], ['popover.js'], ['alert-ui.js'], ['photo-preview.js'], ['composer-mode.js'], ['emoji-picker.js']];
     }
 }

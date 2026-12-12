@@ -6,16 +6,17 @@
     'shape' => 'round',
     'single' => false,
     'accent' => false,
+    'size' => 'xl',
 ])
 
 {{-- Escolhe a imagem, abre o enquadramento (arrastar/aproximar) e envia só o recorte. Ver resources/js/avatar-cropper.js.
      `model` é a propriedade `$photo` do componente (trait ReceivesAvatar); `action` é o método que grava depois do envio. --}}
 <div x-data="avatarCropper(@js($model), @js($action))" data-testid="avatar-uploader" {{ $attributes->class('flex flex-col gap-3') }}>
     <div class="flex flex-wrap items-center gap-4">
-        <x-avatar :src="$current" :name="$name" :shape="$shape" :single="$single" :accent="$accent" size="xl" decorative />
+        <x-avatar :src="$current" :name="$name" :shape="$shape" :single="$single" :accent="$accent" :size="$size" decorative />
 
         <div class="flex flex-wrap items-center gap-2">
-            <flux:button size="sm" type="button" icon="photo" x-on:click="$refs.file.click()">Escolher imagem</flux:button>
+            <flux:button size="sm" type="button" icon="photo" x-ref="trigger" x-on:click="$refs.file.click()">{{ $shape === 'round' ? 'Trocar foto' : 'Escolher imagem' }}</flux:button>
             {{ $slot }}
         </div>
 
@@ -28,13 +29,13 @@
         <p class="text-sm text-danger" role="alert">{{ $serverError }}</p>
     @endif
 
-    <div x-show="open" x-cloak class="w-full max-w-sm rounded-xl border border-line bg-surface p-3">
+    <div x-show="open" x-cloak x-on:keydown.escape.stop="cancel()" class="w-full max-w-sm rounded-xl border border-line bg-surface p-3">
         <div
             x-ref="stage"
             tabindex="0"
             role="group"
             aria-label="Área de enquadramento: arraste a imagem ou use as setas do teclado para mover"
-            class="mx-auto aspect-square w-full touch-none overflow-hidden rounded-lg bg-canvas"
+            @class(['mx-auto aspect-square w-full touch-none overflow-hidden rounded-lg bg-canvas', 'avatar-stage--round' => $shape === 'round'])
             x-on:keydown.left.prevent="move(-nudge(), 0)"
             x-on:keydown.right.prevent="move(nudge(), 0)"
             x-on:keydown.up.prevent="move(0, -nudge())"

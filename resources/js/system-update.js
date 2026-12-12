@@ -126,7 +126,7 @@ if (typeof document !== 'undefined') {
         }
     };
 
-    const notify = () => window.Flux?.toast({ variant: 'warning', text: 'A ação não terminou. Tente de novo.' });
+    const notify = () => window.Flux?.toast({ variant: 'warning', text: 'A ação não terminou. Tente de novo.', duration: 6000 });
 
     const guard = createRestartGuard({ checkUp, reload: () => window.location.reload(), show, notify, schedule: setTimeout });
 

@@ -10,6 +10,9 @@
 
 @php
     $round = $shape === 'round';
+    // 96 px (Perfil): o Flux para em `xl` (64 px), então o tamanho e a letra crescem por classe.
+    $big = $size === '2xl';
+    $fluxSize = $big ? 'xl' : $size;
     // O mesmo raio que o `flux:avatar` aplica ao monograma, para a foto cobrir exatamente a moldura dele.
     $radius = $round ? 'rounded-full' : match ($size) {
         'xl' => 'rounded-xl',
@@ -28,7 +31,7 @@
     @if ($decorative) aria-hidden="true" @else role="img" aria-label="{{ $name }}" @endif
     {{ $attributes->class('relative inline-flex flex-none') }}
 >
-    <flux:avatar :name="$name" :initials="$initials" :circle="$round" :size="$size" :class="$accent ? 'bg-accent text-accent-foreground' : 'bg-accent-soft text-ink-2'" aria-hidden="true" />
+    <flux:avatar :name="$name" :initials="$initials" :circle="$round" :size="$fluxSize" :class="($accent ? 'bg-accent text-accent-foreground' : 'bg-accent-soft text-ink-2').($big ? ' size-24 text-3xl' : '')" aria-hidden="true" />
     @if ($src)
         <img
             src="{{ $src }}"

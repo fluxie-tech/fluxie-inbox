@@ -30,6 +30,9 @@ class Sectors extends Component
 
     public string $newName = '';
 
+    /** Sobe a cada recusa do estado: troca a chave do seletor para o navegador redesenhá-lo com o estado do servidor. */
+    public int $refusals = 0;
+
     public function mount(): void
     {
         $this->authorize('admin');
@@ -118,12 +121,16 @@ class Sectors extends Component
 
         if ($new === null) {
             $this->addError('status.'.$id, 'Estado inválido.');
+            $this->refusals++;
 
             return;
         }
 
-        if ($new === SectorStatus::DESATIVADO && $sector->hasOpenTickets()) {
-            $this->addError('status.'.$id, 'Há tickets abertos neste setor. Transfira ou encerre antes de desativá-lo.');
+        $count = $new === SectorStatus::DESATIVADO ? $sector->openTicketsCount() : 0;
+
+        if ($count > 0) {
+            $this->addError('status.'.$id, 'Há '.$count.($count === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor. Transfira ou encerre antes de desativá-lo.');
+            $this->refusals++;
 
             return;
         }
@@ -153,7 +160,7 @@ class Sectors extends Component
     public function render(): View
     {
         return view('livewire.settings.sectors', [
-            'sectors' => Sector::query()->orderBy('menu_order')->orderBy('id')->get(),
+            'sectors' => Sector::query()->withCount('users')->orderBy('menu_order')->orderBy('id')->get(),
             'statuses' => SectorStatus::cases(),
         ]);
     }

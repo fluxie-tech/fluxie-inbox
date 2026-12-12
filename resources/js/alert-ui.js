@@ -3,9 +3,12 @@
 
 import { bellNewWhileOpen, bellOpenChanged } from './bell-seen';
 import { consumeEscape } from './escape-consumer.js';
+import { panelPosition } from './bell-position.js';
+import { alertStates, mutedLabel, whatsappText } from './alerts-rules.js';
 
-const BELL_GAP = 8;
-const RECOVERED_MS = 10000;
+// "Agora" do sino: os estados vêm do store que o alerts.js alimenta a partir do Banner.
+const alertState = () => window.Alpine.store('alertState');
+
 
 document.addEventListener('alpine:init', () => {
     // O menu lateral rola (overflow) e cortaria o painel: ele é `fixed`, posicionado abaixo do botão que o abriu.
@@ -28,6 +31,46 @@ document.addEventListener('alpine:init', () => {
             this.$wire.on('bell-new-while-open', () => bellNewWhileOpen(this.seenState, deps));
         },
 
+        get states() {
+            return alertStates(alertState(), alertState().phase);
+        },
+
+        get hasProblem() {
+            return this.states.dot;
+        },
+
+        get showWhatsapp() {
+            return this.states.whatsapp;
+        },
+
+        get showConnection() {
+            return this.states.connection;
+        },
+
+        get showSla() {
+            return this.states.sla;
+        },
+
+        get whatsappText() {
+            return whatsappText(alertState().down);
+        },
+
+        // Confirma o "Silenciar som" (a linha é uma região `status`: o leitor de tela anuncia quando o texto aparece).
+        get mutedText() {
+            return mutedLabel({ mute_critical_until: alertState().muteUntil }, Date.now());
+        },
+
+        get slaText() {
+            const count = alertState().breached;
+
+            return count === 1 ? '1 conversa fora do SLA' : `${count} conversas fora do SLA`;
+        },
+
+        // O silêncio é do Banner (grava a preferência e avisa o alerts.js): aqui só se pede.
+        mute(minutes) {
+            window.Livewire.dispatchTo('alerts.banner', 'mute-critical', { minutes });
+        },
+
         get menuStyle() {
             return `left: ${this.x}px; top: ${this.y}px`;
         },
@@ -35,29 +78,21 @@ document.addEventListener('alpine:init', () => {
         // Esc na captura da janela: fecha o sino só se estava aberto (o painel da conversa não fecha junto).
         escape(event) {
             if (consumeEscape(this.open, event)) {
+                // O foco estava num botão do painel, que vai esconder: devolve ao sino em vez de deixá-lo cair no <body>.
+                if (this.$el.contains(document.activeElement)) {
+                    this.$refs.trigger.focus();
+                }
+
                 this.open = false;
             }
         },
 
         toggle(event) {
-            const rect = event.currentTarget.getBoundingClientRect();
+            const { x, y } = panelPosition(event.currentTarget.getBoundingClientRect(), window.innerWidth);
 
-            this.x = rect.left;
-            this.y = rect.bottom + BELL_GAP;
+            this.x = x;
+            this.y = y;
             this.open = !this.open;
-        },
-    }));
-
-    // "WhatsApp voltou" some sozinho em 10 s.
-    window.Alpine.data('recoveryBanner', () => ({
-        timer: null,
-
-        init() {
-            this.timer = setTimeout(() => this.$wire.dismissRecovered(), RECOVERED_MS);
-        },
-
-        destroy() {
-            clearTimeout(this.timer);
         },
     }));
 });

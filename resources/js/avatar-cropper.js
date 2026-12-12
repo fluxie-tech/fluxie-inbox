@@ -88,6 +88,13 @@ document.addEventListener('alpine:init', () => {
             return NUDGE_PX;
         },
 
+        // Esc cancela o recorte, menos no meio do envio.
+        cancel() {
+            if (!this.busy) {
+                this.close();
+            }
+        },
+
         close() {
             this.open = false;
             this.error = '';
@@ -98,6 +105,8 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.$refs.stage.innerHTML = '';
+            // O Cancelar (ou o Esc) sai da tela: o foco volta ao botão que abriu o editor.
+            this.$refs.trigger?.focus();
         },
 
         async confirm() {

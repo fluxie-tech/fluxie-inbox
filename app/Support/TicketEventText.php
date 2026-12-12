@@ -15,7 +15,7 @@ final class TicketEventText
         'closed' => 'Encerrado',
         'transferred' => 'Transferido',
         'reassigned' => 'Reatribuído',
-        'taken_over' => 'Tomado',
+        'taken_over' => 'Conversa assumida',
         'merged' => 'Mesclado',
         'message_out' => 'Mensagem enviada',
         'message_in' => 'Mensagem recebida',
@@ -25,8 +25,8 @@ final class TicketEventText
         'message_reacted' => 'Reação a mensagem',
         'message_edited' => 'Mensagem editada',
         'message_revoked_by_agent' => 'Mensagem apagada para todos',
-        'note_deleted' => 'Nota interna apagada',
-        'note_restored' => 'Nota interna restaurada',
+        'note_deleted' => 'Nota privada apagada',
+        'note_restored' => 'Nota privada restaurada',
         'tag_added' => 'Etiqueta adicionada',
         'tag_removed' => 'Etiqueta removida',
         'opened_by_agent' => 'Conversa iniciada pela equipe',
@@ -40,6 +40,44 @@ final class TicketEventText
         'sla_alarm_muted' => 'Alarme do SLA silenciado',
         'sla_alarm_unmuted' => 'Alarme do SLA religado',
     ];
+
+    /** A ação como verbo no passado, para ler depois do nome de quem fez ("Ana transferiu"); uma entrada por tipo de `TYPES`. */
+    public const VERBS = [
+        'opened' => 'abriu o ticket',
+        'claimed' => 'assumiu',
+        'closed' => 'encerrou',
+        'transferred' => 'transferiu',
+        'reassigned' => 'reatribuiu',
+        'taken_over' => 'assumiu a conversa',
+        'merged' => 'mesclou o ticket',
+        'message_out' => 'enviou uma mensagem',
+        'message_in' => 'recebeu uma mensagem',
+        'after_hours_reply' => 'respondeu fora do horário',
+        'media_purged' => 'apagou a mídia',
+        'sla_breached' => 'estourou o SLA',
+        'message_reacted' => 'reagiu a uma mensagem',
+        'message_edited' => 'editou uma mensagem',
+        'message_revoked_by_agent' => 'apagou uma mensagem para todos',
+        'note_deleted' => 'apagou uma nota privada',
+        'note_restored' => 'restaurou uma nota privada',
+        'tag_added' => 'adicionou a etiqueta',
+        'tag_removed' => 'removeu a etiqueta',
+        'opened_by_agent' => 'iniciou a conversa',
+        'bot_started' => 'iniciou o atendimento',
+        'bot_abandoned' => 'encerrou a triagem porque a equipe respondeu pelo celular',
+        'bot_ended_by_team' => 'encerrou a triagem porque a equipe encaminhou',
+        'bot_handoff' => 'encaminhou',
+        'auto_close_warned' => 'avisou o cliente do encerramento por inatividade',
+        'auto_close_paused' => 'marcou para não fechar sozinho',
+        'auto_close_resumed' => 'voltou a fechar sozinho',
+        'sla_alarm_muted' => 'silenciou o alarme do SLA',
+        'sla_alarm_unmuted' => 'religou o alarme do SLA',
+    ];
+
+    public static function verb(string $type): string
+    {
+        return self::VERBS[$type] ?? $type;
+    }
 
     public static function label(string $type): string
     {

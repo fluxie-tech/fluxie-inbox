@@ -27,11 +27,12 @@ class ContactCardData
     public function for(Contact $contact, ?int $currentTicketId, User $user, bool $compact, bool $readonly): array
     {
         $others = Ticket::query()->where('contact_id', $contact->id)->when($currentTicketId !== null, fn ($query) => $query->whereKeyNot($currentTicketId));
-        $history = (clone $others)->with(['sector', 'channel', 'closeReason'])->latest('opened_at')->limit(self::HISTORY_LIMIT)->get();
+        $history = (clone $others)->with(['sector', 'channel', 'closeReason', 'assignee'])->latest('opened_at')->limit(self::HISTORY_LIMIT)->get();
         $historyTotal = $others->count();
 
         $contactTags = Tag::sortedByName($contact->tags()->get());
 
+        $links = $this->links($history, $user, $compact, $readonly);
         $current = $currentTicketId === null ? null : Ticket::query()->select(['id', 'channel_id', 'status'])->find($currentTicketId);
 
         return [
@@ -42,7 +43,9 @@ class ContactCardData
             'history' => $history,
             'historyTotal' => $historyTotal,
             'hasMore' => $historyTotal > self::HISTORY_LIMIT,
-            'links' => $this->links($history, $user, $compact, $readonly),
+            'links' => $links,
+            // Quem atendeu cada um, com o nome inteiro, só de quem o usuário lê (a mesma regra do setor e do link).
+            'attendants' => $history->mapWithKeys(fn (Ticket $past): array => [$past->id => $links[$past->id]['mine'] ? $past->assignee?->name : null])->all(),
             // "Conversar" abre Nova conversa com o contato: em ticket ativo a conversa já está aberta, então só serve em encerrado ou sem ticket.
             'canChat' => $current === null || $current->status === TicketStatus::ENCERRADO,
             'currentChannelId' => $current?->channel_id,

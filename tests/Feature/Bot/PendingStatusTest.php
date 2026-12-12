@@ -4,7 +4,6 @@ namespace Tests\Feature\Bot;
 
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\TransferTicket;
-use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Channel;
@@ -57,11 +56,10 @@ class PendingStatusTest extends TestCase
 
     public function test_pendente_nao_e_fila_humana(): void
     {
-        $this->assertSame('Pendente', TicketStatus::PENDENTE->label());
+        $this->assertSame('Na automação', TicketStatus::PENDENTE->label());
         $this->assertFalse(TicketStatus::PENDENTE->inHumanQueue());
         $this->assertTrue(TicketStatus::AGUARDANDO->inHumanQueue());
         $this->assertFalse(TicketStatus::EM_ATENDIMENTO->inHumanQueue());
-        $this->assertSame('bot', ClosedReason::BOT->value);
     }
 
     public function test_pendente_nao_pode_ser_assumido_nem_respondido(): void

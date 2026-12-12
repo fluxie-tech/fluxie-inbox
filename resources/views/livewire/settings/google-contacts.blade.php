@@ -15,6 +15,7 @@
             @endif
 
             <dl class="grid grid-cols-1 gap-3 p-4 text-sm sm:grid-cols-3">
+                <div class="sm:col-span-3"><dt class="text-xs text-ink-3">Última sincronização</dt><dd class="tabular-nums text-xs text-ink">{{ $lastSync ? \Illuminate\Support\Carbon::parse($lastSync, 'UTC')->timezone(config('app.display_timezone'))->format('d/m/Y H:i') : 'nenhuma ainda' }}</dd></div>
                 <div><dt class="text-xs text-ink-3">Enviados</dt><dd class="tabular-nums text-xs text-ink">{{ $synced }} sincronizado{{ $synced === 1 ? '' : 's' }}</dd></div>
                 <div><dt class="text-xs text-ink-3">Na fila</dt><dd class="tabular-nums text-xs text-ink">{{ $pending }} pendente{{ $pending === 1 ? '' : 's' }}</dd></div>
                 <div><dt class="text-xs text-ink-3">Com erro</dt><dd class="tabular-nums text-xs text-ink">{{ $failed }}</dd></div>

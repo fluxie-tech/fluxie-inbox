@@ -33,11 +33,19 @@ class AvatarUploaderTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_uploader_renderiza_com_o_editor_e_os_botoes_de_zoom_e_mover(): void
+    public function test_botao_de_escolher_a_imagem_diz_trocar_foto_para_pessoa_e_escolher_imagem_para_logo(): void
     {
         $this->blade('<x-avatar-uploader model="photo" name="Maria Souza" shape="round" />')
-            ->assertSee('x-data="avatarCropper(', false)
+            ->assertSee('Trocar foto')
+            ->assertDontSee('Escolher imagem');
+        $this->blade('<x-avatar-uploader model="photo" name="Empresa" shape="rounded" />')
             ->assertSee('Escolher imagem')
+            ->assertDontSee('Trocar foto');
+    }
+
+    public function test_uploader_renderiza_o_editor_e_os_botoes_de_zoom_e_mover(): void
+    {
+        $this->blade('<x-avatar-uploader model="photo" name="Maria Souza" shape="round" />')
             ->assertSee('Aproximar')
             ->assertSee('Afastar')
             ->assertSee('Mover para a esquerda')

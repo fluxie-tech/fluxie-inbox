@@ -14,6 +14,7 @@ use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AutomationIndexTest extends TestCase
@@ -49,7 +50,26 @@ class AutomationIndexTest extends TestCase
         $this->actingAs($this->user)->get('/automacao')->assertOk()->assertSee('Automação');
     }
 
-    public function test_cria_workflow_vazio_e_do_modelo(): void
+    /** Decisão 30: abaixo de 1024 px a página é só o aviso e o caminho para a Fila (o CSS esconde o resto; o servidor serve a página igual). */
+    #[DataProvider('paginasDaAutomacao')]
+    public function test_pagina_da_automacao_traz_o_aviso_e_o_botao_para_a_fila(string $rota): void
+    {
+        $workflow = $this->published();
+        $url = $rota === 'automacao' ? route($rota) : route($rota, $workflow);
+
+        $this->actingAs($this->user)->get($url)
+            ->assertOk()
+            ->assertSee('A Automação abre só no computador')
+            ->assertSee('href="'.route('inbox').'"', false);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function paginasDaAutomacao(): array
+    {
+        return ['lista' => ['automacao'], 'editor' => ['automacao.editar']];
+    }
+
+    public function test_cria_automacao_vazia_e_do_modelo(): void
     {
         $this->page()->set('newName', 'Triagem')->set('template', 'em_branco')->call('create')->assertHasNoErrors();
         $this->page()->set('newName', 'Do modelo')->set('template', 'padrao')->call('create');
@@ -70,7 +90,7 @@ class AutomationIndexTest extends TestCase
         $this->assertSame(1, Workflow::query()->where('name', 'Distribuição')->count());
     }
 
-    public function test_abrir_novo_workflow_limpa_o_aviso_da_criacao_anterior(): void
+    public function test_abrir_nova_automacao_limpa_o_aviso_da_criacao_anterior(): void
     {
         $this->page()->set('newName', 'Distribuição')->set('template', 'distribuidora')->call('create')
             ->assertSet('notice', 'Criado. Estes setores do modelo não existem aqui: Vendas, Financeiro, SAC. Escolha o setor nos blocos Transferir.')
@@ -87,7 +107,7 @@ class AutomationIndexTest extends TestCase
         $this->page()->set('newName', 'Distribuição')->set('template', 'distribuidora')->call('create')->assertSet('notice', null);
     }
 
-    public function test_novo_workflow_lista_os_modelos_e_cria_o_escolhido(): void
+    public function test_nova_automacao_lista_os_modelos_e_cria_o_escolhido(): void
     {
         $page = $this->page()->call('$set', 'showNew', true)->assertSet('template', 'padrao');
 
@@ -202,6 +222,37 @@ class AutomationIndexTest extends TestCase
         $this->assertSame(['nodes' => 1, 'sectors' => 0], array_values($this->summaries())[0]);
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function estados(): array
+    {
+        return [
+            'nunca publicado' => ['nunca', 'Rascunho'],
+            'publicado sem canal' => ['publicado', 'Publicado'],
+            'publicado e ligado a um canal' => ['ligado', 'Ativo'],
+        ];
+    }
+
+    #[DataProvider('estados')]
+    public function test_estado_do_cartao_vem_das_versoes_e_dos_canais(string $cenario, string $esperado): void
+    {
+        $workflow = $cenario === 'nunca' ? Workflow::factory()->create() : $this->published();
+        if ($cenario === 'ligado') {
+            Channel::factory()->create(['workflow_id' => $workflow->id]);
+        }
+
+        $this->assertSame($esperado, $this->page()->viewData('states')[$workflow->id]);
+    }
+
+    public function test_gatilho_cita_os_canais_ligados_a_automacao(): void
+    {
+        $workflow = $this->published();
+        Channel::factory()->create(['name' => 'Vendas', 'waha_session' => 'vendas', 'workflow_id' => $workflow->id]);
+        Channel::factory()->create(['name' => 'Suporte', 'waha_session' => 'suporte', 'workflow_id' => $workflow->id]);
+        Channel::factory()->create(['name' => 'Outro', 'waha_session' => 'outro']);
+
+        $this->assertSame('Toda conversa nova no WhatsApp Suporte e Vendas', $this->page()->viewData('triggers')[$workflow->id]);
+    }
+
     public function test_nome_e_obrigatorio(): void
     {
         $this->page()->set('newName', '  ')->call('create')->assertHasErrors(['newName' => 'required']);
@@ -224,7 +275,7 @@ class AutomationIndexTest extends TestCase
         $page = $this->page()->call('activate', $workflow->id, $channel->id);
         $this->assertSame($workflow->id, $channel->fresh()?->workflow_id);
 
-        $page->call('delete', $workflow->id)->assertSet('error', 'Desative o workflow nos canais antes de apagar.');
+        $page->call('delete', $workflow->id)->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Desative a automação nos canais antes de apagar.');
         $this->assertNotNull(Workflow::query()->find($workflow->id));
 
         $page->call('deactivate', $channel->id);
@@ -236,9 +287,16 @@ class AutomationIndexTest extends TestCase
         $workflow = Workflow::factory()->create();
         $channel = Channel::factory()->create();
 
-        $this->page()->call('activate', $workflow->id, $channel->id)->assertSet('error', 'Publique o workflow antes de ativá-lo em um canal.');
+        $this->page()->call('activate', $workflow->id, $channel->id)->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'Publique a automação antes de ativá-la em um canal.');
 
         $this->assertNull($channel->fresh()?->workflow_id);
+    }
+
+    public function test_modelo_fora_da_lista_nao_cria_e_aponta_o_erro_no_modelo(): void
+    {
+        $this->page()->set('newName', 'Teste')->set('template', 'nao-existe')->call('create')->assertHasErrors('template');
+
+        $this->assertSame(0, Workflow::query()->count());
     }
 
     public function test_lista_versoes_com_quem_publicou_e_restaura_no_rascunho(): void

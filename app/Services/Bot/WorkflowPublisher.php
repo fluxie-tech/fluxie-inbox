@@ -99,7 +99,7 @@ class WorkflowPublisher
     public function activate(Workflow $workflow, Channel $channel): void
     {
         if ($workflow->latestVersion() === null) {
-            throw new DomainException('Publique o workflow antes de ativá-lo em um canal.');
+            throw new DomainException('Publique a automação antes de ativá-la em um canal.');
         }
 
         $channel->update(['workflow_id' => $workflow->id]);
@@ -122,7 +122,7 @@ class WorkflowPublisher
     public function delete(Workflow $workflow): void
     {
         if (Channel::query()->where('workflow_id', $workflow->id)->exists()) {
-            throw new DomainException('Desative o workflow nos canais antes de apagar.');
+            throw new DomainException('Desative a automação nos canais antes de apagar.');
         }
 
         $workflow->delete();

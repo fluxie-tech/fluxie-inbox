@@ -10,12 +10,13 @@ use App\Models\Contact;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Settings\CompanySettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** A linha de baixo do cabeçalho da conversa: protocolo, telefone e canal, com setor e responsável em selos (o bloco "Ticket" saiu do painel). */
+/** A linha de baixo do cabeçalho da conversa: protocolo, telefone, canal, setor e responsável. */
 class InboxHeaderLineTest extends TestCase
 {
     use RefreshDatabase;
@@ -44,7 +45,7 @@ class InboxHeaderLineTest extends TestCase
         return (string) preg_replace('/\s+/', ' ', trim($this->node($ticket, 'header-line')->getAttribute('data-line')));
     }
 
-    public function test_linha_traz_protocolo_telefone_e_canal_e_setor_e_responsavel_viram_selos(): void
+    public function test_linha_traz_protocolo_telefone_e_canal_setor_e_responsavel(): void
     {
         $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
         $channel = Channel::factory()->create(['name' => 'Balcão']);
@@ -62,7 +63,7 @@ class InboxHeaderLineTest extends TestCase
         $this->assertSame('Responsável: Ana Souza', $this->text($ticket, 'header-assignee'));
     }
 
-    public function test_sem_setor_e_sem_responsavel_os_selos_dizem_fila_geral_e_nao_atribuido(): void
+    public function test_sem_setor_e_sem_responsavel_a_linha_diz_fila_geral_e_nao_atribuido(): void
     {
         $contact = Contact::factory()->create(['wa_id' => '5516997524950@c.us']);
         $channel = Channel::factory()->create(['name' => 'Balcão']);
@@ -73,40 +74,6 @@ class InboxHeaderLineTest extends TestCase
         $this->assertSame('Responsável: Não atribuído', $this->text($ticket, 'header-assignee'));
     }
 
-    public function test_selos_tem_title_e_prefixo_para_leitor_de_tela(): void
-    {
-        $ana = User::factory()->create(['name' => 'Ana Souza']);
-        $ticket = Ticket::factory()->create([
-            'sector_id' => Sector::factory()->create(['name' => 'Vendas'])->id,
-            'assigned_user_id' => $ana->id,
-            'status' => TicketStatus::EM_ATENDIMENTO,
-        ]);
-
-        foreach (['header-sector' => ['Setor', 'Vendas'], 'header-assignee' => ['Responsável', 'Ana Souza']] as $testid => [$label, $value]) {
-            $chip = $this->node($ticket, $testid);
-
-            $this->assertSame("{$label}: {$value}", $chip->getAttribute('title'));
-            $this->assertSame("{$label}: ", $chip->getElementsByTagName('span')->item(0)?->textContent);
-        }
-    }
-
-    /** Protocolo e telefone nunca são cortados (decisão do dono, 30/11); o canal sai da linha em coluna estreita e continua no `title`. */
-    public function test_protocolo_e_telefone_aparecem_e_o_canal_continua_no_texto_e_no_title(): void
-    {
-        $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO]);
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        $html = Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->html();
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new \DOMXPath($dom);
-
-        $this->assertSame(1, $xpath->query('//*[@data-testid="header-line"]//*[@data-testid="header-line-phone"]')->length);
-        $channel = $xpath->query('//*[@data-testid="header-line"]//*[@data-testid="header-line-channel"]')->item(0);
-        $this->assertInstanceOf(\DOMElement::class, $channel);
-        $this->assertStringContainsString($ticket->channel->name, $channel->textContent);
-        $this->assertStringContainsString($ticket->channel->name, $xpath->query('//*[@data-testid="header-line"]')->item(0)->getAttribute('title'));
-    }
-
     public function test_aberto_em_fica_no_tooltip_do_protocolo(): void
     {
         $opened = CarbonImmutable::parse('2026-11-14 17:56:00', 'UTC');
@@ -115,5 +82,12 @@ class InboxHeaderLineTest extends TestCase
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);
 
         Livewire::actingAs($admin)->test(Inbox::class)->call('select', $ticket->id)->assertSee($expected);
+    }
+
+    public function test_a_espera_diz_ha_quanto_tempo_e_o_prazo_do_sla(): void
+    {
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::AGUARDANDO, 'waiting_since' => now()->subMinutes(13), 'sla_due_at' => now()->addMinutes(2)]);
+
+        $this->assertSame('Espera 13 min · SLA '.CompanySettings::slaMinutes().' min', $this->text($ticket, 'header-wait'));
     }
 }

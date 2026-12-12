@@ -138,7 +138,7 @@ class TranscriptPage extends Component
             'live' => $live,
             'anchor' => max($newest, $this->anchorFloor) ?: '',
             'oldest' => $this->oldest,
-            'timeline' => app(TranscriptTimeline::class)->build($messages, $data['notes'], $tz, now(), $user, false, $lead, $data['ticket']),
+            'timeline' => app(TranscriptTimeline::class)->build($messages, $data['notes'], $tz, now(), $user, false, $lead, $data['ticket'], $data['events']),
             'hasLead' => $lead !== null,
             'quoted' => $data['quoted'],
             'recentIds' => $messages->take(-20)->pluck('id'),

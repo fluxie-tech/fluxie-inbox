@@ -71,7 +71,7 @@ class InstallTest extends TestCase
     public function test_codigo_errado_nao_cria_nada(): void
     {
         $component = $this->preencher('errado')->call('save')->assertHasErrors('code');
-        $this->assertSame(1, substr_count($component->html(), 'Código inválido.'));
+        $this->assertSame(1, substr_count($component->html(), 'Código não reconhecido. Confira o código de instalação.'));
 
         $this->assertSame(0, User::count());
     }
@@ -88,29 +88,13 @@ class InstallTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_instalacao_usa_campos_do_flux(): void
-    {
-        $html = $this->preencher('errado')->call('save')->html();
-
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html);
-        $xpath = new \DOMXPath($dom);
-
-        foreach (['code', 'name', 'email', 'password', 'password_confirmation'] as $field) {
-            $inputs = $xpath->query("//*[@data-flux-input]//input[@name='{$field}'][@*[name()='wire:model' and .='{$field}']]");
-            $this->assertSame(1, $inputs->length, "campo {$field} fora do flux:input");
-        }
-
-        $this->assertStringContainsString('Código inválido.', $html);
-    }
-
     public function test_sem_codigo_configurado_mostra_o_comando_e_nao_tem_formulario(): void
     {
         config(['setup.code' => '']);
 
         Livewire::test(Install::class)
             ->assertSee('app:create-user')
-            ->assertDontSee('wire:model="code"', false);
+            ->assertDontSee('Criar administrador');
     }
 
     public function test_com_admin_vai_para_o_login(): void

@@ -8,59 +8,91 @@
     data-client-presence="{{ json_encode($clientPresence, JSON_THROW_ON_ERROR) }}"
     data-presence-ttl="{{ config('presence.state_ttl_seconds') }}"
 >
-    <header class="border-b border-line p-4" x-data="queueSearch" data-open="{{ $search !== '' ? '1' : '0' }}" x-on:keydown.escape="escape">
+    <header class="border-b border-line p-3 lg:p-4">
+        @php
+            $closedTab = $tab === 'encerrados';
+            $oldest = $urgency['oldestSince'];
+        @endphp
+        {{-- Linha 1: título, urgência em texto (só com alguém esperando) e as ações. O leitor de tela é avisado só quando "fora do SLA" muda; o resto (`aria-live="off"`, a espera sobe sozinha) não é anunciado. --}}
         <div class="flex items-center justify-between gap-2">
-            <h1 class="text-base font-semibold text-ink">Fila</h1>
-            <div class="flex items-center gap-1">
-                <flux:button size="sm" variant="subtle" icon="magnifying-glass" aria-label="Buscar na fila" tooltip="Buscar na fila" x-on:click="toggle" x-bind:aria-expanded="open" />
-                <flux:button size="sm" variant="primary" icon="plus" x-on:click="$dispatch('start-conversation')">Nova conversa</flux:button>
+            <div class="urg-row flex min-w-0 flex-1 items-center gap-x-3">
+                {{-- Abaixo de `lg` o título "Fila" já está na barra superior: aqui fica só para o leitor de tela. --}}
+                <h1 class="text-base font-semibold text-ink max-lg:sr-only">Fila</h1>
+                @if ($urgency['waiting'] > 0)
+                    @php
+                        $overdueText = $urgency['overdue'].' fora do SLA';
+                        $waitingText = $urgency['waiting'].' esperando resposta';
+                    @endphp
+                    <p class="urg" role="status" aria-label="Resumo de urgência" data-testid="queue-urgency">
+                        @if ($urgency['overdue'] > 0)
+                            <button type="button" class="urg-overdue" wire:click="showOverdue" title="{{ $overdueText }}" data-testid="queue-urgency-overdue"><flux:icon.exclamation-triangle variant="micro" aria-hidden="true" /><span aria-hidden="true">{{ $urgency['overdue'] }}</span><span class="sr-only">{{ $overdueText }}</span></button>
+                        @else
+                            <span class="urg-ok" title="{{ $overdueText }}"><flux:icon.check variant="micro" aria-hidden="true" /><span aria-hidden="true">0</span><span class="sr-only">{{ $overdueText }}</span></span>
+                        @endif
+                        <span class="urg-item" aria-live="off" title="{{ $waitingText }}"><flux:icon.inbox variant="micro" aria-hidden="true" /><span aria-hidden="true">{{ $urgency['waiting'] }}</span><span class="sr-only">{{ $waitingText }}</span></span>
+                        @if ($oldest !== null)
+                            <span class="urg-item" aria-live="off" title="Espera mais antiga" wire:key="urg-oldest-{{ $oldest->timestamp }}" x-data="relativeTime('{{ $oldest->toIso8601String() }}')"><flux:icon.clock variant="micro" aria-hidden="true" /><span aria-hidden="true" x-text="label">{{ \App\Support\WaitLabel::narrow($oldest, now()) }}</span><span class="sr-only">espera mais antiga <span x-text="label">{{ \App\Support\WaitLabel::narrow($oldest, now()) }}</span></span></span>
+                        @endif
+                    </p>
+                @endif
+            </div>
+            <div class="flex shrink-0 items-center gap-1">
+                <livewire:account.queue-density />
+                <flux:button size="sm" variant="primary" icon="pencil-square" class="max-lg:hidden" aria-label="Nova conversa" tooltip="Nova conversa" x-on:click="$dispatch('start-conversation')" />
             </div>
         </div>
 
-        {{-- A busca só estreita o que o usuário já vê (nome, telefone ou protocolo); fechar o campo a limpa. --}}
-        <div x-show="open" x-cloak class="mt-3">
-            <flux:input x-ref="field" data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" placeholder="Nome, telefone ou protocolo" aria-label="Buscar na fila" autocomplete="off" maxlength="100" />
+        {{-- Linha 2: busca, filtro de etiqueta (só existe com etiquetas cadastradas, vale ao escolher), botão "Na automação" (só em Todos e Aguardando, e só com alguém lá) e ordem. A busca (sem texto dentro; o nome acessível diz o que ela procura) só estreita o que a pessoa já vê (nome, telefone ou protocolo); Esc dentro do campo limpa o termo. A ordem alterna entre os dois modos; em Encerrados (sempre pelo encerramento mais recente) e com o botão da Automação ligado (sempre do mais recente) fica desabilitada, com o motivo no nome acessível. --}}
+        @php
+            $tags = $contactTags->concat($ticketTags);
+            $activeTag = $tagId === null ? null : $tags->firstWhere('id', $tagId);
+            $urgent = $sort !== 'recente' && ! $botOn;
+            $sortLabel = 'Ordem: '.($urgent ? 'mais urgente' : 'mais recente');
+            $sortLocked = $closedTab || $botOn;
+            $sortHint = $closedTab ? 'Encerrados ficam pela data de encerramento' : ($botOn ? 'Na automação fica do mais recente' : 'Trocar para '.($urgent ? 'mais recente' : 'mais urgente'));
+            $botCount = $tabCounts['automacao'];
+            $botLabel = 'Mostrar só os '.$botCount.' na Automação';
+        @endphp
+        <div class="mt-2 flex items-center gap-2 lg:mt-3">
+            <div class="min-w-0 flex-1" x-data="queueSearch" x-on:keydown.escape="escape">
+                <flux:input data-testid="queue-search-field" size="sm" icon="magnifying-glass" wire:model.live.debounce.300ms="search" aria-label="Buscar por nome, telefone ou protocolo" autocomplete="off" maxlength="100" />
+            </div>
+
+            @if ($tags->isNotEmpty())
+                <x-popover id="queue-tag-filter" label="Filtrar por etiqueta" class="shrink-0" width="w-72">
+                    <x-slot:trigger>
+                        <flux:button size="sm" :variant="$tagId === null ? 'subtle' : 'filled'" icon="funnel" aria-label="Filtrar por etiqueta" title="Filtrar por etiqueta" data-popover-trigger x-on:click="toggle" x-bind:aria-expanded="open" aria-controls="queue-tag-filter" />
+                    </x-slot:trigger>
+
+                    <x-tag-picker :tags="$tags" grouped label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />
+                </x-popover>
+            @endif
+
+            @if ($botCount > 0 && in_array($tab, ['todos', 'aguardando'], true))
+                <flux:button size="sm" :variant="$botOn ? 'filled' : 'subtle'" class="shrink-0 tabular-nums" icon="cpu-chip" :aria-label="$botLabel" :title="$botLabel" :aria-pressed="$botOn ? 'true' : 'false'" wire:click="$toggle('bot')" data-testid="queue-bot-filter">{{ $botCount }}</flux:button>
+            @endif
+
+            <flux:button size="sm" variant="subtle" class="shrink-0" :icon="$urgent ? 'fire' : 'clock'" :aria-label="$sortLocked ? $sortLabel.'. '.$sortHint : $sortLabel" :title="$sortHint" :disabled="$sortLocked" wire:click="setQueueSort('{{ $urgent ? 'recente' : 'urgente' }}')" data-testid="queue-sort" />
         </div>
 
-        {{-- Três visões do dia a dia sempre à mão; as duas raras (triagem do bot e histórico recente) ficam no menu "Mais". --}}
-        @php
-            $more = ['pendentes' => 'Pendentes', 'encerrados' => 'Encerrados'];
-            $moreActive = array_key_exists($tab, $more);
-        @endphp
-        <div class="mt-3 flex items-center gap-2">
-            <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" class="min-w-0 flex-1" aria-label="Visão da fila">
+        @if ($activeTag !== null)
+            <flux:button size="xs" variant="filled" icon="x-mark" class="mt-2 max-w-full" wire:click="$set('tagId', null)" aria-label="Remover filtro: {{ $activeTag->name }}"><span class="truncate">{{ $activeTag->name }}</span></flux:button>
+        @endif
+
+        <div class="mt-2 lg:mt-3">
+            <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" aria-label="Visão da fila">
                 <flux:radio value="todos" data-testid="tab-todos" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Todos</flux:radio>
                 <flux:radio value="aguardando" data-testid="tab-aguardando" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Aguardando @if (! empty($tabCounts['aguardando']))<span data-testid="tab-count-aguardando" class="tabular-nums text-ink-2">{{ $tabCounts['aguardando'] }}</span>@endif</flux:radio>
                 <flux:radio value="meus" data-testid="tab-meus" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Meus @if (! empty($tabCounts['meus']))<span data-testid="tab-count-meus" class="tabular-nums text-ink-2">{{ $tabCounts['meus'] }}</span>@endif</flux:radio>
+                <flux:radio value="encerrados" data-testid="tab-encerrados" class="min-w-fit! flex-auto! gap-1! overflow-hidden! px-1! text-xs!">Encerrados</flux:radio>
             </flux:radio.group>
-
-            <flux:dropdown position="bottom" align="end">
-                <flux:button size="sm" :variant="$moreActive ? 'filled' : 'subtle'" :icon-trailing="$moreActive ? null : 'chevron-down'" class="shrink-0 px-2! text-xs!" data-testid="tab-more" aria-label="{{ $moreActive ? $more[$tab].' (mais visões da fila)' : 'Mais visões da fila' }}">
-                    {{ $moreActive ? $more[$tab] : 'Mais' }}
-                </flux:button>
-
-                <flux:menu>
-                    @foreach ($more as $key => $label)
-                        <flux:menu.item wire:click="$set('tab', '{{ $key }}')" :icon="$tab === $key ? 'check' : null" :suffix="empty($tabCounts[$key]) ? null : (string) $tabCounts[$key]" data-testid="tab-{{ $key }}">{{ $label }}</flux:menu.item>
-                    @endforeach
-                </flux:menu>
-            </flux:dropdown>
         </div>
-
-        @if ($tab !== 'encerrados')
-            <div class="mt-2 flex justify-end">
-                <flux:button size="sm" variant="subtle" icon="arrows-up-down" wire:click="setQueueSort('{{ $queueSort->other()->value }}')" data-testid="queue-sort" aria-label="Ordem da fila: {{ $queueSort->label() }}" tooltip="Trocar para {{ $queueSort->other()->label() }}" class="text-xs!">{{ $queueSort->label() }}</flux:button>
-            </div>
-        @endif
-
-        @if ($contactTags->isNotEmpty() || $ticketTags->isNotEmpty())
-            <div class="mt-3">
-                <x-tag-picker :tags="$contactTags->concat($ticketTags)" grouped label="Filtrar por etiqueta" model="tagId" :selected="$tagId" placeholder="Todas as etiquetas" />
-            </div>
-        @endif
     </header>
 
-    <div class="vt-queue-list relative min-h-0 flex-1 overflow-y-auto">
+    {{-- Abaixo de `lg` o "Nova conversa" do cabeçalho some (`hidden`: o leitor de tela vê um só) e este botão flutua acima da barra inferior; a lista reserva o espaço do fim para ele não cobrir o último card. --}}
+    <flux:button size="sm" variant="primary" icon="pencil-square" class="queue-fab lg:hidden" aria-label="Nova conversa" x-on:click="$dispatch('start-conversation')" />
+
+    <div class="vt-queue-list queue-list relative min-h-0 flex-1 overflow-y-auto">
         @php
             $searching = trim($search) !== '';
         @endphp
@@ -71,7 +103,9 @@
 
             @if ($closed->isEmpty())
                 @if ($searching)
-                    <x-empty-state compact icon="magnifying-glass" :title="'Nada encontrado para «'.trim($search).'».'" />
+                    <x-empty-state compact icon="magnifying-glass" title="Nada por aqui" :description="'Nada encontrado para «'.trim($search).'».'">
+                        <x-slot:action><flux:button size="sm" variant="filled" wire:click="clearFilters">Limpar filtro</flux:button></x-slot:action>
+                    </x-empty-state>
                 @else
                     <x-empty-state compact icon="archive-box" title="Nenhum ticket encerrado nos últimos 7 dias." />
                 @endif
@@ -79,37 +113,22 @@
 
             <p class="p-4 text-center text-xs"><a href="{{ route('historico') }}" wire:navigate class="text-accent-content underline">Busca completa</a></p>
         @else
-        @php
-            // Quem espera gente vem primeiro; a triagem do bot fica no fim, recolhida (na visão "Pendentes" ela é a lista inteira).
-            $botInline = $tab === 'pendentes';
-            $sections = array_filter([['Aguardando', $waiting], ['Em atendimento', $active], $botInline ? ['Pendente', $pending] : null]);
-        @endphp
-        @foreach ($sections as [$heading, $group])
-            @if ($group->isNotEmpty())
-                {{-- Fixo no topo ao rolar: a seção continua nomeada no meio de uma fila longa. Neutro: cor fica para o estado (o âmbar é só "perto de estourar"). --}}
-                <h2 class="sticky top-0 z-10 bg-surface px-4 pt-2 pb-2 text-xs font-bold tracking-wider text-ink-2 uppercase {{ $loop->first ? '' : 'mt-4' }}">
-                    {{ $heading }} · {{ $group->count() }}
-                </h2>
-
-                @foreach ($group as $item)
-                    @include('livewire.inbox.queue-card')
-                @endforeach
+        {{-- Lista plana: o divisor só aparece em "Mais urgente" e só se alguém espera resposta. --}}
+        @foreach ($list as $item)
+            @if ($item->id === $dividerBefore)
+                <h2 class="px-4 pt-4 pb-2 text-xs font-bold tracking-wider text-ink-2 uppercase" data-testid="queue-divider">Já respondidos · aguardam o cliente</h2>
             @endif
+
+            @include('livewire.inbox.queue-card')
         @endforeach
 
-        @if (! $botInline && $pending->isNotEmpty())
-            <x-disclosure :open="$searching || ($openTicketId && $pending->contains(fn ($p) => $p->id === $openTicketId))" testid="queue-bot-section" :title="'Na automação · '.$pending->count()" class="mt-4 [&>summary]:px-4">
-                @foreach ($pending as $item)
-                    @include('livewire.inbox.queue-card')
-                @endforeach
-            </x-disclosure>
-        @endif
-
-        @if ($pending->isEmpty() && $waiting->isEmpty() && $active->isEmpty())
-            @if ($searching)
-                <x-empty-state compact icon="magnifying-glass" :title="'Nada encontrado para «'.trim($search).'».'" />
+        @if ($list->isEmpty())
+            @if ($searching || $tagId !== null || $botOn)
+                <x-empty-state compact icon="magnifying-glass" title="Nada por aqui" :description="$searching ? 'Nada encontrado para «'.trim($search).'».' : 'Nenhum ticket com este filtro.'">
+                    <x-slot:action><flux:button size="sm" variant="filled" wire:click="clearFilters">Limpar filtro</flux:button></x-slot:action>
+                </x-empty-state>
             @else
-                <x-empty-state compact icon="inbox" title="Nenhum ticket por aqui." />
+                <x-empty-state compact icon="inbox" title="Ninguém esperando" />
             @endif
         @endif
         @endif

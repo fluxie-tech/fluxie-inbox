@@ -92,6 +92,26 @@ export function initialsBadge(viewers, max = 3) {
     return { shown: viewers.slice(0, max), extra: Math.max(0, viewers.length - max) };
 }
 
+/** Estado de quem está na lista da Equipe: no canal `team` e sem uso há 10 min (o servidor sabe) é ausente; fora do canal, offline. */
+export function memberState(online, away) {
+    if (!online) return 'offline';
+
+    return away ? 'away' : 'online';
+}
+
+/** Cartão "Online agora": entre as pessoas da lista, quem está no canal e em uso (online) e quem está no canal e parado (away). */
+export function countMemberStates(ids, onlineIds, awayIds) {
+    const count = { online: 0, away: 0 };
+
+    for (const id of ids) {
+        const state = memberState(onlineIds.includes(id), awayIds.includes(id));
+
+        if (state !== 'offline') count[state]++;
+    }
+
+    return count;
+}
+
 export const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0];
 
 export function typingLabel(typist) {

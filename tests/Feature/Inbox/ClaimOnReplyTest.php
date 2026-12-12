@@ -15,6 +15,7 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
+use App\Models\TicketNote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -133,6 +134,38 @@ class ClaimOnReplyTest extends TestCase
 
         $this->assertSame(0, $this->mine());
         $this->assertNotSame($this->me->id, $this->ticket->refresh()->assigned_user_id);
+    }
+
+    /** @return array<string, array{UserRole}> */
+    public static function managers(): array
+    {
+        return ['supervisor' => [UserRole::SUPERVISOR], 'admin' => [UserRole::ADMIN]];
+    }
+
+    #[DataProvider('managers')]
+    public function test_supervisor_e_admin_so_escrevem_em_ticket_alheio_depois_de_assumir(UserRole $role): void
+    {
+        $boss = User::factory()->create(['role' => $role]);
+        $paula = User::factory()->create(['name' => 'Paula Lima', 'role' => UserRole::ATENDENTE]);
+        $this->assertTrue((new ClaimTicket)($this->ticket, $paula));
+
+        $component = $this->inbox($boss)->set('draft', 'oi')->call('send')
+            ->assertSet('notice', 'Conversa de Paula. Assuma antes de responder.')
+            ->assertSet('draft', 'oi');
+
+        $this->assertSame(0, Message::query()->where('direction', MessageDirection::OUT->value)->count());
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+        $this->assertSame($paula->id, $this->ticket->refresh()->assigned_user_id);
+
+        // A nota privada continua liberada a quem lê.
+        $component->call('saveNote');
+        $this->assertSame(1, TicketNote::query()->where('ticket_id', $this->ticket->id)->count());
+
+        $component->call('takeover', $paula->id)->set('draft', 'agora sou eu')->call('send');
+
+        $this->assertSame($boss->id, $this->ticket->refresh()->assigned_user_id);
+        $this->assertSame(1, Message::query()->where('direction', MessageDirection::OUT->value)->where('author_user_id', $boss->id)->count());
+        $this->assertSame(['from_user' => $paula->id, 'to_user' => $boss->id], $this->ticket->events()->where('type', 'taken_over')->sole()->payload);
     }
 
     public function test_perdedor_em_ticket_sem_setor_recebe_o_aviso_generico_de_conversa_indisponivel(): void
@@ -322,15 +355,5 @@ class ClaimOnReplyTest extends TestCase
             $component->assertSet('notice', 'Esta conversa não está mais disponível para você.')->assertSet('voice', null);
         }
         $this->assertNull($ticket->refresh()->assigned_user_id);
-    }
-
-    public function test_campo_troca_de_elemento_quando_quem_assumiu_passa_a_poder_responder(): void
-    {
-        $id = $this->ticket->id;
-        $screen = $this->inbox()->assertSeeHtml('data-claim-composer');
-
-        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
-
-        $screen->call('$refresh')->assertDontSeeHtml('data-claim-composer');
     }
 }

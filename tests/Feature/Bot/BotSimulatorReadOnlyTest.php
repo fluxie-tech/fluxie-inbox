@@ -77,7 +77,7 @@ class BotSimulatorReadOnlyTest extends TestCase
         $events = [];
         Event::listen('*', function (string $name) use (&$events): void {
             // Ler dispara estes (as escritas já são pegas pelo `DB::listen`); difundir, avisar ou gravar um modelo, não.
-            if (preg_match('/^(eloquent\.(retrieved|booting|booted)\b|Illuminate\\\\Database\\\\Events\\\\)/', $name) !== 1) {
+            if (preg_match('/^(eloquent\.(retrieved|booting|booted)\b|Illuminate\\\\(Database|Cache)\\\\Events\\\\(?!KeyWritten|KeyForgotten))/', $name) !== 1) {
                 $events[] = $name;
             }
         });

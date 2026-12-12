@@ -19,6 +19,20 @@ final class HistoryTicketView
     public function __construct(private readonly TranscriptTimeline $transcript) {}
 
     /**
+     * Os eventos que a conversa mostra como linha central, só do período das mensagens carregadas (com mais antigas fora, os anteriores à primeira ficam de fora).
+     *
+     * @param  SupportCollection<int, TicketEvent>  $events
+     * @param  Collection<int, Message>  $messages
+     * @return SupportCollection<int, TicketEvent>
+     */
+    private function inConversation(SupportCollection $events, Collection $messages, bool $hasMore): SupportCollection
+    {
+        $first = $hasMore ? $messages->first()?->sent_at : null;
+
+        return $events->filter(fn (TicketEvent $event): bool => in_array($event->type, TranscriptQuery::EVENTS, true) && ($first === null || $event->created_at >= $first))->values();
+    }
+
+    /**
      * `conversation` é a conversa montada (somente leitura, no fuso de exibição); `quoted` dá a âncora de cada citada que está na página
      * (a que ficou para trás aparece sem rolar até ela); `timeline` é o `TicketTimeline` dos eventos.
      *
@@ -51,7 +65,7 @@ final class HistoryTicketView
             'timeline' => new TicketTimeline($events),
             'closer' => $closer,
             'limit' => self::MESSAGE_LIMIT,
-            'conversation' => $this->transcript->build($messages, new SupportCollection, config()->string('app.display_timezone'), now(), $user, true),
+            'conversation' => $this->transcript->build($messages, new SupportCollection, config()->string('app.display_timezone'), now(), $user, true, events: $this->inConversation($events, $messages, $hasMore)),
             'quoted' => $messages->mapWithKeys(fn (Message $message): array => [$message->wa_message_id => $message->id])->all(),
         ];
     }

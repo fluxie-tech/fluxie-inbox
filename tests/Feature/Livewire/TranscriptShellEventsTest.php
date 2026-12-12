@@ -76,7 +76,8 @@ class TranscriptShellEventsTest extends TestCase
     /** @return list<string> */
     private function dispatched(Testable $shell): array
     {
-        return array_map(fn (array $d): string => $d['name'], $shell->effects['dispatches'] ?? []);
+        // `ticket-seen` é do "(N)" do título da aba (outro assunto): o que vale aqui são os eventos das páginas.
+        return array_values(array_filter(array_map(fn (array $d): string => $d['name'], $shell->effects['dispatches'] ?? []), fn (string $name): bool => $name !== 'ticket-seen'));
     }
 
     /** @return list<string> */

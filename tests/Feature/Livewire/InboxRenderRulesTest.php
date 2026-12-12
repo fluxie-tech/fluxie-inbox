@@ -55,6 +55,6 @@ class InboxRenderRulesTest extends TestCase
         $this->ticket();
         $screen->call('$refresh');
 
-        $this->assertMatchesRegularExpression('/data-testid="summary-waiting"[^>]*>\s*2\s*</', $screen->html());
+        $screen->assertViewHas('summary', fn (array $summary): bool => $summary['waiting'] === 2);
     }
 }

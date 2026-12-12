@@ -27,24 +27,12 @@ class AppearanceTest extends TestCase
         $this->assertLessThan($assets, $apply);
     }
 
-    public function test_o_seletor_de_tema_esta_no_menu_do_usuario(): void
+    public function test_o_menu_do_usuario_e_a_pagina_de_aparencia_oferecem_claro_escuro_e_sistema(): void
     {
-        $html = $this->page();
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
 
-        $this->assertSame(1, substr_count($html, 'data-test="appearance-switcher"'));
-        foreach (['light' => 'Claro', 'dark' => 'Escuro', 'system' => 'Sistema'] as $value => $label) {
-            $this->assertStringContainsString('value="'.$value.'"', $html);
-            $this->assertStringContainsString($label, $html);
+        foreach ([route('inbox'), route('appearance.edit')] as $url) {
+            $this->actingAs($user)->get($url)->assertOk()->assertSeeInOrder(['Claro', 'Escuro', 'Sistema']);
         }
-    }
-
-    public function test_aparencia_no_painel_do_desenho(): void
-    {
-        $this->actingAs(User::factory()->create());
-        $dom = new \DOMDocument;
-        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->get(route('appearance.edit'))->assertOk()->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        $panel = '//*[@data-panel][./*[@data-panel-header]//h2[normalize-space()="Tema"]]';
-        $this->assertSame(1, (new \DOMXPath($dom))->query($panel.'//*[@data-flux-radio-group-segmented]')->length);
     }
 }

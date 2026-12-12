@@ -69,6 +69,13 @@ function fillDialog(dialog, message, tone, label) {
 }
 
 if (typeof document !== 'undefined') {
+    // O servidor pergunta (reenvio de falha incerta): o "sim" volta por evento, sem elemento para reclicar.
+    document.addEventListener('livewire:init', () => {
+        Livewire.on('resend-confirmation', ({ messageId, question }) => {
+            askConfirm(question, 'Tentar de novo').then((ok) => ok && Livewire.dispatch('resend-confirmed', { messageId }));
+        });
+    });
+
     document.addEventListener(
         'click',
         (event) => {

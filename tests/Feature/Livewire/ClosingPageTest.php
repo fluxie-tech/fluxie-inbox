@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Actions\CloseReasons\SaveCloseReason;
 use App\Enums\UserRole;
+use App\Livewire\Settings\AutoClose;
 use App\Livewire\Settings\Closing;
 use App\Models\CloseReason;
 use App\Models\Ticket;
@@ -31,10 +32,15 @@ class ClosingPageTest extends TestCase
     {
         $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
 
-        $this->actingAs($supervisor)->get('/configuracoes/encerramento')->assertForbidden();
+        $this->actingAs($supervisor)->get('/configuracoes/motivos-de-encerramento')->assertForbidden();
         Livewire::actingAs($supervisor)->test(Closing::class)->assertForbidden();
         $this->assertSame(3, CloseReason::query()->count());
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/configuracoes/encerramento')->assertOk();
+        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/configuracoes/motivos-de-encerramento')->assertOk()->assertDontSeeLivewire(AutoClose::class);
+    }
+
+    public function test_endereco_antigo_do_encerramento_leva_aos_motivos(): void
+    {
+        $this->actingAs($this->admin())->get('/configuracoes/encerramento')->assertRedirect('/configuracoes/motivos-de-encerramento')->assertStatus(301);
     }
 
     public function test_supervisor_nao_muda_nada_nem_forjando_a_chamada(): void
