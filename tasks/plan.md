@@ -72,7 +72,7 @@ Branch `feat/reabrir-ticket` (a partir de `origin/main`, com a Ideia 1 já na ma
     - o ticket não está `encerrado`;
     - `closed_reason` é `importado` ou `mesclado`;
     - a janela é 0 ou `closed_at` passou de N horas;
-    - o par contato e canal tem ticket mais novo (qualquer status) ou outro aberto (R2);
+    - o par contato e canal tem ticket mais novo (qualquer status, fora `importado` e `mesclado`) ou outro aberto (R2);
     - o setor não recebe mais;
     - `$by` está inativo ou não pode pelo setor (`canHandleSector`).
   - Grava:
@@ -83,7 +83,7 @@ Branch `feat/reabrir-ticket` (a partir de `origin/main`, com a Ideia 1 já na ma
   - Evento `reopened`: ator `$by`, payload `['previous' => [closed_at, closed_reason, close_reason_id, close_summary, assigned_user_id]]`. Fica aninhado para o `TicketTimeline::referencedIds` não ler como setor ou pessoa. Só ids e o texto do resumo, sem nomes.
   - `TicketUpdated` sai depois do commit.
 - **`TicketPolicy::reopen(User, Ticket)` (100).** Guarda a mesma regra, sem as travas, para o botão aparecer só quando vale. A ação confere de novo sob as travas, porque é ela que protege contra corrida.
-- **Corrida com mensagem do cliente.** As duas pegam o `lockOpening` do par.
+- **Corrida com mensagem do cliente.** As duas pegam o `lockOpening` do par. A trava também é pega por todo outro caminho que cria ou move ticket do par: `StartConversation` (que chama o `OpenTicketByAgent`), `ImportedTicket` e `MergeLidContact`.
   - Se a mensagem chega antes, o `openFor` cria o ticket novo e a reabertura é recusada (ticket mais novo).
   - Se a reabertura chega antes, a mensagem cai no ticket reaberto, que agora é o aberto do par.
   - Nos dois casos, nunca há dois abertos.
@@ -116,11 +116,11 @@ Branch `feat/reabrir-ticket` (a partir de `origin/main`, com a Ideia 1 já na ma
     - Se o cliente estava sem resposta (`last_inbound_at > last_outbound_at`), a espera recomeça na reabertura: `waiting_since = now()`, com `sla_warn_at`, `sla_due_at`, `sla_warned_at`, `sla_breached_at` e `sla_alarm_muted_at` nulos, para o `SlaClock` recalcular.
     - Se a última mensagem foi nossa, a espera fica nula e recomeça na próxima mensagem do cliente.
     - O tempo encerrado não conta contra a equipe.
-    - A 1ª resposta dos Relatórios não muda.
+    - A 1ª resposta dos Relatórios não muda quando o ticket já tinha resposta humana. Se ele foi encerrado sem nenhuma, a primeira resposta depois da reabertura grava `first_wait_started_at` com a espera nova, e o relatório mede a espera desde a reabertura (com B, mediria desde a mensagem original, contando o tempo encerrado).
   - B: manter a espera de antes (estoura na hora se já tinha passado do prazo).
   - Tarefa afetada: 100.
 - **R2. Qual ticket pode ser reaberto?** A especificação barra só o "aberto mais novo". Se o cliente escreveu depois do encerramento e esse ticket novo também já foi encerrado, reabrir o antigo partiria a conversa em dois tickets fora de ordem.
-  - **Recomendação: só o ticket mais recente do par contato e canal** (nenhum mais novo, aberto ou encerrado). O par é o mesmo do índice: aberto em outro canal não bloqueia.
+  - **Recomendação: só o ticket mais recente do par contato e canal** (nenhum mais novo, aberto ou encerrado; um `importado` ou `mesclado` mais novo não conta). O par é o mesmo do índice: aberto em outro canal não bloqueia.
   - Alternativa: só barrar aberto mais novo, como está no documento.
   - Tarefa afetada: 100 (uma condição).
 - **R3. "Tempo de atendimento soma os trechos."** Essa métrica não existe nos Relatórios. Hoje há abertos, mediana da 1ª resposta, % no SLA, por setor e por pessoa.
@@ -134,6 +134,8 @@ Branch `feat/reabrir-ticket` (a partir de `origin/main`, com a Ideia 1 já na ma
   - Não depende do "Encerrar chamados parados" ligado.
   - Valor inválido volta ao padrão na leitura, como os outros campos.
 - `importado` e `mesclado` não reabrem.
+- Ticket sem setor (fila geral): sem trava de setor; reabre quem o `canHandleSector(null)` aceita (qualquer atendente ativo, como no assumir).
+- **Nota ao dono (não é pergunta):** pela regra de hoje (`openFor`), o cliente que volta escrevendo já abre um ticket novo, e aí o "Reabrir" do antigo some. O "por quê" da especificação só se cumpre quando o atendente reabre antes de o cliente escrever (ex.: encerrou cedo demais ou quer retomar). Recomendação: seguir a especificação (a reabertura é sempre manual); juntar a mensagem nova ao encerrado mudaria a regra de SLA, e o documento recusa isso.
 - A Automação não volta.
 - Não há "Desfazer" da reabertura.
 - Sem diálogo de confirmação: a reabertura é reversível (encerrar de novo).

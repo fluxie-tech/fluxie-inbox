@@ -2330,7 +2330,7 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
   - marca de aviso anterior à reabertura: não vale (conta X desde a reabertura);
   - `reopened_at` nulo: igual a hoje.
 - [ ] Os testes atuais de `AutoCloseClockTest` e `AutoCloseCandidatesTest` passam sem ajuste.
-**Verificação:** `php artisan test --filter='AutoCloseClock|AutoCloseCandidates|AutoCloseEcho|PauseAutoClose|CloseInactive'`, `php artisan migrate` num banco de teste, PHPStan e Pint
+**Verificação:** `php artisan test --filter='AutoCloseClock|AutoCloseCandidates|AutoCloseEcho|PauseAutoClose|CloseInactiveTickets'`, `php artisan migrate` num banco de teste, PHPStan e Pint
 **Arquivos:** `database/migrations/2026_12_12_000001_add_reopened_at_to_tickets.php` (novo), `app/Models/Ticket.php`, `app/Services/AutoClose/AutoCloseClock.php`, `app/Services/AutoClose/AutoCloseCandidates.php`, `tests/Feature/AutoClose/AutoCloseClockTest.php` (e o cenário do pré-filtro em `AutoCloseCandidatesTest.php`)
 **Testes que mudam:** ganham cenários; nenhum é apagado.
 **Depende de:** nada
@@ -2353,7 +2353,7 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - [ ] Cenário novo no provider de `TranscriptQueryTest`: o evento `reopened` entra na conversa.
 - [ ] A frase da linha do tempo é "Ana reabriu o ticket"; sem ator, "Reaberto".
 **Verificação:** `php artisan test --filter='TicketEventVerb|TicketTimeline|TranscriptQuery|AuditPage'`, PHPStan e Pint
-**Arquivos:** `app/Support/TicketEventText.php`, `app/Services/Inbox/TranscriptQuery.php`, `tests/Feature/Inbox/TranscriptQueryTest.php` (ou onde está o provider) e, se precisar, `tests/Feature/Timeline/TicketTimelineTest.php`
+**Arquivos:** `app/Support/TicketEventText.php`, `app/Services/Inbox/TranscriptQuery.php`, `tests/Feature/Inbox/TranscriptQueryTest.php` e, se precisar, `tests/Feature/Timeline/TicketTimelineTest.php`
 **Testes que mudam:**
 - `TicketEventVerbTest` e `TicketTimelineTest::test_todo_tipo_gravado_pelo_app_tem_rotulo` exigem a lista completa e devem passar só com as entradas novas.
 - O `revisor-de-testes` confere antes.
@@ -2363,12 +2363,12 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 ## Tarefa 100: Ação `ReopenTicket` e `TicketPolicy::reopen`  [testes] [doubt]
 **Descrição:**
 - **Novo `app/Actions/Inbox/ReopenTicket.php`:** `__invoke(Ticket $ticket, User $by): bool`. A regra está no plano, seção "Arquitetura".
-- **Transação, nesta ordem:** `Ticket::lockOpening(contato, canal)` → `Sector::lockForReceiving(sector_id)` (se houver setor; nulo recusa) → ticket com `lockForUpdate`. A ação não toca a `BotSession`.
+- **Transação, nesta ordem:** `Ticket::lockOpening(contato, canal)` → `Sector::lockForReceiving(sector_id)` quando o ticket tem setor (setor que não recebe mais recusa; sem setor não há essa trava) → ticket com `lockForUpdate`. A ação não toca a `BotSession`.
 - **Recusa (falso, sem mudar nada):**
   - não está encerrado;
   - `closed_reason` `importado`/`mesclado`;
   - `reopenHours()` é 0 ou `closed_at` < `now() - N h`;
-  - existe ticket do par contato e canal com `id` maior ou com status ≠ `encerrado` (R2);
+  - existe ticket do par contato e canal com `id` maior (fora `importado`/`mesclado`) ou com status ≠ `encerrado` (R2);
   - setor não recebe;
   - `$by` inativo ou `! $by->canHandleSector(sector_id)`.
 - **Grava (um `forceFill`):**
@@ -2392,6 +2392,7 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
   - atendente de outro setor;
   - usuário inativo;
   - já reaberto (segundo clique).
+- [ ] Não bloqueiam (cenários de sucesso): ticket `importado` mais novo do par; ticket sem setor reaberto por atendente ativo.
 - [ ] O ticket aberto em outro canal do mesmo contato não bloqueia.
 - [ ] SLA (R1-A):
   - reaberto com o cliente sem resposta: depois de rodar o `SlaClock`, não há `sla_breached` e o `sla_due_at` conta da reabertura;
@@ -2400,7 +2401,7 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - [ ] Encerramento automático: depois da reabertura de um ticket fechado por inatividade, a rodada (`AutoCloseRun`) não o fecha de novo.
 - [ ] Desfazer: encerrar, reabrir e tentar desfazer o encerramento é recusado (cenário novo no provider `recusas` de `UndoTicketChangeTest`).
 - [ ] `TicketPolicyTest` ganha os cenários de `reopen`.
-**Verificação:** `php artisan test --filter='ReopenTicket|TicketPolicy|UndoTicketChange|SlaClock|AutoCloseRun|InboundTicket'`, PHPStan e Pint
+**Verificação:** `php artisan test --filter='ReopenTicket|TicketPolicy|UndoTicketChange|SlaClock|CloseInactiveTickets'`, PHPStan e Pint (os cenários de ingestão e de rodada do encerramento automático ficam no `ReopenTicketTest`)
 **Arquivos:** `app/Actions/Inbox/ReopenTicket.php` (novo), `app/Policies/TicketPolicy.php`, `tests/Feature/Inbox/ReopenTicketTest.php` (novo), `tests/Feature/Inbox/TicketPolicyTest.php`, `tests/Feature/Inbox/UndoTicketChangeTest.php`
 **Testes que mudam:** só ganham cenários.
 **Depende de:** 97, 98 e 99
@@ -2443,9 +2444,9 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - Histórico: com o painel aberto num ticket que é reaberto, o redesenho pelo `ticket.updated` fecha o painel sem erro, e o ticket sai da lista. Ao encerrar de novo, volta.
 **Critérios:**
 - [ ] Cenário novo em `AttendanceReportTest` (no provider existente, se houver).
-- [ ] Cenário novo no teste da página do Histórico.
-**Verificação:** `php artisan test --filter='AttendanceReport|History'`
-**Arquivos:** `tests/Feature/Reports/AttendanceReportTest.php`, o teste da página do Histórico (`tests/Feature/History/…`)
+- [ ] Cenário novo em `HistoryLiveTest`.
+**Verificação:** `php artisan test --filter='AttendanceReport|HistoryLive|HistoryPage|InboxClosedTab'`
+**Arquivos:** `tests/Feature/Reports/AttendanceReportTest.php`, `tests/Feature/History/HistoryLiveTest.php` (redesenho pelo `ticket.updated`)
 **Testes que mudam:** só ganham cenários.
 **Depende de:** 100
 **Tamanho:** S
