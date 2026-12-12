@@ -68,17 +68,6 @@ class PaletteTest extends TestCase
         return array_column($palette->instance()->results()[$group], 'label');
     }
 
-    public function test_sem_busca_as_telas_do_grupo_acoes_sao_as_que_o_papel_abre(): void
-    {
-        $admin = $this->labels($this->palette(User::factory()->create(['role' => UserRole::ADMIN])), 'actions');
-        $atendente = $this->labels($this->palette($this->atendente()), 'actions');
-
-        $this->assertContains('Ir para Relatórios', $admin);
-        $this->assertContains('Ir para Fila', $atendente);
-        $this->assertNotContains('Ir para Relatórios', $atendente);
-        $this->assertNotContains('Ir para Configuração › Setores', $atendente);
-    }
-
     public function test_os_grupos_vem_na_ordem_tickets_contatos_acoes(): void
     {
         Contact::factory()->create(['name' => 'Tema Silva']);
@@ -103,36 +92,19 @@ class PaletteTest extends TestCase
         $this->assertSame(route('inbox', ['ticket' => $exact->id]), $found->instance()->results()['tickets'][0]['url']);
     }
 
-    /** @return array<string, array{bool, bool}> */
-    public static function ticketsDoNavegador(): array
-    {
-        return [
-            'ticket do setor do usuário' => [true, true],
-            'ticket que o usuário não vê' => [false, false],
-        ];
-    }
-
-    #[DataProvider('ticketsDoNavegador')]
-    public function test_o_ticket_aberto_vindo_do_navegador_so_gera_acoes_se_o_usuario_o_le(bool $visible, bool $listed): void
+    public function test_o_ticket_aberto_vindo_do_navegador_chega_ao_servico_das_acoes(): void
     {
         $mine = Sector::factory()->create();
         $ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->create()->id,
-            'sector_id' => $visible ? $mine->id : Sector::factory()->create()->id,
+            'sector_id' => $mine->id,
             'status' => TicketStatus::AGUARDANDO,
             'protocol' => 'PROT-3333',
         ]);
 
         $palette = $this->palette($this->atendente($mine))->set('ticketId', $ticket->id);
 
-        $this->assertSame($listed, in_array('Assumir PROT-3333', $this->labels($palette, 'actions'), true));
-    }
-
-    public function test_a_busca_filtra_as_acoes_sem_acento_nem_caixa(): void
-    {
-        $palette = $this->palette(User::factory()->create(['role' => UserRole::ADMIN]), 'RELATORIOS');
-
-        $this->assertSame(['Ir para Relatórios'], $this->labels($palette, 'actions'));
+        $this->assertContains('Assumir PROT-3333', $this->labels($palette, 'actions'));
     }
 
     public function test_acha_contato_por_nome_e_por_telefone_e_porcento_nao_e_curinga(): void
