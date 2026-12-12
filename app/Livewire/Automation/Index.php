@@ -12,6 +12,7 @@ use App\Services\Bot\WorkflowTemplates;
 use DomainException;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
@@ -56,7 +57,7 @@ class Index extends Component
         ], [
             'template.in' => 'Escolha um dos modelos da lista.',
             'template.required' => 'Escolha um dos modelos da lista.',
-            'newName.required' => 'Dê um nome ao workflow.',
+            'newName.required' => 'Dê um nome à automação.',
             'newName.max' => 'O nome pode ter até 120 caracteres.',
         ]);
 
@@ -153,10 +154,22 @@ class Index extends Component
         $menuIds = Sector::query()->visibleInMenu()->pluck('id');
         $existingIds = Sector::query()->pluck('id');
 
+        // Estado e gatilho vêm das versões e dos canais já lidos: nenhuma consulta por cartão.
+        $channels = Channel::query()->orderBy('name')->get();
+        $linked = $channels->whereNotNull('workflow_id')->groupBy('workflow_id');
+
         return view('livewire.automation.index', [
             'workflows' => $workflows,
+            'states' => $workflows->mapWithKeys(fn (Workflow $workflow): array => [$workflow->id => match (true) {
+                $workflow->versions_count === 0 => 'Rascunho',
+                $linked->has($workflow->id) => 'Ativo',
+                default => 'Publicado',
+            }]),
+            'triggers' => $workflows->mapWithKeys(fn (Workflow $workflow): array => [$workflow->id => $linked->has($workflow->id)
+                ? 'Toda conversa nova no WhatsApp '.Arr::join($linked[$workflow->id]->pluck('name')->all(), ', ', ' e ')
+                : 'Sem canal: não atende nenhuma conversa nova']),
             'summaries' => $workflows->mapWithKeys(fn (Workflow $workflow): array => [$workflow->id => $this->summary($workflow->draft, $menuIds, $existingIds)]),
-            'channels' => Channel::query()->orderBy('name')->get(),
+            'channels' => $channels,
             'templates' => WorkflowTemplates::all(),
         ]);
     }
