@@ -2567,8 +2567,8 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
 **Tamanho:** S
 
 ### Checkpoint AN (106 e 107): atalhos na Fila
-- [x] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
-- [x] `conferente-visual` a 1280 (teclado) e a 390 (toque), claro e escuro:
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `conferente-visual` a 1280 (teclado) e a 390 (toque), claro e escuro:
   - J, J, J, K na Fila: cada um abre o card certo, o foco fica no card e nada é digitado no compositor;
   - R foca o campo sem escrever "r"; com o foco no campo, J/K/E/A/R são texto comum;
   - E na conversa da dona abre o diálogo Encerrar (não encerra); E em ticket de outro (atendente) e em encerrado não faz nada;
@@ -2579,7 +2579,7 @@ Plano: `tasks/plan.md`, seção "PR B". Especificação: `docs/redesenho/04-idei
   - "?" num teclado ABNT2 (com e sem AltGr) abre a lista;
   - celular: sem tooltip, nada quebra;
   - console limpo (CSP).
-- [x] `accessibility-engineering`: `aria-keyshortcuts`, diálogo "?" (nome, foco, Esc) e o interruptor (rótulo, estado).
+- [ ] `accessibility-engineering`: `aria-keyshortcuts`, diálogo "?" (nome, foco, Esc) e o interruptor (rótulo, estado).
 
 ## Tarefa 108: `App\Services\Search\PaletteActions`  [testes] [doubt]
 **Descrição:**
