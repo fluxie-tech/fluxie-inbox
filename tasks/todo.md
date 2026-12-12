@@ -2068,7 +2068,7 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
   - "Reconectando" (menos de 30 s, nenhum toast) não gera aviso;
   - um canal que volta com outro ainda caído também não: o texto do toast de queda é que muda.
 **Critérios:**
-- [ ] Cenários (data provider):
+- [x] Cenários (data provider):
   - queda curta → nada;
   - queda longa e volta → `server`;
   - queda longa com toast fechado e volta → `server`;
@@ -2076,7 +2076,7 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
   - dois canais, um volta → nada; o segundo volta → `whatsapp`;
   - F5 durante a queda, mais de 30 s fora e volta → `server`. Uma página que abre com o socket fora entra em `down` pelo `nextOffline`/`connectionPhase`, sem precisar ter conectado antes;
   - toast fechado, F5, volta antes de 30 s → nada (não apareceu neste carregamento).
-- [ ] O `toastKinds` e o `closedAfter` não mudam de regra (os testes atuais passam).
+- [x] O `toastKinds` e o `closedAfter` não mudam de regra (os testes atuais passam).
 **Verificação:** `node --test tests/js/alerts-rules.test.mjs`
 **Arquivos:** `resources/js/alerts-rules.js`, `tests/js/alerts-rules.test.mjs`
 **Testes que mudam:** `alerts-rules.test.mjs` ganha os cenários novos; os de `toastKinds` e `closedAfter` não mudam.
@@ -2086,13 +2086,13 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
 ## Tarefa 91: Conectado de novo: o aviso no toast
 **Descrição:** pergunta A3, escrita para a opção A. A ideia 6 é seguida com a adaptação do plano: o `alert-toast.js` usa a regra da 90 e troca o toast de queda pelo aviso `ok` no mesmo popover `x-alert-toast`, na camada de cima. Textos do documento: "Conectado de novo. As mensagens estão em dia." e "WhatsApp conectado de novo". Visual `ok` com `check-circle`, nas cores de token. Sem botão e sem roubar o foco.
 **Critérios:**
-- [ ] O aviso aparece no lugar do toast de queda, sem empurrar nada e sem empilhar com outro toast. Some em 4 s; com reduced-motion também fica 4 s e sai sem transição.
-- [ ] O leitor de tela anuncia uma vez:
+- [x] O aviso aparece no lugar do toast de queda, sem empurrar nada e sem empilhar com outro toast. Some em 4 s; com reduced-motion também fica 4 s e sai sem transição.
+- [x] O leitor de tela anuncia uma vez:
   - por uma região `role="status"` que já está no DOM, fora do popover fechado;
   - o texto é escrito uma vez e limpo ao sumir;
   - o de queda continua `role="alert"`;
   - o "WhatsApp voltou" de "Recentes" no sino não é falado de novo.
-- [ ] O `--alert-toast-h` acompanha o aviso, e o foco por Tab não fica sob ele.
+- [x] O `--alert-toast-h` acompanha o aviso, e o foco por Tab não fica sob ele.
 **Verificação:**
 - `tests/js` e build.
 - DevTools a 1280 e a 390 (toque), claro e escuro:
