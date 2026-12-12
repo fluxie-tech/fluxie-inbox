@@ -2739,8 +2739,8 @@ Plano: `tasks/plan.md`, seção "Ideia 5" (tabela de valores e contraste lá). E
 ## Tarefa 116: Miniaturas do Tema (Aparência) com a cor da empresa
 **Descrição:** `⚡appearance.blade.php`: nas três miniaturas, os retângulos hoje `#1763D1`/`#6FA8FF` passam a `class="fill-accent"`, dentro de `<g data-accent="{{ accentPalette()->value }}">` (claro) e `<g class="dark" data-accent="…">` (escuro; no "Sistema", nos dois `<g clip-path>` que já existem). O resto da miniatura segue em hex fixo.
 **Critérios:**
-- [ ] Com Fúcsia, as miniaturas Claro, Escuro e Sistema mostram o fúcsia claro e o escuro certos, com a página no claro e no escuro.
-- [ ] Com Oceano, ficam iguais às de hoje.
+- [x] Com Fúcsia, as miniaturas Claro, Escuro e Sistema mostram o fúcsia claro e o escuro certos, com a página no claro e no escuro.
+- [x] Com Oceano, ficam iguais às de hoje.
 **Verificação:** `php artisan test --filter=Appearance`, `npm run build`; Chrome.
 **Arquivos:** `resources/views/pages/settings/⚡appearance.blade.php`
 **Testes que mudam:** nenhum.
