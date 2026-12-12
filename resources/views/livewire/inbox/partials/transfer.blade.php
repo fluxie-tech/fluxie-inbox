@@ -9,7 +9,7 @@
             // O foco entra no setor marcado (o atual, ou o primeiro quando o atual não recebe e nada está marcado).
             $focusSectorId = $currentOutside ? null : ($transferSectorId ?? $sectors->first()?->id);
         @endphp
-        <form wire:submit="transfer" wire:loading.attr="aria-busy" wire:target="transfer" x-data="inboxModal" data-releases-panel class="space-y-5 transition-opacity data-loading:pointer-events-none data-loading:opacity-60">
+        <form wire:submit="transfer" x-data="inboxModal" data-releases-panel class="space-y-5 transition-opacity data-loading:pointer-events-none data-loading:opacity-60">
             <div>
                 <flux:heading level="2" size="lg" id="transfer-title">Transferir conversa</flux:heading>
                 <flux:subheading>{{ $ticket->contact->label() }} · {{ $ticket->protocol }}</flux:subheading>
@@ -72,7 +72,7 @@
                 <flux:button type="submit" size="sm" variant="primary">Transferir</flux:button>
             </div>
         </form>
-        {{-- Irmão do formulário: dentro dele (`aria-busy` durante o envio) o leitor de tela poderia segurar o aviso. --}}
+        {{-- Irmão do formulário, que não tem `aria-busy`: ele guarda regiões vivas (o aviso de rascunho) e o leitor de tela poderia segurar os avisos. --}}
         <p role="status" class="sr-only"><span wire:loading wire:target="transfer">Transferindo…</span></p>
     @endif
 </flux:modal>
