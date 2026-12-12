@@ -16,7 +16,7 @@
             <x-slot:skeleton><x-skeleton-rows shape="table" :rows="10" /></x-slot:skeleton>
 
             {{-- `autofocus` + `tabindex="-1"`: ao abrir, o foco entra no diálogo (o leitor de tela lê o nome dele pelo `aria-labelledby`) em vez de ficar no body. --}}
-            <div tabindex="-1" autofocus class="flex h-[80dvh] min-h-0 flex-col outline-none lg:h-dvh">
+            <div tabindex="-1" autofocus @if ($ticket === null && $ticketId === null) aria-busy="true" @endif class="flex h-[80dvh] min-h-0 flex-col outline-none lg:h-dvh">
                 @if ($ticket)
                     <header class="space-y-1 border-b border-line bg-surface pe-14 ps-4 pb-3 pt-5 lg:pt-4">
                         <h2 id="previous-ticket-title" class="font-mono text-base font-semibold text-ink"><span class="sr-only">Atendimento anterior </span>{{ $ticket->protocol }}</h2>
@@ -59,7 +59,7 @@
                     @if ($ticketId !== null)
                         <p role="status" class="px-4 text-sm text-ink-2">Este atendimento não está disponível.</p>
                     @else
-                        {{-- Antes de o ticket chegar a folha já mostra o esqueleto (no primeiro quadro, sem esperar o atraso do loading-region). --}}
+                        {{-- Antes de o ticket chegar a folha já mostra o esqueleto (no primeiro quadro, sem esperar o atraso do loading-region); o aria-busy da raiz acompanha, em vez de entrar ~170 ms depois com o wire:loading. --}}
                         <div aria-hidden="true" class="px-4 pt-3"><x-skeleton-rows shape="table" :rows="10" /></div>
                     @endif
                 @endif
