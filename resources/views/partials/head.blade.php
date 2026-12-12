@@ -30,6 +30,7 @@
 @fluxAppearance
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
+@stack('head')
 
 @if (auth()->check() && ! ($semFila ?? false))
     {{-- O servidor entrega as preferências; o módulo de alertas decide no navegador (resources/js/alerts.js). --}}

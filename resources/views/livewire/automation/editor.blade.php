@@ -6,8 +6,10 @@
     data-config="{{ json_encode($config, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) }}"
     x-on:keydown.window="shortcut($event)"
 >
-    {{-- O Alpine do editor só é carregado aqui. A página abre por carga completa (o link em automation/index não usa wire:navigate): o módulo executa antes do Livewire iniciar o Alpine e registra `flowEditor` em `alpine:init`. --}}
-    @vite('resources/js/flow-editor.js')
+    {{-- O módulo do editor vai para o <head>: na carga completa executa antes de o Alpine iniciar (`alpine:init`) e, no wire:navigate, o Livewire espera os scripts novos do <head> antes de trocar o <body>, então `flowEditor` já existe quando o x-data nasce. --}}
+    @push('head')
+        @vite('resources/js/flow-editor.js')
+    @endpush
 
     <x-desktop-only />
 
@@ -53,9 +55,12 @@
         </aside>
 
         {{-- O canvas é do Rete: o Livewire não pode reescrever o que está aqui dentro. --}}
-        <div class="relative min-w-0 flex-1">
+        <div class="relative min-w-0 flex-1" x-bind:aria-busy="loading">
+            {{-- Aviso ao leitor de tela: o role="status" fica sempre na página e só ganha o texto enquanto o canvas monta. --}}
+            <p role="status" class="sr-only" x-text="loading ? 'Carregando o editor…' : ''"></p>
             <p id="flow-keys-help" class="sr-only">Enter abre as propriedades do bloco, Delete o apaga e as setas o movem (com Shift, mais longe).</p>
             <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" aria-label="Canvas da automação"></div>
+            <x-flow-canvas-skeleton />
 
             <div class="absolute start-3 top-3 z-10 flex flex-wrap gap-1" role="toolbar" aria-label="Controles do canvas">
                 <flux:button size="xs" x-on:click="undo()" x-bind:disabled="failed || !canUndo">Desfazer</flux:button>
