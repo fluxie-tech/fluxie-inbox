@@ -36,6 +36,11 @@ export function shortcutFor(event) {
     return ACTIONS[String(event.key).toLowerCase()] ?? null;
 }
 
+/** O modo teclado (`data-key-nav`) dura enquanto a pessoa navega com J/K; Tab, Enter, R e as demais teclas devolvem o foco ao comportamento normal (abrir a conversa leva o foco ao campo). */
+export function keepsKeyNav(event) {
+    return ['j', 'k', 'shift', 'control', 'alt', 'meta', 'altgraph'].includes(String(event.key).toLowerCase());
+}
+
 /** Índice do card seguinte ou anterior, sem dar a volta; `current = -1` é "nenhum" (o anterior não leva a lugar nenhum) e lista vazia é -1. */
 export function stepCard(count, current, action) {
     if (count === 0) {
@@ -87,6 +92,10 @@ if (typeof document !== 'undefined') {
     document.addEventListener('pointerdown', () => document.body.removeAttribute('data-key-nav'));
 
     document.addEventListener('keydown', (event) => {
+        if (!keepsKeyNav(event)) {
+            document.body.removeAttribute('data-key-nav');
+        }
+
         if (!document.querySelector('[data-queue-keys]') || document.querySelector('dialog[open]')) {
             return;
         }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTypingTarget, shortcutFor, stepCard } from '../../resources/js/queue-keys.js';
+import { isTypingTarget, keepsKeyNav, shortcutFor, stepCard } from '../../resources/js/queue-keys.js';
 
 const press = (key, extra = {}) => ({ key, target: { tagName: 'BODY' }, ...extra });
 
@@ -65,4 +65,14 @@ test('passos pela lista não dão a volta, e sem atual o próximo é o primeiro'
     assert.equal(stepCard(3, -1, 'prev'), -1);
     assert.equal(stepCard(0, -1, 'next'), -1);
     assert.equal(stepCard(0, 0, 'prev'), -1);
+});
+
+test('o modo teclado só dura enquanto a pessoa navega com J/K (e segura Shift ou Ctrl); Tab, Enter e R devolvem o foco ao normal', () => {
+    for (const key of ['j', 'J', 'k', 'K', 'Shift', 'Control', 'Alt', 'Meta']) {
+        assert.equal(keepsKeyNav({ key }), true, key);
+    }
+
+    for (const key of ['Tab', 'Enter', 'r', 'R', 'e', 'a', '?', 'Escape', ' ']) {
+        assert.equal(keepsKeyNav({ key }), false, key);
+    }
 });
