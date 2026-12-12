@@ -9,7 +9,7 @@
             // O foco entra no setor marcado (o atual, ou o primeiro quando o atual não recebe e nada está marcado).
             $focusSectorId = $currentOutside ? null : ($transferSectorId ?? $sectors->first()?->id);
         @endphp
-        <form wire:submit="transfer" x-data="inboxModal" data-releases-panel class="space-y-5">
+        <form wire:submit="transfer" x-data="inboxModal" data-releases-panel class="space-y-5 transition-opacity data-loading:pointer-events-none data-loading:opacity-60">
             <div>
                 <flux:heading level="2" size="lg" id="transfer-title">Transferir conversa</flux:heading>
                 <flux:subheading>{{ $ticket->contact->label() }} · {{ $ticket->protocol }}</flux:subheading>
