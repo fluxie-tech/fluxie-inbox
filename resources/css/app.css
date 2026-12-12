@@ -357,10 +357,12 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
 
 /* Barras do celular (Tarefa 32): as telas descontam estas duas alturas (a barra inferior leva a área segura do aparelho). No desktop não há barra; dentro da conversa (Inbox e Histórico) o cabeçalho dela é o topo e o compositor fica colado embaixo, então as duas somem. */
 /* A barra superior é fixa (sticky): âncoras e o foco por Tab param abaixo dela. */
+/* O toast que fica (alert-toast.js) mede a altura que cobre embaixo em --alert-toast-h; o foco por Tab para acima dele. */
+html { scroll-padding-bottom: var(--alert-toast-h, 0px); }
 @media (width < 64rem) {
     html { scroll-padding-top: 3.5rem; }
     /* O mesmo para baixo: o foco por Tab não fica sob a barra inferior (que some com a conversa aberta). Mesma altura de --bottom-bar-h, que mora no body. */
-    html:not(:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open]))) { scroll-padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)); }
+    html:not(:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-open]))) { scroll-padding-bottom: max(calc(4.25rem + env(safe-area-inset-bottom, 0px)), var(--alert-toast-h, 0px)); }
 }
 body {
     --top-bar-h: 3.5rem;
@@ -439,6 +441,9 @@ ui-toast-group [data-flux-toast-dialog] { width: 100%; }
     position: absolute;
     inset: -2px 0;
 }
+/* A caixa de seleção do Flux tem 18 px: o ::before transparente leva a área clicável a 24 (o toque, abaixo, a leva a 44). */
+ui-checkbox { position: relative; }
+ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; width: 1.5rem; height: 1.5rem; transform: translate(-50%, -50%); }
 [data-flow-props] input[type="checkbox"]:not([data-flux-control]):not(.sr-only) {
     width: 1.5rem;
     height: 1.5rem;
@@ -887,6 +892,8 @@ html:has([data-page-layout]) {
     /* Transferir e Encerrar da folha de detalhes: 48 px (decisão 5), acima dos 44 da regra de cima. */
     :is(button, a).h-8.sheet-action { height: 3rem; }
     :is(input, select).h-8, :is(input, select).h-10 { height: 2.75rem; }
+    /* QR e Código de pareamento do cartão de canal (botões comuns, sem a classe do Flux). */
+    [data-pairing-method] { min-height: 2.75rem; }
     /* Código de duas etapas: a célula do Flux tem 32 px de largura (`w-8!`, que o `!important` em camada deixa acima de qualquer largura nossa; por isso `min-width`); no toque vai a 44, encolhendo só em telas de 320 px para os 6 caberem sob 16 px de margem. */
     [data-flux-otp] > div { min-width: clamp(2rem, calc((100vw - 4.5rem) / 6), 2.75rem); }
     :where(button, a).h-6, a.min-h-6, .urg-overdue, .bubble-action,
