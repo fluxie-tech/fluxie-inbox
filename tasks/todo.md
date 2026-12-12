@@ -2221,14 +2221,14 @@ Plano em `tasks/plan.md` (seção "Ideia 1"). Branch `feat/desfazer-transferir-e
   - no encerramento, reabre a conversa (`open()`), já que o `ticketId` foi zerado.
 - **Se recusou:** toast `warning` "Não dá mais para desfazer: o ticket mudou."
 **Critérios:**
-- [ ] Cenários (Livewire, data provider):
+- [x] Cenários (Livewire, data provider):
   - transferir e desfazer: o ticket volta e a conversa segue aberta;
   - encerrar e desfazer: o ticket volta aberto e selecionado;
   - id diferente do guardado: recusa;
   - outro usuário (componente de outra sessão): recusa;
   - depois de 10 s: recusa com o toast de aviso.
-- [ ] Transferir ou encerrar um ticket pendente não oferece a ação (o evento `toast-show` sai sem `action`).
-- [ ] Os fluxos atuais de transferir e encerrar não mudam (avisos de corrida, `notice`, fechar o painel).
+- [x] Transferir ou encerrar um ticket pendente não oferece a ação (o evento `toast-show` sai sem `action`).
+- [x] Os fluxos atuais de transferir e encerrar não mudam (avisos de corrida, `notice`, fechar o painel).
 **Verificação:** `php artisan test --filter='InboxRouting|InboxTest|InboxUndo|CloseWithSummary'`, PHPStan e Pint
 **Arquivos:** `app/Services/Inbox/TicketPanel.php`, `app/Livewire/Inbox/Inbox.php`, `tests/Feature/Livewire/InboxUndoTest.php` (novo) e, se o teste de toast atual quebrar, `tests/Feature/Livewire/InboxRoutingTest.php`
 **Testes que mudam:** `InboxRoutingTest`/`InboxTest` só se conferirem o `toast-show` inteiro, e o `revisor-de-testes` confere antes. Fora isso, nenhum: `TicketPanel::transfer()/close()` só é chamado pelo `Inbox`.
