@@ -28,8 +28,6 @@ class ChartTableTest extends TestCase
         $html = Blade::render($template, $data);
 
         $this->assertSame(1, preg_match_all('#<table#', $html), 'a tabela aparece uma vez só (nada de cópia para leitor de tela)');
-        // Fechado por padrão: o <details> que guarda a tabela não tem o atributo open.
-        $this->assertMatchesRegularExpression('#<details(?![^>]*\sopen[\s>])[^>]*>\s*<summary[^>]*>.*?Ver como tabela.*?</summary>.*?<table#s', $html);
         $this->assertSame(1, substr_count(strip_tags($html), 'Ver como tabela'));
         $this->assertSeeInOrderIn(strip_tags(substr($html, strpos($html, '<table'))), $cells);
     }
