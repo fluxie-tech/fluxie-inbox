@@ -21,12 +21,12 @@ class ContactCardDataTest extends TestCase
     public static function modos(): array
     {
         return [
-            'inbox, aberto' => [true, false, false, null, true],
-            'inbox, encerrado' => [true, false, true, 'historico', false],
-            'histórico, aberto' => [true, true, false, 'inbox', false],
-            'histórico, encerrado' => [true, true, true, 'historico', false],
-            'contatos, aberto' => [false, false, false, 'inbox', false],
-            'contatos, encerrado' => [false, false, true, 'historico', false],
+            'inbox, aberto' => [true, false, false, null, true, false],
+            'inbox, encerrado' => [true, false, true, null, false, true],
+            'histórico, aberto' => [true, true, false, 'inbox', false, false],
+            'histórico, encerrado' => [true, true, true, 'historico', false, false],
+            'contatos, aberto' => [false, false, false, 'inbox', false, false],
+            'contatos, encerrado' => [false, false, true, 'historico', false, false],
         ];
     }
 
@@ -41,7 +41,7 @@ class ContactCardDataTest extends TestCase
     }
 
     #[DataProvider('modos')]
-    public function test_link_do_atendimento_anterior_segue_o_modo_da_ficha(bool $compact, bool $readonly, bool $closed, ?string $route, bool $select): void
+    public function test_link_do_atendimento_anterior_segue_o_modo_da_ficha(bool $compact, bool $readonly, bool $closed, ?string $route, bool $select, bool $preview): void
     {
         [$contact, $channel, $sector, $agent] = $this->scene();
         $ticket = fn (array $attributes): Ticket => Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $contact->id, 'sector_id' => $sector->id, ...$attributes]);
@@ -57,7 +57,7 @@ class ContactCardDataTest extends TestCase
             'inbox' => route('inbox', ['ticket' => $past->id]),
             null => null,
         };
-        $this->assertSame(['mine' => true, 'href' => $expected, 'select' => $select], $link);
+        $this->assertSame(['mine' => true, 'href' => $expected, 'select' => $select, 'preview' => $preview], $link);
     }
 
     public function test_ticket_que_o_usuario_nao_le_nao_tem_link(): void
@@ -71,7 +71,7 @@ class ContactCardDataTest extends TestCase
 
         $data = app(ContactCardData::class)->for($contact, null, $agent, false, false);
 
-        $this->assertSame(['mine' => false, 'href' => null, 'select' => false], $data['links'][$hidden->id]);
+        $this->assertSame(['mine' => false, 'href' => null, 'select' => false, 'preview' => false], $data['links'][$hidden->id]);
     }
 
     public static function atendentes(): array

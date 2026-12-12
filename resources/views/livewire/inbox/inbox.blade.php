@@ -92,6 +92,9 @@
 
     <livewire:inbox.new-conversation defer :key="'new-conversation'" />
 
+    {{-- A folha do atendimento anterior (aberta pelo cartão de "Atendimentos anteriores"): fora do <aside> dos detalhes, que some e volta com a conversa. --}}
+    <livewire:inbox.previous-ticket :key="'previous-ticket'" />
+
     {{-- Detalhes --}}
     @if ($ticket)
         <x-ticket-details :ticket="$ticket" :tz="$tz" :can-transfer="$canTransfer" :can-close="$canClose" />

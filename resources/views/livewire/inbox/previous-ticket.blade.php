@@ -1,8 +1,64 @@
-{{-- A folha do atendimento anterior; o desenho (cabeçalho, transcrição, rodapé) vem na tarefa 87. --}}
+{{-- A folha do atendimento anterior (só leitura): abre por cima da conversa, sem trocar o ticket do Inbox. O gatilho (contact-card-compact-more) abre o modal na hora e avisa este componente, que lê o ticket; a transcrição é a do Histórico (`inbox.transcript` com `readonly`). --}}
+@php
+    $tz = config('app.display_timezone');
+@endphp
+
 <div>
-    @if ($ticket)
-        <p>{{ $ticket->protocol }}</p>
-    @elseif ($ticketId !== null)
-        <p role="status">Este atendimento não está disponível.</p>
-    @endif
+    {{-- 640 px a partir de `lg` (a largura do painel do Histórico); abaixo é a folha da Fase 3 (sheet-history.js). Sem padding do flyout: o cabeçalho, a conversa e o rodapé ocupam a altura toda. --}}
+    <flux:modal name="previous-ticket" variant="flyout" position="right" class="sheet w-full p-0! max-lg:max-w-none lg:max-w-[40rem]" data-testid="previous-ticket-sheet" :closable="false">
+        <x-flyout-close />
+
+        {{-- O `inboxModal` dá ao diálogo o nome do primeiro h2 com id (o Flux não dá); não há campo, então nada barra o Esc. --}}
+        <div x-data="inboxModal" class="contents">
+        <x-loading-region target="show">
+            <x-slot:skeleton><x-skeleton-rows shape="table" :rows="10" /></x-slot:skeleton>
+
+            <div class="flex h-[80dvh] min-h-0 flex-col lg:h-dvh">
+                @if ($ticket)
+                    <header class="space-y-1 border-b border-line bg-surface pe-14 ps-4 pb-3 pt-5 lg:pt-4">
+                        <h2 id="previous-ticket-title" class="font-mono text-base font-semibold text-ink">{{ $ticket->protocol }}</h2>
+                        <p class="text-xs text-ink-2">
+                            Aberto em {{ $ticket->opened_at->timezone($tz)->format('d/m/Y \à\s H:i') }}
+                            · encerrado em {{ $ticket->closed_at?->timezone($tz)->format('d/m/Y \à\s H:i') }}@if ($closer) por {{ $closer }}@endif
+                        </p>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
+                            <span><span class="sr-only">Setor: </span>{{ $ticket->sector?->name ?? 'Fila geral' }}</span>
+                            @if ($ticket->closeReason)
+                                <x-status-badge tone="neutral">{{ $ticket->closeReason->name }}</x-status-badge>
+                            @elseif ($ticket->closed_reason)
+                                <x-status-badge tone="neutral">{{ $ticket->closed_reason->label() }}</x-status-badge>
+                            @endif
+                        </div>
+                        @if ($ticket->close_summary)
+                            <p class="text-xs break-words whitespace-pre-wrap text-ink-3">{{ $ticket->close_summary }}</p>
+                        @endif
+                    </header>
+
+                    @if ($hasMore)
+                        <div class="border-b border-warn-line bg-warn-soft px-4 py-2 text-xs text-warn" role="status">
+                            Mostrando as últimas {{ $limit }} mensagens desta conversa.
+                        </div>
+                    @endif
+
+                    {{-- A mesma coluna rolável do Histórico: a conversa começa colada embaixo. --}}
+                    <div class="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto bg-talk px-4 py-4">
+                        <div data-testid="reading-column" class="w-full has-[[data-empty-state]]:flex has-[[data-empty-state]]:min-h-full has-[[data-empty-state]]:flex-col">
+                            @include('livewire.inbox.transcript', ['conversation' => $conversation, 'quoted' => $quoted, 'tz' => $tz, 'readonly' => true])
+                        </div>
+                    </div>
+
+                    <footer class="flex justify-end border-t border-line bg-surface px-4 py-2 max-lg:pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
+                        {{-- `wire:navigate` dispara `livewire:navigate`, e o sheet-history.js fecha a folha antes de a tela trocar (`leaveDialog`). --}}
+                        <flux:button size="sm" variant="subtle" icon-trailing="arrow-top-right-on-square" :href="route('historico', ['ticketId' => $ticket->id])" wire:navigate>Abrir no Histórico</flux:button>
+                    </footer>
+                @else
+                    <h2 id="previous-ticket-title" class="px-4 pb-1 pt-5 text-base font-semibold text-ink lg:pt-4">Atendimento anterior</h2>
+                    @if ($ticketId !== null)
+                        <p role="status" class="px-4 text-sm text-ink-2">Este atendimento não está disponível.</p>
+                    @endif
+                @endif
+            </div>
+        </x-loading-region>
+        </div>
+    </flux:modal>
 </div>

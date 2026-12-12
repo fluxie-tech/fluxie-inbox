@@ -1985,17 +1985,17 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
 - **Rodapé:** link discreto "Abrir no Histórico" (`route('historico', ['ticketId' => …])`, `wire:navigate`).
 - **O que não fazer:** não aninhar `x-ticket-details` nem duplicar a transcrição.
 **Critérios:**
-- [ ] No `ContactCardDataTest::modos`, só o cenário "inbox, encerrado" muda (de `historico` para a folha); os outros cinco ficam iguais.
-- [ ] Clicar num anterior encerrado abre a folha sobre a conversa atual, com retorno em até 100 ms (esqueleto ou cartão esmaecido com `aria-busy`) e sem quadro vazio. A Fila e a conversa não recarregam.
-- [ ] Fechar (X, Esc, véu, arrastar; Voltar a 390) volta à mesma conversa, com rascunho, anexos e rolagem intactos e o foco no cartão que abriu.
+- [x] No `ContactCardDataTest::modos`, só o cenário "inbox, encerrado" muda (de `historico` para a folha); os outros cinco ficam iguais.
+- [x] Clicar num anterior encerrado abre a folha sobre a conversa atual, com retorno em até 100 ms (esqueleto ou cartão esmaecido com `aria-busy`) e sem quadro vazio. A Fila e a conversa não recarregam.
+- [x] Fechar (X, Esc, véu, arrastar; Voltar a 390) volta à mesma conversa, com rascunho, anexos e rolagem intactos e o foco no cartão que abriu.
   - A 390, com a folha de detalhes aberta, a folha nova abre por cima.
   - O Voltar fecha primeiro a nova, depois a de detalhes.
-- [ ] Acessibilidade:
+- [x] Acessibilidade:
   - título da folha como nome acessível;
   - foco preso na folha;
   - X e "Abrir no Histórico" com 44 px no toque e foco visível.
-- [ ] Sem ids repetidos na página com as duas transcrições. O console fica sem erro de autorização de canal: o `ticketChannel` do `@include` segura o `private-ticket.N` do anterior enquanto a folha existe, e o canal da conversa atual continua.
-- [ ] "Abrir no Histórico" fecha a folha antes de navegar (`leaveDialog`).
+- [x] Sem ids repetidos na página com as duas transcrições. O console fica sem erro de autorização de canal: o `ticketChannel` do `@include` segura o `private-ticket.N` do anterior enquanto a folha existe, e o canal da conversa atual continua.
+- [x] "Abrir no Histórico" fecha a folha antes de navegar (`leaveDialog`).
 **Verificação:**
 - `node --test tests/js/ticket-details-trap.test.mjs tests/js/inbox-history.test.mjs tests/js/sheet-history.test.mjs` e a suíte.
 - DevTools a 1280 e a 390 com toque, claro e escuro.
