@@ -8,7 +8,6 @@ use App\Services\Waha\WebhookSignature;
 use App\Support\LazyLoadingWatch;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -38,18 +37,6 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureGates();
         $this->configureRateLimiting();
-        $this->configureDevCommands();
-    }
-
-    /** O `php artisan dev` sobe `queue:listen` sem `--queue`, e a fila `realtime` não rodaria: usa a mesma lista do README. */
-    protected function configureDevCommands(): void
-    {
-        if (! app()->isLocal()) {
-            return;
-        }
-
-        // Mesmo nome do padrão: o registro do app (prioridade maior) o substitui.
-        DevCommands::artisan('queue:listen --tries=1 --timeout=0 --queue=outbound,inbound,realtime,default,google,history,media,bot', 'queue');
     }
 
     protected function configureRateLimiting(): void
