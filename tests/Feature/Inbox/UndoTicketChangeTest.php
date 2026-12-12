@@ -8,6 +8,7 @@ use App\Actions\Inbox\TransferTicket;
 use App\Actions\Inbox\UndoTicketChange;
 use App\Enums\ClosedReason;
 use App\Enums\MessageDirection;
+use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Channel;
@@ -140,6 +141,8 @@ class UndoTicketChangeTest extends TestCase
             'evento posterior' => ['transferir', 'evento_posterior'],
             'acao feita em ticket pendente' => ['transferir', 'pendente'],
             'setor de origem apagado' => ['transferir', 'setor_apagado'],
+            'setor de origem que deixou de receber tickets' => ['transferir', 'setor_sem_receber'],
+            'outro ticket aberto do mesmo contato, sem mensagem nova' => ['encerrar', 'outro_aberto'],
             'dono anterior inativo' => ['reatribuir_por_outro', 'dono_inativo'],
             'evento sem ator' => ['encerrar_sem_ator', 'sem_ator'],
         ];
@@ -164,6 +167,8 @@ class UndoTicketChangeTest extends TestCase
             'outro_usuario' => $by = $this->other,
             'evento_posterior' => TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'tag_added', 'actor_user_id' => $this->owner->id]),
             'setor_apagado' => $this->vendas->delete(),
+            'setor_sem_receber' => $this->vendas->update(['status' => SectorStatus::DESATIVADO]),
+            'outro_aberto' => Ticket::factory()->create(['contact_id' => $ticket->contact_id, 'channel_id' => $ticket->channel_id, 'status' => TicketStatus::AGUARDANDO]),
             'dono_inativo' => $this->owner->update(['active' => false]),
             'pendente', 'sem_ator' => null,
         };
