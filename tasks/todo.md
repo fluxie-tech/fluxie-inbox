@@ -1919,3 +1919,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 ## Para depois (anotado pelo dono em 12/12; não começar sem pedido)
 - [ ] Atendimento anterior aberto pela coluna da direita da conversa (ex.: ticket 15 no staging): hoje sai da Fila, vai para o Histórico e abre lá a folha do ticket anterior. Deve abrir só a folha/painel lateral com o histórico do atendimento anterior por cima da conversa atual; ao fechar, continua na Fila com a mesma conversa aberta (sem trocar de página nem perder rascunho/rolagem).
 - [ ] Editor da Automação: avisar ao sair com alterações não salvas (antes e depois do wire:navigate o rascunho não salvo some sem aviso).
+
+### Ajustes da conferência rc.2 (12/12)
+- [x] Esqueleto de Auditoria, Histórico, Relatórios e Contatos só depois de 1 s (`.delay.longest` no `loading-region`); esmaecido, `aria-busy` e `role="status"` seguem em 100 ms.
+- [x] Abas da Fila (`data-test="queue-tabs"`) ganham os 44 px no toque pelo mesmo `::before` do segmentado de Relatórios e da densidade; no desktop nada muda.
+- [x] Celular: o esqueleto da conversa entra no mesmo quadro da coluna (`x-bind:hidden` no lugar de `x-show`, que mostra só no `requestAnimationFrame` seguinte).
