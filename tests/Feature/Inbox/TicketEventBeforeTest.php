@@ -81,4 +81,23 @@ class TicketEventBeforeTest extends TestCase
 
         $this->assertSame($expected, $ticket->events()->where('type', $type)->sole()->payload['before']);
     }
+
+    /** @return array<string, array{string}> */
+    public static function acoesSemAtor(): array
+    {
+        return ['encerrar sem ator' => ['closed'], 'transferir sem ator' => ['transferred']];
+    }
+
+    #[DataProvider('acoesSemAtor')]
+    public function test_acao_sem_ator_nao_grava_retrato_porque_nunca_se_desfaz(string $type): void
+    {
+        $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
+        Message::factory()->create(['ticket_id' => $ticket->id]);
+
+        $type === 'closed'
+            ? (new CloseTicket)($ticket, null)
+            : (new TransferTicket)($ticket, null, Sector::factory()->create());
+
+        $this->assertArrayNotHasKey('before', $ticket->events()->where('type', $type)->sole()->payload ?? []);
+    }
 }

@@ -46,7 +46,7 @@ class CloseTicket
                     'ticket_id' => $ticket->id,
                     'type' => 'closed',
                     'actor_user_id' => $user?->id,
-                    'payload' => array_filter(['reason' => $reason->value, 'close_reason_id' => $closeReason?->id, 'summary' => $summary, 'before' => $locked === null ? null : TicketUndoSnapshot::of($locked, closing: true)]),
+                    'payload' => array_filter(['reason' => $reason->value, 'close_reason_id' => $closeReason?->id, 'summary' => $summary, 'before' => $locked === null || $user === null ? null : TicketUndoSnapshot::of($locked, closing: true)]),
                 ]);
                 TicketUpdated::dispatch($ticket->refresh());
             }

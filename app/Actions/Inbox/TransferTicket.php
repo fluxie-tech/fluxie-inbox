@@ -103,7 +103,7 @@ class TransferTicket
                 'to_sector' => $to->id,
                 'from_user' => $locked?->assigned_user_id,
                 'note' => $note,
-                'before' => $locked === null ? null : TicketUndoSnapshot::of($locked),
+                'before' => $locked === null || $actor === null ? null : TicketUndoSnapshot::of($locked),
             ], fn ($value) => $value !== null),
         ]);
     }
