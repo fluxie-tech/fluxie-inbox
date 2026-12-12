@@ -2727,9 +2727,9 @@ Plano: `tasks/plan.md`, seção "Ideia 5" (tabela de valores e contraste lá). E
 - `partials/head.blade.php`: `theme-color` claro = `accentPalette()->themeColor()` (o escuro segue `#0D131D`).
 - Bundle (`resources/js/app.js` ou módulo pequeno importado nele, no padrão dos outros): `window.addEventListener('accent-changed', (e) => { document.documentElement.dataset.accent = e.detail.palette })`. Sem Alpine.
 **Critérios:**
-- [ ] Admin escolhe Roxo em Empresa: a página inteira (menu, botões, foco) muda na hora, sem recarregar; navegar com `wire:navigate` mantém o Roxo.
-- [ ] Outro usuário logado vê o Roxo na próxima navegação; a tela de login mostra o Roxo.
-- [ ] Página de erro (ex.: 404 sem login) continua Oceano; console limpo (CSP).
+- [x] Admin escolhe Roxo em Empresa: a página inteira (menu, botões, foco) muda na hora, sem recarregar; navegar com `wire:navigate` mantém o Roxo.
+- [x] Outro usuário logado vê o Roxo na próxima navegação; a tela de login mostra o Roxo.
+- [x] Página de erro (ex.: 404 sem login) continua Oceano; console limpo (CSP).
 **Verificação:** `php artisan test --filter='Sidebar|LoginScreen|ErrorPages|Appearance'` (passam sem ajuste), `npm run build`; Chrome conforme os critérios.
 **Arquivos:** `resources/views/layouts/app/sidebar.blade.php`, `resources/views/layouts/auth/simple.blade.php`, `resources/views/partials/head.blade.php`, `resources/js/app.js`
 **Testes que mudam:** nenhum (o valor já é coberto na 114; o atributo é marcação, conferida no Chrome).
