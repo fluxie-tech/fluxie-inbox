@@ -1769,8 +1769,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Encerramento automático (página própria): interruptor, "depois de N horas sem resposta do cliente", só no horário de atendimento, aviso antes e mensagem de despedida, como hoje; prévia da mensagem em bolha (decisão 32, B) que acompanha o texto.
 - "Motivo usado" não entra (função nova).
 **Critérios:**
-- [ ] Tudo grava como hoje; a prévia mostra o texto digitado com as quebras de linha.
-- [ ] A 390 a prévia cabe sem rolagem horizontal.
+- [x] Tudo grava como hoje; a prévia mostra o texto digitado com as quebras de linha (e o contador N / 500).
+- [x] A 390 a prévia cabe sem rolagem horizontal.
 **Verificação:** `--filter "ClosingPage|AutoClosePage|AutoCloseSettings|ChildKeys"`; DevTools.
 **Arquivos:** `livewire/settings/closing.blade.php`, `livewire/settings/auto-close.blade.php`, um componente de prévia em bolha (`components/bubble-preview.blade.php`), `app.css`
 **Depende de:** 76b
