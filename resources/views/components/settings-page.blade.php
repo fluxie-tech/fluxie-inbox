@@ -1,8 +1,7 @@
 @props(['route', 'title', 'subtitle' => null, 'groups' => null, 'label' => 'Configuração', 'width' => 'form'])
 
 {{-- A rota vem do chamador: numa ação do Livewire a requisição é `livewire/update`, e o nome da rota atual não serve.
-     Abas de lista usam `width="wide"` (largura toda); as de formulário param em max-w-4xl; `split` (painéis em duas
-     colunas em 2xl) é max-w-4xl e passa a max-w-7xl em 2xl; `account` (Minha conta) é uma coluna de 640 px. --}}
+     Toda a Configuração é uma coluna de 720 px (`form`, decisão 31); `account` (Minha conta) é uma coluna de 640 px. --}}
 @php
     $groups ??= app(\App\Support\Navigation::class)->settingsGroups(auth()->user());
     // Um grupo só (Minha conta, 4 itens): abaixo de `sm` o item perde o ícone e encolhe o espaço, para os quatro caberem a 390 px sem rolar; a faixa só sobra 8 px à direita.
@@ -39,7 +38,7 @@
         </flux:navlist>
     @endif
 
-    <section @class(['w-full min-w-0 flex-1', 'max-w-4xl' => ! in_array($width, ['wide', 'account']), 'max-w-160' => $width === 'account', '2xl:max-w-7xl' => $width === 'split'])>
+    <section @class(['w-full min-w-0 flex-1', 'max-w-180' => $width !== 'account', 'max-w-160' => $width === 'account'])>
         <x-page-header :title="$title" :subtitle="$subtitle">@isset($actions){{ $actions }}@endisset</x-page-header>
 
         {{ $slot }}

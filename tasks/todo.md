@@ -1639,8 +1639,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Abas do submenu com 44 px no toque (pendência: hoje `h-10`).
 - Cada tela com título, uma frase e seções em cartões (`x-panel`); salvar por seção onde hoje há botão global no fim.
 **Critérios:**
-- [ ] A 1280 e a 1920, nenhuma tela de Configuração passa de 720 px de conteúdo; tabela larga vira card ou rola dentro do cartão.
-- [ ] A 390, um só respiro lateral e abas de 44 px no toque.
+- [x] A 1280 e a 1920, nenhuma tela de Configuração passa de 720 px de conteúdo; tabela larga vira card ou rola dentro do cartão.
+- [x] A 390, um só respiro lateral e abas de 44 px no toque.
 **Verificação:** `--filter "SettingsPage|SplitLayout|SettingsForms"`; DevTools em todas as telas de Configuração como admin.
 **Arquivos:** `components/settings-page.blade.php` e o atributo `width` nas telas que usam `wide`/`split` (só a chamada)
 **Testes que mudam:** `SplitLayoutTest` (marcação do `split`: sair), `SettingsPageTest`.

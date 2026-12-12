@@ -1,4 +1,4 @@
-<x-settings-page route="configuracoes.setores" title="Setores" subtitle="Ativo aparece no menu e recebe tickets. Fora do menu não aparece no menu, mas continua recebendo transferências. Desativado não recebe nada novo; o histórico permanece. Só dá para apagar um setor sem uso." width="wide">
+<x-settings-page route="configuracoes.setores" title="Setores" subtitle="Ativo aparece no menu e recebe tickets. Fora do menu não aparece no menu, mas continua recebendo transferências. Desativado não recebe nada novo; o histórico permanece. Só dá para apagar um setor sem uso.">
     <div class="mt-6 space-y-5">
         <x-panel title="Novo setor">
             <form wire:submit="create($wire.newName)" class="flex flex-wrap items-start gap-2 p-4">
