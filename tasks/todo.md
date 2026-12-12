@@ -1827,8 +1827,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Sistema: versão em mono, "Você está na última versão" ou "Versão X disponível" com notas e "Atualizar" (com `restart-overlay`); token e "Zerar sistema" continuam, com a mesma confirmação por palavra.
 - Outra opção: B troca a palavra digitada por `x-confirm-dialog` (muda a proteção: [doubt] e testes de restauração).
 **Critérios:**
-- [ ] Restaurar, atualizar e zerar continuam exigindo a palavra; o texto da perda mostra a data certa do backup escolhido.
-- [ ] Nenhuma ação destrutiva sai sem confirmação; o resto (baixar, enviar .dump, bancos guardados) funciona como hoje.
+- [x] Restaurar, atualizar e zerar continuam exigindo a palavra; o texto da perda mostra a data certa do backup escolhido.
+- [x] Nenhuma ação destrutiva sai sem confirmação; o resto (baixar, enviar .dump, bancos guardados) funciona como hoje.
 **Verificação:** `--filter "BackupsPage|BackupsRestore|SystemPage|ResetSystemPage|SystemUpdate"`; DevTools como admin (sem confirmar a restauração no banco real).
 **Arquivos:** `livewire/settings/backups.blade.php`, `livewire/settings/system.blade.php`
 **Testes que mudam:** `BackupsRestoreTest` (se conferir o texto da confirmação).
