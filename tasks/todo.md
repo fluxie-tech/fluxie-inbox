@@ -1841,6 +1841,16 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [ ] Doubt-driven sobre a 83 (a palavra digitada continua protegendo).
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como admin: Canais (estados e QR), Google, Empresa (prévias), Retenção, Backup e Sistema (diálogos de confirmação abertos, sem confirmar).
 
+### Correções do checkpoint AD (12/12)
+
+- [x] 1. QR e Código de pareamento com 44 px no toque (conferido a 390).
+- [x] 2. Toast que fica: `--alert-toast-h` entra no scroll-padding-bottom (Tab em Canais a 390 com canal caído: nenhum foco sob o toast).
+- [x] 3. Textos: crases (Backup), "Ainda não consultado" (Sistema), "Passaram do prazo: 0 anexos" (Retenção), "Google Contatos".
+- [x] 4. Caixa de seleção com 24 px clicáveis no desktop (interruptor já tinha 24; conferido por elementFromPoint).
+- [x] 5. Confirmação de apagar canal (e das outras ações do cartão) em perigo.
+- [x] 6. Ficha de Contatos: Fechar primeiro (x-flyout-close), foco no modal nativo (mesmo comportamento do painel de Etiquetas).
+- [x] Extras: pint no GoogleConnectionTest; sem ids repetidos na Fila a 1280 e a 390.
+
 ### Checkpoint final (fim da Fase 4)
 - [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
 - [ ] `accessibility-engineering` em 1280 e em 390 com toque: Tab percorre cada tela sem perder o foco; leitor de tela nas tabelas que viram card, nos gráficos ("Ver como tabela"), no sino ("Agora" e ponto), no toast que fica e nos estados de erro; `prefers-reduced-motion` sem animação.
