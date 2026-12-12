@@ -40,27 +40,27 @@
         @if ($data['waiting'] === [])
             <x-empty-state icon="clock" title="Ninguém perto nem além do SLA agora." />
         @else
-            <div class="overflow-x-auto">
-                <flux:table class="w-full min-w-[52rem]">
-                    <caption class="sr-only">Aguardando resposta além do SLA</caption>
-                    <flux:table.columns class="bg-canvas">
-                        <flux:table.column class="px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Cliente</span></flux:table.column>
+            {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada espera é um card (nada corta a 390 nem a 768); de `lg` para cima as colunas cabem sem rolar. --}}
+            <div class="overflow-x-auto max-lg:p-4">
+                <flux:table role="table" aria-label="Aguardando resposta além do SLA" class="table-cards w-full">
+                    <thead role="rowgroup" class="bg-canvas" data-flux-columns><tr role="row">
+                        <flux:table.column role="columnheader" class="lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Cliente</span></flux:table.column>
                         {{-- Larguras medidas nas fontes: data mono de 14 px = 92 px, selo "Perto de estourar" = 128 px (mais o px-4 da célula). --}}
-                        <flux:table.column class="w-28 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Setor</span></flux:table.column>
-                        <flux:table.column class="w-32 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Responsável</span></flux:table.column>
-                        <flux:table.column class="w-32 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Esperando desde</span></flux:table.column>
-                        <flux:table.column class="w-32 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Limite</span></flux:table.column>
-                        <flux:table.column class="w-40 px-4! border-line!"><span class="text-xs font-semibold text-ink-3">Situação</span></flux:table.column>
-                    </flux:table.columns>
-                    <flux:table.rows>
+                        <flux:table.column role="columnheader" class="lg:w-24 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Setor</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:w-28 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Responsável</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:w-32 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Esperando desde</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:w-32 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Limite</span></flux:table.column>
+                        <flux:table.column role="columnheader" class="lg:w-40 lg:px-4! border-line! whitespace-normal"><span class="text-xs font-semibold text-ink-3">Situação</span></flux:table.column>
+                    </tr></thead>
+                    <flux:table.rows role="rowgroup">
                         @foreach ($data['waiting'] as $row)
-                            <flux:table.row>
-                                <flux:table.cell class="px-4! py-[11px] border-line!"><a href="{{ route('inbox') }}" wire:navigate class="block min-h-6 truncate text-sm leading-6 text-ink underline-offset-2 hover:underline [@media(hover:none)]:leading-11" title="{{ $row['contact'] }}">{{ $row['contact'] }}</a></flux:table.cell>
-                                <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink-2" title="{{ $row['sector'] ?? 'Fila geral' }}">{{ $row['sector'] ?? 'Fila geral' }}</span></flux:table.cell>
-                                <flux:table.cell class="px-4! py-[11px] border-line!"><span class="block truncate text-sm text-ink-2" title="{{ $row['agent'] ?? '—' }}">{{ $row['agent'] ?? '—' }}</span></flux:table.cell>
-                                <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink-2">{{ $row['since']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
-                                <flux:table.cell class="px-4! py-[11px] border-line!"><span class="tabular-nums text-sm text-ink-2">{{ $row['due']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
-                                <flux:table.cell class="px-4! py-[11px] border-line!">
+                            <flux:table.row role="row">
+                                <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><a href="{{ route('inbox') }}" wire:navigate class="block min-h-6 truncate text-sm leading-6 text-ink underline-offset-2 hover:underline [@media(hover:none)]:leading-11" title="{{ $row['contact'] }}">{{ $row['contact'] }}</a></flux:table.cell>
+                                <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Setor</span><span class="truncate text-sm text-ink-2 max-lg:inline-block max-lg:align-bottom lg:block" title="{{ $row['sector'] ?? 'Fila geral' }}">{{ $row['sector'] ?? 'Fila geral' }}</span></flux:table.cell>
+                                <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Responsável</span><span class="truncate text-sm text-ink-2 max-lg:inline-block max-lg:align-bottom lg:block" title="{{ $row['agent'] ?? '—' }}">{{ $row['agent'] ?? '—' }}</span></flux:table.cell>
+                                <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Esperando desde</span><span class="tabular-nums text-sm text-ink-2">{{ $row['since']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
+                                <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!"><span class="table-cards-label" aria-hidden="true">Limite</span><span class="tabular-nums text-sm text-ink-2">{{ $row['due']->timezone(config('app.display_timezone'))->format('d/m H:i') }}</span></flux:table.cell>
+                                <flux:table.cell role="cell" class="lg:px-4! lg:py-[11px] border-line!">
                                     <x-status-badge :tone="$row['state'] === 'estourou' ? 'danger' : 'warn'">{{ $row['state'] === 'estourou' ? 'SLA estourado' : 'Perto de estourar' }}</x-status-badge>
                                 </flux:table.cell>
                             </flux:table.row>

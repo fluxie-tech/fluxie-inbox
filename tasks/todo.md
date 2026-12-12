@@ -1527,6 +1527,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** M
 
 ### Checkpoint Y (66 a 68b): Relatórios
+- [x] (Correção do checkpoint Y, 11/12) Mapa de calor no claro: `@theme static` emite `heat-1…5` (e todos os tokens de cor; conferido no build: 42 de 42 no `:root`); linhas dos gráficos de barras com 44 px no toque (`min-height` em `[data-chart-row]`); Esc fecha a dica aberta só pelo mouse (listener na `window`, captura); mapa cabe a 360 px e a tabela "Aguardando…" vira card abaixo de `lg` e cabe de 1024 em diante, sem rolagem interna.
 - [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como supervisor: período fixo e variação (66), os quatro gráficos (tooltip, crosshair pelo teclado, "Ver como tabela"), sem rótulo sobreposto a 390.
 
