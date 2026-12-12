@@ -172,7 +172,7 @@ class HistoryPageTest extends TestCase
         $this->assertTrue(($t->effects['transition']['skip'] ?? false) === true);
     }
 
-    public function test_painel_de_detalhes_tem_conversar_e_a_janela_sem_o_editar_contato(): void
+    public function test_painel_de_detalhes_tem_conversar_sem_o_editar_contato(): void
     {
         $ticket = $this->closed('Maria');
 

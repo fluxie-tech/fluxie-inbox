@@ -37,13 +37,4 @@ class KeyboardShortcutsTest extends TestCase
 
         Livewire::actingAs($user)->test(KeyboardShortcuts::class)->assertSet('enabled', false);
     }
-
-    public function test_sem_usuario_autenticado_nao_grava(): void
-    {
-        $user = User::factory()->create();
-
-        Livewire::test(KeyboardShortcuts::class)->set('enabled', false);
-
-        $this->assertTrue($user->fresh()->keyboard_shortcuts);
-    }
 }

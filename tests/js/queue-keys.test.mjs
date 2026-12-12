@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTypingTarget, keepsKeyNav, shortcutFor, stepCard } from '../../resources/js/queue-keys.js';
+import { isTypingTarget, keepsKeyNav, shortcutFor, shouldListen, stepCard } from '../../resources/js/queue-keys.js';
 
 const press = (key, extra = {}) => ({ key, target: { tagName: 'BODY' }, ...extra });
 
@@ -75,4 +75,12 @@ test('o modo teclado só dura enquanto a pessoa navega com J/K (e segura Shift o
     for (const key of ['Tab', 'Enter', 'r', 'R', 'e', 'a', '?', 'Escape', ' ']) {
         assert.equal(keepsKeyNav({ key }), false, key);
     }
+});
+
+test('os atalhos só escutam com a Fila ligada (data-queue-keys) e sem diálogo aberto', () => {
+    const page = (...present) => ({ querySelector: (selector) => (present.includes(selector) ? {} : null) });
+
+    assert.equal(shouldListen(page('[data-queue-keys]')), true);
+    assert.equal(shouldListen(page()), false);
+    assert.equal(shouldListen(page('[data-queue-keys]', 'dialog[open]')), false);
 });

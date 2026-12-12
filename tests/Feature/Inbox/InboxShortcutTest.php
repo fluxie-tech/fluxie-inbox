@@ -115,6 +115,20 @@ class InboxShortcutTest extends TestCase
         $this->assertSame($ticket->assigned_user_id, $ticket->fresh()->assigned_user_id);
     }
 
+    /** @return array<string, array{bool}> */
+    public static function preferencias(): array
+    {
+        return ['ligados' => [true], 'desligados na conta' => [false]];
+    }
+
+    #[DataProvider('preferencias')]
+    public function test_a_fila_so_recebe_os_atalhos_se_a_conta_os_deixa_ligados(bool $on): void
+    {
+        $this->me->forceFill(['keyboard_shortcuts' => $on])->save();
+
+        Livewire::actingAs($this->me)->test(Inbox::class)->assertViewHas('shortcuts', $on);
+    }
+
     public function test_sem_ticket_aberto_os_atalhos_nao_fazem_nada(): void
     {
         $ticket = $this->ticket();

@@ -7,7 +7,7 @@ let request = null;
 /** Guarda o pedido (o `detail` do evento) só enquanto a janela ainda não carregou; o último vence. */
 export function remember(waiting, detail) {
     if (waiting) {
-        request = { contactId: detail?.contactId ?? null };
+        request = { contactId: detail?.contactId ?? null, phone: detail?.phone ?? null };
     }
 }
 
@@ -34,7 +34,7 @@ if (typeof document !== 'undefined') {
                 const pending = take();
 
                 if (pending) {
-                    $wire.open(pending.contactId);
+                    $wire.open(pending.contactId, pending.phone ?? '');
                 }
             },
         }));

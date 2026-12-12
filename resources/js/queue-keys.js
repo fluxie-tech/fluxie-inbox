@@ -41,6 +41,11 @@ export function keepsKeyNav(event) {
     return ['j', 'k', 'shift', 'control', 'alt', 'meta', 'altgraph'].includes(String(event.key).toLowerCase());
 }
 
+/** Desligados na conta (sem `data-queue-keys` na Fila) ou com um diálogo aberto, a tecla é da página (WCAG 2.1.4). */
+export function shouldListen(doc) {
+    return doc.querySelector('[data-queue-keys]') !== null && doc.querySelector('dialog[open]') === null;
+}
+
 /** Índice do card seguinte ou anterior, sem dar a volta; `current = -1` é "nenhum" (o anterior não leva a lugar nenhum) e lista vazia é -1. */
 export function stepCard(count, current, action) {
     if (count === 0) {
@@ -96,7 +101,7 @@ if (typeof document !== 'undefined') {
             document.body.removeAttribute('data-key-nav');
         }
 
-        if (!document.querySelector('[data-queue-keys]') || document.querySelector('dialog[open]')) {
+        if (!shouldListen(document)) {
             return;
         }
 

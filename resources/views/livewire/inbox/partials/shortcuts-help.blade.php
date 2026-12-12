@@ -4,7 +4,7 @@
         <h2 id="queue-keys-help-title" class="text-base font-semibold">Atalhos de teclado</h2>
         <dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
             @foreach ([['J', 'Próxima conversa'], ['K', 'Conversa anterior'], ['E', 'Encerrar'], ['A', 'Assumir'], ['R', 'Responder'], ['?', 'Esta lista'], ['Ctrl K', 'Buscar']] as [$key, $label])
-                <dt><kbd class="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-xs font-medium text-ink">{{ $key }}</kbd></dt>
+                <dt><kbd class="rounded border border-line bg-surface-2 px-1.5 py-0.5 text-xs font-medium text-ink" @if ($key === 'Ctrl K') data-palette-hint @endif>{{ $key }}</kbd></dt>
                 <dd class="text-ink-2">{{ $label }}</dd>
             @endforeach
         </dl>
