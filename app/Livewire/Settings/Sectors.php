@@ -126,7 +126,9 @@ class Sectors extends Component
             return;
         }
 
-        if ($new === SectorStatus::DESATIVADO && ($count = $sector->openTicketsCount()) > 0) {
+        $count = $new === SectorStatus::DESATIVADO ? $sector->openTicketsCount() : 0;
+
+        if ($count > 0) {
             $this->addError('status.'.$id, 'Há '.$count.($count === 1 ? ' ticket aberto' : ' tickets abertos').' neste setor. Transfira ou encerre antes de desativá-lo.');
             $this->refusals++;
 

@@ -38,6 +38,23 @@ final class TicketTimeline
     /** @param  Collection<int, TicketEvent>  $events */
     public function __construct(Collection $events)
     {
+        [$sectorIds, $userIds] = self::referencedIds($events);
+
+        // Sem id para buscar (ou sem encerramento na lista) a consulta nem sai.
+        $closes = $events->contains(fn (TicketEvent $event): bool => $event->type === 'closed');
+        $this->sectors = $sectorIds === [] ? new Collection : Sector::query()->whereIn('id', $sectorIds)->get()->mapWithKeys(fn (Sector $sector): array => [$sector->id => $sector->name]);
+        $this->closeReasons = ! $closes ? new Collection : CloseReason::query()->get()->mapWithKeys(fn (CloseReason $reason): array => [$reason->id => $reason->name]);
+        $this->users = $userIds === [] ? new Collection : User::query()->whereIn('id', $userIds)->get()->mapWithKeys(fn (User $user): array => [$user->id => $user->name]);
+    }
+
+    /**
+     * Os ids de setor e de pessoa que os eventos citam (o ator e o payload).
+     *
+     * @param  Collection<int, TicketEvent>  $events
+     * @return array{0: list<int>, 1: list<int>}
+     */
+    private static function referencedIds(Collection $events): array
+    {
         $sectorIds = [];
         $userIds = [];
 
@@ -52,19 +69,15 @@ final class TicketTimeline
                     continue;
                 }
 
-                if ($key === 'from_sector' || $key === 'to_sector' || $key === 'sector_id') {
+                if (in_array($key, ['from_sector', 'to_sector', 'sector_id'], true)) {
                     $sectorIds[] = $id;
-                } elseif ($key === 'from_user' || $key === 'to_user') {
+                } elseif (in_array($key, ['from_user', 'to_user'], true)) {
                     $userIds[] = $id;
                 }
             }
         }
 
-        // Sem id para buscar (ou sem encerramento na lista) a consulta nem sai.
-        $closes = $events->contains(fn (TicketEvent $event): bool => $event->type === 'closed');
-        $this->sectors = $sectorIds === [] ? new Collection : Sector::query()->whereIn('id', $sectorIds)->get()->mapWithKeys(fn (Sector $sector): array => [$sector->id => $sector->name]);
-        $this->closeReasons = ! $closes ? new Collection : CloseReason::query()->get()->mapWithKeys(fn (CloseReason $reason): array => [$reason->id => $reason->name]);
-        $this->users = $userIds === [] ? new Collection : User::query()->whereIn('id', $userIds)->get()->mapWithKeys(fn (User $user): array => [$user->id => $user->name]);
+        return [$sectorIds, $userIds];
     }
 
     /**
