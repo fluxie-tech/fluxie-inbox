@@ -59,7 +59,7 @@
         <p role="status" class="sr-only" x-text="loading ? 'Carregando o editor…' : ''"></p>
         <div class="relative min-w-0 flex-1" x-bind:aria-busy="loading">
             <p id="flow-keys-help" class="sr-only">Enter abre as propriedades do bloco, Delete o apaga e as setas o movem (com Shift, mais longe).</p>
-            <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" aria-label="Canvas da automação"></div>
+            <div wire:ignore class="flow-canvas absolute inset-0 overflow-hidden bg-canvas" x-ref="canvas" tabindex="-1" aria-label="Canvas da automação"></div>
             <x-flow-canvas-skeleton />
 
             <div class="absolute start-3 top-3 z-10 flex flex-wrap gap-1" role="toolbar" aria-label="Controles do canvas">
@@ -324,6 +324,22 @@
             </div>
         </aside>
     </div>
+
+    {{-- Saída com mudança não salva (link, Ctrl+K, Voltar): resources/js/flow-editor/leave-guard.js abre este diálogo. Esc vale "Continuar editando"; o clique fora não fecha. O `inboxModal` dá ao diálogo o nome do h2 (o `aria-labelledby` no flux:modal iria para o ui-modal, não para o dialog). --}}
+    <flux:modal name="leave-editor" :closable="false" :dismissible="false" x-on:close="keepEditing()" class="w-[calc(100vw-2rem)] max-w-[440px]">
+        <div x-data="inboxModal" class="space-y-4">
+            <div class="space-y-1">
+                <h2 id="leave-editor-title" class="text-base font-semibold text-ink">Sair sem salvar?</h2>
+                <p class="text-sm text-ink-3">As alterações deste rascunho ainda não foram salvas e se perdem se você sair agora.</p>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2">
+                <flux:button size="sm" variant="subtle" x-on:click="leaveWithoutSaving()">Sair sem salvar</flux:button>
+                <flux:button size="sm" variant="outline" autofocus x-on:click="keepEditing()">Continuar editando</flux:button>
+                <flux:button size="sm" variant="primary" x-on:click="saveAndLeave()" x-bind:disabled="busy">Salvar e sair</flux:button>
+            </div>
+        </div>
+    </flux:modal>
 
     {{-- Quem usa leitor de tela ouve aqui o que o teclado fez (mover, ligar). --}}
     <p class="sr-only" role="status" x-text="announcement"></p>

@@ -226,14 +226,43 @@ test('em outra tela (wire:navigate) uma entrada nossa no voltar é ignorada, sem
     assert.deepEqual(win.calls, []);
 });
 
-test('em tela larga o Inbox não mexe no histórico', () => {
-    const win = fakeWindow({ narrow: false, state: null });
-    bindInboxHistory(controller({ ticketId: 5, sheet: true }));
+// Desktop (a partir de lg): o ?ticket= acompanha a conversa da tela com replace; nunca há push nem go (o Voltar fica como está).
+const desktopCases = {
+    'abrir a conversa sem parâmetro na URL': ['http://localhost:8000/inbox', 5, [['replace', { level: 0, ticketId: null }, '/inbox?ticket=5']]],
+    'chegou por ?ticket=A e abriu B': ['http://localhost:8000/inbox?ticket=3', 5, [['replace', { level: 0, ticketId: null }, '/inbox?ticket=5']]],
+    'fechar a conversa tira o parâmetro': ['http://localhost:8000/inbox?ticket=5', null, [['replace', { level: 0, ticketId: null }, '/inbox']]],
+    'primeira leitura com URL e tela iguais': ['http://localhost:8000/inbox?ticket=5', 5, []],
+    'sem conversa e sem parâmetro': ['http://localhost:8000/inbox', null, []],
+};
+for (const [nome, [href, ticketId, esperado]] of Object.entries(desktopCases)) {
+    test(`desktop: ${nome}`, () => {
+        const win = fakeWindow({ narrow: false, state: null, href });
+        bindInboxHistory(controller({ ticketId, sheet: false }));
+
+        syncInboxHistory('ticket');
+
+        assert.deepEqual(win.calls, esperado);
+        unbindInboxHistory();
+    });
+}
+
+test('desktop: o replace leva junto a URL do Livewire (alpine.url), para voltar de outra tela não reabrir o ticket velho', () => {
+    const win = fakeWindow({
+        narrow: false,
+        state: { alpine: { url: 'http://localhost:8000/inbox?ticket=3', snapshotIdx: 'k' } },
+        href: 'http://localhost:8000/inbox?ticket=3',
+    });
+    bindInboxHistory(controller({ ticketId: 5, sheet: false }));
 
     syncInboxHistory('ticket');
 
-    assert.deepEqual(win.calls, []);
+    assert.equal(win.history.state.alpine.url, 'http://localhost:8000/inbox?ticket=5');
+    assert.equal(win.history.state.alpine.snapshotIdx, 'k');
     unbindInboxHistory();
+});
+
+test('desktop: o ticket vindo do Livewire como número bate com o ?ticket= da URL (texto)', () => {
+    assert.equal(planSync({ narrow: false, desktop: true, entry: { level: 0, ticketId: null }, ui: { level: 1, ticketId: 5 }, initial: false, urlTicketId: '5' }).type, 'none');
 });
 
 // Histórico (decisão 23): a transcrição é um painel de `lg` para cima, e é nessa largura que o voltar do navegador a fecha. O parâmetro da URL é `ticketId`.

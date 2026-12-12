@@ -167,6 +167,28 @@ export function toastKinds(state, phase, droppedAt, closed = {}) {
     return kinds;
 }
 
+/**
+ * Quando mostrar o aviso "Conectado de novo": só depois de o toast de queda ter aparecido neste carregamento (`appeared` guarda os tipos
+ * que `toastKinds` já incluiu), mesmo que a pessoa o tenha fechado. Devolve o novo `appeared` e o que se recuperou agora: `server` com a
+ * fase de volta a `ok`, `whatsapp` com nenhum canal caído. Um canal que volta com outro ainda caído não avisa; "reconectando" também não.
+ */
+export function toastRecovery(appeared, kinds, state, phase) {
+    const seen = new Set([...appeared, ...kinds]);
+    const recovered = [];
+
+    if (seen.has('server') && phase === 'ok') {
+        recovered.push('server');
+    }
+
+    if (seen.has('whatsapp') && state.down.length === 0) {
+        recovered.push('whatsapp');
+    }
+
+    recovered.forEach((kind) => seen.delete(kind));
+
+    return { appeared: [...seen], recovered };
+}
+
 /** O que fica guardado depois de a pessoa fechar o toast `kind`: a assinatura do WhatsApp ou a hora do fechar do servidor. */
 export function closedAfter(closed, kind, state, now) {
     return kind === 'whatsapp' ? { ...closed, whatsapp: state.signature } : { ...closed, server: now };

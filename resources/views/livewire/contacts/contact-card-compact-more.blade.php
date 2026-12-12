@@ -20,7 +20,8 @@
                 @php($otherNumber = $currentChannelId !== null && $past->channel_id !== $currentChannelId)
                 @php($number = $past->channel?->phoneLabel() ?? $past->channel?->name ?? '')
                 <li wire:key="history-{{ $past->id }}">
-                    <x-link-card :href="$link['href']" :title="$past->protocol" :wire:click="$link['select'] ? '$parent.select('.$past->id.')' : null">
+                    {{-- Encerrado na Fila: a folha do atendimento anterior abre na hora por cima da conversa (`modal-open` baixa o foco preso da folha de detalhes) e o componente lê o ticket. --}}
+                    <x-link-card :href="$link['href']" :title="$past->protocol" :wire:click="$link['select'] ? '$parent.select('.$past->id.')' : ($link['preview'] ? '$dispatch(\'previous-ticket\', { id: '.$past->id.' })' : null)" :x-on:click="$link['preview'] ? '$dispatch(\'modal-open\'); $dispatch(\'modal-show\', { name: \'previous-ticket\' })' : null">
                         <span class="block">{{ $past->opened_at->timezone($tz)->format('d/m/Y') }}@if ($link['mine']) · {{ $past->sector?->name ?? 'Fila geral' }}@endif</span>
                         {{-- Só para quem lê aquele ticket (ver `attendants` em ContactCardData). --}}
                         @if ($attendants[$past->id] !== null)

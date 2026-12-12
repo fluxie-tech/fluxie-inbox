@@ -255,6 +255,7 @@ class ViewConventionsTest extends TestCase
             'livewire/automation/editor.blade.php' => 'chaves e ids do editor',
             'livewire/history/index.blade.php' => 'protocolo da coluna da tabela do Histórico',
             'livewire/inbox/partials/summary.blade.php' => 'protocolo',
+            'livewire/inbox/previous-ticket.blade.php' => 'protocolo no título da folha do atendimento anterior',
             'livewire/inbox/queue-card.blade.php' => 'protocolo do cartão de Encerrados',
             'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
             'livewire/inbox/timeline.blade.php' => 'rótulos de autor/estado em caixa-alta na bolha e "Antes:"',

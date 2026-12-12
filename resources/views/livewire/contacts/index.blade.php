@@ -26,7 +26,7 @@
             @endif
         </div>
 
-        <x-loading-region target="search" busy="select" class="mt-4 min-h-[17rem]">
+        <x-loading-region target="search,page,gotoPage,nextPage,previousPage" busy="select" class="mt-4 min-h-[17rem]">
         <x-slot:skeleton><x-skeleton-rows shape="table" :rows="8" class="lg:rounded-xl lg:border lg:border-line lg:bg-surface" /></x-slot:skeleton>
 
         {{-- Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}

@@ -5,6 +5,11 @@
 const FRESH = /^\/automacao(\/\d+)?\/?$/;
 
 export function restoreFresh(event, reload) {
+    // A guarda do editor (flow-editor/leave-guard.js) já cancelou este Voltar para perguntar: recarregar agora jogaria fora a mudança.
+    if (event.defaultPrevented) {
+        return;
+    }
+
     const { url, history, cached } = event.detail ?? {};
 
     if (history && cached && FRESH.test(new URL(url).pathname)) {

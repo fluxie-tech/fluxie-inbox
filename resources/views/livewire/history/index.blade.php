@@ -92,7 +92,7 @@
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto">
-            <x-loading-region target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters" busy="select" class="min-h-[22rem] lg:m-4">
+            <x-loading-region target="q,period,from,to,sectorId,userId,outcome,$refresh,clearFilters,page,gotoPage,nextPage,previousPage" busy="select" class="min-h-[22rem] lg:m-4">
             <x-slot:skeleton><x-skeleton-rows shape="table" :rows="14" class="lg:rounded-xl lg:border lg:border-line lg:bg-surface" /></x-slot:skeleton>
 
             {{-- A tabela responde à largura do contêiner (`@container`), não à da tela: com a barra lateral aberta ou o painel da conversa ao lado, o Motivo sai abaixo de 68rem e depois a Duração abaixo de 54rem (a duração segue no painel), para o Contato ficar legível (mínimo de 12rem). Padrão `.table-cards` (docs/ui-botoes.md): abaixo de `lg` cada linha é um card. Células com `lg:px-4!`: o Flux zera o padding da primeira e da última coluna, e aqui a tabela fica dentro do cartão. --}}

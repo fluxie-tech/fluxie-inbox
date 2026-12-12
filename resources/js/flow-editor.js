@@ -3,6 +3,7 @@
 
 import { CATEGORIES, blockNames, categoryOf, clampToViewport, errorNodeIds, errorText, linkChoices, moveText } from './flow-editor/appearance.js';
 import { BLOCKS, PALETTE_SHORTCUTS, outputsFor } from './flow-editor/nodes.js';
+import { createLeaveGuard, planChoice } from './flow-editor/leave-guard.js';
 import { messagesOf, withMessages } from './flow-editor/serialize.js';
 import { DESKTOP, startWhenDesktop } from './flow-editor/viewport.js';
 import { token, variableChoices } from './flow-editor/variables.js';
@@ -21,6 +22,8 @@ whenAlpineInit(() => {
         let config = null;
         let cancelWait = () => {};
         let gone = false; // a tela saiu (navegação SPA) antes de o canvas terminar de montar
+        let guard = null; // aviso ao sair com mudança não salva (liga com `dirty`)
+        let trigger = null; // quem tinha o foco quando o diálogo "Sair sem salvar?" abriu
 
         return {
             palette: [
@@ -69,6 +72,9 @@ whenAlpineInit(() => {
                 this.builtinVariables = config.variables;
                 this.messages = messagesOf(config.graph);
 
+                guard = createLeaveGuard({ win: window, isDirty: () => this.dirty, ask: () => this.askLeave() });
+                this.$watch('dirty', (dirty) => (dirty ? guard.arm() : guard.disarm()));
+
                 // Abaixo de 1024 px a tela mostra o aviso e o editor nem é iniciado; ao girar o tablet ele inicia sem recarregar.
                 cancelWait = startWhenDesktop(window.matchMedia(DESKTOP), () => this.boot());
             },
@@ -116,6 +122,7 @@ whenAlpineInit(() => {
 
             destroy() {
                 gone = true;
+                guard?.disarm();
                 cancelWait();
                 api?.destroy();
             },
@@ -466,6 +473,45 @@ whenAlpineInit(() => {
                 this.markErrors();
                 this.showProblems();
                 this.status = result.saved ? `Rascunho salvo às ${this.now()}.` : '';
+            },
+
+            askLeave() {
+                trigger = document.activeElement;
+                this.$dispatch('modal-show', { name: 'leave-editor' });
+            },
+
+            /** O diálogo fecha por qualquer caminho (botão, Esc): sem saída pendente, não há o que fazer. */
+            keepEditing() {
+                if (!guard.stay()) {
+                    return;
+                }
+
+                this.$dispatch('modal-close', { name: 'leave-editor' });
+                this.$nextTick(() => (trigger?.isConnected ? trigger : this.$refs.canvas).focus());
+            },
+
+            leaveWithoutSaving() {
+                this.finishLeave('discard');
+            },
+
+            async saveAndLeave() {
+                try {
+                    await this.save();
+                } finally {
+                    // Salvar que falha (419/500) deixa `dirty`: volta ao editor em vez de manter o diálogo aberto com a saída pendente.
+                    this.finishLeave('save');
+                }
+            },
+
+            finishLeave(choice) {
+                if (planChoice({ choice, saved: !this.dirty }) === 'stay') {
+                    this.keepEditing();
+
+                    return;
+                }
+
+                this.$dispatch('modal-close', { name: 'leave-editor' });
+                guard.leave();
             },
 
             /** HH:MM de agora, para dizer quando o rascunho foi gravado. */
