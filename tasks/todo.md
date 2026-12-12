@@ -2462,3 +2462,11 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - [ ] `accessibility-engineering` no botão da faixa (nome, foco, alvo de 44 px no toque).
 - [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` nas tarefas [doubt].
 - [ ] Abrir a PR quando o dono pedir.
+
+## Ajustes da conferência rc.6
+Origem: conferência da rc.6 no staging. Um commit por item.
+- [x] 1. Editor da Automação: "Continuar editando" devolve o foco ao link clicado. Causa: o clique do mouse num link do menu navega sem focá-lo (não houve `focusin` no link), então `document.activeElement` na hora do aviso era o botão "Mensagem" da paleta, e o `trigger` guardava ele. O leave-guard agora guarda o último link apertado (`pointerdown`; o teclado e o "continuar editando" o esquecem) e o editor o usa antes do `activeElement`. O Flux só devolve o foco ao que tinha foco ao abrir (`dialog.close()` nativo), não a "primeiro focável". Teste em `tests/js/flow-leave-guard.test.mjs`.
+- [x] 2. Anel do "Desfazer" cortado: o `overflow-hidden` da linha do aviso (Flux) cortava topo e base; a linha passa a `overflow: clip` com `overflow-clip-margin: 4px` (o anel de 2 px + 2 px de afastamento já era o padrão).
+- [x] 3. Pausa por foco nos primeiros ~1,2 s: não reproduzido. O Flux liga `mouseenter`/`mouseleave` de forma síncrona no `showToast` (não espera animação), e no staging um aviso com ação focado aos 50 ms, 400 ms e 1,5 s ficou vivo depois de 9 s nos três. Hipótese: o `queue-focus-first` (resources/js/queue-focus.js) move o foco para a Fila logo após encerrar/transferir, o que dispara `focusout` e retoma o prazo (esperado). Sem mudança de código.
+- [x] 4. Folha do anterior: `aria-busy` na raiz do conteúdo quando o esqueleto é renderizado direto (sem ticket e sem id), junto com ele.
+- [x] 5. Posição da Fila depois de desfazer: sem bug. A Fila ordena por `waiting_since`, `coalesce(last_inbound_at, opened_at)` e `id` (TicketQueueQuery), não por `updated_at`; encerrar, transferir e desfazer não mexem nesses campos (só o transferir saindo da triagem, que o desfazer recusa). Se a posição mudou na tela, foi a atualização ao vivo, não o dado.
