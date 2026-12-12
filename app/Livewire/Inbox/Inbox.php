@@ -4,8 +4,10 @@ namespace App\Livewire\Inbox;
 
 use App\Actions\Inbox\OpenTicketForAgent;
 use App\Actions\Inbox\TakeoverTicket;
+use App\Enums\TicketStatus;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
 use App\Livewire\Inbox\Concerns\ComposesMessages;
+use App\Livewire\Inbox\Concerns\ReopensTicket;
 use App\Livewire\Inbox\Concerns\TakesNotes;
 use App\Livewire\Inbox\Concerns\TogglesTicketOptions;
 use App\Livewire\Inbox\Concerns\UndoesTicketChange;
@@ -32,6 +34,7 @@ class Inbox extends Component
 {
     use ActsOnMessages;
     use ComposesMessages;
+    use ReopensTicket;
     use TakesNotes;
     use TogglesTicketOptions;
     use UndoesTicketChange;
@@ -363,6 +366,7 @@ class Inbox extends Component
             'ticket' => $ticket,
             'replyTo' => $this->replyBar($ticket?->id),
             'previous' => $this->lookup()->previous($user, $this->previousTicketId),
+            'canReopen' => $ticket?->status === TicketStatus::ENCERRADO && $user->can('reopen', $ticket),
             ...$panel->abilities($user, $ticket),
             ...$panel->transferForm($this->panel, $ticket, $user, $this->transferSectorId),
             ...$panel->closeForm($this->panel, (int) $this->closeReasonId),

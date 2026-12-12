@@ -35,11 +35,17 @@
                 @php
                     $closeLabel = $ticket->closeReason?->name ?? $ticket->closed_reason?->label();
                 @endphp
-                <div wire:key="conversation-closed" class="border-b border-line bg-ok-soft px-4 py-2 text-xs text-ok" role="status">
+                <div wire:key="conversation-closed" class="flex items-center gap-3 border-b border-line bg-ok-soft px-4 py-2 text-xs text-ok" role="status">
+                    <div class="min-w-0 flex-1">
                     {{-- No celular cada frase numa linha (motivo longo reticente), para a faixa não passar de 2; o resumo fica só nos Detalhes. --}}
                     <p><span class="max-lg:block max-lg:truncate">Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}.</span> <span class="max-lg:block">Se o cliente escrever de novo, abre um ticket novo.</span></p>
                     @if ($ticket->close_summary)
                         <p class="mt-0.5 max-h-16 overflow-y-auto break-words text-ink-2 max-lg:hidden">{{ $ticket->close_summary }}</p>
+                    @endif
+                    </div>
+                    @if ($canReopen)
+                        {{-- Uma instrução só no wire:click (build CSP); o foco do campo vem do evento composer-focus da ação. --}}
+                        <flux:button type="button" size="xs" icon="arrow-uturn-left" class="shrink-0" wire:click="reopen" wire:loading.attr="disabled">Reabrir</flux:button>
                     @endif
                 </div>
             @endif

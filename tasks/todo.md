@@ -2427,11 +2427,11 @@ Plano em `tasks/plan.md` (seção "Ideia 2"). Branch `feat/reabrir-ticket`. Tare
 - **Faixa `ok`** (`inbox.blade.php:38`): `flux:button size="xs"` "Reabrir", com `wire:click="reopen"` (uma instrução; build CSP) e `wire:loading.attr="disabled"`. Fica na mesma linha da frase no desktop; no celular, a faixa não passa de 2 linhas.
 - **Texto:** sem `canReopen` (fora da janela, outro atendimento), a faixa fica como hoje.
 **Critérios:**
-- [ ] Cenários (Livewire, data provider):
+- [x] Cenários (Livewire, data provider):
   - reabrir pelo Inbox: o ticket volta em atendimento com o usuário como dono e o compositor pode responder (`can('reply')`);
   - `canReopen` falso fora da janela e com ticket mais novo (conferido nos dados da view, não no HTML);
   - janela vencida com a tela aberta: o toast de aviso, sem 403 e sem mudar o ticket.
-- [ ] Os fluxos de encerrar, desfazer e "Voltar ao ticket anterior" não mudam (`InboxUndoTest`, `InboxTest` verdes).
+- [x] Os fluxos de encerrar, desfazer e "Voltar ao ticket anterior" não mudam (`InboxUndoTest`, `InboxTest` verdes).
 **Verificação:** `php artisan test --filter='InboxReopen|InboxUndo|InboxTest|CloseWithSummary'`, PHPStan, Pint e `npm run build`
 **Arquivos:** `app/Livewire/Inbox/Concerns/ReopensTicket.php` (novo), `app/Livewire/Inbox/Inbox.php`, `resources/views/livewire/inbox/inbox.blade.php`, `tests/Feature/Livewire/InboxReopenTest.php` (novo)
 **Testes que mudam:** nenhum; o `revisor-de-testes` confere se algum teste do Inbox lê a faixa encerrada.
