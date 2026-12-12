@@ -54,6 +54,8 @@ document.addEventListener('alpine:init', () => {
         editText: '',
         // Aviso (região `aria-live`) na edição aberta.
         editNotice: '',
+        // Mensagens com o "Antes:" aberto (o botão "editada ·" da hora).
+        beforeOpen: [],
         // Conta as aberturas do menu de ações: a que ficou para trás (outra bolha abriu, ou fechou) não posiciona nem foca.
         openSeq: 0,
 
@@ -522,6 +524,14 @@ document.addEventListener('alpine:init', () => {
             if (!this.actionsOpen && event.target.closest('[data-message-actions]')) {
                 this.focusBubble(this.target.id);
             }
+        },
+
+        isBefore(id) {
+            return this.beforeOpen.includes(id);
+        },
+
+        toggleBefore(id) {
+            this.beforeOpen = this.isBefore(id) ? this.beforeOpen.filter((open) => open !== id) : [...this.beforeOpen, id];
         },
 
         clearNotice() {

@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Inbox;
 
+use App\Enums\QueueSort;
 use App\Livewire\Concerns\ForgetsMissingTag;
 use App\Livewire\Inbox\Concerns\RefreshesOnContactUpdate;
+use App\Livewire\Inbox\Concerns\SkipsUnseenTicketEvents;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\QueueOverview;
 use App\Services\Inbox\TicketQueueQuery;
 use App\Support\QueueDigest;
 use Illuminate\Contracts\View\View;
@@ -18,7 +21,7 @@ use Livewire\Component;
 /**
  * A Fila (cabeçalho, abas, lista e cards), filha do `Inbox`: clicar num card, enviar ou abrir painel não a redesenha; ela só
  * se redesenha por evento da fila, busca, aba, etiqueta, ordem ou densidade. O card aberto é destacado pelo navegador (store
- * `openTicket`); `$openTicketId` só o informa ao servidor (abrir o grupo da automação, filtrar `showsContact`).
+ * `openTicket`); `$openTicketId` só o informa ao servidor (filtrar `showsContact`).
  *
  * Ela sabe o que desenhou (`$drawnIds`, `$unreadIds`): `ticket.updated` de ticket que ela não mostra nem pode mostrar e
  * `ticket.seen` de cartão sem selo não a redesenham. Canal, `contact-saved`, `tags-changed` do painel, reconexão e densidade caem em
@@ -32,6 +35,7 @@ class Queue extends Component
 {
     use ForgetsMissingTag;
     use RefreshesOnContactUpdate;
+    use SkipsUnseenTicketEvents;
 
     private const SEARCH_MAX = 100;
 
@@ -47,6 +51,13 @@ class Queue extends Component
     /** Filtro da lista por etiqueta. */
     #[Url]
     public ?int $tagId = null;
+
+    /** Botão "Na automação" ligado: a lista mostra só os tickets da Automação (Todos e Aguardando). */
+    #[Url]
+    public bool $bot = false;
+
+    /** Ordem da conta (botão de ordem do cabeçalho); espelha a da conta (`render()` a relê; quem a grava é `setQueueSort()`). */
+    public string $sort = '';
 
     /** O ticket aberto na conversa; o navegador o acerta sem requisição (`$set(..., false)`), então não é `#[Locked]`. */
     public ?int $openTicketId = null;
@@ -75,13 +86,22 @@ class Queue extends Component
      */
     private ?array $data = null;
 
-    /** @var list<int|string|null>|null */
+    /** @var list<int|string|bool|null>|null */
     private ?array $dataKey = null;
 
     public function mount(?int $openTicketId = null): void
     {
         $this->openTicketId = $openTicketId;
         $this->forgetMissingTag();
+        $this->normalizeTab();
+    }
+
+    /** A aba Pendentes saiu (os pendentes são o grupo "Na automação"): um link ou valor antigo abre Todos. O `#[Url]` hidrata depois do `mount`, então também se confere ao ler. */
+    private function normalizeTab(): void
+    {
+        if ($this->tab === 'pendentes') {
+            $this->tab = 'todos';
+        }
     }
 
     /**
@@ -105,101 +125,6 @@ class Queue extends Component
     }
 
     /**
-     * Pula quando o ticket nem está na lista nem a Fila poderia mostrá-lo; sem payload válido, redesenha.
-     *
-     * @param  array{ticket_id?: int|string}  $payload
-     */
-    #[On('echo-private:inbox,.ticket.updated')]
-    public function ticketUpdated(array $payload = []): void
-    {
-        $id = $this->ticketFrom($payload);
-        $ignored = $id !== null && $this->ignores($id);
-
-        // A marca é consumida mesmo quando o render é pulado, mas ticket ignorado não anima o redesenho de outra chamada da requisição.
-        if ($id !== null && in_array($id, $this->arriving, true)) {
-            $this->arriving = array_values(array_diff($this->arriving, [$id]));
-            $this->animate = $this->animate || ! $ignored;
-        }
-
-        if ($ignored) {
-            $this->skipRender();
-        } elseif ($id !== null && $this->unchanged()) {
-            // Sem `$id` o ouvinte redesenha. Dados iguais não redesenham nem com a animação ligada: nada visível se moveu.
-            $this->skipRender();
-        }
-    }
-
-    /**
-     * O visto só zera o selo de não lidas (vai só ao canal `inbox`, e só a Fila o ouve): sem selo desenhado, nada muda.
-     *
-     * @param  array{ticket_id?: int|string}  $payload
-     */
-    #[On('echo-private:inbox,.ticket.seen')]
-    public function seen(array $payload = []): void
-    {
-        $id = $this->ticketFrom($payload);
-
-        if ($id === null || ! in_array($id, $this->unreadIds, true) || $this->unchanged()) {
-            $this->skipRender();
-        }
-    }
-
-    /** @param  array{ticket_id?: int|string}  $payload */
-    private function ticketFrom(array $payload): ?int
-    {
-        $id = filter_var($payload['ticket_id'] ?? null, FILTER_VALIDATE_INT);
-
-        return $id === false ? null : $id;
-    }
-
-    /** Fora da Fila: sem filtro ativo (a aba Encerrados conta como filtro), não desenhado e não visível agora. */
-    private function ignores(int $id): bool
-    {
-        if ($this->tab !== 'todos' || $this->tagId !== null || trim($this->search) !== '') {
-            return false;
-        }
-
-        return ! in_array($id, $this->drawnIds, true)
-            && ! Ticket::query()->open()->visibleTo($this->user())->whereKey($id)->exists();
-    }
-
-    /**
-     * Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`.
-     *
-     * A de entrada espera o `ticket.updated` que o `AnnounceInbound` sempre despacha em seguida (`ticketUpdated` redesenha e anima).
-     * A de saída redesenha na hora (se algo visível mudou; com dados iguais o digest pula): o `ticket.updated` do envio pelo painel (`OutboundStatus::sent`) só vem depois da resposta do
-     * WAHA, e não vem se o envio falhar ou ficar na caixa de saída. Efeito aceito: se o `ticket.updated` chegar antes do
-     * `message.created` (a fila `realtime` pode ter mais de um worker), o id fica em `$arriving` e o próximo `ticket.updated`
-     * daquele ticket anima sem mensagem nova; o limite de 10 contém o dano.
-     *
-     * @param  array{ticket_id?: int|string, direction?: string|null}  $payload
-     */
-    #[On('echo-private:inbox,.message.created')]
-    public function messageArrived(array $payload = []): void
-    {
-        $id = $this->ticketFrom($payload);
-
-        if ($id !== null && $this->ignores($id)) {
-            $this->skipRender();
-
-            return;
-        }
-
-        if ($id !== null && ($payload['direction'] ?? null) === 'in') {
-            $this->arriving = array_slice(array_values(array_unique([...$this->arriving, $id])), -10);
-            $this->skipRender();
-
-            return;
-        }
-
-        $this->animate = true;
-
-        if ($id !== null && $this->unchanged()) {
-            $this->skipRender();
-        }
-    }
-
-    /**
      * Depois de Assumir/enviar, o card troca de seção: redesenha e só então avisa o navegador, que rola até o card na seção nova.
      * O `Inbox` despacha `queue-reveal` com `id`.
      */
@@ -218,6 +143,31 @@ class Queue extends Component
         if ($this->unchanged()) {
             $this->skipRender();
         }
+    }
+
+    /** "Fora do SLA" do resumo: abre Todos em "Mais urgente", sem busca nem etiqueta, e pede ao navegador que foque o primeiro card. */
+    public function showOverdue(): void
+    {
+        $this->tab = 'todos';
+        $this->search = '';
+        $this->tagId = null;
+        $this->bot = false;
+        $this->user()->chooseQueueSort(QueueSort::URGENTE->value);
+        $this->dispatch('queue-focus-first');
+    }
+
+    /** "Limpar filtro" do estado vazio: busca, etiqueta e botão "Na automação" voltam ao padrão. */
+    public function clearFilters(): void
+    {
+        $this->search = '';
+        $this->tagId = null;
+        $this->bot = false;
+    }
+
+    /** Trocar de aba desliga o botão "Na automação": voltar a Todos não o religa sozinho. */
+    public function updatedTab(): void
+    {
+        $this->bot = false;
     }
 
     /** Campo da busca com teto: texto colado além do limite é cortado no servidor. */
@@ -273,8 +223,25 @@ class Queue extends Component
             'tab' => $this->tab,
             'tagId' => $this->tagId,
             'search' => $this->search,
-            'openInPending' => $data['pending']->contains('id', $this->openTicketId),
         ]);
+    }
+
+    /** O botão só vale em Todos e Aguardando; nas outras abas o valor da URL é ignorado. */
+    private function botOn(): bool
+    {
+        return $this->bot && in_array($this->tab, ['todos', 'aguardando'], true);
+    }
+
+    /** @return list<int|string|bool|null> */
+    private function dataKey(): array
+    {
+        return [$this->tab, $this->tagId, $this->search, $this->user()->queue_sort->value, $this->openTicketId, $this->botOn()];
+    }
+
+    /** @return QueueData */
+    private function query(User $user): array
+    {
+        return app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort, $this->botOn());
     }
 
     /**
@@ -285,14 +252,22 @@ class Queue extends Component
      */
     private function read(): array
     {
+        $this->normalizeTab();
         $user = $this->user();
-        $key = [$this->tab, $this->tagId, $this->search, $user->queue_sort->value, $this->openTicketId];
+        $key = $this->dataKey();
 
         if ($this->data !== null && $this->dataKey === $key) {
             return $this->data;
         }
 
-        $data = app(TicketQueueQuery::class)->queue($user, $this->tab, $this->tagId, $this->search, $user->queue_sort);
+        $data = $this->query($user);
+
+        // A Automação esvaziou com o botão ligado: ele some, e a Fila volta à lista normal em vez de ficar vazia.
+        if ($this->bot && $data['tabCounts']['automacao'] === 0) {
+            $this->bot = false;
+            $key = $this->dataKey();
+            $data = $this->query($user);
+        }
 
         // O responsável (ou qualquer um, sem responsável) está com a conversa aberta: o visto zera o selo em instantes, e desenhá-lo
         // custaria um segundo redesenho no `ticket.seen`. Quem só espia vê o número real.
@@ -312,7 +287,7 @@ class Queue extends Component
      */
     private function drawn(array $data): EloquentCollection
     {
-        return $this->tab === 'encerrados' ? new EloquentCollection : $data['pending']->concat($data['waiting'])->concat($data['active']);
+        return $this->tab === 'encerrados' ? new EloquentCollection : $data['list'];
     }
 
     public function render(): View
@@ -325,6 +300,7 @@ class Queue extends Component
         $data = $this->read();
         $drawn = $this->drawn($data);
 
+        $this->sort = $user->queue_sort->value;
         $this->digest = $this->tab === 'encerrados' ? '' : $this->digestOf($data);
         $this->drawnIds = array_values(array_map(intval(...), $drawn->modelKeys()));
         $this->unreadIds = array_values(array_map(intval(...), $drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->modelKeys()));
@@ -332,7 +308,8 @@ class Queue extends Component
         return view('livewire.inbox.queue', [
             ...$data,
             'compact' => $user->prefersCompactQueue(),
-            'queueSort' => $user->queue_sort,
+            'dividerBefore' => $this->botOn() || trim($this->search) !== '' ? null : QueueOverview::dividerBefore($data['list'], $user->queue_sort),
+            'botOn' => $this->botOn(),
         ]);
     }
 }

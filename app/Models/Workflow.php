@@ -39,4 +39,12 @@ class Workflow extends Model
     {
         return $this->versions()->orderByDesc('number')->first();
     }
+
+    /** Já publicada e com o rascunho salvo diferente da última versão (o selo do editor avisa). */
+    public function hasUnpublishedChanges(): bool
+    {
+        $latest = $this->latestVersion();
+
+        return $latest !== null && $latest->graph != $this->draft;
+    }
 }

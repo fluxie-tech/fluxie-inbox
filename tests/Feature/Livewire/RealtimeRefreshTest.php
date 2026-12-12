@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
-use App\Livewire\Alerts\Bell;
 use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
@@ -16,7 +15,6 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Notifications\ChannelUp;
 use App\Services\Inbox\TranscriptQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -151,16 +149,5 @@ class RealtimeRefreshTest extends TestCase
         $earlier = Ticket::factory()->create(['channel_id' => $ticket->channel_id, 'contact_id' => $ticket->contact_id, 'status' => TicketStatus::ENCERRADO, 'protocol' => '2026-000777']);
 
         $screen->dispatch('realtime-reconnected')->assertSee($earlier->protocol);
-    }
-
-    public function test_sino_mostra_o_horario_pronto_do_servidor(): void
-    {
-        $this->admin->notify(new ChannelUp(Channel::factory()->create(['name' => 'Canal do sino'])));
-
-        $html = Livewire::actingAs($this->admin)->test(Bell::class)->assertSee('Canal do sino')->html();
-
-        // O texto "há 3 segundos" vem pronto do servidor e só muda quando o sino redesenha: a cada alerta e ao navegar (aceito na 1ª spec).
-        $this->assertDoesNotMatchRegularExpression('/x-data="relativeTime\(/', $html);
-        $this->assertMatchesRegularExpression('/<time datetime="\d{4}-\d{2}-\d{2}T[^"]*"[^>]*>\s*\S[^<]*<\/time>/u', $html);
     }
 }

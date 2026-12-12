@@ -13,6 +13,7 @@ use App\Services\Inbox\TranscriptQuery;
 use App\Services\Inbox\TranscriptSync;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** A decisão do casco da conversa, direto na classe: quem avisar, o que reconstruir e o que selar. */
@@ -46,7 +47,7 @@ class TranscriptSyncTest extends TestCase
     private function state(): array
     {
         $cut = TranscriptQuery::cursor($this->old[5]);
-        $pages = [['id' => 1, 'from' => null, 'to' => $cut, 'notes' => '0:0'], ['id' => 2, 'from' => $cut, 'to' => null, 'notes' => '0:0']];
+        $pages = [['id' => 1, 'from' => null, 'to' => $cut, 'notes' => '0:0', 'events' => '0:0'], ['id' => 2, 'from' => $cut, 'to' => null, 'notes' => '0:0', 'events' => '0:0']];
 
         return [
             'pages' => $pages, 'nextPage' => 3, 'newestId' => $this->old[7]->id, 'syncedAt' => now()->format('Y-m-d H:i:s'), 'seenUpdates' => [],
@@ -162,6 +163,36 @@ class TranscriptSyncTest extends TestCase
         $this->assertSame(5, $result['state']['nextPage']);
     }
 
+    /** @return array<string, array{0: bool}> */
+    public static function paginas(): array
+    {
+        return ['na selada' => [true], 'na viva' => [false]];
+    }
+
+    #[DataProvider('paginas')]
+    public function test_evento_novo_avisa_a_pagina_dona_e_a_seguinte_sem_reconstruir(bool $naSelada): void
+    {
+        $state = $this->state();
+        // A selada vai de ninguém até old[5]; a viva, de old[5] em diante.
+        $quando = $naSelada ? $this->old[2]->sent_at->copy()->addSeconds(5) : $this->old[7]->sent_at->copy()->addSeconds(5);
+        $this->ticketEvent($this->ticket, 'claimed', $quando);
+
+        $result = $this->decide($state);
+
+        // Na selada avisa as duas (o lead da viva pode ter mudado); na viva, só ela (não há página depois).
+        $this->assertSame($naSelada ? [1, 2] : [2], $result['notify']);
+        $this->assertSame(array_column($state['pages'], 'id'), array_column($result['state']['pages'], 'id'));
+        $this->assertSame(array_column($state['pages'], 'from'), array_column($result['state']['pages'], 'from'));
+        $this->assertSame(array_column($state['pages'], 'to'), array_column($result['state']['pages'], 'to'));
+        $this->assertSame($state['nextPage'], $result['state']['nextPage']);
+        $this->assertSame($state['newestId'], $result['state']['newestId']);
+        $this->assertFalse($result['render']);
+        $this->assertSame($naSelada ? '1:' : '0:', substr($result['state']['pages'][0]['events'], 0, 2));
+
+        // Sem evento novo o aviso não repete.
+        $this->assertSame([], $this->decide($result['state'])['notify']);
+    }
+
     /** @return array{0: Ticket, 1: int} Ticket com 60 mensagens (viva e selada ao abrir) e uma nota na viva, e o id da nota. */
     private function longTicket(): array
     {
@@ -188,6 +219,7 @@ class TranscriptSyncTest extends TestCase
         $this->assertSame($state['pages'][0]['to'], $state['pages'][1]['from']);
         $this->assertNull($state['pages'][1]['to']);
         $this->assertSame(['0:0', '1:'.$noteId], array_column($state['pages'], 'notes'));
+        $this->assertSame(['0:0', '0:0'], array_column($state['pages'], 'events'));
         $this->assertSame(3, $state['nextPage']);
         $this->assertSame($ids->last(), $state['newestId']);
         $this->assertSame([], $state['seenUpdates']);
@@ -212,7 +244,7 @@ class TranscriptSyncTest extends TestCase
     {
         $opened = app(TranscriptSync::class)->open(User::factory()->create(['role' => UserRole::ATENDENTE]), null);
 
-        $this->assertSame([['id' => 1, 'from' => null, 'to' => null, 'notes' => '0:0']], $opened['state']['pages']);
+        $this->assertSame([['id' => 1, 'from' => null, 'to' => null, 'notes' => '0:0', 'events' => '0:0']], $opened['state']['pages']);
         $this->assertSame(2, $opened['state']['nextPage']);
         $this->assertSame(0, $opened['state']['newestId']);
         $this->assertSame([], $opened['state']['seenUpdates']);

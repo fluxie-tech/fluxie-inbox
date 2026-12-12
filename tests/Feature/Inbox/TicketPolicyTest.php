@@ -8,6 +8,7 @@ use App\Models\Channel;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TicketPolicyTest extends TestCase
@@ -46,17 +47,38 @@ class TicketPolicyTest extends TestCase
         $this->assertSame(0, Ticket::visibleTo($inativo)->count());
     }
 
-    public function test_reply_exige_ticket_assumido(): void
+    /** @return array<string, array{UserRole, bool, bool, TicketStatus, bool, bool}> papel, é o dono, ativo, status, canal ligado, esperado */
+    public static function replyScenarios(): array
     {
-        $dono = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $fila = $this->ticket(TicketStatus::AGUARDANDO);
-        $assumido = $this->ticket(TicketStatus::EM_ATENDIMENTO, $dono);
+        $em = TicketStatus::EM_ATENDIMENTO;
 
-        $this->assertFalse($sup->can('reply', $fila));
-        $this->assertTrue($sup->can('reply', $assumido));
-        $this->assertTrue($dono->can('reply', $assumido));
-        $this->assertFalse(User::factory()->create(['role' => UserRole::ATENDENTE])->can('reply', $assumido));
+        return [
+            'dono atendente' => [UserRole::ATENDENTE, true, true, $em, true, true],
+            'dono supervisor' => [UserRole::SUPERVISOR, true, true, $em, true, true],
+            'dono admin' => [UserRole::ADMIN, true, true, $em, true, true],
+            'outro atendente' => [UserRole::ATENDENTE, false, true, $em, true, false],
+            'supervisor em ticket de outro' => [UserRole::SUPERVISOR, false, true, $em, true, false],
+            'admin em ticket de outro' => [UserRole::ADMIN, false, true, $em, true, false],
+            'dono inativo' => [UserRole::ATENDENTE, true, false, $em, true, false],
+            'canal desligado' => [UserRole::ATENDENTE, true, true, $em, false, false],
+            'ticket pendente' => [UserRole::ATENDENTE, true, true, TicketStatus::PENDENTE, true, false],
+            'ticket encerrado' => [UserRole::ATENDENTE, true, true, TicketStatus::ENCERRADO, true, false],
+        ];
+    }
+
+    #[DataProvider('replyScenarios')]
+    public function test_reply_so_para_o_dono_do_ticket(UserRole $role, bool $isOwner, bool $active, TicketStatus $status, bool $channelOn, bool $expected): void
+    {
+        $user = User::factory()->create(['role' => $role, 'active' => $active]);
+        $this->channel = Channel::factory()->create(['active' => $channelOn]);
+        $ticket = $this->ticket($status, $isOwner ? $user : User::factory()->create());
+
+        $this->assertSame($expected, $user->can('reply', $ticket));
+    }
+
+    public function test_reply_nao_vale_para_ticket_sem_dono(): void
+    {
+        $this->assertFalse(User::factory()->create(['role' => UserRole::ATENDENTE])->can('reply', $this->ticket(TicketStatus::AGUARDANDO)));
     }
 
     public function test_claim_so_sem_responsavel_e_nao_encerrado(): void

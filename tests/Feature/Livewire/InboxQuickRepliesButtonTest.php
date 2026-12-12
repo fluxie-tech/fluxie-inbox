@@ -59,7 +59,7 @@ class InboxQuickRepliesButtonTest extends TestCase
 
     public function test_lista_vazia_orienta_a_cadastrar(): void
     {
-        $this->inbox()->assertSeeHtml('Nenhuma resposta rápida. Cadastre em Configuração.');
+        $this->inbox()->assertSee('Nenhuma resposta rápida. Cadastre em Configuração.');
     }
 
     public function test_abrir_e_escolher_nao_envia_mensagem(): void
@@ -70,24 +70,5 @@ class InboxQuickRepliesButtonTest extends TestCase
 
         $this->assertSame(0, Message::query()->where('direction', 'out')->count());
         Queue::assertNotPushed(SendTicketMessageJob::class);
-    }
-
-    public function test_os_gatilhos_da_lista_declaram_um_popup_generico_e_nao_um_listbox(): void
-    {
-        $html = $this->inbox()->html();
-
-        // A lista é de botões comuns (cada um insere um texto), não um `listbox` com opções selecionáveis.
-        foreach (['Respostas rápidas', 'Mais ações do compositor'] as $label) {
-            $this->assertSame(1, preg_match('/<button[^>]*aria-label="'.preg_quote($label, '/').'"[^>]*>/', $html, $m), $label);
-            $this->assertStringContainsString('aria-haspopup="true"', $m[0], $label);
-        }
-    }
-
-    public function test_o_atalho_barra_lista_sugestoes_no_navegador(): void
-    {
-        $html = $this->inbox()->html();
-        $list = substr($html, (int) strpos($html, 'id="quick-reply-list"'));
-
-        $this->assertStringContainsString('role="listbox"', $list);
     }
 }

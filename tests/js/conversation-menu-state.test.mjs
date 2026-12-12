@@ -245,3 +245,14 @@ test('closeAll com os flutuantes escondidos ainda limpa o hoverId', () => {
 
     assert.equal(component.hoverId, null);
 });
+
+test('o "editada ·" abre e fecha o "Antes:" só da mensagem dele', () => {
+    const { component } = menu({ messageMenu: '7' });
+
+    component.toggleBefore(7);
+    component.toggleBefore(8);
+    assert.deepEqual([component.isBefore(7), component.isBefore(8), component.isBefore(9)], [true, true, false]);
+
+    component.toggleBefore(7);
+    assert.deepEqual([component.isBefore(7), component.isBefore(8)], [false, true]);
+});

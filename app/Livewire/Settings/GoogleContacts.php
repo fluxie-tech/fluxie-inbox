@@ -62,6 +62,7 @@ class GoogleContacts extends Component
             'autoCreated' => $counts->get('auto_created', 0),
             'pulled' => $counts->get('pulled', 0),
             'failed' => $counts->get('failed', 0),
+            'lastSync' => Contact::query()->max('google_synced_at'),
         ]);
     }
 }

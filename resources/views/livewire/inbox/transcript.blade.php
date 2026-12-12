@@ -15,7 +15,8 @@
     } else {
         // Histórico: uma conversa só, sem páginas, já montada em `HistoryTicketView` (`$conversation`, `$quoted` e `$tz` vêm de quem inclui).
         $timeline = $conversation;
-        $isEmpty = count($timeline) === 0;
+        // Só dia e evento de sistema não é conversa: o estado vazio continua.
+        $isEmpty = collect($timeline)->doesntContain(fn ($row) => in_array($row->kind, ['message', 'note'], true));
     }
 @endphp
 
@@ -82,7 +83,7 @@
         @if ($hasMore)
             {{-- Fora da ancoragem: o bloco no topo da lista não pode ser a âncora, senão o redesenho tardio (onda do áudio) depois que a ancoragem volta leva a vista até ele. --}}
             <div class="flex justify-center py-2 [overflow-anchor:none]" x-data="loadOlder">
-                <flux:button size="sm" variant="subtle" x-on:click="run()" data-testid="load-older">Ver anteriores</flux:button>
+                <flux:button size="sm" variant="subtle" x-on:click="run()" data-testid="load-older">Ver mensagens anteriores</flux:button>
             </div>
         @elseif ($capped)
             <flux:text size="sm" class="py-2 text-center" data-testid="load-older-capped">Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.</flux:text>
@@ -99,7 +100,7 @@
         <livewire:inbox.transcript-page :key="'page-'.$page['id'].($page['to'] === null ? '' : '-s').($loop->first ? '' : '-l')" :ticket-id="$ticketId" :page-id="$page['id']" :from="$page['from']" :to="$page['to']" :highlight-notes-after="$newestNoteId" :oldest="$loop->first" :anchor-floor="$page['to'] === null ? $newestId : 0" :newest-id="$page['to'] === null ? $liveBase : null" />
     @endforeach
 @else
-    @if (count($timeline) === 0)
+    @if ($isEmpty)
         <x-empty-state compact icon="chat-bubble-left-right" title="Nenhuma mensagem neste atendimento ainda." />
     @endif
 

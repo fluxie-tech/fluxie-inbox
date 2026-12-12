@@ -58,14 +58,12 @@ class InboxMediaTest extends TestCase
             ->assertSeeHtml(route('midia', $message));
     }
 
-    public function test_audio_aparece_no_player_proprio_com_velocidade(): void
+    public function test_audio_aparece_pela_rota_da_midia(): void
     {
         $message = Message::factory()->for($this->ticket)->create(['type' => 'media', 'body' => '', 'media_ref' => 'a.ogg', 'media_mime' => 'audio/ogg']);
 
         Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id)
-            ->assertSeeHtml(route('midia', $message))
-            ->assertSeeHtml('aria-label="Velocidade de reprodução"')
-            ->assertSeeHtml('role="slider"');
+            ->assertSeeHtml(route('midia', $message));
     }
 
     public function test_documento_vira_cartao_com_icone_nome_tipo_e_tamanho(): void

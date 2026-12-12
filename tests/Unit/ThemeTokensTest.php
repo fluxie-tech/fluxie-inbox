@@ -3,11 +3,12 @@
 namespace Tests\Unit;
 
 use App\Enums\TagColor;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ThemeTokensTest extends TestCase
 {
-    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground'];
+    private const TOKENS = ['ink', 'ink-2', 'ink-3', 'line', 'canvas', 'surface', 'muted', 'accent', 'accent-content', 'accent-foreground', 'accent-soft', 'warn', 'danger', 'ok', 'bot', 'read', 'bubble-out', 'talk', 'quote', 'danger-foreground', 'warn-foreground', 'line-strong', 'accent-hover', 'ok-soft', 'danger-soft', 'bot-soft'];
 
     private function css(): string
     {
@@ -80,8 +81,8 @@ class ThemeTokensTest extends TestCase
     public function test_bolha_da_equipe_tem_token_proprio_e_texto_legivel(): void
     {
         $themes = $this->themes();
-        $this->assertSame('#e4e4e7', $themes['light']['bubble-out'] ?? null);
-        $this->assertSame('#52525b', $themes['dark']['bubble-out'] ?? null);
+        $this->assertSame('#ddebff', strtolower($themes['light']['bubble-out'] ?? ''));
+        $this->assertSame('#1b3358', strtolower($themes['dark']['bubble-out'] ?? ''));
 
         foreach ($themes as $theme => $t) {
             $this->assertGreaterThanOrEqual(4.5, $this->ratio($t['ink'], $t['bubble-out']), "{$theme}: ink sobre bubble-out");
@@ -106,7 +107,7 @@ class ThemeTokensTest extends TestCase
     /** Os fundos tingidos das bolhas (nossa, bot, aviso) onde o texto secundário e o tique de lido aparecem. */
     private function bubbleGrounds(array $t): array
     {
-        return ['accent-soft' => $t['accent-soft'], 'bot/15' => $this->mix($t['bot'], $t['surface'], 0.15), 'bubble-out' => $t['bubble-out'], 'warn-soft' => $t['warn-soft'], 'surface' => $t['surface'], 'canvas' => $t['canvas']];
+        return ['accent-soft' => $t['accent-soft'], 'bot-soft' => $t['bot-soft'], 'bubble-out' => $t['bubble-out'], 'warn-soft' => $t['warn-soft'], 'surface' => $t['surface'], 'canvas' => $t['canvas']];
     }
 
     /** `ink-3` não chega sobre bolha tingida (3,8:1): o texto secundário dentro delas usa `ink-2`, que passa em todos os fundos. */
@@ -248,6 +249,27 @@ class ThemeTokensTest extends TestCase
         }
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function paresDeTexto(): array
+    {
+        return [
+            'accent-foreground sobre accent-hover' => ['accent-foreground', 'accent-hover'],
+            'ok sobre ok-soft' => ['ok', 'ok-soft'],
+            'danger sobre danger-soft' => ['danger', 'danger-soft'],
+            'bot sobre bot-soft' => ['bot', 'bot-soft'],
+            'ink sobre bot-soft' => ['ink', 'bot-soft'],
+            'read sobre bubble-out' => ['read', 'bubble-out'],
+        ];
+    }
+
+    #[DataProvider('paresDeTexto')]
+    public function test_pares_do_redesenho_passam_de_4_5_para_1_nos_dois_temas(string $text, string $ground): void
+    {
+        foreach ($this->themes() as $theme => $t) {
+            $this->assertGreaterThanOrEqual(4.5, $this->ratio($t[$text], $t[$ground]), "{$theme}: {$text} sobre {$ground}");
+        }
+    }
+
     public function test_movimento_reduzido_zera_transicoes(): void
     {
         $this->assertStringContainsString('@media (prefers-reduced-motion: reduce)', $this->css());
@@ -268,7 +290,7 @@ class ThemeTokensTest extends TestCase
         foreach ($this->themes() as $theme => $t) {
             foreach (['canvas', 'surface'] as $ground) {
                 foreach (['warn', 'danger', 'ok', 'bot'] as $tone) {
-                    foreach ($tone === 'warn' ? [0.10, 0.20] : ($tone === 'bot' ? [0.10, 0.15] : [0.10]) as $alpha) { // warn/20 é o realce da aba "Nota privada"; bot/15 é a bolha do bot
+                    foreach ($tone === 'warn' ? [0.10, 0.20] : ($tone === 'bot' ? [0.10, 0.15] : [0.10]) as $alpha) { // warn/20 é o realce da aba "Nota privada"; bot/15 é o realce tingido do bot
                         $tint = $this->mix($t[$tone], $t[$ground], $alpha);
                         $this->assertGreaterThanOrEqual(4.5, $this->ratio($t[$tone], $tint), "{$theme}: {$tone} sobre {$tone}/".(int) ($alpha * 100)." em {$ground}");
                     }
@@ -376,23 +398,6 @@ class ThemeTokensTest extends TestCase
         $this->assertNotSame($red['500'], $red['600'], 'o hover precisa mudar de tom');
         $this->assertGreaterThanOrEqual(4.5, $this->ratio('#ffffff', $red['500']), 'claro: branco sobre red-500');
         $this->assertGreaterThanOrEqual(4.5, $this->ratio('#ffffff', $red['600']), 'escuro: branco sobre red-600');
-    }
-
-    /** O menu do canal (Flux) pinta o fundo de zinc-700 no escuro e o item ativo de red-400/20; os itens destrutivos usam `text-danger!` no claro e `dark:text-red-200!` no escuro, e os dois passam 4,5:1. */
-    public function test_vermelho_do_menu_do_canal_passa_sobre_o_fundo_do_menu_e_o_hover_nos_dois_temas(): void
-    {
-        $view = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/livewire/settings/channel-card.blade.php');
-        $this->assertSame(3, substr_count($view, 'data-testid="acao-destrutiva"'));
-        $this->assertSame(3, preg_match_all('/class="[^"]*\btext-danger![^"]*\bdark:text-red-200![^"]*"\s+data-testid="acao-destrutiva"/', $view));
-
-        $t = $this->themes();
-        $casos = [['light', $t['light']['danger'], ['#ffffff', '#fef2f2']], ['dark', '#fecaca', ['#3f3f46', $this->mix('#f87171', '#3f3f46', 0.2)]]];
-
-        foreach ($casos as [$theme, $cor, $grounds]) {
-            foreach ($grounds as $ground) {
-                $this->assertGreaterThanOrEqual(4.5, $this->ratio($cor, $ground), "{$theme}: vermelho do menu sobre {$ground}");
-            }
-        }
     }
 
     public function test_foco_do_teclado_tem_anel_proprio_visivel_nos_dois_temas(): void

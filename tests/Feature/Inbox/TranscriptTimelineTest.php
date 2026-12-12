@@ -8,6 +8,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Inbox\TimelineRow;
@@ -16,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TranscriptTimelineTest extends TestCase
@@ -45,6 +47,11 @@ class TranscriptTimelineTest extends TestCase
         return Message::factory()->for($this->ticket)->create($attributes + ['sent_at' => CarbonImmutable::parse($at, $tz)->utc()]);
     }
 
+    private function event(string $at, string $type = 'claimed', ?User $actor = null): TicketEvent
+    {
+        return $this->ticketEvent($this->ticket, $type, CarbonImmutable::parse($at, self::TZ)->utc(), $actor);
+    }
+
     private function note(string $at): TicketNote
     {
         return TicketNote::factory()->for($this->ticket)->create(['created_at' => CarbonImmutable::parse($at, self::TZ)->utc()]);
@@ -54,13 +61,14 @@ class TranscriptTimelineTest extends TestCase
      * @param  list<Message>  $messages
      * @param  list<TicketNote>  $notes
      * @param  array{at: CarbonInterface, message: ?Message}|null  $lead
+     * @param  list<TicketEvent>  $events
      * @return list<TimelineRow>
      */
-    private function build(array $messages, array $notes = [], ?User $viewer = null, bool $readonly = false, ?array $lead = null): array
+    private function build(array $messages, array $notes = [], ?User $viewer = null, bool $readonly = false, ?array $lead = null, array $events = []): array
     {
         $messages = (new Collection($messages))->each(fn (Message $m) => $m->load(['contact', 'author']));
 
-        return (new TranscriptTimeline)->build($messages, new Collection($notes), self::TZ, $this->now, $viewer, $readonly, $lead);
+        return (new TranscriptTimeline)->build($messages, new Collection($notes), self::TZ, $this->now, $viewer, $readonly, $lead, events: (new Collection($events))->each(fn (TicketEvent $e) => $e->load('actor')));
     }
 
     /**
@@ -114,13 +122,40 @@ class TranscriptTimelineTest extends TestCase
         $this->assertSame([false, false], array_map(fn (TimelineRow $r) => $r->continues, $items));
     }
 
-    public function test_nota_quebra_o_grupo(): void
+    /** @return array<string, array{0: string}> */
+    public static function itensDeSistema(): array
     {
-        $items = $this->items($this->build([$this->msg('2026-11-30 15:00'), $this->msg('2026-11-30 15:02')], [$this->note('2026-11-30 15:01')]));
+        return ['nota' => ['note'], 'evento' => ['event']];
+    }
 
-        $this->assertSame(['message', 'note', 'message'], array_map(fn (TimelineRow $r) => $r->kind, $items));
+    #[DataProvider('itensDeSistema')]
+    public function test_item_de_sistema_quebra_o_grupo(string $kind): void
+    {
+        $meio = $kind === 'note' ? $this->note('2026-11-30 15:01') : $this->event('2026-11-30 15:01');
+
+        $items = $this->items($this->build([$this->msg('2026-11-30 15:00'), $this->msg('2026-11-30 15:02')], $kind === 'note' ? [$meio] : [], events: $kind === 'event' ? [$meio] : []));
+
+        $this->assertSame(['message', $kind, 'message'], array_map(fn (TimelineRow $r) => $r->kind, $items));
         $this->assertFalse($items[2]->continues);
         $this->assertNull($items[2]->author);
+    }
+
+    public function test_evento_vira_linha_por_horario_com_a_frase_da_timeline_e_abre_o_dia(): void
+    {
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $assumiu = $this->event('2026-11-29 23:59', 'claimed', $ana);
+        $nota = $this->note('2026-11-30 10:00');
+        $empateNota = $this->event('2026-11-30 10:00', 'closed', $ana);
+        $mensagem = $this->msg('2026-11-30 10:00');
+
+        $rows = $this->build([$mensagem], [$nota], events: [$empateNota, $assumiu]);
+
+        // No mesmo segundo: mensagem, depois nota, depois evento.
+        $this->assertSame(['day', 'event', 'day', 'message', 'note', 'event'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
+        $this->assertSame(['Ontem', 'Hoje'], $this->days($rows));
+        $this->assertSame('Ana assumiu', $rows[1]->sentence);
+        $this->assertSame($assumiu->id, $rows[1]->item?->id);
+        $this->assertSame('Ana encerrou', $rows[5]->sentence);
     }
 
     public function test_autor_da_equipe_e_voce_o_colega_ou_equipe(): void
@@ -231,5 +266,18 @@ class TranscriptTimelineTest extends TestCase
 
         $this->assertSame(['message'], array_map(fn (TimelineRow $r) => $r->kind, $rows));
         $this->assertFalse($rows[0]->continues);
+    }
+
+    public function test_hora_do_evento_e_os_horarios_dos_dados_da_mensagem_saem_no_fuso_de_exibicao(): void
+    {
+        $sent = CarbonImmutable::parse('2026-11-30 12:49', self::TZ);
+        $message = $this->msg('2026-11-30 12:49', ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'delivered_at' => $sent->addMinute()->utc(), 'read_at' => $sent->addMinutes(2)->utc()]);
+        $event = $this->event('2026-11-30 12:50');
+
+        $rows = $this->items($this->build([$message], events: [$event]));
+
+        // O banco guarda em UTC (15:49); a tela mostra o mesmo horário de Brasília, nas bolhas e nos eventos.
+        $this->assertSame('12:50', $rows[1]->time);
+        $this->assertSame(['sent' => '30/11 12:49', 'delivered' => '30/11 12:50', 'read' => '30/11 12:51'], $rows[0]->stamps);
     }
 }

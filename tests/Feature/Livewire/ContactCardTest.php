@@ -206,7 +206,7 @@ class ContactCardTest extends TestCase
             'close_reason_id' => CloseReason::query()->where('name', 'Cliente pediu')->value('id'),
         ]);
 
-        $this->card()->assertSee('data-status-tone="neutral"', false)->assertSee('Cliente pediu');
+        $this->card()->assertSee('Cliente pediu');
     }
 
     public function test_ticket_aberto_aparece_sem_resumo_e_contato_sem_ticket_avisa(): void
@@ -381,8 +381,8 @@ class ContactCardTest extends TestCase
     {
         $this->linkGoogle();
 
-        $this->card()->assertSeeHtml('data-testid="contact-sheet"')->assertSee('Atualizar do Google');
-        $this->card()->set('editing', true)->assertSeeHtml('wire:submit="save"')->assertSee('Atualizar do Google');
+        $this->card()->assertSet('editing', false)->assertSee('Atualizar do Google');
+        $this->card()->set('editing', true)->assertSee('Atualizar do Google');
     }
 
     public function test_ticket_updated_de_outro_contato_nao_consulta_nem_redesenha(): void

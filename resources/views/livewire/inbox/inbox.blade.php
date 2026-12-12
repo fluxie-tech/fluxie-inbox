@@ -5,7 +5,7 @@
 
 <div
     data-open-ticket="{{ $ticketId }}"
-    class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? '2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : '2xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]' }}"
+    class="grid min-h-0 flex-1 grid-cols-1 bg-surface lg:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)] {{ $ticket ? 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)_var(--details-w,320px)]' : 'xl:grid-cols-[clamp(320px,22vw,420px)_minmax(0,1fr)]' }}"
     x-data="ticketDetails"
     x-bind:style="details ? '' : '--details-w: 0px'"
     x-effect="syncOpenTicket()"
@@ -19,7 +19,7 @@
 
     {{-- Com conversa aberta, o Tab não precisa atravessar todos os cards da Fila (um por ticket aberto). --}}
     @if ($ticket)
-        <a href="#conversa" wire:key="skip-to-conversation" class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent">Pular para a conversa</a>
+        <a href="#conversa" wire:key="skip-to-conversation" class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md focus:outline-2 focus:outline-accent-content">Pular para a conversa</a>
     @endif
 
     {{-- Lista: componente próprio (inbox.queue); o destaque do card aberto é do navegador (store openTicket). --}}
@@ -31,11 +31,21 @@
         @if ($ticket)
             @include('livewire.inbox.partials.header')
 
-            @if ($panel === 'transfer')
-                @include('livewire.inbox.partials.transfer')
-            @elseif ($panel === 'close')
-                @include('livewire.inbox.partials.close')
+            @if ($ticket->status === \App\Enums\TicketStatus::ENCERRADO)
+                @php
+                    $closeLabel = $ticket->closeReason?->name ?? $ticket->closed_reason?->label();
+                @endphp
+                <div wire:key="conversation-closed" class="border-b border-line bg-ok-soft px-4 py-2 text-xs text-ok" role="status">
+                    {{-- No celular cada frase numa linha (motivo longo reticente), para a faixa não passar de 2; o resumo fica só nos Detalhes. --}}
+                    <p><span class="max-lg:block max-lg:truncate">Encerrado{{ $closeLabel ? ' · '.$closeLabel : '' }}.</span> <span class="max-lg:block">Se o cliente escrever de novo, abre um ticket novo.</span></p>
+                    @if ($ticket->close_summary)
+                        <p class="mt-0.5 max-h-16 overflow-y-auto break-words text-ink-2 max-lg:hidden">{{ $ticket->close_summary }}</p>
+                    @endif
+                </div>
             @endif
+
+            @include('livewire.inbox.partials.transfer')
+            @include('livewire.inbox.partials.close')
 
             @if ($ticket->status === \App\Enums\TicketStatus::PENDENTE)
                 <div wire:key="conversation-pending" class="border-b border-line bg-surface px-4 py-2 text-xs text-ink-2" role="status">Em triagem automática: a Automação ainda conduz esta conversa. Você pode ler e transferir.</div>
@@ -77,6 +87,6 @@
 
     {{-- Detalhes --}}
     @if ($ticket)
-        <x-ticket-details :ticket="$ticket" :tz="$tz" />
+        <x-ticket-details :ticket="$ticket" :tz="$tz" :can-transfer="$canTransfer" :can-close="$canClose" />
     @endif
 </div>

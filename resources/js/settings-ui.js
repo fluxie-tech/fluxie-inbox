@@ -3,6 +3,7 @@
 
 import { centerScrollLeft } from './scroll-center.js';
 import { shown } from './shown.js';
+import { balloonOn, balloonPermission } from './alerts-rules.js';
 
 document.addEventListener('alpine:init', () => {
     // Seletor de arquivo (components/file-picker.blade.php): o botão nativo fala a língua do navegador ("Choose file"); este mostra
@@ -91,7 +92,34 @@ document.addEventListener('alpine:init', () => {
     }));
 
     // Chave "Balão do navegador" (resources/views/pages/settings/⚡alerts.blade.php): ligar pede a permissão; sem ela, volta a desligar.
+    // Também mostra o estado da permissão (Permitida, Bloqueada, Não pedida) e a mantém em dia se a pessoa a muda nas
+    // configurações do navegador com a página aberta.
     window.Alpine.data('desktopAlerts', () => ({
+        state: 'unsupported',
+
+        init() {
+            this.read();
+            // Sem a chave ligada na permissão, o que estava salvo como ligado aparece desligado (Salvar grava o desligado).
+            this.sync();
+
+            navigator.permissions?.query({ name: 'notifications' }).then((status) => {
+                status.onchange = () => {
+                    this.read();
+                    this.sync();
+                };
+            }).catch(() => {});
+        },
+
+        read() {
+            this.state = balloonPermission(typeof Notification === 'undefined' ? undefined : Notification.permission);
+        },
+
+        sync() {
+            if (this.$wire.desktop && !balloonOn(true, this.state)) {
+                this.$wire.desktop = false;
+            }
+        },
+
         async ask() {
             await this.$nextTick();
 
@@ -99,15 +127,18 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            if (!('Notification' in window)) {
-                this.$wire.desktop = false;
-
-                return;
+            if (this.state === 'default') {
+                await Notification.requestPermission();
+                this.read();
             }
 
-            if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') {
-                this.$wire.desktop = false;
-            }
+            this.sync();
         },
+
+        get granted() { return this.state === 'granted'; },
+        get denied() { return this.state === 'denied'; },
+        get notAsked() { return this.state === 'default'; },
+        get unsupported() { return this.state === 'unsupported'; },
+        get blocked() { return this.state === 'denied' || this.state === 'unsupported'; },
     }));
 });

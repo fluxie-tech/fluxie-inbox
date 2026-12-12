@@ -7,6 +7,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\Bot\Simulation\BotSimulator;
 use App\Services\Bot\Simulation\SimulationState;
+use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -178,6 +179,7 @@ class BotSimulatorTest extends TestCase
         $tag = Tag::factory()->create(['name' => 'VIP']);
         $agent = User::factory()->create(['name' => 'Fulano', 'active' => true]);
         $agent->sectors()->attach($this->vendas);
+        app(UserActivity::class)->touch($agent);
         Storage::fake('local');
         Storage::disk('local')->put('bot/catalogo.pdf', '%PDF');
 
@@ -208,6 +210,24 @@ class BotSimulatorTest extends TestCase
             'entraria na fila de Vendas, atribuído a Fulano',
         ], $this->texts($state, 'efeito'));
         $this->assertContains('Obrigado, Ana', $this->texts($state, 'bot'), 'o nome salvo no contato vale nas mensagens seguintes');
+    }
+
+    public function test_pessoa_ausente_nao_recebe_no_simulador_como_na_entrega(): void
+    {
+        $agent = User::factory()->create(['name' => 'Fulano', 'active' => true]);
+        $agent->sectors()->attach($this->vendas);
+        $this->travelTo(now()->subMinutes(UserActivity::AWAY_AFTER_MINUTES));
+        app(UserActivity::class)->touch($agent);
+        $this->travelBack();
+
+        $g = $this->graph(
+            [['i', 'inicio', []], ['t', 'transferir', ['setor_id' => $this->vendas->id, 'atribuir_a' => $agent->id]]],
+            [['i', 'out', 't']],
+        );
+
+        $state = $this->sim()->start($g, 'Maria', 'real');
+
+        $this->assertSame(['entraria na fila de Vendas'], $this->texts($state, 'efeito'));
     }
 
     public function test_condicao_por_etiqueta_enxerga_a_etiqueta_aplicada_antes_no_teste(): void

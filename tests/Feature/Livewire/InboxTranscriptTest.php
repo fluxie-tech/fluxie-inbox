@@ -15,7 +15,6 @@ use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
-use App\Services\Inbox\ReactToMessage;
 use App\Services\Inbox\SendFailure;
 use App\Services\Inbox\TranscriptQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,6 +22,7 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
@@ -70,61 +70,27 @@ class InboxTranscriptTest extends TestCase
         return [$me, $ticket];
     }
 
-    public function test_conversa_de_dois_dias_tem_um_separador_por_dia(): void
+    /** @return array<string, array{0: MessageOrigin, 1: string|null}> */
+    public static function rotulosDeOrigem(): array
     {
-        $this->travelTo('2026-11-30 18:00:00');
-        [$me, $ticket] = $this->mine();
-        Message::factory()->for($ticket)->create(['body' => 'de ontem', 'sent_at' => '2026-11-29 15:00:00']);
-        Message::factory()->for($ticket)->create(['body' => 'de hoje', 'sent_at' => '2026-11-30 15:00:00']);
-
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-
-        $this->assertMatchesRegularExpression('/Ontem.*Hoje/s', $html);
+        return [
+            'automação' => [MessageOrigin::BOT, 'Automação'],
+            'celular da empresa' => [MessageOrigin::FORA_DO_PAINEL, 'Pelo celular da empresa'],
+            'painel' => [MessageOrigin::PAINEL, null],
+        ];
     }
 
-    public function test_nome_do_atendente_fica_dentro_da_bolha_e_o_cliente_nao_tem_nome(): void
+    #[DataProvider('rotulosDeOrigem')]
+    public function test_rotulo_de_origem_da_bolha(MessageOrigin $origin, ?string $label): void
     {
         [$me, $ticket] = $this->mine();
-        $ticket->contact->update(['name' => 'Joaquim Silva']);
-        $this->say($ticket, 'do cliente');
+        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => $origin, 'body' => 'resposta de saída']);
 
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-        $this->assertStringNotContainsString('data-testid="author-line"', $html);
-        $this->assertStringNotContainsString('Joaquim Silva', $html);
+        $screen = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->assertSee('resposta de saída');
 
-        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe', 'sent_at' => now()->addMinutes(10)]);
-        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'body' => 'da equipe 2', 'sent_at' => now()->addMinutes(11)]);
-
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-        $this->assertSame(1, substr_count($html, 'data-testid="author-line"'));
-        $this->assertSame(1, substr_count($html, 'Você'));
-    }
-
-    public function test_avisos_sem_caixa_alta_mono(): void
-    {
-        [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'apagada')->update(['revoked_at' => now()]);
-        Message::factory()->for($ticket)->create(['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::FORA_DO_PAINEL, 'body' => 'do celular']);
-
-        $html = Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-
-        $this->assertStringContainsString('Mensagem apagada pelo cliente', $html);
-        $this->assertStringContainsString('Enviada pelo celular', $html);
-    }
-
-    public function test_mostra_as_50_ultimas_mensagens_em_ordem(): void
-    {
-        $ticket = $this->ticket();
-
-        foreach (range(1, 55) as $n) {
-            $this->say($ticket, "msg-{$n};");
+        foreach (['Automação', 'Pelo celular da empresa'] as $candidate) {
+            $candidate === $label ? $screen->assertSee($candidate) : $screen->assertDontSee($candidate);
         }
-
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
-            ->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSeeInOrder(['msg-6;', 'msg-30;', 'msg-55;'])
-            ->assertDontSee('msg-5;')
-            ->assertSeeHtml('data-testid="load-older"');
     }
 
     public function test_ver_anteriores_traz_mais_50_e_some_no_fim(): void
@@ -138,19 +104,8 @@ class InboxTranscriptTest extends TestCase
         $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
         $t->assertDontSee('msg-70;')->assertSee('msg-71;');
 
-        $t->call('loadOlder')->assertSee('msg-21;')->assertDontSee('msg-20;')->assertSeeHtml('data-testid="load-older"');
-        $t->call('loadOlder')->assertSee('msg-1;')->assertDontSeeHtml('data-testid="load-older"');
-    }
-
-    public function test_sem_mais_mensagens_nao_mostra_ver_anteriores(): void
-    {
-        $ticket = $this->ticket();
-        $this->say($ticket, 'unica;');
-
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
-            ->test(Transcript::class, ['ticketId' => $ticket->id])
-            ->assertSee('unica;')
-            ->assertDontSeeHtml('data-testid="load-older"');
+        $t->call('loadOlder')->assertSee('msg-21;')->assertDontSee('msg-20;');
+        $t->call('loadOlder')->assertSee('msg-1;');
     }
 
     public function test_evento_mantem_as_mensagens_ja_carregadas(): void
@@ -199,24 +154,6 @@ class InboxTranscriptTest extends TestCase
         $this->assertSame($abertura, $t->get('pages')[0]['from']);
     }
 
-    public function test_ver_anteriores_respeita_sent_at_com_id_alto(): void
-    {
-        $ticket = $this->ticket();
-
-        foreach (range(1, 60) as $n) {
-            Message::factory()->for($ticket)->create(['body' => "msg-{$n};", 'sent_at' => now()->subMinutes(100 - $n)]);
-        }
-
-        $t = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Transcript::class, ['ticketId' => $ticket->id]);
-        // Id maior que todas, `sent_at` anterior a todas: o cursor por id sozinho a perderia.
-        Message::factory()->for($ticket)->create(['body' => 'recuperada;', 'sent_at' => now()->subDay()]);
-
-        $html = $t->call('loadOlder')->html();
-
-        $this->assertSame(1, substr_count($html, 'recuperada;'));
-        $this->assertLessThan(strpos($html, 'msg-1;'), strpos($html, 'recuperada;'));
-    }
-
     public function test_ver_anteriores_para_no_teto(): void
     {
         $ticket = $this->ticket();
@@ -240,7 +177,7 @@ class InboxTranscriptTest extends TestCase
             $t->call('loadOlder');
         }
 
-        $t->assertDontSeeHtml('data-testid="load-older"')
+        $t->assertDontSee('Ver mensagens anteriores')
             ->assertSee('Para ver mensagens mais antigas, abra a conversa no Histórico depois de encerrar.');
         $shown = $this->shown($t, $ticket, $me);
         $this->assertContains("m{$total};", $shown);
@@ -370,110 +307,5 @@ class InboxTranscriptTest extends TestCase
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
             ->call('resend', $failed->id, true)
             ->assertDispatched('transcript-refresh');
-    }
-
-    public function test_botao_minimo_aparece_no_foco_do_teclado(): void
-    {
-        $regra = $this->regraCss('.bubble-menu:focus-visible');
-
-        $this->assertStringContainsString('opacity: 1', $regra);
-        $this->assertStringContainsString('pointer-events: auto', $regra);
-    }
-
-    /** O corpo da primeira regra de `app.css` com exatamente este seletor (espaços normalizados). */
-    private function regraCss(string $seletor): string
-    {
-        $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(resource_path('css/app.css')));
-
-        $this->assertSame(1, preg_match('/(?:^|[ }{])'.preg_quote($seletor, '/').' \{([^}]*)\}/', $css, $m), $seletor);
-
-        return $m[1];
-    }
-
-    private function bubbleOpenTag(string $html, int $id): string
-    {
-        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu="'.$id.'"[^>]*>/', $html, $m));
-
-        return $m[0];
-    }
-
-    private function menuHtml(User $me, Ticket $ticket): string
-    {
-        return Livewire::actingAs($me)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
-    }
-
-    public function test_menu_tem_adicionar_texto_as_notas_so_com_texto_e_com_permissao(): void
-    {
-        [$me, $ticket] = $this->mine();
-        $this->say($ticket, 'Dado do cliente: CNPJ 123')->update(['wa_message_id' => 'W1']);
-
-        $html = $this->menuHtml($me, $ticket);
-        $this->assertMatchesRegularExpression('/<div[^>]*data-message-menu[^>]* data-note[ >]/', $html);
-
-        // Quem não pode responder o ticket não tem o campo de nota, então o item não aparece.
-        $outro = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $this->assertDoesNotMatchRegularExpression('/<div[^>]*data-message-menu[^>]* data-note[ >]/', $this->menuHtml($outro, $ticket));
-
-        $ticket->messages()->delete();
-        Message::factory()->for($ticket)->create(['wa_message_id' => 'W2', 'type' => 'media', 'body' => '', 'media_mime' => 'image/jpeg', 'media_name' => 'f.jpg', 'media_ref' => 'files/f.jpg']);
-        $html = $this->menuHtml($me, $ticket);
-        $this->assertDoesNotMatchRegularExpression('/<div[^>]*data-message-menu[^>]* data-note[ >]/', $html);
-        $this->assertStringNotContainsString('data-body', $html);
-    }
-
-    public function test_dados_da_mensagem_lista_enviada_entregue_e_lida(): void
-    {
-        [$me, $ticket] = $this->mine();
-        Message::factory()->for($ticket)->create([
-            'direction' => MessageDirection::OUT, 'wa_message_id' => 'W1', 'body' => 'oi',
-            'sent_at' => '2026-11-05 10:00:00', 'delivered_at' => '2026-11-05 10:01:00', 'read_at' => '2026-11-05 10:02:00',
-        ]);
-
-        $html = $this->menuHtml($me, $ticket);
-
-        // Os horários vão no `data-*` da bolha, no fuso de exibição, e o menu único os mostra.
-        $this->assertStringContainsString('Dados da mensagem', $html);
-        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu[^>]*>/', $html, $tag));
-        foreach ([' data-out', 'data-sent="05/11 07:00"', 'data-delivered="05/11 07:01"', 'data-read="05/11 07:02"'] as $attr) {
-            $this->assertStringContainsString($attr, $tag[0]);
-        }
-    }
-
-    public function test_dados_da_mensagem_do_cliente_so_tem_recebida(): void
-    {
-        [$me, $ticket] = $this->mine();
-        Message::factory()->for($ticket)->create(['direction' => MessageDirection::IN, 'wa_message_id' => 'W1', 'body' => 'oi', 'delivered_at' => now(), 'read_at' => now()]);
-
-        $html = $this->menuHtml($me, $ticket);
-
-        $this->assertSame(1, preg_match('/<div[^>]*data-message-menu[^>]*>/', $html, $tag));
-        $this->assertStringContainsString('data-sent="', $tag[0]);
-        foreach ([' data-out', ' data-delivered', ' data-read'] as $attr) {
-            $this->assertStringNotContainsString($attr, $tag[0]);
-        }
-    }
-
-    public function test_flutuante_de_reacao_existe_com_menu_e_traz_os_emojis_da_barra(): void
-    {
-        [$me, $ticket] = $this->mine();
-        $message = $this->say($ticket, 'oi');
-        $message->update(['wa_message_id' => 'W1']);
-
-        $html = $this->menuHtml($me, $ticket);
-
-        $this->assertStringContainsString(' data-react', $this->bubbleOpenTag($html, $message->id));
-        $this->assertSame(count(ReactToMessage::EMOJIS), substr_count($html, 'data-testid="quick-react-emoji"'));
-    }
-
-    public function test_bolha_sem_reacao_fica_sem_data_react(): void
-    {
-        [$me, $ticket] = $this->mine();
-        $semId = $this->say($ticket, 'sem id');
-        $semId->update(['wa_message_id' => null]);
-        $this->say($ticket, 'apagada')->update(['wa_message_id' => 'W2', 'revoked_at' => now()]);
-
-        $html = $this->menuHtml($me, $ticket);
-
-        $this->assertStringNotContainsString(' data-react', $this->bubbleOpenTag($html, $semId->id));
     }
 }

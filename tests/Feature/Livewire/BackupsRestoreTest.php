@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BackupsRestoreTest extends TestCase
@@ -88,6 +89,37 @@ class BackupsRestoreTest extends TestCase
             ->assertSee('zstd')
             ->assertSee('1,5 MB')
             ->assertSee('Digite RESTAURAR');
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function backupsComDatasDiferentes(): array
+    {
+        return [
+            'o mais antigo' => ['fluxie-2026-11-10-0300-diario.dump', 'Tudo o que foi feito depois de 10/11/2026 00:00 se perde. Isso não pode ser desfeito.'],
+            'o mais novo' => ['fluxie-2026-11-14-0300-diario.dump', 'Tudo o que foi feito depois de 14/11/2026 00:00 se perde. Isso não pode ser desfeito.'],
+        ];
+    }
+
+    #[DataProvider('backupsComDatasDiferentes')]
+    public function test_a_confirmacao_diz_o_que_se_perde_com_a_data_do_backup_escolhido(string $name, string $frase): void
+    {
+        $dates = ['fluxie-2026-11-10-0300-diario.dump' => '2026-11-10 03:00:00', 'fluxie-2026-11-14-0300-diario.dump' => '2026-11-14 03:00:00'];
+        foreach (array_keys($dates) as $file) {
+            Storage::disk('backups')->put($file, 'conteudo');
+        }
+        $this->inspector->shouldReceive('inspect')->andReturnUsing(
+            fn (string $path, string $n) => new DumpInfo($n, CarbonImmutable::parse($dates[$n], 'UTC'), 'fluxie', '18.6', '18.5', 'zstd', 269, 1_500_000),
+        );
+
+        $this->page()->call('chooseBackup', $name)->assertSee($frase);
+    }
+
+    public function test_voltar_ao_banco_guardado_tambem_diz_o_que_se_perde(): void
+    {
+        $this->admin->shouldReceive('stored')->andReturn([$this->stored()]);
+
+        $this->page()->call('chooseStored', 'fluxie_antes_202611131000')
+            ->assertSee('Tudo o que foi feito depois de 13/11/2026 10:00 se perde. Isso não pode ser desfeito.');
     }
 
     public function test_arquivo_com_prefixo_fluxie_aparece_na_lista_e_abre_a_conferencia(): void

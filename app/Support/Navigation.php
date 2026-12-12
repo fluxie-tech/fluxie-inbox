@@ -30,22 +30,23 @@ class Navigation
             $item('Histórico', 'historico', null, $work, '', 'archive-box'),
             $item('Equipe', 'team', 'supervisor', $follow, '', 'users'),
             $item('Relatórios', 'relatorios', 'supervisor', $follow, '', 'chart-bar'),
-            // Supervisor e admin mexem nos workflows toda semana: fica na barra, não dentro de Configuração. A barra é plana (a seção só separa
-            // Configuração do resto), então `$work` ou `$follow` não muda o que aparece; a ordem do array é a ordem da barra.
-            $item('Automação', 'automacao', 'supervisor', $work, '', 'cpu-chip', 'automacao*'),
+            // Supervisor e admin mexem nos workflows toda semana: fica na barra, não dentro de Configuração.
+            $item('Automação', 'automacao', 'supervisor', $follow, '', 'cpu-chip', 'automacao*'),
             $item('Auditoria', 'auditoria', 'supervisor', $follow, '', 'shield-check', 'auditoria*'),
             $item('Setores', 'configuracoes.setores', 'admin', $config, 'Atendimento', 'squares-2x2'),
             $item('Horário e SLA', 'configuracoes.horario', 'admin', $config, 'Atendimento', 'clock'),
-            $item('Encerramento', 'configuracoes.encerramento', 'admin', $config, 'Atendimento', 'check-circle'),
+            $item('Feriados', 'configuracoes.feriados', 'admin', $config, 'Atendimento', 'calendar-days'),
+            $item('Encerramento automático', 'configuracoes.encerramento-automatico', 'admin', $config, 'Atendimento', 'archive-box'),
+            $item('Motivos de encerramento', 'configuracoes.motivos', 'admin', $config, 'Atendimento', 'check-circle'),
             $item('Respostas rápidas', 'configuracoes.respostas', 'supervisor', $config, 'Atendimento', 'bolt'),
             $item('Etiquetas', 'configuracoes.etiquetas', 'supervisor', $config, 'Atendimento', 'tag'),
             $item('Usuários', 'configuracoes.usuarios', 'supervisor', $config, 'Equipe', 'users'),
-            $item('Canais', 'configuracoes.canais', 'admin', $config, 'Conexões', 'chat-bubble-left-right'),
-            $item('Google Contatos', 'configuracoes.google', 'admin', $config, 'Conexões', 'link', 'configuracoes.google*'),
-            $item('Empresa e assinatura', 'configuracoes.empresa', 'admin', $config, 'Empresa', 'building-office'),
-            $item('Anexos e retenção', 'configuracoes.retencao', 'admin', $config, 'Empresa', 'trash'),
-            $item('Backup do banco', 'configuracoes.backups', 'admin', $config, 'Empresa', 'circle-stack', 'configuracoes.backups*'),
-            $item('Sistema', 'configuracoes.sistema', 'admin', $config, 'Empresa', 'arrow-path'),
+            $item('Canais', 'configuracoes.canais', 'admin', $config, 'Canais e integrações', 'chat-bubble-left-right'),
+            $item('Google Contatos', 'configuracoes.google', 'admin', $config, 'Canais e integrações', 'link', 'configuracoes.google*'),
+            $item('Empresa', 'configuracoes.empresa', 'admin', $config, 'Empresa e sistema', 'building-office'),
+            $item('Anexos e retenção', 'configuracoes.retencao', 'admin', $config, 'Empresa e sistema', 'trash'),
+            $item('Backup', 'configuracoes.backups', 'admin', $config, 'Empresa e sistema', 'circle-stack', 'configuracoes.backups*'),
+            $item('Sistema', 'configuracoes.sistema', 'admin', $config, 'Empresa e sistema', 'arrow-path'),
         ];
     }
 
@@ -84,6 +85,54 @@ class Navigation
     public function primary(User $user): array
     {
         return array_values(array_filter($this->visible($user), fn (NavItem $item): bool => $item->section !== self::SECTION_CONFIGURACAO));
+    }
+
+    /**
+     * Os destinos da barra lateral por título de grupo (Atendimento, Acompanhamento), na ordem da lista; só os grupos com item para a pessoa.
+     *
+     * @return array<string, list<NavItem>>
+     */
+    public function primaryGroups(User $user): array
+    {
+        $groups = [];
+
+        foreach ($this->primary($user) as $item) {
+            $groups[$item->section][] = $item;
+        }
+
+        return $groups;
+    }
+
+    /** As rotas que a barra inferior do celular mostra direto; o resto cai no "Mais". */
+    private const BAR_ROUTES = ['inbox', 'contatos', 'historico'];
+
+    /** Só abrem no computador (a partir de `lg`): o "Mais" não as lista; a sidebar e a busca Ctrl+K continuam com elas (a tela avisa no celular). */
+    private const DESKTOP_ONLY_ROUTES = ['automacao'];
+
+    /**
+     * O que a folha "Mais" da barra inferior lista: os destinos da barra lateral que a barra inferior não mostra, a entrada de Configuração,
+     * Minha conta e Aparência, só o que o usuário pode abrir. O "Sair" não é destino: é o botão da própria folha.
+     *
+     * @return list<NavItem>
+     */
+    public function more(User $user): array
+    {
+        $more = array_values(array_filter($this->primary($user), fn (NavItem $item): bool => ! in_array($item->route, [...self::BAR_ROUTES, ...self::DESKTOP_ONLY_ROUTES], true)));
+        $entry = $this->settingsEntry($user);
+
+        if ($entry !== null) {
+            $more[] = new NavItem('Configuração', $entry->route, $entry->gate, self::SECTION_CONFIGURACAO, '', 'cog-6-tooth', 'configuracoes.*');
+        }
+
+        $account = fn (string $label, string $route, string $icon, ?string $match = null): NavItem => new NavItem($label, $route, null, 'Minha conta', '', $icon, $match ?? $route);
+
+        return [...$more, $account('Minha conta', 'profile.edit', 'user', 'profile.edit|security.edit|alerts.edit'), $account('Aparência', 'appearance.edit', 'sun')];
+    }
+
+    /** O item é a rota aberta (`match` aceita vários padrões de `routeIs()` separados por `|`). */
+    public function isCurrent(NavItem $item): bool
+    {
+        return request()->routeIs(...explode('|', $item->match));
     }
 
     /**

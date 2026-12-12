@@ -1,9 +1,9 @@
 // Som e balão dos alertas, um módulo só (o "olhar" fica nas faixas do servidor; aqui só se decide tocar ou não).
 // As regras puras estão em alerts-rules.js. Dois tipos de gatilho:
-//   - estado: a faixa visível na página (`[data-alert=…]`) liga e desliga o som repetido, então quem abre a tela no meio
-//     de uma queda também ouve, e a repetição para sozinha quando a faixa some;
+//   - estado: o que o Banner publica (canal caído, SLA estourado, `data-alert-state`) liga e desliga o som repetido, então quem abre
+//     a tela no meio de uma queda também ouve, e a repetição para sozinha quando o estado some;
 //   - evento: mensagem, fila, atribuição e SLA chegam pelo canal privado do usuário e tocam uma vez.
-import { MAX_REPEATS, RECONNECT_GRACE_MS, audioStripHidden, connectionPhase, nextOffline, openAudio, repeatMs, shouldRefreshOnReturn, soundFor, wantsBalloon } from './alerts-rules';
+import { MAX_REPEATS, RECONNECT_GRACE_MS, alertStates, audioStripHidden, connectionPhase, parseAlertState, nextOffline, openAudio, repeatMs, shouldRefreshOnReturn, soundFor, wantsBalloon } from './alerts-rules';
 
 const DEFAULTS = { sound: {}, volume: 70, repeat: true, desktop_notifications: false, mute_critical_until: null };
 
@@ -13,6 +13,35 @@ const TONES = {
     sla: [[660, 0.16], [880, 0.16]],
     critico: [[988, 0.2], [740, 0.2], [988, 0.2]],
 };
+
+// Estados do servidor que o Banner publica (canais caídos, SLA estourado): o sino e o som leem daqui, não das faixas.
+// O store vive fora do body, então sobrevive ao `wire:navigate`.
+let published = { down: [], breached: 0, signature: '' };
+// Até quando o som crítico está silenciado (ISO ou null); o sino mostra a confirmação. Fica fora de `published`: não vem do Banner.
+let muteUntil = null;
+
+// `phase`: a conexão com o servidor ('ok', 'reconnecting', 'down'); nasce só no navegador (com o servidor fora o Livewire não redesenha).
+document.addEventListener('alpine:init', () => window.Alpine.store('alertState', { ...published, phase: 'ok', droppedAt: null, muteUntil }));
+
+function publish(state) {
+    published = state;
+
+    const store = window.Alpine?.store('alertState');
+
+    if (store) {
+        Object.assign(store, state);
+    }
+}
+
+function publishMute(value) {
+    muteUntil = value ?? null;
+
+    const store = window.Alpine?.store('alertState');
+
+    if (store) {
+        store.muteUntil = muteUntil;
+    }
+}
 
 const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content;
 
@@ -26,6 +55,7 @@ function parse(raw) {
 
 function start(id) {
     let settings = parse(meta('alert-settings'));
+    publishMute(settings.mute_critical_until);
     const AudioClass = window.AudioContext || window.webkitAudioContext;
     // Aberto já aqui: o estado dele diz se o navegador libera o som; a faixa acompanha as mudanças (`statechange`).
     let audio = openAudio(AudioClass);
@@ -34,6 +64,19 @@ function start(id) {
     let droppedAt = null; // o instante da queda atual da conexão com o servidor; também é a assinatura do aviso (uma queda nova tem outra)
     let graceTimer = null;
     const loops = new Map();
+    let rawState = null;
+
+    // O nó do Banner some e volta no meio de um `wire:navigate`: sem ele vale o último estado, para o som não parar e recomeçar.
+    function readState() {
+        const raw = document.querySelector('[data-alert-state]')?.dataset.alertState;
+
+        if (raw !== undefined && raw !== rawState) {
+            rawState = raw;
+            publish(parseAlertState(raw, published));
+        }
+    }
+
+    const states = () => alertStates(published, connectionPhase(offline, droppedAt, Date.now()));
 
     const openTicket = () => {
         const value = document.querySelector('[data-open-ticket]')?.dataset.openTicket;
@@ -160,22 +203,19 @@ function start(id) {
     }
 
     const STATES = [
-        { key: 'connection', kind: 'connection_down', active: () => connectionPhase(offline, droppedAt, Date.now()) === 'down' || document.querySelector('[data-alert="connection-down"]') !== null },
-        { key: 'sla', kind: 'sla_breached', active: () => document.querySelector('[data-alert="sla-breached"]') !== null },
+        { key: 'connection', kind: 'connection_down', active: () => states().soundConnection },
+        { key: 'sla', kind: 'sla_breached', active: () => states().sla },
     ];
 
     function render() {
         const phase = connectionPhase(offline, droppedAt, Date.now());
 
-        // Âmbar nos primeiros 30 s, vermelho depois. O `wire:navigate` troca o body e o aviso novo nasce com assinatura "0": reaplica a da queda atual.
-        for (const [id, shown] of [['alerts-reconnecting', 'reconnecting'], ['alerts-offline', 'down']]) {
-            const node = document.getElementById(id);
+        // Nos primeiros 30 s ("reconnecting") nada aparece; depois o sino mostra a linha e o ponto (lê `phase` do store).
+        const store = window.Alpine?.store('alertState');
 
-            if (node) {
-                node.hidden = phase !== shown;
-                // Assinaturas diferentes: dispensar o âmbar não esconde o vermelho que vem depois.
-                node.dataset.signature = shown === 'down' ? `${droppedAt ?? 0}:down` : String(droppedAt ?? 0);
-            }
+        if (store) {
+            store.phase = phase;
+            store.droppedAt = droppedAt;
         }
 
         const silent = audioStripHidden(settings, audio, remembered(), STATES.some((state) => state.active()));
@@ -195,6 +235,8 @@ function start(id) {
     }
 
     function sync() {
+        readState();
+
         for (const state of STATES) {
             state.active() ? loop(state.key, state.kind) : stop(state.key);
         }
@@ -226,10 +268,11 @@ function start(id) {
     }
 
     // Reavalia ao fim de cada requisição Livewire (o servidor pode ter trocado as faixas); sem observar o documento.
-    let frame = null;
+    // setTimeout, e não requestAnimationFrame: o navegador pausa o quadro em aba escondida, e a aba que toca o som (a líder) pode estar em segundo plano.
+    let pending = null;
     const schedule = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(sync);
+        clearTimeout(pending);
+        pending = setTimeout(sync, 0);
     };
     const hookCommit = () => window.Livewire.hook('commit', ({ succeed, fail }) => {
         succeed(schedule);
@@ -258,6 +301,7 @@ function start(id) {
 
         if (next) {
             settings = parse(JSON.stringify(next));
+            publishMute(settings.mute_critical_until);
             sync();
         }
     });

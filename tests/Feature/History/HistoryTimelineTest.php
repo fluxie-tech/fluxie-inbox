@@ -74,8 +74,8 @@ class HistoryTimelineTest extends TestCase
         TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'message_out', 'actor_user_id' => $this->agent->id, 'payload' => ['message_id' => 56]]);
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(AuditIndex::class)
-            ->assertSee('Mensagem recebida')
-            ->assertSee('Mensagem enviada')
+            ->assertSee('recebeu uma mensagem')
+            ->assertSee('enviou uma mensagem')
             ->assertDontSee('message_id');
     }
 
@@ -99,7 +99,7 @@ class HistoryTimelineTest extends TestCase
 
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(AuditIndex::class)
             ->assertSee('algo_novo')
-            ->assertSee('Automação iniciou o atendimento')
+            ->assertSee('iniciou o atendimento')
             ->assertDontSee('coisa')
             ->assertDontSee('workflow_version_id');
     }
@@ -150,6 +150,41 @@ class HistoryTimelineTest extends TestCase
         $this->assertSame(['day', 'message', 'day', 'message'], array_map(fn ($row) => $row->kind, $view['conversation']));
         $this->assertSame([$first->wa_message_id => $first->id, $second->wa_message_id => $second->id], $view['quoted']);
         $this->assertInstanceOf(TicketTimeline::class, $view['timeline']);
+    }
+
+    public function test_for_intercala_so_os_eventos_da_conversa_na_linha_do_tempo(): void
+    {
+        // Relógio fixo no meio do dia (12h em São Paulo): com `now()` real, depois da meia-noite local o evento de 2 h atrás cai no dia anterior.
+        $this->travelTo('2026-12-11 15:00:00');
+        [$ticket] = $this->conversation();
+        $ana = User::factory()->create(['name' => 'Ana']);
+        $this->ticketEvent($ticket, 'claimed', now()->subHours(2), $ana);
+        $this->ticketEvent($ticket, 'bot_handoff', now()->subHours(2), null, ['sector_id' => $this->sector->id]);
+        $this->ticketEvent($ticket, 'sla_breached', now()->subHours(2));
+
+        $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
+
+        $this->assertSame(['day', 'message', 'day', 'event', 'message'], array_map(fn ($row) => $row->kind, $view['conversation']));
+        $this->assertSame('Ana assumiu', $view['conversation'][3]->sentence);
+        // O painel de eventos segue com o que mudou o ticket.
+        $this->assertContains('claimed', $view['events']->pluck('type')->all());
+    }
+
+    public function test_com_mais_mensagens_que_o_limite_os_eventos_de_antes_da_primeira_carregada_ficam_de_fora(): void
+    {
+        $ticket = $this->closed('Joaquim');
+        $start = now()->subDays(2)->startOfMinute();
+        foreach (range(0, HistoryTicketView::MESSAGE_LIMIT) as $i) {
+            Message::factory()->create(['ticket_id' => $ticket->id, 'sent_at' => $start->copy()->addMinutes($i)]);
+        }
+        // A mensagem 0 ficou de fora (são 201): o evento de antes da 1ª carregada some, o de depois aparece.
+        $this->ticketEvent($ticket, 'claimed', $start->copy()->addSeconds(10));
+        $this->ticketEvent($ticket, 'claimed', $start->copy()->addMinutes(100));
+
+        $view = app(HistoryTicketView::class)->for($this->agent, $ticket->id);
+
+        $this->assertTrue($view['hasMore']);
+        $this->assertSame(1, count(array_filter($view['conversation'], fn ($row) => $row->kind === 'event')));
     }
 
     public function test_ticket_pela_url_de_outro_setor_nao_abre(): void

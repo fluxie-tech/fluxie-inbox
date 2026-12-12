@@ -19,7 +19,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Title('Empresa e assinatura')]
+#[Title('Empresa')]
 class Company extends Component
 {
     use ReceivesAvatar;

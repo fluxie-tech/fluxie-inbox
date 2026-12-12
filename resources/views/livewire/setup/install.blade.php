@@ -6,7 +6,7 @@
 
     @if ($configured)
         <form wire:submit="save" class="flex flex-col gap-4">
-            <flux:input name="code" label="Código da instalação" wire:model="code" autocomplete="off" autofocus required />
+            <flux:input name="code" label="Código da instalação" wire:model="code" class:input="font-mono" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus required aria-describedby="install-code-error" error:id="install-code-error" />
             <flux:input name="name" label="Nome" wire:model="name" autocomplete="name" required />
             <flux:input name="email" label="E-mail" type="email" wire:model="email" autocomplete="email" required />
             <flux:input name="password" label="Senha" type="password" wire:model="password" autocomplete="new-password" required />

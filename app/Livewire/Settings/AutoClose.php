@@ -8,9 +8,11 @@ use App\Settings\AutoCloseSettings;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /** O painel do encerramento automático: liga, tempos (em horas e minutos), aviso, despedida e horário de atendimento. */
+#[Title('Encerramento automático')]
 class AutoClose extends Component
 {
     public bool $enabled = true;

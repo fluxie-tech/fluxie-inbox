@@ -168,11 +168,6 @@ class TicketTagsTest extends TestCase
         $this->block()->call('addTag', $tag->id)->call('removeTag', $tag->id)->assertDispatched('tag-removed');
     }
 
-    public function test_o_foco_de_volta_mira_o_seletor_das_etiquetas_da_conversa(): void
-    {
-        $this->block()->assertSeeHtml('data-focus-target="[data-testid=ticket-tags] input[role=combobox]"');
-    }
-
     public function test_remover_etiqueta_que_nao_estava_nao_pede_foco(): void
     {
         $this->block()->call('removeTag', Tag::factory()->create()->id)->assertNotDispatched('tag-removed');
@@ -246,12 +241,9 @@ class TicketTagsTest extends TestCase
         Tag::factory()->create(['name' => 'Livre']);
         Tag::factory()->contato()->create(['name' => 'DoContato']);
 
-        $html = $this->block()->html();
+        $offered = $this->block()->viewData('available')->pluck('name')->all();
 
-        // O seletor leva as etiquetas oferecidas em `data-tags` (JSON no atributo): a aplicada aparece só como chip.
-        $this->assertStringContainsString('&quot;name&quot;:&quot;Livre&quot;', $html);
-        $this->assertStringNotContainsString('&quot;name&quot;:&quot;Aplicada&quot;', $html);
-        $this->assertStringNotContainsString('DoContato', $html);
+        $this->assertSame(['Livre'], $offered);
     }
 
     /** Duas pessoas (ou dois cliques) no mesmo instante: a pivô tem chave única, então a segunda não pode estourar nem duplicar a auditoria. */

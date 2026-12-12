@@ -12,6 +12,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AutoClosePageTest extends TestCase
@@ -21,6 +22,15 @@ class AutoClosePageTest extends TestCase
     private function admin(): User
     {
         return User::factory()->create(['role' => UserRole::ADMIN]);
+    }
+
+    public function test_pagina_do_encerramento_automatico_so_abre_para_admin(): void
+    {
+        foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/encerramento-automatico')->assertForbidden();
+        }
+
+        $this->actingAs($this->admin())->get('/configuracoes/encerramento-automatico')->assertOk()->assertSeeLivewire(AutoClose::class);
     }
 
     public function test_abre_com_os_padroes(): void
@@ -130,6 +140,21 @@ class AutoClosePageTest extends TestCase
 
         $page->set('afterWarnMinutes', 1)->call('save')->assertHasErrors('afterWarnMinutes');
         $page->set('afterWarnMinutes', 0)->set('idleMinutes', 1)->call('save')->assertHasErrors('idleMinutes');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function textosDeMensagem(): array
+    {
+        return ['aviso' => ['warnMessage'], 'despedida' => ['farewellMessage']];
+    }
+
+    #[DataProvider('textosDeMensagem')]
+    public function test_contador_e_previa_acompanham_o_texto_digitado_com_as_quebras_de_linha(string $campo): void
+    {
+        Livewire::actingAs($this->admin())->test(AutoClose::class)
+            ->set($campo, "Olá, {{nome}}!\nÁgua é vida")
+            ->assertSee('26 / '.AutoCloseSettings::MAX_MESSAGE)
+            ->assertSee("Olá, Maria!\nÁgua é vida", false);
     }
 
     public function test_previa_da_despedida_vazia_usa_o_padrao_dela_e_nao_escreve_no_banco(): void

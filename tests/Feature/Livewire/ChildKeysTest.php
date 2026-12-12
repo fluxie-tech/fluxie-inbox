@@ -7,8 +7,6 @@ use App\Enums\UserRole;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\Inbox;
-use App\Livewire\Settings\BusinessHoursPage;
-use App\Livewire\Settings\Closing;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
@@ -57,14 +55,5 @@ class ChildKeysTest extends TestCase
 
             $this->assertArrayHasKey('new-conversation', $screen->snapshot['memo']['children'], $page);
         }
-    }
-
-    public function test_feriados_e_encerramento_automatico_tem_chave_fixa(): void
-    {
-        $hours = Livewire::actingAs($this->admin())->test(BusinessHoursPage::class);
-        $closing = Livewire::actingAs($this->admin())->test(Closing::class);
-
-        $this->assertArrayHasKey('holidays', $hours->snapshot['memo']['children']);
-        $this->assertArrayHasKey('auto-close', $closing->snapshot['memo']['children']);
     }
 }

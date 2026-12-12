@@ -87,6 +87,6 @@ class BackupAlertsTest extends TestCase
         Livewire::test(Bell::class)
             ->assertSee('Backup do banco falhou')
             ->assertSee('Backup do banco atrasado')
-            ->assertSee('Veja Configuração > Backup do banco');
+            ->assertSee('Veja Configuração > Backup');
     }
 }

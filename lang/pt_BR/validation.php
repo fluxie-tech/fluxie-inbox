@@ -166,5 +166,6 @@ return [
         'password'              => 'senha',
         'password_confirmation' => 'confirmação da senha',
         'recovery_code'         => 'código de recuperação',
+        'sessionName'           => 'nome da sessão',
     ],
 ];

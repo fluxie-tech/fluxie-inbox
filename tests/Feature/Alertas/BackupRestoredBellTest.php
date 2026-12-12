@@ -26,6 +26,6 @@ class BackupRestoredBellTest extends TestCase
 
         $this->actingAs($admin);
 
-        Livewire::test(Bell::class)->assertSee('Banco restaurado')->assertSee('Configuração > Backup do banco');
+        Livewire::test(Bell::class)->assertSee('Banco restaurado')->assertSee('Configuração > Backup');
     }
 }

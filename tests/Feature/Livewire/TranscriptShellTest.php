@@ -97,15 +97,15 @@ class TranscriptShellTest extends TestCase
     public function test_ver_anteriores_remonta_a_pagina_antiga_com_o_lead_na_mesma_resposta(): void
     {
         $this->mensagens(TranscriptQuery::PAGE * 2 + 20);
-        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->assertSeeHtml('data-testid="load-older"');
+        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id])->assertSee('Ver mensagens anteriores');
         $t->assertDontSee('msg-1;');
 
-        $t->call('loadOlder')->assertSeeHtml('data-testid="load-older"');
+        $t->call('loadOlder')->assertSee('Ver mensagens anteriores');
         $t->call('loadOlder');
 
         $t->assertSee('msg-1;');
         $this->assertNull($t->get('pages')[0]['from']);
-        $t->assertDontSeeHtml('data-testid="load-older"');
+        $t->assertDontSee('Ver mensagens anteriores');
     }
 
     public function test_conversa_so_com_nota_nao_e_vazia(): void

@@ -10,7 +10,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\Response;
 
 /**
- * O menu da bolha. Tudo exige poder responder ao ticket. Reagir vale para qualquer mensagem já enviada; editar e apagar só
+ * O menu da bolha. Tudo que vai ao cliente (reagir, citar, reenviar, editar, apagar) exige poder responder, ou seja, ser o dono do ticket. Reagir vale para qualquer mensagem já enviada; editar e apagar só
  * para a mensagem do painel e só para quem a escreveu (nem supervisor nem admin mexem na de outro).
  */
 class MessagePolicy

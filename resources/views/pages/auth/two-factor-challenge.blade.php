@@ -1,4 +1,4 @@
-<x-layouts::auth :title="__('Two-factor authentication')">
+<x-layouts::auth title="Duas etapas">
     <div class="flex flex-col gap-6">
         <div
             class="relative w-full h-auto"
@@ -7,15 +7,15 @@
         >
             <div x-show="!showRecoveryInput">
                 <x-auth-header
-                    :title="__('Authentication code')"
-                    :description="__('Enter the authentication code provided by your authenticator application.')"
+                    title="Duas etapas"
+                    description="Digite o código de 6 dígitos do app autenticador"
                 />
             </div>
 
             <div x-show="showRecoveryInput">
                 <x-auth-header
-                    :title="__('Recovery code')"
-                    :description="__('Please confirm access to your account by entering one of your emergency recovery codes.')"
+                    title="Código de recuperação"
+                    description="Digite um dos códigos de recuperação que você guardou"
                 />
             </div>
 
@@ -29,7 +29,7 @@
                                 x-model="code"
                                 length="6"
                                 name="code"
-                                label="OTP Code"
+                                label="Código do app autenticador"
                                 label:sr-only
                                 class="mx-auto"
                              />
@@ -39,6 +39,8 @@
                     <div x-show="showRecoveryInput">
                         <div class="my-5">
                             <flux:input
+                                label="Código de recuperação"
+                                label:sr-only
                                 type="text"
                                 name="recovery_code"
                                 x-ref="recovery_code"
@@ -47,12 +49,6 @@
                                 x-model="recovery_code"
                             />
                         </div>
-
-                        @error('recovery_code')
-                            <flux:text color="red">
-                                {{ $message }}
-                            </flux:text>
-                        @enderror
                     </div>
 
                     <flux:button
@@ -60,16 +56,13 @@
                         type="submit"
                         class="w-full"
                     >
-                        {{ __('Continue') }}
+                        Continuar
                     </flux:button>
                 </div>
 
-                <div class="mt-5 space-x-0.5 text-sm leading-5 text-center">
-                    <span class="opacity-50">{{ __('or you can') }}</span>
-                    <div class="inline font-medium underline cursor-pointer opacity-80">
-                        <flux:button type="button" size="sm" variant="subtle" x-show="!showRecoveryInput" @click="toggleInput()">{{ __('login using a recovery code') }}</flux:button>
-                        <flux:button type="button" size="sm" variant="subtle" x-show="showRecoveryInput" @click="toggleInput()">{{ __('login using an authentication code') }}</flux:button>
-                    </div>
+                <div class="mt-5 text-center">
+                    <flux:button type="button" size="sm" variant="subtle" x-show="!showRecoveryInput" @click="toggleInput()">Usar código de recuperação</flux:button>
+                    <flux:button type="button" size="sm" variant="subtle" x-show="showRecoveryInput" @click="toggleInput()">Usar código do app autenticador</flux:button>
                 </div>
             </form>
         </div>

@@ -1,5 +1,5 @@
-<x-settings-page route="configuracoes.sistema" width="split" title="Sistema" subtitle="Versão instalada, novas versões e atualização pelo app.">
-    <div data-testid="split-grid" class="mt-6 grid gap-5 2xl:grid-cols-2 2xl:items-start" @if ($open) wire:poll.3s data-system-update @endif>
+<x-settings-page route="configuracoes.sistema" title="Sistema" subtitle="Versão instalada, novas versões e atualização pelo app.">
+    <div class="mt-6 grid gap-5" @if ($open) wire:poll.3s data-system-update @endif>
         <x-panel title="Versão">
             <dl class="text-sm">
                 <div class="flex justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
@@ -24,8 +24,12 @@
                             @if (str_starts_with($latest['notes_url'], 'https://'))
                                 · <a href="{{ $latest['notes_url'] }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-6 items-center font-medium text-accent-content underline underline-offset-2">Ver novidades</a>
                             @endif
+                        @elseif ($lastCheck === null)
+                            Ainda não consultado
+                        @elseif (! $lastCheck['ok'])
+                            Não foi possível consultar
                         @else
-                            Nenhuma versão nova
+                            Você está na última versão
                         @endif
                     </dd>
                 </div>
@@ -68,17 +72,17 @@
                 </div>
             </x-panel>
         @elseif ($installed !== null)
-            <div class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4 text-sm text-ink-2" role="status">
+            <div class="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2" role="status">
                 Esta instalação não é um Service do Coolify (falta <span class="font-mono">COOLIFY_RESOURCE_UUID</span>), então a atualização pelo app não está disponível.
             </div>
         @else
-            <div class="2xl:col-span-2 rounded-xl border border-line bg-surface p-4 text-sm text-ink-2" role="status">
+            <div class="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2" role="status">
                 Versão de desenvolvimento: a atualização pelo app só vale para uma Release instalada.
             </div>
         @endif
 
         @if ($last !== null)
-            <x-panel class="2xl:col-span-2" title="Atualização para {{ $last->to_version }}" title-id="update-title" role="region" aria-labelledby="update-title">
+            <x-panel title="Atualização para {{ $last->to_version }}" title-id="update-title" role="region" aria-labelledby="update-title">
                 @if ($open)
                 <ol class="text-sm">
                     @foreach ($steps as $step)
@@ -107,12 +111,12 @@
         @endif
 
         @if ($problem !== null)
-            <p class="2xl:col-span-2 text-sm text-danger" role="alert">{{ $problem }}</p>
+            <p class="text-sm text-danger" role="alert">{{ $problem }}</p>
         @endif
 
         @if ($canUpdate && $target !== null && ! $open)
             @if ($confirming)
-                <x-panel class="2xl:col-span-2" x-data="updateConfirm" title="Atualizar para {{ $target }}" title-id="confirm-title" role="region" aria-labelledby="confirm-title">
+                <x-panel x-data="updateConfirm" title="Atualizar para {{ $target }}" title-id="confirm-title" role="region" aria-labelledby="confirm-title">
                     <div class="p-4">
                         <div class="space-y-2 text-sm text-ink-2">
                             <p>O sistema faz um backup do banco, grava a nova versão no Coolify e reinicia. Fica fora do ar por alguns minutos.</p>
@@ -131,7 +135,7 @@
                     </div>
                 </x-panel>
             @else
-                <flux:button size="sm" class="justify-self-start 2xl:col-span-2" variant="primary" wire:click="askUpdate" wire:loading.attr="disabled" wire:target="askUpdate">Atualizar para {{ $target }}</flux:button>
+                <flux:button size="sm" class="justify-self-start" variant="primary" wire:click="askUpdate" wire:loading.attr="disabled" wire:target="askUpdate">Atualizar para {{ $target }}</flux:button>
             @endif
         @endif
 

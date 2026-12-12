@@ -59,7 +59,13 @@ final class ReplyClaim
         }
 
         $name = $ticket->assignee?->name;
+        $first = $name === null ? null : Str::before(trim($name), ' ');
 
-        return ($name === null ? 'Outra pessoa' : Str::before(trim($name), ' ')).' assumiu esta conversa antes de você.';
+        // Quem vê todos os setores não perdeu corrida: a barra pede "Assumir de <nome>" (takeover) antes de responder.
+        if ($user->canSeeAllSectors()) {
+            return 'Conversa de '.($first ?? 'outra pessoa').'. Assuma antes de responder.';
+        }
+
+        return ($first ?? 'Outra pessoa').' assumiu esta conversa antes de você.';
     }
 }

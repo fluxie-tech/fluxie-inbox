@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Automation;
 
+use App\Models\Channel;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Services\Bot\EditorConfig;
@@ -24,7 +25,7 @@ use Livewire\Component;
  * @phpstan-import-type StateShape from SimulationState
  */
 #[Layout('layouts::inbox')]
-#[Title('Editor de workflow')]
+#[Title('Editor de automação')]
 class Editor extends Component
 {
     private const SIM_TEXT_MAX = 1000;
@@ -164,7 +165,7 @@ class Editor extends Component
 
         $publisher->saveDraft($this->workflow, $graph, $this->user());
 
-        return $this->result = ['ok' => true, 'saved' => true];
+        return $this->result = ['ok' => true, 'saved' => true, 'unpublished' => $this->workflow->hasUnpublishedChanges()];
     }
 
     /**
@@ -181,7 +182,24 @@ class Editor extends Component
 
         $publisher->saveDraft($this->workflow, $graph, $this->user());
 
-        return $this->result = ['ok' => true, 'saved' => true, 'errors' => $publisher->check($this->workflow->refresh())];
+        return $this->result = ['ok' => true, 'saved' => true, 'unpublished' => $this->workflow->hasUnpublishedChanges(), 'errors' => $publisher->check($this->workflow->refresh())];
+    }
+
+    /**
+     * Os erros do grafo do canvas sem gravar nada (o JS o chama depois de desfazer/refazer, com a lista de erros na tela).
+     *
+     * @param  array<string, mixed>  $graph
+     * @return array<string, mixed>
+     */
+    public function checkDraft(array $graph, WorkflowPublisher $publisher): array
+    {
+        $this->authorize('supervisor');
+
+        if (! $this->accept($graph)) {
+            return $this->result;
+        }
+
+        return $this->result = ['ok' => true, 'errors' => $publisher->checkGraph($graph)];
     }
 
     /**
@@ -201,10 +219,10 @@ class Editor extends Component
         try {
             $version = $publisher->publish($this->workflow->refresh(), $this->user());
         } catch (InvalidFlowException $e) {
-            return $this->result = ['ok' => false, 'saved' => true, 'errors' => $e->errors];
+            return $this->result = ['ok' => false, 'saved' => true, 'unpublished' => $this->workflow->hasUnpublishedChanges(), 'errors' => $e->errors];
         }
 
-        return $this->result = ['ok' => true, 'saved' => true, 'version' => $version->number, 'versions' => $this->config->versions($this->workflow)];
+        return $this->result = ['ok' => true, 'saved' => true, 'unpublished' => false, 'version' => $version->number, 'versions' => $this->config->versions($this->workflow)];
     }
 
     /** @return array<string, mixed> */
@@ -215,7 +233,7 @@ class Editor extends Component
         $version = $this->config->version($this->workflow, $versionId);
         $publisher->restore($this->workflow, $version, $this->user());
 
-        return $this->result = ['ok' => true, 'graph' => $this->workflow->refresh()->draft];
+        return $this->result = ['ok' => true, 'graph' => $this->workflow->refresh()->draft, 'unpublished' => $this->workflow->hasUnpublishedChanges()];
     }
 
     /** @param  array<string, mixed>  $graph */
@@ -243,6 +261,13 @@ class Editor extends Component
 
     public function render(): View
     {
-        return view('livewire.automation.editor', ['config' => $this->config->for($this->workflow)]);
+        // O mesmo estado da lista (Rascunho, Publicado, Ativo); publicar pela primeira vez o muda no navegador, sem nova carga.
+        $state = match (true) {
+            ! $this->workflow->versions()->exists() => 'Rascunho',
+            Channel::query()->where('workflow_id', $this->workflow->id)->exists() => 'Ativo',
+            default => 'Publicado',
+        };
+
+        return view('livewire.automation.editor', ['config' => [...$this->config->for($this->workflow), 'state' => $state, 'unpublished' => $this->workflow->hasUnpublishedChanges()]]);
     }
 }

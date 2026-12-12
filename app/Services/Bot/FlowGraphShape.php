@@ -27,9 +27,9 @@ final class FlowGraphShape
         $edges = is_array($graph['edges'] ?? null) ? $graph['edges'] : [];
 
         return match (true) {
-            count($nodes) > self::MAX_NODES || count($edges) > self::MAX_EDGES => 'O workflow passou do tamanho máximo.',
-            strlen((string) json_encode($graph)) > self::MAX_BYTES => 'O workflow passou do tamanho máximo.',
-            array_filter($nodes, fn (mixed $n): bool => ! $this->knownNode($n)) !== [] => 'O workflow tem um bloco de tipo desconhecido.',
+            count($nodes) > self::MAX_NODES || count($edges) > self::MAX_EDGES => 'A automação passou do tamanho máximo.',
+            strlen((string) json_encode($graph)) > self::MAX_BYTES => 'A automação passou do tamanho máximo.',
+            array_filter($nodes, fn (mixed $n): bool => ! $this->knownNode($n)) !== [] => 'A automação tem um bloco de tipo desconhecido.',
             ! $this->validSettings($graph['settings'] ?? null) => 'As mensagens da Automação são inválidas.',
             default => null,
         };

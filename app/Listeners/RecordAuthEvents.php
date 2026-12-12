@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Enums\AuditAction;
 use App\Models\User;
 use App\Services\Audit\Auditor;
+use App\Services\Team\UserActivity;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -15,6 +16,11 @@ class RecordAuthEvents
     public function handleLogin(Login $event): void
     {
         Auditor::record(AuditAction::Login, $event->user instanceof User ? $event->user : null);
+
+        // Entrar conta como uso: quem acabou de logar não aparece Ausente até o primeiro gesto.
+        if ($event->user instanceof User) {
+            app(UserActivity::class)->touch($event->user);
+        }
     }
 
     /**

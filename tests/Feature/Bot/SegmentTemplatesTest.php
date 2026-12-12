@@ -102,7 +102,7 @@ class SegmentTemplatesTest extends TestCase
 
             $this->assertSame(SimulationState::IN_QUEUE, $state->outcome, $key);
             $this->assertCount(1, $this->texts($state, 'bot'), "{$key}: só o aviso do horário");
-            $this->assertSame(['entraria na fila de fila geral'], $this->texts($state, 'efeito'), $key);
+            $this->assertSame(['entraria na Fila geral'], $this->texts($state, 'efeito'), $key);
         }
     }
 
