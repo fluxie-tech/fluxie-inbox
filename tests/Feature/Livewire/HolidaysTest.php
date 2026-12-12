@@ -35,6 +35,19 @@ class HolidaysTest extends TestCase
         $this->actingAs($this->admin())->get('/configuracoes/feriados')->assertOk()->assertSeeLivewire(Holidays::class);
     }
 
+    public function test_lista_agrupa_os_feriados_por_ano_em_ordem(): void
+    {
+        Holiday::create(['date' => '2027-01-01', 'name' => 'Confraternização', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
+        Holiday::create(['date' => '2026-12-25', 'name' => 'Natal', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
+        Holiday::create(['date' => '2026-04-21', 'name' => 'Tiradentes', 'kind' => HolidayKind::NACIONAL, 'closes' => true]);
+
+        $component = Livewire::actingAs($this->admin())->test(Holidays::class);
+
+        $this->assertSame([2026, 2027], $component->viewData('holidaysByYear')->keys()->all());
+        $this->assertSame(['Tiradentes', 'Natal'], $component->viewData('holidaysByYear')[2026]->pluck('name')->all());
+        $component->assertSeeInOrder(['2026', 'Tiradentes', 'Natal', '2027', 'Confraternização']);
+    }
+
     public function test_cadastra_e_remove_feriado_com_data_unica(): void
     {
         $component = Livewire::actingAs($this->admin())->test(Holidays::class)
@@ -210,6 +223,9 @@ class HolidaysTest extends TestCase
 
     public function test_arquivo_enviado_que_sumiu_do_disco_temporario_mostra_aviso_e_nao_grava(): void
     {
+        // Disco só deste teste (por processo, em paralelo): apagar o diretório não leva junto o envio de outro teste.
+        Storage::fake(FileUploadConfiguration::disk());
+
         $component = Livewire::actingAs($this->admin())->test(Holidays::class)
             ->set('importFile', $this->arquivo());
 
