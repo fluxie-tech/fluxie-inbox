@@ -1896,3 +1896,10 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - [x] Auditoria, Histórico, Relatórios e Contatos: conteúdo de antes esmaece a partir de 100 ms; passados 300 ms o esqueleto o cobre (a região mantém a altura do conteúdo, sem pulo) e há altura mínima; resposta rápida não mostra esqueleto (componente `x-loading-region`).
 - [x] aria-busy na região e `role="status"` sempre renderizado, com "Carregando…" só durante a carga (cai também em erro); abrir a ficha (Contatos, Histórico) e Transferir/Encerrar também avisam.
 - [x] Respostas rápidas e Etiquetas: abrir o formulário é 1 pedido (antes 2).
+
+## Skeleton C: navegação e editor (estados de carregamento)
+- [x] Menu lateral, Configuração, abas de Auditoria e cartões de ligação usam `wire:navigate.hover` (pré-carrega a página ao passar o mouse ou focar 60 ms); a barra inferior do celular não (toque). Clicar depois do hover navega sem pedido novo.
+- [x] Barra de progresso do navigate na cor de destaque do tema (`--livewire-progress-bar-color: var(--color-accent)`, claro e escuro); o reduced-motion global já zera as transições.
+- [x] Automação: o link Editar passa a usar `wire:navigate`. O módulo do editor vai para o `<head>` (`@push('head')`), que o Livewire espera antes de trocar o `<body>`. Ida e volta 3 vezes sem erro; `accumulateOnCtrl().destroy()` e o cancelamento do `matchMedia` evitam vazamento; sair no meio da montagem não deixa editor morto.
+- [x] Esqueleto do canvas enquanto o editor monta (entra depois de 300 ms), `aria-busy` e `role="status"` "Carregando o editor…".
+- [x] Contatos: fechar a ficha mandava 1 pedido (`$set`); com a mesma guarda das Etiquetas, 0.
