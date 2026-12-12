@@ -1468,7 +1468,7 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 **Tamanho:** S
 
 ### Checkpoint X (64e a 65): Equipe
-- [ ] Suíte, `tests/js`, PHPStan, Pint e build verdes.
+- [x] Suíte, `tests/js`, PHPStan, Pint e build verdes.
 - [ ] `conferente-visual` em 1280, 1920, 390 e 768 (toque em 390 e 768), claro e escuro, como admin e supervisor: Usuários (campo de limite só para admin), Equipe (Online, Ausente, Offline, carga, SLA, cartões ao vivo).
 
 ## Tarefa 66: Relatórios: período fixo e cartões com variação (decisão 26)  [testes]
