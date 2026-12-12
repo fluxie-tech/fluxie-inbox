@@ -1,3 +1,3 @@
 <div>
-    <flux:switch wire:model.live="on" label="Atalhos de teclado" data-test="keyboard-shortcuts" />
+    <flux:switch wire:model.live="enabled" label="Atalhos de teclado" data-test="keyboard-shortcuts" />
 </div>

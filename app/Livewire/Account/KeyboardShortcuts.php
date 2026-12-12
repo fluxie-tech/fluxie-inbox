@@ -10,16 +10,17 @@ use Livewire\Component;
 /** Interruptor "Atalhos de teclado" da página Aparência: grava a preferência na conta. */
 class KeyboardShortcuts extends Component
 {
-    public bool $on = true;
+    // Não `on`: no navegador `$wire.on` é a função que ouve eventos do Livewire e esconderia a propriedade.
+    public bool $enabled = true;
 
     public function mount(): void
     {
         $user = Auth::user();
 
-        $this->on = $user instanceof User ? $user->keyboard_shortcuts : true;
+        $this->enabled = $user instanceof User ? $user->keyboard_shortcuts : true;
     }
 
-    public function updatedOn(bool $value): void
+    public function updatedEnabled(bool $value): void
     {
         $user = Auth::user();
 

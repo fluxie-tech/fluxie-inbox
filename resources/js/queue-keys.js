@@ -56,6 +56,8 @@ if (typeof document !== 'undefined') {
         const card = cards[stepCard(cards.length, current, action)];
 
         if (card && card !== cards[current]) {
+            // Sem isto o campo de resposta tomaria o foco da conversa recém-aberta (composer-mode.js) e o próximo J/K viraria texto.
+            document.body.setAttribute('data-key-nav', '');
             card.click();
             card.focus();
             card.scrollIntoView({ block: 'nearest' });
@@ -80,6 +82,9 @@ if (typeof document !== 'undefined') {
         claim,
         help: () => document.getElementById('queue-keys-help')?.showModal(),
     };
+
+    // O mouse volta ao comportamento de sempre: abrir a conversa leva o foco ao campo.
+    document.addEventListener('pointerdown', () => document.body.removeAttribute('data-key-nav'));
 
     document.addEventListener('keydown', (event) => {
         if (!document.querySelector('[data-queue-keys]') || document.querySelector('dialog[open]')) {

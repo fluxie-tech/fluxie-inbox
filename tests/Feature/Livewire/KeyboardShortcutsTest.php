@@ -25,7 +25,7 @@ class KeyboardShortcutsTest extends TestCase
         $user = User::factory()->create();
         $user->forceFill(['keyboard_shortcuts' => ! $on])->save();
 
-        Livewire::actingAs($user)->test(KeyboardShortcuts::class)->set('on', $on);
+        Livewire::actingAs($user)->test(KeyboardShortcuts::class)->set('enabled', $on);
 
         $this->assertSame($on, $user->fresh()->keyboard_shortcuts);
     }
@@ -35,14 +35,14 @@ class KeyboardShortcutsTest extends TestCase
         $user = User::factory()->create();
         $user->forceFill(['keyboard_shortcuts' => false])->save();
 
-        Livewire::actingAs($user)->test(KeyboardShortcuts::class)->assertSet('on', false);
+        Livewire::actingAs($user)->test(KeyboardShortcuts::class)->assertSet('enabled', false);
     }
 
     public function test_sem_usuario_autenticado_nao_grava(): void
     {
         $user = User::factory()->create();
 
-        Livewire::test(KeyboardShortcuts::class)->set('on', false);
+        Livewire::test(KeyboardShortcuts::class)->set('enabled', false);
 
         $this->assertTrue($user->fresh()->keyboard_shortcuts);
     }
