@@ -403,6 +403,8 @@ body:has([data-conversation-footer]) :is(ui-toast-group, [data-alert-toast]) { m
     body:has([data-conversation-footer]) :is(ui-toast-group, [data-alert-toast]) { margin-bottom: max(8.5rem, calc(var(--conversation-footer-h, 0px) + 1rem)); }
 }
 ui-toast-group [data-flux-toast-dialog] { width: 100%; }
+/* A linha do aviso corta o que passa dela (`overflow-hidden` do Flux, para o texto longo) e levava o anel de foco do Desfazer: `clip` com margem deixa o anel (2 px + 2 px de afastamento) inteiro. */
+[data-flux-toast-dialog] > div > div { overflow: clip; overflow-clip-margin: 4px; }
 [data-flux-toast-dialog] > div {
     background-color: var(--color-ink);
     border-color: var(--color-ink);
