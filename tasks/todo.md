@@ -1932,8 +1932,8 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
 ## Tarefa 84: Paginação de Contatos e do Histórico esmaece (XS)
 **Descrição:** acrescentar `page,gotoPage,nextPage,previousPage` ao `target` do `x-loading-region`, como na Auditoria (`audit/index.blade.php:26`). Contatos (`contacts/index.blade.php:29`) foi achado no staging. O Histórico (`history/index.blade.php:95`) tem o mesmo defeito e entra junto. O Log do sistema não tem `loading-region` e fica de fora.
 **Critérios:**
-- [ ] Em Contatos e no Histórico, ir para as páginas 2 e 3 (números, "Próxima" e "Anterior") esmaece a lista a partir de 100 ms e põe `aria-busy`, com "Carregando…" no `role="status"`. Passado 1 s, entra o esqueleto, como na busca.
-- [ ] A busca, os filtros e o abrir da ficha continuam como hoje.
+- [x] Em Contatos e no Histórico, ir para as páginas 2 e 3 (números, "Próxima" e "Anterior") esmaece a lista a partir de 100 ms e põe `aria-busy`, com "Carregando…" no `role="status"`. Passado 1 s, entra o esqueleto, como na busca.
+- [x] A busca, os filtros e o abrir da ficha continuam como hoje.
 **Verificação:** suíte verde; DevTools com Network em Slow 4G a 1280 e a 390. Sem teste novo: `wire:target` é marcação (CLAUDE.md).
 **Arquivos:** `resources/views/livewire/contacts/index.blade.php`, `resources/views/livewire/history/index.blade.php`
 **Testes que mudam:** nenhum.
@@ -1943,11 +1943,11 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
 ## Tarefa 85: URL do desktop acompanha a conversa  [testes] [doubt]
 **Descrição:** pergunta A1, escrita para a opção A. A partir de `lg` no Inbox, o `planSync` de `inbox-history.js` passa a devolver `replace` quando o `?ticket=` da URL difere da conversa da tela. Ele nunca devolve `push` (o Voltar continua como a decisão 6 da Fase 3). O `replace` acerta também o estado do Livewire (`alpine.url`, como o `seed` de todo.md:726). Com B, a tarefa vira "remover `?ticket=` depois do `mount()`" nos mesmos arquivos.
 **Critérios:**
-- [ ] A 1280, abrir uma conversa a partir de `/inbox` sem parâmetro põe `?ticket=ID` sem entrada nova.
-- [ ] Chegar por `/inbox?ticket=A` e abrir B troca a URL para `?ticket=B` sem entrada nova. O Voltar sai do Inbox como hoje, e o F5 reabre B.
-- [ ] Redimensionar de 1280 para 390 com a conversa aberta, e de volta, não empilha entradas nem fecha a conversa: o Voltar segue a regra da largura em que está.
-- [ ] Fechar a conversa tira o parâmetro. Ir a outra tela por `wire:navigate` e voltar não reabre A.
-- [ ] Abaixo de `lg` e no Histórico (`wide`), nada muda: os cenários atuais de `tests/js/inbox-history.test.mjs` continuam passando.
+- [x] A 1280, abrir uma conversa a partir de `/inbox` sem parâmetro põe `?ticket=ID` sem entrada nova.
+- [x] Chegar por `/inbox?ticket=A` e abrir B troca a URL para `?ticket=B` sem entrada nova. O Voltar sai do Inbox como hoje, e o F5 reabre B.
+- [x] Redimensionar de 1280 para 390 com a conversa aberta, e de volta, não empilha entradas nem fecha a conversa: o Voltar segue a regra da largura em que está.
+- [x] Fechar a conversa tira o parâmetro. Ir a outra tela por `wire:navigate` e voltar não reabre A.
+- [x] Abaixo de `lg` e no Histórico (`wide`), nada muda: os cenários atuais de `tests/js/inbox-history.test.mjs` continuam passando.
 **Verificação:** `node --test tests/js/inbox-history.test.mjs`, com cenários novos de `planSync` no desktop (data provider: mesma conversa, outra conversa, conversa fechada, primeira leitura); suíte JS inteira; DevTools a 1280 e a 390.
 **Arquivos:** `resources/js/inbox-history.js`, `tests/js/inbox-history.test.mjs`
 **Testes que mudam:** só os cenários novos; os de `narrow` e `wide` não mudam.

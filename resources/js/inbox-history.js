@@ -9,7 +9,9 @@ export const levelOf = ({ ticketId, sheet }) => (ticketId == null ? 0 : sheet ? 
 
 // O que fazer com o histórico depois que a tela mudou. `initial`: primeira leitura depois de a tela montar (carga, recarga, voltar de outra tela).
 // Recarregar na folha (que não volta) ou com um ticket que a pessoa já não vê deixa a entrada acima da tela: o mesmo "back" a desfaz.
-export function planSync({ narrow, entry, ui, initial }) {
+// `desktop`: Inbox a partir de `lg`. Não mexe no Voltar (nunca empilha); só mantém o `?ticket=` da URL igual à conversa da tela, com `replace`.
+export function planSync({ narrow, desktop = false, entry, ui, initial, urlTicketId = null }) {
+    if (desktop) return String(ui.ticketId ?? '') === String(urlTicketId ?? '') ? { type: 'none' } : { type: 'replace' };
     if (!narrow) return { type: 'none' };
     // Link direto (`/inbox?ticket=ID`): sem a Fila atrás, o voltar sairia do app direto da conversa.
     if (initial && ui.level > 0 && entry.level === 0) return { type: 'seed' };
@@ -95,7 +97,14 @@ export function syncInboxHistory(source) {
     }
 
     // No painel o Livewire (`#[Url]`) já escreveu o ?ticketId= na entrada da lista antes deste aviso: sempre a reescreve (seed).
-    const plan = planSync({ narrow: isActive(), entry: entryOf(window.history.state), ui, initial: initial || controller.wide === true });
+    const plan = planSync({
+        narrow: isActive(),
+        desktop: !isActive(),
+        entry: entryOf(window.history.state),
+        ui,
+        initial: initial || controller.wide === true,
+        urlTicketId: new URL(window.location.href).searchParams.get(controller.param ?? 'ticket'),
+    });
     initial = false;
 
     if (plan.type === 'seed') {
@@ -109,7 +118,10 @@ export function syncInboxHistory(source) {
     } else if (plan.type === 'push') {
         window.history.pushState(mark(ui.level, ui.ticketId), '', urlFor(ui.ticketId));
     } else if (plan.type === 'replace') {
-        window.history.replaceState({ ...window.history.state, ...mark(ui.level, ui.ticketId) }, '', urlFor(ui.ticketId));
+        // No desktop a entrada não é marcada com nível (o Voltar não depende dela); `alpine.url` acompanha para o Livewire não reabrir o ticket velho.
+        const next = { ...window.history.state, ...(isActive() ? mark(ui.level, ui.ticketId) : mark(0, null)) };
+        if (next.alpine?.url) next.alpine = { ...next.alpine, url: new URL(urlFor(ui.ticketId), window.location.href).href };
+        window.history.replaceState(next, '', urlFor(ui.ticketId));
     } else if (plan.type === 'back') {
         going = true;
         setTimeout(() => { going = false; }, 500);
