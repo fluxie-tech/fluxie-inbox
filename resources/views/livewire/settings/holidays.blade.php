@@ -23,8 +23,8 @@
         @foreach ($holidays as $holiday)
             <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 last:border-b-0" wire:key="holiday-{{ $holiday->id }}">
                 <span class="min-w-0 flex-1">
-                    <x-status-badge :status="$holiday->kind" class="me-2" />
                     <span class="tabular-nums text-xs text-ink-3">{{ $holiday->date->format('d/m/Y') }} {{-- Data de calendário, sem fuso: o dia da semana vem direto dela. --}}{{ \App\Livewire\Settings\Holidays::WEEKDAYS[$holiday->date->dayOfWeek] }}</span> · {{ $holiday->name }}
+                    <span class="mt-1 block"><x-status-badge :status="$holiday->kind" /></span>
                 </span>
                 <flux:select size="sm" class="w-36" wire:change="setKind({{ $holiday->id }}, $event.target.value)" aria-label="Tipo do feriado {{ $holiday->name }} em {{ $holiday->date->format('d/m/Y') }}">
                     @foreach (\App\Enums\HolidayKind::cases() as $kind)

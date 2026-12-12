@@ -146,7 +146,7 @@ class BusinessHoursPage extends Component
     }
 
     /**
-     * @param  list<array{weekday: int, opens_at: string, closes_at: string}>  $rows
+     * @param  array<int, array{weekday: int, opens_at: string, closes_at: string}>  $rows
      * @return list<string>
      */
     private function describe(array $rows): array

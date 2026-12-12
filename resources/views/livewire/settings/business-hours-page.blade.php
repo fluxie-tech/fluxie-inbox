@@ -5,15 +5,15 @@
     @endphp
 
     <div class="mt-6 grid gap-5">
-        <x-panel title="Faixas de atendimento" subtitle="Ligue "Aberto" nos dias de atendimento; várias faixas no mesmo dia permitem pausa de almoço. Dia desligado fica fechado. Sem nenhum dia aberto, o atendimento conta como sempre aberto.">
+        <x-panel title="Faixas de atendimento" subtitle="Ligue o interruptor dos dias de atendimento; várias faixas no mesmo dia permitem pausa de almoço. Dia desligado fica fechado. Sem nenhum dia aberto, o atendimento conta como sempre aberto.">
             <form wire:submit="saveHours">
                 @foreach (\App\Livewire\Settings\BusinessHoursPage::WEEKDAYS as $weekday => $label)
                     @php($isOpen = $this->isDayOpen($weekday))
                     <div class="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-t-0" wire:key="day-{{ $weekday }}">
-                        <div data-switch-row class="flex w-44 shrink-0 items-center gap-3">
+                        <label data-switch-row class="flex min-h-8 w-44 shrink-0 cursor-pointer items-center gap-3 pointer-coarse:min-h-11">
                             <flux:switch :checked="$isOpen" wire:change="setDayOpen({{ $weekday }}, $event.target.checked)" aria-label="{{ $label }}: aberto" />
-                            <p data-day-name class="text-sm font-medium text-ink">{{ $label }}</p>
-                        </div>
+                            <span data-day-name class="text-sm font-medium text-ink">{{ $label }}</span>
+                        </label>
 
                         <div data-day-windows class="order-last w-full min-w-0 space-y-2 sm:order-none sm:w-auto sm:flex-1">
                             @forelse ($isOpen ? ($days[$weekday] ?? []) : [] as $index => $window)
@@ -33,7 +33,7 @@
                         </div>
 
                         @if ($isOpen)
-                            <flux:button class="ms-auto" type="button" size="xs" variant="subtle" icon="plus" wire:click="addWindow({{ $weekday }})">Faixa</flux:button>
+                            <flux:button class="ms-auto pointer-coarse:mt-2.5" type="button" size="xs" variant="subtle" icon="plus" wire:click="addWindow({{ $weekday }})">Faixa</flux:button>
                         @endif
                     </div>
                 @endforeach
