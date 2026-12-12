@@ -94,12 +94,10 @@ class UndoTicketChange
             && ($before['status'] ?? null) !== TicketStatus::PENDENTE->value;
     }
 
-    /** O setor de origem ainda existe (apagado não conta) e recebe tickets; lido com trava, como o DeleteSector o trava. */
+    /** O setor de origem ainda existe (apagado não conta) e recebe tickets; lido com a trava compartilhada que segura o DeleteSector. */
     private function sectorReceives(int $id): bool
     {
-        $sector = Sector::withTrashed()->whereKey($id)->lockForUpdate()->first();
-
-        return $sector !== null && ! $sector->trashed() && $sector->status->receivesTickets();
+        return Sector::lockForReceiving($id) !== null;
     }
 
     /**
