@@ -354,11 +354,11 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 17, "o erro que já existe entra com movimento") o `flux:error` do app inteiro (`[data-flux-error]`) entra com opacidade e translateY curto (`@starting-style`, `--duration-fast`, `--ease-out`). Só CSS. Nos campos de senha e telefone (tarefas 16 e 17), o erro já ocupa o lugar do aviso; nos outros, a linha do erro continua abrindo espaço como hoje: reservar espaço seria mudar o layout.
 
 **Critérios de aceite:**
-- [ ] Erro de validação em qualquer formulário entra com movimento, sem piscar; reduced-motion: aparece seco
-- [ ] O foco e o anúncio do erro (como hoje) não mudam
+- [x] Erro de validação em qualquer formulário entra com movimento, sem piscar; reduced-motion: aparece seco
+- [x] O foco e o anúncio do erro (como hoje) não mudam
 
 **Verificação:**
-- [ ] Chrome: Usuários (e-mail repetido), Contatos (telefone vazio), Segurança (senha atual errada), só teclado
+- [x] Chrome: Usuários (e-mail repetido), Contatos (telefone vazio), Segurança (senha atual errada), só teclado
 
 **Testes que mudam:** nenhum.
 **Depende de:** 1
