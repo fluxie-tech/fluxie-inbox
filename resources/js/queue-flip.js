@@ -36,7 +36,7 @@ export function ghostOf(card, top) {
     return ghost;
 }
 
-/** O fantasma entra na camada, encolhe e esmaece (o `vt-card-sai` de antes) e se remove no fim ou se a animação for cancelada (a rodada seguinte). */
+/** O fantasma entra na camada, encolhe e esmaece e se remove no fim ou se a animação for cancelada (a rodada seguinte). */
 function leave(layer, ghost) {
     layer.append(ghost);
     const animation = ghost.animate([HERE, GONE], { ...fastMotion(), fill: 'forwards' });

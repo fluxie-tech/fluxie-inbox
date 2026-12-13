@@ -112,13 +112,13 @@ Regras para todas as tarefas: design idêntico (cor, espaço, tipografia, layout
 **Descrição:** (recomendação da Pergunta em aberto 1) no `view-transition-guard.js` sai a parte dos cards: `nameNodes`, `clearNames`, `queueCards`, `nameOnlyVisible` e o `wrap` do update; fica o envoltório do `startViewTransition` só para contar `state.active`, o `countRequest`, o `closeActedToast`, o `hasVisibleTarget` e a espera do toast (nota e etiqueta). Atualizar o comentário do topo. No `app.css` sai: `.vt-queue-list`, o `queue-list` do `::view-transition-group-children`, `.queue-card { view-transition-class }`, as regras `*.queue-card` e os `@keyframes vt-card-sai/volta`, as linhas `*.queue-card` do `@supports not` e o `.vt-queue-list` do seletor `:is(...)` do slide da conversa (linha ~763). Ficam `:root { view-transition-name: none }`, `::view-transition { pointer-events: none }`, `::view-transition-group(*)`, `::view-transition-new(*):only-child` e `.vt-talk-list`. Tirar a classe `vt-queue-list` do `queue.blade.php` (de bônus, a Fila deixa de virar foto durante a transição da nota e do chip).
 
 **Critérios de aceite:**
-- [ ] Nenhum `vt-queue-list`, `queue-list` de View Transition, `vt-card-` nem `view-transition-class: queue-card` em `resources/`
-- [ ] Apagar nota e remover etiqueta (e os Desfazer): saem e voltam com movimento e o toast abre depois, como hoje
-- [ ] Slide da conversa no celular, tema e cor do sistema iguais a antes
+- [x] Nenhum `vt-queue-list`, `queue-list` de View Transition, `vt-card-` nem `view-transition-class: queue-card` em `resources/`
+- [x] Apagar nota e remover etiqueta (e os Desfazer): saem e voltam com movimento e o toast abre depois, como hoje
+- [x] Slide da conversa no celular, tema e cor do sistema iguais a antes
 
 **Verificação:**
-- [ ] `node --test tests/js`; `npm run build`
-- [ ] Chrome: apagar nota e Desfazer; remover etiqueta (conversa e contato) e Desfazer; abrir e voltar da conversa a 390 px; trocar o tema
+- [x] `node --test tests/js`; `npm run build`
+- [x] Chrome: apagar nota e Desfazer; remover etiqueta (conversa e contato) e Desfazer; abrir e voltar da conversa a 390 px; trocar o tema
 
 **Testes que mudam:** `tests/js/view-transition-guard.test.mjs`: saem `nameNodes: lê todos os retângulos antes de escrever qualquer nome`, `nameNodes: card que o Livewire não nomeou...` e `clearNames: depois da transição nenhum card guarda nome` (motivo no commit: a Fila não usa mais View Transition e o guarda não nomeia cards). O cenário `hasVisibleTarget: cards da Fila escondidos` troca o card por um chip escondido (mesma regra: alvo invisível não segura o toast). Ficam `countRequest`, `closeActedToast`, os `whenSettled` e os outros `hasVisibleTarget`. O `revisor-de-testes` confirma.
 **Depende de:** 5
