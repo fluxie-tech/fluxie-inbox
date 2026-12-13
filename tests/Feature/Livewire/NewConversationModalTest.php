@@ -113,7 +113,7 @@ class NewConversationModalTest extends TestCase
         $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->dispatch('start-conversation', contactId: $this->contact->id);
 
-        $this->assertMatchesRegularExpression('/value=""[^>]*>Escolha o setor<\/option>/', $screen->html());
+        $this->assertMatchesRegularExpression('/value="null"[^>]*>Escolha o setor<\/option>/', $screen->html());
 
         $html = $screen->set('text', 'Olá')->call('submit')->assertHasErrors('sectorId')->html();
 

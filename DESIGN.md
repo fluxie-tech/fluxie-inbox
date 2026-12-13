@@ -406,6 +406,9 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
 - `view-transition-guard.js`: (1) só os cards à vista (mais 160 px) recebem `view-transition-name`; (2) o toast de uma ação
   espera a transição acabar, porque um popover aberto com conteúdo faz o Livewire pular a transição. Sem transição, em
   reduced-motion ou com a aba escondida, o toast abre na hora; a aba escondida nunca anima (regra do navegador).
+- Limite aceito (dono, 13/12/2026, em observação no staging): na Fila, durante os ~200 ms da View Transition o navegador não
+  entrega o clique à página, então um clique pode se perder nesse intervalo. Setores e Motivos usam FLIP, e não View
+  Transition, justamente por isso.
 - Saída do card: `vt-card-sai` (`scaleY` e opacidade); volta do Desfazer: o inverso. Os pares `:only-child` do `app.css`.
 
 ### Exceções

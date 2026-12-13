@@ -59,3 +59,21 @@ test('phoneHint: estado que não é "valid" se anuncia na hora, quando o estado 
 
     assert.equal(hint.announced, 'Faltam dígitos: informe o DDD e o número.');
 });
+
+// Campo esvaziado: o role="status" cala junto com o texto visível, venha o campo de um estado incompleto ou válido.
+test('phoneHint: apagar o campo todo esvazia o anúncio junto com o texto visível', (t) => {
+    t.after(() => mock.timers.reset());
+    for (const typed of ['123', '16999999999']) {
+        mock.timers.enable({ apis: ['setTimeout'] });
+        const { hint, type } = setup();
+
+        type(typed);
+        mock.timers.tick(800);
+        assert.notEqual(hint.announced, '');
+
+        type('');
+        assert.equal(hint.text, '');
+        assert.equal(hint.announced, '');
+        mock.timers.reset();
+    }
+});
