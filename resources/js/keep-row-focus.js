@@ -4,8 +4,8 @@
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('keepRowFocus', () => ({
         saved: null,
-        // Vai como 3º argumento do move: o Livewire junta ações iguais na fila e engoliria o segundo Enter de uma rajada. Muda depois do clique do botão (ele chega ao <ul> por último).
-        press: 0,
+        // Um move por vez: o Livewire junta ações iguais na fila e engoliria o segundo Enter de uma rajada; encadeadas, cada uma vira sua requisição.
+        chain: Promise.resolve(),
         init() {
             new MutationObserver(() => this.restore()).observe(this.$el, { childList: true, subtree: true });
             // O botão guardado vive até a resposta da requisição que o levou: um clique novo (rajada de Enter, requisição na fila) troca o
@@ -22,11 +22,10 @@ document.addEventListener('alpine:init', () => {
         },
         // Não é wire:click: o Livewire avalia os argumentos do wire:click sem o escopo do Alpine ao ligar a tela (erro no console).
         move(id, dir) {
-            this.$wire.move(id, dir, this.press);
+            this.chain = this.chain.then(() => this.$wire.move(id, dir)).catch(() => {});
         },
         remember(event) {
             const button = event.target.closest('[data-move-id]');
-            this.press += 1;
             this.saved = button ? { id: button.dataset.moveId, dir: button.dataset.moveDir } : null;
         },
         restore() {

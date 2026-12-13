@@ -138,8 +138,7 @@ class Sectors extends Component
         $sector->update(['status' => $new]);
     }
 
-    // `$press` (o contador do clique) só distingue cliques seguidos: o Livewire junta ações iguais na fila e engoliria o segundo Enter.
-    public function move(int $id, string $direction, int|float $press = 0): void
+    public function move(int $id, string $direction): void
     {
         $this->authorize('admin');
 
