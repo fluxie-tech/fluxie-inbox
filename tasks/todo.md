@@ -424,13 +424,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 14) `resources/js/theme-reveal.js`: a troca de `$flux.appearance` roda dentro de `document.startViewTransition`, com a raiz nomeada só durante a troca (`html.theme-reveal`; a raiz continua `view-transition-name: none` fora disso). O novo tema se revela com `clip-path: circle()` a partir do ponto do clique; pelo teclado (`detail === 0`), do centro do controle. Função pura `revealOrigin` (ponto e raio até o canto mais distante). Entradas: os rádios de Configurações › Aparência e o `appearance-switcher` do menu do usuário, incluindo "Sistema" quando muda o tema efetivo. Sem suporte a View Transitions ou com reduced-motion, troca seca.
 
 **Critérios de aceite:**
-- [ ] Claro ↔ escuro se revela em círculo a partir do controle clicado; no teclado, do centro dele
-- [ ] Trocar enquanto a Fila anima termina com o tema certo e a Fila certa
-- [ ] Sem suporte (ou reduced-motion): troca seca, como hoje
+- [x] Claro ↔ escuro se revela em círculo a partir do controle clicado; no teclado, do centro dele
+- [x] Trocar enquanto a Fila anima termina com o tema certo e a Fila certa
+- [x] Sem suporte (ou reduced-motion): troca seca, como hoje
 
 **Verificação:**
-- [ ] `node --test tests/js/theme-reveal.test.mjs`
-- [ ] Chrome: as duas entradas, com mouse e teclado; emular reduced-motion
+- [x] `node --test tests/js/theme-reveal.test.mjs`
+- [x] Chrome: as duas entradas, com mouse e teclado; emular reduced-motion
 
 **Testes que mudam:** novo `tests/js/theme-reveal.test.mjs` com data provider (clique, teclado, canto da tela, tela estreita).
 **Depende de:** 19 (`motion.js`)

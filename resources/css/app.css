@@ -731,6 +731,17 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
     ::view-transition-new(*.queue-card):only-child,
     ::view-transition-new(*):only-child { animation: none; }
 }
+/* Troca de tema em círculo (theme-reveal.js): só durante a troca a raiz ganha nome e o resto da página vira um snapshot só (sem os grupos da Fila
+   e da conversa); o tema novo se revela a partir do ponto (--reveal-x/y) até o canto mais distante (--reveal-r). */
+:root.theme-reveal { view-transition-name: root; }
+:root.theme-reveal * { view-transition-name: none !important; }
+:root.theme-reveal::view-transition-group(root),
+:root.theme-reveal::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+:root.theme-reveal::view-transition-new(root) { mix-blend-mode: normal; animation: vt-tema-revela var(--duration-medium) var(--ease-out) both; }
+@keyframes vt-tema-revela {
+    from { clip-path: circle(0 at var(--reveal-x) var(--reveal-y)); }
+    to { clip-path: circle(var(--reveal-r) at var(--reveal-x) var(--reveal-y)); }
+}
 /* Primeiros passos: o conteúdo do passo (wire:transition.navigate) desliza no sentido da navegação, marcado em <html data-slide> por slide-direction.js.
    Reduced-motion: o Livewire já troca a página sem transição. */
 @media (prefers-reduced-motion: no-preference) {
