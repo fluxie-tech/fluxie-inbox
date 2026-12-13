@@ -135,5 +135,8 @@
             @endif
         @endif
         @endif
+
+        {{-- Camada dos fantasmas dos cards que saem (resources/js/queue-flip.js): o Livewire não a toca e nada nela é lido, clicado ou focado. --}}
+        <div wire:ignore x-ignore aria-hidden="true" data-queue-ghosts class="pointer-events-none absolute inset-x-0 top-0"></div>
     </div>
 </section>

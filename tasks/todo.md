@@ -86,9 +86,9 @@ Regras para todas as tarefas: design idêntico (cor, espaço, tipografia, layout
 **Descrição:** no `queue-flip.js`: (a) **saída**: no `morph.removing` de um card medido (perto da área), clonar o card para uma camada `<div wire:ignore x-ignore aria-hidden="true">`, último filho da `.queue-list` (`queue.blade.php`), no lugar antigo (somando o `scrollTop`), `inert` e `pointer-events: none`. O clone perde todo atributo `wire:*` e `x-*`, `id` e `aria-*` e troca a classe `queue-card` por `queue-card-ghost` (no `app.css`, o seletor das regras de desenho do `.queue-card` passa a incluir `.queue-card-ghost`), para `open-ticket.js`, `queue-keys.js`, `queue-focus.js` e `ticket-details.js` nunca o acharem; anima opacidade 1 → 0 e `scaleY(1) → scaleY(.6)` (o `vt-card-sai` de hoje) e se remove no `finish` e no `cancel`. Hooks ignoram nós da camada. (b) **entrada** (chegada, Desfazer, Reabrir, troca de aba com até 20): card sem posição anterior e perto da área faz o inverso (`vt-card-volta`). O vazio continua com o `@starting-style` do `x-empty-state` (atrasado por `--duration-fast`).
 
 **Critérios de aceite:**
-- [ ] Encerrar: o card encolhe e esmaece no lugar e os vizinhos sobem; Desfazer: ele volta ao mesmo lugar com o movimento inverso; o último card sai e o vazio sobe
-- [ ] O fantasma não recebe clique, foco nem leitor de tela, não é achado por `.queue-card` nem por `[wire:key^="ticket-"]`, e some no fim (ou numa mudança no meio); nenhum fantasma sobra depois de várias ações seguidas
-- [ ] Clique durante a saída cai no card de baixo que desliza para o lugar (não se perde)
+- [x] Encerrar: o card encolhe e esmaece no lugar e os vizinhos sobem; Desfazer: ele volta ao mesmo lugar com o movimento inverso; o último card sai e o vazio sobe
+- [x] O fantasma não recebe clique, foco nem leitor de tela, não é achado por `.queue-card` nem por `[wire:key^="ticket-"]`, e some no fim (ou numa mudança no meio); nenhum fantasma sobra depois de várias ações seguidas
+- [x] Clique durante a saída cai no card de baixo que desliza para o lugar (não se perde)
 
 **Verificação:**
 - [ ] `node --test tests/js`; `npm run build`
