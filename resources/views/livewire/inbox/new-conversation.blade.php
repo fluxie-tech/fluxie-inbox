@@ -65,7 +65,7 @@
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                    <flux:select wire:model="channelId" label="Canal">
+                    <flux:select wire:model.live="channelId" label="Canal">
                         {{-- value="null": o wire:model aplica null como a string "null"; com value="" nenhuma opção bate e o navegador mostra a primeira habilitada, enquanto o servidor segue sem canal. --}}
                         <option value="null" disabled selected class="placeholder">Escolha o canal</option>
                         @foreach ($channels as $channel)
@@ -74,7 +74,7 @@
                     </flux:select>
                 </div>
                 <div>
-                    <flux:select wire:model="sectorId" label="Setor">
+                    <flux:select wire:model.live="sectorId" label="Setor">
                         <option value="null" disabled selected class="placeholder">Escolha o setor</option>
                         @foreach ($sectors as $sector)
                             <flux:select.option :value="$sector->id">{{ $sector->name }}</flux:select.option>

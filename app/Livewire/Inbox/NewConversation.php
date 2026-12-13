@@ -91,11 +91,13 @@ class NewConversation extends Component
     public function updatedChannelId(): void
     {
         $this->channelId = $this->asId($this->channelId);
+        $this->resetValidation('channelId');
     }
 
     public function updatedSectorId(): void
     {
         $this->sectorId = $this->asId($this->sectorId);
+        $this->resetValidation('sectorId');
     }
 
     private function asId(int|string|null $value): ?int

@@ -11,13 +11,13 @@ Regras para todas as tarefas: design idêntico (cor, espaço, tipografia, layout
 **Descrição:** na Nova conversa, `wire:model.live` nos selects de canal e de setor (`new-conversation.blade.php`, linhas 68 e 77) e, nos `updatedChannelId`/`updatedSectorId` que já existem em `NewConversation`, `$this->resetValidation('channelId')` / `('sectorId')` depois de normalizar o id. Só o erro do campo escolhido some; o `submit` continua validando e mostrando o erro com o campo vazio.
 
 **Critérios de aceite:**
-- [ ] Depois de "Escolha o setor." (ou "Escolha o canal."), escolher a opção tira o erro daquele campo na hora; o erro do outro campo, se houver, fica
-- [ ] Uma requisição por escolha no select; nenhuma por tecla no telefone, no nome ou na mensagem
-- [ ] Enviar com o campo vazio ainda mostra o erro, uma vez só
+- [x] Depois de "Escolha o setor." (ou "Escolha o canal."), escolher a opção tira o erro daquele campo na hora; o erro do outro campo, se houver, fica
+- [x] Uma requisição por escolha no select; nenhuma por tecla no telefone, no nome ou na mensagem
+- [x] Enviar com o campo vazio ainda mostra o erro, uma vez só
 
 **Verificação:**
-- [ ] `php artisan test --filter "NewConversationModal|SelectPlaceholders"`
-- [ ] Chrome (aba Network): erro no envio, escolher o setor, o erro some; uma requisição por escolha; digitar no telefone não manda nada; o foco fica no select; o aviso do telefone e o texto digitado continuam
+- [x] `php artisan test --filter "NewConversationModal|SelectPlaceholders"`
+- [x] Chrome (aba Network): erro no envio, escolher o setor, o erro some; uma requisição por escolha; digitar no telefone não manda nada; o foco fica no select; o aviso do telefone e o texto digitado continuam
 
 **Testes que mudam:** `NewConversationModalTest` ganha um teste com data provider (`setor`, `canal`): `submit` vazio → erro; `set` do campo → sem erro nele e com o erro do outro. Nenhum teste sai.
 **Depende de:** nada
