@@ -274,13 +274,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 09; pergunta em aberto 2, escrita para a recomendação) `Inbox::render` deixa de pular sempre. Abrir conversa (`select`, `open` pelo `?ticket=`, `goBack`) manda `transition(type: 'forward')`; `deselect` manda `'backward'`; todo o resto pula. A coluna da conversa ganha nome de transição. O CSS só anima abaixo de `lg` (`html:active-view-transition-type(forward|backward)` dentro de `@media (max-width: 63.999rem)`); no desktop a animação é `none`. O voltar do sistema (`inbox-history.js` → `deselect`) já passa pelo mesmo caminho. A folha de detalhes e o arraste não mudam. Atenção: abaixo de `lg`, quem esconde a Fila é o navegador (`x-bind:class="hiddenWhenOpen"` na raiz da Fila, via `ticket-details.js`), não o servidor; a troca precisa cair dentro do update da View Transition, senão a Fila some antes ou depois do slide. Conferir também se o morph do `Inbox` nomeia elementos de componentes filhos (a Fila tem os próprios nomes).
 
 **Critérios de aceite:**
-- [ ] No celular, abrir a conversa entra da direita; o voltar (botão ou gesto/voltar do sistema) sai para a direita
-- [ ] No desktop nada se move a mais; a folha de detalhes e o arraste continuam iguais
-- [ ] Abrir a conversa enquanto a Fila anima uma chegada termina com as duas telas certas
+- [x] No celular, abrir a conversa entra da direita; o voltar (botão ou gesto/voltar do sistema) sai para a direita
+- [x] No desktop nada se move a mais; a folha de detalhes e o arraste continuam iguais
+- [x] Abrir a conversa enquanto a Fila anima uma chegada termina com as duas telas certas
 
 **Verificação:**
-- [ ] `php artisan test --filter "InboxMotion|Inbox"`
-- [ ] Chrome a 390 px com toque emulado: abrir, voltar pelo botão, voltar pelo histórico; a 1280 px: trocar de conversa
+- [x] `php artisan test --filter "InboxMotion|Inbox"`
+- [x] Chrome a 390 px com toque emulado: abrir, voltar pelo botão, voltar pelo histórico; a 1280 px: trocar de conversa
 
 **Testes que mudam:** `InboxMotionTest`: `test_abrir_ticket_trocar_aba_e_buscar_nao_animam` deixa de afirmar que o `Inbox` pula no `select`; data provider novo para o `Inbox` (select → forward, deselect → backward, `$refresh` e ações → pula), conferido por `effects['transition']`.
 **Depende de:** PR 1 (e a tarefa 8, se a PR 2 já entrou: o mesmo arquivo de teste)

@@ -66,6 +66,9 @@ class Inbox extends Component
 
     public string $closeSummary = '';
 
+    /** Sentido da troca Fila ↔ conversa neste pedido (`forward` abre, `backward` volta); sem ele, o redesenho pula a transição. */
+    private ?string $slide = null;
+
     /** Link de outra tela (`/inbox?ticket=ID`): abre o ticket, mas só se o usuário puder vê-lo. */
     public function mount(): void
     {
@@ -94,6 +97,8 @@ class Inbox extends Component
     /** O corpo do `select`, para quem já leu o ticket e sabe que o usuário pode vê-lo. */
     private function open(Ticket $ticket): void
     {
+        $this->slide = 'forward';
+
         // O "(N)" do título da aba (menu) não ouve o visto desta aba: o websocket não o devolve a quem o gerou.
         if (app(OpenTicketForAgent::class)($ticket, $this->user())) {
             $this->dispatch('ticket-seen');
@@ -117,6 +122,7 @@ class Inbox extends Component
     /** "Voltar para a lista": fecha a conversa sem marcar nada como visto. */
     public function deselect(): void
     {
+        $this->slide = 'backward';
         $this->ticketId = null;
         $this->notice = null;
         $this->replyToId = null;
@@ -357,7 +363,7 @@ class Inbox extends Component
 
     public function render(): View
     {
-        $this->skipTransition();
+        $this->slide === null ? $this->skipTransition() : $this->transition(type: $this->slide);
 
         $user = $this->user();
         $ticket = $this->lookup()->detailed($user, $this->ticketId);

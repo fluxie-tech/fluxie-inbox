@@ -7,10 +7,17 @@ const listeners = {};
 const windowListeners = {};
 const originals = { document: globalThis.document, window: globalThis.window };
 
-globalThis.document = { addEventListener: (event, handler) => { listeners[event] = handler; } };
+const transitions = [];
+globalThis.document = {
+    addEventListener: (event, handler) => { listeners[event] = handler; },
+    startViewTransition: (config) => { transitions.push(config); },
+};
+let narrow = false;
 globalThis.window = {
+    matchMedia: () => ({ matches: narrow }),
     addEventListener: (event, handler) => { windowListeners[event] = handler; },
     Alpine: {
+        nextTick: async () => {},
         store: (name, obj) => {
             if (obj === undefined) return stores[name];
             stores[name] = obj;
@@ -101,4 +108,25 @@ test('pending: o card clicado espera a confirmação do servidor; confirmar ou a
 
     store.set(null);
     assert.equal(store.pending, false);
+});
+
+test('abrir a conversa a partir da Fila no celular troca a tela dentro de uma transição forward; fora disso troca direto', async () => {
+    const store = stores.openTicket;
+    transitions.length = 0;
+
+    store.set(null);
+    store.open(5, cartao(false));
+    assert.equal(store.id, 5);
+    assert.equal(transitions.length, 0);
+
+    narrow = true;
+    store.set(null);
+    store.open(6, cartao(false));
+    assert.equal(store.id, null);
+    assert.deepEqual(transitions[0].types, ['forward']);
+    await transitions[0].update();
+    assert.equal(store.id, 6);
+    assert.equal(store.slid, true);
+
+    narrow = false;
 });

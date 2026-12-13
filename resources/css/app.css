@@ -731,6 +731,15 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
 @keyframes vt-slide-in-left { from { opacity: 0; transform: translateX(-24px); } }
 @keyframes vt-slide-out-left { to { opacity: 0; transform: translateX(-24px); } }
 @keyframes vt-slide-out-right { to { opacity: 0; transform: translateX(24px); } }
+/* Celular: a conversa entra da direita ao abrir e sai para a direita ao voltar à Fila (Inbox::render manda forward/backward; o clique no card, em open-ticket.js).
+   Só a coluna da conversa tem nome (a Fila e o que há dentro da conversa saem do desenho: trocam na hora). Com a coluna dos dois lados (troca de conversa, esqueleto que vira conversa, desktop) nada anima. */
+html:active-view-transition-type(forward, backward) #conversa { view-transition-name: conversa; }
+html:active-view-transition-type(forward, backward) :is(.vt-queue-list, .vt-talk-list, [wire\:transition]:not(#conversa)) { view-transition-name: none !important; }
+::view-transition-group(conversa), ::view-transition-old(conversa), ::view-transition-new(conversa) { animation: none; }
+@media (max-width: 63.999rem) {
+    ::view-transition-new(conversa):only-child { animation: vt-slide-in-right var(--duration-medium) var(--ease-out) both; }
+    ::view-transition-old(conversa):only-child { animation: vt-slide-out-right var(--duration-medium) var(--ease-out) both; }
+}
 /* Estado vazio: sobe (translateY e opacidade) depois que a lista colapsa, daí o atraso de uma duração. Sem movimento, aparece de uma vez. */
 @media (prefers-reduced-motion: no-preference) {
     [data-empty-state] { transition: opacity var(--duration-fast) var(--ease-out) var(--duration-fast), translate var(--duration-fast) var(--ease-out) var(--duration-fast); }

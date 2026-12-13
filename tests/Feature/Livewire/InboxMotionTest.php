@@ -49,11 +49,6 @@ class InboxMotionTest extends TestCase
         ]);
     }
 
-    private function inbox(): Testable
-    {
-        return Livewire::actingAs($this->me)->test(Inbox::class)->call('select', $this->ticket->id);
-    }
-
     /** A Fila com a conversa aberta (o `Inbox` passa o ticket por `openTicketId`). */
     private function queue(): Testable
     {
@@ -163,13 +158,36 @@ class InboxMotionTest extends TestCase
         $this->assertSame($anima, ! $this->pulou($this->agir($acao, $fila)));
     }
 
-    public function test_abrir_ticket_no_inbox_nao_anima(): void
+    /** @return array<string, array{string, ?string}> o sentido da transição de página do Inbox; null = pula. */
+    public static function acoesDoInbox(): array
     {
-        $t = $this->inbox();
-        $this->assertTrue($this->pulou($t));
+        return [
+            'abrir a conversa' => ['select', 'forward'],
+            'voltar ao ticket anterior' => ['goBack', 'forward'],
+            'voltar para a Fila' => ['deselect', 'backward'],
+            'redesenho sem mudança' => ['$refresh', null],
+            'fechar o painel' => ['closePanel', null],
+        ];
+    }
 
-        $this->assertTrue($this->pulou($t->call('select', $this->ticket->id)));
-        $this->assertTrue($this->pulou($t->call('$refresh')));
+    /** O Inbox só anima a troca Fila ↔ conversa (no celular; o CSS decide), e pelo sentido: o resto pula. */
+    #[DataProvider('acoesDoInbox')]
+    public function test_o_inbox_anima_so_a_troca_entre_a_fila_e_a_conversa(string $acao, ?string $sentido): void
+    {
+        $outro = $this->outroTicket();
+        $outro->update(['status' => TicketStatus::ENCERRADO]);
+        $t = Livewire::actingAs($this->me)->test(Inbox::class);
+        $this->assertTrue($this->pulou($t), 'o primeiro desenho nunca anima');
+        $t->call('select', $this->ticket->id)->call('select', $outro->id);
+
+        $depois = match ($acao) {
+            'select' => $t->call('select', $this->ticket->id),
+            'goBack' => $t->call('goBack'),
+            default => $t->call($acao),
+        };
+
+        $this->assertSame($sentido, $depois->effects['transition']['type'] ?? null);
+        $this->assertSame($sentido === null, $this->pulou($depois));
     }
 
     public function test_a_conversa_sem_mensagem_nova_nao_anima_e_com_mensagem_nova_anima(): void
