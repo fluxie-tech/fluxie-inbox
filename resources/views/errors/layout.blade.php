@@ -3,6 +3,7 @@
     // dentro de um try e, se falhar (ou durante uma restauração, quando o banco está sendo trocado), cai no app.name com monograma.
     $marca = config('app.name');
     $logo = null;
+    $accent = \App\Enums\AccentPalette::OCEANO;
 
     // Erro de banco (consulta, PDO ou conexão perdida): nem tenta ler a marca, para não esperar o timeout de conexão de novo.
     $erroDeBanco = false;
@@ -17,14 +18,16 @@
         try {
             $marca = \App\Settings\CompanySettings::name();
             $logo = \App\Settings\CompanySettings::logoUrl();
+            $accent = \App\Settings\CompanySettings::accentPalette();
         } catch (\Throwable) {
             $marca = config('app.name');
             $logo = null;
+            $accent = \App\Enums\AccentPalette::OCEANO;
         }
     }
 @endphp
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-accent="{{ $accent->value }}">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -34,7 +37,7 @@
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         <link rel="manifest" href="/site.webmanifest">
-        <meta name="theme-color" content="#1763D1" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="{{ $accent->themeColor() }}" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#0D131D" media="(prefers-color-scheme: dark)">
         @fonts
         @fluxAppearance
