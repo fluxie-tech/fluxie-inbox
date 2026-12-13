@@ -2,7 +2,7 @@
 <flux:modal name="close" wire:key="panel-close" class="w-[440px] max-w-[calc(100vw-2rem)] inbox-modal sheet">
     @if ($panel === 'close')
         @php
-            $card = 'flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';
+            $card = 'flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink has-checked:border-accent has-checked:bg-accent-soft forced-colors:has-checked:outline-4 forced-colors:has-checked:outline-[Highlight] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content';
         @endphp
         <form wire:submit="close" x-data="inboxModal" data-releases-panel class="space-y-5 transition-opacity data-loading:pointer-events-none data-loading:opacity-60">
             <div>

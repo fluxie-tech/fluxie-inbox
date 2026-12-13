@@ -992,6 +992,8 @@ html:has([data-page-layout]) {
     .inbox-modal label:has(> input[type="radio"]), .inbox-modal ul[aria-label="Contatos"] button { min-height: 2.75rem; }
     [data-message-actions] [role="menuitem"] { min-height: 2.75rem; }
     [data-palette-option] { min-height: 2.75rem; }
+    /* Opções do seletor de etiquetas (min-h-8, 32 px): crescem de verdade, sem `::before`, para não cobrir a vizinha. */
+    [data-list-id] [role="option"] { min-height: 2.75rem; }
     [data-message-actions] [aria-label="Reagir"] { flex-wrap: wrap; }
     [data-message-actions] [aria-label="Reagir"] [role="menuitem"] { min-width: 2.75rem; }
 }

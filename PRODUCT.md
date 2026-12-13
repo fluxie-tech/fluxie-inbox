@@ -13,7 +13,7 @@ Pequenas e médias empresas brasileiras que atendem clientes pelo WhatsApp e ins
 
 Três papéis, com o mesmo painel:
 
-- **Atendente:** usa o dia todo, no computador, sem perfil técnico. Trabalho: pegar a conversa da fila do setor, responder rápido,
+- **Atendente:** usa o dia todo, no computador e no celular, sem perfil técnico. Trabalho: pegar a conversa da fila do setor, responder rápido,
   transferir ou encerrar sem perder cliente.
 - **Supervisor:** acompanha SLA e equipe, redistribui conversas, mantém respostas rápidas, etiquetas e a Automação, lê relatórios e
   auditoria.
@@ -35,7 +35,8 @@ Sucesso: nenhum cliente esquecido na fila, atendente respondendo sem atrito e o 
 
 ## Operating Context
 
-- Uso longo, o expediente inteiro, em computador. Resoluções de referência: 720p, 1080p e 2K. Celular fora do escopo.
+- Uso longo, o expediente inteiro, no computador e no celular. Referências: 720p, 1080p e 2K no desktop e 390 px no celular, onde o Inbox anda
+  em passos (Fila, conversa, detalhes em folha; `DESIGN.md`, seção Layout).
 - Tempo real no painel (Reverb): mensagens, selos da fila, sino de alertas.
 - Instalação por terceiros: Coolify v4, código de instalação, primeiros passos (empresa, segmento, canal). Atualização por Release,
   pelo botão do app.
@@ -49,8 +50,14 @@ Sucesso: nenhum cliente esquecido na fila, atendente respondendo sem atrito e o 
 - Stack fixa: Laravel 13, Livewire 4, Flux 2 (versão grátis antes de componente próprio), Tailwind 4, PostgreSQL, Redis.
 - Política de segurança de conteúdo (CSP) ativa; nada de chamada a serviço de terceiros sem decisão do dono.
 - Regras de botão em `docs/ui-botoes.md`: `danger` e vermelho só para ação destrutiva, SLA estourado e erro.
-- IA ainda não existe; as regras para quando vier estão em `docs/automacao-e-ia.md` (três autores distintos na conversa: equipe,
-  Automação, IA). Avisar o cliente de que fala com IA é decisão em aberto.
+- Já entregue no atendimento: desfazer transferir e encerrar por alguns segundos, reabrir ticket encerrado com o mesmo protocolo, atalhos
+  de teclado na Fila e ações no Ctrl+K, atendimento anterior em folha, cor do sistema escolhida pelo administrador (4 paletas: Oceano,
+  Índigo, Roxo e Fúcsia) e `{{espera}}` (tempo de resposta do setor) na mensagem da Automação.
+- IA: depois da v1; ainda não existe no código. As regras para quando vier estão em `docs/automacao-e-ia.md`, em resumo: três autores
+  distintos na conversa (equipe, Automação e IA, com selo próprio); dois modos (copiloto, que rascunha, e agente, que responde e passa para
+  humano); fora da conta de resposta humana (não para o SLA nem marca a primeira resposta); e métricas separadas (resolvido, assistido e
+  passado para humano). O mapa de onde ela encaixa no código está na seção "Onde a IA encaixa no código" do mesmo arquivo. Avisar o cliente
+  de que fala com IA é decisão em aberto.
 - Em aberto: outros segmentos além de Distribuidora.
 
 ## Brand Commitments
@@ -77,5 +84,6 @@ Sucesso: nenhum cliente esquecido na fila, atendente respondendo sem atrito e o 
 
 ## Accessibility & Inclusion
 
-Meta WCAG 2.2 AA, em desktop. Mínimos já acordados na auditoria: texto de 12 px, alvo de clique de 24 px, foco visível, nome
-acessível em todo controle de ícone.
+Meta WCAG 2.2 AA, no desktop e no celular. Mínimos: texto de 12 px, alvo de 24 px no mouse e de 44 px no toque, foco visível, nome
+acessível em todo controle de ícone, e estado nunca só por cor (ícone, texto ou controle visível, também no alto contraste). Os padrões
+estão em `DESIGN.md`, seção Acessibilidade.

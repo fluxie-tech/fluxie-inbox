@@ -269,7 +269,6 @@ class ViewConventionsTest extends TestCase
             'livewire/inbox/previous-ticket.blade.php' => 'protocolo no título da folha do atendimento anterior',
             'livewire/inbox/queue-card.blade.php' => 'protocolo do cartão de Encerrados',
             'livewire/inbox/note.blade.php' => 'rótulo de autor em caixa-alta na bolha',
-            'livewire/inbox/timeline.blade.php' => 'rótulos de autor/estado em caixa-alta na bolha e "Antes:"',
             'livewire/settings/backups.blade.php' => 'nome de arquivo e de banco, versões, compressão',
             'livewire/settings/channel-card.blade.php' => 'engine, sessão e código de pareamento',
             'livewire/settings/channels.blade.php' => 'URL do webhook, evento e sessão',

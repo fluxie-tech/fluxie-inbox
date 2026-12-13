@@ -1,3 +1,77 @@
+# Fase 6 — DESIGN.md, PRODUCT.md, mapa da IA e pendências de acessibilidade
+
+Branch `docs/fase-6` (a partir de `origin/main`). Uma PR só, quando o dono pedir. Tarefas 126 a 133 em `tasks/todo.md` (seção "Fase 6"), checkpoints AW a AY. Skills: `planning-and-task-breakdown` e `documentation-and-adrs`; nas tarefas de código, `frontend-ui-engineering` + `accessibility-engineering`. A 131 é só documento (mapa da IA); nada de IA é implementado.
+
+Consultas CodeGraph feitas no planejamento: `BotEntry pending triagem TicketStatus`; `NoteOrigin MessageOrigin countsAsHumanReply`; `PanelEcho match adopt StoreInbound recordActivity`; `MessageAuthor transcript author`; `TicketEvent actor_user_id UndoTicketChange`; `AuditLog actor audit_logs`; `AttendanceReport byAgent responsible medianFirstResponse`; `BotRun vars espera Vars wait`. Grep só para blade, CSS, docs e para listar os usos de `MessageOrigin::BOT`, `NoteOrigin::BOT`, `ClosedReason::BOT`, `TicketStatus::PENDENTE` e `inBotTriage`.
+
+## Escopo (decidido pelo dono, 13/12)
+
+1. `DESIGN.md` da raiz passa a ser o texto de `docs/redesenho/DESIGN-novo.md`, **ajustado ao código de hoje**. O `docs/redesenho/README.md` deixa de dizer "só no fim do redesenho".
+2. `PRODUCT.md`: celular no escopo, ideias entregues e a IA depois da v1, com as regras de `docs/automacao-e-ia.md`.
+3. Mapa dos pontos de encaixe da IA, numa seção nova de `docs/automacao-e-ia.md` (arquivo:símbolo, o que muda, risco).
+4. Pendências de acessibilidade das conferências do staging: corrigir, não só documentar.
+5. Higiene: os "Para depois" entregues são marcados; bancos `fluxie_dev_test_1..4` do paratest (máquina local).
+
+## O que o código já tem (conferido): acessibilidade
+
+O `app.css` já dá 44 px no toque, em `@media (hover: none)` (linhas ~999–1052), a quatro dos cinco achados:
+
+| Achado do staging | Regra que já existe |
+|---|---|
+| Switch "Assinar…" 32x20 (`settings/company.blade.php:61`) | `ui-switch::before` 44x44 (no desktop, `[data-flux-switch]::after` dá 24 de altura) |
+| "N fora do SLA" 36x24 (`inbox/queue.blade.php:28`, `.urg-overdue`) | `.urg-overdue::before` com `max(100%, 44px)` x 44 |
+| Abas Mensagem/Nota privada 42 px (`partials/composer.blade.php:133`) | trilho de 44, itens de 40 e `::before` de ±2 px (linhas 1049–1051) |
+| Abas da Fila (`queue-tabs`) | o mesmo `::before` do segmentado (linhas 1043–1044) |
+| "Filtros/rádios da Fila com 40 px" | **Hipótese, não achado:** 40 px é a caixa dos itens das abas da Fila (`min-height: 2.5rem`), que já têm o `::before`. O que não está coberto são as opções do `x-tag-picker` (`components/tag-picker.blade.php:69`, `min-h-8` = 32 px) no filtro de etiqueta. Os botões `sm` (funil, Automação) já vão a 44 pela regra `h-8`. A 126 mede todos os controles do cabeçalho e do popover. |
+
+Hipótese: a conferência mediu a caixa, ou a 390 px **sem toque emulado** (`hover: hover`, mouse), em que vale o alvo de 24 px e não o de 44. Isso já aconteceu no checkpoint H (ver "Consequência para os checkpoints" neste arquivo). Por isso a 126 mede a **área que recebe o toque** antes de mexer.
+
+**Estado escolhido em Encerrar e Transferir** (`partials/close.blade.php:5`, `partials/transfer.blade.php:8`): o cartão muda borda e fundo (`has-checked:border-accent has-checked:bg-accent-soft`), mas o rádio nativo está **visível** (`size-4 accent-accent`) e o ponto dele já mostra o estado sem depender de cor. Na Cor do sistema o rádio é `sr-only`, e por isso ela precisou do check. O que falta aqui com certeza é o modo de alto contraste: as classes `forced-colors:has-checked:outline-*` que a Cor do sistema usa. O check extra é a P1: o pedido do dono o inclui, e a recomendação é dispensá-lo. O `transfer.blade.php` marca com `@checked` + `wire:click` (comentário da linha 40), e `has-checked` lê a propriedade `checked`, então serve.
+
+## Decisões de arquitetura
+
+1. **Destino do `DESIGN-novo.md`: sai.** `git mv -f docs/redesenho/DESIGN-novo.md DESIGN.md`, e o ajuste ao código vem por cima, em commits separados. Fica um texto só de design system, sem segunda cópia para divergir. O `-f` sobrescreve o `DESIGN.md`: o `git log DESIGN.md` mostra o antigo e o commit da troca, e o texto do pacote fica em `git log -- docs/redesenho/DESIGN-novo.md`. O `docs/redesenho/README.md` registra isso na linha do arquivo e no item 9 da ordem. Não há pasta de ADR no projeto: a decisão fica aqui e no README do pacote.
+2. **Cada afirmação do `DESIGN.md` aponta a fonte no código** (token → bloco do `app.css`; padrão → componente ou JS). Regras nomeadas do texto antigo que ainda valem continuam com o mesmo nome. Exemplo: "The Mono Is Code Rule", citada em `tests/Unit/ViewConventionsTest.php:255`; se o nome mudar, o comentário do teste muda junto. Seções que só o antigo tem (Cards/Containers, Inputs/Fields, Navigation) entram no que ainda for verdade. Linhas de prosa até ~125 caracteres, como no arquivo atual.
+3. **Sem verificação automática de deriva** do `DESIGN.md` contra o `app.css` (o `CLAUDE.md` não quer teste de estilo). O `ThemeTokensTest` já prende o contraste. A regra da casa segue: quem muda o que o `DESIGN.md` descreve atualiza o `DESIGN.md` no mesmo commit.
+4. **Acessibilidade primeiro (126–127), documentos depois (128–132):** o `DESIGN.md` descreve o código já corrigido. O mapa da IA (131) e a higiene (133) são independentes; o `PRODUCT.md` (132) aponta para o mapa.
+5. **Encerrar e Transferir sem teste novo:** a mudança é só de classe e de desenho (o `CLAUDE.md` proíbe teste de classe e CSS). A prova é no Chrome, com alto contraste emulado.
+
+## Mapa da IA (conteúdo da tarefa 131, conferido no código)
+
+Regra de leitura: `match` **sem `default`** é o lado seguro (caso novo não compila sem rótulo, tom ou ícone). Comparação `=== BOT`/`!== PAINEL` e lista de exclusão são o risco, porque um caso `IA` cai calado no lado errado.
+
+| Ponto | Onde (arquivo:símbolo) | Hoje | Quando a IA vier | Risco |
+|---|---|---|---|---|
+| Entrada | `app/Services/Bot/BotEntry.php`: `BotEntry::handle`, `advance`, `begin`; efeitos em `app/Services/Bot/Effects/BotEffects.php` (`LiveEffects`, `SimulatedEffects`) | Único ponto que decide quem conduz a conversa do ticket `pendente` (comentário da classe: "um LLM pode entrar aqui"). Roda no job, sob o lock do ticket. | A IA (modo agente) entra aqui como outro condutor; as ações dela usam os mesmos efeitos (nota, tag, transferir, encerrar). | Médio: duas condutoras no mesmo ticket. O lock do `advance` já serializa; falta decidir quem tem precedência. |
+| Estado da triagem | `app/Enums/TicketStatus.php`: `PENDENTE` ("Na automação", `inHumanQueue` falso, `label`/`tone`/`icon` sem `default`); `Ticket::inBotTriage`; `TicketQueueQuery` (grupo "Na automação"); `SidebarState` | `pendente` = triagem automática. | Manter `pendente` para Automação e IA e gravar o condutor à parte (filtro "IA envolvida" e motivo da passagem para humano, como dado). Caso novo no enum mexe em ~950 referências. | Alto se virar status novo; baixo com coluna à parte. |
+| Notas | `app/Enums/NoteOrigin.php` (`EQUIPE`, `BOT`; `label` sem `default`); `TicketNotePolicy` (nota sem autor ninguém apaga); `BotEffects::note` (`LiveRecords.php:24`, `LiveEffects.php:71`); `livewire/inbox/note.blade.php` | Só `EQUIPE` tem autor. | Caso `IA`, sem autor; o `match` obriga o rótulo. | Baixo. |
+| Primeira resposta humana | `app/Enums/MessageOrigin.php::countsAsHumanReply` (lista positiva), chamada em `OutboundStatus.php:40` e `PanelEcho::adopt` (`PanelEcho.php:66`) | A IA, como origem nova, fica fora da conta (`MessageOriginTest` obriga a classificar todo caso). | Nada no enum. | Baixo no enum. |
+| Eco do WhatsApp | `app/Services/Inbox/PanelEcho.php::match` (linhas 37–38 casam só `PAINEL` e `BOT`); `app/Services/Inbox/StoreInbound.php::recordActivity` (`fromMe` → `Ticket::recordOutbound`, sem olhar origem) | O eco `fromMe` que não casa vira `FORA_DO_PAINEL` e conta como humano. | `match` aceita a origem da IA (com janela própria); `recordActivity` não grava resposta humana para eco da IA. | **Alto:** SLA parado, `first_human_reply_at` falso e `{{espera}}` e relatórios errados. |
+| Outras comparações com a origem | (a 131 completa com a varredura por valor cru em SQL e JS) Grep de `MessageOrigin::BOT`/`PAINEL`, `NoteOrigin::BOT`, `ClosedReason::BOT`, `PENDENTE`, `inBotTriage`: `TicketQueueQuery`, `AfterHoursReply`, `Ticket`, `MessageView`, `TransferTicket`, `ResendTicketMessage`, `InboundTicket`, `LiveMessages`, `AutoCloseClock`, `AutoCloseMessages`, `AutoCloseCandidates`, `HandOverTicket`, `ConcurrentReply`, `ConversationHandoff`, `Presence`, `Quote`, `OutgoingMessages`, `NoteMentions`, `LiveSessions`, `LiveQueue`, `TicketPolicy`, `MessagePolicy`, `UndoTicketChange`, `ClaimTicket`; views `inbox/timeline`, `queue-card`, `composer`, `inbox` | Cada uma decide algo por "é a Automação?" ou "é o painel?". | Revisar uma a uma: a IA é "automática" (como `BOT`) ou um terceiro caso? A tabela da tarefa lista cada arquivo com a decisão. | Médio: comportamento errado sem erro. |
+| Autor na transcrição | `app/Services/Inbox/MessageAuthor.php::label` (`origin !== PAINEL` → sem nome); `TranscriptTimeline`, `TranscriptSync` | A Automação aparece sem nome; o rótulo "Automação · resposta automática" vem da bolha. | Selo próprio ("Gerado pela IA", com detalhes) na bolha e na transcrição exportada; `label` hoje devolveria nulo para a IA. | Médio: a IA passaria por "sem autor" sem selo. |
+| Ator dos eventos | `app/Models/TicketEvent.php` (`actor_user_id` nulo = sistema, Automação ou cliente); `TicketTimeline::sentence`; `UndoTicketChange` ("mesmo ator" só com `actor_user_id` não nulo) | Nulo não distingue Automação de IA. | Coluna `actor_origin` (`equipe`/`bot`/`ia`), nula nas linhas antigas: decisão anotada no Desfazer (seção "O ator hoje e a porta para a IA", Ideia 1, neste arquivo). | Médio: sem a coluna, a Auditoria do ticket mistura Automação e IA. |
+| Auditoria do sistema | `app/Models/AuditLog.php` (`actor_user_id` nulo + `actor_label` livre); `Auditor::record(..., ?string $actorLabel)`; `AuditLogText::message` (`actor_label ?? 'Sistema'`) | **Já aceita ator não humano** pelo `actor_label`. | Gravar `actorLabel: 'IA'`. Filtrar por origem pediria coluna. | Baixo. |
+| Relatórios por responsável | `app/Services/Reports/AttendanceReport.php`: `responses` (`first_human_reply_at`, `assigned_user_id`) e `byAgent` (`join users` por `assigned_user_id`; `closed` conta encerrados do responsável); `ClosedReason::BOT` (`LiveRecords.php:31`) | Ticket sem responsável (`assigned_user_id` nulo) fica fora da tabela por pessoa; o "encerrado pela Automação" já se distingue por `ClosedReason::BOT`. | Métricas separadas: resolvido pela IA (encerrado pela IA, sem resposta humana), assistido (IA e humano), passado para humano (evento de passagem com motivo). Pede caso `IA` em `ClosedReason` e evento de passagem. | Médio: números de equipe inflados ou misturados. |
+| `{{espera}}` | `AttendanceReport::medianFirstResponse`, `BotEffects::firstResponseMedian`, `Vars::wait`, `BotRun::vars` | Conta só `first_human_reply_at`. | Nada próprio: fica certa se a linha "Eco do WhatsApp" for feita. | Médio (herda o risco do eco). |
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Medir sem toque emulado e "corrigir" o que já passa (CSS duplicado) | Médio | A 126 mede por `elementFromPoint` com toque emulado e só mexe no que falhar |
+| `::before` de 44 de um alvo cobrir o vizinho (ex.: opções do `tag-picker` com 32 px uma sob a outra) | Médio | Opção de lista cresce de verdade (`min-height`), não por `::before`, como os itens do `flux:menu` |
+| `DESIGN.md` descrever o pacote e não o código | Alto | 128–130 com fonte por afirmação e hex conferidos no `app.css` pelo comando da 128 |
+| Alpine com CSP: expressão nova com mais de uma instrução quebra no build | Baixo (nada de Alpine novo previsto) | Lição: uma instrução por expressão; `npm run build` e o console no Chrome local |
+
+## Perguntas em aberto
+
+- **P1 (Encerrar e Transferir):** o pedido manda seguir o padrão check + forced-colors da Cor do sistema, mas aqui o rádio nativo está visível e o ponto dele já indica o estado sem cor (1.4.1 atendido). A. Só `forced-colors:has-checked:outline` no cartão; sem check, que duplicaria o ponto do rádio. **Recomendado.** B. Também o check no canto, igual ao da Cor do sistema (o que o pedido diz). Sem resposta, a 127 faz B, o pedido; com A, o `svg` fica de fora. **Decidido (13/12, dono): A.** A 127 entra só com o contorno em `forced-colors`, sem check; o rádio nativo já mostra a escolha.
+
+## Lições aplicadas
+
+PHPStan na config inteira (`vendor/bin/phpstan analyse`, sem caminho). Alpine CSP: uma instrução por expressão. Conferir no Chrome local (`npm run dev`) antes de `npm run build` e do checkpoint.
+
+
 # Ideia 7 — `{{espera}}` na Automação
 
 Branch `feat/tempo-de-espera` (a partir de `origin/main`). Uma PR só, quando o dono pedir. Tarefas 118 a 125 em `tasks/todo.md` (seção "Ideia 7"). Especificação: `docs/redesenho/04-ideias.md`, seção 7, **com as decisões do dono de 12/12** (abaixo). Skills: `planning-and-task-breakdown`; `doubt-driven-development` nas tarefas [doubt] (texto que vai ao cliente e regra da conta).
