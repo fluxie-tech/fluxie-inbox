@@ -6,19 +6,27 @@ document.addEventListener('alpine:init', () => {
         saved: null,
         init() {
             new MutationObserver(() => this.restore()).observe(this.$el, { childList: true, subtree: true });
+            // O botão guardado vive até a resposta da requisição que o levou: um clique novo (rajada de Enter, requisição na fila) troca o
+            // guardado, e a resposta anterior não o apaga.
+            const hook = () => window.Livewire.hook('commit', ({ respond }) => {
+                const sent = this.saved;
+                respond(() => this.settle(sent));
+            });
+            window.Livewire ? hook() : document.addEventListener('livewire:init', hook, { once: true });
+        },
+        settle(sent) {
+            // Depois do morph (e do restore) desta resposta.
+            setTimeout(() => { if (this.saved === sent) this.saved = null; }, 0);
         },
         remember(event) {
             const button = event.target.closest('[data-move-id]');
             this.saved = button ? { id: button.dataset.moveId, dir: button.dataset.moveDir } : null;
-            // Sem mudança na lista (botão na ponta) o clique não deve deixar o botão guardado para a próxima mutação.
-            if (this.saved) setTimeout(() => { this.saved = null; }, 3000);
         },
         restore() {
             if (this.saved === null || document.activeElement !== document.body) return;
             const { id, dir } = this.saved;
             const pick = (d) => this.$el.querySelector('[data-move-id="' + id + '"][data-move-dir="' + d + '"]:not([disabled])');
             const target = pick(dir) ?? pick(dir === 'up' ? 'down' : 'up');
-            this.saved = null;
             target?.focus({ preventScroll: true });
         },
     }));
