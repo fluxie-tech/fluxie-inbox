@@ -1,3 +1,76 @@
+# Ideia 7 — `{{espera}}` na Automação
+
+Branch `feat/tempo-de-espera` (a partir de `origin/main`). Uma PR só, quando o dono pedir. Tarefas 118 a 125 em `tasks/todo.md` (seção "Ideia 7"). Especificação: `docs/redesenho/04-ideias.md`, seção 7, **com as decisões do dono de 12/12** (abaixo). Skills: `planning-and-task-breakdown`; `doubt-driven-development` nas tarefas [doubt] (texto que vai ao cliente e regra da conta).
+
+Consultas CodeGraph feitas no planejamento: `Vars AttendanceReport medianFirstResponse first response`; `MessageOrigin Message origin sender_type author`; `BotSimulator SimulatedEffects proximo_horario`; `first_human_reply_at first_wait_started_at markFirstHumanReply Ticket`; `BusinessHours isOpen nextOpeningLabel Holiday Sector`; `Distribuidora EditorConfig BuiltinVarsTest LiveEffects BotEffects`; `FlowBuilder branch node setor setor_id WorkflowTemplates install`; `LiveQueue enter waiting_since HandOverTicket`. Grep só para blade, testes e configuração.
+
+## Decisões do dono (12/12)
+
+- `{{espera}}` conta só a **primeira resposta humana** (equipe), nunca a Automação nem a IA que vier depois da v1. O filtro usa a origem da mensagem (`MessageOrigin`), de modo que um caso novo (IA) fique fora da conta sem ninguém mexer nela.
+- Considerar: setor antes da escolha, cache × mudança de horário, fuso, feriados, setores que não recebem, valores extremos, mediana zero e o simulador.
+- Lições: PHPStan na config inteira; conferir no Chrome local o editor (lista de variáveis) e o simulador.
+
+## O que o código já tem (conferido)
+
+- **Primeira resposta:** `tickets.first_human_reply_at` e `first_wait_started_at` são gravados por `Ticket::recordOutbound`, chamado em `OutboundStatus` (linha 41) e `PanelEcho::adopt` (linha 66) com `origin !== MessageOrigin::BOT` (**lista de exclusão**: um caso `IA` novo contaria como humano), em `StoreInbound` (eco do celular, origem `FORA_DO_PAINEL`) e em `ApplyMessageChange::countAsReply` (reação do atendente). Automação, encerramento automático e fora do horário gravam com `BOT`.
+- **Início da espera:** `waiting_since` nasce em `LiveQueue::queue` (entrega à fila) e no `HandOverTicket`: a triagem da Automação não entra na conta.
+- **Relatório:** `AttendanceReport::responses()` já mede em segundos de expediente (`BusinessHours::businessSecondsBetween`, com feriados), por `opened_at`, sem importados; `median()` é privado e serve.
+- **Horário:** `BusinessHours` é da empresa (não por setor). `isOpen` e `nextOpening` respeitam `Holiday` que fecha; `nextOpeningLabel` devolve `''` sem faixas (sempre aberto) ou sem abertura em 60 dias. Fuso: `app.display_timezone` dentro do `BusinessHours`; o banco em `app.timezone`.
+- **Variáveis:** `BotRun::vars()` resolve as embutidas; `{{setor}}` vem da sessão, que **só o `MenuSetoresNode`** grava (`setor_id` e `setor`). `Vars::BUILTIN` alimenta o "Inserir variável" do editor (`EditorConfig`, automático) e o `FlowValidator` (pergunta não pode usar nome embutido). `BuiltinVarsTest` e `AutomationEditorTest` comparam as chaves na ordem. `editor.blade.php` linhas 273 e 305 listam as variáveis à mão.
+- **Distribuidora:** cada ramo tem `… → nota → mensagem "_aviso" → transferir {setor fixo}`; o nome vira `setor_id` ao criar (`WorkflowTemplates::resolveGraph`). No aviso a sessão **não tem setor**: `{{setor}}` sai vazio ali hoje, e o exemplo da especificação ("Já te passo para o {{setor}}") sairia "Já te passo para o ." (ver P1).
+- **Efeitos:** `BotEffects` tem só `LiveEffects` e `SimulatedEffects`; o `isOpen()` do simulado obedece ao relógio do simulador (aberto, fechado, real).
+- **Simulador só lê:** `BotSimulatorReadOnlyTest` acusa escrita no banco **e** evento `KeyWritten` de cache. Em produção o cache é `database` (`config/cache.php`); nos testes, `array`.
+
+## Decisões de arquitetura
+
+1. **Humano por lista positiva.** `MessageOrigin::countsAsHumanReply(): bool` = `PAINEL` ou `FORA_DO_PAINEL` (`in_array`, não `!== BOT`). `OutboundStatus` e `PanelEcho` passam a usá-lo. Hoje o comportamento é o mesmo (as origens de saída são essas duas e `BOT`); um caso `IA` futuro fica fora da primeira resposta, do SLA e dos relatórios sem mudança. O teste lista todos os casos com o valor esperado: caso novo sem classificação derruba o teste (o código já é seguro; o teste obriga a decidir em voz alta).
+2. **Cálculo sem cache, no relatório.** `AttendanceReport::medianFirstResponse(?Sector $sector, CarbonInterval $window): ?int`: tickets cuja **primeira resposta humana foi dada na janela** (`first_human_reply_at` entre agora − janela e agora), com `first_wait_started_at`, sem importado, pelo `sector_id` atual do ticket (`null` = todos, inclusive a Fila geral); segundos de expediente como no relatório; **amostra de 0 s descartada** (resposta dada com a empresa fechada a quem esperava desde a véspera puxaria a mediana para zero logo depois de abrir); menos de 3 amostras (`MIN_SAMPLES`) → `null`. A assinatura aceita `?Sector` (a especificação diz `Sector`) por causa da P1.
+3. **Cache de 60 s no efeito de produção.** `BotEffects::firstResponseMedian(?Sector): ?int`. `LiveEffects`: `Cache::remember('espera:'.($sector?->id ?? 'todos'), 60, fn () => ['s' => …])['s']` (array para que "sem dados" também fique em cache). `SimulatedEffects`: chama o relatório direto, sem cache, para o simulador continuar sem gravar nada. Só o número fica em cache; aberto/fechado e o texto são decididos a cada mensagem, então mudar o horário ou cadastrar feriado vale na hora. (A especificação punha o cache no `AttendanceReport`; mudou de lugar pelo contrato do simulador.)
+4. **Texto puro e testável.** `Vars::wait(?int $seconds, bool $open, string $nextOpening): string`, na tabela abaixo.
+5. **Setor da conta.** `setor_id` da sessão → setor existente (`find`, sem apagados) que recebe tickets → mediana dele; senão, a da empresa inteira (`null`). No `BotEngine::deliver` o aviso de encaminhamento (`encaminhamento_setor`/`_geral`) recebe `espera` do setor já resolvido, junto do `setor` que já passa (o `$extra` do `say` passa a aceitar `Closure(): string`).
+6. **Aberto ou fechado por `$run->fx->isOpen()`**, não pelo `BusinessHours` direto: o relógio do simulador vale para `{{espera}}`.
+7. **Nome reservado.** Com `espera` em `BUILTIN` o `FlowValidator` recusa pergunta com essa variável; um fluxo já publicado que pergunte `espera` teria a resposta do cliente trocada pelo tempo. A 123 confere rascunhos e versões antes do merge.
+
+## O texto que o cliente lê
+
+Degraus (P2, recomendação: **para cima**, nunca prometer menos do que a mediana):
+
+| Mediana (expediente) | `{{espera}}` |
+|---|---|
+| até 60 s (inclui valores muito baixos) | cerca de 1 min |
+| até 5 min | cerca de 5 min |
+| até 10 min | cerca de 10 min |
+| até 15 min | cerca de 15 min |
+| até 30 min | cerca de 30 min |
+| até 60 min | cerca de 1 hora |
+| mais de 60 min | mais de 1 hora |
+| menos de 3 respostas na janela, aberto | em breve |
+| fechado ou feriado | a partir de amanhã às 8h (o `{{proximo_horario}}`) |
+| fechado sem próxima abertura conhecida | em breve |
+
+Frase do modelo (P1, recomendação a): "Certo! Seu protocolo é {{protocolo}}. Você entrou na fila. Tempo de resposta agora: {{espera}}." → "… Tempo de resposta agora: cerca de 5 min." / "… agora: em breve." / "… agora: mais de 1 hora." Workflows já criados a partir do modelo **não mudam** (o modelo só vale para workflow novo).
+
+## Ordem e checkpoints
+
+118 (origem) → 119 (cálculo) → 120 (texto) → **AT** → 121 (efeitos e cache) → 122 (variável no bot) → 123 (dicas do editor e conferência) → **AU** (Chrome) → 124 (modelo) → 125 (documento) → **AV** (revisor).
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Fila acumulando: a mediana só vê quem já foi respondido e subestima a espera de quem está na fila agora | Médio | Aceito na v1 (é o que a especificação pede). Se o dono quiser, depois: usar o maior entre a mediana e a espera do ticket mais antigo sem resposta do setor. |
+| Eco da Automação que chega depois da janela do `PanelEcho` vira linha `FORA_DO_PAINEL` e conta como humano | Baixo | Já existe hoje (SLA e relatório); fora do escopo, registrado. |
+| `Cache::remember` (driver `database`) dentro da transação do `exclusive` do bot | Baixo | Uma linha de cache por setor a cada 60 s; se travar, calcular `espera` fora da transação. |
+| Fluxo publicado com pergunta `espera` | Baixo | Conferência na 123; o validador barra os novos. |
+| A IA, quando vier, também não para o SLA (mesmo campo) | Decisão futura | Coerente com o nome `first_human_reply_at`; decidir junto com a IA. |
+
+## Perguntas em aberto (dono)
+
+- **P1 — Setor antes da escolha (e a Distribuidora).** Sem setor escolhido no menu de setores, `{{espera}}` usa a mediana de quê? Na Distribuidora o aviso vem antes do Transferir e a sessão não sabe o setor. **Recomendação (a):** empresa inteira, e o aviso do modelo não nomeia o setor (frase acima), para não dizer "Vendas" ao lado de um tempo que é de todos. Alternativa (b): `{{espera}}` numa Mensagem logo antes de um Transferir com setor usa o setor desse Transferir (o motor passa a saber o bloco atual; +1 tarefa S, e o aviso pode dizer "Já te passo para o setor de Vendas").
+- **P2 — Arredondamento e extremos.** **Recomendação:** para cima até o degrau (tabela), 0 a 60 s → "cerca de 1 min" (nunca "0 min" nem "imediato"), até 60 min → "cerca de 1 hora", acima → "mais de 1 hora". Alternativa: degrau mais próximo (16 min → "cerca de 15 min").
+- **P3 — Simulador.** **Recomendação:** o valor real de agora (lê o banco, não grava), com o relógio do simulador decidindo aberto/fechado; sem respostas recentes mostra "em breve", como o cliente veria. Alternativa: com menos de 3 respostas, mostrar um exemplo fixo "cerca de 5 min" só no simulador.
+
+
 # Ideia 5 — Cor do sistema
 
 Branch `feat/cor-do-sistema` (a partir de `origin/main`, com a PR B já na main). Uma PR só, quando o dono pedir. Tarefas 112 a 117 em `tasks/todo.md` (seção "Ideia 5"). Especificação: `docs/redesenho/04-ideias.md`, seção 5, **com as mudanças do dono de 12/12** (abaixo). Fontes: `fluxui.dev/docs/theming` (Context7 `/websites/fluxui_dev`: o Flux lê `--color-accent`, `--color-accent-content` e `--color-accent-foreground`, claro em `@theme` e escuro em `@layer theme { .dark { … } }`; nos temas prontos, accent = 500, content = 600 no claro e 400 no escuro, foreground = branco ou o 950 nos tons claros) e a paleta do Tailwind 4.3.5 instalada (`node_modules/tailwindcss/theme.css`, em oklch, convertida aqui para hex sRGB; o teste da 113 é quem trava os valores).
