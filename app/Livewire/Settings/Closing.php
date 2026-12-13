@@ -96,8 +96,6 @@ class Closing extends Component
 
     public function render(): View
     {
-        $this->skipTransitionUnlessMoved();
-
         return view('livewire.settings.closing', ['reasons' => CloseReason::query()->ordered()->get()]);
     }
 }

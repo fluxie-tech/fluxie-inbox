@@ -12,7 +12,7 @@
         <x-panel>
             <ul x-data="keepRowFocus" x-on:click="remember">
                 @foreach ($sectors as $sector)
-                    <li class="border-b border-line px-4 py-3 last:border-b-0" wire:key="sector-{{ $sector->id }}" wire:transition="sector-{{ $sector->id }}">
+                    <li class="border-b border-line px-4 py-3 last:border-b-0" wire:key="sector-{{ $sector->id }}">
                         <div class="flex flex-wrap items-center gap-3">
                             <div class="flex flex-col pointer-coarse:flex-row pointer-coarse:gap-5">
                                 <flux:button size="xs" variant="subtle" icon="chevron-up" x-on:click="move({{ $sector->id }}, 'up')" data-move-id="{{ $sector->id }}" data-move-dir="up" aria-label="Subir {{ $sector->name }}" />

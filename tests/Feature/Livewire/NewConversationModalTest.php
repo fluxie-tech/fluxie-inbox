@@ -113,7 +113,7 @@ class NewConversationModalTest extends TestCase
         $screen = Livewire::actingAs($this->agent)->test(NewConversation::class)
             ->dispatch('start-conversation', contactId: $this->contact->id);
 
-        $this->assertMatchesRegularExpression('/value=""[^>]*>Escolha o setor<\/option>/', $screen->html());
+        $this->assertMatchesRegularExpression('/value="null"[^>]*>Escolha o setor<\/option>/', $screen->html());
 
         $html = $screen->set('text', 'Olá')->call('submit')->assertHasErrors('sectorId')->html();
 
@@ -394,5 +394,21 @@ class NewConversationModalTest extends TestCase
         $this->assertSame(0, Message::query()->count());
 
         Livewire::actingAs($this->agent)->withQueryParams(['ticket' => $open->id])->test(Inbox::class)->assertSet('draft', 'Posso falar agora?');
+    }
+
+    /** @return array<string, array{mixed, ?int}> */
+    public static function selectValues(): array
+    {
+        return ['texto "null" da opção vazia' => ['null', null], 'vazio' => ['', null], 'número em texto' => ['7', 7]];
+    }
+
+    #[DataProvider('selectValues')]
+    public function test_setor_e_canal_do_select_viram_inteiro_ou_nulo_sem_erro(string $sent, ?int $expected): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->set('sectorId', $sent)
+            ->assertSet('sectorId', $expected)
+            ->set('channelId', $sent)
+            ->assertSet('channelId', $expected);
     }
 }
