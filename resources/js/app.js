@@ -66,3 +66,4 @@ import './activity';
 import './accent-color';
 import './press-feedback';
 import './tab-indicator';
+import './stat-counter';

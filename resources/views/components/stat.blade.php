@@ -13,7 +13,7 @@
 <div data-stat {{ $attributes->class('rounded-xl border border-line bg-surface p-4') }}>
     <dt class="text-xs text-ink-3">{{ $label }}</dt>
     <dd class="mt-1">
-        <span data-stat-value class="tabular-nums text-2xl font-semibold {{ $valueTone }}">{{ $value }}{{ $slot }}</span>
+        <span data-stat-value class="tabular-nums text-2xl font-semibold {{ $valueTone }}">@if ($value !== null)<span x-data="countTo" data-count-to="{{ $value }}"><span data-count-live aria-hidden="true" wire:ignore>{{ $value }}</span><span class="sr-only">{{ $value }}</span></span>@endif{{ $slot }}</span>
         @if ($note || isset($noteSlot))
             <span data-stat-note class="flex items-center gap-1 text-xs text-ink-3">
                 @if ($trend === 'up' || $trend === 'down')

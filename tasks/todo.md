@@ -382,13 +382,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 03) `resources/js/count-to.js` (puro): separa prefixo, número pt-BR e sufixo; interpola em até `--duration-medium`; retoma do valor atual se o valor muda no meio (retarget); aplica teto (99+, 9+). Conta só com prefixo e sufixo iguais (pergunta em aberto 4, escrita para a recomendação); senão troca seco. `resources/js/motion.js` (novo, reaproveitado na 21 e na 22) lê o reduced-motion e o token em ms. O `x-stat` mostra o número animado `aria-hidden` com `tabular-nums` e o valor final em `sr-only`; o valor novo chega por atributo, que o morph atualiza. Relatórios (troca de período) e Equipe (cartões numéricos; "Online agora", que é slot Alpine, fica como está).
 
 **Critérios de aceite:**
-- [ ] O número conta até o valor novo em até 360 ms, sem a largura tremer
-- [ ] O leitor de tela lê só o valor final, uma vez
-- [ ] "—", duração com troca de unidade e reduced-motion trocam seco
+- [x] O número conta até o valor novo em até 360 ms, sem a largura tremer
+- [x] O leitor de tela lê só o valor final, uma vez
+- [x] "—", duração com troca de unidade e reduced-motion trocam seco
 
 **Verificação:**
-- [ ] `node --test tests/js/count-to.test.mjs`
-- [ ] Chrome: Relatórios trocando período rápido (retarget), Equipe ao vivo; leitor de tela
+- [x] `node --test tests/js/count-to.test.mjs`
+- [x] Chrome: Relatórios trocando período rápido (retarget), Equipe ao vivo; leitor de tela
 
 **Testes que mudam:** novo `tests/js/count-to.test.mjs` com data provider (início, fim, meio, retarget, 99+, 9+, "87,5%", "1.234", "—", unidade diferente).
 **Depende de:** PR 1
