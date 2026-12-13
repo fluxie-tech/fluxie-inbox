@@ -8,7 +8,11 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Sem RefreshDatabase: `create index concurrently` não roda dentro da transação que ele abre. */
+/**
+ * Sem RefreshDatabase: `create index concurrently` não roda dentro da transação que ele abre.
+ * Na suíte paralela, roda no banco base (sem trait de banco, não troca para `fluxie_test_test_N`).
+ * Carrega a migration pelo arquivo e refaz `down()` e `up()`: confere o que ela cria, não o que já estava no banco.
+ */
 class PostgresIndexesTest extends TestCase
 {
     private const NAMES = ['messages_queued_channel_id_idx', 'tickets_protocol_trgm', 'messages_media_unpurged_idx'];
@@ -18,6 +22,9 @@ class PostgresIndexesTest extends TestCase
         parent::setUp();
 
         $this->assertSame(0, Artisan::call('migrate'));
+
+        $this->migrar('down');
+        $this->migrar('up');
     }
 
     /** @return array<string, array{string, list<string>}> */
@@ -47,11 +54,19 @@ class PostgresIndexesTest extends TestCase
 
     public function test_o_rollback_remove_os_tres_e_o_migrate_recria(): void
     {
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 1]));
+        $this->migrar('down');
         $this->assertEquals(0, $this->contarIndices());
 
-        $this->assertSame(0, Artisan::call('migrate'));
+        $this->migrar('up');
         $this->assertEquals(3, $this->contarIndices());
+    }
+
+    private function migrar(string $metodo): void
+    {
+        $migration = require base_path('database/migrations/2026_12_13_000001_add_queued_protocol_media_indexes.php');
+
+        $this->assertIsObject($migration);
+        $migration->{$metodo}();
     }
 
     private function contarIndices(): mixed

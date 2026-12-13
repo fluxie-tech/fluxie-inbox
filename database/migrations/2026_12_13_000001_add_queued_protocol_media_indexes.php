@@ -11,8 +11,9 @@ return new class extends Migration
     /** Auditoria do PostgreSQL de 13/12 (SPEC.md, E1). */
     private const INDEXES = [
         // `DrainOutbox::expire/waiting` e `SendTicketMessage::waitingAhead`: mensagens em fila de um canal, em ordem.
+        // `delivery_status` passa a ser coluna indexada: as atualizações de ack deixam de ser HOT; custo aceito no porte pequeno.
         'messages_queued_channel_id_idx' => "messages (channel_id, id) where delivery_status = 'queued'",
-        // Busca de protocolo da paleta, do `TicketTextSearch` e do Histórico: `ilike '%termo%'`.
+        // Busca de protocolo da paleta: `ilike '%termo%'` em `AND`. No `TicketTextSearch` e no Histórico o protocolo está num `OR` com `EXISTS`, e o índice não entra.
         'tickets_protocol_trgm' => 'tickets using gin (protocol gin_trgm_ops)',
         // Segunda passada do `app:purge-media`: mídia sem cópia local que ainda não foi marcada como expurgada.
         'messages_media_unpurged_idx' => "messages (id) where type = 'media' and media_path is null and media_purged_at is null",

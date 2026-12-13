@@ -10,7 +10,7 @@ Deixar o banco pronto para crescer até o porte "pequeno" (cerca de 10 atendente
 
 ### E1. Índices (uma migration, `$withinTransaction = false`, `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, só adição)
 - `messages_queued_channel_id_idx ON messages (channel_id, id) WHERE delivery_status = 'queued'`: atende `DrainOutbox::expire/waiting` e `SendTicketMessage::waitingAhead`.
-- `tickets_protocol_trgm ON tickets USING gin (protocol gin_trgm_ops)`: atende a busca de protocolo da Palette, do `TicketTextSearch` e do Histórico.
+- `tickets_protocol_trgm ON tickets USING gin (protocol gin_trgm_ops)`: atende a busca de protocolo da Palette.
 - `messages_media_unpurged_idx ON messages (id) WHERE type = 'media' AND media_path IS NULL AND media_purged_at IS NULL`: atende a segunda passada do `app:purge-media`.
 - O `down()` remove os três com `DROP INDEX CONCURRENTLY IF EXISTS`.
 - **Aceite:** com volume, o `EXPLAIN` das consultas reais (SQL gerado pelo Eloquent, com valores ligados) usa o índice novo. Em teste, cada índice existe depois do `migrate`, e o predicado parcial casa com o valor que o código usa (`DeliveryStatus::QUEUED->value`, o tipo de mídia).
