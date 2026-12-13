@@ -31,6 +31,8 @@ export function phoneHint(input) {
     return { state: 'incomplete', text: 'Faltam dígitos: informe o DDD e o número.', shown: null };
 }
 
+const ANNOUNCE_DELAY_MS = 700;
+
 // Sem `document` (testes em node) o registro não roda.
 if (typeof document !== 'undefined') document.addEventListener('alpine:init', () => {
     window.Alpine.data('phoneHint', () => ({
@@ -38,13 +40,15 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
         text: '',
         announced: '',
         showError: false,
+        timer: null,
 
         init() {
             const { for: inputId, hasError } = this.$el.dataset;
             this.showError = hasError === 'true';
             this.input = document.getElementById(inputId);
-            this.listener = () => this.typed();
+            this.listener = (event) => this.typed(event);
             this.input.addEventListener('input', this.listener);
+            this.input.addEventListener('blur', this.listener);
             // O Livewire preenche o campo (telefone vindo da paleta) sem disparar `input`.
             this.$nextTick(() => this.refresh());
         },
@@ -52,6 +56,8 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
         // A wire:key nova (erro novo) refaz o componente e o campo continua na página: sem isto o ouvinte antigo ficaria ligado.
         destroy() {
             this.input.removeEventListener('input', this.listener);
+            this.input.removeEventListener('blur', this.listener);
+            clearTimeout(this.timer);
         },
 
         // Reativos (x-bind): um render do Livewire sem troca de chave refaz o que o servidor desenhou, e o Alpine reaplica estes.
@@ -59,19 +65,25 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
             return this.showError || null;
         },
 
-        typed() {
+        typed(event) {
             this.showError = false;
-            this.refresh();
+            this.refresh(event?.type === 'blur');
         },
 
-        refresh() {
+        refresh(settled = false) {
             const hint = phoneHint(this.input.value);
+            const changed = hint.state !== this.state;
             this.text = hint.text;
-            // O leitor de tela só ouve quando o estado muda (não a cada tecla); o erro do servidor já se anuncia sozinho (role="alert").
-            if (hint.state !== this.state) {
-                this.state = hint.state;
-                if (!this.showError) this.announced = hint.text;
-            }
+            this.state = hint.state;
+            clearTimeout(this.timer);
+            // O leitor de tela não ouve a cada tecla: o texto "valid" muda a cada dígito, então só se anuncia depois de parar de digitar ou ao
+            // sair do campo; os outros estados, só quando o estado muda. O erro do servidor já se anuncia sozinho (role="alert").
+            if (hint.state === 'valid' && !settled) this.timer = setTimeout(() => this.announce(), ANNOUNCE_DELAY_MS);
+            else if (changed || settled) this.announce();
+        },
+
+        announce() {
+            if (!this.showError) this.announced = this.text;
         },
     }));
 });
