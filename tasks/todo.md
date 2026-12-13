@@ -48,12 +48,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (critério do M0: "nenhum componente usa duração ou easing soltos") trocar pelos tokens o que sobrou fora das tarefas 1, 2 e 6, conforme o grep de 13/12: popover do sino (`alerts/bell.blade.php:28`, `duration-150` com `cubic-bezier` próprio), menu de respostas do compositor (`inbox/partials/composer.blade.php:147`), menus da conversa (`inbox/transcript.blade.php:42, 48, 69`), barras do áudio (`inbox/audio-player.blade.php:36`), barra da restauração (`restore/progress.blade.php:49` e `resources/js/restore-progress.js:37`) e `components/settings-page.blade.php:30` (conferir se é duração). Tailwind: `duration-(--duration-fast)` e `ease-(--ease-out)`. Ficam de fora, como exceções escritas para a recomendação da pergunta em aberto 5: as folhas (`ease-out` em `app.css` ~330–354 e `sheet-drag.js`), o `x-collapse.duration.200ms` do compositor (modificador do Alpine, que não lê variável CSS) e os laços infinitos (brilho do esqueleto, `flow-pulse` do canvas, o truque de 1 ms do `.pending-skeleton`).
 
 **Critérios de aceite:**
-- [ ] O grep `duration-[0-9]+|cubic-bezier|[0-9]+ms` em `resources/` (sem `debounce`, `throttle`, `delay` e timers) só acha as exceções listadas
-- [ ] Os popovers e menus abrem no mesmo tempo e na mesma curva de antes, a olho (150 → 200 ms é a única diferença)
+- [x] O grep `duration-[0-9]+|cubic-bezier|[0-9]+ms` em `resources/` (sem `debounce`, `throttle`, `delay` e timers) só acha as exceções listadas
+- [x] Os popovers e menus abrem no mesmo tempo e na mesma curva de antes, a olho (150 → 200 ms é a única diferença)
 
 **Verificação:**
-- [ ] O grep acima; Chrome: sino, respostas rápidas, menu da mensagem, reação rápida, player de áudio
-- [ ] `npm run build`
+- [x] O grep acima; Chrome: sino, respostas rápidas, menu da mensagem, reação rápida, player de áudio
+- [ ] `npm run build` (não rodado: Vite dev ligado; fica para o Checkpoint A)
 
 **Testes que mudam:** nenhum.
 **Depende de:** 1

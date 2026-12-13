@@ -39,13 +39,13 @@
     x-on:resize.window="closeAll()"
     x-on:confirm-cancelled="confirmCancelled($event)"
 >
-    <div data-selection-menu x-ref="menu" x-cloak x-show="open" x-bind:style="style" x-bind:class="placed ? 'opacity-100 scale-100' : 'opacity-0 scale-95'" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="open = false" x-on:click="open = false" role="menu" class="fixed z-50 min-w-36 rounded-md border border-line bg-surface p-1 text-xs shadow-md transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]">
+    <div data-selection-menu x-ref="menu" x-cloak x-show="open" x-bind:style="style" x-bind:class="placed ? 'opacity-100 scale-100' : 'opacity-0 scale-95'" x-transition:leave="transition duration-(--duration-fast) ease-(--ease-out)" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="open = false" x-on:click="open = false" role="menu" class="fixed z-50 min-w-36 rounded-md border border-line bg-surface p-1 text-xs shadow-md transition duration-(--duration-fast) ease-(--ease-out)">
         <button type="button" role="menuitem" x-on:click="copySelection()" class="flex w-full items-center gap-2 rounded px-2 py-1 text-start hover:bg-canvas"><flux:icon.document-duplicate variant="mini" class="size-4 text-ink-3" />Copiar</button>
     </div>
 
     @if (! $readonly)
         {{-- Menu de ações da mensagem, único: os itens leem `target`, o `dataset` da bolha em foco. --}}
-        <div wire:key="message-actions" data-message-actions x-ref="actions" x-cloak x-show="actionsOpen" x-bind:style="actionsStyle" x-bind:class="actionsPlaced ? 'opacity-100 scale-100' : 'opacity-0 scale-95'" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="outsideActions($event)" x-on:click="closeActions()" role="menu" class="fixed z-50 min-w-36 rounded-md border border-line bg-surface p-1 text-xs shadow-md transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]">
+        <div wire:key="message-actions" data-message-actions x-ref="actions" x-cloak x-show="actionsOpen" x-bind:style="actionsStyle" x-bind:class="actionsPlaced ? 'opacity-100 scale-100' : 'opacity-0 scale-95'" x-transition:leave="transition duration-(--duration-fast) ease-(--ease-out)" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="outsideActions($event)" x-on:click="closeActions()" role="menu" class="fixed z-50 min-w-36 rounded-md border border-line bg-surface p-1 text-xs shadow-md transition duration-(--duration-fast) ease-(--ease-out)">
             <div x-show="target.react" class="flex gap-0.5 rounded-full border border-line bg-canvas px-1 py-0.5" role="group" aria-label="Reagir">
                 @foreach (\App\Services\Inbox\ReactToMessage::EMOJIS as $emoji)
                     <button type="button" role="menuitem" x-on:click="react('{{ $emoji }}')" class="rounded px-1 py-0.5 text-base hover:bg-canvas">{{ $emoji }}</button>
@@ -66,7 +66,7 @@
         </div>
 
         {{-- Barra de reações, única: abre ao lado da carinha da bolha em foco (`placeBar`). --}}
-        <div wire:key="quick-react-bar" data-testid="quick-react-bar" x-ref="bar" x-cloak x-show="barOpen" x-bind:style="barStyle" x-transition:enter="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-100 ease-out" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="outsideBar($event)" role="group" aria-label="Reagir" class="fixed z-50 flex gap-0.5 rounded-full border border-line bg-surface px-1 py-0.5 shadow-sm">
+        <div wire:key="quick-react-bar" data-testid="quick-react-bar" x-ref="bar" x-cloak x-show="barOpen" x-bind:style="barStyle" x-transition:enter="transition duration-(--duration-fast) ease-(--ease-out)" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition duration-(--duration-fast) ease-(--ease-out)" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" x-on:click.outside="outsideBar($event)" role="group" aria-label="Reagir" class="fixed z-50 flex gap-0.5 rounded-full border border-line bg-surface px-1 py-0.5 shadow-sm">
             @foreach (\App\Services\Inbox\ReactToMessage::EMOJIS as $emoji)
                 <button type="button" data-testid="quick-react-emoji" x-on:click="react('{{ $emoji }}')" class="rounded px-1 text-base hover:bg-canvas">{{ $emoji }}</button>
             @endforeach
