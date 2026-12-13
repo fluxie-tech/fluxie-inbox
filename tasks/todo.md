@@ -2852,9 +2852,9 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 - `resources/views/livewire/automation/editor.blade.php` linhas 273 e 305: acrescentar `{{espera}}` às listas escritas à mão (a lista do "Inserir variável" já vem de `Vars::BUILTIN`).
 - Conferir no banco local, e entregar ao dono a consulta para produção, se algum rascunho ou versão publicada tem pergunta com `variavel` = `espera` (`workflows.draft` e `workflow_versions`, regex `"variavel"\s*:\s*"espera"`). Achou: avisar o dono antes do merge.
 **Critérios:**
-- [ ] Chrome local, editor da Automação: "Inserir variável" mostra "Tempo de espera do setor" e insere `{{espera}}` no campo; as dicas mostram a variável.
-- [ ] Simulador nos três relógios (aberto, fechado, real) com uma Mensagem `Tempo de resposta agora: {{espera}}.`: texto plausível em cada um, nenhum `{{espera}}` literal; console limpo.
-- [ ] Resultado da consulta registrado no relatório da tarefa.
+- [x] Chrome local, editor da Automação: "Inserir variável" mostra "Tempo de espera do setor" e insere `{{espera}}` no campo; as dicas mostram a variável.
+- [x] Simulador nos três relógios (aberto, fechado, real) com uma Mensagem `Tempo de resposta agora: {{espera}}.`: texto plausível em cada um, nenhum `{{espera}}` literal; console limpo.
+- [x] Resultado da consulta registrado no relatório da tarefa: banco de dev, 0 rascunhos e 0 versões com pergunta `espera`. Consulta para produção: `select id from workflows where draft::text ~ '"variavel"\s*:\s*"espera"'` e o mesmo em `workflow_versions` (coluna do grafo).
 **Verificação:** `php artisan test --filter='AutomationEditor|ViewConventions'`; Chrome conforme os critérios.
 **Arquivos:** `resources/views/livewire/automation/editor.blade.php`
 **Testes que mudam:** nenhum.

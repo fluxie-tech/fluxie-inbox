@@ -5,6 +5,7 @@ namespace Tests\Unit\Bot;
 use App\Services\Bot\Flow\FlowGraph;
 use App\Services\Bot\Flow\FlowValidator;
 use App\Services\Bot\Flow\NodeType;
+use App\Services\Bot\Vars;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -229,14 +230,21 @@ class FlowValidatorTest extends TestCase
     }
 
     /** O bot preenche estas sozinho e sobrescreveria a resposta: {{nome}} nunca mostraria o que o cliente respondeu. */
-    public function test_pergunta_nao_guarda_em_variavel_do_sistema(): void
+    #[DataProvider('systemVariables')]
+    public function test_pergunta_nao_guarda_em_variavel_do_sistema(string $name): void
     {
         $graph = $this->graph(
-            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => 'nome', 'validacao' => 'texto']], ['t', 'transferir', []]],
+            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => $name, 'validacao' => 'texto']], ['t', 'transferir', []]],
             [['i', 'out', 'p'], ['p', 'out', 't']],
         );
 
-        $this->assertHasError((new FlowValidator)->validate($graph), 'p: "nome" já é uma variável do sistema');
+        $this->assertHasError((new FlowValidator)->validate($graph), "p: \"{$name}\" já é uma variável do sistema");
+    }
+
+    /** @return array<string, array{string}> */
+    public static function systemVariables(): array
+    {
+        return array_map(fn (string $key): array => [$key], array_combine(array_keys(Vars::BUILTIN), array_keys(Vars::BUILTIN)));
     }
 
     public function test_midia_so_da_pasta_bot(): void
