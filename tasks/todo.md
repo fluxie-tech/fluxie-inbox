@@ -226,7 +226,7 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 
 ## Tarefa 12: Setores e Motivos sobem e descem com movimento [testes]
 
-**Descrição:** (item 10) `Sectors::move` e `Closing::move` (via `MovesRows`) deixam a transição correr; todo outro render das duas telas pula. As linhas (`wire:key="sector-ID"`, `reason-ID`) ganham `wire:transition` com `view-transition-class` de linha. O foco continua no botão Subir/Descer da linha movida.
+**Descrição:** (item 10) Subir e Descer deslizam por FLIP no cliente (`keep-row-focus.js`), não por View Transition: o `wire:transition` por linha e o `skipTransitionUnlessMoved` saíram porque a transição travava o clique durante a animação. O hook `morph` do Livewire mede as linhas, o morph reordena e a Web Animations anima do lugar antigo até o novo (`--duration-fast`, `--ease-out`); resposta no meio da animação parte da posição visual; reduced-motion não anima. O foco continua no botão Subir/Descer (também se cair em `#conteudo`).
 
 **Critérios de aceite:**
 - [x] Subir e descer: as duas linhas trocam de lugar deslizando; o foco segue a linha
@@ -236,7 +236,7 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 - [x] `php artisan test --filter "Closing|Sectors"`
 - [x] Chrome: só teclado (Tab até Descer, Enter várias vezes rápido)
 
-**Testes que mudam:** data provider de ação → pula/não pula no `tests/Feature/Livewire/ClosingPageTest.php` e no teste da tela de Setores.
+**Testes que mudam:** os testes de pula/não pula no `ClosingPageTest` e no `SectorsPageTest` saíram (o servidor não decide mais); `tests/js/keep-row-focus.test.mjs` ganhou o FLIP (cálculo, retarget, reduced-motion, respostas com latência).
 **Depende de:** 9
 **Arquivos:** `app/Livewire/Settings/Sectors.php`, `app/Livewire/Settings/Closing.php`, `resources/views/livewire/settings/sectors.blade.php`, `resources/views/livewire/settings/closing.blade.php`, `tests/Feature/Livewire/ClosingPageTest.php`
 **Tamanho:** M
