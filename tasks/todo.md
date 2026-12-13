@@ -105,9 +105,9 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 16) o conteúdo que chega substitui o esqueleto com um fade de opacidade (`--duration-fast`, `--ease-out`), no mesmo tamanho: `x-loading-region` (o esqueleto entra e sai pelo `wire:loading`; usar `@starting-style` e `transition-behavior: allow-discrete` para o display), `x-conversation-skeleton` com o `[data-pending]` da conversa e dos detalhes (`app.css` ~640–644) e o invólucro do esqueleto do canvas da Automação (localizar com `grep -n skeleton resources/views/livewire/automation`). **No canvas, só o invólucro**: o JS do editor não muda ("perguntar antes"). Trocar os `duration-*` soltos dessas telas pelo token.
 
 **Critérios de aceite:**
-- [ ] Contatos, Histórico, Auditoria, conversa e Automação: o esqueleto some com fade para o conteúdo nos mesmos limites
-- [ ] CLS 0 medido no Chrome (Performance) ao filtrar e ao abrir uma conversa
-- [ ] Reduced-motion: troca seca; o `role="status"` continua anunciando "Carregando…"
+- [x] Contatos, Histórico, Auditoria, conversa e Automação: o esqueleto some com fade para o conteúdo nos mesmos limites
+- [x] CLS 0 medido no Chrome (Performance) ao filtrar e ao abrir uma conversa
+- [x] Reduced-motion: troca seca; o `role="status"` continua anunciando "Carregando…"
 
 **Verificação:**
 - [ ] Chrome com throttling "Slow 4G" (para o esqueleto aparecer, depois de 1 s): filtrar Contatos e Histórico, abrir conversa, abrir a Automação

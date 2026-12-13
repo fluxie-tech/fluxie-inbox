@@ -655,9 +655,19 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
    só encurta a duração, então o atraso (que não é movimento) continua valendo. */
 [data-pending] > :not([data-pending-skeleton]) { opacity: 0.6; }
 #ticket-details[data-pending]:not(.sheet) { position: relative; }
-.pending-skeleton { animation: pending-skeleton-in 1ms linear 300ms backwards; }
+.pending-skeleton:not([hidden]) { animation: pending-skeleton-in 1ms linear 300ms backwards; }
 @keyframes pending-skeleton-in { from { visibility: hidden; } }
-@media (max-width: 63.999rem) { .pending-skeleton { animation: none; } }
+@media (max-width: 63.999rem) { .pending-skeleton:not([hidden]) { animation: none; } }
+
+/* Esqueleto que sai (o conteúdo chegou): esmaece em vez de sumir seco, no mesmo lugar e tamanho. O display (inline do wire:loading e do x-show) e o
+   visibility (o [hidden] da conversa, que o preflight do Tailwind força a display:none !important, então ele fica no lugar e só some) transitam
+   como valores discretos. O reduced-motion encurta a transição para 0,01 ms (troca seca). */
+.skeleton-fade {
+    transition: opacity var(--duration-fast) var(--ease-out), display var(--duration-fast) allow-discrete, visibility var(--duration-fast) allow-discrete;
+}
+.skeleton-fade:is([hidden], [style*="display: none"], [wire\:loading\.delay\.longest]:not([style*="display"])) { opacity: 0; }
+.skeleton-fade[hidden] { display: flex !important; visibility: hidden; pointer-events: none; }
+@starting-style { .skeleton-fade { opacity: 0; } }
 
 /* Barra de progresso do wire:navigate na cor de destaque do tema (o Livewire a lê desta variável; `html:root` vence o `:root` do style dele). O movimento já é zerado pelo reduced-motion abaixo. */
 html:root { --livewire-progress-bar-color: var(--color-accent); }
