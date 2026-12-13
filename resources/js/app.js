@@ -12,6 +12,7 @@ import './voice-recorder';
 import './typing-presence';
 import './composer-mode';
 import './toast-position';
+import './view-transition-guard';
 import './toast-focus-pause';
 import './emoji-picker';
 import './client-presence';

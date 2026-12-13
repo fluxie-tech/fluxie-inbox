@@ -161,3 +161,8 @@ Prova no Chrome (MCP chrome-devtools) em `localhost:8000`, banco `fluxie_dev` (1
 4. **Toast próprio, sem `popover`** (região `role="status"` fixa na tela): resolve na raiz, mas troca o componente do Flux em todo o app: função nova, fora do que o dono liberou. Só com decisão dele.
 
 Recomendação: saída 1. Aviso para a tarefa 8: o teto de 1 a 20 mudanças vale como está; o bloqueio é do navegador e não muda a regra do servidor.
+
+**Decisões do dono (13/12).**
+
+1. **Toast: "Segurar o toast"** (saída 1). O toast das ações (Encerrar, Transferir, Desfazer, nota apagada, etiqueta removida) só abre depois que a View Transition termina; sem transição (pulada, reduced-motion, aba escondida, nada com `wire:transition` na tela) abre na hora. Feito em `resources/js/view-transition-guard.js`: ouvinte em captura de `toast-show` espera as requisições do Livewire (hook `commit`) e a transição acabarem, com 80 ms de silêncio e teto de 1,5 s, e reenvia o evento. Sem mexer no vendor do Flux. Medido: o toast abre 1 ms depois do `finished`.
+2. **Lista grande: "Nomear só o visível".** Só os cards visíveis na rolagem da Fila (mais 160 px de margem) recebem `view-transition-name`; os de fora ficam com `none` e trocam sem animar. O Livewire nomeia todos antes e dentro do `update`; o guarda embrulha `document.startViewTransition` e refaz os nomes nos dois momentos. Medido no dev com ~187 cards: 9 nomeados, `ready` de 1,02 a 1,04 s (antes 1,4 a 1,8 s com 189), `finished` 1,1 s (antes 2,0 a 3,2 s). O piso do Chrome sem GPU (~1 s) continua; conferir em aparelho real no checkpoint C.

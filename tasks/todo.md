@@ -164,20 +164,23 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 
 ## Tarefa 9: Card que entra, sai e volta; vazio que sobe
 
-**Descrição:** (itens 10, 13 e 24) CSS das View Transitions da `.vt-queue-list`, com `view-transition-class` nos cards (sem seletor por id): o card que muda de lugar desliza (`--duration-fast`, `--ease-out`); o que sai (só o lado velho) encolhe em `scaleY` e opacidade, sem animar altura; o que volta no Desfazer faz o inverso, para o mesmo lugar. O `x-empty-state` sobe (translateY e opacidade, `@starting-style`) depois do colapso (atraso = `--duration-fast`), em toda tela: o dono decidiu "em tudo". Trocar os 200 ms soltos que sobrarem por token.
+**Descrição:** (itens 10, 13 e 24) CSS das View Transitions da `.vt-queue-list`, com `view-transition-class` nos cards (sem seletor por id): o card que muda de lugar desliza (`--duration-fast`, `--ease-out`); o que sai (só o lado velho) encolhe em `scaleY` e opacidade, sem animar altura; o que volta no Desfazer faz o inverso, para o mesmo lugar. O `x-empty-state` sobe (translateY e opacidade, `@starting-style`) depois do colapso (atraso = `--duration-fast`), em toda tela: o dono decidiu "em tudo". Trocar os 200 ms soltos que sobrarem por token (não sobrou nenhum fora do token e do `x-collapse` do compositor, exceção registrada). Decisões do dono de 13/12 sobre a prova da tarefa 7 (ver "Resultado da prova" em `tasks/plan.md`): (1) o toast das ações só abre depois que a View Transition da Fila termina (`resources/js/view-transition-guard.js`, sem mexer no vendor; sem transição, em reduced-motion ou com a aba escondida abre na hora); (2) só os cards à vista na rolagem da Fila (mais 160 px de margem) recebem `view-transition-name`, os de fora trocam sem animar. Entra também o fade de saída do menu "Copiar" da seleção e do menu de ações da mensagem (o `x-bind:class` agora segue o `open`).
 
 **Critérios de aceite:**
-- [ ] Encerrar, Transferir, Desfazer, Reabrir, mudança de ordem e chegada em tempo real: o card se move para o lugar novo, não pula
-- [ ] O último card colapsa e o vazio sobe; busca sem resultado e filtro também mostram o vazio subindo
-- [ ] A rolagem nunca trava durante a animação (`::view-transition { pointer-events: none }` continua)
+- [x] Encerrar e Desfazer (Chrome, dev, 187 cards): o card sai (`vt-card-sai`) e volta (`vt-card-volta`), os vizinhos deslizam. Transferir e Reabrir usam o mesmo caminho (o Reabrir da aba Encerrados não anima a lista, que não tem cards nomeados); mudança de ordem passa de 20 mudanças e pula, por regra da tarefa 8. Chegada em tempo real com duas abas: não conferida (anotada nas dúvidas)
+- [x] O último card colapsa e o vazio sobe; busca sem resultado e filtro também mostram o vazio subindo (opacidade 0 por 200 ms, sobe e aparece em ~200 ms; com reduced-motion aparece na hora)
+- [x] A rolagem nunca trava durante a animação (`::view-transition { pointer-events: none }` continua)
+- [x] O toast da ação abre no fim da transição (Encerrar: toast 1 ms depois do `finished`; Desfazer igual); só ~9 de 187 cards recebem nome; `ready` ~1,03 s (antes 1,4 a 1,8 s com 189 nomeados; o piso do Chrome sem GPU é ~1,0 s)
+- [x] Menu "Copiar" faz fade de saída (opacidade 1 para 0 em ~200 ms, depois `display: none`); o menu de ações da mensagem recebeu a mesma correção, não testável nos tickets de carga (somente leitura)
 
 **Verificação:**
-- [ ] Chrome: as seis ações acima com duas abas; buscar até esvaziar; reduced-motion (troca seca, vazio presente)
-- [ ] Aba do navegador escondida durante uma chegada: ao voltar, a Fila está certa e o console limpo
+- [x] Chrome: Encerrar, Desfazer, Reabrir; buscar até esvaziar; reduced-motion (toast na hora, sem transição, vazio presente). Falta a conferência com duas abas (chegada em tempo real) no checkpoint C
+- [ ] Aba do navegador escondida durante uma chegada: ao voltar, a Fila está certa e o console limpo (o MCP não reproduz aba escondida: conferência manual do dono)
+- [x] `node --test tests/js` verde (756), com `tests/js/view-transition-guard.test.mjs` novo
 
-**Testes que mudam:** nenhum (o servidor é da tarefa 8; o resto é CSS).
+**Testes que mudam:** só JS: `tests/js/view-transition-guard.test.mjs` (margem de visibilidade e espera do toast). O servidor é da tarefa 8; o resto é CSS.
 **Depende de:** 7 (caso e) e 8
-**Arquivos:** `resources/css/app.css`, `resources/views/livewire/inbox/queue-card.blade.php`, `resources/views/components/empty-state.blade.php`
+**Arquivos:** `resources/css/app.css`, `resources/js/view-transition-guard.js` (novo), `resources/js/app.js`, `resources/views/livewire/inbox/transcript.blade.php` (menus), `tests/js/view-transition-guard.test.mjs` (novo). `queue-card.blade.php` e `empty-state.blade.php` não mudaram: a classe de transição e o vazio ficaram no CSS.
 **Tamanho:** M
 
 ### Checkpoint C (tarefas 7 a 9)
@@ -197,7 +200,7 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 
 **Verificação:**
 - [ ] `php artisan test --filter "InboxMotion|InboxNotesTranscript|TranscriptPage"`
-- [ ] Chrome: apagar e desfazer com o teclado (foco no Desfazer do toast); depende do resultado (b) e (e) da tarefa 7
+- [ ] Chrome: apagar e desfazer com o teclado (foco no Desfazer do toast); o toast já espera a transição (guarda da tarefa 9), então a nota sai com movimento e o toast abre depois
 
 **Testes que mudam:** `InboxMotionTest` ganha os cenários "apagar nota anima", "restaurar nota anima a página" e "status não anima" no data provider da conversa. `InboxNotesTranscriptTest` não muda (o estado já é provado).
 **Depende de:** 7, 9
@@ -214,7 +217,7 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 
 **Verificação:**
 - [ ] `php artisan test --filter "TicketTags|ContactCard|ContactTags"`
-- [ ] Chrome: detalhes da conversa no desktop e na folha do celular
+- [ ] Chrome: detalhes da conversa no desktop e na folha do celular (o toast da remoção espera a transição, guarda da tarefa 9; só vale se houver `[wire:transition]` na tela)
 
 **Testes que mudam:** um data provider novo por componente (ação → pula/não pula), no teste que já cobre o componente (`tests/Feature/Livewire/ContactCardTagsTest.php` e o de `TicketTags`); o `revisor-de-testes` indica o arquivo.
 **Depende de:** 7 (caso e), 9

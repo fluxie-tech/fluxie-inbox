@@ -711,6 +711,18 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
 /* Bolha nova: só tem o lado novo, sobe 8 px com opacidade de 0 a 1. */
 ::view-transition-new(*):only-child { animation: vt-bolha-nova var(--duration-fast) var(--ease-out) both; }
 @keyframes vt-bolha-nova { from { opacity: 0; transform: translateY(8px); } }
+/* Card da Fila: o que muda de lugar desliza pelo grupo (regra acima); o que sai (só o lado velho) encolhe em scaleY e esmaece, e o que volta
+   (só o lado novo, o Desfazer) faz o inverso, no mesmo lugar. Só transform e opacidade: a altura não anima, os vizinhos deslizam. */
+.queue-card { view-transition-class: queue-card; }
+::view-transition-old(*.queue-card):only-child { animation: vt-card-sai var(--duration-fast) var(--ease-out) both; }
+::view-transition-new(*.queue-card):only-child { animation: vt-card-volta var(--duration-fast) var(--ease-out) both; }
+@keyframes vt-card-sai { to { opacity: 0; transform: scaleY(0.6); } }
+@keyframes vt-card-volta { from { opacity: 0; transform: scaleY(0.6); } }
+/* Estado vazio: sobe (translateY e opacidade) depois que a lista colapsa, daí o atraso de uma duração. Sem movimento, aparece de uma vez. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-empty-state] { transition: opacity var(--duration-fast) var(--ease-out) var(--duration-fast), translate var(--duration-fast) var(--ease-out) var(--duration-fast); }
+    @starting-style { [data-empty-state] { opacity: 0; translate: 0 8px; } }
+}
 /* Nota nova de colega: o fundo âmbar sai de um tom mais forte em 1,2 s. Reduced-motion zera a animação (regra global). */
 [data-new-note] { animation: nota-nova 1200ms var(--ease-out) both; }
 @keyframes nota-nova { from { background-color: var(--color-warn-line); } }
