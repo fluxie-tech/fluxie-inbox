@@ -252,6 +252,25 @@ class ThemeTokensTest extends TestCase
         $this->assertSame(2, $checked);
     }
 
+    /** `accent` cru como cor de texto fica abaixo de 4,5:1 no Fúcsia claro (4,00:1 sobre `accent-soft`); o texto do destaque é `accent-content`. */
+    public function test_nenhum_texto_usa_accent_cru(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $offenders = [];
+
+        foreach (['app', 'resources/views', 'resources/js'] as $dir) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/'.$dir, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                // A logo da página de erro é um desenho em `currentColor`, não texto.
+                if ($file->isFile() && ! str_ends_with($file->getPathname(), 'errors'.DIRECTORY_SEPARATOR.'layout.blade.php')
+                    && preg_match('/(?<![\w-])text-accent(?![\w-])/', (string) file_get_contents($file->getPathname())) === 1) {
+                    $offenders[] = $file->getPathname();
+                }
+            }
+        }
+
+        $this->assertSame([], $offenders);
+    }
+
     public function test_icone_de_cada_categoria_tem_contraste_sobre_o_canvas_nos_dois_temas(): void
     {
         preg_match('/^\.flow-canvas\s*\{([^}]*)\}/m', $this->css(), $light);
@@ -289,6 +308,7 @@ class ThemeTokensTest extends TestCase
             'bot sobre bot-soft' => ['bot', 'bot-soft'],
             'ink sobre bot-soft' => ['ink', 'bot-soft'],
             'read sobre bubble-out' => ['read', 'bubble-out'],
+            'accent-content sobre accent-soft (menção em nota)' => ['accent-content', 'accent-soft'],
         ];
     }
 

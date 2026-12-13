@@ -35,6 +35,6 @@ final class NoteBody
         usort($names, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
         $pattern = '/(?<![\p{L}\p{N}])@('.implode('|', array_map(fn (string $n): string => preg_quote($n, '/'), $names)).')(?![\p{L}\p{N}])/u';
 
-        return new HtmlString(preg_replace($pattern, '<span data-mention class="rounded bg-accent-soft px-0.5 font-medium text-accent">$0</span>', $html) ?? $html);
+        return new HtmlString(preg_replace($pattern, '<span data-mention class="rounded bg-accent-soft px-0.5 font-medium text-accent-content">$0</span>', $html) ?? $html);
     }
 }
