@@ -2808,8 +2808,8 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 ## Tarefa 120: Texto de `{{espera}}` (`Vars::wait`)  [testes] [doubt]
 **Descrição:** `Vars::wait(?int $seconds, bool $open, string $nextOpening): string`, pura, conforme a tabela do plano (P2): fechado → `"a partir de {$nextOpening}"` ou "em breve" se o rótulo vier vazio; aberto sem dados → "em breve"; senão o degrau para cima ("cerca de 1 min", "cerca de 5 min", "cerca de 10 min", "cerca de 15 min", "cerca de 30 min", "cerca de 1 hora", "mais de 1 hora"). Ainda **não** entra em `BUILTIN` (a 122 faz, junto do `BotRun`, para o `BuiltinVarsTest` seguir verde).
 **Critérios:**
-- [ ] Data provider com as bordas: 0, 1, 60, 61, 300, 301, 600, 900, 1800, 3600, 3601 s, `null` aberto, fechado com rótulo ("a partir de amanhã às 8h"), fechado sem rótulo, fechado com número (o número é ignorado).
-- [ ] Nenhuma saída tem "0 min", espaço duplo ou "a partir de " sem complemento.
+- [x] Data provider com as bordas: 0, 1, 60, 61, 300, 301, 600, 900, 1800, 3600, 3601 s, `null` aberto, fechado com rótulo ("a partir de amanhã às 8h"), fechado sem rótulo, fechado com número (o número é ignorado).
+- [x] Nenhuma saída tem "0 min", espaço duplo ou "a partir de " sem complemento.
 **Verificação:** `php artisan test --filter=Vars`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
 **Arquivos:** `app/Services/Bot/Vars.php`, `tests/Unit/Bot/VarsTest.php` (novo ou o existente de `Vars`)
 **Testes que mudam:** nenhum.

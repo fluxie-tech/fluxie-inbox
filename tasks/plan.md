@@ -66,6 +66,8 @@ Frase do modelo (P1, recomendação a): "Certo! Seu protocolo é {{protocolo}}. 
 
 ## Perguntas em aberto (dono)
 
+> Decididas pela sessão (o dono não respondeu em 2 h), seguindo as recomendações; a confirmar com o dono, reversíveis: **P1 = (a)** empresa inteira antes de escolher o setor, texto "Você entrou na fila. Tempo de resposta agora: {{espera}}."; **P2 = para cima** (tabela); **P3 = valor real no simulador**, sem gravar, "em breve" sem respostas recentes.
+
 - **P1 — Setor antes da escolha (e a Distribuidora).** Sem setor escolhido no menu de setores, `{{espera}}` usa a mediana de quê? Na Distribuidora o aviso vem antes do Transferir e a sessão não sabe o setor. **Recomendação (a):** empresa inteira, e o aviso do modelo não nomeia o setor (frase acima), para não dizer "Vendas" ao lado de um tempo que é de todos. Alternativa (b): `{{espera}}` numa Mensagem logo antes de um Transferir com setor usa o setor desse Transferir (o motor passa a saber o bloco atual; +1 tarefa S, e o aviso pode dizer "Já te passo para o setor de Vendas").
 - **P2 — Arredondamento e extremos.** **Recomendação:** para cima até o degrau (tabela), 0 a 60 s → "cerca de 1 min" (nunca "0 min" nem "imediato"), até 60 min → "cerca de 1 hora", acima → "mais de 1 hora". Alternativa: degrau mais próximo (16 min → "cerca de 15 min").
 - **P3 — Simulador.** **Recomendação:** o valor real de agora (lê o banco, não grava), com o relógio do simulador decidindo aberto/fechado; sem respostas recentes mostra "em breve", como o cliente veria. Alternativa: com menos de 3 respostas, mostrar um exemplo fixo "cerca de 5 min" só no simulador.
