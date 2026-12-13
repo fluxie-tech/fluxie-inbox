@@ -172,22 +172,23 @@ Os arquivos citados existem hoje no repositório. Antes de mudar qualquer um, le
 
 **Por quê:** o cliente sabe quanto vai esperar e manda menos “?”.
 
-**Comportamento**
+**Entregue**
 
-- Nova variável `{{espera}}` nos textos da Automação. Ela vira “cerca de 5 min”: a mediana da primeira resposta humana no setor nas últimas 2 horas, arredondada para 1, 5, 10, 15, 30 ou 60 min.
-- Sem dados suficientes (menos de 3 atendimentos na janela) **ou** fora do horário, ela vira um texto neutro: “em breve” no horário e “a partir de {{proximo_horario}}” fora dele.
-- Exemplo de uso no modelo da distribuidora: “Já te passo para o {{setor}}. Tempo de resposta agora: {{espera}}.”
+- Nova variável `{{espera}}` ("Tempo de espera do setor") nos textos da Automação, resolvida em `BotRun::vars()` (`waitText`) e listada pelo "Inserir variável" e pelas dicas do editor. O validador barra pergunta que guarde a resposta em `espera` (como nas demais variáveis do sistema).
+- **Regra da conta** (`AttendanceReport::medianFirstResponse(?Sector, CarbonInterval)`): mediana, em segundos de expediente (com feriados), da primeira resposta humana dada nas últimas 2 horas. Só entram tickets com `first_wait_started_at`, sem importados, do setor (`null` = a empresa inteira, Fila geral incluída). Amostra de 0 s (resposta dada com a empresa fechada) fica fora; menos de 3 amostras (`MIN_SAMPLES`) dá `null`.
+- **Resposta humana por lista positiva:** `MessageOrigin::countsAsHumanReply()` é verdadeiro só para `PAINEL` e `FORA_DO_PAINEL`. Mensagem da Automação não marca `first_human_reply_at`, nem no SLA nem nos relatórios. A IA, quando vier, exige mais que o enum: `PanelEcho::match` (só casa ecos `PAINEL` e `BOT`) e `StoreInbound::recordActivity` (chama `recordOutbound` por `fromMe`) também precisam olhar a origem, senão o eco da IA vira `FORA_DO_PAINEL` e conta como humano.
+- **Texto** (`Vars::wait`, arredonda para cima, nunca promete menos que a mediana): até 60 s "cerca de 1 min"; até 300 s "cerca de 5 min"; 600 s "cerca de 10 min"; 900 s "cerca de 15 min"; 1800 s "cerca de 30 min"; 3600 s "cerca de 1 hora"; acima "mais de 1 hora". Sem dados e aberto: "em breve". Fechado: "a partir de {próxima abertura}" (o número é ignorado), ou "em breve" se não houver rótulo. Aberto, mas com a mediana (em expediente) atravessando o fechamento (`BotEffects::closesWithin`, às 17:55 ou antes do almoço): também "a partir de {próxima abertura}", porque a resposta só viria depois. Nunca sai "0 min".
+- **Setor:** o escolhido no menu de setores (sessão `setor_id`); sem escolha, a empresa inteira. O aviso de encaminhamento usa o setor entregue.
+- **Cache de 60 s no efeito de produção** (`LiveEffects::firstResponseMedian`, que usa `LiveQueue::firstResponseMedian`; Redis em produção, chave `espera:{id|todos}`), e não no relatório: só o número fica em cache ("sem dados" também), então mudar o horário ou cadastrar feriado vale na hora. O `SimulatedEffects` calcula direto, sem cache, para o simulador continuar sem gravar nada.
+- **Simulador:** mostra o valor real de agora (lê o banco, não grava); o relógio do simulador decide aberto ou fechado; sem respostas recentes mostra "em breve".
+- **Modelo da Distribuidora** (`Distribuidora::route`): "Certo! Seu protocolo é {{protocolo}}. Você entrou na fila. Tempo de resposta agora: {{espera}}." Workflows já criados a partir do modelo não mudam. O "Atendimento padrão" (`DefaultWorkflow`), que o assistente instala, também avisa a espera do setor escolhido: "Você entrou na fila de {{setor}}. Tempo de resposta agora: {{espera}}." (só instalação nova; decisão da sessão, a confirmar).
 
-**Onde**
+**Decisões (P1 a P3), da sessão por falta de resposta do dono em 2 h; a confirmar, reversíveis**
 
-- `app/Services/Bot/Vars.php`: rótulo “Tempo de espera do setor” e o cálculo.
-- O cálculo fica em `app/Services/Reports/AttendanceReport.php` (método `medianFirstResponse(Sector, CarbonInterval)`), com cache de 60 s por setor.
-- Modelo em `app/Services/Bot/Templates/Segments/Distribuidora.php`.
-- O editor de Automação já lista as variáveis de `Vars` e passa a mostrar a nova.
+- P1: antes de escolher o setor, vale a empresa inteira; o aviso do modelo não nomeia o setor.
+- P2: arredondar para cima.
+- P3: o simulador mostra o valor real, sem exemplo fixo.
 
 **Testes**
 
-- Arredondamento (data provider).
-- Sem dados → “em breve”.
-- Fora do horário → “a partir de …”.
-- O render troca `{{espera}}`.
+- `MessageOriginTest` (todos os casos), `AttendanceReportTest` (a regra), `VarsTest` (degraus e bordas), `LiveEffectsTest` (cache), `BotSimulatorTest` e `BotSimulatorReadOnlyTest`, `FlowValidatorTest` e `SegmentTemplatesTest` (aviso renderizado em cada ramo).

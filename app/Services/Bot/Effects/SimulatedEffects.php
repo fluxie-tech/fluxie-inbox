@@ -8,6 +8,8 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\Bot\Simulation\SimulationState;
 use App\Services\Inbox\BusinessHours;
+use App\Services\Reports\AttendanceReport;
+use Carbon\CarbonInterval;
 use Closure;
 
 /**
@@ -115,6 +117,18 @@ final class SimulatedEffects implements BotEffects
             'fechado' => false,
             default => app(BusinessHours::class)->isOpen(now()),
         };
+    }
+
+    /** O valor real de agora, sem cache: o simulador só lê o banco e não grava nada. */
+    public function firstResponseMedian(?Sector $sector): ?int
+    {
+        return app(AttendanceReport::class)->medianFirstResponse($sector, CarbonInterval::hours(2));
+    }
+
+    /** Só o relógio "real" tem hora para conferir; "aberto" forçado não tem fechamento a respeitar. */
+    public function closesWithin(int $seconds): bool
+    {
+        return $this->state->clock === 'real' && app(BusinessHours::class)->addBusinessSeconds(now(), $seconds)->greaterThan(now()->addSeconds($seconds));
     }
 
     public function contactName(): string

@@ -3,7 +3,6 @@
 namespace App\Services\Inbox;
 
 use App\Enums\DeliveryStatus;
-use App\Enums\MessageOrigin;
 use App\Events\MessageStatusChanged;
 use App\Events\TicketUpdated;
 use App\Models\Message;
@@ -37,8 +36,8 @@ class OutboundStatus
 
         $message->save();
 
-        // A resposta automática não é trabalho humano: não marca a primeira resposta nem adia o encerramento por inatividade.
-        if ($message->origin !== MessageOrigin::BOT) {
+        // A Automação e a IA não são trabalho humano: não marcam a primeira resposta nem adiam o encerramento por inatividade.
+        if ($message->origin->countsAsHumanReply()) {
             $ticket->recordOutbound($message->sent_at);
         }
 

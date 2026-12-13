@@ -2775,3 +2775,123 @@ Revisão independente do `6998ecd9` (sem crítico). Decisões no `tasks/plan.md`
 - [x] M-6: admin rebaixado com a tela aberta recebe 403 (data provider por papel; mutação sem `authorize` derruba).
 - [x] M-7: `errors/layout` lê a paleta no mesmo `try` da marca; erro de banco cai no Oceano.
 - [x] M-3 e M-5: mantidos como decididos (registrados no plano).
+
+# Tarefas: Ideia 7 — `{{espera}}` na Automação
+
+Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3). Especificação: `docs/redesenho/04-ideias.md`, seção 7, com as decisões do dono de 12/12. Lições que valem em todas: PHPStan na config inteira (`vendor/bin/phpstan analyse`, sem caminho); conferir no Chrome local (o servidor dev deste checkout mostra a branch; não pará-lo); teste confere valor/banco/evento, não marcação. Os textos ao cliente seguem a tabela do plano; se o dono mudar P1 a P3, ajustar 120 e 124 antes de implementar.
+
+## Tarefa 118: Primeira resposta humana por lista positiva de origens  [testes] [doubt]
+**Descrição:**
+- `MessageOrigin::countsAsHumanReply(): bool`: verdadeiro só para `PAINEL` e `FORA_DO_PAINEL` (`in_array`, sem `default` que inclua casos novos).
+- `OutboundStatus` (linha 41) e `PanelEcho::adopt` (linha 66) trocam `origin !== MessageOrigin::BOT` por `origin->countsAsHumanReply()`. Comentários atualizados ("a Automação e a IA não são trabalho humano").
+**Critérios:**
+- [x] Teste com data provider sobre **todos** os `MessageOrigin::cases()` e um mapa explícito do esperado: caso sem entrada no mapa derruba o teste.
+- [x] Mensagem da Automação confirmada (envio e eco) não marca `first_human_reply_at` nem fecha a espera; do painel marca (se já houver teste disso, ele segue verde sem ajuste; se não, um cenário por caminho).
+- [x] Suíte de SLA e relatórios verde sem mudar teste.
+**Verificação:** `php artisan test --filter='MessageOrigin|OutboundStatus|PanelEcho|Sla|AttendanceReport'`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
+**Arquivos:** `app/Enums/MessageOrigin.php`, `app/Services/Inbox/OutboundStatus.php`, `app/Services/Inbox/PanelEcho.php`, `tests/Unit/Enums/MessageOriginTest.php` (novo)
+**Testes que mudam:** nenhum; teste novo.
+**Depende de:** nada
+**Tamanho:** S
+
+## Tarefa 119: `AttendanceReport::medianFirstResponse`  [testes] [doubt]
+**Descrição:** `medianFirstResponse(?Sector $sector, CarbonInterval $window): ?int` (decisão 2 do plano): tickets com `first_human_reply_at` entre `now() - $window` e `now()` e `first_wait_started_at` não nulo, sem importado (`withoutImported`), `sector_id` igual ao do setor ou qualquer um com `null`; segundos de expediente com `$this->hours->snapshot()->businessSecondsBetween` (mesmo parse de fuso do `responses()`); amostras de 0 s fora; menos de `MIN_SAMPLES = 3` → `null`; senão `median()`. Sem cache aqui.
+**Critérios:**
+- [x] Data provider de cenários: 3 respostas no setor → a mediana; 2 → `null`; resposta de outro setor não entra; `null` soma todos os setores e a Fila geral; resposta dada antes da janela fica fora; importado fica fora; amostra de 0 s (respondida com a empresa fechada) fica fora e não conta para o mínimo; espera que começou antes da abertura conta só do abrir (feriado incluso).
+- [x] Ticket só com mensagens da Automação não entra (depende da 118).
+**Verificação:** `php artisan test --filter=AttendanceReport`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
+**Arquivos:** `app/Services/Reports/AttendanceReport.php`, `tests/Feature/Reports/AttendanceReportTest.php`
+**Testes que mudam:** nenhum; casos novos.
+**Depende de:** 118
+**Tamanho:** S
+
+## Tarefa 120: Texto de `{{espera}}` (`Vars::wait`)  [testes] [doubt]
+**Descrição:** `Vars::wait(?int $seconds, bool $open, string $nextOpening): string`, pura, conforme a tabela do plano (P2): fechado → `"a partir de {$nextOpening}"` ou "em breve" se o rótulo vier vazio; aberto sem dados → "em breve"; senão o degrau para cima ("cerca de 1 min", "cerca de 5 min", "cerca de 10 min", "cerca de 15 min", "cerca de 30 min", "cerca de 1 hora", "mais de 1 hora"). Ainda **não** entra em `BUILTIN` (a 122 faz, junto do `BotRun`, para o `BuiltinVarsTest` seguir verde).
+**Critérios:**
+- [x] Data provider com as bordas: 0, 1, 60, 61, 300, 301, 600, 900, 1800, 3600, 3601 s, `null` aberto, fechado com rótulo ("a partir de amanhã às 8h"), fechado sem rótulo, fechado com número (o número é ignorado).
+- [x] Nenhuma saída tem "0 min", espaço duplo ou "a partir de " sem complemento.
+**Verificação:** `php artisan test --filter=Vars`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
+**Arquivos:** `app/Services/Bot/Vars.php`, `tests/Unit/Bot/VarsTest.php` (novo ou o existente de `Vars`)
+**Testes que mudam:** nenhum.
+**Depende de:** nada (paralela à 119)
+**Tamanho:** S
+
+### Checkpoint AT (118 a 120): conta e texto
+- [x] Suíte inteira, `vendor/bin/phpstan analyse` e `vendor/bin/pint --test` verdes.
+- [ ] `revisor` com `doubt-driven-development` só na regra (lista de origens, janela, descarte de 0 s, mínimo de 3) e na tabela do texto, antes de ligar no bot.
+- [x] Dono respondeu P1 a P3 (ou vale a recomendação): valeu a recomendação (decidida pela sessão, a confirmar com o dono).
+
+## Tarefa 121: `BotEffects::firstResponseMedian` com cache de 60 s na produção  [testes]
+**Descrição:** (decisão 3) método novo na interface. `LiveEffects`: `Cache::remember('espera:'.($sector?->id ?? 'todos'), 60, fn (): array => ['s' => app(AttendanceReport::class)->medianFirstResponse($sector, CarbonInterval::hours(2))])['s']`. `SimulatedEffects`: o mesmo cálculo sem cache.
+**Critérios:**
+- [x] `LiveEffectsTest`: resposta nova dentro de 60 s não muda o valor; depois de 61 s (`travel`) muda; setores diferentes e "todos" não dividem a mesma chave; "sem dados" (`null`) também fica em cache.
+- [x] O simulado não grava cache (coberto pela 122 no `BotSimulatorReadOnlyTest`).
+**Verificação:** `php artisan test --filter='LiveEffects|BotSimulator'`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
+**Arquivos:** `app/Services/Bot/Effects/BotEffects.php`, `app/Services/Bot/Effects/LiveEffects.php`, `app/Services/Bot/Effects/SimulatedEffects.php`, `tests/Feature/Bot/LiveEffectsTest.php`
+**Testes que mudam:** nenhum; casos novos.
+**Depende de:** 119
+**Tamanho:** M
+
+## Tarefa 122: `{{espera}}` resolvida pelo bot  [testes] [doubt]
+**Descrição:**
+- `Vars::BUILTIN`: `'espera' => 'Tempo de espera do setor'`, depois de `proximo_horario`.
+- `BotRun::vars()`: `'espera' => fn (): string => Vars::wait(…)`, na mesma posição; setor pela decisão 5 (sessão `setor_id` → setor que recebe, senão `null`); `$open = $this->fx->isOpen()`; mediana só se aberto (`$this->fx->firstResponseMedian($sector)`); rótulo por `BusinessHours::nextOpeningLabel(now())`.
+- `BotEngine::deliver`: o extra do aviso de encaminhamento ganha `espera` do setor resolvido; `BotRun::say` aceita `array<string, string|Closure(): string>`.
+**Critérios:**
+- [x] `BotSimulatorTest` (data provider pelo relógio): mensagem com `{{espera}}` sai "… cerca de 5 min." com 3 respostas recentes de ~3 min no setor escolhido no menu e relógio "aberto"; "… em breve." sem dados; "… a partir de …" com relógio "fechado"; o aviso de encaminhamento com `{{espera}}` usa o setor entregue.
+- [x] `BotSimulatorReadOnlyTest`: o grafo do teste passa a ter `{{espera}}` numa mensagem e continua sem escrita no banco nem `KeyWritten`.
+- [x] `BuiltinVarsTest` e `AutomationEditorTest` verdes sem ajuste (chaves na mesma ordem); pergunta com variável `espera` é recusada pelo validador (cenário no teste de validação existente, se ele usar data provider dos embutidos).
+**Verificação:** `php artisan test --filter='BotSimulator|BuiltinVars|AutomationEditor|FlowValidator|Engine'`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
+**Arquivos:** `app/Services/Bot/Vars.php`, `app/Services/Bot/BotRun.php`, `app/Services/Bot/BotEngine.php`, `tests/Feature/Bot/BotSimulatorTest.php`, `tests/Feature/Bot/BotSimulatorReadOnlyTest.php`
+**Testes que mudam:** `BotSimulatorReadOnlyTest` ganha a variável no grafo (`revisor-de-testes` antes: o teste fica mais forte, não mais fraco).
+**Depende de:** 120, 121
+**Tamanho:** M
+
+## Tarefa 123: Dicas do editor e conferência dos fluxos salvos
+**Descrição:**
+- `resources/views/livewire/automation/editor.blade.php` linhas 273 e 305: acrescentar `{{espera}}` às listas escritas à mão (a lista do "Inserir variável" já vem de `Vars::BUILTIN`).
+- Conferir no banco local, e entregar ao dono a consulta para produção, se algum rascunho ou versão publicada tem pergunta com `variavel` = `espera` (`workflows.draft` e `workflow_versions`, regex `"variavel"\s*:\s*"espera"`). Achou: avisar o dono antes do merge.
+**Critérios:**
+- [x] Chrome local, editor da Automação: "Inserir variável" mostra "Tempo de espera do setor" e insere `{{espera}}` no campo; as dicas mostram a variável.
+- [x] Simulador nos três relógios (aberto, fechado, real) com uma Mensagem `Tempo de resposta agora: {{espera}}.`: texto plausível em cada um, nenhum `{{espera}}` literal; console limpo.
+- [x] Resultado da consulta registrado no relatório da tarefa: banco de dev, 0 rascunhos e 0 versões com pergunta `espera`. Consulta para produção: `select id from workflows where draft::text ~ '"variavel"\s*:\s*"espera"'` e o mesmo em `workflow_versions` (coluna do grafo).
+**Verificação:** `php artisan test --filter='AutomationEditor|ViewConventions'`; Chrome conforme os critérios.
+**Arquivos:** `resources/views/livewire/automation/editor.blade.php`
+**Testes que mudam:** nenhum.
+**Depende de:** 122
+**Tamanho:** S
+
+### Checkpoint AU (121 a 123): a variável no bot
+- [x] Suíte inteira, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test` e `npm run build` verdes.
+- [ ] (feito a 1280 claro no Chrome local pela sessão: lista, dicas e simulador nos três relógios, console sem erro; falta 390 e escuro, a cargo do `conferente-visual`) `conferente-visual` a 1280 e a 390, claro e escuro: editor (lista de variáveis, dicas, teclado no seletor) e simulador nos três relógios; console limpo.
+
+## Tarefa 124: Modelo da Distribuidora com `{{espera}}`  [testes]
+**Descrição:** `Distribuidora::route`: o texto do `_aviso` passa a ser o da P1 (recomendação a: "Certo! Seu protocolo é {{protocolo}}. Você entrou na fila. Tempo de resposta agora: {{espera}}."; troca o "um atendente responde em instantes", não soma). Se o dono escolher a alternativa (b) da P1, esta tarefa espera a tarefa extra do setor do Transferir e o texto nomeia o setor. Workflows já criados do modelo não mudam.
+**Critérios:**
+- [x] `SegmentTemplatesTest`: no simulador, cada ramo da Distribuidora termina com o aviso renderizado sem `{{` e com o protocolo `TESTE` e um dos textos da tabela.
+**Verificação:** `php artisan test --filter='SegmentTemplates|WorkflowTemplates'`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`; no Chrome, criar workflow pelo modelo e simular um ramo.
+**Arquivos:** `app/Services/Bot/Templates/Segments/Distribuidora.php`, `tests/Feature/Bot/SegmentTemplatesTest.php`
+**Testes que mudam:** os que comparam o texto antigo do aviso, se houver (`revisor-de-testes` antes).
+**Depende de:** 122, P1
+**Tamanho:** S
+
+## Tarefa 125: Documento da Ideia 7 com a decisão
+**Descrição:** `docs/redesenho/04-ideias.md`, seção 7: a regra entregue (resposta humana por origem, janela pela resposta dada, expediente, 0 s fora, mínimo 3, setor ou empresa), a tabela do texto, o cache no efeito de produção (e por quê), o simulador e as respostas de P1 a P3; o exemplo do modelo como ficou.
+**Critérios:**
+- [x] A seção 7 descreve o que foi entregue; nomes de método e arquivo conferem com o código.
+**Verificação:** leitura.
+**Arquivos:** `docs/redesenho/04-ideias.md`
+**Depende de:** 124
+**Tamanho:** S
+
+### Checkpoint AV (124 e 125), final da Ideia 7
+- [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` em 118, 119, 120 e 122 (origem, conta, texto ao cliente, setor).
+- [ ] Abrir a PR quando o dono pedir.
+
+## Correções da revisão (Ideia 7)
+- [x] I-1: `{{espera}}` vira "a partir de {próxima abertura}" quando a mediana em expediente atravessa o fechamento (`BotEffects::closesWithin`; cenários 17:55, antes do almoço, meio do expediente; teste do efeito no `LiveEffectsTest`).
+- [x] M-1: o teste do aviso de encaminhamento ganhou um setor lento (Suporte); trocar o setor entregue pela empresa inteira derruba o teste (conferido por mutação).
+- [x] M-2: plano diz Redis em produção.
+- [x] M-3: plano, `docs/redesenho/04-ideias.md` (seção 7) e `docs/automacao-e-ia.md` registram que `PanelEcho::match` e `StoreInbound` também precisam olhar a origem quando a IA vier (nada implementado).
+- [x] M-4 (decidido pela sessão, a confirmar com o dono): `DefaultWorkflow` usa `{{espera}}` no aviso da fila; só instalação nova, fluxos salvos não mudam.
+- [x] M-5: degraus mantidos (1, 5, 10, 15, 30, 60 min), como na especificação.

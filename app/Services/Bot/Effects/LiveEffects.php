@@ -124,6 +124,16 @@ final class LiveEffects implements BotEffects
         return app(BusinessHours::class)->isOpen(now());
     }
 
+    public function firstResponseMedian(?Sector $sector): ?int
+    {
+        return $this->queue->firstResponseMedian($sector);
+    }
+
+    public function closesWithin(int $seconds): bool
+    {
+        return app(BusinessHours::class)->addBusinessSeconds(now(), $seconds)->greaterThan(now()->addSeconds($seconds));
+    }
+
     public function contactName(): string
     {
         return trim((string) $this->ticket->contact()->first()?->name);

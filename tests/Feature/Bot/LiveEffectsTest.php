@@ -9,6 +9,7 @@ use App\Enums\NoteOrigin;
 use App\Enums\TicketStatus;
 use App\Events\TicketQueued;
 use App\Jobs\SendTicketMessageJob;
+use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -20,6 +21,8 @@ use App\Models\User;
 use App\Services\Bot\Effects\LiveEffects;
 use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -44,6 +47,9 @@ class LiveEffectsTest extends TestCase
     {
         parent::setUp();
 
+        // O Redis do CI é compartilhado entre processos e expira pelo relógio real, que o travelTo não move: a suíte usa cache em memória.
+        config(['cache.default' => 'array']);
+        Cache::forgetDriver();
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
         Queue::fake();
         Sleep::fake();
@@ -269,5 +275,83 @@ class LiveEffectsTest extends TestCase
 
         $this->contact->update(['name' => null]);
         $this->assertSame('', (new LiveEffects($this->ticket->refresh()))->contactName());
+    }
+
+    /** Três respostas humanas recentes no setor (ou em nenhum), cada uma depois de `$wait` segundos de espera. */
+    private function replied(?Sector $sector, int $wait, int $count = 3): void
+    {
+        for ($i = 0; $i < $count; $i++) {
+            $replied = now()->subMinutes(10);
+            Ticket::factory()->create([
+                'channel_id' => $this->ticket->channel_id,
+                'contact_id' => $this->contact->id,
+                'sector_id' => $sector?->id,
+                'status' => TicketStatus::ENCERRADO,
+                'first_wait_started_at' => $replied->copy()->subSeconds($wait),
+                'first_human_reply_at' => $replied,
+            ]);
+        }
+    }
+
+    public function test_mediana_da_espera_fica_em_cache_por_60_segundos(): void
+    {
+        $sector = Sector::factory()->create();
+        $this->replied($sector, 120);
+
+        $this->assertSame(120, $this->fx->firstResponseMedian($sector));
+
+        $this->replied($sector, 600, 5);
+        $this->travel(59)->seconds();
+        $this->assertSame(120, $this->fx->firstResponseMedian($sector), 'dentro dos 60 s vale o valor guardado');
+
+        $this->travel(2)->seconds();
+        $this->assertSame(600, $this->fx->firstResponseMedian($sector));
+    }
+
+    public function test_sem_dados_tambem_fica_em_cache(): void
+    {
+        $sector = Sector::factory()->create();
+        $this->assertNull($this->fx->firstResponseMedian($sector));
+
+        $this->replied($sector, 120);
+        $this->assertNull($this->fx->firstResponseMedian($sector));
+
+        $this->travel(61)->seconds();
+        $this->assertSame(120, $this->fx->firstResponseMedian($sector));
+    }
+
+    /** @return array<string, array{string, int, bool}> hora local (faixas 8h–12h e 13h–18h), espera em segundos de expediente, atravessa? */
+    public static function fechamento(): array
+    {
+        return [
+            '17:55 com 10 min' => ['2026-12-14 17:55', 600, true],
+            'antes do almoço' => ['2026-12-14 11:55', 600, true],
+            'termina justo no fechamento' => ['2026-12-14 17:50', 600, false],
+            'meio do expediente' => ['2026-12-14 14:00', 600, false],
+        ];
+    }
+
+    #[DataProvider('fechamento')]
+    public function test_closes_within_diz_se_a_espera_atravessa_o_fechamento(string $local, int $seconds, bool $expected): void
+    {
+        $this->travelTo(Carbon::parse($local, config()->string('app.display_timezone')));
+        foreach (range(0, 6) as $weekday) {
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '08:00', 'closes_at' => '12:00']);
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '13:00', 'closes_at' => '18:00']);
+        }
+
+        $this->assertSame($expected, $this->fx->closesWithin($seconds));
+    }
+
+    public function test_setores_e_a_empresa_inteira_nao_dividem_o_cache(): void
+    {
+        $a = Sector::factory()->create();
+        $b = Sector::factory()->create();
+        $this->replied($a, 120);
+        $this->replied($b, 600);
+
+        $this->assertSame(120, $this->fx->firstResponseMedian($a));
+        $this->assertSame(600, $this->fx->firstResponseMedian($b));
+        $this->assertNotContains($this->fx->firstResponseMedian(null), [120, 600], 'todos os setores juntos têm a sua própria conta');
     }
 }

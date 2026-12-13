@@ -62,8 +62,8 @@ class PanelEcho
             'failure_reason' => null,
             'failure_code' => null,
         ]);
-        // O eco da resposta automática não é trabalho humano (ver `OutboundStatus::sent`).
-        if ($pending->origin !== MessageOrigin::BOT) {
+        // O eco da Automação ou da IA não é trabalho humano (ver `OutboundStatus::sent`).
+        if ($pending->origin->countsAsHumanReply()) {
             $ticket->recordOutbound($incoming->sentAt);
         }
 
