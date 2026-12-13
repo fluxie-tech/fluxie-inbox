@@ -45,7 +45,7 @@ class BotSimulatorReadOnlyTest extends TestCase
         $graph = [
             'nodes' => array_map(fn (array $n): array => ['id' => $n[0], 'type' => $n[1], 'x' => 0, 'y' => 0, 'data' => $n[2]], [
                 ['i', 'inicio', []],
-                ['m', 'mensagem', ['texto' => 'Oi {{nome}}']],
+                ['m', 'mensagem', ['texto' => 'Oi {{nome}}, resposta {{espera}}']],
                 ['md', 'midia', ['path' => 'bot/catalogo.pdf', 'legenda' => 'Catálogo']],
                 ['e', 'esperar', ['segundos' => 2]],
                 ['mn', 'menu', ['texto' => 'Escolha', 'opcoes' => ['Comprar', 'Sair']]],

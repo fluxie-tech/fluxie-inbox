@@ -92,7 +92,7 @@ class BotEngine
             };
 
             if ($reason !== 'fluxo') {
-                $run->say(BotMessages::text($run->flow, $sector !== null ? 'encaminhamento_setor' : 'encaminhamento_geral'), ['setor' => $sector !== null ? $sector->name : '']);
+                $run->say(BotMessages::text($run->flow, $sector !== null ? 'encaminhamento_setor' : 'encaminhamento_geral'), ['setor' => $sector !== null ? $sector->name : '', 'espera' => fn (): string => $run->waitText($sector)]);
             }
 
             $assigned = $run->fx->enterQueue($sector, $assignTo);

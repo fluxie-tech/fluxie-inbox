@@ -2838,9 +2838,9 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 - `BotRun::vars()`: `'espera' => fn (): string => Vars::wait(…)`, na mesma posição; setor pela decisão 5 (sessão `setor_id` → setor que recebe, senão `null`); `$open = $this->fx->isOpen()`; mediana só se aberto (`$this->fx->firstResponseMedian($sector)`); rótulo por `BusinessHours::nextOpeningLabel(now())`.
 - `BotEngine::deliver`: o extra do aviso de encaminhamento ganha `espera` do setor resolvido; `BotRun::say` aceita `array<string, string|Closure(): string>`.
 **Critérios:**
-- [ ] `BotSimulatorTest` (data provider pelo relógio): mensagem com `{{espera}}` sai "… cerca de 5 min." com 3 respostas recentes de ~3 min no setor escolhido no menu e relógio "aberto"; "… em breve." sem dados; "… a partir de …" com relógio "fechado"; o aviso de encaminhamento com `{{espera}}` usa o setor entregue.
-- [ ] `BotSimulatorReadOnlyTest`: o grafo do teste passa a ter `{{espera}}` numa mensagem e continua sem escrita no banco nem `KeyWritten`.
-- [ ] `BuiltinVarsTest` e `AutomationEditorTest` verdes sem ajuste (chaves na mesma ordem); pergunta com variável `espera` é recusada pelo validador (cenário no teste de validação existente, se ele usar data provider dos embutidos).
+- [x] `BotSimulatorTest` (data provider pelo relógio): mensagem com `{{espera}}` sai "… cerca de 5 min." com 3 respostas recentes de ~3 min no setor escolhido no menu e relógio "aberto"; "… em breve." sem dados; "… a partir de …" com relógio "fechado"; o aviso de encaminhamento com `{{espera}}` usa o setor entregue.
+- [x] `BotSimulatorReadOnlyTest`: o grafo do teste passa a ter `{{espera}}` numa mensagem e continua sem escrita no banco nem `KeyWritten`.
+- [x] `BuiltinVarsTest` e `AutomationEditorTest` verdes sem ajuste (chaves na mesma ordem); pergunta com variável `espera` é recusada pelo validador (cenário no teste de validação existente, se ele usar data provider dos embutidos).
 **Verificação:** `php artisan test --filter='BotSimulator|BuiltinVars|AutomationEditor|FlowValidator|Engine'`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
 **Arquivos:** `app/Services/Bot/Vars.php`, `app/Services/Bot/BotRun.php`, `app/Services/Bot/BotEngine.php`, `tests/Feature/Bot/BotSimulatorTest.php`, `tests/Feature/Bot/BotSimulatorReadOnlyTest.php`
 **Testes que mudam:** `BotSimulatorReadOnlyTest` ganha a variável no grafo (`revisor-de-testes` antes: o teste fica mais forte, não mais fraco).

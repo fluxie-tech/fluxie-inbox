@@ -3,6 +3,7 @@
 namespace App\Services\Bot;
 
 use App\Models\BotSession;
+use App\Models\Sector;
 use App\Services\Bot\Effects\BotEffects;
 use App\Services\Bot\Flow\FlowGraph;
 use App\Services\Inbox\BusinessHours;
@@ -39,7 +40,24 @@ final class BotRun
             'setor' => is_scalar($this->get('setor')) ? (string) $this->get('setor') : '',
             'horario' => fn (): string => app(BusinessHours::class)->summary(),
             'proximo_horario' => fn (): string => app(BusinessHours::class)->nextOpeningLabel(now()),
+            'espera' => fn (): string => $this->waitText($this->chosenSector()),
         ];
+    }
+
+    /** O `{{espera}}` do setor (a empresa inteira se nulo): fechado diz quando abre, aberto usa a mediana recente; o relógio é o dos efeitos. */
+    public function waitText(?Sector $sector): string
+    {
+        $open = $this->fx->isOpen();
+
+        return Vars::wait($open ? $this->fx->firstResponseMedian($sector) : null, $open, $open ? '' : app(BusinessHours::class)->nextOpeningLabel(now()));
+    }
+
+    /** O setor que o cliente escolheu no menu, se ainda existe e recebe tickets; sem escolha, nulo (a conta é da empresa inteira). */
+    private function chosenSector(): ?Sector
+    {
+        $id = $this->get('setor_id');
+
+        return is_int($id) ? Sector::query()->receivingTickets()->find($id) : null;
     }
 
     public function get(string $key): mixed
@@ -52,7 +70,7 @@ final class BotRun
         $this->session->vars = [...$this->session->vars, $key => $value];
     }
 
-    /** @param array<string, string> $extra */
+    /** @param array<string, string|Closure(): string> $extra */
     public function say(string $template, array $extra = []): void
     {
         $this->fx->say(Vars::render($template, [...$this->vars(), ...$extra]));

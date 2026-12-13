@@ -11,12 +11,24 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Alerts\TicketAlerts;
+use App\Services\Reports\AttendanceReport;
 use App\Services\Team\UserActivity;
+use Carbon\CarbonInterval;
+use Illuminate\Support\Facades\Cache;
 
 /** A entrada do ticket na fila, com ou sem atribuição a uma pessoa. */
 final class LiveQueue
 {
     public function __construct(private readonly Ticket $ticket) {}
+
+    /** Só o número fica em cache (60 s); embrulhado em array para "sem dados" também valer. Aberto, fechado e o texto saem a cada mensagem. */
+    public function firstResponseMedian(?Sector $sector): ?int
+    {
+        /** @var array{s: int|null} $cached */
+        $cached = Cache::remember('espera:'.($sector->id ?? 'todos'), 60, fn (): array => ['s' => app(AttendanceReport::class)->medianFirstResponse($sector, CarbonInterval::hours(2))]);
+
+        return $cached['s'];
+    }
 
     /**
      * Entra na fila e, se a pessoa escolhida pode, passa o ticket a ela; devolve o id de quem assumiu. Com atribuição possível a

@@ -2,14 +2,20 @@
 
 namespace Tests\Feature\Bot;
 
+use App\Enums\TicketStatus;
+use App\Models\BusinessHour;
+use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Tag;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Bot\Simulation\BotSimulator;
 use App\Services\Bot\Simulation\SimulationState;
+use App\Services\Inbox\BusinessHours;
 use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BotSimulatorTest extends TestCase
@@ -149,6 +155,69 @@ class BotSimulatorTest extends TestCase
         $state = $this->sim()->start($g, 'Maria', 'fechado');
 
         $this->assertCount(1, array_filter($this->texts($state, 'bot'), fn (string $t): bool => str_starts_with($t, 'Voltamos')));
+    }
+
+    /** Três respostas humanas recentes no setor, cada uma com `$wait` segundos de espera. */
+    private function repliedRecently(Sector $sector, int $wait): void
+    {
+        $channel = Channel::query()->first() ?? Channel::factory()->create();
+
+        for ($i = 0; $i < 3; $i++) {
+            $replied = now()->subMinutes(10);
+            Ticket::factory()->create([
+                'channel_id' => $channel->id,
+                'sector_id' => $sector->id,
+                'status' => TicketStatus::ENCERRADO,
+                'first_wait_started_at' => $replied->copy()->subSeconds($wait),
+                'first_human_reply_at' => $replied,
+            ]);
+        }
+    }
+
+    /** @return array<string, array{string, int|null, string}> */
+    public static function espera(): array
+    {
+        return [
+            'aberto com respostas recentes' => ['aberto', 180, 'Tempo de resposta agora: cerca de 5 min.'],
+            'aberto sem respostas recentes' => ['aberto', null, 'Tempo de resposta agora: em breve.'],
+            'fechado diz quando abre' => ['fechado', 180, 'Tempo de resposta agora: a partir de {proximo}.'],
+        ];
+    }
+
+    #[DataProvider('espera')]
+    public function test_espera_usa_o_setor_escolhido_no_menu_e_o_relogio_do_simulador(string $clock, ?int $wait, string $expected): void
+    {
+        if ($clock === 'fechado') {
+            foreach (range(0, 6) as $weekday) {
+                BusinessHour::create(['weekday' => $weekday, 'opens_at' => '08:00', 'closes_at' => '18:00']);
+            }
+        }
+        // Outro setor com resposta lenta: a conta do setor escolhido não pode misturar com ele.
+        $this->repliedRecently(Sector::factory()->create(['name' => 'Suporte', 'menu_order' => 2]), 3000);
+        if ($wait !== null) {
+            $this->repliedRecently($this->vendas, $wait);
+        }
+        $g = $this->graph(
+            [['i', 'inicio', []], ['ms', 'menu_setores', ['texto' => 'Setor?']], ['m', 'mensagem', ['texto' => 'Tempo de resposta agora: {{espera}}.']], ['t', 'transferir', []]],
+            [['i', 'out', 'ms'], ['ms', 'setor', 'm'], ['m', 'out', 't']],
+        );
+
+        $state = $this->sim()->start($g, 'Maria', $clock);
+        $this->sim()->reply($g, $state, '1');
+
+        $expected = str_replace('{proximo}', app(BusinessHours::class)->nextOpeningLabel(now()), $expected);
+        $this->assertContains($expected, $this->texts($state, 'bot'));
+    }
+
+    public function test_aviso_de_encaminhamento_usa_a_espera_do_setor_entregue(): void
+    {
+        $this->repliedRecently($this->vendas, 180);
+        $g = [...$this->menuGraph(), 'settings' => ['mensagens' => ['encaminhamento_setor' => 'Entrando na fila de {{setor}}: {{espera}}.']]];
+
+        $state = $this->sim()->start($g, 'Maria', 'aberto');
+        $this->sim()->reply($g, $state, '#sair');
+
+        $this->assertContains('Entrando na fila de Vendas: cerca de 5 min.', $this->texts($state, 'bot'));
     }
 
     public function test_silencio_encaminha_por_timeout_e_so_uma_vez(): void

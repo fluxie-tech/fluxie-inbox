@@ -8,10 +8,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\BusinessHours;
-use App\Services\Reports\AttendanceReport;
-use Carbon\CarbonInterval;
 use Closure;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -127,13 +124,9 @@ final class LiveEffects implements BotEffects
         return app(BusinessHours::class)->isOpen(now());
     }
 
-    /** Só o número fica em cache (60 s); embrulhado em array para "sem dados" também valer. Aberto, fechado e o texto saem a cada mensagem. */
     public function firstResponseMedian(?Sector $sector): ?int
     {
-        /** @var array{s: int|null} $cached */
-        $cached = Cache::remember('espera:'.($sector->id ?? 'todos'), 60, fn (): array => ['s' => app(AttendanceReport::class)->medianFirstResponse($sector, CarbonInterval::hours(2))]);
-
-        return $cached['s'];
+        return $this->queue->firstResponseMedian($sector);
     }
 
     public function contactName(): string

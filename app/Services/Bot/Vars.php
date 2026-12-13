@@ -15,6 +15,7 @@ final class Vars
         'setor' => 'Setor escolhido',
         'horario' => 'Horário de funcionamento',
         'proximo_horario' => 'Próxima abertura',
+        'espera' => 'Tempo de espera do setor',
     ];
 
     /** Degraus do `{{espera}}` em segundos: arredonda para cima, para nunca prometer menos que a mediana. */
