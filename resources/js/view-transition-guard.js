@@ -9,13 +9,20 @@ export function isNear(rect, area, margin = MARGIN) {
     return rect.bottom > area.top - margin && rect.top < area.bottom + margin;
 }
 
-/** Resolve quando nenhuma requisição do Livewire nem transição está em curso (e segue assim por `quiet`), ou no teto. */
-export async function whenSettled(current, { quiet = 80, ceiling = 1500, poll = 30 } = {}) {
+/** Resolve quando nenhuma requisição do Livewire nem transição está em curso (e segue assim por `quiet`), ou no teto.
+ *  O teto `ceiling` vale até a transição começar; começada, o teto passa a contar dali (`activeCeiling`). */
+export async function whenSettled(current, { quiet = 80, ceiling = 1500, activeCeiling = 3000, poll = 30 } = {}) {
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const idle = () => ! current.inflight && ! current.active;
-    const end = Date.now() + ceiling;
+    let end = Date.now() + ceiling;
+    let started = false;
 
     while (Date.now() < end) {
+        if (! started && current.active) {
+            started = true;
+            end = Date.now() + activeCeiling;
+        }
+
         if (idle()) {
             await sleep(quiet);
             if (idle()) return;
@@ -25,13 +32,20 @@ export async function whenSettled(current, { quiet = 80, ceiling = 1500, poll = 
     }
 }
 
+/** Lê todos os retângulos antes de escrever qualquer nome: ler e escrever alternados força um layout por card. */
+export function nameNodes(nodes, area) {
+    const near = nodes.map((el) => isNear(el.getBoundingClientRect(), area));
+
+    nodes.forEach((el, i) => {
+        el.style.viewTransitionName = near[i] ? el.getAttribute('wire:transition') : 'none';
+    });
+}
+
 function nameOnlyVisible() {
     const area = document.querySelector('.vt-queue-list')?.getBoundingClientRect();
     if (! area) return;
 
-    document.querySelectorAll('.vt-queue-list [wire\\:transition]').forEach((el) => {
-        el.style.viewTransitionName = isNear(el.getBoundingClientRect(), area) ? el.getAttribute('wire:transition') : 'none';
-    });
+    nameNodes([...document.querySelectorAll('.vt-queue-list [wire\\:transition]')], area);
 }
 
 if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
