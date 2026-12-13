@@ -238,6 +238,22 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     box-shadow: var(--shadow-1);
     color: var(--color-ink);
 }
+/* Indicador que desliza (resources/js/tab-indicator.js): com ele visível, o item ligado fica transparente e a pílula é o elemento do Blade. Os itens sobem acima dele (z-index) para o texto e o foco ficarem na frente. */
+[data-flux-radio-group-segmented] { position: relative; }
+[data-flux-radio-segmented] { position: relative; z-index: 1; }
+[data-tab-indicator] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    background-color: var(--color-surface);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-1);
+    pointer-events: none;
+    transform-origin: 0 0;
+}
+[data-tab-indicator]:not([hidden]) ~ [data-flux-radio-segmented][data-checked] {
+    background-color: transparent;
+    box-shadow: none;
+}
 [data-flux-radio-segmented] [data-flux-icon] { color: var(--color-ink-3); }
 [data-flux-radio-segmented][data-checked] [data-flux-icon] { color: var(--color-ink); }
 [data-flux-radio-segmented]:focus-visible {

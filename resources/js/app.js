@@ -60,3 +60,4 @@ import './tab-title';
 import './activity';
 import './accent-color';
 import './press-feedback';
+import './tab-indicator';

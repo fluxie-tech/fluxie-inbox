@@ -71,13 +71,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 02) criar `resources/js/tab-indicator.js` (`Alpine.data`), registrado no `app.js`: um elemento do Blade (`aria-hidden`, `wire:ignore`) sobre o trilho do `flux:radio.group variant="segmented"`, com o desenho exato da pílula de hoje (`surface`, `shadow-1`, `radius-sm`). Move-se por `transform` (translateX e scaleX, com `--duration-fast` e `--ease-spring`) até o item marcado; no fim da animação, a largura exata é aplicada sem transição. Ouve `change` (mouse, toque e setas) e o morph do Livewire (a aba que vem do servidor, como em "Fora do SLA" → Todos). A pílula do Flux só fica transparente com o indicador ativo (classe no trilho posta pelo JS); sem JS, nada muda. Usar primeiro na Fila (`queue.blade.php:83`).
 
 **Critérios de aceite:**
-- [ ] O indicador desliza entre as abas sem saltar; 3 cliques em 300 ms terminam na última aba sem tremer
-- [ ] Com teclado, as setas movem o indicador junto com a seleção; o foco visível continua o do item
-- [ ] Um evento em tempo real que redesenha a Fila no meio da animação não duplica nem perde o indicador; visual parado idêntico ao de hoje nos dois temas
+- [x] O indicador desliza entre as abas sem saltar; 3 cliques em 300 ms terminam na última aba sem tremer
+- [x] Com teclado, as setas movem o indicador junto com a seleção; o foco visível continua o do item
+- [x] Um evento em tempo real que redesenha a Fila no meio da animação não duplica nem perde o indicador; visual parado idêntico ao de hoje nos dois temas
 
 **Verificação:**
-- [ ] Chrome a 390 e 1280 px; "Fora do SLA" no resumo (troca de aba pelo servidor); redimensionar a janela com a aba marcada
-- [ ] `php artisan test --filter Queue` (nada muda no servidor)
+- [x] Chrome a 390 e 1280 px; "Fora do SLA" no resumo (troca de aba pelo servidor); redimensionar a janela com a aba marcada
+- [x] `php artisan test --filter Queue` (nada muda no servidor)
 
 **Testes que mudam:** nenhum (a posição é geometria de tela, conferida no Chrome).
 **Depende de:** 1
