@@ -119,31 +119,33 @@ Os arquivos citados existem hoje no repositório. Antes de mudar qualquer um, le
 
 **Comportamento**
 
-- Em Configuração › Empresa, “Cor do sistema” oferece três paletas aprovadas: **Oceano** (padrão), **Violeta** e **Amora**. A escolha é feita em cartões com prévia (botão primário, bolha da equipe, selo de não lidas) nos dois temas.
+- Em Configuração › Empresa, “Cor do sistema” oferece quatro paletas: **Oceano** (padrão), **Índigo**, **Roxo** e **Fúcsia** (origem: as cores de destaque do Flux, paleta do Tailwind 4). A escolha é feita em cartões com prévia (botão primário, bolha da equipe, selo de não lidas) nos dois temas.
 - Não existe cor livre, porque cada paleta tem pares medidos.
-- A escolha vale para todos e só troca `accent`, `accent-hover`, `accent-content`, `accent-foreground`, `accent-soft`, `bubble-out` e `quote`. Estado e Automação não mudam.
+- A paleta só troca `accent`, `accent-hover`, `accent-content`, `accent-foreground`, `accent-soft`, `bubble-out` e `quote` (mais `bot` e `bot-soft`, regra abaixo). Estado, `read`, etiquetas e gráficos não mudam. As miniaturas do Tema (Aparência) usam a cor da empresa.
+- **Respostas do dono (12/12):** quatro cartões (P1); ciano do documento na Automação das três cores novas (P2); sem aviso pelo Reverb (P3).
+- **Grava ao escolher.** Quem escolhe vê a cor (e a `theme-color` do navegador) mudar na hora, sem recarregar; os demais usuários veem na próxima navegação ou recarga. Não há aviso pelo Reverb.
+- **Automação.** Nas três cores novas, `bot`/`bot-soft` passam para o ciano (`#0A6C7D` / `#E0F3F6` no claro, `#4FD0E0` / `#0E2C33` no escuro), para a bolha da Automação não se confundir com a cor de ação. No Oceano segue o violeta.
+- **Recusadas** (distância perceptual medida, ver `tasks/plan.md`): vermelho, laranja, âmbar, amarelo, lima, verde, esmeralda e rosa (viram estado: erro, aviso, ok); céu, ciano e verde-azulado (colidem com o tique de lida `read` ou com o Oceano); Violeta, a 0,044 do Roxo (quase igual).
 
-**Valores** (claro / escuro), todos com contraste medido:
+**Valores** (claro / escuro), todos com contraste medido em `ThemeTokensTest`:
 
-| Paleta | `accent` | `accent-hover` | `accent-content` | `accent-foreground` | `accent-soft` | `bubble-out` |
+| Paleta | `accent` | `accent-hover` | `accent-content` = `quote` | `accent-foreground` | `accent-soft` | `bubble-out` |
 |---|---|---|---|---|---|---|
 | Oceano | `#1763D1` / `#6FA8FF` | `#1354B5` / `#8AB9FF` | `#1450AB` / `#8DBBFF` | `#FFFFFF` / `#06172F` | `#E3EEFF` / `#14284A` | `#DDEBFF` / `#1B3358` |
-| Violeta | `#5B3FD9` / `#A28EFF` | `#4E33C7` / `#B3A2FF` | `#4A2DC2` / `#BBACFF` | `#FFFFFF` / `#160E3A` | `#ECE8FD` / `#2D2552` | `#EAE5FF` / `#2E2858` |
-| Amora | `#B0245C` / `#FF8FB8` | `#951C4D` / `#FFA9C8` | `#951C4D` / `#FFA9C8` | `#FFFFFF` / `#3A0A1E` | `#FBE6EE` / `#3F1A2B` | `#FBE3EC` / `#47243A` |
-
-Com Violeta, `bot` e `bot-soft` mudam para o ciano anterior: `#0A6C7D` / `#E0F3F6` no claro e `#4FD0E0` / `#0E2C33` no escuro. Assim a Automação não se confunde com a cor de ação.
+| Índigo | `#4F39F6` / `#7C86FF` | `#432DD7` / `#A3B3FF` | `#432DD7` / `#A3B3FF` | `#FFFFFF` / `#1E1A4D` | `#E0E7FF` / `#1A1B3D` | `#E0E7FF` / `#24255C` |
+| Roxo | `#9810FA` / `#C27AFF` | `#8200DB` / `#DAB2FF` | `#8200DB` / `#DAB2FF` | `#FFFFFF` / `#3C0366` | `#F3E8FF` / `#2A0F4B` | `#F3E8FF` / `#3A195F` |
+| Fúcsia | `#C800DE` / `#ED6AFF` | `#A800B7` / `#F4A8FF` | `#A800B7` / `#F4A8FF` | `#FFFFFF` / `#4B004F` | `#FAE8FF` / `#330D3E` | `#FAE8FF` / `#481855` |
 
 **Onde**
 
-- `app/Livewire/Settings/Company.php` e `company.blade.php`. Setting `accent_palette` (enum `AccentPalette`).
-- O layout põe `data-accent="violeta"` no `<html>`.
-- `app.css` ganha `[data-accent="violeta"] { … }` e `.dark[data-accent="violeta"] { … }` (o mesmo para Amora).
-- Ampliar `ThemeTokensTest` para medir os pares de cada paleta.
+- `app/Enums/AccentPalette.php`; `App\Settings\CompanySettings::accentPalette()` (ausente ou inválido volta ao Oceano); painel em `app/Livewire/Settings/Company.php` e `company.blade.php`.
+- O layout põe `data-accent` no `<html>`; `resources/js/accent-color.js` aplica a troca na hora. Páginas de erro, restauração e `welcome` ficam Oceano.
+- `app.css` tem `[data-accent="x"]` e `.dark[data-accent="x"]` para cada paleta, em `@layer theme`.
 
 **Testes**
 
-- A setting é salva e o enum recusa valor fora da lista.
-- `ThemeTokensTest` cobre as três paletas.
+- A setting é salva, o valor fora da lista é recusado e o evento `accent-changed` sai com a paleta.
+- `ThemeTokensTest` mede os pares de cada uma das quatro paletas.
 
 ## 6. Aviso “Conectado de novo” depois de reconectar
 

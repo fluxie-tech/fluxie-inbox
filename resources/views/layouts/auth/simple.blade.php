@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-accent="{{ \App\Settings\CompanySettings::accentPalette()->value }}">
     <head>
         @include('partials.head', ['semFila' => true])
     </head>

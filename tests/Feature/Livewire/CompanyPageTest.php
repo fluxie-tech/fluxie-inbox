@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\AccentPalette;
 use App\Enums\UserRole;
 use App\Livewire\Settings\Company;
 use App\Models\AuditLog;
+use App\Models\Setting;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -156,6 +158,84 @@ class CompanyPageTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/configuracoes/empresa')->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/configuracoes/empresa')->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/configuracoes/empresa')->assertOk();
+    }
+
+    /** @return array<string, array{AccentPalette}> */
+    public static function paletas(): array
+    {
+        return array_combine(array_column(AccentPalette::cases(), 'value'), array_map(fn (AccentPalette $p) => [$p], AccentPalette::cases()));
+    }
+
+    #[DataProvider('paletas')]
+    public function test_escolher_a_cor_grava_avisa_a_pagina_e_a_tela_reabre_com_ela(AccentPalette $palette): void
+    {
+        $this->page()->set('accentPalette', $palette->value)
+            ->assertHasNoErrors()
+            ->assertDispatched('accent-changed', palette: $palette->value, themeColor: $palette->themeColor());
+
+        $this->assertSame($palette, CompanySettings::accentPalette());
+        $this->page()->assertSet('accentPalette', $palette->value);
+    }
+
+    /** @return array<string, array{UserRole}> */
+    public static function papeisSemAcesso(): array
+    {
+        return ['supervisor' => [UserRole::SUPERVISOR], 'atendente' => [UserRole::ATENDENTE]];
+    }
+
+    /** O admin rebaixado com a tela aberta não troca a cor de todos. */
+    #[DataProvider('papeisSemAcesso')]
+    public function test_quem_deixou_de_ser_admin_com_a_tela_aberta_nao_troca_a_cor(UserRole $role): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $page = Livewire::actingAs($user)->test(Company::class);
+
+        $user->update(['role' => $role]);
+        $page->set('accentPalette', 'roxo')->assertForbidden();
+
+        $this->assertSame(AccentPalette::OCEANO, CompanySettings::accentPalette());
+    }
+
+    public function test_trocar_a_cor_audita_so_quando_muda(): void
+    {
+        $page = $this->page();
+
+        $page->set('accentPalette', 'roxo')->set('accentPalette', 'roxo')->set('accentPalette', 'fucsia');
+
+        $this->assertSame(['accent_palette.updated' => 2], AuditLog::query()->pluck('action')->countBy()->all());
+        $this->assertSame(['Roxo', 'Fúcsia'], AuditLog::query()->orderBy('id')->pluck('subject')->all());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function coresRecusadas(): array
+    {
+        return ['fora da lista' => ['verde'], 'vazia' => [''], 'so espaco' => [' ']];
+    }
+
+    #[DataProvider('coresRecusadas')]
+    public function test_cor_fora_da_lista_ou_vazia_e_recusada_e_nada_e_gravado(string $sent): void
+    {
+        CompanySettings::setAccentPalette(AccentPalette::ROXO);
+
+        $this->page()->set('accentPalette', $sent)->assertHasErrors(['accentPalette'])->assertSee('Escolha uma das cores.');
+
+        $this->assertSame(AccentPalette::ROXO, CompanySettings::accentPalette());
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function coresSalvasInvalidas(): array
+    {
+        return ['nada salvo' => [null], 'texto fora da lista' => ['verde'], 'numero' => [42]];
+    }
+
+    #[DataProvider('coresSalvasInvalidas')]
+    public function test_sem_cor_valida_salva_o_sistema_fica_no_oceano(mixed $saved): void
+    {
+        if ($saved !== null) {
+            Setting::put('company.accent_palette', $saved);
+        }
+
+        $this->assertSame(AccentPalette::OCEANO, CompanySettings::accentPalette());
     }
 
     /** @return array<string, array{string, mixed}> */

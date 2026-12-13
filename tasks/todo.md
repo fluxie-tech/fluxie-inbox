@@ -2666,3 +2666,112 @@ Revisão independente do `d4fb9a85` (aprovar com ajustes menores). Decisão do d
 - [x] Menor 5: `data-key-nav` sai com qualquer tecla que não seja J/K (Tab, Enter, R...), `keepsKeyNav` com teste em node.
 - [x] Menor 6: PaletteTest sem os 3 testes repetidos (a regra fica no PaletteActionsTest; um cenário de `ticketId` chegando ao serviço).
 - [x] Nits: telefone no replay da Nova conversa; ⌘K na lista de atalhos (`data-palette-hint`); nome do teste do Histórico; teste de guest removido; `shouldListen` exportado com teste (WCAG 2.1.4) e teste de servidor (`assertViewHas('shortcuts')`) do desligamento na conta.
+
+# Tarefas: Ideia 5 — Cor do sistema
+
+Plano: `tasks/plan.md`, seção "Ideia 5" (tabela de valores e contraste lá). Especificação: `docs/redesenho/04-ideias.md`, seção 5, com as mudanças do dono de 12/12. Lições que valem em todas: uma instrução por expressão Alpine (build CSP); PHPStan na config inteira; conferir no Chrome local (o servidor dev deste checkout mostra a branch); teste confere valor/evento, não marcação `data-`.
+
+## Tarefa 112: Parser do `ThemeTokensTest` por bloco  [testes]
+**Descrição:**
+- `themes()` passa a ler o claro só do bloco `@theme static { … }` e o escuro só do `.dark { … }` de `@layer theme` (por cima do claro, como hoje). Nada mais do arquivo entra na conta, para que blocos `[data-accent=…]` futuros não sobrescrevam o Oceano.
+- Sem mudar CSS nem valores: é a preparação da 113.
+**Critérios:**
+- [x] Todos os testes do `ThemeTokensTest` passam sem mudar nenhuma asserção (o Oceano lido é o mesmo de antes: conferir com um dump temporário das duas versões de `themes()`, não commitado).
+- [x] Um bloco `[data-accent="x"] { --color-bubble-out: #000000; }` colado no fim do `app.css` (só local, desfeito depois) não muda o resultado de `themes()`.
+**Verificação:** `php artisan test --filter=ThemeTokens`, PHPStan e Pint. `revisor-de-testes` antes (mudança no auxiliar que todos os testes usam).
+**Arquivos:** `tests/Unit/ThemeTokensTest.php`
+**Testes que mudam:** só o auxiliar `themes()`.
+**Depende de:** nada
+**Tamanho:** S
+
+## Tarefa 113: Enum `AccentPalette` e os blocos de cada paleta no `app.css`  [testes] [doubt]
+**Descrição:**
+- `App\Enums\AccentPalette`: `OCEANO`, `INDIGO`, `ROXO`, `FUCSIA` (`oceano`, `indigo`, `roxo`, `fucsia`), `label()` e `themeColor()` (o `accent` claro da tabela do plano).
+- `app.css`, dentro de `@layer theme` e depois do `.dark`: para cada caso, `[data-accent="x"] { … }` e `.dark[data-accent="x"] { … }` com os valores da tabela do plano, em hex literal: os 7 tokens (`accent`, `accent-hover`, `accent-content`, `accent-foreground`, `accent-soft`, `bubble-out`, `quote`) mais `bot` e `bot-soft` (Oceano repete os valores base; as três novas usam o ciano). Comentário de uma linha com o porquê do ciano.
+- `ThemeTokensTest`: um auxiliar devolve, para cada caso do enum, claro e escuro = base + bloco da paleta. Os testes que medem pares com token de paleta (bolha, citação, `read`/`ink-2`/`ink-3` nos fundos de bolha, contraste mínimo, `paresDeTexto`, tinta do bot, selo, anel de foco) passam a correr em todas as paletas (data provider pela paleta ou laço; o `revisor-de-testes` escolhe o mais simples). Os de tokens fixos (etiquetas, filete, `talk`, valores exatos do Oceano) ficam como estão.
+- Testes novos: (a) cada caso do enum tem os dois blocos, com exatamente os mesmos 9 tokens e nenhum outro; (b) o bloco do Oceano é igual aos valores base; (c) `themeColor()` é o `accent` do bloco claro.
+**Critérios:**
+- [x] Todos os pares da tabela do plano passam (≥ 4,5:1 texto, ≥ 3:1 ícone/anel) em Índigo, Roxo e Fúcsia, claro e escuro. Se algum falhar, sobe um degrau do Tailwind e atualiza a tabela do plano.
+- [x] Uma paleta com um token a mais, a menos ou fora da lista derruba o teste (a).
+- [x] Sem `data-accent` no `<html>` a tela é idêntica à de hoje (Oceano base).
+**Verificação:** `php artisan test --filter=ThemeTokens`, PHPStan, Pint e `npm run build`; no Chrome, `document.documentElement.dataset.accent = 'roxo'` (e os outros) no claro e no escuro: botão, bolha, selo de não lidas, anel de foco, bolha da Automação em ciano; `getComputedStyle(document.documentElement).getPropertyValue('--color-accent')` bate com a tabela. `revisor` com `doubt-driven-development` (valores e cascata).
+**Arquivos:** `app/Enums/AccentPalette.php`, `resources/css/app.css`, `tests/Unit/ThemeTokensTest.php`
+**Testes que mudam:** os de contraste com token de paleta passam a cobrir as 4 paletas (`revisor-de-testes` antes).
+**Depende de:** 112
+**Tamanho:** M
+
+### Checkpoint AQ (112 e 113): tokens
+- [ ] `ThemeTokensTest` verde nas 4 paletas; suíte inteira, PHPStan, Pint e `npm run build` verdes.
+- [ ] Chrome (troca manual do `data-accent`): Fila, conversa com bolha da equipe e da Automação, Configuração; claro e escuro; nenhuma cor de estado mudou.
+- [ ] Dono vê as cores no navegador antes da tela de escolha (P1 e P2 do plano).
+
+## Tarefa 114: Setting `company.accent_palette` e o painel "Cor do sistema"  [testes]
+**Descrição:**
+- `CompanySettings::accentPalette(): AccentPalette` (`tryFrom`; ausente ou inválido → Oceano) e `setAccentPalette(AccentPalette)`. Não entra em `save(array)`.
+- `Company`: `public string $accentPalette` lido no `mount`; `updatedAccentPalette()` com `authorize('admin')`, valida com `Rule::enum(AccentPalette::class)` (mensagem "Escolha uma das cores."), grava e `dispatch('accent-changed', palette: …)`.
+- `company.blade.php`: painel "Cor do sistema" entre Logotipo e "Nome e assinatura", subtítulo "Vale para todos. Muda a cor dos botões, da seleção e das suas mensagens; avisos e a Automação mantêm as cores próprias." Grade de 4 cartões no padrão do Tema (Aparência): `role="radiogroup" aria-label="Cor do sistema"`, `<label>` + `<input type="radio" class="peer sr-only" wire:model.live="accentPalette">`, nome visível, miniatura SVG `aria-hidden` com metade clara (`<g data-accent="x">`) e metade escura (`<g class="dark" data-accent="x">`): botão primário (`fill-accent` + barra `fill-accent-foreground`), bolha da equipe (`fill-bubble-out` + linhas de texto em hex fixo do `ink` de cada tema) e selo de não lidas (`fill-accent`); fundos em hex fixo como nas miniaturas do Tema. Oceano marcado "(padrão)".
+**Critérios:**
+- [x] `CompanyPageTest`: escolher cada cor grava e a tela reabre com ela (data provider pelos casos do enum) e despacha `accent-changed` com o valor.
+- [x] Valor fora da lista: erro de validação, nada gravado, `accentPalette()` segue a anterior.
+- [x] `CompanySettings::accentPalette()` devolve Oceano sem nada salvo e com lixo salvo (data provider: nada, `'verde'`, `42`).
+- [x] Teclado: setas trocam o cartão e gravam; anel de foco visível no cartão.
+**Verificação:** `php artisan test --filter='CompanyPage|SettingsForms|AccessibleNames|ViewConventions'`, PHPStan, Pint, `npm run build`.
+**Arquivos:** `app/Settings/CompanySettings.php`, `app/Livewire/Settings/Company.php`, `resources/views/livewire/settings/company.blade.php`, `tests/Feature/Livewire/CompanyPageTest.php`
+**Testes que mudam:** nenhum; casos novos no `CompanyPageTest`.
+**Depende de:** 113
+**Tamanho:** M
+
+## Tarefa 115: `data-accent` no `<html>`, `theme-color` e troca sem recarregar
+**Descrição:**
+- `layouts/app/sidebar.blade.php` e `layouts/auth/simple.blade.php`: `data-accent="{{ \App\Settings\CompanySettings::accentPalette()->value }}"` no `<html>`. `errors/layout`, `restore/progress` e `welcome` não mudam (sem banco: Oceano).
+- `partials/head.blade.php`: `theme-color` claro = `accentPalette()->themeColor()` (o escuro segue `#0D131D`).
+- Bundle (`resources/js/app.js` ou módulo pequeno importado nele, no padrão dos outros): `window.addEventListener('accent-changed', (e) => { document.documentElement.dataset.accent = e.detail.palette })`. Sem Alpine.
+**Critérios:**
+- [x] Admin escolhe Roxo em Empresa: a página inteira (menu, botões, foco) muda na hora, sem recarregar; navegar com `wire:navigate` mantém o Roxo.
+- [x] Outro usuário logado vê o Roxo na próxima navegação; a tela de login mostra o Roxo.
+- [x] Página de erro (ex.: 404 sem login) continua Oceano; console limpo (CSP).
+**Verificação:** `php artisan test --filter='Sidebar|LoginScreen|ErrorPages|Appearance'` (passam sem ajuste), `npm run build`; Chrome conforme os critérios.
+**Arquivos:** `resources/views/layouts/app/sidebar.blade.php`, `resources/views/layouts/auth/simple.blade.php`, `resources/views/partials/head.blade.php`, `resources/js/app.js`
+**Testes que mudam:** nenhum (o valor já é coberto na 114; o atributo é marcação, conferida no Chrome).
+**Depende de:** 114
+**Tamanho:** S
+
+## Tarefa 116: Miniaturas do Tema (Aparência) com a cor da empresa
+**Descrição:** `⚡appearance.blade.php`: nas três miniaturas, os retângulos hoje `#1763D1`/`#6FA8FF` passam a `class="fill-accent"`, dentro de `<g data-accent="{{ accentPalette()->value }}">` (claro) e `<g class="dark" data-accent="…">` (escuro; no "Sistema", nos dois `<g clip-path>` que já existem). O resto da miniatura segue em hex fixo.
+**Critérios:**
+- [x] Com Fúcsia, as miniaturas Claro, Escuro e Sistema mostram o fúcsia claro e o escuro certos, com a página no claro e no escuro.
+- [x] Com Oceano, ficam iguais às de hoje.
+**Verificação:** `php artisan test --filter=Appearance`, `npm run build`; Chrome.
+**Arquivos:** `resources/views/pages/settings/⚡appearance.blade.php`
+**Testes que mudam:** nenhum.
+**Depende de:** 114 (usa `CompanySettings::accentPalette()`)
+**Tamanho:** S
+
+### Checkpoint AR (114 a 116): escolha e aplicação
+- [ ] Suíte inteira, `tests/js`, PHPStan, Pint e `npm run build` verdes.
+- [ ] `conferente-visual` a 1280 e a 390, claro e escuro, nas 4 paletas: Empresa (cartões, prévia nas duas metades, teclado), Fila, conversa (bolha da equipe, bolha da Automação em ciano nas novas, citação, tique de lida), Ctrl+K, toast, login; troca sem recarregar e depois `wire:navigate`; console limpo.
+- [ ] `accessibility-engineering`: radiogroup (nome, estado, setas), anel de foco nas 4 paletas, prévia escondida do leitor de tela.
+
+## Tarefa 117: Documento da Ideia 5 com a decisão
+**Descrição:** `docs/redesenho/04-ideias.md`, seção 5: trocar Violeta/Amora por Índigo, Roxo e Fúcsia (origem: temas do Flux, Tailwind 4), com a tabela de valores final (a da 113, se mudou algum tom), a regra do ciano da Automação nas três, a seleção recusada com o motivo (estado, `read`, Oceano, Violeta ≈ Roxo), "grava ao escolher; quem escolhe vê na hora, os demais na próxima navegação" e as respostas de P1 a P3.
+**Critérios:**
+- [x] A seção 5 descreve o que foi entregue; nenhuma menção a Violeta/Amora como opção.
+**Verificação:** leitura; links e nomes de arquivo conferidos.
+**Arquivos:** `docs/redesenho/04-ideias.md`
+**Depende de:** 115, 116
+**Tamanho:** S
+
+### Checkpoint AS (117), final da Ideia 5
+- [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` na 113 (valores, cascata, parser do teste).
+- [ ] Abrir a PR quando o dono pedir.
+
+### Correções da revisão (Ideia 5)
+Revisão independente do `6998ecd9` (sem crítico). Decisões no `tasks/plan.md` ("Decisões da revisão"): P1 = 4 cartões, P2 = ciano do documento, P3 = sem Reverb; M-3 e M-5 mantidos.
+- [x] Importante 1: menção em nota com `text-accent-content`; par `accent-content`/`accent-soft` no `ThemeTokensTest` nas 4 paletas e teste que barra `text-accent` cru (só a logo da página de erro, desenho em `currentColor`, fica de fora; não há outro uso).
+- [x] Importante 2: ícone de check no cartão marcado e contorno `Highlight` em forced-colors, em Empresa e no Tema (conferido no Chrome: claro, escuro, 390 e forced-colors emulado).
+- [x] M-1: `required` na validação; cenários `''` e `' '` no data provider.
+- [x] M-2: `AuditAction::AccentPaletteUpdated` (Configurações), só quando o valor muda; frase em `AuditLogText`.
+- [x] M-4: `accent-color.js` guarda a última cor (servidor ou `accent-changed`) e reaplica após o Voltar (`livewire:navigate` com `history` + `cached`); teste em node e conferido no Chrome.
+- [x] M-6: admin rebaixado com a tela aberta recebe 403 (data provider por papel; mutação sem `authorize` derruba).
+- [x] M-7: `errors/layout` lê a paleta no mesmo `try` da marca; erro de banco cai no Oceano.
+- [x] M-3 e M-5: mantidos como decididos (registrados no plano).

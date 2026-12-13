@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Enums\AccentPalette;
 use App\Models\Setting;
 use App\Services\Media\AvatarStorage;
 
@@ -84,6 +85,26 @@ final class CompanySettings
         $position = Setting::get('company.signature_position');
 
         return in_array($position, self::POSITIONS, true) ? $position : 'inicio';
+    }
+
+    /** Cor de destaque do sistema; ausente ou inválida volta ao Oceano. Grava na hora (fora de `save`). */
+    public static function accentPalette(): AccentPalette
+    {
+        $value = Setting::get('company.accent_palette');
+
+        return (is_string($value) ? AccentPalette::tryFrom($value) : null) ?? AccentPalette::OCEANO;
+    }
+
+    /** @return list<string> */
+    public static function accentPaletteValues(): array
+    {
+        return array_column(AccentPalette::cases(), 'value');
+    }
+
+    /** Aceita o texto da tela já validado (`from` lança se vier lixo). */
+    public static function setAccentPalette(AccentPalette|string $palette): void
+    {
+        Setting::put('company.accent_palette', AccentPalette::from($palette instanceof AccentPalette ? $palette->value : $palette)->value);
     }
 
     public static function slaMinutes(): int

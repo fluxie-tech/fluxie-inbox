@@ -35,6 +35,8 @@ class Company extends Component
     /** Vem do select como texto: '' é o automático, senão o id do admin. */
     public string $accessContactUserId = '';
 
+    public string $accentPalette = '';
+
     public bool $saved = false;
 
     public function saveLogo(): void
@@ -42,6 +44,25 @@ class Company extends Component
         $this->authorize('admin');
 
         CompanySettings::setLogo($this->avatarWebp(AvatarImage::SIZE_LOGO));
+    }
+
+    /** Grava ao escolher; o ouvinte do bundle troca o `data-accent` do <html> sem recarregar. */
+    public function updatedAccentPalette(): void
+    {
+        $this->authorize('admin');
+
+        $this->validateOnly('accentPalette', ['accentPalette' => ['required', Rule::in(CompanySettings::accentPaletteValues())]], ['accentPalette.*' => 'Escolha uma das cores.']);
+
+        $before = CompanySettings::accentPalette();
+
+        CompanySettings::setAccentPalette($this->accentPalette);
+        $palette = CompanySettings::accentPalette();
+
+        if ($palette !== $before) {
+            Auditor::record(AuditAction::AccentPaletteUpdated, auth()->user(), $palette->label());
+        }
+
+        $this->dispatch('accent-changed', palette: $this->accentPalette, themeColor: $palette->themeColor());
     }
 
     public function removeLogo(): void
@@ -56,6 +77,7 @@ class Company extends Component
         $this->authorize('admin');
 
         $this->name = CompanySettings::name();
+        $this->accentPalette = CompanySettings::accentPalette()->value;
         $this->signatureEnabled = CompanySettings::signatureEnabled();
         $this->signatureTemplate = CompanySettings::signatureTemplate();
         $this->signaturePosition = CompanySettings::signaturePosition();

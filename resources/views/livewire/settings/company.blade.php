@@ -20,6 +20,32 @@
             </div>
         </x-panel>
 
+        <x-panel title="Cor do sistema" subtitle="Vale para todos. Muda a cor dos botões, da seleção e das suas mensagens; avisos e a Automação mantêm as cores próprias.">
+            <div class="p-4">
+                <div role="radiogroup" aria-label="Cor do sistema" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    @foreach (\App\Enums\AccentPalette::cases() as $palette)
+                        <label class="relative flex min-h-11 cursor-pointer flex-col gap-2 rounded-lg border border-line-strong bg-surface p-2 has-checked:border-accent has-checked:bg-accent-soft forced-colors:has-checked:outline-4 forced-colors:has-checked:outline-[Highlight] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content">
+                            <input type="radio" name="accentPalette" value="{{ $palette->value }}" wire:model.live="accentPalette" class="peer sr-only">
+                            <svg viewBox="0 0 20 20" class="pointer-events-none absolute -right-2 -top-2 hidden size-5 rounded-full bg-accent p-0.5 text-accent-foreground ring-2 ring-surface peer-checked:block" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <svg viewBox="0 0 96 60" class="block h-auto w-full rounded-md" aria-hidden="true">
+                                <defs><clipPath id="cor-{{ $palette->value }}-l"><rect width="48" height="60"/></clipPath><clipPath id="cor-{{ $palette->value }}-d"><rect x="48" width="48" height="60"/></clipPath></defs>
+                                <g clip-path="url(#cor-{{ $palette->value }}-l)" data-accent="{{ $palette->value }}">
+                                    <rect x="0" width="48" height="60" fill="#F4F7FB"/><rect x="5" y="8" width="20" height="9" rx="3" class="fill-accent"/><rect x="9" y="11.5" width="12" height="2" rx="1" class="fill-accent-foreground"/><circle cx="37" cy="12.5" r="4.5" class="fill-accent"/><rect x="5" y="26" width="36" height="14" rx="3" class="fill-bubble-out"/><rect x="9" y="31" width="22" height="2" rx="1" fill="#0F1B2D"/><rect x="9" y="35" width="14" height="2" rx="1" fill="#0F1B2D"/>
+                                </g>
+                                <g clip-path="url(#cor-{{ $palette->value }}-d)" class="dark" data-accent="{{ $palette->value }}">
+                                    <rect x="48" width="48" height="60" fill="#0D131D"/><rect x="53" y="8" width="20" height="9" rx="3" class="fill-accent"/><rect x="57" y="11.5" width="12" height="2" rx="1" class="fill-accent-foreground"/><circle cx="85" cy="12.5" r="4.5" class="fill-accent"/><rect x="53" y="26" width="36" height="14" rx="3" class="fill-bubble-out"/><rect x="57" y="31" width="22" height="2" rx="1" fill="#EEF3FA"/><rect x="57" y="35" width="14" height="2" rx="1" fill="#EEF3FA"/>
+                                </g>
+                            </svg>
+                            <span class="text-sm font-medium text-ink">{{ $palette->label() }}@if ($palette === \App\Enums\AccentPalette::OCEANO) (padrão)@endif</span>
+                        </label>
+                    @endforeach
+                </div>
+                @error('accentPalette')
+                    <p class="mt-2 text-xs text-danger" role="alert">{{ $message }}</p>
+                @enderror
+            </div>
+        </x-panel>
+
         <x-panel title="Nome e assinatura">
             <form wire:submit="save">
                 <div class="border-b border-line p-4">
