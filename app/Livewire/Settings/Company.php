@@ -51,7 +51,7 @@ class Company extends Component
     {
         $this->authorize('admin');
 
-        $this->validateOnly('accentPalette', ['accentPalette' => [Rule::in(CompanySettings::accentPaletteValues())]], ['accentPalette.*' => 'Escolha uma das cores.']);
+        $this->validateOnly('accentPalette', ['accentPalette' => ['required', Rule::in(CompanySettings::accentPaletteValues())]], ['accentPalette.*' => 'Escolha uma das cores.']);
 
         CompanySettings::setAccentPalette($this->accentPalette);
         $this->dispatch('accent-changed', palette: $this->accentPalette, themeColor: CompanySettings::accentPalette()->themeColor());

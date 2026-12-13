@@ -177,11 +177,18 @@ class CompanyPageTest extends TestCase
         $this->page()->assertSet('accentPalette', $palette->value);
     }
 
-    public function test_cor_fora_da_lista_e_recusada_e_nada_e_gravado(): void
+    /** @return array<string, array{string}> */
+    public static function coresRecusadas(): array
+    {
+        return ['fora da lista' => ['verde'], 'vazia' => [''], 'so espaco' => [' ']];
+    }
+
+    #[DataProvider('coresRecusadas')]
+    public function test_cor_fora_da_lista_ou_vazia_e_recusada_e_nada_e_gravado(string $sent): void
     {
         CompanySettings::setAccentPalette(AccentPalette::ROXO);
 
-        $this->page()->set('accentPalette', 'verde')->assertHasErrors(['accentPalette'])->assertSee('Escolha uma das cores.');
+        $this->page()->set('accentPalette', $sent)->assertHasErrors(['accentPalette'])->assertSee('Escolha uma das cores.');
 
         $this->assertSame(AccentPalette::ROXO, CompanySettings::accentPalette());
     }
