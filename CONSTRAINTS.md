@@ -20,7 +20,7 @@ Régua de qualidade do projeto. Todo agente lê este arquivo antes de escrever c
 |---|---|---|---|
 | Estilo PHP | Pint sem diferença | `vendor/bin/pint --test` (CI: `composer lint:check`) | hook `quality-gate` (arquivos PHP alterados), CI |
 | Tipos PHP | PHPStan nível `max` na configuração inteira (`app/`, `bootstrap/app.php`, `config/`, `database/`, `routes/`, `tests/Architecture/`), com Larastan e as regras de camada (PHPat) | `vendor/bin/phpstan analyse` (CI: `composer types:check`) | hook `quality-gate` (a análise é da config inteira, não só do diff), CI |
-| Complexidade | PHPMD em `app/` com `phpmd.xml` | `composer complexity` | CI |
+| Complexidade | PHPMD em `app/` com `phpmd.xml` | `composer complexity` | antes de cada commit que mexe em `app/` (implementador), hook `quality-gate`, CI |
 | Testes PHP | Suíte toda verde | `php artisan test --parallel` | fim da tarefa (os afetados), CI (todos) |
 | Cobertura | Mínimo de 80 % do projeto | `composer coverage` (`php artisan test --parallel --coverage --min=80`) | CI |
 | Testes JS | Verdes | `node --test tests/js` | CI |
@@ -42,6 +42,7 @@ Régua de qualidade do projeto. Todo agente lê este arquivo antes de escrever c
 Quem implementa não faz, e o `revisor` e o `/regua guard` apontam como Important:
 
 - Supressão nova de PHPStan, `ignoreErrors` novo ou nível abaixo de `max`.
+- Supressão nova de PHPMD (`@SuppressWarnings`) ou parâmetro/código inventado só para calar uma regra.
 - Teste pulado, apagado ou com asserção removida/enfraquecida sem substituto que prove a mesma regra.
 - Troca de asserção por texto que aparece mais de uma vez na página.
 - `--min=80` reduzido, ou arquivo/pasta excluído da cobertura ou do PHPStan só para passar.
