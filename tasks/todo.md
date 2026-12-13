@@ -13,13 +13,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (M0 + item 01; fatia vertical: o token nasce já usado pelo botão) no `@theme` do `app.css`, deixar `--duration-fast: 200ms`, `--duration-medium: 320ms`, `--ease-out` (o atual) e `--ease-spring` (CSS `linear()` com leve sobra). Tirar `--duration-base` e `--duration-slow` e trocar os usos pela tabela "de → para" do `plan.md` (linhas ~105, 330–333, 354, 911 e os 200 ms soltos das View Transitions em ~681/683). O `[data-flux-button]:active` passa de `translateY(1px)` a `scale(.96)` e volta com `--ease-spring`. Confirmar no Chrome se `:active` acende no Enter (no Espaço acende); se não acender, um ouvinte delegado único (`resources/js/press-feedback.js`, registrado no `app.js`) marca o botão por `--duration-fast` no `keydown` de Enter e Espaço. Atualizar só os números da lista de tokens no `DESIGN.md` › Motion; o texto completo é da tarefa 23.
 
 **Critérios de aceite:**
-- [ ] Nenhum `var(--duration-base|slow)` sobra no `resources/`; no máximo 2 easings definidos
-- [ ] Todo botão encolhe e volta no clique, no toque e no Enter/Espaço; clique rápido repetido não acumula escala; botão desabilitado não reage
-- [ ] Com reduced-motion o botão não escala e continua funcionando; folhas e Histórico entram no mesmo tempo de antes (320 ms)
+- [x] Nenhum `var(--duration-base|slow)` sobra no `resources/`; no máximo 2 easings definidos
+- [x] Todo botão encolhe e volta no clique, no toque e no Enter/Espaço; clique rápido repetido não acumula escala; botão desabilitado não reage
+- [x] Com reduced-motion o botão não escala e continua funcionando; folhas e Histórico entram no mesmo tempo de antes (320 ms)
 
 **Verificação:**
-- [ ] `php artisan test --filter ThemeTokens`; `npm run build`
-- [ ] Chrome: botão primário, secundário e ícone, com mouse, toque emulado e teclado; clique duplo rápido
+- [x] `php artisan test --filter ThemeTokens`; `npm run build`
+- [x] Chrome: botão primário, secundário e ícone, com mouse, toque emulado e teclado; clique duplo rápido
 
 **Testes que mudam:** `tests/Unit/ThemeTokensTest.php::test_movimento_reduzido_zera_transicoes` confere o texto `--duration-base: 200ms`. O `revisor-de-testes` decide; a recomendação é trocar a asserção pelo token novo (`--duration-fast: 200ms`), sem apagar: remover asserção é mexer na régua (`CONSTRAINTS.md`), decisão do dono. Sem teste novo: o movimento se confere no Chrome.
 **Depende de:** nada

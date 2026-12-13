@@ -338,11 +338,10 @@ A bolha de mensagem tem a sua sombra fina (`0 1px .5px`), definida em `.bubble`.
 
 ## Motion
 
-Os tempos são os tokens `--duration-fast` (120 ms), `--duration-base` (200 ms) e `--duration-slow` (320 ms), com a curva
-`--ease-out` (`cubic-bezier(.22, 1, .36, 1)`).
+Os tempos são os tokens `--duration-fast` (200 ms) e `--duration-medium` (320 ms), com as curvas
+`--ease-out` (`cubic-bezier(.22, 1, .36, 1)`) e `--ease-spring` (`linear()` com leve sobra).
 
-- 120 ms: o botão do Flux cede 1 px ao pressionar.
-- 200 ms: card que sobe na Fila e bolha nova que sobe 8 px (View Transitions, só quando chega mensagem); saída da folha.
+- 200 ms: o botão do Flux encolhe a 0,96 ao pressionar e volta com `--ease-spring`; card que sobe na Fila e bolha nova que sobe 8 px (View Transitions, só quando chega mensagem); saída da folha.
 - 320 ms: entrada da folha e do painel lateral do Histórico.
 - Esqueleto com brilho de 1,4 s; nota nova de colega pisca o fundo âmbar por 1,2 s.
 - A raiz da página não tem transição; só as listas da Fila e da conversa (`.vt-queue-list`, `.vt-talk-list`).
