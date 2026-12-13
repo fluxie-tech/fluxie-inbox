@@ -34,6 +34,8 @@ Neste pacote, tudo o que é decisão está escrito, então dá para implementar 
 | `DESIGN.md` (raiz) | Design system. Era o `docs/redesenho/DESIGN-novo.md`; virou o `DESIGN.md` da raiz em 13/12 (Fase 6). O histórico do `DESIGN-novo.md` está em `git log -- docs/redesenho/DESIGN-novo.md`. | Já substituiu o antigo; manter igual ao código |
 | `public/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `site.webmanifest` | Ícone do app | Substituem os arquivos do Laravel em `public/`. Ligar o manifest no `<head>` (ver `03-telas.md`, “Shell”). |
 
+`01-tokens.md`, `02-componentes.md`, `03-telas.md` e `04-ideias.md` são o pacote do redesenho (histórico); a fonte atual do design system é o `DESIGN.md` da raiz.
+
 ## Ordem de implementação (uma PR por item)
 
 1. **Tokens e fontes.** Instale as fontes com `npm i @fontsource-variable/onest @fontsource/jetbrains-mono`. Troque `@theme` e `.dark`, etiquetas (incluindo o tom novo `oliva` em `App\Enums\TagColor`) e cores da Automação. Atualize `tests/Unit/ThemeTokensTest.php` (lista de tokens e pares). Rode a suíte.
