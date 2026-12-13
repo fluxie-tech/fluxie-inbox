@@ -2878,7 +2878,7 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 ## Tarefa 125: Documento da Ideia 7 com a decisão
 **Descrição:** `docs/redesenho/04-ideias.md`, seção 7: a regra entregue (resposta humana por origem, janela pela resposta dada, expediente, 0 s fora, mínimo 3, setor ou empresa), a tabela do texto, o cache no efeito de produção (e por quê), o simulador e as respostas de P1 a P3; o exemplo do modelo como ficou.
 **Critérios:**
-- [ ] A seção 7 descreve o que foi entregue; nomes de método e arquivo conferem com o código.
+- [x] A seção 7 descreve o que foi entregue; nomes de método e arquivo conferem com o código.
 **Verificação:** leitura.
 **Arquivos:** `docs/redesenho/04-ideias.md`
 **Depende de:** 124
