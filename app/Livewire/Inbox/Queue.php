@@ -10,6 +10,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\QueueOverview;
 use App\Services\Inbox\TicketQueueQuery;
+use App\Support\ListChange;
 use App\Support\QueueDigest;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -39,8 +40,8 @@ class Queue extends Component
 
     private const SEARCH_MAX = 100;
 
-    /** Vale só nesta requisição (propriedade privada não persiste): `messageArrived` a liga. */
-    private bool $animate = false;
+    /** Mais mudanças que isso no mesmo desenho: a lista inteira troca, e animar tudo só confunde (e pesa). */
+    private const MAX_ANIMATED_CHANGES = 20;
 
     #[Url]
     public string $tab = 'todos';
@@ -70,9 +71,9 @@ class Queue extends Component
     #[Locked]
     public array $unreadIds = [];
 
-    /** @var list<int> Tickets cuja mensagem do cliente chegou e cujo `ticket.updated` ainda não veio (no máximo 10). */
+    /** Já houve um desenho: o primeiro nunca anima (a lista vazia de antes não é "tudo entrou"). */
     #[Locked]
-    public array $arriving = [];
+    public bool $drawn = false;
 
     /** Digest (`QueueDigest`) do que foi desenhado por último; vazio na aba Encerrados. Só o servidor escreve. */
     #[Locked]
@@ -292,17 +293,22 @@ class Queue extends Component
 
     public function render(): View
     {
-        if (! $this->animate) {
-            $this->skipTransition();
-        }
-
         $user = $this->user();
         $data = $this->read();
         $drawn = $this->drawn($data);
 
         $this->sort = $user->queue_sort->value;
         $this->digest = $this->tab === 'encerrados' ? '' : $this->digestOf($data);
-        $this->drawnIds = array_values(array_map(intval(...), $drawn->modelKeys()));
+        $ids = array_values(array_map(intval(...), $drawn->modelKeys()));
+
+        // A View Transition só corre com 1 a 20 mudanças na lista; a conta usa os ids que a Fila já tem, sem consulta nova.
+        $changes = ListChange::count($this->drawnIds, $ids);
+        if (! $this->drawn || $changes < 1 || $changes > self::MAX_ANIMATED_CHANGES) {
+            $this->skipTransition();
+        }
+
+        $this->drawn = true;
+        $this->drawnIds = $ids;
         $this->unreadIds = array_values(array_map(intval(...), $drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->modelKeys()));
 
         return view('livewire.inbox.queue', [

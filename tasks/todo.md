@@ -149,12 +149,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 10, regra liberada pelo dono) uma classe pura em `app/Support` conta as mudanças entre a lista desenhada antes (`Queue::$drawnIds`, `#[Locked]`, gravada no `render` na ordem de `$data['list']`; os encerrados recentes não entram e não têm nome de transição) e a nova: cards que entraram, que saíram e que trocaram de posição (fora da maior subsequência que manteve a ordem, LIS). `Queue::render` só deixa a transição correr com **1 a 20 mudanças**. Pula no primeiro desenho, sem mudança (abrir ticket, selo que zera) e com mais de 20. Vale para tudo: tempo real, Encerrar, Transferir, Desfazer, Reabrir, aba, busca, etiqueta e ordem. Tirar `$animate` e `$arriving` do `SkipsUnseenTicketEvents` se a regra nova cobrir os mesmos casos. Manter todo `skipRender` de economia (evento que não muda a Fila não redesenha).
 
 **Critérios de aceite:**
-- [ ] Chegada em tempo real, Encerrar, Transferir, Desfazer e Reabrir com até 20 mudanças: o servidor não pula a transição
-- [ ] Primeiro desenho, re-render sem mudança e mais de 20 mudanças: pula
-- [ ] Nenhuma consulta a mais por evento (a conta usa os ids que a Fila já tem); `QueueRenderCountTest` e `InboxQueryCountTest` verdes
+- [x] Chegada em tempo real, Encerrar, Transferir, Desfazer e Reabrir com até 20 mudanças: o servidor não pula a transição
+- [x] Primeiro desenho, re-render sem mudança e mais de 20 mudanças: pula
+- [x] Nenhuma consulta a mais por evento (a conta usa os ids que a Fila já tem); `QueueRenderCountTest` e `InboxQueryCountTest` verdes
 
 **Verificação:**
-- [ ] `php artisan test --filter "InboxMotion|Queue|ListChange"`, depois a suíte inteira
+- [x] `php artisan test --filter "InboxMotion|Queue|ListChange"`, depois a suíte inteira
 - [ ] Chrome: duas abas (dois usuários), uma encerra e a outra vê o card sair
 
 **Testes que mudam:** `tests/Feature/Livewire/InboxMotionTest.php`. O `test_abrir_ticket_trocar_aba_e_buscar_nao_animam` se inverte na parte da Fila (trocar aba ou buscar com poucas mudanças anima) e vira data provider por ação: anima/pula. `test_a_mensagem_que_chega_anima_a_fila` entra no provider. Os testes da conversa não mudam. Teste unitário novo da contagem, com data provider (entrou, saiu, subiu do fim ao topo = 1, 21 mudanças, nenhuma). O `revisor-de-testes` confere se algum teste de `$arriving` perde prova de regra.

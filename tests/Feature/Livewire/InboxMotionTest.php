@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
@@ -94,33 +95,87 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t->call('loadOlder')));
     }
 
-    public function test_a_mensagem_que_chega_anima_a_fila(): void
+    /** Um ticket a mais na Fila da pessoa (mesmo canal e contato novos). */
+    private function outroTicket(): Ticket
     {
-        $this->assertFalse($this->pulou($this->entrada($this->queue())));
+        return Ticket::factory()->create([
+            'channel_id' => $this->ticket->channel_id,
+            'contact_id' => Contact::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $this->me->id,
+        ]);
     }
 
-    /** O fluxo real: o `message.created` de entrada não redesenha; o `ticket.updated` seguinte redesenha e anima. */
-    private function entrada(Testable $fila): Testable
+    /** Cada ação muda a Fila como o produto muda: o servidor só deixa animar com 1 a 20 mudanças. */
+    private function agir(string $acao, Testable $fila): Testable
     {
-        $fila->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $this->ticket->id, 'message_id' => 1, 'type' => 'message.created', 'direction' => 'in']);
-        $this->assertArrayNotHasKey('html', $fila->effects);
+        $evento = fn (int $id) => $fila->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $id]);
 
-        return $fila->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id]);
+        return match ($acao) {
+            'chegada' => $evento($this->outroTicket()->id),
+            'encerrar' => $this->encerrar($fila),
+            'reabrir' => $this->reabrir($fila),
+            'trocar de aba' => $fila->set('tab', 'encerrados'),
+            'buscar' => $fila->set('search', 'zzzz'),
+            'sem mudança' => $fila->call('$refresh'),
+            '21 chegadas' => $this->chegadas($fila, 21),
+        };
     }
 
-    public function test_abrir_ticket_trocar_aba_e_buscar_nao_animam(): void
+    private function encerrar(Testable $fila): Testable
+    {
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        return $fila->dispatch('ticket-moved');
+    }
+
+    private function reabrir(Testable $fila): Testable
+    {
+        $this->encerrar($fila);
+        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO]);
+
+        return $fila->dispatch('ticket-moved');
+    }
+
+    private function chegadas(Testable $fila, int $quantas): Testable
+    {
+        for ($i = 0; $i < $quantas; $i++) {
+            $this->outroTicket();
+        }
+
+        return $fila->call('$refresh');
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function acoesDaFila(): array
+    {
+        return [
+            'chegada em tempo real' => ['chegada', true],
+            'encerrar' => ['encerrar', true],
+            'reabrir' => ['reabrir', true],
+            'trocar de aba' => ['trocar de aba', true],
+            'buscar' => ['buscar', true],
+            'sem mudança' => ['sem mudança', false],
+            'mais de 20 mudanças' => ['21 chegadas', false],
+        ];
+    }
+
+    #[DataProvider('acoesDaFila')]
+    public function test_a_fila_anima_de_1_a_20_mudancas(string $acao, bool $anima): void
+    {
+        $fila = $this->queue();
+        $this->assertTrue($this->pulou($fila), 'o primeiro desenho nunca anima');
+
+        $this->assertSame($anima, ! $this->pulou($this->agir($acao, $fila)));
+    }
+
+    public function test_abrir_ticket_no_inbox_nao_anima(): void
     {
         $t = $this->inbox();
         $this->assertTrue($this->pulou($t));
 
         $this->assertTrue($this->pulou($t->call('select', $this->ticket->id)));
         $this->assertTrue($this->pulou($t->call('$refresh')));
-
-        $fila = $this->queue();
-        $this->assertTrue($this->pulou($fila));
-        $this->assertTrue($this->pulou($fila->set('tab', 'meus')));
-        $this->assertTrue($this->pulou($fila->set('search', 'maria')));
-        $this->assertTrue($this->pulou($fila->dispatch('echo-private:inbox,.ticket.updated')));
     }
 
     public function test_a_conversa_sem_mensagem_nova_nao_anima_e_com_mensagem_nova_anima(): void
