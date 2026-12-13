@@ -57,10 +57,11 @@ export function createCounter({ write, raf, cancel, reduced, duration }) {
             }
 
             const shape = { ...to, decimals: Math.max(from.decimals, to.decimals) };
+            const total = duration();
             let start = null;
             const step = (now) => {
                 start ??= now;
-                const progress = Math.min(1, (now - start) / duration());
+                const progress = Math.min(1, (now - start) / total);
 
                 if (progress >= 1) {
                     handle = null;

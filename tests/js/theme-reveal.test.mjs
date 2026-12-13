@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { centerOrigin, revealOrigin, shouldReveal } from '../../resources/js/theme-reveal.js';
+import { centerOrigin, installThemeReveal, revealOrigin, shouldReveal } from '../../resources/js/theme-reveal.js';
 
 const rect = { left: 100, top: 200, width: 40, height: 20 };
 
@@ -37,3 +37,58 @@ for (const [nome, [entrada, esperado]] of Object.entries(decisoes)) {
 test('centerOrigin: a paleta revela do centro da tela até o canto', () => {
     assert.deepEqual(centerOrigin({ width: 1000, height: 600 }), { x: 500, y: 300, radius: Math.hypot(500, 300) });
 });
+
+// O wrapper de `Flux.applyAppearance` com o <html> falso: o Livewire apaga a classe `dark` ao navegar, e o tema aplicado não pode depender dela.
+function montar({ escuro }) {
+    const ouvintes = {};
+    const classes = new Set(escuro ? ['dark'] : []);
+    const root = { classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c) }, style: { setProperty() {} } };
+    const aplicados = [];
+    const transicoes = [];
+    const win = {
+        innerWidth: 1000,
+        innerHeight: 600,
+        matchMedia: () => ({ matches: false }),
+        Flux: { applyAppearance: (aparencia) => aplicados.push(aparencia) },
+    };
+    const doc = {
+        documentElement: root,
+        addEventListener: (nome, fn) => { ouvintes[nome] = fn; },
+        startViewTransition: (fn) => {
+            transicoes.push(fn);
+            fn();
+
+            return { ready: Promise.resolve(), finished: Promise.resolve() };
+        },
+    };
+
+    globalThis.window = win;
+    installThemeReveal(win, doc);
+
+    const clicar = () => ouvintes.click({ clientX: 10, clientY: 10, detail: 1, target: { getBoundingClientRect: () => rect } });
+
+    return { win, root, aplicados, transicoes, clicar };
+}
+
+const navegacoes = {
+    'escuro, navega pelo menu, segue escuro: sem círculo': [true, 'dark', false],
+    'claro, navega pelo menu, segue claro: sem círculo': [false, 'light', false],
+    'escuro, troca para claro pelo controle: círculo': [true, 'light', true],
+    'claro, troca para escuro pelo controle: círculo': [false, 'dark', true],
+};
+
+for (const [nome, [escuro, aparencia, anima]] of Object.entries(navegacoes)) {
+    test(`installThemeReveal: ${nome}`, () => {
+        const { win, root, aplicados, transicoes, clicar } = montar({ escuro });
+
+        clicar();
+
+        // O Livewire troca de página e tira a classe; o Flux reaplica o tema salvo (o mesmo, no caso da navegação).
+        root.classList.remove('dark');
+        const reaplicar = anima ? aparencia : (escuro ? 'dark' : 'light');
+        win.Flux.applyAppearance(reaplicar);
+
+        assert.equal(transicoes.length, anima ? 1 : 0);
+        assert.deepEqual(aplicados, [reaplicar]);
+    });
+}

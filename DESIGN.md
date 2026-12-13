@@ -338,8 +338,8 @@ A bolha de mensagem tem a sua sombra fina (`0 1px .5px`), definida em `.bubble`.
 
 ## Motion
 
-O movimento só muda a forma de chegar ao estado final; layout, cor e texto ficam idênticos. Anima-se `transform` e
-`opacity` (a exceção é o `clip-path` do tema). Nada trava clique, tecla ou rolagem, e toda animação pode ser interrompida.
+O movimento só muda a forma de chegar ao estado final; layout, cor e texto ficam idênticos. Prefira `transform` e
+`opacity`; o que anima fora disso está nas Exceções. Nada trava clique, tecla ou rolagem, e toda animação pode ser interrompida.
 
 ### Tokens (`resources/css/app.css`, `@theme`)
 
@@ -349,8 +349,8 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
   no celular), círculo do tema, barra da restauração, contador.
 - `--ease-out` (`cubic-bezier(.22, 1, .36, 1)`): tudo que entra ou sai.
 - `--ease-spring` (`linear()` com sobra de uns 10%): o que o dedo move e volta (botão, pílula da aba, chevron).
-- Não há outra duração nem outra curva: ao animar algo novo, use estes tokens (`var(--duration-fast)` no CSS,
-  `duration-(--duration-fast) ease-(--ease-out)` no Tailwind). No JS, `motion.js` lê o token (`durationMedium`, `tokenMs`).
+- Ao animar algo novo, use estes tokens (`var(--duration-fast)` no CSS, `duration-(--duration-fast) ease-(--ease-out)` no
+  Tailwind). No JS, `motion.js` lê o token (`durationMedium`, `tokenMs`). Os usos antigos sem token estão nas Exceções.
 
 ### Reduced-motion
 
@@ -367,7 +367,7 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
 
 - Botão pressionado: `[data-flux-button]:active` (`app.css`) encolhe a 0,96. `press-feedback.js` marca `data-pressed` por
   `--duration-fast` no Enter, que não acende `:active` (o Espaço acende). Vale para todo `flux:button`, sem marcar nada.
-- Chevron: `rotate` com `duration-(--duration-fast) ease-(--ease-spring)` (`x-disclosure`, `x-chart-table`).
+- Chevron: `rotate` com `duration-(--duration-fast) ease-(--ease-spring)` (`x-disclosure`, `x-chart-table`; o do Histórico usa o padrão do Tailwind, ver Exceções).
 - Aba que desliza: `tab-indicator.js` (`Alpine.data('tabIndicator')`). No `flux:radio.group` segmented, ponha
   `x-data="tabIndicator"` e um `<span data-tab-indicator aria-hidden hidden wire:ignore>`.
   Fila, período de Relatórios e Densidade usam. O `wire:ignore` impede o morph de
@@ -408,15 +408,25 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
   reduced-motion ou com a aba escondida, o toast abre na hora; a aba escondida nunca anima (regra do navegador).
 - Saída do card: `vt-card-sai` (`scaleY` e opacidade); volta do Desfazer: o inverso. Os pares `:only-child` do `app.css`.
 
-### Exceções ao "só token"
+### Exceções
 
-Decididas pelo dono em 13/12/2026; fora disto, duração ou curva solta é erro.
+O que existe hoje e foge do token ou do "só `transform` e `opacity`". Ao animar algo novo, não siga estas; ao mexer em
+uma delas, prefira trazê-la para o token. Decididas pelo dono em 13/12/2026 (as quatro primeiras); as demais são o que o
+código já tinha, registrado pela sessão.
 
-- Folhas e painel do Histórico: a curva é o `ease-out` do CSS (`app.css`) e do `sheet-drag.js`; só o tempo vem do token.
+- Folhas e painel do Histórico: a curva é o `ease-out` do CSS (`app.css`) e do `sheet-drag.js`; o CSS usa o token de tempo,
+  mas o `sheet-drag.js` fixa `ANIMATION = 200` (ms) no código.
 - `x-collapse.duration.200ms` do compositor: modificador do Alpine, que não lê variável CSS.
-- Animações em laço: brilho do esqueleto (1,4 s), `flow-pulse` do canvas da Automação e o truque de 1 ms do
-  `.pending-skeleton`. A nota nova de colega pisca o fundo âmbar por 1,2 s (`nota-nova`, `--ease-out`).
-- O `clip-path` do círculo do tema: é o único movimento que não é `transform` nem `opacity`.
+- Animações em laço: brilho do esqueleto (1,4 s; `background-position`), `flow-pulse` do canvas da Automação (`box-shadow`) e o
+  truque de 1 ms do `.pending-skeleton`.
+- O `clip-path` do círculo do tema.
+- Pisca uma vez, registrado pela sessão: a nota nova de colega pisca o fundo âmbar por 1,2 s (`nota-nova`, `--ease-out`;
+  `background-color`).
+- Fora de `transform` e `opacity`: `width` da barra da restauração (`restore/progress`, `restore-progress.js`), `height` da onda
+  do áudio (`audio-player`) e `background-color` dos requisitos de senha (`transition-colors` em `x-password-rules`).
+- Sem token (150 ms e a curva padrão do Tailwind): chevron do Histórico, botão do áudio (`hover:scale-105`),
+  `transition-opacity` de `close` e `transfer` e `transition-colors` do 2FA. O editor do fluxo usa 0,12 s e 0,1 s
+  (`flow-editor/editor.js`). `animate-pulse` e `animate-spin` (Fila, compositor, tela de reinício) são laços do Tailwind.
 
 ## Shapes
 

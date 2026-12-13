@@ -1,7 +1,9 @@
 // Troca de tema em círculo: o tema novo se revela a partir do controle clicado (clip-path no snapshot novo da raiz, CSS em app.css).
-// Não mexe nos controles: o Flux chama `window.Flux.applyAppearance` a cada mudança de `$flux.appearance` (rádios de Aparência, menu do usuário,
-// paleta); aqui essa função é envolvida e, se um clique acabou de acontecer, a troca da classe `dark` roda dentro de uma View Transition.
-import { durationMedium, reducedMotion } from './motion.js';
+// Não mexe nos controles: o Flux guarda `window.Flux.applyAppearance` uma vez, no `alpine:init`, e a chama a cada mudança de `$flux.appearance`
+// (rádios de Aparência, menu do usuário, paleta). Aqui essa função é envolvida e, se um clique acabou de acontecer, a troca da classe `dark`
+// roda dentro de uma View Transition. Depende de este módulo carregar antes do `alpine:init` (módulo diferido roda antes de `Livewire.start()`).
+// Se o Flux mudar a API ou o módulo carregar tarde, nada quebra: sai sem envolver (ou o Flux chama a original) e a troca é seca, sem círculo.
+import { reducedMotion } from './motion.js';
 
 const RECENT_MS = 1000; // o clique que causou a troca e o `applyAppearance` do Flux saem quase juntos
 const SAME_GESTURE_MS = 50; // o clique que o label repassa ao rádio vem logo atrás do real (e sem posição): vale o primeiro
@@ -40,6 +42,8 @@ export function installThemeReveal(win, doc) {
     if (typeof apply !== 'function') return;
 
     let origin = null;
+    // O tema que já foi aplicado, guardado aqui: a classe `dark` do <html> não serve, o Livewire a apaga a cada `wire:navigate`.
+    let dark = doc.documentElement.classList.contains('dark');
 
     doc.addEventListener('click', (event) => {
         const now = Date.now();
@@ -61,8 +65,10 @@ export function installThemeReveal(win, doc) {
 
         origin = null;
 
-        const wasDark = root.classList.contains('dark');
+        const wasDark = dark;
         const willBeDark = appearance === 'system' ? win.matchMedia('(prefers-color-scheme: dark)').matches : appearance === 'dark';
+
+        dark = willBeDark;
 
         if (! point || ! shouldReveal({
             supported: typeof doc.startViewTransition === 'function',

@@ -463,7 +463,7 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 - [x] Toda afirmação da seção bate com o código (conferir arquivo por arquivo)
 - [x] Quem for animar algo novo acha o token e o padrão a reaproveitar sem ler o código
 
-**Verificação:** `revisor` confere a seção contra o diff das PRs 1 a 5.
+**Verificação:** `revisor` confere a seção contra o diff das PRs 1 a 5. (Revisão da PR 5 achou afirmações falsas; corrigidas no commit "correções da revisão da PR 5": exceções de propriedade, duração sem token e `sheet-drag.js` agora listadas.)
 **Testes que mudam:** nenhum.
 **Depende de:** 1 a 22
 **Arquivos:** `DESIGN.md`
