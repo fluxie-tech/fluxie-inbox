@@ -21,9 +21,11 @@ colors:
   ok: "#13703A"
   ok-soft: "#E5F4EB"
   warn: "#8A4B00"
+  warn-foreground: "#FFFFFF"
   warn-soft: "#FFF3D6"
   warn-line: "#E9B44C"
   danger: "#BE1E2D"
+  danger-foreground: "#FFFFFF"
   danger-soft: "#FDECEC"
   bot: "#6440C4"
   bot-soft: "#F0EBFF"
@@ -43,12 +45,15 @@ colors:
   accent-soft-dark: "#14284A"
   bubble-out-dark: "#1B3358"
   talk-dark: "#0D131D"
+  quote-dark: "#8DBBFF"
   ok-dark: "#5CD38C"
   ok-soft-dark: "#10291D"
   warn-dark: "#F4B547"
+  warn-foreground-dark: "#0D131D"
   warn-soft-dark: "#33260A"
   warn-line-dark: "#7A5714"
   danger-dark: "#FF7B7B"
+  danger-foreground-dark: "#1B0A0C"
   danger-soft-dark: "#3A1518"
   bot-dark: "#B9A4FF"
   bot-soft-dark: "#2A2147"
@@ -241,13 +246,26 @@ O sistema é **Flux 2 grátis (v2.22.0) + Tailwind 4 + Livewire 4 + Alpine**. Co
 
 ## Colors
 
-Neutros azulados para estrutura e texto. Um azul de ação (`accent`). Quatro cores de estado e uma da Automação, que sempre aparecem com texto ou ícone.
+Neutros azulados para estrutura e texto. Um azul de ação (`accent`). Três cores de estado, a da Lida e a da Automação, que sempre aparecem com texto ou ícone. Os valores do frontmatter são os de `resources/css/app.css` (`@theme` no claro, `.dark` no escuro) com a paleta Oceano.
 
 - **Azul Oceano** (`accent` `#1763D1`; escuro `#6FA8FF`): ação primária, seleção, não lidas e foco. `accent-content` é o texto, link, ícone e anel de foco de destaque. `accent-soft` é o fundo do item ativo.
 - **Bolha da equipe** (`bubble-out`): azul claro. A do cliente é `surface` com borda.
-- **Automação** (`bot`): violeta. É tudo o que a Automação disse ou fez.
+- **Automação** (`bot`): violeta no Oceano e ciano nas outras três paletas (ver "Cor do sistema"). É tudo o que a Automação disse ou fez.
 - **Lida** (`read`): azul-petróleo, longe do azul de ação.
 - **Estado:** `ok` (verde: conectado, dentro do SLA), `warn` (âmbar: SLA a 80 %, aviso e nota privada) e `danger` (vermelho: SLA estourado, erro, ação destrutiva). Cada um tem a sua versão `-soft` de fundo.
+
+### Cor do sistema
+
+O administrador escolhe a cor de destaque em Configuração › Empresa (`AccentPalette`, gravada em `company.accent_palette`), e ela vale para todos. O `<html>` leva `data-accent` e a `<meta name="theme-color">` clara segue o `accent` da paleta (`partials/head.blade.php`). Quem escolhe vê a mudança na hora; os demais, na próxima navegação. Sem escolha ou com valor inválido, vale o Oceano.
+
+| Paleta | `accent` claro / escuro | `bot` claro / escuro |
+|---|---|---|
+| Oceano (padrão) | `#1763D1` / `#6FA8FF` | `#6440C4` / `#B9A4FF` |
+| Índigo | `#4F39F6` / `#7C86FF` | `#0A6C7D` / `#4FD0E0` |
+| Roxo | `#9810FA` / `#C27AFF` | `#0A6C7D` / `#4FD0E0` |
+| Fúcsia | `#C800DE` / `#ED6AFF` | `#0A6C7D` / `#4FD0E0` |
+
+Cada paleta é um par de blocos `[data-accent="x"]` e `.dark[data-accent="x"]` no `app.css`, e troca os mesmos 9 tokens: `accent`, `accent-hover`, `accent-content`, `accent-foreground`, `accent-soft`, `bubble-out`, `quote`, `bot` e `bot-soft`. A Automação vai para o ciano nas três paletas novas porque o violeta dela ficaria perto demais do destaque. Estado (`ok`, `warn`, `danger`) e `read` não mudam com a paleta. O `theme-color` escuro é fixo em `#0D131D`. O `ThemeTokensTest` mede os pares de cada paleta e confere o `theme-color` com o CSS.
 
 ### Named Rules
 

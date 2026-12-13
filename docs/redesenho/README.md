@@ -31,7 +31,7 @@ Neste pacote, tudo o que é decisão está escrito, então dá para implementar 
 | `docs/redesenho/02-componentes.md` | Componente → Flux ou próprio, com medidas e estados | Implementar ou ajustar cada componente |
 | `docs/redesenho/03-telas.md` | Mudanças de layout e de fluxo, tela por tela, com os estados de cada uma | Aplicar tela a tela |
 | `docs/redesenho/04-ideias.md` | As 7 funções novas: comportamento, arquivos, dados e testes | Uma PR por ideia |
-| `DESIGN-novo.md` | Texto novo do design system; está em `docs/redesenho/DESIGN-novo.md` | Substitui o `DESIGN.md` da raiz só no fim do redesenho |
+| `DESIGN.md` (raiz) | Design system. Era o `docs/redesenho/DESIGN-novo.md`; virou o `DESIGN.md` da raiz em 13/12 (Fase 6). O histórico do `DESIGN-novo.md` está em `git log -- docs/redesenho/DESIGN-novo.md`. | Já substituiu o antigo; manter igual ao código |
 | `public/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `site.webmanifest` | Ícone do app | Substituem os arquivos do Laravel em `public/`. Ligar o manifest no `<head>` (ver `03-telas.md`, “Shell”). |
 
 ## Ordem de implementação (uma PR por item)
@@ -44,7 +44,7 @@ Neste pacote, tudo o que é decisão está escrito, então dá para implementar 
 6. **Celular do Inbox.** Fila → conversa → detalhes em folha.
 7. **Demais telas**, na ordem de `03-telas.md`.
 8. **Ideias**, uma PR cada, na ordem de `04-ideias.md`.
-9. **DESIGN.md novo.** Vai junto da PR 1 ou da última; o que importa é que ele descreva o que está no código.
+9. **DESIGN.md novo.** (feito em 13/12, Fase 6) Vai junto da PR 1 ou da última; o que importa é que ele descreva o que está no código.
 
 ## Regras que não mudam
 
