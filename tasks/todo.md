@@ -2895,3 +2895,126 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 - [x] M-3: plano, `docs/redesenho/04-ideias.md` (seção 7) e `docs/automacao-e-ia.md` registram que `PanelEcho::match` e `StoreInbound` também precisam olhar a origem quando a IA vier (nada implementado).
 - [x] M-4 (decidido pela sessão, a confirmar com o dono): `DefaultWorkflow` usa `{{espera}}` no aviso da fila; só instalação nova, fluxos salvos não mudam.
 - [x] M-5: degraus mantidos (1, 5, 10, 15, 30, 60 min), como na especificação.
+
+# Tarefas: Fase 6 — DESIGN.md, PRODUCT.md, mapa da IA e pendências de acessibilidade
+
+Plano e decisões: `tasks/plan.md`, seção "Fase 6" no topo. Branch `docs/fase-6`. Skills: `frontend-ui-engineering` + `accessibility-engineering` em 126–127; `documentation-and-adrs` em 128–132 (131 é o mapa da IA, 132 o `PRODUCT.md`). Comandos: `php artisan test --filter …`, `vendor/bin/phpstan analyse` (config inteira), `vendor/bin/pint --test`, `npm run build`. Conferir no Chrome local antes do build.
+
+## Tarefa 126: Medir a área de toque dos achados do staging e corrigir o que falhar
+**Descrição:** No Chrome local, a 390 px **com toque emulado** (`hover: none` e `pointer: coarse`; sem isso vale o alvo de 24 px do mouse), medir a área que recebe o toque, não a caixa. Os números do staging vieram do pedido do dono; o relatório da conferência não foi achado no repositório. Para cada alvo: `document.elementFromPoint` no centro ± 22 px na vertical e na horizontal (até a largura que o alvo tem) deve devolver o próprio alvo ou um filho dele. Alvos: switch "Assinar com o nome de quem enviou" (Configuração › Empresa), "N fora do SLA" (topo da Fila), abas Mensagem/Nota privada (compositor) e **todo controle focável do cabeçalho da Fila e de dentro do popover de filtro** (abas, funil, Automação, campo e opções do `x-tag-picker`, hoje `min-h-8`), com caixa e área de toque de cada um. Corrigir só o que falhar, no bloco `@media (hover: none)` do `app.css` (linhas ~999–1052) e com o padrão que ele já usa. Opção de lista cresce de verdade (`min-height: 2.75rem`), sem `::before`, para não cobrir a vizinha.
+**Critérios:**
+- [ ] Tabela no relatório da tarefa: alvo, caixa (largura x altura) e área de toque medida, antes e depois.
+- [ ] Todos os alvos da lista com área de toque ≥ 44 x 44 (ou 44 de altura na largura toda, para opção de lista) com toque emulado; no desktop (1280, mouse), nada muda de tamanho.
+- [ ] Nenhum `::before` novo cobre um alvo vizinho (`elementFromPoint` no vizinho continua devolvendo o vizinho).
+- [ ] Se nada falhar, nenhum CSS entra: o relatório registra os números e diz que o achado do staging era a caixa (ou o mouse), não a área de toque.
+**Verificação:** Chrome local a 390 com toque e a 1280 sem toque, claro e escuro; `npm run build`; `php artisan test --filter=ViewConventions`.
+**Arquivos:** `resources/css/app.css` (só se algo falhar); `resources/views/components/tag-picker.blade.php` só se a classe precisar de um gancho (`data-*`).
+**Testes que mudam:** nenhum (estilo não leva teste, pelo `CLAUDE.md`).
+**Depende de:** nada
+**Tamanho:** S
+
+## Tarefa 127: Encerrar e Transferir: escolha visível no alto contraste
+**Descrição:** (P1) acrescentar ao `$card` de `partials/close.blade.php:5` e `partials/transfer.blade.php:8` as classes que a Cor do sistema usa: `forced-colors:has-checked:outline-4 forced-colors:has-checked:outline-[Highlight]`. O rádio nativo continua visível, e o ponto dele é o sinal que não depende de cor. Pelo pedido do dono (B, padrão da P1) entra também o check no canto (`svg` com `peer-checked:block`, rádio com `peer`, como em `settings/company.blade.php:29`), e o cartão ganha `relative`. Se o dono responder A, o check fica de fora. Sem Alpine novo.
+**Critérios:**
+- [ ] Com `forced-colors: active` emulado (DevTools › Rendering), o cartão escolhido tem contorno visível em Encerrar (motivo) e em Transferir (setor e pessoa); o não escolhido, não.
+- [ ] Sem alto contraste, claro e escuro, o cartão escolhido mostra o check (com B) e nada mais muda; foco por teclado (setas no grupo de rádios) segue com o anel.
+- [ ] Transferir: trocar de setor recria os rádios de pessoa e o contorno acompanha o escolhido (o morph do comentário da linha 40).
+**Verificação:** Chrome local a 1280 e a 390 (folha), claro, escuro e alto contraste emulado; `php artisan test --filter='CloseWithSummary|ClaimAndClose|SetUserCanTransfer|TransferDeadlock'` (regressão, sem caso novo); `npm run build`.
+**Arquivos:** `resources/views/livewire/inbox/partials/close.blade.php`, `resources/views/livewire/inbox/partials/transfer.blade.php`
+**Testes que mudam:** nenhum.
+**Depende de:** P1 (sem resposta, vale o pedido: B)
+**Tamanho:** S
+
+### Checkpoint AW (126 e 127): acessibilidade
+- [ ] Suíte inteira, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test` e `npm run build` verdes.
+- [ ] `conferente-visual` a 390 **com toque emulado** e a 1280, claro e escuro, mais alto contraste emulado em Encerrar e Transferir; console limpo. O pedido diz para medir a área de toque, não a caixa.
+
+## Tarefa 128: `DESIGN.md` novo na raiz: mover, tokens e Cor do sistema
+**Descrição:** (decisão 1) `git mv -f docs/redesenho/DESIGN-novo.md DESIGN.md` num commit só (o texto do pacote, sem ajuste), para o diff do ajuste, nos commits seguintes, ficar legível. O `-f` sobrescreve: o `--follow` não atravessa para o histórico do `DESIGN-novo.md`, que fica em `git log -- docs/redesenho/DESIGN-novo.md`. Depois:
+- **Frontmatter:** cada par token→valor, nos dois temas, confere com o bloco certo do `app.css` (`@theme`, `.dark` e os quatro `[data-accent]`, claro e escuro). Corrigir o que divergir, a favor do código.
+- **Colors:** subseção "Cor do sistema" com as 4 paletas (`AccentPalette`: Oceano, que é o padrão, Índigo, Roxo e Fúcsia; blocos `[data-accent]` do `app.css` ~508–595). Diz que o administrador escolhe em Configuração › Empresa, que vale para todos, que `data-accent` fica no `<html>` e muda também o `theme-color`, e que a Automação (`bot`/`bot-soft`) vai para o ciano nas três paletas novas e só fica violeta no Oceano (Ideia 5, neste plano); os avisos mantêm as cores próprias.
+- `docs/redesenho/README.md`: a linha do `DESIGN-novo.md` passa a dizer que ele virou o `DESIGN.md` da raiz em 13/12 (Fase 6), e o item 9 da ordem é marcado como feito.
+**Critérios:**
+- [ ] `docs/redesenho/DESIGN-novo.md` não existe mais; a troca é um commit próprio.
+- [ ] Todo hex do frontmatter existe no `app.css` (comando abaixo sem saída; prova presença, não o par) e cada par token→valor foi conferido por bloco, com a tabela no relatório.
+- [ ] Nenhuma referência viva a `DESIGN-novo.md` fora do histórico (`grep -rn DESIGN-novo docs README.md .claude` só acha a nota do README do pacote).
+**Verificação:** `for h in $(awk '/^---$/{n++; next} n==1' DESIGN.md | grep -oiE '#[0-9a-f]{6}' | sort -u); do grep -qi "$h" resources/css/app.css || echo "falta $h"; done`; `php artisan test --filter='ThemeTokens|ViewConventions'`.
+**Arquivos:** `DESIGN.md`, `docs/redesenho/DESIGN-novo.md` (sai), `docs/redesenho/README.md`
+**Depende de:** AW
+**Tamanho:** S
+
+## Tarefa 129: `DESIGN.md`: tipografia, layout, movimento e componentes como estão no código
+**Descrição:** (decisão 2) revisar as seções Typography, Layout, Elevation, Motion, Shapes e Components contra o código, com a fonte de cada afirmação:
+- regras nomeadas do `DESIGN.md` antigo que ainda valem seguem com o mesmo nome (no mínimo "The Mono Is Code Rule", citada em `tests/Unit/ViewConventionsTest.php:255`);
+- seções que só o antigo tem (Cards/Containers, Inputs/Fields, Navigation) entram no que ainda for verdade (`x-panel`, `settings-page` com 640/720 px, menu lateral, barra de baixo no celular);
+- Layout: celular 390 no escopo, Fila → conversa → detalhes em folha (`.sheet`, até 640 px entre 640 e 1023), flyouts (`x-flyout-close`), diálogos que viram folha;
+- Components: selo de estado com ícone (`TicketStatus::icon`), segmentado, menu, toast com "Desfazer" (6 s), diálogo de confirmação, paleta Ctrl+K com o grupo "Ações".
+**Critérios:**
+- [ ] Nenhuma frase descreve componente ou medida que o código não tem (conferido por `codegraph explore` ou grep de cada item; a lista das consultas vai no relatório).
+- [ ] O que o pacote pedia e não foi feito sai do texto ou vira "não feito", sem ficar descrito como existente.
+- [ ] Linhas de prosa até ~125 caracteres.
+**Verificação:** leitura contra o código; `php artisan test --filter=ViewConventions`.
+**Arquivos:** `DESIGN.md`; `tests/Unit/ViewConventionsTest.php` (só o comentário, se o nome da regra mudar)
+**Depende de:** 128
+**Tamanho:** M
+
+## Tarefa 130: `DESIGN.md`: padrões de interação, acessibilidade e CSP
+**Descrição:** seção nova (ou dentro de Components) com o que é padrão da casa:
+- **Carregamento:** `x-loading-region` (esmaece em 100 ms; esqueleto só depois de 1 s, `.longest`, sem pulo de altura; `role="status"` irmão, fora do `aria-busy`); `skeleton-rows`, `conversation-skeleton` (coluna `inert` enquanto o esqueleto cobre) e `flow-canvas-skeleton`; `.skeleton` com contorno em `forced-colors`.
+- **Atalhos:** atalhos da Fila (`queue-keys.js`, preferência em Minha conta › Aparência, diálogo "?"), Ctrl+K.
+- **Acessibilidade:** alvos de 24 px no mouse e 44 no toque, por `@media (hover: none)` e `::before` transparente sem mudar o desenho (resultado da 126); foco de 2 px `accent-content`; estado nunca só por cor (selo com ícone, rádio visível ou check, `forced-colors` como na 127); `prefers-reduced-motion`.
+- **CSP:** build do Alpine com CSP, uma instrução por expressão; nada de `style`/script inline nem serviço de terceiros.
+- Do's and Don'ts atualizados com esses padrões.
+**Critérios:**
+- [ ] Cada padrão cita o componente ou arquivo que o implementa, e o nome confere com o código.
+- [ ] O texto do `DESIGN.md` e o de `docs/redesenho/README.md` ("Regras que não mudam") não se contradizem.
+**Verificação:** leitura contra o código.
+**Arquivos:** `DESIGN.md`
+**Depende de:** 126, 127, 129
+**Tamanho:** M
+
+### Checkpoint AX (128 a 130): DESIGN.md
+- [ ] `revisor` lê o `DESIGN.md` contra o código (amostra de 10 afirmações com fonte, todos os hex e as 4 paletas) e relata o que diverge.
+
+## Tarefa 131: Mapa dos pontos de encaixe da IA em `docs/automacao-e-ia.md`
+**Descrição:** seção nova "Onde a IA encaixa no código (mapa de 13/12)", depois de "Regras para a IA", com a tabela do plano (seção "Mapa da IA"): ponto, arquivo:símbolo, hoje, quando a IA vier e risco. Mais a regra de leitura (`match` sem `default` é seguro; comparação com `BOT`/`PAINEL` e lista de exclusão são o risco). A linha "Outras comparações com a origem" vira uma lista com uma linha por arquivo: o que ele decide hoje e a pergunta que a IA levanta ("automática como `BOT`?" ou "terceiro caso?"). Além do grep pelo enum, uma varredura por valor cru (`'bot'`, `'pendente'`, `'fora_do_painel'`, `'painel'`, `whereIn('origin'`, `closed_reason`, SQL em `selectRaw`/`whereRaw`) em `app/`, `resources/views` e `resources/js`; o que achar entra na lista. Nada é implementado.
+**Critérios:**
+- [ ] Os pontos pedidos estão no mapa: `BotEntry`; status pendente/triagem; `NoteOrigin`; `MessageOrigin` (`countsAsHumanReply`, `PanelEcho::match`, `StoreInbound`); `MessageAuthor`; ator dos eventos (`actor_user_id` → `actor_origin`); Auditoria (`actor_label`: já aceita ator não humano); relatórios por responsável (resolvido e assistido pela IA); `{{espera}}`.
+- [ ] Todo arquivo:símbolo citado existe (`codegraph explore` com os nomes; consultas listadas no relatório) e as linhas citadas conferem.
+**Verificação:** leitura; `codegraph explore "<símbolos da tabela>"`.
+**Arquivos:** `docs/automacao-e-ia.md`
+**Depende de:** nada (pode ir em paralelo à 126; vem antes da 132, que aponta para ela)
+**Tamanho:** S
+
+## Tarefa 132: `PRODUCT.md` atualizado
+**Descrição:** manter o marcador `impeccable:product-schema` e o formato. Mudar:
+- Users: o atendente usa no computador **e no celular**;
+- Operating Context: celular no escopo (390 px de referência, Inbox com folhas); sai "Celular fora do escopo";
+- Accessibility: WCAG 2.2 AA no desktop e no celular, alvo de 24 px no mouse e 44 no toque, estado nunca só por cor;
+- Capabilities: o que já foi entregue (desfazer transferir/encerrar, reabrir com o mesmo protocolo, atalhos da Fila, ações no Ctrl+K, cor do sistema com 4 paletas, `{{espera}}` na Automação);
+- IA: depois da v1, com as regras de `docs/automacao-e-ia.md` em resumo (três autores, dois modos, fora da conta de resposta humana, métricas separadas) e o link para o mapa da 131; o aviso ao cliente segue decisão em aberto.
+**Critérios:**
+- [ ] Nenhuma frase diz que o celular está fora do escopo ou que a meta vale só no desktop.
+- [ ] Cada ideia entregue citada existe na `main` (PRs #224, #226, #227, #228 e #229).
+- [ ] Nada inventado na "Evidence on Hand" (sem número de cliente nem depoimento).
+**Verificação:** leitura; `grep -n "fora do escopo\|em desktop" PRODUCT.md` sem resultado.
+**Arquivos:** `PRODUCT.md`
+**Depende de:** 130 (mesmo vocabulário de acessibilidade) e 131 (link para o mapa)
+**Tamanho:** S
+
+## Tarefa 133: Higiene: "Para depois" entregues e bancos de teste locais
+**Descrição:**
+- `tasks/todo.md`: os dois itens de "Para depois (anotado pelo dono em 12/12)" foram entregues na PR A (#222, `dacd683a`). Marcar `[x]` com "(entregue no #222)", e também a linha "Marcar os dois itens de 'Para depois (12/12)'…" do checkpoint final da PR A. Só marcar; nenhum texto antigo é reescrito.
+- **Máquina local, não é código:** `psql -l` (ou `docker exec` no Postgres local) e listar `fluxie_dev_test_1` a `_4`. Se existirem e nenhum `php artisan test --parallel` estiver rodando, `dropdb` em cada um (o paratest recria quando precisa). O resultado vai no relatório da tarefa; nada no repositório muda.
+**Critérios:**
+- [ ] Os dois itens e a linha do checkpoint marcados, com a PR citada.
+- [ ] Relatório diz quais bancos existiam e quais foram apagados.
+**Verificação:** `grep -n "Para depois" -A3 tasks/todo.md`; `psql -l | grep fluxie_dev_test` sem saída.
+**Arquivos:** `tasks/todo.md`
+**Depende de:** nada
+**Tamanho:** S
+
+### Checkpoint AY (131 a 133), final da Fase 6
+- [ ] Suíte inteira, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test` e `npm run build` verdes.
+- [ ] `revisor` (Opus) no diff da PR: `DESIGN.md`, `PRODUCT.md` e o mapa contra o código; CSS e blade da 126 e da 127.
+- [ ] Abrir a PR quando o dono pedir.
