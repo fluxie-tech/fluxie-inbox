@@ -8,19 +8,19 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 
 ## PR A: índices (E1), branch `perf/indices-postgres`
 
-## Tarefa 1: Migration dos três índices e teste de existência e predicado
+## Tarefa 1 (concluída): Migration dos três índices e teste de existência e predicado
 
 **Descrição:** uma migration nova (`database/migrations/<data do dia>_000001_add_queued_protocol_media_indexes.php`) no padrão de `2026_12_09_000001_add_lookup_indexes.php`: `$withinTransaction = false`, lista nome → definição, apaga antes o índice inválido de um `concurrently` interrompido, cria com `create index concurrently if not exists`; `down()` com `drop index concurrently if exists`. Índices: `messages_queued_channel_id_idx ON messages (channel_id, id) WHERE delivery_status = 'queued'` (`DrainOutbox::expire/waiting`, `SendTicketMessage::waitingAhead`); `tickets_protocol_trgm ON tickets USING gin (protocol gin_trgm_ops)` (Palette, `TicketTextSearch`, Histórico); `messages_media_unpurged_idx ON messages (id) WHERE type = 'media' AND media_path IS NULL AND media_purged_at IS NULL` (segunda passada do `app:purge-media`). Comentário de uma linha por índice dizendo a consulta que atende, como na migration de 09/12.
 
 **Critérios de aceite:**
-- [ ] Depois do `migrate`, os três existem e são válidos (`pg_index.indisvalid`)
-- [ ] Um teste com data provider (três cenários) confere o `indexdef` de `pg_indexes`: no `queued`, as colunas `(channel_id, id)` e o trecho `'${DeliveryStatus::QUEUED->value}'` interpolado do enum (só o literal: o Postgres reescreve com `::text`); no de mídia, `'media'` (o código usa o literal; não criar constante), `media_path IS NULL` e `media_purged_at IS NULL`; no de protocolo, `gin` e `gin_trgm_ops`
-- [ ] `migrate:rollback --step=1` remove os três e o `migrate` seguinte os recria
+- [x] Depois do `migrate`, os três existem e são válidos (`pg_index.indisvalid`)
+- [x] Um teste com data provider (três cenários) confere o `indexdef` de `pg_indexes`: no `queued`, as colunas `(channel_id, id)` e o trecho `'${DeliveryStatus::QUEUED->value}'` interpolado do enum (só o literal: o Postgres reescreve com `::text`); no de mídia, `'media'` (o código usa o literal; não criar constante), `media_path IS NULL` e `media_purged_at IS NULL`; no de protocolo, `gin` e `gin_trgm_ops`
+- [x] `migrate:rollback --step=1` remove os três e o `migrate` seguinte os recria
 
 **Verificação:**
-- [ ] `php artisan test --filter PostgresIndexesTest`, depois `php artisan test --parallel`
-- [ ] `node .github/scripts/migration-guard.mjs database/migrations/<arquivo novo>` sem erro (só adição)
-- [ ] Pint e PHPStan verdes (a migration está no escopo do PHPStan)
+- [x] `php artisan test --filter PostgresIndexesTest`, depois `php artisan test --parallel`
+- [x] `node .github/scripts/migration-guard.mjs database/migrations/<arquivo novo>` sem erro (só adição)
+- [x] Pint e PHPStan verdes (a migration está no escopo do PHPStan)
 
 **Depende de:** nada
 **Arquivos:** a migration nova, `tests/Feature/Database/PostgresIndexesTest.php` (novo)
