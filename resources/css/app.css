@@ -718,6 +718,36 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
 ::view-transition-new(*.queue-card):only-child { animation: vt-card-volta var(--duration-fast) var(--ease-out) both; }
 @keyframes vt-card-sai { to { opacity: 0; transform: scaleY(0.6); } }
 @keyframes vt-card-volta { from { opacity: 0; transform: scaleY(0.6); } }
+/* Sem `view-transition-group` (só o Chromium tem) o contêiner não corta e o card vazaria por cima do cabeçalho: cards e bolhas sem animação.
+   Fica depois das regras de cards e bolhas e antes das de nome próprio (conversa, livewire-navigate): elas têm especificidade maior e seguem animando no Safari e no Firefox. */
+@supports not (view-transition-group: contain) {
+    ::view-transition-group(*),
+    ::view-transition-old(*.queue-card):only-child,
+    ::view-transition-new(*.queue-card):only-child,
+    ::view-transition-new(*):only-child { animation: none; }
+}
+/* Primeiros passos: o conteúdo do passo (wire:transition.navigate) desliza no sentido da navegação, marcado em <html data-slide> por slide-direction.js.
+   Reduced-motion: o Livewire já troca a página sem transição. */
+@media (prefers-reduced-motion: no-preference) {
+    ::view-transition-group(livewire-navigate) { animation: none; }
+    ::view-transition-old(livewire-navigate) { animation: vt-slide-out-left var(--duration-medium) var(--ease-out) both; }
+    ::view-transition-new(livewire-navigate) { animation: vt-slide-in-right var(--duration-medium) var(--ease-out) both; }
+    html[data-slide="back"]::view-transition-old(livewire-navigate) { animation-name: vt-slide-out-right; }
+    html[data-slide="back"]::view-transition-new(livewire-navigate) { animation-name: vt-slide-in-left; }
+}
+@keyframes vt-slide-in-right { from { opacity: 0; transform: translateX(24px); } }
+@keyframes vt-slide-in-left { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes vt-slide-out-left { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes vt-slide-out-right { to { opacity: 0; transform: translateX(24px); } }
+/* Celular: a conversa entra da direita ao abrir e sai para a direita ao voltar à Fila (Inbox::render manda forward/backward; o clique no card, em open-ticket.js).
+   Só a coluna da conversa tem nome (a Fila e o que há dentro da conversa saem do desenho: trocam na hora). Com a coluna dos dois lados (troca de conversa, esqueleto que vira conversa, desktop) nada anima. */
+html:active-view-transition-type(forward, backward) #conversa { view-transition-name: conversa; }
+html:active-view-transition-type(forward, backward) :is(.vt-queue-list, .vt-talk-list, [wire\:transition]:not(#conversa)) { view-transition-name: none !important; }
+::view-transition-group(conversa), ::view-transition-old(conversa), ::view-transition-new(conversa) { animation: none; }
+@media (max-width: 63.999rem) {
+    ::view-transition-new(conversa):only-child { animation: vt-slide-in-right var(--duration-medium) var(--ease-out) both; }
+    ::view-transition-old(conversa):only-child { animation: vt-slide-out-right var(--duration-medium) var(--ease-out) both; }
+}
 /* Estado vazio: sobe (translateY e opacidade) depois que a lista colapsa, daí o atraso de uma duração. Sem movimento, aparece de uma vez. */
 @media (prefers-reduced-motion: no-preference) {
     [data-empty-state] { transition: opacity var(--duration-fast) var(--ease-out) var(--duration-fast), translate var(--duration-fast) var(--ease-out) var(--duration-fast); }
@@ -726,13 +756,6 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
 /* Nota nova de colega: o fundo âmbar sai de um tom mais forte em 1,2 s. Reduced-motion zera a animação (regra global). */
 [data-new-note] { animation: nota-nova 1200ms var(--ease-out) both; }
 @keyframes nota-nova { from { background-color: var(--color-warn-line); } }
-/* Sem `view-transition-group` o contêiner não corta e o card vazaria por cima do cabeçalho: sem animação. */
-@supports not (view-transition-group: contain) {
-    ::view-transition-group(*),
-    ::view-transition-old(*),
-    ::view-transition-new(*),
-    ::view-transition-new(*):only-child { animation: none !important; }
-}
 
 @layer base {
     /* Anel de foco do teclado: a cor de texto da marca (legível nos dois temas). Em `base` para os utilitários do Flux (`outline-hidden`) ainda vencerem. */

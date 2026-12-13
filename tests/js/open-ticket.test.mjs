@@ -7,10 +7,17 @@ const listeners = {};
 const windowListeners = {};
 const originals = { document: globalThis.document, window: globalThis.window };
 
-globalThis.document = { addEventListener: (event, handler) => { listeners[event] = handler; } };
+const transitions = [];
+globalThis.document = {
+    addEventListener: (event, handler) => { listeners[event] = handler; },
+    startViewTransition: (config) => { transitions.push(config); },
+};
+let narrow = false;
 globalThis.window = {
+    matchMedia: () => ({ matches: narrow }),
     addEventListener: (event, handler) => { windowListeners[event] = handler; },
     Alpine: {
+        nextTick: async () => {},
         store: (name, obj) => {
             if (obj === undefined) return stores[name];
             stores[name] = obj;
@@ -19,7 +26,7 @@ globalThis.window = {
     },
 };
 
-await import('../../resources/js/open-ticket.js');
+const { skipsTransition } = await import('../../resources/js/open-ticket.js');
 listeners['alpine:init']();
 
 after(() => {
@@ -101,4 +108,92 @@ test('pending: o card clicado espera a confirmação do servidor; confirmar ou a
 
     store.set(null);
     assert.equal(store.pending, false);
+});
+
+test('abrir a conversa a partir da Fila no celular troca a tela dentro de uma transição forward; fora disso troca direto', async () => {
+    const store = stores.openTicket;
+    transitions.length = 0;
+
+    store.set(null);
+    store.open(5, cartao(false));
+    assert.equal(store.id, 5);
+    assert.equal(transitions.length, 0);
+
+    narrow = true;
+    store.set(null);
+    store.open(6, cartao(false));
+    assert.equal(store.id, null);
+    assert.deepEqual(transitions[0].types, ['forward']);
+    await transitions[0].update();
+    assert.equal(store.id, 6);
+    assert.equal(store.slid, true);
+
+    narrow = false;
+});
+
+test('skipsTransition: a resposta perde a transição se o clique já deslizou ou se a tela é larga; sem transição, nada a pular', () => {
+    const cenarios = [
+        { slid: true, narrow: true, transition: { type: 'forward' }, esperado: true },
+        { slid: false, narrow: false, transition: { type: 'forward' }, esperado: true },
+        { slid: false, narrow: true, transition: { type: 'backward' }, esperado: false },
+        { slid: true, narrow: true, transition: undefined, esperado: false },
+        { slid: false, narrow: false, transition: undefined, esperado: false },
+    ];
+
+    for (const { esperado, ...entrada } of cenarios) {
+        assert.equal(skipsTransition(entrada), esperado, JSON.stringify(entrada));
+    }
+});
+
+test('erro que chega antes do primeiro quadro: o update tardio não prende a conversa', async () => {
+    const store = stores.openTicket;
+    transitions.length = 0;
+    narrow = true;
+
+    let falha;
+    globalThis.window.Livewire = {
+        hook: (nome, callback) => callback({ component: { name: 'inbox.inbox', $wire: { ticketId: null } }, fail: (cb) => { falha = cb; } }),
+        interceptMessage: () => {},
+    };
+    listeners['livewire:init']();
+    store.set(null);
+    store.open(6, cartao(false));
+    falha(); // o erro chegou antes do primeiro quadro
+    await transitions[0].update();
+    delete globalThis.window.Livewire;
+
+    assert.equal(store.id, null);
+    assert.equal(store.pending, false);
+
+    narrow = false;
+});
+
+test('celular: abrir leva o foco ao título da conversa e voltar o leva ao card de onde veio; no desktop o foco não se mexe', async () => {
+    const store = stores.openTicket;
+    const focados = [];
+    globalThis.document.querySelector = (seletor) => ({ focus: () => focados.push(seletor) });
+    const cenarios = [
+        { narrow: true, passos: ['abre', 'volta'], esperado: ['[data-testid="header-title"]', '[wire\\:key="ticket-5"]'] },
+        { narrow: false, passos: ['abre', 'volta'], esperado: [] },
+        { narrow: true, passos: ['carga'], esperado: [] },
+    ];
+
+    for (const { narrow: estreito, passos, esperado } of cenarios) {
+        narrow = estreito;
+        focados.length = 0;
+        store.set(null);
+        transitions.length = 0;
+
+        for (const passo of passos) {
+            if (passo === 'abre') { store.open(5, cartao(false)); if (transitions.length) await transitions[0].update(); store.set(5); }
+            if (passo === 'volta') store.set(null);
+            if (passo === 'carga') store.set(5);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+
+        assert.deepEqual(focados, esperado, JSON.stringify({ estreito, passos }));
+    }
+
+    narrow = false;
+    delete globalThis.document.querySelector;
 });

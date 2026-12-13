@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+// Alpine.data capturado do módulo, com o mínimo de DOM para o componente rodar.
+let factory;
+let commitHook;
+let observed;
+let active;
+const body = {};
+globalThis.MutationObserver = class { constructor(cb) { observed = cb; } observe() {} };
+globalThis.window = { Alpine: { data: (name, f) => { factory = f; } }, Livewire: { hook: (name, cb) => { commitHook = cb; } } };
+globalThis.document = {
+    body,
+    get activeElement() { return active; },
+    addEventListener: (name, cb) => { if (name === 'alpine:init') cb(); },
+};
+await import('../../resources/js/keep-row-focus.js');
+
+function setup() {
+    const focused = [];
+    const buttons = {
+        'a|down': { disabled: false, focus: () => { focused.push('a|down'); active = buttons['a|down']; } },
+    };
+    const row = factory();
+    row.$el = { querySelector: (q) => (q.includes('data-move-id="a"][data-move-dir="down"') ? buttons['a|down'] : null) };
+    row.init();
+    const click = () => row.remember({ target: { closest: () => ({ dataset: { moveId: 'a', moveDir: 'down' } }) } });
+    const request = () => { let done; commitHook({ respond: (cb) => { done = cb; } }); return done; };
+    return { row, focused, click, request };
+}
+
+// Três Enter seguidos em Setores: o foco cai no body a cada morph e tem de voltar ao botão, mesmo com a resposta anterior já dada.
+test('keepRowFocus: o botão guardado sobrevive a respostas em sequência e devolve o foco a cada morph', async () => {
+    const { row, focused, click, request } = setup();
+
+    for (let i = 0; i < 3; i++) {
+        click();
+        const done = request();
+        active = body;
+        observed();
+        done();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    assert.deepEqual(focused, ['a|down', 'a|down', 'a|down']);
+    assert.equal(row.saved, null);
+});
+
+test('keepRowFocus: clique sem mudança na lista não deixa o botão guardado para uma mutação alheia', async () => {
+    const { row, focused, click, request } = setup();
+
+    click();
+    request()();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    active = body;
+    observed();
+
+    assert.equal(row.saved, null);
+    assert.deepEqual(focused, []);
+});
+
+// Rajada: o clique 2 e o 3 esperam a resposta do 1 e só então viram requisição; a resposta do 1 não pode apagar o botão guardado.
+test('keepRowFocus: clique feito depois do envio sobrevive à resposta anterior', async () => {
+    const { row, focused, click, request } = setup();
+
+    click();
+    const first = request();
+    click();
+    active = body;
+    observed();
+    first();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.notEqual(row.saved, null);
+
+    const second = request();
+    active = body;
+    observed();
+    second();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    assert.deepEqual(focused, ['a|down', 'a|down']);
+    assert.equal(row.saved, null);
+});

@@ -91,7 +91,7 @@ As PRs 3 e 4 não dependem uma da outra, nem da 2 (só do M0). A ordem acima é 
 - [ ] Checkpoint D (fecha a PR 2)
 
 ### PR 3: Navegação
-- [ ] 13. Primeiro acesso: direção do slide (09)
+- [x] 13. Primeiro acesso: direção do slide (09)
 - [ ] 14. Celular: Fila ↔ conversa desliza (09) [doubt] [testes]
 - [ ] Checkpoint E (fecha a PR 3)
 

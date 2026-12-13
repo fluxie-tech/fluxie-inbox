@@ -15,7 +15,7 @@ globalThis.document = { addEventListener: (event, handler) => { if (event === 'a
 globalThis.window = {
     addEventListener: () => {},
     localStorage: { getItem: () => null },
-    Livewire: { hook: (name, callback) => { if (name === 'commit') commitHooks.push(callback); } },
+    Livewire: { hook: (name, callback) => { if (name === 'commit') commitHooks.push(callback); }, interceptMessage: () => {} },
     Alpine: {
         store: (name, obj) => {
             if (obj === undefined) return stores[name];
