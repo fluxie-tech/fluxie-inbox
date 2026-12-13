@@ -2903,15 +2903,29 @@ Plano e decisões: `tasks/plan.md`, seção "Fase 6" no topo. Branch `docs/fase-
 ## Tarefa 126: Medir a área de toque dos achados do staging e corrigir o que falhar
 **Descrição:** No Chrome local, a 390 px **com toque emulado** (`hover: none` e `pointer: coarse`; sem isso vale o alvo de 24 px do mouse), medir a área que recebe o toque, não a caixa. Os números do staging vieram do pedido do dono; o relatório da conferência não foi achado no repositório. Para cada alvo: `document.elementFromPoint` no centro ± 22 px na vertical e na horizontal (até a largura que o alvo tem) deve devolver o próprio alvo ou um filho dele. Alvos: switch "Assinar com o nome de quem enviou" (Configuração › Empresa), "N fora do SLA" (topo da Fila), abas Mensagem/Nota privada (compositor) e **todo controle focável do cabeçalho da Fila e de dentro do popover de filtro** (abas, funil, Automação, campo e opções do `x-tag-picker`, hoje `min-h-8`), com caixa e área de toque de cada um. Corrigir só o que falhar, no bloco `@media (hover: none)` do `app.css` (linhas ~999–1052) e com o padrão que ele já usa. Opção de lista cresce de verdade (`min-height: 2.75rem`), sem `::before`, para não cobrir a vizinha.
 **Critérios:**
-- [ ] Tabela no relatório da tarefa: alvo, caixa (largura x altura) e área de toque medida, antes e depois.
-- [ ] Todos os alvos da lista com área de toque ≥ 44 x 44 (ou 44 de altura na largura toda, para opção de lista) com toque emulado; no desktop (1280, mouse), nada muda de tamanho.
-- [ ] Nenhum `::before` novo cobre um alvo vizinho (`elementFromPoint` no vizinho continua devolvendo o vizinho).
-- [ ] Se nada falhar, nenhum CSS entra: o relatório registra os números e diz que o achado do staging era a caixa (ou o mouse), não a área de toque.
+- [x] Tabela no relatório da tarefa: alvo, caixa (largura x altura) e área de toque medida, antes e depois.
+- [x] Todos os alvos da lista com área de toque ≥ 44 x 44 (ou 44 de altura na largura toda, para opção de lista) com toque emulado; no desktop (1280, mouse), nada muda de tamanho.
+- [x] Nenhum `::before` novo cobre um alvo vizinho (`elementFromPoint` no vizinho continua devolvendo o vizinho).
+- [x] Se nada falhar, nenhum CSS entra: o relatório registra os números e diz que o achado do staging era a caixa (ou o mouse), não a área de toque.
 **Verificação:** Chrome local a 390 com toque e a 1280 sem toque, claro e escuro; `npm run build`; `php artisan test --filter=ViewConventions`.
 **Arquivos:** `resources/css/app.css` (só se algo falhar); `resources/views/components/tag-picker.blade.php` só se a classe precisar de um gancho (`data-*`).
 **Testes que mudam:** nenhum (estilo não leva teste, pelo `CLAUDE.md`).
 **Depende de:** nada
 **Tamanho:** S
+
+**Resultado (13/12, Chrome local, 390 px, toque emulado: `hover: none` e `pointer: coarse`; `elementFromPoint` no centro ± 21,5 px na vertical e na horizontal, até a largura do alvo):**
+
+| Alvo | Caixa | Área de toque, antes | Depois |
+|---|---|---|---|
+| Switch "Assinar com o nome de quem enviou" | 32x20 | 44x44 (`ui-switch::before`) | igual |
+| "N fora do SLA" | 52x24 | 52x44 (`.urg-overdue::before`) | igual |
+| Abas Mensagem / Nota privada | 96x42, 129x42 | 46 de altura (`::before` de -2 px) | igual |
+| Abas da Fila (Todos, Aguardando, Meus, Encerrados) | x40 | 44 (`::before`) | igual |
+| Funil, Automação, ordem, busca, campo do `x-tag-picker` | 44x44, 53x44, 200x44, 262x44 | 44 | igual |
+| **Opção do `x-tag-picker`** | 252x32 | **32** (falhava) | 252x44 (`min-height: 2.75rem`, sem `::before`; opções lado a lado, sem sobreposição) |
+
+Só a opção da lista falhava; o resto do staging era a caixa, não a área de toque. Desktop (mouse): a regra está em `@media (hover: none)`, nada muda.
+Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conversa (79x44, `tabindex`) devolveu o vizinho nos pontos de baixo (pode ser só oclusão pelo rodapé; não conferido).
 
 ## Tarefa 127: Encerrar e Transferir: escolha visível no alto contraste
 **Descrição:** (P1) acrescentar ao `$card` de `partials/close.blade.php:5` e `partials/transfer.blade.php:8` as classes que a Cor do sistema usa: `forced-colors:has-checked:outline-4 forced-colors:has-checked:outline-[Highlight]`. O rádio nativo continua visível, e o ponto dele é o sinal que não depende de cor. Pelo pedido do dono (B, padrão da P1) entra também o check no canto (`svg` com `peer-checked:block`, rádio com `peer`, como em `settings/company.blade.php:29`), e o cartão ganha `relative`. Se o dono responder A, o check fica de fora. Sem Alpine novo.
