@@ -395,4 +395,20 @@ class NewConversationModalTest extends TestCase
 
         Livewire::actingAs($this->agent)->withQueryParams(['ticket' => $open->id])->test(Inbox::class)->assertSet('draft', 'Posso falar agora?');
     }
+
+    /** @return array<string, array{mixed, ?int}> */
+    public static function selectValues(): array
+    {
+        return ['texto "null" da opção vazia' => ['null', null], 'vazio' => ['', null], 'número em texto' => ['7', 7]];
+    }
+
+    #[DataProvider('selectValues')]
+    public function test_setor_e_canal_do_select_viram_inteiro_ou_nulo_sem_erro(string $sent, ?int $expected): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->set('sectorId', $sent)
+            ->assertSet('sectorId', $expected)
+            ->set('channelId', $sent)
+            ->assertSet('channelId', $expected);
+    }
 }

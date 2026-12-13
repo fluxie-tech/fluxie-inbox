@@ -31,9 +31,10 @@ class NewConversation extends Component
 
     public string $name = '';
 
-    public ?int $channelId = null;
+    // int|string: o select manda texto (e a opção vazia pode mandar "null"); updatedChannelId/updatedSectorId normalizam para int ou nulo.
+    public int|string|null $channelId = null;
 
-    public ?int $sectorId = null;
+    public int|string|null $sectorId = null;
 
     public string $text = '';
 
@@ -87,6 +88,21 @@ class NewConversation extends Component
         $this->search = mb_substr($this->search, 0, self::SEARCH_MAX);
     }
 
+    public function updatedChannelId(): void
+    {
+        $this->channelId = $this->asId($this->channelId);
+    }
+
+    public function updatedSectorId(): void
+    {
+        $this->sectorId = $this->asId($this->sectorId);
+    }
+
+    private function asId(int|string|null $value): ?int
+    {
+        return is_numeric($value) ? (int) $value : null;
+    }
+
     public function pick(int $id): void
     {
         $contact = Contact::query()->findOrFail($id);
@@ -113,8 +129,8 @@ class NewConversation extends Component
             ['channelId.required' => 'Escolha o canal.', 'sectorId.required' => 'Escolha o setor.', 'text.required' => 'Escreva a primeira mensagem.', 'text.max' => 'A mensagem passa de '.StartConversation::TEXT_LIMIT.' caracteres.', 'name.max' => 'O nome passa de 120 caracteres.', 'phone.max' => 'O telefone passa de 32 caracteres.'],
         );
 
-        $channel = $this->choices()->channel($this->channelId);
-        $sector = $this->choices()->sector($this->sectorId);
+        $channel = $this->choices()->channel($this->asId($this->channelId));
+        $sector = $this->choices()->sector($this->asId($this->sectorId));
 
         try {
             $contact = $this->contactId !== null ? Contact::query()->findOrFail($this->contactId) : $this->typedContact($typed, $channel);

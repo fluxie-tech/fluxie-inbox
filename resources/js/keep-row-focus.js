@@ -15,18 +15,22 @@ document.addEventListener('alpine:init', () => {
         // Topo de cada linha (visual, com a animação em curso) logo antes do morph de um move; vira nulo ao animar.
         first: null,
         running: [],
+        offs: [],
         init() {
             new MutationObserver(() => { this.flip(); this.restore(); }).observe(this.$el, { childList: true, subtree: true });
             // O botão guardado vive até a resposta da requisição que o levou: um clique novo (rajada de Enter, requisição na fila) troca o
             // guardado, e a resposta anterior não o apaga.
             const hook = () => {
-                window.Livewire.hook('commit', ({ respond }) => {
+                this.offs.push(window.Livewire.hook('commit', ({ respond }) => {
                     const sent = this.saved;
                     respond(() => this.settle(sent));
-                });
-                window.Livewire.hook('morph', ({ el }) => this.measure(el));
+                }));
+                this.offs.push(window.Livewire.hook('morph', ({ el }) => this.measure(el)));
             };
             window.Livewire ? hook() : document.addEventListener('livewire:init', hook, { once: true });
+        },
+        destroy() {
+            this.offs.forEach((off) => off());
         },
         settle(sent) {
             // Depois do morph (e do restore) desta resposta.

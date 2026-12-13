@@ -10,7 +10,7 @@ const body = {};
 globalThis.MutationObserver = class { constructor(cb) { observed = cb; } observe() {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === '--duration-fast' ? '200ms' : ' cubic-bezier(0.22, 1, 0.36, 1) ') });
 let reduced = false;
-globalThis.window = { matchMedia: () => ({ matches: reduced }), Alpine: { data: (name, f) => { factory = f; } }, Livewire: { hook: (name, cb) => { hooks[name] = cb; } } };
+globalThis.window = { matchMedia: () => ({ matches: reduced }), Alpine: { data: (name, f) => { factory = f; } }, Livewire: { hook: (name, cb) => { hooks[name] = cb; return () => { delete hooks[name]; }; } } };
 globalThis.document = {
     body,
     get activeElement() { return active; },
@@ -238,4 +238,45 @@ test('keepRowFocus: foco que cai em #conteudo volta ao botão', () => {
     observed();
 
     assert.deepEqual(focused, ['a|down']);
+});
+
+test('keepRowFocus: destroy desliga os hooks do Livewire', () => {
+    const { row } = setup();
+    assert.ok(hooks.commit && hooks.morph);
+    row.destroy();
+
+    assert.equal(hooks.commit, undefined);
+    assert.equal(hooks.morph, undefined);
+});
+
+// Morph de outro componente (que não contém a lista) não mede, mesmo com um move pendente.
+test('keepRowFocus FLIP: morph de outro componente não anima a lista', () => {
+    const { row, click, request, list } = setup();
+    list.push(line(0), line(40));
+    click();
+    const done = request();
+    hooks.morph({ el: { contains: () => false } });
+    assert.equal(row.first, null);
+    list.forEach((r, i) => { r.top = [40, 0][i]; });
+    observed();
+    done();
+
+    assert.deepEqual(list.map((r) => r.animations.length), [0, 0]);
+});
+
+// Move sem mudança no DOM (Subir na primeira linha): a medição some no settle e não vaza para uma mutação posterior.
+test('keepRowFocus FLIP: move sem mudança na lista não anima uma mutação posterior', async () => {
+    const { row, click, request, list } = setup();
+    list.push(line(0), line(40));
+    click();
+    const done = request();
+    morph();
+    done();
+    await new Promise((r) => setTimeout(r, 5));
+
+    list.forEach((r, i) => { r.top = [40, 0][i]; });
+    observed();
+
+    assert.equal(row.first, null);
+    assert.deepEqual(list.map((r) => r.animations.length), [0, 0]);
 });

@@ -399,7 +399,7 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
   (`skipTransition()` no `render`). Para animar uma lista nova: nome único por item e uma regra de quando pula.
 - Fila (`Queue::render`): anima de 1 a 20 mudanças (`App\Support\ListChange`: entrou + saiu + trocou de lugar; quem manteve a
   ordem relativa não conta). Pula no primeiro desenho, com 0 mudanças (abrir um ticket só muda o destaque) e com mais de 20.
-- Setores e Motivos de encerramento só animam ao subir ou descer (`MovesRows`); `keep-row-focus.js` devolve o foco ao botão.
+- Setores e Motivos de encerramento animam por FLIP no cliente (`keep-row-focus.js`), só depois de Subir/Descer; o mesmo arquivo devolve o foco ao botão.
 - Nota apagada e etiqueta removida (ticket e contato) só animam em remover e desfazer; o resto da tela pula. A conversa
   só anima a bolha nova (maior id cresce na página viva). Transcript e Histórico pulam sempre; o Inbox só desliza no
   celular (Fila <-> conversa), e o desktop troca de conversa sem transição.
