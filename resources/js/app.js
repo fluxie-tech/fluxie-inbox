@@ -13,6 +13,7 @@ import './typing-presence';
 import './composer-mode';
 import './toast-position';
 import './password-rules-ui';
+import './phone-hint';
 import './view-transition-guard';
 import './toast-focus-pause';
 import './emoji-picker';

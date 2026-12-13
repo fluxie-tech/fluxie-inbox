@@ -337,12 +337,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 17) `resources/js/phone-hint.js` (função pura) espelha `PhoneFormat::toWaId`: vazio, incompleto, nacional válido (mostra como fica, "(16) 99999-9999"), internacional (`+`) válido, inválido. O campo "Ou um telefone novo" da Nova conversa mostra o aviso ao vivo abaixo do campo (`aria-live="polite"`, só quando o estado muda). O erro do servidor (`test_telefone_invalido_mostra_erro_no_campo`) ocupa o lugar do aviso, sem empurrar o formulário. A fixture `tests/js/fixtures/phone-samples.json` é lida pelos dois testes. Registro no `app.js`: uma linha.
 
 **Critérios de aceite:**
-- [ ] O aviso diz o formato enquanto a pessoa digita, e o veredito bate com `PhoneFormat::toWaId` em toda amostra da fixture
-- [ ] O erro do servidor aparece no lugar do aviso; o leitor de tela ouve uma vez por mudança de estado
+- [x] O aviso diz o formato enquanto a pessoa digita, e o veredito bate com `PhoneFormat::toWaId` em toda amostra da fixture
+- [x] O erro do servidor aparece no lugar do aviso; o leitor de tela ouve uma vez por mudança de estado
 
 **Verificação:**
-- [ ] `node --test tests/js/phone-hint.test.mjs`; `php artisan test --filter "PhoneFormat|NewConversation"`
-- [ ] Chrome: número nacional, com zero de tronco, com `+`, curto demais; leitor de tela; 390 px
+- [x] `node --test tests/js/phone-hint.test.mjs`; `php artisan test --filter "PhoneFormat|NewConversation"`
+- [x] Chrome: número nacional, com zero de tronco, com `+`, curto demais; leitor de tela; 390 px
 
 **Testes que mudam:** `tests/Unit/PhoneFormatTest.php` ganha um data provider que lê a fixture (válido/inválido de `toWaId`); novo `tests/js/phone-hint.test.mjs` com a mesma fixture.
 **Depende de:** PR 1

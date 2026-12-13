@@ -37,7 +37,26 @@
                 @endif
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <flux:input wire:model="phone" label="Ou um telefone novo" placeholder="(16) 99999-9999" maxlength="32" />
+                    {{-- Sem `label` no input o Flux não desenha o erro dele: o erro do servidor ocupa o lugar do aviso (resources/js/phone-hint.js), na mesma célula. A wire:key nova a cada erro refaz o aviso. --}}
+                    <flux:field>
+                        <flux:label for="new-conversation-phone">Ou um telefone novo</flux:label>
+                        <flux:input id="new-conversation-phone" wire:model="phone" placeholder="(16) 99999-9999" maxlength="32" aria-describedby="new-conversation-phone-hint" />
+                        @php($phoneError = $errors->first('phone'))
+                        <div
+                            wire:key="phone-hint-{{ $phoneError !== '' ? uniqid() : 'ok' }}"
+                            x-data="phoneHint"
+                            data-for="new-conversation-phone"
+                            data-has-error="{{ $phoneError !== '' ? 'true' : 'false' }}"
+                            data-state="empty"
+                            class="group grid min-h-8 content-start text-xs"
+                        >
+                            <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" x-ref="status"></p>
+                            <p id="new-conversation-phone-hint" aria-hidden="true" x-text="text" class="col-start-1 row-start-1 text-ink-3 transition-[opacity,visibility] duration-(--duration-fast) group-data-[error]:invisible group-data-[error]:opacity-0 group-data-[state=valid]:text-ink group-data-[state=invalid]:text-danger"></p>
+                            @if ($phoneError !== '')
+                                <p role="alert" data-flux-error class="col-start-1 row-start-1 text-danger transition-[opacity,visibility] duration-(--duration-fast) group-not-data-[error]:invisible group-not-data-[error]:opacity-0">{{ $phoneError }}</p>
+                            @endif
+                        </div>
+                    </flux:field>
                     <flux:input wire:model="name" label="Nome (opcional)" maxlength="120" />
                 </div>
             @endif
