@@ -177,6 +177,25 @@ class CompanyPageTest extends TestCase
         $this->page()->assertSet('accentPalette', $palette->value);
     }
 
+    /** @return array<string, array{UserRole}> */
+    public static function papeisSemAcesso(): array
+    {
+        return ['supervisor' => [UserRole::SUPERVISOR], 'atendente' => [UserRole::ATENDENTE]];
+    }
+
+    /** O admin rebaixado com a tela aberta não troca a cor de todos. */
+    #[DataProvider('papeisSemAcesso')]
+    public function test_quem_deixou_de_ser_admin_com_a_tela_aberta_nao_troca_a_cor(UserRole $role): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $page = Livewire::actingAs($user)->test(Company::class);
+
+        $user->update(['role' => $role]);
+        $page->set('accentPalette', 'roxo')->assertForbidden();
+
+        $this->assertSame(AccentPalette::OCEANO, CompanySettings::accentPalette());
+    }
+
     public function test_trocar_a_cor_audita_so_quando_muda(): void
     {
         $page = $this->page();
