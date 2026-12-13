@@ -20,6 +20,14 @@ export function revealOrigin(click, rect, view) {
     return { x, y, radius: Math.hypot(Math.max(x, view.width - x), Math.max(y, view.height - y)) };
 }
 
+/** O círculo da paleta de comandos (sem controle do tema à vista): cresce do centro da tela. */
+export function centerOrigin(view) {
+    const x = view.width / 2;
+    const y = view.height / 2;
+
+    return { x, y, radius: Math.hypot(x, y) };
+}
+
 /** Só anima com suporte, sem reduced-motion, com um clique recente e quando o tema efetivo muda de verdade. */
 export function shouldReveal({ supported, reduced, recent, wasDark, willBeDark }) {
     return supported && ! reduced && recent && wasDark !== willBeDark;
@@ -41,6 +49,11 @@ export function installThemeReveal(win, doc) {
         const control = event.target.closest?.('label, [role="menuitemradio"], button') ?? event.target;
         origin = { ...revealOrigin(event, control.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight }), at: now };
     }, true);
+
+    // A paleta pede o círculo do centro da tela, depois do clique (ou do Enter) que escolheu a ação.
+    doc.addEventListener('theme-reveal-center', () => {
+        origin = { ...centerOrigin({ width: win.innerWidth, height: win.innerHeight }), at: Date.now() };
+    });
 
     flux.applyAppearance = (appearance) => {
         const root = doc.documentElement;

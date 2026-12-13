@@ -442,13 +442,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 14) em `accent-color.js`, o `changed()` (Configurações › Empresa) aplica a cor dentro de uma View Transition da raiz com fade curto (`--duration-fast`); sem suporte, aplica direto, como hoje. A troca de tema pela paleta de comandos (`command-palette.js:159`, `Flux.dark`) passa pelo `theme-reveal`, com o círculo a partir do centro da tela.
 
 **Critérios de aceite:**
-- [ ] A cor do sistema troca com um fade; o `theme-color` do navegador acompanha (comportamento de hoje)
-- [ ] A paleta troca o tema em círculo a partir do centro
-- [ ] Voltar do navegador depois de trocar a cor continua restaurando a cor atual (regra de hoje do `accent-color.js`)
+- [x] A cor do sistema troca com um fade; o `theme-color` do navegador acompanha (comportamento de hoje)
+- [x] A paleta troca o tema em círculo a partir do centro
+- [x] Voltar do navegador depois de trocar a cor continua restaurando a cor atual (regra de hoje do `accent-color.js`)
 
 **Verificação:**
-- [ ] `node --test tests/js/accent-color.test.mjs tests/js/command-palette.test.mjs`
-- [ ] Chrome: Empresa (cada cor), paleta (Ctrl+K → tema), reduced-motion
+- [x] `node --test tests/js/accent-color.test.mjs tests/js/command-palette.test.mjs`
+- [x] Chrome: Empresa (cada cor), paleta (Ctrl+K → tema), reduced-motion
 
 **Testes que mudam:** `tests/js/accent-color.test.mjs` só se o `changed()` mudar de assinatura (o ambiente do node não tem `startViewTransition`: o caminho sem suporte é o testado).
 **Depende de:** 21

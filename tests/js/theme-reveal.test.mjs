@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { revealOrigin, shouldReveal } from '../../resources/js/theme-reveal.js';
+import { centerOrigin, revealOrigin, shouldReveal } from '../../resources/js/theme-reveal.js';
 
 const rect = { left: 100, top: 200, width: 40, height: 20 };
 
@@ -33,3 +33,7 @@ for (const [nome, [entrada, esperado]] of Object.entries(decisoes)) {
         assert.equal(shouldReveal(entrada), esperado);
     });
 }
+
+test('centerOrigin: a paleta revela do centro da tela até o canto', () => {
+    assert.deepEqual(centerOrigin({ width: 1000, height: 600 }), { x: 500, y: 300, radius: Math.hypot(500, 300) });
+});

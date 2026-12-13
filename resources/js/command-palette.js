@@ -156,6 +156,7 @@ if (typeof document !== 'undefined') {
         if (spec) {
             document.dispatchEvent(new CustomEvent(spec.name, { bubbles: true, detail: spec.detail }));
         } else if (trigger.dataset.paletteAction === 'theme') {
+            document.dispatchEvent(new Event('theme-reveal-center'));
             window.Flux.dark = !window.Flux.dark;
         }
     };
