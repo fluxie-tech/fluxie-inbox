@@ -411,4 +411,26 @@ class NewConversationModalTest extends TestCase
             ->set('channelId', $sent)
             ->assertSet('channelId', $expected);
     }
+
+    /** @return array<string, array{string, string, string}> campo escolhido, o outro campo e o id da opção */
+    public static function camposDoSelect(): array
+    {
+        return ['setor' => ['sectorId', 'channelId', 'sector'], 'canal' => ['channelId', 'sectorId', 'channel']];
+    }
+
+    #[DataProvider('camposDoSelect')]
+    public function test_escolher_no_select_tira_so_o_erro_daquele_campo(string $chosen, string $other, string $model): void
+    {
+        $id = $model === 'sector' ? $this->sector->id : $this->channel->id;
+
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->call('submit')
+            ->assertHasErrors([$chosen, $other])
+            ->set($chosen, (string) $id)
+            ->assertHasNoErrors($chosen)
+            ->assertHasErrors($other)
+            ->set($chosen, 'null')
+            ->call('submit')
+            ->assertHasErrors($chosen);
+    }
 }

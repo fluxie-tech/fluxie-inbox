@@ -343,8 +343,9 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
 
 ### Tokens (`resources/css/app.css`, `@theme`)
 
-- `--duration-fast` (200 ms): botão, chevron, pílula da aba, fade do esqueleto, erro do campo, vazio, cor do sistema e
-  todas as View Transitions de lista (card que sobe, que sai, que volta, bolha nova).
+- `--duration-fast` (200 ms): botão, chevron, pílula da aba, fade do esqueleto, erro do campo, vazio, cor do sistema, o
+  FLIP das listas (Fila, Setores, Motivos; o fantasma de saída da Fila) e as View Transitions que restam (bolha nova, nota,
+  chips).
 - `--duration-medium` (320 ms): entrada da folha e do painel do Histórico, slide entre telas (Primeiros passos, conversa
   no celular), círculo do tema, barra da restauração, contador.
 - `--ease-out` (`cubic-bezier(.22, 1, .36, 1)`): tudo que entra ou sai.
@@ -358,7 +359,7 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
   brilho do esqueleto para, folhas e diálogos entram sem transição, o botão não encolhe e os pseudo-elementos das View
   Transitions não animam.
 - Os padrões em JS consultam `reducedMotion()` (`motion.js`): contador, cor do sistema e tema trocam direto, sem View
-  Transition; o toast abre na hora. Os de CSS que só valem com movimento ficam em `prefers-reduced-motion: no-preference`
+  Transition; a Fila troca seca, sem deslize, fantasma nem entrada; o toast abre na hora. Os de CSS que só valem com movimento ficam em `prefers-reduced-motion: no-preference`
   (erro do campo, vazio, slide do Primeiros passos).
 - O que fica: o estado final, o foco, o texto e o anúncio ao leitor de tela. O atraso de 300 ms do esqueleto da conversa
   (`.pending-skeleton`) não é movimento e continua.
@@ -393,23 +394,36 @@ O movimento só muda a forma de chegar ao estado final; layout, cor e texto fica
   a partir do clique (centro do controle, no teclado; centro da tela, na paleta de comandos). `accent-color.js` troca a
   cor do sistema com fade da raiz (`html.accent-fade`); o Voltar do navegador continua restaurando a cor atual.
 
+### Listas por FLIP (Fila, Setores, Motivos)
+
+- `flip.js` é o módulo a reaproveitar numa lista nova: `measureTops` mede o topo das linhas antes do DOM mudar, `slide` desliza
+  cada uma do lugar medido ao novo (WAAPI, só `transform`, `--duration-fast`) e `isNear` diz se a linha está a até 160 px da área
+  visível. Cada tela decide QUANDO animar; o `flip.js` só sabe COMO. O clique, a tecla e a rolagem
+  seguem livres durante o deslize, e uma mudança no meio parte da posição visual (retarget).
+- Fila (`queue-flip.js`): o servidor decide SE anima, em `Queue::$animate` (`App\Support\ListChange`: entrou + saiu + trocou de
+  lugar; quem manteve a ordem relativa não conta): de 1 a 20 mudanças. Fica falso no primeiro desenho, com 0 mudanças (abrir um
+  ticket só muda o destaque) e com mais de 20. O navegador decide o QUANDO: sem reduced-motion e com a aba à vista (aba escondida
+  troca seca). Só os cards a até 160 px da área visível e o divisor "Já respondidos" deslizam; os longe e os da aba Encerrados
+  trocam secos, então o custo não cresce com a lista.
+- O card que sai deixa um fantasma (clone inerte, sem clique, na camada `[data-queue-ghosts]`, `wire:ignore`) que encolhe
+  (`scaleY`) e esmaece; o que entra faz o inverso; o Desfazer devolve o card com a mesma entrada. Uma troca seca no meio de uma
+  animação a encerra. Anima também no Safari e no Firefox: só usa WAAPI.
+- Setores e Motivos de encerramento animam por FLIP (`keep-row-focus.js`, com o `flip.js`), só depois de Subir/Descer; o mesmo arquivo devolve o foco ao botão.
+
 ### Listas (View Transitions)
 
-- O Livewire anima a lista com `wire:transition="nome-ID"` no item; o servidor decide se roda ou se pula
-  (`skipTransition()` no `render`). Para animar uma lista nova: nome único por item e uma regra de quando pula.
-- Fila (`Queue::render`): anima de 1 a 20 mudanças (`App\Support\ListChange`: entrou + saiu + trocou de lugar; quem manteve a
-  ordem relativa não conta). Pula no primeiro desenho, com 0 mudanças (abrir um ticket só muda o destaque) e com mais de 20.
-- Setores e Motivos de encerramento animam por FLIP no cliente (`keep-row-focus.js`), só depois de Subir/Descer; o mesmo arquivo devolve o foco ao botão.
+- O que ainda usa View Transition: a bolha nova da conversa, a nota apagada, a etiqueta removida (ticket e contato) e o
+  deslize Fila <-> conversa no celular. O Livewire anima com `wire:transition="nome-ID"` no item; o servidor decide se roda ou se
+  pula (`skipTransition()` no `render`). Para animar uma lista nova com View Transition: nome único por item e uma regra de quando
+  pula; para uma lista de linhas que só trocam de lugar, prefira o FLIP acima.
 - Nota apagada e etiqueta removida (ticket e contato) só animam em remover e desfazer; o resto da tela pula. A conversa
   só anima a bolha nova (maior id cresce na página viva). Transcript e Histórico pulam sempre; o Inbox só desliza no
   celular (Fila <-> conversa), e o desktop troca de conversa sem transição.
-- `view-transition-guard.js`: (1) só os cards à vista (mais 160 px) recebem `view-transition-name`; (2) o toast de uma ação
-  espera a transição acabar, porque um popover aberto com conteúdo faz o Livewire pular a transição. Sem transição, em
-  reduced-motion ou com a aba escondida, o toast abre na hora; a aba escondida nunca anima (regra do navegador).
-- Limite aceito (dono, 13/12/2026, em observação no staging): na Fila, durante os ~200 ms da View Transition o navegador não
-  entrega o clique à página, então um clique pode se perder nesse intervalo. Setores e Motivos usam FLIP, e não View
-  Transition, justamente por isso.
-- Saída do card: `vt-card-sai` (`scaleY` e opacidade); volta do Desfazer: o inverso. Os pares `:only-child` do `app.css`.
+- `view-transition-guard.js`: só a espera do toast de nota e etiqueta. O toast de uma ação espera a transição acabar, porque um
+  popover aberto com conteúdo faz o Livewire pular a transição. Sem transição, em reduced-motion ou com a aba escondida, o
+  toast abre na hora; a aba escondida nunca anima (regra do navegador). A Fila não entra: o toast do Desfazer dela não espera
+  a Fila, só no caso de haver uma nota ou um chip à vista (a conversa aberta ao lado), quando pode esperar até ~100 ms por uma
+  transição que não começa (decisão da sessão, 13/12/2026; aceito).
 
 ### Exceções
 

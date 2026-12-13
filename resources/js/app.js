@@ -15,6 +15,7 @@ import './toast-position';
 import './password-rules-ui';
 import './phone-hint';
 import './view-transition-guard';
+import './queue-flip';
 import './toast-focus-pause';
 import './emoji-picker';
 import './client-presence';

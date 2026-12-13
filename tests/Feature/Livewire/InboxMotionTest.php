@@ -153,9 +153,9 @@ class InboxMotionTest extends TestCase
     public function test_a_fila_anima_de_1_a_20_mudancas(string $acao, bool $anima): void
     {
         $fila = $this->queue();
-        $this->assertTrue($this->pulou($fila), 'o primeiro desenho nunca anima');
+        $this->assertFalse($fila->get('animate'), 'o primeiro desenho nunca anima');
 
-        $this->assertSame($anima, ! $this->pulou($this->agir($acao, $fila)));
+        $this->assertSame($anima, $this->agir($acao, $fila)->get('animate'));
     }
 
     /** @return array<string, array{string, ?string}> o sentido da transição de página do Inbox; null = pula. */

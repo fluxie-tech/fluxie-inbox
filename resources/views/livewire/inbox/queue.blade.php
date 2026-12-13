@@ -95,7 +95,7 @@
 
     {{-- A lista de antes esmaece (depois de 100 ms, sem piscar em resposta rápida) enquanto a aba, a busca ou um filtro carrega; o leitor de tela é avisado pelo role="status" irmão da lista (fora do aria-busy). O wire:target nomeia as ações: sem ele a lista esmaeceria a cada evento do websocket. --}}
     <p role="status" class="sr-only"><span wire:loading.delay.shorter wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">Atualizando a lista…</span></p>
-    <div class="vt-queue-list queue-list relative min-h-0 flex-1 overflow-y-auto" wire:loading.delay.shorter.class="opacity-60" wire:loading.delay.shorter.attr="aria-busy" wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">
+    <div class="queue-list relative min-h-0 flex-1 overflow-y-auto" wire:loading.delay.shorter.class="opacity-60" wire:loading.delay.shorter.attr="aria-busy" wire:target="tab,tagId,search,bot,setQueueSort,clearFilters,showOverdue">
         @php
             $searching = trim($search) !== '';
         @endphp
@@ -135,5 +135,8 @@
             @endif
         @endif
         @endif
+
+        {{-- Camada dos fantasmas dos cards que saem (resources/js/queue-flip.js): o Livewire não a toca e nada nela é lido, clicado ou focado. --}}
+        <div wire:ignore x-ignore aria-hidden="true" data-queue-ghosts class="pointer-events-none absolute inset-x-0 top-0"></div>
     </div>
 </section>

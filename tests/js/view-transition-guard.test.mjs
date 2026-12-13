@@ -1,62 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clearNames, closeActedToast, countRequest, hasVisibleTarget, isNear, nameNodes, whenSettled } from '../../resources/js/view-transition-guard.js';
-
-const area = { top: 100, bottom: 700 };
-
-for (const [name, rect, expected] of [
-    ['card dentro da lista', { top: 300, bottom: 380 }, true],
-    ['card cortado na borda de cima', { top: 60, bottom: 140 }, true],
-    ['card logo abaixo, dentro da margem', { top: 760, bottom: 840 }, true],
-    ['card logo acima, dentro da margem', { top: -20, bottom: 50 }, true],
-    ['card longe abaixo', { top: 900, bottom: 980 }, false],
-    ['card longe acima', { top: -400, bottom: -320 }, false],
-]) {
-    test(`isNear: ${name}`, () => {
-        assert.equal(isNear(rect, area, 100), expected);
-    });
-}
-
-test('nameNodes: lê todos os retângulos antes de escrever qualquer nome', () => {
-    const log = [];
-    const card = (id, rect) => {
-        let name = id;
-        return {
-            getBoundingClientRect: () => { log.push('read'); return rect; },
-            getAttribute: () => id,
-            style: { get viewTransitionName() { return name; }, set viewTransitionName(v) { name = v; log.push(`write:${v}`); } },
-        };
-    };
-    const nodes = [card('a', { top: 300, bottom: 380 }), card('b', { top: 5000, bottom: 5080 }), card('c', { top: 400, bottom: 480 })];
-
-    nameNodes(nodes, area);
-
-    assert.deepEqual(log, ['read', 'read', 'read', 'write:a', 'write:none', 'write:c']);
-});
-
-test('nameNodes: card que o Livewire não nomeou (transição de outro componente) fica como está', () => {
-    const writes = [];
-    const card = { getBoundingClientRect: () => ({ top: 5000, bottom: 5080 }), getAttribute: () => 'card-1', style: { viewTransitionName: '', }, };
-    Object.defineProperty(card.style, 'viewTransitionName', { get: () => '', set: (v) => writes.push(v) });
-
-    nameNodes([card], area);
-
-    assert.deepEqual(writes, []);
-});
-
-test('clearNames: depois da transição nenhum card guarda nome', () => {
-    const nodes = [{ style: { viewTransitionName: 'card-1' } }, { style: { viewTransitionName: 'none' } }];
-
-    clearNames(nodes);
-
-    assert.deepEqual(nodes.map((n) => n.style.viewTransitionName), ['', '']);
-});
+import { closeActedToast, countRequest, hasVisibleTarget, whenSettled } from '../../resources/js/view-transition-guard.js';
 
 const target = (name, id, visible) => ({ id, getAttribute: () => name, getClientRects: () => (visible ? [1] : []) });
 
 for (const [name, nodes, expected] of [
     ['só a coluna da conversa', [target('conversa', 'conversa', true)], false],
-    ['cards da Fila escondidos (celular com a conversa aberta)', [target('conversa', 'conversa', true), target('card-1', '', false)], false],
+    ['chip escondido (celular com a conversa aberta)', [target('conversa', 'conversa', true), target('ticket-tag-1', '', false)], false],
     ['bolha nova à vista não segura o aviso', [target('conversa', 'conversa', true), target('message-9', '', true)], false],
     ['um chip à vista', [target('conversa', 'conversa', true), target('ticket-tag-1', '', true)], true],
 ]) {

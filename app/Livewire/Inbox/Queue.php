@@ -75,6 +75,10 @@ class Queue extends Component
     #[Locked]
     public bool $hasDrawn = false;
 
+    /** Este desenho mudou de 1 a 20 cards: o navegador pode deslizar a lista. Só o servidor escreve. */
+    #[Locked]
+    public bool $animate = false;
+
     /** Digest (`QueueDigest`) do que foi desenhado por último; vazio na aba Encerrados. Só o servidor escreve. */
     #[Locked]
     public string $digest = '';
@@ -301,11 +305,9 @@ class Queue extends Component
         $this->digest = $this->tab === 'encerrados' ? '' : $this->digestOf($data);
         $ids = array_values(array_map(intval(...), $drawn->modelKeys()));
 
-        // A View Transition só corre com 1 a 20 mudanças na lista; a conta usa os ids que a Fila já tem, sem consulta nova.
+        // O navegador só desliza a lista com 1 a 20 mudanças; a conta usa os ids que a Fila já tem, sem consulta nova.
         $changes = ListChange::count($this->drawnIds, $ids);
-        if (! $this->hasDrawn || $changes < 1 || $changes > self::MAX_ANIMATED_CHANGES) {
-            $this->skipTransition();
-        }
+        $this->animate = $this->hasDrawn && $changes >= 1 && $changes <= self::MAX_ANIMATED_CHANGES;
 
         $this->hasDrawn = true;
         $this->drawnIds = $ids;
