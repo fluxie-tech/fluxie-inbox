@@ -35,8 +35,8 @@ Sucesso: nenhum cliente esquecido na fila, atendente respondendo sem atrito e o 
 
 ## Operating Context
 
-- Uso longo, o expediente inteiro, no computador e no celular. Referências: 720p, 1080p e 2K no desktop e 390 px no celular, onde a Fila, a
-  conversa e os detalhes do ticket abrem em folhas (`DESIGN.md`, seção Layout).
+- Uso longo, o expediente inteiro, no computador e no celular. Referências: 720p, 1080p e 2K no desktop e 390 px no celular, onde o Inbox anda
+  em passos (Fila, conversa, detalhes em folha; `DESIGN.md`, seção Layout).
 - Tempo real no painel (Reverb): mensagens, selos da fila, sino de alertas.
 - Instalação por terceiros: Coolify v4, código de instalação, primeiros passos (empresa, segmento, canal). Atualização por Release,
   pelo botão do app.

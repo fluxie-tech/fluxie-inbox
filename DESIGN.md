@@ -300,7 +300,7 @@ build e o app os serve de `public/build`, então o navegador não consulta servi
   Hora, data, telefone e contador usam Onest com `tabular-nums`. A exceção é o rótulo da nota privada (`note.blade.php`),
   em mono, caixa-alta e 12 px. Nunca para texto corrido.
 - **The Twelve Floor Rule.** O piso é 12 px (`text-xs`). `ViewConventionsTest` recusa `text-[10px]`, `text-[11px]` e afins.
-- **The Quiet Caps Rule.** Caixa-alta com `tracking-wide` só em título de seção pequena (divisor "Já respondidos", blocos do
+- **The Quiet Caps Rule.** Caixa-alta com `tracking-wide` (ou `tracking-wider`) só em título de seção pequena (divisor "Já respondidos", blocos do
   editor da Automação, seções da ficha do contato). Não vai em título de página nem de painel.
 - O rótulo de autor da bolha (`author-line`) é texto comum de 12 px em 600, não mono.
 
@@ -309,8 +309,8 @@ build e o app os serve de `public/build`, então o navegador não consulta servi
 - **Desktop (a partir de `lg`, 1024 px):**
   - Menu lateral `flux:sidebar` de 240 px (`w-60`), recolhível por `flux:sidebar.collapse` para um trilho de ícones.
   - Inbox em colunas (`inbox.blade.php`): Fila em `clamp(320px, 22vw, 420px)`, conversa flexível e, a partir de `xl`
-    (1280 px), os detalhes em 320 px (`--details-w`), que o botão "Detalhes" mostra ou esconde. Abaixo de `xl`, Detalhes
-    abre como folha.
+    (1280 px), os detalhes em 320 px (`--details-w`), que o botão "Detalhes" mostra ou esconde. De `lg` a `xl`, Detalhes
+    abre em tela cheia por cima da conversa; abaixo de `lg`, como folha.
 - **Celular e tablet (abaixo de `lg`; o celular de referência é 390 px):**
   - Barra superior de 56 px e barra inferior de 68 px mais a área segura do aparelho (`--top-bar-h`, `--bottom-bar-h`).
   - A barra inferior tem Fila, Contatos, Histórico e Mais (`layouts/app/bottom-bar.blade.php`); "Mais" abre uma folha.
@@ -331,7 +331,7 @@ A profundidade vem de tom e borda; a sombra marca o que flutua ou se destaca. Os
 e têm versão própria no `.dark`:
 
 - `shadow-1`: botão secundário, campo, item ativo do menu lateral e item marcado do segmentado.
-- `shadow-2`: menu do Flux, `x-popover`, a lista de "/" e "@" do compositor e a dica dos gráficos.
+- `shadow-2`: menu do Flux, `x-popover`, o menu de respostas rápidas do compositor e a dica dos gráficos.
 - `shadow-3`: modais (`.inbox-modal`), folha, painel do Histórico, toast do Flux e `confirm-dialog`.
 
 A bolha de mensagem tem a sua sombra fina (`0 1px .5px`), definida em `.bubble`. Cartão e painel não têm sombra.
@@ -364,7 +364,7 @@ O card da Fila é uma linha reta, sem canto: a lista inteira é um bloco com div
 
 ## Components
 
-O mapa completo, com Flux ou próprio, está em `docs/redesenho/02-componentes.md`. O sistema usa o Flux grátis e só cria
+O mapa, com Flux ou próprio (histórico do pacote), está em `docs/redesenho/02-componentes.md`. O sistema usa o Flux grátis e só cria
 componente próprio quando o Flux grátis não tem; o próprio é estilizado por tokens e fica em `resources/views/components`.
 
 ### Buttons
@@ -448,7 +448,7 @@ marcado sobe para `surface` com `shadow-1`.
 ### Feedback
 
 - **Toast** (`flux:toast.group`) embaixo, no centro. O aviso com "Desfazer" (transferir, encerrar, tirar etiqueta)
-  some em 6 s.
+  some em 6 s; apagar nota tem "Desfazer" de 8 s.
   O que precisa ficar é o `x-alert-toast`, em camada própria:
   "WhatsApp desconectado" (com "Ver canais" para o administrador) e "Sem conexão com o servidor", ambos `role="alert"`,
   que só saem quando a pessoa fecha ou a queda se resolve.
@@ -484,6 +484,8 @@ marcado sobe para `surface` com `shadow-1`.
   vão a 44 px, e os pequenos (`xs`, `.urg-overdue`, o menu e o reenvio da bolha, os botões do player de áudio) ganham a área
   de 44 por um `::before` transparente, sem mudar o desenho. O blade não troca `size` para o toque. A exceção é o
   segmentado, com trilho de 44 e itens de 40 (`docs/ui-botoes.md`).
+  Opção de lista (`x-tag-picker`, paleta Ctrl+K, "Ações da mensagem", cartões de rádio dos modais, item do `flux:menu`) cresce de
+  verdade (`min-height: 2.75rem`), sem `::before`, para não cobrir a vizinha.
 - **Foco:** anel de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo (`:focus-visible`, em `@layer
   base`),
   sem transição. No card da Fila o anel fica por dentro.
@@ -491,7 +493,7 @@ marcado sobe para `surface` com `shadow-1`.
   número; o botão ligado leva `aria-pressed` ("Na automação", densidade da Fila); o cartão escolhido em Encerrar e
   Transferir tem o rádio nativo visível; na Cor do sistema o rádio é invisível e por isso o cartão leva um check.
 - **Alto contraste (`forced-colors`):** o cartão escolhido ganha contorno de 4 px `Highlight`
-  (`forced-colors:has-checked:outline-4`) em Encerrar, Transferir e Cor do sistema. Em Encerrar e Transferir não há check,
+  (`forced-colors:has-checked:outline-4`) em Encerrar, Transferir, Cor do sistema e nos cartões de tema de Aparência. Em Encerrar e Transferir não há check,
   porque o rádio nativo já mostra a escolha. O esqueleto ganha contorno (ver Carregamento).
 - **Movimento:** `prefers-reduced-motion: reduce` zera animação e transição (ver Motion).
 - **Leitor de tela:** mudança de estado vai em região `role="status"` que já existia no DOM (o aviso de "fora do SLA", a

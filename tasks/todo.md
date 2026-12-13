@@ -2989,7 +2989,7 @@ Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conv
 **Tamanho:** M
 
 ### Checkpoint AX (128 a 130): DESIGN.md
-- [ ] `revisor` lê o `DESIGN.md` contra o código (amostra de 10 afirmações com fonte, todos os hex e as 4 paletas) e relata o que diverge.
+- [x] (13/12, nits corrigidos) `revisor` lê o `DESIGN.md` contra o código (amostra de 10 afirmações com fonte, todos os hex e as 4 paletas) e relata o que diverge.
 
 ## Tarefa 131: Mapa dos pontos de encaixe da IA em `docs/automacao-e-ia.md`
 **Descrição:** seção nova "Onde a IA encaixa no código (mapa de 13/12)", depois de "Regras para a IA", com a tabela do plano (seção "Mapa da IA"): ponto, arquivo:símbolo, hoje, quando a IA vier e risco. Mais a regra de leitura (`match` sem `default` é seguro; comparação com `BOT`/`PAINEL` e lista de exclusão são o risco). A linha "Outras comparações com a origem" vira uma lista com uma linha por arquivo: o que ele decide hoje e a pergunta que a IA levanta ("automática como `BOT`?" ou "terceiro caso?"). Além do grep pelo enum, uma varredura por valor cru (`'bot'`, `'pendente'`, `'fora_do_painel'`, `'painel'`, `whereIn('origin'`, `closed_reason`, SQL em `selectRaw`/`whereRaw`) em `app/`, `resources/views` e `resources/js`; o que achar entra na lista. Nada é implementado.

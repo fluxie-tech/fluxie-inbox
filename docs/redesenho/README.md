@@ -38,7 +38,7 @@ Neste pacote, tudo o que é decisão está escrito, então dá para implementar 
 
 ## Ordem de implementação (uma PR por item)
 
-1. **Tokens e fontes.** Instale as fontes com `npm i @fontsource-variable/onest @fontsource/jetbrains-mono`. Troque `@theme` e `.dark`, etiquetas (incluindo o tom novo `oliva` em `App\Enums\TagColor`) e cores da Automação. Atualize `tests/Unit/ThemeTokensTest.php` (lista de tokens e pares). Rode a suíte.
+1. **Tokens e fontes.** As fontes vêm do `laravel-vite-plugin` (Bunny Fonts, em `vite.config.js`); não instale pacote de fonte. Troque `@theme` e `.dark`, etiquetas (incluindo o tom novo `oliva` em `App\Enums\TagColor`) e cores da Automação. Atualize `tests/Unit/ThemeTokensTest.php` (lista de tokens e pares). Rode a suíte.
 2. **Ícone e `<head>`.** Arquivos de `public/`, link do manifest, `theme-color` e título da aba no formato “(N) Tela · Empresa”.
 3. **Componentes base.** Botão, campo, segmentado, menu, diálogo, toast e faixa de aviso: alturas, raios e estados conforme `02-componentes.md`.
 4. **Fila.** Resumo de urgência, segmentado de ordem, divisor “Já respondidos”, card de ticket e grupo “Na automação”.
