@@ -59,15 +59,10 @@ colors:
   bot-soft-dark: "#2A2147"
   read-dark: "#5CC8F0"
 typography:
-  display:
-    fontFamily: "Onest, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "2rem"
-    fontWeight: 700
-    lineHeight: "2.5rem"
   headline:
     fontFamily: "Onest, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.5rem"
-    fontWeight: 600
+    fontWeight: 500
     lineHeight: "2rem"
   title-lg:
     fontFamily: "Onest, ui-sans-serif, system-ui, sans-serif"
@@ -111,13 +106,6 @@ rounded:
   lg: "14px"
   xl: "20px"
   full: "9999px"
-spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "24px"
-  2xl: "32px"
 components:
   button-primary:
     backgroundColor: "{colors.accent}"
@@ -125,21 +113,18 @@ components:
     typography: "{typography.button}"
     rounded: "{rounded.md}"
     height: "32px"
-    padding: "0 12px"
   button-secondary:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.button}"
     rounded: "{rounded.md}"
     height: "32px"
-    padding: "0 12px"
   button-danger:
     backgroundColor: "{colors.danger}"
-    textColor: "#ffffff"
+    textColor: "#FFFFFF"
     typography: "{typography.button}"
     rounded: "{rounded.md}"
     height: "32px"
-    padding: "0 12px"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -148,25 +133,19 @@ components:
     height: "40px"
   queue-card:
     typography: "{typography.body}"
-    rounded: "{rounded.lg}"
-    padding: "10px 12px"
-  queue-urgency:
-    backgroundColor: "{colors.surface}"
-    typography: "{typography.label}"
-    rounded: "{rounded.lg}"
-    padding: "8px 12px"
+    padding: "12px 16px"
   status-badge:
     typography: "{typography.label}"
     rounded: "{rounded.full}"
-    padding: "0 8px"
+    padding: "2px 8px"
   tag-chip-contact:
     typography: "{typography.label}"
     rounded: "{rounded.xs}"
-    padding: "0 8px"
+    padding: "2px 8px"
   tag-chip-conversation:
     typography: "{typography.label}"
     rounded: "{rounded.full}"
-    padding: "0 8px"
+    padding: "2px 8px"
   unread-badge:
     backgroundColor: "{colors.accent}"
     textColor: "{colors.accent-foreground}"
@@ -178,29 +157,26 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.lg}"
-    padding: "8px 12px"
   bubble-team:
     backgroundColor: "{colors.bubble-out}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.lg}"
-    padding: "8px 12px"
   bubble-bot:
     backgroundColor: "{colors.bot-soft}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.lg}"
-    padding: "8px 12px"
   note:
     backgroundColor: "{colors.warn-soft}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.xl}"
     padding: "8px 12px"
   dialog:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.xl}"
-    padding: "24px"
+    padding: "20px"
 ---
 
 # Design System: Fluxie Inbox
@@ -209,9 +185,15 @@ components:
 
 **Norte: “A fila não esquece ninguém”**
 
-Central de atendimento por WhatsApp para pequenas e médias empresas, instalada no servidor do cliente. Quem usa vê a **empresa cliente**: o administrador configura nome e logo, e sem logo o app mostra um monograma com a inicial. O produto não tem marca própria. O ícone do app é neutro (um balão com duas barras, “Balão com fila”) e serve a qualquer cliente.
+Central de atendimento por WhatsApp para pequenas e médias empresas, instalada no servidor do cliente. Quem usa vê a
+**empresa cliente**: o administrador configura nome e logo, e sem logo o app mostra um monograma com a inicial. O
+produto não tem marca própria. O ícone do app é neutro (um balão com duas barras, “Balão com fila”) e serve a qualquer
+cliente.
 
-A personalidade é **amigável e leve**, próxima do universo de mensagens, mas com cara própria: azul Oceano, neutros azulados, cantos arredondados e ilustrações leves só em estado vazio, primeiros passos e erro. Onde o atendente passa o dia, na Fila e na conversa, a densidade é de ferramenta: corpo de 14 px, metadados de 12 px, botões de 32 px e um modo compacto da Fila.
+A personalidade é **amigável e leve**, próxima do universo de mensagens, mas com cara própria: azul Oceano, neutros
+azulados, cantos arredondados e ilustrações leves só em estado vazio, primeiros passos e erro. Onde o atendente passa
+o dia, na Fila e na conversa, a densidade é de ferramenta: corpo de 14 px, metadados de 12 px, botões de 32 px e um
+modo compacto da Fila.
 
 O **diferencial é a urgência**:
 
@@ -242,21 +224,30 @@ Três papéis usam o mesmo painel:
 - monoespaçada como estilo;
 - copiar identidade, cores ou componentes de Intercom, Crisp ou WhatsApp.
 
-O sistema é **Flux 2 grátis (v2.22.0) + Tailwind 4 + Livewire 4 + Alpine**. Componente próprio só quando o Flux grátis não tem, e sempre estilizado por tokens. Os ícones são Heroicons; nada vem de terceiros em tempo de execução.
+O sistema é **Flux 2 grátis (v2.22.0) + Tailwind 4 + Livewire 4 + Alpine**. Componente próprio só quando o Flux grátis
+não tem, e sempre estilizado por tokens. Os ícones são Heroicons; nada vem de terceiros em tempo de execução.
 
 ## Colors
 
-Neutros azulados para estrutura e texto. Um azul de ação (`accent`). Três cores de estado, a da Lida e a da Automação, que sempre aparecem com texto ou ícone. Os valores do frontmatter são os de `resources/css/app.css` (`@theme` no claro, `.dark` no escuro) com a paleta Oceano.
+Neutros azulados para estrutura e texto. Um azul de ação (`accent`). Três cores de estado, a da Lida e a da Automação,
+que sempre aparecem com texto ou ícone. Os valores do frontmatter são os de `resources/css/app.css` (`@theme` no
+claro, `.dark` no escuro) com a paleta Oceano.
 
-- **Azul Oceano** (`accent` `#1763D1`; escuro `#6FA8FF`): ação primária, seleção, não lidas e foco. `accent-content` é o texto, link, ícone e anel de foco de destaque. `accent-soft` é o fundo do item ativo.
+- **Azul Oceano** (`accent` `#1763D1`; escuro `#6FA8FF`): ação primária, seleção, não lidas e foco. `accent-content` é
+  o texto, link, ícone e anel de foco de destaque. `accent-soft` é o fundo do item ativo.
 - **Bolha da equipe** (`bubble-out`): azul claro. A do cliente é `surface` com borda.
-- **Automação** (`bot`): violeta no Oceano e ciano nas outras três paletas (ver "Cor do sistema"). É tudo o que a Automação disse ou fez.
+- **Automação** (`bot`): violeta no Oceano e ciano nas outras três paletas (ver "Cor do sistema"). É tudo o que a
+  Automação disse ou fez.
 - **Lida** (`read`): azul-petróleo, longe do azul de ação.
-- **Estado:** `ok` (verde: conectado, dentro do SLA), `warn` (âmbar: SLA a 80 %, aviso e nota privada) e `danger` (vermelho: SLA estourado, erro, ação destrutiva). Cada um tem a sua versão `-soft` de fundo.
+- **Estado:** `ok` (verde: conectado, dentro do SLA), `warn` (âmbar: SLA a 80 %, aviso e nota privada) e `danger`
+  (vermelho: SLA estourado, erro, ação destrutiva). Cada um tem a sua versão `-soft` de fundo.
 
 ### Cor do sistema
 
-O administrador escolhe a cor de destaque em Configuração › Empresa (`AccentPalette`, gravada em `company.accent_palette`), e ela vale para todos. O `<html>` leva `data-accent` e a `<meta name="theme-color">` clara segue o `accent` da paleta (`partials/head.blade.php`). Quem escolhe vê a mudança na hora; os demais, na próxima navegação. Sem escolha ou com valor inválido, vale o Oceano.
+O administrador escolhe a cor de destaque em Configuração › Empresa (`AccentPalette`, gravada em
+`company.accent_palette`), e ela vale para todos. O `<html>` leva `data-accent` e a `<meta name="theme-color">` clara
+segue o `accent` da paleta (`partials/head.blade.php`). Quem escolhe vê a mudança na hora; os demais, na próxima
+navegação. Sem escolha ou com valor inválido, vale o Oceano.
 
 | Paleta | `accent` claro / escuro | `bot` claro / escuro |
 |---|---|---|
@@ -265,7 +256,11 @@ O administrador escolhe a cor de destaque em Configuração › Empresa (`Accent
 | Roxo | `#9810FA` / `#C27AFF` | `#0A6C7D` / `#4FD0E0` |
 | Fúcsia | `#C800DE` / `#ED6AFF` | `#0A6C7D` / `#4FD0E0` |
 
-Cada paleta é um par de blocos `[data-accent="x"]` e `.dark[data-accent="x"]` no `app.css`, e troca os mesmos 9 tokens: `accent`, `accent-hover`, `accent-content`, `accent-foreground`, `accent-soft`, `bubble-out`, `quote`, `bot` e `bot-soft`. A Automação vai para o ciano nas três paletas novas porque o violeta dela ficaria perto demais do destaque. Estado (`ok`, `warn`, `danger`) e `read` não mudam com a paleta. O `theme-color` escuro é fixo em `#0D131D`. O `ThemeTokensTest` mede os pares de cada paleta e confere o `theme-color` com o CSS.
+Cada paleta é um par de blocos `[data-accent="x"]` e `.dark[data-accent="x"]` no `app.css`, e troca os mesmos 9
+tokens: `accent`, `accent-hover`, `accent-content`, `accent-foreground`, `accent-soft`, `bubble-out`, `quote`, `bot` e
+`bot-soft`. A Automação vai para o ciano nas três paletas novas porque o violeta dela ficaria perto demais do
+destaque. Estado (`ok`, `warn`, `danger`) e `read` não mudam com a paleta. O `theme-color` escuro é fixo em `#0D131D`.
+O `ThemeTokensTest` mede os pares de cada paleta e confere o `theme-color` com o CSS.
 
 ### Named Rules
 
@@ -274,122 +269,201 @@ Cada paleta é um par de blocos `[data-accent="x"]` e `.dark[data-accent="x"]` n
 - Vermelho só para destruir, para SLA estourado e para erro.
 - Âmbar só para aviso e nota privada.
 - Os pares de texto passam de 4,5:1 nos dois temas, medidos em `tests/Unit/ThemeTokensTest.php`.
-- Etiquetas têm 12 tons (`.tag-*`, enum `TagColor`). Os blocos da Automação têm 6 categorias (`--flow-cat-*`). Os gráficos usam `chart-1…6` em ordem fixa, com a cor seguindo a série, e o mapa de calor usa `heat-0…5`.
+- Etiquetas têm 12 tons (`.tag-*`, enum `TagColor`). Os blocos da Automação têm 6 categorias (`--flow-cat-*`). Os
+  gráficos usam `chart-1…6` em ordem fixa, com a cor seguindo a série, e o mapa de calor usa `heat-0…5`.
 
 ## Typography
 
-**Onest** é a fonte da interface. Ela tem altura-x alta, aberturas largas, acentos completos e números tabulares. **JetBrains Mono** fica só para protocolo, versão e identificador técnico. As duas vêm por `@fontsource` e são empacotadas pelo Vite, sem CDN.
+**Onest** é a fonte da interface e **JetBrains Mono** fica só para código. As duas são declaradas em `vite.config.js`
+(`bunny('Onest', 400–700)` e `bunny('JetBrains Mono', 400 e 500)`): o `laravel-vite-plugin` baixa os arquivos na hora do
+build e o app os serve de `public/build`, então o navegador não consulta serviço de terceiros. O `@fonts` do
+`partials/head.blade.php` as carrega. O tema não redefine a escala de tamanhos: vale a do Tailwind 4 (`text-xs` a
+`text-2xl`).
 
 ### Hierarchy
 
-| Papel | Tamanho / linha | Peso |
-|---|---|---|
-| Display | 32 / 40 | 700 |
-| Título de página | 24 / 32 | 600 |
-| Título de seção | 20 / 28 | 600 |
-| Título | 16 / 24 | 600 |
-| Corpo | 14 / 20 | 400 |
-| Botão | 14 / 20 | 500 |
-| Metadado | 12 / 16 | 400 a 600 |
-| Código | 12 / 16 mono | 400 |
+| Papel | Tamanho / linha | Peso | Onde |
+|---|---|---|---|
+| Título de página | 24 / 32 | 500 | `flux:heading size="xl"` em `x-page-header` |
+| Título de entrada | 20 / 28 | 600 | `h1` de login, instalação e `x-auth-header` |
+| Título | 16 / 24 | 600 | `x-panel`, diálogos, nome na conversa, estado vazio |
+| Corpo | 14 / 20 | 400 | mensagens, campos, prévia do card, texto de painel |
+| Botão | 14 / 20 | 500 | `flux:button` sm e base; o `xs` usa 12 / 16 |
+| Metadado | 12 / 16 | 400 a 600 | hora, selo, chip, aba, legenda, mensagem de erro |
+| Número de resumo | 24 / 32 | 600 | `x-stat`, com `tabular-nums` |
+| Código | 12 / 16 mono | 400 | protocolo, sessão, URL, versão |
 
 ### Named Rules
 
-- O piso é 12 px.
-- Números (hora, contador, telefone, tabela) usam `tabular-nums`.
-- Rótulo de autor da bolha é texto comum, não mono.
+- **The Mono Is Code Rule.** JetBrains Mono é só para código: protocolo, sessão, URL de webhook, versão, IP e nome de
+  arquivo. A lista de views com `font-mono` é fechada e cada uma tem o motivo em `tests/Unit/ViewConventionsTest.php`.
+  Hora, data, telefone e contador usam Onest com `tabular-nums`. A exceção é o rótulo da nota privada (`note.blade.php`),
+  em mono, caixa-alta e 12 px. Nunca para texto corrido.
+- **The Twelve Floor Rule.** O piso é 12 px (`text-xs`). `ViewConventionsTest` recusa `text-[10px]`, `text-[11px]` e afins.
+- **The Quiet Caps Rule.** Caixa-alta com `tracking-wide` só em título de seção pequena (divisor "Já respondidos", blocos do
+  editor da Automação, seções da ficha do contato). Não vai em título de página nem de painel.
+- O rótulo de autor da bolha (`author-line`) é texto comum de 12 px em 600, não mono.
 
 ## Layout
 
-- **Desktop:** de 1280 a 1920 px.
-  - Menu lateral de 240 px com a marca do cliente no topo. No Inbox, ele recolhe para um trilho de 64 px.
-  - Inbox: Fila (`clamp(320px, 25vw, 400px)`), conversa (flexível) e detalhes (320 px, alternável).
-- **Celular:** 390 px.
-  - Barra superior de 56 px e barra inferior de 68 px com Fila, Contatos, Histórico e Mais.
-  - Inbox: Fila → conversa → detalhes em folha. Diálogos abrem como folha.
-- **Configuração:** um padrão só (`settings-page`), com submenu à esquerda e conteúdo de 720 px em cartões.
-- **Espaço:** base de 4 px. Página com 32 px no desktop e 16 px no celular; painel com 20 px.
-- **Alvos:** 24 px no desktop e 44 px no toque.
+- **Desktop (a partir de `lg`, 1024 px):**
+  - Menu lateral `flux:sidebar` de 240 px (`w-60`), recolhível por `flux:sidebar.collapse` para um trilho de ícones.
+  - Inbox em colunas (`inbox.blade.php`): Fila em `clamp(320px, 22vw, 420px)`, conversa flexível e, a partir de `xl`
+    (1280 px), os detalhes em 320 px (`--details-w`), que o botão "Detalhes" mostra ou esconde. Abaixo de `xl`, Detalhes
+    abre como folha.
+- **Celular e tablet (abaixo de `lg`; o celular de referência é 390 px):**
+  - Barra superior de 56 px e barra inferior de 68 px mais a área segura do aparelho (`--top-bar-h`, `--bottom-bar-h`).
+  - A barra inferior tem Fila, Contatos, Histórico e Mais (`layouts/app/bottom-bar.blade.php`); "Mais" abre uma folha.
+  - Inbox em três passos: Fila → conversa (com "Voltar") → detalhes em folha. Com a conversa aberta as duas barras somem.
+- **Folha (`.sheet`):** abaixo de `lg`, os modais Transferir, Encerrar, Nova conversa e Mais, e o painel de detalhes, descem
+  para o rodapé com alça, até 88 % da altura, cantos `xl` em cima e fundo `black/40`. Entre 640 e 1023 px a folha tem no
+  máximo 640 px e fica centralizada. No toque, arrastar a alça para baixo a fecha (`sheet-drag.js`). Acima de `lg` é
+  modal central.
+- **Painel lateral (flyout):** o X vem de `x-flyout-close`, que o põe primeiro na ordem de Tab.
+- **Configuração:** `x-settings-page` com submenu à esquerda (224 px, `lg:w-56`) e conteúdo em coluna de 720 px; Minha conta
+  usa 640 px (`width="account"`). Abaixo de `lg` o submenu vira uma faixa horizontal que rola.
+- **Espaço:** escala de 4 px do Tailwind. O cabeçalho de painel usa `px-4 py-3.5`.
+- **Alvos:** 24 px no mouse e 44 px no toque (ver "Acessibilidade").
 
 ## Elevation & Depth
 
-A profundidade vem de tom e borda; sombra só no que flutua ou se destaca.
+A profundidade vem de tom e borda; a sombra marca o que flutua ou se destaca. Os três tokens estão no `@theme`
+e têm versão própria no `.dark`:
 
-### Shadow Vocabulary
+- `shadow-1`: botão secundário, campo, item ativo do menu lateral e item marcado do segmentado.
+- `shadow-2`: menu do Flux, `x-popover`, a lista de "/" e "@" do compositor e a dica dos gráficos.
+- `shadow-3`: modais (`.inbox-modal`), folha, painel do Histórico, toast do Flux e `confirm-dialog`.
 
-- `shadow-1`: botão secundário, campo e card selecionado.
-- `shadow-2`: menu, popover, sino e Ctrl+K.
-- `shadow-3`: diálogo, toast e folha.
+A bolha de mensagem tem a sua sombra fina (`0 1px .5px`), definida em `.bubble`. Cartão e painel não têm sombra.
 
 ## Motion
 
-- 120 ms: hover e pressionar.
-- 200 ms: card que sobe na Fila, bolha nova e toast.
-- 320 ms: diálogo e folha.
-- Curva: `cubic-bezier(.22, 1, .36, 1)`.
-- A Fila e a conversa só se movem quando chega mensagem (View Transitions).
-- Com `prefers-reduced-motion: reduce`, tudo cai para 0,01 ms.
+Os tempos são os tokens `--duration-fast` (120 ms), `--duration-base` (200 ms) e `--duration-slow` (320 ms), com a curva
+`--ease-out` (`cubic-bezier(.22, 1, .36, 1)`).
+
+- 120 ms: o botão do Flux cede 1 px ao pressionar.
+- 200 ms: card que sobe na Fila e bolha nova que sobe 8 px (View Transitions, só quando chega mensagem); saída da folha.
+- 320 ms: entrada da folha e do painel lateral do Histórico.
+- Esqueleto com brilho de 1,4 s; nota nova de colega pisca o fundo âmbar por 1,2 s.
+- A raiz da página não tem transição; só as listas da Fila e da conversa (`.vt-queue-list`, `.vt-talk-list`).
+- Com `prefers-reduced-motion: reduce`: animação e transição caem para 0,01 ms, o brilho do esqueleto para, folhas e
+  diálogos entram sem transição e as View Transitions são desligadas.
 
 ## Shapes
 
-Quanto maior o objeto, maior o canto:
+Quanto maior o objeto, maior o canto (tokens `--radius-*`):
 
-- `xs` 4: etiqueta de contato e setor;
-- `sm` 8: botão xs, menu e mídia;
-- `md` 10: botão, campo e segmentado;
-- `lg` 14: card, bolha, cartão e menu;
-- `xl` 20: diálogo e folha;
-- `full`: selo, pílula e avatar.
+- `xs` 4: etiqueta de contato, setor no card, tempo de espera e esqueleto;
+- `sm` 8: botão `xs`, item de menu e item do segmentado;
+- `md` 10: botão, campo e trilho do segmentado;
+- `lg` 14: menu, popover, bolha e cartão de escolha dos modais;
+- `xl` 20: `x-panel`, `x-stat`, nota privada, `confirm-dialog` e topo da folha;
+- `full`: selo de estado, etiqueta de conversa, selo de não lidas e avatar.
+
+O card da Fila é uma linha reta, sem canto: a lista inteira é um bloco com divisórias.
 
 ## Components
 
-O mapa completo, com Flux ou próprio, está em `docs/redesenho/02-componentes.md`. Resumo:
+O mapa completo, com Flux ou próprio, está em `docs/redesenho/02-componentes.md`. O sistema usa o Flux grátis e só cria
+componente próprio quando o Flux grátis não tem; o próprio é estilizado por tokens e fica em `resources/views/components`.
 
 ### Buttons
 
-Flux button. Uma primária por contexto. Secundário com fundo `surface`, borda `line-strong` e `shadow-1`. Sutil para ações de baixo peso. Destrutivo só para apagar. Botão de ícone sempre com nome acessível.
+Só `flux:button` (`docs/ui-botoes.md`; `ViewConventionsTest` recusa `<button>` cru fora da lista aprovada).
+
+- Tamanho `sm` (32 px) em toda tela do app. `xs` (24 px) só em linha densa. Sem `size` (40 px) em entrada, instalação,
+  erro e no compositor.
+- Uma `primary` por contexto. Secundário com fundo `surface`, borda `line-strong` e `shadow-1`. `subtle` para ação leve.
+  `danger` só para apagar ou alerta crítico.
+- Botão de ícone sempre com `aria-label` (e `title` ou `tooltip` quando o ícone não basta).
 
 ### Fila (signature)
 
-1. **Resumo de urgência:** esperando resposta, fora do SLA (clicável) e espera mais antiga.
-2. **Segmentado “Mais urgente / Mais recente”:** padrão urgente, lembrado por pessoa.
-3. **Busca.**
-4. **Abas:** Todos, Aguardando, Meus e Encerrados.
-5. **Chips de etiqueta.**
-6. **Grupo recolhido “Na automação”.**
-7. **Divisor “Já respondidos”** na ordem urgente.
+O cabeçalho (`livewire/inbox/queue.blade.php`) tem três linhas:
 
-O card tem três linhas:
+1. "Fila", o resumo de urgência em texto (fora do SLA, esperando e espera mais antiga; "fora do SLA" é um botão que leva ao
+   primeiro card), o botão de densidade e "Nova conversa".
+2. Busca, filtro de etiqueta (`x-popover`), o botão "Na automação" (`cpu-chip` com a contagem e `aria-pressed`, só em Todos
+   e Aguardando e só com alguém lá) e o botão de ordem (`fire` para mais urgente, `clock` para mais recente).
+3. As abas, em segmentado: Todos, Aguardando, Meus e Encerrados.
 
-- nome e tempo de espera colorido pelo SLA;
-- prévia e não lidas;
-- estado, setor, até 6 etiquetas e responsável.
+A ordem padrão é "mais urgente". Em Encerrados e com "Na automação" ligado a ordem fica desabilitada, e o motivo vai no
+nome acessível. Na ordem urgente, o divisor "Já respondidos · aguardam o cliente" separa quem já recebeu resposta.
 
-O card aberto fica em `surface`, com borda e barra `accent` de 3 px. No compacto, uma linha só, com 44 px.
+O card (`queue-card.blade.php`) tem três linhas:
+
+- nome e tempo de espera, em quatro estados (ok, perto, estourou e respondido), cada um com ícone e número ou texto;
+- prévia (em `ink` com não lidas, em `ink-2` sem) e o selo de não lidas;
+- selo de estado, setor, até 2 etiquetas e "+N", cadeado, alarme silenciado e o responsável ("Você" quando é a pessoa).
+
+O card aberto (`aria-current`) fica em `muted` com barra `accent` de 3 px à esquerda. O modo compacto é uma linha só,
+de 44 px,
+e o selo de não lidas continua. Em contêiner estreito o card mostra só o ícone do estado e um "+N" no lugar das etiquetas.
 
 ### Conversa (signature)
 
-- **Cabeçalho:** contato, protocolo, estado, responsável, SLA e as ações Assumir/Transferir/Encerrar (uma primária).
-- **Bolhas por autor:** cliente, equipe (com nome), Automação, pelo celular da empresa e nota privada.
-- Toda bolha tem hora e, nas da equipe, o tique de enviada, entregue ou lida.
-- **Compositor:** em nota privada fica âmbar inteiro. Tem respostas rápidas com “/”, menção com “@”, voz, anexo e citação.
+- **Cabeçalho** (`partials/header.blade.php`): avatar, nome, selo de estado, quem mais está vendo, "Detalhes",
+  "Transferir", o
+  menu "Mais ações" (Não fecha sozinho, Silenciar alarme) e "Encerrar", que é primário para a dona da conversa. O "Assumir"
+  fica na barra do compositor, não no cabeçalho. Abaixo de `lg` o cabeçalho é uma barra de uma linha, com o menu ⋮.
+- **Bolhas por autor** (`.bubble`): cliente em `surface`; equipe em `bubble-out`, com a cauda do outro lado; Automação em
+  `bot-soft` com borda `bot`; enviada pelo celular da empresa em `bubble-out` com borda tracejada. A figurinha solta não tem
+  fundo. A nota privada é um cartão `warn-soft` com borda `warn-line`, fora do desenho das bolhas.
+- Toda bolha tem hora e, nas da equipe, o tique de enviada, entregue ou lida. O menu da bolha fica sempre à vista no toque.
+- **Compositor** (`partials/composer.blade.php`): alterna Mensagem e Nota privada (em nota o campo fica âmbar inteiro). Tem
+  respostas rápidas pelo "/" (`quick-reply-search.js`), menção pelo "@" na nota (`mention-search.js`), emoji, anexo, gravar
+  áudio e citação ("Cancelar resposta").
 
 ### Chips
 
-Etiqueta de contato retangular e cheia; etiqueta de conversa em pílula com contorno. Selo de status em pílula, com ícone e texto.
+- `x-tag-chip`: etiqueta de contato retangular (4 px) e cheia; etiqueta de conversa em pílula com contorno. A cor é uma das
+  12 `.tag-*`.
+- `x-status-badge`: pílula com ponto e texto, no tom do `TicketStatus::tone()`. Em contêiner estreito (`icon-only-narrow`) o
+  ponto dá lugar ao ícone `TicketStatus::icon()` e o texto fica só para o leitor de tela.
+- `x-unread-badge`: pílula `accent` com o número ("99+" acima de 99) e texto para o leitor de tela.
+
+### Cards / Containers
+
+- `x-panel`: borda `line`, fundo `surface`, canto `xl`, sem sombra; cabeçalho com título 16 px/600, subtítulo 12 px em
+  `ink-3` e ações à direita, separado por borda. `x-stat`: o mesmo contêiner, com rótulo de 12 px e valor de 24 px.
+- `x-empty-state` (ícone ou ilustração, título e descrição) e `x-load-error` para vazio e erro de carga.
+- Gráficos de Relatórios em HTML e SVG com tokens, sem biblioteca: `x-bar-chart`, `x-trend-chart`, `x-agent-chart` e
+  `x-heatmap`. Cada um tem o desenho `aria-hidden` e o "Ver como tabela" (`x-chart-table`), que abre uma tabela sob o
+  gráfico.
+
+### Inputs / Fields
+
+Campos do Flux: borda `line-strong`, fundo `surface`, canto `md` e `shadow-1`. O padrão tem 40 px; o `sm` (32 px) fica para
+linhas densas, como a busca da Fila. Foco com o anel único do app e a borda `accent`. O erro vem em `data-invalid`, com borda
+`danger` e a mensagem abaixo, em 12 px. O segmentado (`flux:radio.group variant="segmented"`) tem trilho `muted`, e o item
+marcado sobe para `surface` com `shadow-1`.
+
+### Navigation
+
+- **Menu lateral:** `flux:sidebar` com a marca da empresa no topo, "Buscar Ctrl K", os destinos de `App\Support\Navigation` e
+  o item ativo em `surface` com borda `line`. A lista é a mesma da barra inferior no celular.
+- **Busca Ctrl+K** (`livewire/search/palette.blade.php`): `<dialog>` com combobox e três grupos: Tickets, Contatos e Ações.
+- **Menu e dropdown** do Flux: `surface`, borda `line`, canto `lg`, `shadow-2`, item de 32 px (44 no toque).
 
 ### Feedback
 
-- Toast embaixo, no centro, sumindo em 6 s.
-- Faixa de aviso no topo da área de conteúdo (desconectado, reconectando, Automação atendendo).
-- Diálogo de confirmação só quando há perda, e diz o que se perde: “Isso não pode ser desfeito.”
+- **Toast** (`flux:toast.group`) embaixo, no centro. O aviso com "Desfazer" (transferir, encerrar, tirar etiqueta)
+  some em 6 s.
+  O que precisa ficar é o `x-alert-toast`, em camada própria:
+  "WhatsApp desconectado" (com "Ver canais" para o administrador) e "Sem conexão com o servidor", ambos `role="alert"`,
+  que só saem quando a pessoa fecha ou a queda se resolve.
+- **Diálogo de confirmação** (`x-confirm-dialog`, um só, aberto por `data-confirm`): título, texto e botões Cancelar e
+  Confirmar,
+  este em `danger` quando destrói. Só aparece onde não há "Desfazer".
+- **Aviso de reinício** (`x-restart-overlay`): cobre a página e deixa o resto inerte até o sistema voltar.
 
 ## Do's and Don'ts
 
 ### Do:
 
 - Mostrar o tempo de espera e o estado em todo lugar onde aparece um ticket.
-- Usar o vocabulário fixo: Automação, Fila, Histórico, Contatos, Relatórios, Auditoria, Configuração, protocolo, setor, etiqueta, resposta rápida e nota privada.
+- Usar o vocabulário fixo: Automação, Fila, Histórico, Contatos, Relatórios, Auditoria, Configuração, protocolo,
+  setor, etiqueta, resposta rápida e nota privada.
 - Ilustração leve em vazio, primeiros passos e erro, desenhada em SVG com tokens.
 - Medir contraste de todo par de texto novo no `ThemeTokensTest`.
 
