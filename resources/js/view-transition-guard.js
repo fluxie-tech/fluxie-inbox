@@ -1,5 +1,5 @@
 // O toast de uma ação de nota ou etiqueta espera a View Transition acabar: um popover aberto com conteúdo faz o Livewire pular a transição.
-// A Fila não entra aqui: ela desliza por FLIP (queue-flip.js), sem View Transition, e o toast dela não espera.
+// A Fila não entra aqui: ela desliza por FLIP (queue-flip.js), sem View Transition, e o toast dela só espera, até ~100 ms, se houver nota ou chip à vista (DESIGN.md, Motion).
 
 const state = { inflight: 0, active: 0 };
 

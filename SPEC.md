@@ -14,7 +14,7 @@ Design idêntico; mesmo movimento de hoje (card que sai encolhe/esmaece, card qu
   - Um clique num card durante a animação abre a conversa na primeira vez (rede lenta e CPU 4x).
   - Encerrar, Transferir, Desfazer, reabrir, mudança de ordem e chegada em tempo real animam como hoje.
   - A animação é interrompível: uma mudança no meio parte da posição visual atual.
-  - O toast deixa de esperar a animação, porque o Livewire só o bloqueava com View Transition ativa: abre na hora e o card anima junto.
+  - O toast deixa de esperar a animação, porque o Livewire só o bloqueava com View Transition ativa: abre na hora e o card anima junto (só com nota ou chip à vista ele pode esperar até ~100 ms; DESIGN.md, Motion).
   - O que ficar sem uso sai: o guarda do toast em `view-transition-guard.js` e as regras de `::view-transition` da Fila. O slide da conversa no celular (`open-ticket.js`, Inbox) e o tema/cor continuam com View Transition, porque não têm lista clicável por baixo.
 - **Setor e canal:** `wire:model.live` nos dois selects da Nova conversa, e `resetValidation` do campo em `updatedSectorId`/`updatedChannelId`. Uma requisição por escolha, nenhuma por tecla nos outros campos. O erro de envio continua aparecendo quando o campo está vazio.
 

@@ -4,7 +4,8 @@ import { test } from 'node:test';
 // Hooks do Livewire capturados do módulo; o resto do DOM é falso, com o mínimo para medir e deslizar.
 const hooks = {};
 let reduced = false;
-globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === '--duration-fast' ? '200ms' : ' ease-out ') });
+let styleReads = 0;
+globalThis.getComputedStyle = () => { styleReads++; return { getPropertyValue: (name) => (name === '--duration-fast' ? '200ms' : ' ease-out ') }; };
 globalThis.window = { matchMedia: () => ({ matches: reduced }), Livewire: { hook: (name, cb) => { hooks[name] = cb; } } };
 globalThis.document = { hidden: false, addEventListener: () => {} };
 await import('../../resources/js/queue-flip.js');
@@ -44,14 +45,15 @@ function card(top) {
     return el;
 }
 
-function setup(items) {
-    const layer = { children: [], append(ghost) { this.children.push(ghost); } };
-    const list = { scrollTop: 50, getBoundingClientRect: () => area, querySelector: () => layer };
+function setup(items, { hiddenList = false } = {}) {
+    const layer = { children: [], appends: 0, append(...ghosts) { this.appends++; this.children.push(...ghosts); } };
+    const list = { scrollTop: 50, getBoundingClientRect: () => area, getClientRects: () => (hiddenList ? [] : [area]), querySelector: () => layer };
     const root = { querySelector: () => list, querySelectorAll: () => items };
     const component = (name, animate) => ({ el: root, name, $wire: { animate } });
 
     return {
         layer,
+        list,
         morph: (animate, name = 'inbox.queue') => hooks.morph({ el: root, component: component(name, animate) }),
         morphed: (name = 'inbox.queue') => hooks.morphed({ el: root, component: component(name, true) }),
     };
@@ -159,7 +161,7 @@ test('queue-flip: o card que sai deixa um fantasma no lugar antigo, sem o que o 
     assert.equal(ghost.style.pointerEvents, 'none');
     assert.equal(ghost.inert, true);
     assert.deepEqual(ghost.classes, ['queue-card-ghost', 'queue-card--compact']);
-    assert.deepEqual(ghost.attributes.map((a) => a.name), ['class', 'type']);
+    assert.deepEqual(ghost.attributes.map((a) => a.name), ['class', 'type', 'aria-current']);
     assert.deepEqual(ghost.animations[0].frames, [{ opacity: 1, transform: 'scaleY(1)' }, { opacity: 0, transform: 'scaleY(0.6)' }]);
 });
 
@@ -218,6 +220,79 @@ for (const [name, top, conditions] of [
         assert.equal(layer.children.length, 0);
     });
 }
+
+test('queue-flip: o fantasma nasce onde o card estava na tela, com a rolagem de depois do morph (scroll anchoring)', () => {
+    for (const scrollAfter of [50, 20, 0]) {
+        reduced = false;
+        document.hidden = false;
+        const leaving = card(300);
+        const items = [leaving];
+        const { layer, list, morph, morphed } = setup(items);
+
+        morph(true);
+        // O navegador ajusta o scrollTop quando o card acima da vista sai: a origem tem de ser a de agora.
+        list.scrollTop = scrollAfter;
+        leaving.isConnected = false;
+        items.length = 0;
+        morphed();
+
+        // 300 (topo na tela) - 100 (topo da lista) + rolagem.
+        assert.equal(layer.children[0].style.top, 200 + scrollAfter + 'px', 'rolagem depois ' + scrollAfter);
+    }
+});
+
+test('queue-flip: uma troca seca no meio de uma animação cancela o fantasma e o deslize em curso', () => {
+    reduced = false;
+    document.hidden = false;
+    const leaving = card(300);
+    const moved = card(500);
+    const items = [leaving, moved];
+    const { morph, morphed } = setup(items);
+
+    morph(true);
+    leaving.isConnected = false;
+    items.splice(0, 1);
+    moved.top = 580;
+    morphed();
+    morph(false);
+
+    assert.deepEqual([leaving.ghost.removed, moved.animations[0].cancelled], [true, true]);
+});
+
+test('queue-flip: a Fila escondida (lista sem caixa, conversa aberta no celular) não anima', () => {
+    reduced = false;
+    document.hidden = false;
+    const leaving = card(0);
+    const moved = card(0);
+    const items = [leaving, moved];
+    const { layer, morph, morphed } = setup(items, { hiddenList: true });
+
+    morph(true);
+    leaving.isConnected = false;
+    items.splice(0, 1);
+    moved.top = 80;
+    morphed();
+
+    assert.deepEqual([layer.children.length, moved.animations.length], [0, 0]);
+});
+
+test('queue-flip: vários cards que saem juntos leem o movimento uma vez só e entram na camada de uma vez', () => {
+    reduced = false;
+    document.hidden = false;
+    const leaving = [card(200), card(300), card(400)];
+    const moved = card(500);
+    const items = [...leaving, moved];
+    const { layer, morph, morphed } = setup(items);
+
+    morph(true);
+    leaving.forEach((c) => { c.isConnected = false; });
+    items.splice(0, 3);
+    moved.top = 580;
+    styleReads = 0;
+    morphed();
+
+    assert.deepEqual([styleReads, layer.appends, layer.children.length], [1, 1, 3]);
+});
 
 test('queue-flip: o card novo perto da área entra com o inverso da saída; o longe e o que só chegou perto não', () => {
     reduced = false;

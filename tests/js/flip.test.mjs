@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isNear } from '../../resources/js/flip.js';
+import { isNear, slide } from '../../resources/js/flip.js';
 
 const area = { top: 100, bottom: 700 };
 
@@ -16,3 +16,16 @@ for (const [name, rect, expected] of [
         assert.equal(isNear(rect, area, 100), expected);
     });
 }
+
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+globalThis.document = { documentElement: {} };
+
+test('slide: lê todos os topos antes de criar qualquer animação e não lê quem não tinha topo medido', () => {
+    const log = [];
+    const el = (name, top) => ({ name, getBoundingClientRect: () => { log.push('read ' + name); return { top }; }, animate: () => { log.push('animate ' + name); return {}; } });
+    const [a, b, fresh] = [el('a', 100), el('b', 200), el('fresh', 300)];
+
+    slide([a, b, fresh], new Map([[a, 150], [b, 250]]));
+
+    assert.deepEqual(log, ['read a', 'read b', 'animate a', 'animate b']);
+});

@@ -22,7 +22,8 @@ const items = (root) => [...root.querySelectorAll(ITEMS)];
 const GONE = { opacity: 0, transform: 'scaleY(0.6)' };
 const HERE = { opacity: 1, transform: 'scaleY(1)' };
 // O fantasma nunca pode ser achado pelo que procura `.queue-card`, `[wire:key]` ou o nome do card: perde o que o Livewire, o Alpine, o foco e o leitor de tela lêem.
-const LOOKUPS = /^(wire:|x-|@|:|id$|aria-|data-testid$)/;
+// `aria-current` fica: o destaque do card aberto é CSS sobre ele, e a camada é `aria-hidden`.
+const LOOKUPS = /^(wire:|x-|@|:|id$|aria-(?!current$)|data-testid$)/;
 
 /** O clone do card no lugar antigo (`top` dentro da lista), inerte e sem clique: a camada de fantasmas é `wire:ignore`, o Livewire não o toca. */
 export function ghostOf(card, top) {
@@ -36,19 +37,22 @@ export function ghostOf(card, top) {
     return ghost;
 }
 
-/** O fantasma entra na camada, encolhe e esmaece e se remove no fim ou se a animação for cancelada (a rodada seguinte). */
-function leave(layer, ghost) {
-    layer.append(ghost);
-    const animation = ghost.animate([HERE, GONE], { ...fastMotion(), fill: 'forwards' });
+/** Os fantasmas entram na camada de uma vez (um layout só), encolhem e esmaecem e se removem no fim ou se a animação for cancelada (a rodada seguinte). */
+function leave(layer, ghosts, motion) {
+    layer.append(...ghosts);
 
-    ['finish', 'cancel'].forEach((type) => animation.addEventListener(type, () => ghost.remove()));
+    return ghosts.map((ghost) => {
+        const animation = ghost.animate([HERE, GONE], { ...motion, fill: 'forwards' });
 
-    return animation;
+        ['finish', 'cancel'].forEach((type) => animation.addEventListener(type, () => ghost.remove()));
+
+        return animation;
+    });
 }
 
 /** Os itens novos (sem topo antes) e perto da área aparecem do tamanho reduzido ao inteiro; os que só ficaram perto não são novos. */
-export function enter(elements, before, area) {
-    return elements.filter((el) => ! before.has(el) && isNear(el.getBoundingClientRect(), area)).map((el) => el.animate([GONE, HERE], fastMotion()));
+export function enter(elements, before, area, motion = fastMotion()) {
+    return elements.filter((el) => ! before.has(el) && isNear(el.getBoundingClientRect(), area)).map((el) => el.animate([GONE, HERE], motion));
 }
 
 if (typeof window !== 'undefined') {
@@ -62,7 +66,9 @@ if (typeof window !== 'undefined') {
             if (component.name !== QUEUE) return;
 
             const list = el.querySelector('.queue-list');
-            const animate = shouldAnimate({ animate: component.$wire?.animate, reduced: reducedMotion(), hidden: document.hidden });
+            // Lista sem caixa (a Fila escondida no celular com a conversa aberta): todos os retângulos valem 0 e contariam como perto.
+            const hidden = document.hidden || list?.getClientRects().length === 0;
+            const animate = shouldAnimate({ animate: component.$wire?.animate, reduced: reducedMotion(), hidden });
 
             // Uma troca seca no meio de uma animação a encerra: o fantasma e o deslize não ficam para trás.
             if (! (list && animate)) {
@@ -71,19 +77,23 @@ if (typeof window !== 'undefined') {
             }
 
             const all = items(el);
-            round = list && animate ? { list, all: new Set(all), first: measureNear(all, list.getBoundingClientRect()), origin: list.getBoundingClientRect().top - list.scrollTop } : null;
+            round = list && animate ? { list, all: new Set(all), first: measureNear(all, list.getBoundingClientRect()) } : null;
         });
 
         window.Livewire.hook('morphed', ({ el, component }) => {
             if (component.name !== QUEUE || round === null) return;
 
-            const { first, all, list, origin } = round;
+            const { first, all, list } = round;
             const now = items(el);
             const layer = list.querySelector('[data-queue-ghosts]');
             round = null;
             // O morph tira o card com chave sem avisar o `morph.removing` (troca de lugar com o vizinho): o que saiu é o medido que já não está no DOM.
-            const exits = layer ? [...first].filter(([card]) => ! card.isConnected).map(([card, top]) => leave(layer, ghostOf(card, top - origin))) : [];
-            running = [...exits, ...slide(now, first, running), ...enter(now, all, list.getBoundingClientRect())];
+            const area = list.getBoundingClientRect();
+            const motion = fastMotion();
+            // A origem se mede aqui, depois do morph: o navegador ajusta o scrollTop quando um card acima da vista sai (scroll anchoring).
+            const origin = area.top - list.scrollTop;
+            const ghosts = layer ? [...first].filter(([card]) => ! card.isConnected).map(([card, top]) => ghostOf(card, top - origin)) : [];
+            running = [...(ghosts.length ? leave(layer, ghosts, motion) : []), ...slide(now, first, running, motion), ...enter(now, all, area, motion)];
         });
     };
 

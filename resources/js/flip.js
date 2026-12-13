@@ -17,12 +17,14 @@ export function measureTops(elements) {
 /** Desliza cada elemento do topo medido (`first`) ao lugar atual e devolve as animações. As `running` (da rodada anterior) saem antes de medir o
  *  lugar novo: o "primeiro" já foi medido com elas aplicadas, então a nova animação parte da posição visual (retarget). Elemento sem topo
  *  medido (novo) e deslocamento menor que 1 px não animam. */
-export function slide(elements, first, running = []) {
+export function slide(elements, first, running = [], { duration, easing } = fastMotion()) {
     running.forEach((animation) => animation.cancel());
-    const { duration, easing } = fastMotion();
+    const measured = elements.filter((el) => first.has(el));
+    // Lê todos os lugares novos antes de criar a primeira animação: ler no meio das escritas força um layout por elemento.
+    const tops = measured.map((el) => el.getBoundingClientRect().top);
 
-    return elements.flatMap((el) => {
-        const delta = (first.get(el) ?? el.getBoundingClientRect().top) - el.getBoundingClientRect().top;
+    return measured.flatMap((el, i) => {
+        const delta = first.get(el) - tops[i];
 
         return Math.abs(delta) < 1 ? [] : [el.animate([{ transform: 'translateY(' + delta + 'px)' }, { transform: 'translateY(0)' }], { duration, easing })];
     });
