@@ -14,6 +14,7 @@ use App\Services\Bot\Simulation\SimulationState;
 use App\Services\Inbox\BusinessHours;
 use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -207,6 +208,35 @@ class BotSimulatorTest extends TestCase
 
         $expected = str_replace('{proximo}', app(BusinessHours::class)->nextOpeningLabel(now()), $expected);
         $this->assertContains($expected, $this->texts($state, 'bot'));
+    }
+
+    /** @return array<string, array{string, string}> hora local (segunda-feira, 2 faixas: 8h–12h e 13h–18h) e o texto */
+    public static function esperaPertoDoFechamento(): array
+    {
+        return [
+            '17:55 com fechamento às 18h' => ['2026-12-14 17:55', 'a partir de amanhã às 8h'],
+            'antes do almoço' => ['2026-12-14 11:55', 'a partir de hoje às 13h'],
+            'meio do expediente' => ['2026-12-14 14:00', 'cerca de 10 min'],
+        ];
+    }
+
+    #[DataProvider('esperaPertoDoFechamento')]
+    public function test_espera_que_atravessa_o_fechamento_diz_quando_abre(string $local, string $expected): void
+    {
+        $this->travelTo(Carbon::parse($local, config()->string('app.display_timezone')));
+        foreach (range(0, 6) as $weekday) {
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '08:00', 'closes_at' => '12:00']);
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '13:00', 'closes_at' => '18:00']);
+        }
+        $this->repliedRecently($this->vendas, 600);
+        $g = $this->graph(
+            [['i', 'inicio', []], ['m', 'mensagem', ['texto' => 'Tempo: {{espera}}.']], ['t', 'transferir', []]],
+            [['i', 'out', 'm'], ['m', 'out', 't']],
+        );
+
+        $state = $this->sim()->start($g, 'Maria', 'real');
+
+        $this->assertContains("Tempo: {$expected}.", $this->texts($state, 'bot'));
     }
 
     public function test_aviso_de_encaminhamento_usa_a_espera_do_setor_entregue(): void

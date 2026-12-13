@@ -125,6 +125,12 @@ final class SimulatedEffects implements BotEffects
         return app(AttendanceReport::class)->medianFirstResponse($sector, CarbonInterval::hours(2));
     }
 
+    /** Só o relógio "real" tem hora para conferir; "aberto" forçado não tem fechamento a respeitar. */
+    public function closesWithin(int $seconds): bool
+    {
+        return $this->state->clock === 'real' && app(BusinessHours::class)->addBusinessSeconds(now(), $seconds)->greaterThan(now()->addSeconds($seconds));
+    }
+
     public function contactName(): string
     {
         return $this->state->name;

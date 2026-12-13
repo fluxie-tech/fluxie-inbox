@@ -58,6 +58,9 @@ interface BotEffects
     /** Mediana da primeira resposta humana das últimas 2 h (setor, ou a empresa inteira se nulo), em segundos de expediente; nulo sem amostras suficientes. */
     public function firstResponseMedian(?Sector $sector): ?int;
 
+    /** Uma espera de `$seconds` segundos de expediente, a partir de agora, atravessa um fechamento (almoço, fim do dia): a resposta só viria na próxima abertura. */
+    public function closesWithin(int $seconds): bool;
+
     /** Vazio se o contato não tem nome. */
     public function contactName(): string;
 

@@ -9,6 +9,7 @@ use App\Enums\NoteOrigin;
 use App\Enums\TicketStatus;
 use App\Events\TicketQueued;
 use App\Jobs\SendTicketMessageJob;
+use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -20,6 +21,7 @@ use App\Models\User;
 use App\Services\Bot\Effects\LiveEffects;
 use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -312,6 +314,29 @@ class LiveEffectsTest extends TestCase
 
         $this->travel(61)->seconds();
         $this->assertSame(120, $this->fx->firstResponseMedian($sector));
+    }
+
+    /** @return array<string, array{string, int, bool}> hora local (faixas 8h–12h e 13h–18h), espera em segundos de expediente, atravessa? */
+    public static function fechamento(): array
+    {
+        return [
+            '17:55 com 10 min' => ['2026-12-14 17:55', 600, true],
+            'antes do almoço' => ['2026-12-14 11:55', 600, true],
+            'termina justo no fechamento' => ['2026-12-14 17:50', 600, false],
+            'meio do expediente' => ['2026-12-14 14:00', 600, false],
+        ];
+    }
+
+    #[DataProvider('fechamento')]
+    public function test_closes_within_diz_se_a_espera_atravessa_o_fechamento(string $local, int $seconds, bool $expected): void
+    {
+        $this->travelTo(Carbon::parse($local, config()->string('app.display_timezone')));
+        foreach (range(0, 6) as $weekday) {
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '08:00', 'closes_at' => '12:00']);
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '13:00', 'closes_at' => '18:00']);
+        }
+
+        $this->assertSame($expected, $this->fx->closesWithin($seconds));
     }
 
     public function test_setores_e_a_empresa_inteira_nao_dividem_o_cache(): void

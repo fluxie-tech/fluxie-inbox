@@ -44,12 +44,15 @@ final class BotRun
         ];
     }
 
-    /** O `{{espera}}` do setor (a empresa inteira se nulo): fechado diz quando abre, aberto usa a mediana recente; o relógio é o dos efeitos. */
+    /** O `{{espera}}` do setor (a empresa inteira se nulo): fechado, ou com a espera atravessando o fechamento, diz quando abre; aberto usa a mediana recente; o relógio é o dos efeitos. */
     public function waitText(?Sector $sector): string
     {
         $open = $this->fx->isOpen();
+        $median = $open ? $this->fx->firstResponseMedian($sector) : null;
+        // Aberto, mas a mediana (em expediente) passa do fechamento: o cliente só seria atendido na próxima abertura.
+        $answersToday = $open && ! ($median !== null && $this->fx->closesWithin($median));
 
-        return Vars::wait($open ? $this->fx->firstResponseMedian($sector) : null, $open, $open ? '' : app(BusinessHours::class)->nextOpeningLabel(now()));
+        return Vars::wait($median, $answersToday, $answersToday ? '' : app(BusinessHours::class)->nextOpeningLabel(now()));
     }
 
     /** O setor que o cliente escolheu no menu, se ainda existe e recebe tickets; sem escolha, nulo (a conta é da empresa inteira). */
