@@ -6,7 +6,7 @@ Régua de qualidade do projeto. Todo agente lê este arquivo antes de escrever c
 
 ## Piso (sempre vale, sem configuração)
 
-- Nenhuma supressão nova de PHPStan (`@phpstan-ignore`, `ignoreErrors` no `phpstan.neon`, baseline que cresce).
+- Nenhuma supressão nova de PHPStan (`@phpstan-ignore`, `ignoreErrors` no `phpstan.neon`, baseline que cresce) nem de PHPMD (`@SuppressWarnings`, regra afrouxada no `phpmd.xml`).
 - Nenhum teste pulado (`skip`, `markTestSkipped`) nem apagado sem motivo na mensagem do commit.
 - Nenhum assert removido ou trocado por um mais fraco para o teste passar.
 - Nenhum stub não implementado nem `catch` vazio.
@@ -20,7 +20,7 @@ Régua de qualidade do projeto. Todo agente lê este arquivo antes de escrever c
 |---|---|---|---|
 | Estilo PHP | Pint sem diferença | `vendor/bin/pint --test` (CI: `composer lint:check`) | hook `quality-gate` (arquivos PHP alterados), CI |
 | Tipos PHP | PHPStan nível `max` na configuração inteira (`app/`, `bootstrap/app.php`, `config/`, `database/`, `routes/`, `tests/Architecture/`), com Larastan e as regras de camada (PHPat) | `vendor/bin/phpstan analyse` (CI: `composer types:check`) | hook `quality-gate` (a análise é da config inteira, não só do diff), CI |
-| Complexidade | PHPMD em `app/` com `phpmd.xml` | `composer complexity` | antes de cada commit que mexe em `app/` (implementador), hook `quality-gate`, CI |
+| Complexidade | PHPMD em `app/` com `phpmd.xml` | `composer complexity` | antes de cada commit que mexe em `app/` (`implementador`, pelo `.claude/agents/implementador.md`), hook `quality-gate` (só em agent teams), CI |
 | Testes PHP | Suíte toda verde | `php artisan test --parallel` | fim da tarefa (os afetados), CI (todos) |
 | Cobertura | Mínimo de 80 % do projeto | `composer coverage` (`php artisan test --parallel --coverage --min=80`) | CI |
 | Testes JS | Verdes | `node --test tests/js` | CI |
