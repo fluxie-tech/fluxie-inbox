@@ -16,4 +16,5 @@ A IA ainda não existe no código; estas regras guiam o desenho quando ela vier.
 - **Estado com filtro e motivo gravado:** quem está com a conversa é estado com filtro ("IA envolvida", "com a Automação"; Intercom,
   HubSpot) e o motivo da passagem para humano é gravado como dado (Intercom "Pending reason").
 - **Métricas separadas:** resolvido pela IA, assistido pela IA e passado para humano (Zendesk).
+- **Fora da conta de resposta humana:** a IA não pode marcar a primeira resposta humana (`first_human_reply_at`, SLA, `{{espera}}`). Além de uma origem nova em `MessageOrigin`, `PanelEcho::match` e `StoreInbound::recordActivity` precisam olhar a origem: hoje o eco `fromMe` que não casa vira `FORA_DO_PAINEL` e conta como humano.
 - **Aviso ao cliente:** avisar o cliente de que fala com IA é decisão do dono quando a IA for desenhada.
