@@ -58,3 +58,39 @@ test('navegação comum traz a cor do servidor e vale mais que a que esta aba co
     assert.equal(doc.documentElement.dataset.accent, 'fucsia');
     assert.equal(doc.meta.content, '#C800DE');
 });
+
+// Com suporte e sem reduced-motion, a cor entra dentro da View Transition (fade); a classe só vive durante ela.
+const comTransicao = (reduced) => {
+    const doc = fakeDocument('oceano', '#1763D1');
+    const classes = new Set();
+    let aplicadaDentro = null;
+    doc.documentElement.classList = { add: (c) => classes.add(c), remove: (c) => classes.delete(c) };
+    doc.startViewTransition = (callback) => {
+        assert.ok(classes.has('accent-fade'));
+        callback();
+        aplicadaDentro = doc.documentElement.dataset.accent;
+
+        return { ready: Promise.resolve(), finished: Promise.resolve() };
+    };
+
+    createAccent(doc, () => reduced).changed({ palette: 'roxo', themeColor: '#9810FA' });
+
+    return { doc, classes, aplicadaDentro };
+};
+
+test('accent-changed com suporte troca a cor dentro da View Transition e solta a classe no fim', async () => {
+    const { doc, classes, aplicadaDentro } = comTransicao(false);
+
+    assert.equal(aplicadaDentro, 'roxo');
+    assert.equal(doc.meta.content, '#9810FA');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(classes.size, 0);
+});
+
+test('accent-changed com reduced-motion troca direto, sem View Transition', () => {
+    const { doc, classes, aplicadaDentro } = comTransicao(true);
+
+    assert.equal(aplicadaDentro, null);
+    assert.equal(classes.size, 0);
+    assert.equal(doc.documentElement.dataset.accent, 'roxo');
+});

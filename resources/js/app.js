@@ -64,5 +64,7 @@ import './load-error';
 import './tab-title';
 import './activity';
 import './accent-color';
+import './theme-reveal';
 import './press-feedback';
 import './tab-indicator';
+import './stat-counter';

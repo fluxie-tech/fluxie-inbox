@@ -382,13 +382,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 03) `resources/js/count-to.js` (puro): separa prefixo, número pt-BR e sufixo; interpola em até `--duration-medium`; retoma do valor atual se o valor muda no meio (retarget); aplica teto (99+, 9+). Conta só com prefixo e sufixo iguais (pergunta em aberto 4, escrita para a recomendação); senão troca seco. `resources/js/motion.js` (novo, reaproveitado na 21 e na 22) lê o reduced-motion e o token em ms. O `x-stat` mostra o número animado `aria-hidden` com `tabular-nums` e o valor final em `sr-only`; o valor novo chega por atributo, que o morph atualiza. Relatórios (troca de período) e Equipe (cartões numéricos; "Online agora", que é slot Alpine, fica como está).
 
 **Critérios de aceite:**
-- [ ] O número conta até o valor novo em até 360 ms, sem a largura tremer
-- [ ] O leitor de tela lê só o valor final, uma vez
-- [ ] "—", duração com troca de unidade e reduced-motion trocam seco
+- [x] O número conta até o valor novo em até 360 ms, sem a largura tremer
+- [x] O leitor de tela lê só o valor final, uma vez
+- [x] "—", duração com troca de unidade e reduced-motion trocam seco
 
 **Verificação:**
-- [ ] `node --test tests/js/count-to.test.mjs`
-- [ ] Chrome: Relatórios trocando período rápido (retarget), Equipe ao vivo; leitor de tela
+- [x] `node --test tests/js/count-to.test.mjs`
+- [x] Chrome: Relatórios trocando período rápido (retarget), Equipe ao vivo; leitor de tela
 
 **Testes que mudam:** novo `tests/js/count-to.test.mjs` com data provider (início, fim, meio, retarget, 99+, 9+, "87,5%", "1.234", "—", unidade diferente).
 **Depende de:** PR 1
@@ -400,13 +400,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 03, também nos selos) reaproveitar o `count-to` no selo de não lidas (`x-unread-badge`, teto 99+, já tem `sr-only`), no selo de SLA do menu (`navigation/queue-item.blade.php`, o `aria-label` fica com o valor final) e no sino (`alerts/bell.blade.php`, teto 9+, `aria-hidden`). O selo que nasce (0 → N) entra; o que some (N → 0) sai; quem decide é o Blade de hoje. O "(N)" do título da aba não anima.
 
 **Critérios de aceite:**
-- [ ] Os três selos contam até o valor novo; 99+ e 9+ continuam valendo
-- [ ] Nenhum anúncio extra: o leitor de tela ouve o selo como hoje (valor final)
-- [ ] Uma rajada de eventos (5 mensagens em 1 s) termina no número certo, sem tremer
+- [x] Os três selos contam até o valor novo; 99+ e 9+ continuam valendo
+- [x] Nenhum anúncio extra: o leitor de tela ouve o selo como hoje (valor final)
+- [x] Uma rajada de eventos (5 mensagens em 1 s) termina no número certo, sem tremer
 
 **Verificação:**
-- [ ] `php artisan test --filter "Bell|QueueItem|UnreadTitle|InboxQueueCard"` (nada muda no servidor)
-- [ ] Chrome com duas abas mandando mensagens; leitor de tela no menu e no card
+- [x] `php artisan test --filter "Bell|QueueItem|UnreadTitle|InboxQueueCard"` (nada muda no servidor)
+- [x] Chrome com duas abas mandando mensagens; leitor de tela no menu e no card
 
 **Testes que mudam:** nenhum (a lógica é a da 19).
 **Depende de:** 19
@@ -424,13 +424,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 14) `resources/js/theme-reveal.js`: a troca de `$flux.appearance` roda dentro de `document.startViewTransition`, com a raiz nomeada só durante a troca (`html.theme-reveal`; a raiz continua `view-transition-name: none` fora disso). O novo tema se revela com `clip-path: circle()` a partir do ponto do clique; pelo teclado (`detail === 0`), do centro do controle. Função pura `revealOrigin` (ponto e raio até o canto mais distante). Entradas: os rádios de Configurações › Aparência e o `appearance-switcher` do menu do usuário, incluindo "Sistema" quando muda o tema efetivo. Sem suporte a View Transitions ou com reduced-motion, troca seca.
 
 **Critérios de aceite:**
-- [ ] Claro ↔ escuro se revela em círculo a partir do controle clicado; no teclado, do centro dele
-- [ ] Trocar enquanto a Fila anima termina com o tema certo e a Fila certa
-- [ ] Sem suporte (ou reduced-motion): troca seca, como hoje
+- [x] Claro ↔ escuro se revela em círculo a partir do controle clicado; no teclado, do centro dele
+- [x] Trocar enquanto a Fila anima termina com o tema certo e a Fila certa
+- [x] Sem suporte (ou reduced-motion): troca seca, como hoje
 
 **Verificação:**
-- [ ] `node --test tests/js/theme-reveal.test.mjs`
-- [ ] Chrome: as duas entradas, com mouse e teclado; emular reduced-motion
+- [x] `node --test tests/js/theme-reveal.test.mjs`
+- [x] Chrome: as duas entradas, com mouse e teclado; emular reduced-motion
 
 **Testes que mudam:** novo `tests/js/theme-reveal.test.mjs` com data provider (clique, teclado, canto da tela, tela estreita).
 **Depende de:** 19 (`motion.js`)
@@ -442,13 +442,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 14) em `accent-color.js`, o `changed()` (Configurações › Empresa) aplica a cor dentro de uma View Transition da raiz com fade curto (`--duration-fast`); sem suporte, aplica direto, como hoje. A troca de tema pela paleta de comandos (`command-palette.js:159`, `Flux.dark`) passa pelo `theme-reveal`, com o círculo a partir do centro da tela.
 
 **Critérios de aceite:**
-- [ ] A cor do sistema troca com um fade; o `theme-color` do navegador acompanha (comportamento de hoje)
-- [ ] A paleta troca o tema em círculo a partir do centro
-- [ ] Voltar do navegador depois de trocar a cor continua restaurando a cor atual (regra de hoje do `accent-color.js`)
+- [x] A cor do sistema troca com um fade; o `theme-color` do navegador acompanha (comportamento de hoje)
+- [x] A paleta troca o tema em círculo a partir do centro
+- [x] Voltar do navegador depois de trocar a cor continua restaurando a cor atual (regra de hoje do `accent-color.js`)
 
 **Verificação:**
-- [ ] `node --test tests/js/accent-color.test.mjs tests/js/command-palette.test.mjs`
-- [ ] Chrome: Empresa (cada cor), paleta (Ctrl+K → tema), reduced-motion
+- [x] `node --test tests/js/accent-color.test.mjs tests/js/command-palette.test.mjs`
+- [x] Chrome: Empresa (cada cor), paleta (Ctrl+K → tema), reduced-motion
 
 **Testes que mudam:** `tests/js/accent-color.test.mjs` só se o `changed()` mudar de assinatura (o ambiente do node não tem `startViewTransition`: o caminho sem suporte é o testado).
 **Depende de:** 21
@@ -460,10 +460,10 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** reescrever a seção `## Motion` do `DESIGN.md` (não criar `MICROINTERACTIONS.md`), com a fonte de cada afirmação: os tokens (`app.css`) e quando usar cada um; o reduced-motion (o que some e o que fica); onde cada padrão vive e como reaproveitar (`press-feedback`, `tab-indicator`, `count-to`, `motion`, `slide-direction`, `theme-reveal`, `password-rules`, `phone-hint`, `x-password-rules`, `x-loading-region`, `x-empty-state`); a regra do servidor das View Transitions (1 a 20 mudanças, quem pula e por quê); e as exceções (as da pergunta em aberto 5, conforme a resposta do dono; o `clip-path` do tema; o "(N)" do título). Linhas até ~125 caracteres, como o resto do arquivo.
 
 **Critérios de aceite:**
-- [ ] Toda afirmação da seção bate com o código (conferir arquivo por arquivo)
-- [ ] Quem for animar algo novo acha o token e o padrão a reaproveitar sem ler o código
+- [x] Toda afirmação da seção bate com o código (conferir arquivo por arquivo)
+- [x] Quem for animar algo novo acha o token e o padrão a reaproveitar sem ler o código
 
-**Verificação:** `revisor` confere a seção contra o diff das PRs 1 a 5.
+**Verificação:** `revisor` confere a seção contra o diff das PRs 1 a 5. (Revisão da PR 5 achou afirmações falsas; corrigidas no commit "correções da revisão da PR 5": exceções de propriedade, duração sem token e `sheet-drag.js` agora listadas.)
 **Testes que mudam:** nenhum.
 **Depende de:** 1 a 22
 **Arquivos:** `DESIGN.md`

@@ -25,7 +25,7 @@
             </x-slot:icon>
             @if ($counts['breached'] > 0)
                 <x-slot:icon-trailing>
-                    <span data-test="sla-badge" aria-label="{{ $counts['breached'] }} com SLA estourado" class="rounded-full bg-danger px-1.5 text-xs tabular-nums font-semibold text-surface in-data-flux-sidebar-collapsed-desktop:hidden">{{ $counts['breached'] }}</span>
+                    <span data-test="sla-badge" aria-label="{{ $counts['breached'] }} com SLA estourado" class="rounded-full bg-danger px-1.5 text-xs tabular-nums font-semibold text-surface in-data-flux-sidebar-collapsed-desktop:hidden"><span x-data="countTo" data-count-to="{{ $counts['breached'] }}"><span data-count-live wire:ignore>{{ $counts['breached'] }}</span></span></span>
                 </x-slot:icon-trailing>
             @endif
             {{ $item->label }}

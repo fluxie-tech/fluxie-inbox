@@ -82,6 +82,25 @@ test('keepRowFocus: clique feito depois do envio sobrevive à resposta anterior'
     assert.equal(row.saved, null);
 });
 
+// Rajada pelo move() real: a resposta do commit 2 não pode apagar o botão que o commit 3 ainda precisa para devolver o foco.
+for (const clicks of [2, 3, 5]) {
+    test(`keepRowFocus: ${clicks} cliques rápidos devolvem o foco ao botão em cada resposta`, async () => {
+        const { row, focused, click, request } = setup();
+        const responses = [];
+        row.$wire = { move: () => new Promise((resolve) => { const done = request(); responses.push(() => { active = body; observed(); done(); resolve(); }); }) };
+
+        for (let i = 0; i < clicks; i++) { click(); row.move('a', 'down'); }
+        for (let i = 0; i < clicks; i++) {
+            await new Promise((r) => setTimeout(r, 0));
+            responses[i]();
+            await new Promise((r) => setTimeout(r, 5));
+        }
+
+        assert.equal(focused.length, clicks);
+        assert.equal(row.saved, null);
+    });
+}
+
 // O Livewire junta duas ações iguais na fila (mesmo método e mesmos parâmetros) e engole o clique repetido: o próximo move só sai depois da resposta do anterior.
 test('keepRowFocus: cliques seguidos chamam o move um depois do outro', async () => {
     const { row } = setup();
