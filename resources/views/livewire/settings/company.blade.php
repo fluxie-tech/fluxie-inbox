@@ -24,8 +24,9 @@
             <div class="p-4">
                 <div role="radiogroup" aria-label="Cor do sistema" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     @foreach (\App\Enums\AccentPalette::cases() as $palette)
-                        <label class="relative flex min-h-11 cursor-pointer flex-col gap-2 rounded-lg border border-line-strong bg-surface p-2 has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content">
+                        <label class="relative flex min-h-11 cursor-pointer flex-col gap-2 rounded-lg border border-line-strong bg-surface p-2 has-checked:border-accent has-checked:bg-accent-soft forced-colors:has-checked:outline-4 forced-colors:has-checked:outline-[Highlight] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-content">
                             <input type="radio" name="accentPalette" value="{{ $palette->value }}" wire:model.live="accentPalette" class="peer sr-only">
+                            <svg viewBox="0 0 20 20" class="pointer-events-none absolute -right-2 -top-2 hidden size-5 rounded-full bg-accent p-0.5 text-accent-foreground ring-2 ring-surface peer-checked:block" aria-hidden="true"><path d="M5 10.5l3.2 3.2L15 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                             <svg viewBox="0 0 96 60" class="block h-auto w-full rounded-md" aria-hidden="true">
                                 <defs><clipPath id="cor-{{ $palette->value }}-l"><rect width="48" height="60"/></clipPath><clipPath id="cor-{{ $palette->value }}-d"><rect x="48" width="48" height="60"/></clipPath></defs>
                                 <g clip-path="url(#cor-{{ $palette->value }}-l)" data-accent="{{ $palette->value }}">
