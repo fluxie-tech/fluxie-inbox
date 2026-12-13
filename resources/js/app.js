@@ -46,6 +46,7 @@ import './load-older';
 import './settings-ui';
 import './auth-ui';
 import './navigate-focus';
+import './slide-direction';
 import './relative-time';
 import './transcript-visibility';
 import './channel-qr';

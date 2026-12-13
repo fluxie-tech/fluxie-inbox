@@ -257,12 +257,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 09; pergunta em aberto 1, escrita para a recomendação) cada passo é uma troca de página pelo `wire:navigate`. O conteúdo do passo ganha `wire:transition.navigate`. Uma função pura em `resources/js/slide-direction.js` decide a direção a partir do evento `livewire:navigate` (`history: true` = voltar) e marca a raiz para o CSS: avançar entra da direita, voltar do navegador entra da esquerda. Sem botão novo. Translate e opacidade, `--duration-medium`.
 
 **Critérios de aceite:**
-- [ ] Avançar (Empresa → Segmento → Canal) entra da direita; o voltar do navegador entra da esquerda
-- [ ] O título "Passo N de 3" continua sendo anunciado; reduced-motion troca seco
+- [x] Avançar (Empresa → Segmento → Canal) entra da direita; o voltar do navegador entra da esquerda
+- [x] O título "Passo N de 3" continua sendo anunciado; reduced-motion troca seco
 
 **Verificação:**
-- [ ] `node --test tests/js/slide-direction.test.mjs`
-- [ ] Chrome **local**, com banco novo (o staging já concluiu o setup e dá 404)
+- [x] `node --test tests/js/slide-direction.test.mjs`
+- [x] Chrome **local**, com banco novo (o staging já concluiu o setup e dá 404)
 
 **Testes que mudam:** novo `tests/js/slide-direction.test.mjs`, com data provider (avançar, voltar pelo histórico, recarregar).
 **Depende de:** PR 1

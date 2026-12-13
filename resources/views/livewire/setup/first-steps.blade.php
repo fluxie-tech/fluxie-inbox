@@ -11,7 +11,7 @@
     </form>
 </x-slot:actions>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-6" wire:transition.navigate>
     @if ($step === 'empresa')
         <x-auth-header title="Sua empresa" description="O nome e o logotipo aparecem para a equipe." />
 
