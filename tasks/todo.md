@@ -134,9 +134,9 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (risco do M5, primeiro para falhar cedo) provar no Chrome, numa branch de prova, sem código para o merge, o que o `transitionDomMutation` do Livewire 4.4.11 faz em quatro casos: (a) Encerrar e Transferir, porque o morph chega com o modal ainda aberto ou já fechado?; (b) Desfazer clicado no toast (`ui-toast popover="manual"`), porque o toast fecha antes do morph?; (c) aba do navegador escondida, que deve pular sem erro no console (especificação de View Transitions); (e) **o toast que nasce da própria ação** (Encerrar, Transferir, apagar nota, remover etiqueta abrem um toast de 6 a 8 s): ele já está `:popover-open` quando a Fila, a página da conversa e os chips redesenham? Se estiver, nem a saída anima, e um toast qualquer aberto (outra ação, alerta) bloqueia toda animação de lista; (d) o custo de 150 a 200 cards com nome de transição (`FilaDe150ComConversaLonga` mais factory). Para cada um, liberar a transição só de passagem (`skipTransition` desligado localmente).
 
 **Critérios de aceite:**
-- [ ] Os cinco casos respondidos, com o que se viu no Chrome, numa seção "Resultado da prova (tarefa 7)" acrescentada ao `tasks/plan.md`
-- [ ] Se (a), (b) ou (e) não animarem: as saídas possíveis (sem remendar o vendor) vão à sessão principal, que pergunta ao dono antes das tarefas 9 a 11. As tarefas 8, 10 e 11 seguem de qualquer jeito: o estado final fica certo sem animação
-- [ ] Nenhuma mudança da prova entra na `main`
+- [x] Os cinco casos respondidos, com o que se viu no Chrome, numa seção "Resultado da prova (tarefa 7)" acrescentada ao `tasks/plan.md`
+- [x] Se (a), (b) ou (e) não animarem: as saídas possíveis (sem remendar o vendor) vão à sessão principal, que pergunta ao dono antes das tarefas 9 a 11. As tarefas 8, 10 e 11 seguem de qualquer jeito: o estado final fica certo sem animação
+- [x] Nenhuma mudança da prova entra na `main`
 
 **Verificação:** gravação de desempenho do DevTools para (d); console limpo em (c).
 **Testes que mudam:** nenhum.
@@ -149,12 +149,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 10, regra liberada pelo dono) uma classe pura em `app/Support` conta as mudanças entre a lista desenhada antes (`Queue::$drawnIds`, `#[Locked]`, gravada no `render` na ordem de `$data['list']`; os encerrados recentes não entram e não têm nome de transição) e a nova: cards que entraram, que saíram e que trocaram de posição (fora da maior subsequência que manteve a ordem, LIS). `Queue::render` só deixa a transição correr com **1 a 20 mudanças**. Pula no primeiro desenho, sem mudança (abrir ticket, selo que zera) e com mais de 20. Vale para tudo: tempo real, Encerrar, Transferir, Desfazer, Reabrir, aba, busca, etiqueta e ordem. Tirar `$animate` e `$arriving` do `SkipsUnseenTicketEvents` se a regra nova cobrir os mesmos casos. Manter todo `skipRender` de economia (evento que não muda a Fila não redesenha).
 
 **Critérios de aceite:**
-- [ ] Chegada em tempo real, Encerrar, Transferir, Desfazer e Reabrir com até 20 mudanças: o servidor não pula a transição
-- [ ] Primeiro desenho, re-render sem mudança e mais de 20 mudanças: pula
-- [ ] Nenhuma consulta a mais por evento (a conta usa os ids que a Fila já tem); `QueueRenderCountTest` e `InboxQueryCountTest` verdes
+- [x] Chegada em tempo real, Encerrar, Transferir, Desfazer e Reabrir com até 20 mudanças: o servidor não pula a transição
+- [x] Primeiro desenho, re-render sem mudança e mais de 20 mudanças: pula
+- [x] Nenhuma consulta a mais por evento (a conta usa os ids que a Fila já tem); `QueueRenderCountTest` e `InboxQueryCountTest` verdes
 
 **Verificação:**
-- [ ] `php artisan test --filter "InboxMotion|Queue|ListChange"`, depois a suíte inteira
+- [x] `php artisan test --filter "InboxMotion|Queue|ListChange"`, depois a suíte inteira
 - [ ] Chrome: duas abas (dois usuários), uma encerra e a outra vê o card sair
 
 **Testes que mudam:** `tests/Feature/Livewire/InboxMotionTest.php`. O `test_abrir_ticket_trocar_aba_e_buscar_nao_animam` se inverte na parte da Fila (trocar aba ou buscar com poucas mudanças anima) e vira data provider por ação: anima/pula. `test_a_mensagem_que_chega_anima_a_fila` entra no provider. Os testes da conversa não mudam. Teste unitário novo da contagem, com data provider (entrou, saiu, subiu do fim ao topo = 1, 21 mudanças, nenhuma). O `revisor-de-testes` confere se algum teste de `$arriving` perde prova de regra.
@@ -164,20 +164,23 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 
 ## Tarefa 9: Card que entra, sai e volta; vazio que sobe
 
-**Descrição:** (itens 10, 13 e 24) CSS das View Transitions da `.vt-queue-list`, com `view-transition-class` nos cards (sem seletor por id): o card que muda de lugar desliza (`--duration-fast`, `--ease-out`); o que sai (só o lado velho) encolhe em `scaleY` e opacidade, sem animar altura; o que volta no Desfazer faz o inverso, para o mesmo lugar. O `x-empty-state` sobe (translateY e opacidade, `@starting-style`) depois do colapso (atraso = `--duration-fast`), em toda tela: o dono decidiu "em tudo". Trocar os 200 ms soltos que sobrarem por token.
+**Descrição:** (itens 10, 13 e 24) CSS das View Transitions da `.vt-queue-list`, com `view-transition-class` nos cards (sem seletor por id): o card que muda de lugar desliza (`--duration-fast`, `--ease-out`); o que sai (só o lado velho) encolhe em `scaleY` e opacidade, sem animar altura; o que volta no Desfazer faz o inverso, para o mesmo lugar. O `x-empty-state` sobe (translateY e opacidade, `@starting-style`) depois do colapso (atraso = `--duration-fast`), em toda tela: o dono decidiu "em tudo". Trocar os 200 ms soltos que sobrarem por token (não sobrou nenhum fora do token e do `x-collapse` do compositor, exceção registrada). Decisões do dono de 13/12 sobre a prova da tarefa 7 (ver "Resultado da prova" em `tasks/plan.md`): (1) o toast das ações só abre depois que a View Transition da Fila termina (`resources/js/view-transition-guard.js`, sem mexer no vendor; sem transição, em reduced-motion ou com a aba escondida abre na hora); (2) só os cards à vista na rolagem da Fila (mais 160 px de margem) recebem `view-transition-name`, os de fora trocam sem animar. Entra também o fade de saída do menu "Copiar" da seleção e do menu de ações da mensagem (o `x-bind:class` agora segue o `open`).
 
 **Critérios de aceite:**
-- [ ] Encerrar, Transferir, Desfazer, Reabrir, mudança de ordem e chegada em tempo real: o card se move para o lugar novo, não pula
-- [ ] O último card colapsa e o vazio sobe; busca sem resultado e filtro também mostram o vazio subindo
-- [ ] A rolagem nunca trava durante a animação (`::view-transition { pointer-events: none }` continua)
+- [x] Encerrar e Desfazer (Chrome, dev, 187 cards): o card sai (`vt-card-sai`) e volta (`vt-card-volta`), os vizinhos deslizam. Transferir e Reabrir usam o mesmo caminho (o Reabrir da aba Encerrados não anima a lista, que não tem cards nomeados); mudança de ordem passa de 20 mudanças e pula, por regra da tarefa 8. Chegada em tempo real com duas abas: não conferida (anotada nas dúvidas)
+- [x] O último card colapsa e o vazio sobe; busca sem resultado e filtro também mostram o vazio subindo (opacidade 0 por 200 ms, sobe e aparece em ~200 ms; com reduced-motion aparece na hora)
+- [x] A rolagem nunca trava durante a animação (`::view-transition { pointer-events: none }` continua)
+- [x] O toast da ação abre no fim da transição (Encerrar: toast 1 ms depois do `finished`; Desfazer igual); só ~9 de 187 cards recebem nome; `ready` ~1,03 s (antes 1,4 a 1,8 s com 189 nomeados; o piso do Chrome sem GPU é ~1,0 s)
+- [x] Menu "Copiar" faz fade de saída (opacidade 1 para 0 em ~200 ms, depois `display: none`); o menu de ações da mensagem recebeu a mesma correção, não testável nos tickets de carga (somente leitura)
 
 **Verificação:**
-- [ ] Chrome: as seis ações acima com duas abas; buscar até esvaziar; reduced-motion (troca seca, vazio presente)
-- [ ] Aba do navegador escondida durante uma chegada: ao voltar, a Fila está certa e o console limpo
+- [x] Chrome: Encerrar, Desfazer, Reabrir; buscar até esvaziar; reduced-motion (toast na hora, sem transição, vazio presente). Falta a conferência com duas abas (chegada em tempo real) no checkpoint C
+- [ ] Aba do navegador escondida durante uma chegada: ao voltar, a Fila está certa e o console limpo (o MCP não reproduz aba escondida: conferência manual do dono)
+- [x] `node --test tests/js` verde (756), com `tests/js/view-transition-guard.test.mjs` novo
 
-**Testes que mudam:** nenhum (o servidor é da tarefa 8; o resto é CSS).
+**Testes que mudam:** só JS: `tests/js/view-transition-guard.test.mjs` (margem de visibilidade e espera do toast). O servidor é da tarefa 8; o resto é CSS.
 **Depende de:** 7 (caso e) e 8
-**Arquivos:** `resources/css/app.css`, `resources/views/livewire/inbox/queue-card.blade.php`, `resources/views/components/empty-state.blade.php`
+**Arquivos:** `resources/css/app.css`, `resources/js/view-transition-guard.js` (novo), `resources/js/app.js`, `resources/views/livewire/inbox/transcript.blade.php` (menus), `tests/js/view-transition-guard.test.mjs` (novo). `queue-card.blade.php` e `empty-state.blade.php` não mudaram: a classe de transição e o vazio ficaram no CSS.
 **Tamanho:** M
 
 ### Checkpoint C (tarefas 7 a 9)
@@ -192,12 +195,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 13) apagar a própria nota (`TranscriptPage::deleteNote`) deixa a página viva rodar a transição, e a nota sai (lado velho, como o card). O "Desfazer" (`Transcript::restoreNote`, no casco, que sempre pula) precisa fazer a página que contém a nota redesenhar **com** transição, para ela voltar ao mesmo lugar. Cuidado: o casco não tem bolha com nome; quem anima é a página, então o caminho é o evento que o casco já manda à página. A nota precisa de `wire:transition` com nome estável (id).
 
 **Critérios de aceite:**
-- [ ] Apagar a nota: ela sai com movimento; Desfazer: volta ao mesmo lugar com o movimento inverso
-- [ ] Nenhuma outra renderização da conversa passa a animar (`loadOlder`, status de mensagem e abrir continuam pulando)
+- [x] Apagar a nota: ela sai com movimento; Desfazer: volta ao mesmo lugar com o movimento inverso
+- [x] Nenhuma outra renderização da conversa passa a animar (`loadOlder`, status de mensagem e abrir continuam pulando)
 
 **Verificação:**
-- [ ] `php artisan test --filter "InboxMotion|InboxNotesTranscript|TranscriptPage"`
-- [ ] Chrome: apagar e desfazer com o teclado (foco no Desfazer do toast); depende do resultado (b) e (e) da tarefa 7
+- [x] `php artisan test --filter "InboxMotion|InboxNotesTranscript|TranscriptPage"`
+- [x] Chrome: apagar e desfazer com o teclado (foco no Desfazer do toast); o toast já espera a transição (guarda da tarefa 9), então a nota sai com movimento e o toast abre depois
 
 **Testes que mudam:** `InboxMotionTest` ganha os cenários "apagar nota anima", "restaurar nota anima a página" e "status não anima" no data provider da conversa. `InboxNotesTranscriptTest` não muda (o estado já é provado).
 **Depende de:** 7, 9
@@ -209,12 +212,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 13) nos chips de etiqueta da conversa (`TicketTags`) e do contato (`ContactCard`): remover anima a saída, e o Desfazer (`undo-ticket-tag`, `undo-contact-tag`) devolve o chip ao mesmo lugar. Os chips ganham `wire:transition` com nome estável. Os dois componentes pulam a transição em todo outro render (hoje não chamam `skipTransition`, então qualquer render com nome animaria).
 
 **Critérios de aceite:**
-- [ ] Remover e desfazer, nas duas listas: sai e volta ao mesmo lugar
-- [ ] Adicionar, renomear (evento `tags.changed`) e abrir os detalhes não animam
+- [x] Remover e desfazer, nas duas listas: sai e volta ao mesmo lugar
+- [x] Adicionar, renomear (evento `tags.changed`) e abrir os detalhes não animam
 
 **Verificação:**
-- [ ] `php artisan test --filter "TicketTags|ContactCard|ContactTags"`
-- [ ] Chrome: detalhes da conversa no desktop e na folha do celular
+- [x] `php artisan test --filter "TicketTags|ContactCard|ContactTags"`
+- [x] Chrome: detalhes da conversa no desktop e na folha do celular (o toast da remoção espera a transição, guarda da tarefa 9; só vale se houver `[wire:transition]` na tela)
 
 **Testes que mudam:** um data provider novo por componente (ação → pula/não pula), no teste que já cobre o componente (`tests/Feature/Livewire/ContactCardTagsTest.php` e o de `TicketTags`); o `revisor-de-testes` indica o arquivo.
 **Depende de:** 7 (caso e), 9
@@ -226,12 +229,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 10) `Sectors::move` e `Closing::move` (via `MovesRows`) deixam a transição correr; todo outro render das duas telas pula. As linhas (`wire:key="sector-ID"`, `reason-ID`) ganham `wire:transition` com `view-transition-class` de linha. O foco continua no botão Subir/Descer da linha movida.
 
 **Critérios de aceite:**
-- [ ] Subir e descer: as duas linhas trocam de lugar deslizando; o foco segue a linha
-- [ ] Editar nome, ativar/desativar e criar não animam
+- [x] Subir e descer: as duas linhas trocam de lugar deslizando; o foco segue a linha
+- [x] Editar nome, ativar/desativar e criar não animam
 
 **Verificação:**
-- [ ] `php artisan test --filter "Closing|Sectors"`
-- [ ] Chrome: só teclado (Tab até Descer, Enter várias vezes rápido)
+- [x] `php artisan test --filter "Closing|Sectors"`
+- [x] Chrome: só teclado (Tab até Descer, Enter várias vezes rápido)
 
 **Testes que mudam:** data provider de ação → pula/não pula no `tests/Feature/Livewire/ClosingPageTest.php` e no teste da tela de Setores.
 **Depende de:** 9

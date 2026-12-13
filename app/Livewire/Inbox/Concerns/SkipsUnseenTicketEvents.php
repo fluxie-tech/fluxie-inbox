@@ -8,7 +8,7 @@ use Livewire\Attributes\On;
 /**
  * Os ouvintes da Fila que pulam o redesenho quando o evento não muda nada do que ela mostra (`ticket.updated`, `ticket.seen`,
  * `message.created`). O componente precisa de `user()`, `unchanged()` e das propriedades `tab`, `tagId`, `search`, `drawnIds`,
- * `unreadIds`, `arriving` e `animate`.
+ * `unreadIds`.
  */
 trait SkipsUnseenTicketEvents
 {
@@ -21,18 +21,9 @@ trait SkipsUnseenTicketEvents
     public function ticketUpdated(array $payload = []): void
     {
         $id = $this->ticketFrom($payload);
-        $ignored = $id !== null && $this->ignores($id);
 
-        // A marca é consumida mesmo quando o render é pulado, mas ticket ignorado não anima o redesenho de outra chamada da requisição.
-        if ($id !== null && in_array($id, $this->arriving, true)) {
-            $this->arriving = array_values(array_diff($this->arriving, [$id]));
-            $this->animate = $this->animate || ! $ignored;
-        }
-
-        if ($ignored) {
-            $this->skipRender();
-        } elseif ($id !== null && $this->unchanged()) {
-            // Sem `$id` o ouvinte redesenha. Dados iguais não redesenham nem com a animação ligada: nada visível se moveu.
+        // Sem `$id` o ouvinte redesenha; dados iguais não redesenham: nada visível se moveu.
+        if ($id !== null && ($this->ignores($id) || $this->unchanged())) {
             $this->skipRender();
         }
     }
@@ -72,13 +63,10 @@ trait SkipsUnseenTicketEvents
     }
 
     /**
-     * Só a mensagem que chegou anima a fila (View Transition do Livewire); toda outra requisição pula a transição no `render()`.
-     *
-     * A de entrada espera o `ticket.updated` que o `AnnounceInbound` sempre despacha em seguida (`ticketUpdated` redesenha e anima).
-     * A de saída redesenha na hora (se algo visível mudou; com dados iguais o digest pula): o `ticket.updated` do envio pelo painel (`OutboundStatus::sent`) só vem depois da resposta do
-     * WAHA, e não vem se o envio falhar ou ficar na caixa de saída. Efeito aceito: se o `ticket.updated` chegar antes do
-     * `message.created` (a fila `realtime` pode ter mais de um worker), o id fica em `$arriving` e o próximo `ticket.updated`
-     * daquele ticket anima sem mensagem nova; o limite de 10 contém o dano.
+     * O `message.created` só pede nova leitura. O de entrada espera o `ticket.updated` que o `AnnounceInbound` sempre despacha em
+     * seguida (um redesenho só). O de saída redesenha na hora (se algo visível mudou; com dados iguais o digest pula): o
+     * `ticket.updated` do envio pelo painel (`OutboundStatus::sent`) só vem depois da resposta do WAHA, e não vem se o envio falhar
+     * ou ficar na caixa de saída. Quem anima é `Queue::render`, pela contagem de mudanças na lista.
      *
      * @param  array{ticket_id?: int|string, direction?: string|null}  $payload
      */
@@ -87,22 +75,7 @@ trait SkipsUnseenTicketEvents
     {
         $id = $this->ticketFrom($payload);
 
-        if ($id !== null && $this->ignores($id)) {
-            $this->skipRender();
-
-            return;
-        }
-
-        if ($id !== null && ($payload['direction'] ?? null) === 'in') {
-            $this->arriving = array_slice(array_values(array_unique([...$this->arriving, $id])), -10);
-            $this->skipRender();
-
-            return;
-        }
-
-        $this->animate = true;
-
-        if ($id !== null && $this->unchanged()) {
+        if ($id !== null && ($this->ignores($id) || ($payload['direction'] ?? null) === 'in' || $this->unchanged())) {
             $this->skipRender();
         }
     }

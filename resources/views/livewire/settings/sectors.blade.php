@@ -10,13 +10,13 @@
         </x-panel>
 
         <x-panel>
-            <ul>
+            <ul x-data="keepRowFocus" x-on:click="remember">
                 @foreach ($sectors as $sector)
-                    <li class="border-b border-line px-4 py-3 last:border-b-0" wire:key="sector-{{ $sector->id }}">
+                    <li class="border-b border-line px-4 py-3 last:border-b-0" wire:key="sector-{{ $sector->id }}" wire:transition="sector-{{ $sector->id }}">
                         <div class="flex flex-wrap items-center gap-3">
                             <div class="flex flex-col pointer-coarse:flex-row pointer-coarse:gap-5">
-                                <flux:button size="xs" variant="subtle" icon="chevron-up" wire:click="move({{ $sector->id }}, 'up')" aria-label="Subir {{ $sector->name }}" />
-                                <flux:button size="xs" variant="subtle" icon="chevron-down" wire:click="move({{ $sector->id }}, 'down')" aria-label="Descer {{ $sector->name }}" />
+                                <flux:button size="xs" variant="subtle" icon="chevron-up" wire:click="move({{ $sector->id }}, 'up')" data-move-id="{{ $sector->id }}" data-move-dir="up" aria-label="Subir {{ $sector->name }}" />
+                                <flux:button size="xs" variant="subtle" icon="chevron-down" wire:click="move({{ $sector->id }}, 'down')" data-move-id="{{ $sector->id }}" data-move-dir="down" aria-label="Descer {{ $sector->name }}" />
                             </div>
 
                             <div class="min-w-36 flex-1" x-data="inlineRename(@js($sector->name))">

@@ -62,11 +62,21 @@ class TranscriptPage extends Component
      */
     public function getListeners(): array
     {
-        return $this->to === null ? ['echo-private:ticket.'.$this->ticketId.',.message.created' => 'refreshPage'] : [];
+        return $this->to === null ? ['echo-private:ticket.'.$this->ticketId.',.message.created' => 'messageArrived'] : [];
     }
 
+    /** A nota apagada e a restaurada movem a lista: é a única releitura que anima sem mensagem nova (o `Transcript::restoreNote` pede). */
+    private bool $moveNotes = false;
+
+    /** O Echo manda o payload como primeiro parâmetro: o método não o recebe, o render já relê a mensagem nova. */
+    public function messageArrived(): void {}
+
+    /** O aviso do casco (`animate` vem por nome, só no desfazer da nota). */
     #[On('transcript-page.{ticketId}.{pageId}')]
-    public function refreshPage(): void {}
+    public function refreshPage(bool $animate = false): void
+    {
+        $this->moveNotes = $animate;
+    }
 
     /** Só o autor apaga a própria nota, e só enquanto ainda lê o ticket; o aviso oferece "Desfazer" (ver `Transcript::restoreNote`). */
     public function deleteNote(int $noteId, TicketNoteTrash $trash): void
@@ -84,6 +94,7 @@ class TranscriptPage extends Component
         $this->authorize('delete', $note);
 
         $token = $trash->delete($note, $this->user());
+        $this->moveNotes = true;
 
         Flux::toast(text: 'Nota apagada.', duration: 8000, action: ['label' => 'Desfazer', 'event' => 'undo-note-delete', 'params' => ['token' => $token]]);
     }
@@ -122,7 +133,7 @@ class TranscriptPage extends Component
         $newest = $messages->reduce(fn (int $max, Message $message): int => max($max, $message->id), 0);
 
         // Só a viva anima, e só quando o maior id cresce de um valor conhecido; abrir a página e qualquer outro render pulam a transição.
-        if (! $live || $this->newestId === null || $newest <= $this->newestId) {
+        if (! $this->moveNotes && (! $live || $this->newestId === null || $newest <= $this->newestId)) {
             $this->skipTransition();
         }
 

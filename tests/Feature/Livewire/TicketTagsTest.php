@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TicketTagsTest extends TestCase
@@ -383,5 +384,36 @@ class TicketTagsTest extends TestCase
 
         $this->block()->call('undoRemove', $this->ticket->id, $tag->id)->assertOk();
         $this->assertSame(0, $this->ticket->tags()->count());
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function acoesDasEtiquetas(): array
+    {
+        return [
+            'remover' => ['remover', true],
+            'desfazer a remoção' => ['desfazer', true],
+            'adicionar' => ['adicionar', false],
+            'renomear (tags.changed)' => ['renomear', false],
+            'reler' => ['reler', false],
+        ];
+    }
+
+    #[DataProvider('acoesDasEtiquetas')]
+    public function test_so_remover_e_desfazer_animam_os_chips(string $acao, bool $anima): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Antes']);
+        $outra = Tag::factory()->create();
+        $this->ticket->tags()->attach($tag);
+        $tela = $this->block();
+
+        $depois = match ($acao) {
+            'remover' => $tela->call('removeTag', $tag->id),
+            'desfazer' => $tela->call('undoRemove', $this->ticket->id, $outra->id),
+            'adicionar' => $tela->call('addTag', $outra->id),
+            'renomear' => tap($tela, fn () => $tag->update(['name' => 'Depois']))->dispatch('echo-private:inbox,.tags.changed'),
+            'reler' => $tela->call('$refresh'),
+        };
+
+        $this->assertSame($anima, ($depois->effects['transition']['skip'] ?? false) !== true);
     }
 }

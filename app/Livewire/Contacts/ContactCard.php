@@ -46,6 +46,9 @@ class ContactCard extends Component
     #[Locked]
     public bool $readonly = false;
 
+    /** Só tirar a etiqueta e desfazer movem os chips; adicionar e qualquer outra releitura pulam a transição. */
+    private bool $moveChips = false;
+
     public function mount(int $contactId, bool $compact = false, bool $readonly = false, ?int $currentTicketId = null): void
     {
         $this->currentTicketId = $currentTicketId;
@@ -172,6 +175,7 @@ class ContactCard extends Component
     {
         abort_if($this->readonly, 403);
 
+        $this->moveChips = true;
         $result = $tags->remove($this->contact(), $tagId);
         $this->resetErrorBag('tag');
 
@@ -192,6 +196,7 @@ class ContactCard extends Component
     public function undoRemove(int $ownerId, int $tagId, ContactTags $tags): void
     {
         if ($ownerId === $this->contactId) {
+            $this->moveChips = true;
             $this->addTag($tagId, $tags);
         }
     }
@@ -296,6 +301,10 @@ class ContactCard extends Component
 
         $user = auth()->user();
         assert($user instanceof User);
+
+        if (! $this->moveChips) {
+            $this->skipTransition();
+        }
 
         return view('livewire.contacts.contact-card', ['contact' => $contact] + $data->for($contact, $this->currentTicketId, $user, $this->compact, $this->readonly));
     }

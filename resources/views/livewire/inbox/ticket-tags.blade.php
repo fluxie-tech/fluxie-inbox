@@ -3,7 +3,7 @@
     @if ($applied->isNotEmpty() || ($editable && $available->isNotEmpty()))
         <div data-testid="ticket-tags" class="flex flex-wrap items-center gap-1.5">
             @foreach ($applied as $tag)
-                <span class="inline-flex items-center gap-0.5" wire:key="ticket-tag-{{ $tag->id }}">
+                <span class="inline-flex items-center gap-0.5" wire:key="ticket-tag-{{ $tag->id }}" wire:transition="ticket-tag-{{ $tag->id }}">
                     <x-tag-chip :tag="$tag" :conversation="true" :title="$tag->name" />
                     @if ($editable)
                         <flux:button size="xs" variant="subtle" icon="x-mark" inset wire:click="removeTag({{ $tag->id }})" aria-label="Remover etiqueta {{ $tag->name }}" />

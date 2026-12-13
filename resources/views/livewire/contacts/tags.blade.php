@@ -8,7 +8,7 @@
         @endunless
         <div @class(['flex flex-wrap items-center gap-1.5', 'mt-1' => ! $bare])>
             @foreach ($contactTags as $tag)
-                <span class="inline-flex items-center gap-0.5" wire:key="contact-tag-{{ $tag->id }}">
+                <span class="inline-flex items-center gap-0.5" wire:key="contact-tag-{{ $tag->id }}" wire:transition="contact-tag-{{ $tag->id }}">
                     <x-tag-chip :tag="$tag" :title="$tag->name" />
                     @unless ($readonly)
                         <flux:button size="xs" variant="subtle" icon="x-mark" inset wire:click="removeTag({{ $tag->id }})" aria-label="Remover etiqueta {{ $tag->name }}" />

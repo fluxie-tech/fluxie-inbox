@@ -12,12 +12,15 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Inbox\TicketNoteTrash;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\MountsTranscriptPage;
 use Tests\TestCase;
 
@@ -94,33 +97,79 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t->call('loadOlder')));
     }
 
-    public function test_a_mensagem_que_chega_anima_a_fila(): void
+    /** Um ticket a mais na Fila da pessoa (mesmo canal e contato novos). */
+    private function outroTicket(): Ticket
     {
-        $this->assertFalse($this->pulou($this->entrada($this->queue())));
+        return Ticket::factory()->create([
+            'channel_id' => $this->ticket->channel_id,
+            'contact_id' => Contact::factory()->create()->id,
+            'status' => TicketStatus::EM_ATENDIMENTO,
+            'assigned_user_id' => $this->me->id,
+        ]);
     }
 
-    /** O fluxo real: o `message.created` de entrada não redesenha; o `ticket.updated` seguinte redesenha e anima. */
-    private function entrada(Testable $fila): Testable
+    /** Cada ação muda a Fila como o produto muda: o servidor só deixa animar com 1 a 20 mudanças. */
+    private function agir(string $acao, Testable $fila): Testable
     {
-        $fila->dispatch('echo-private:inbox,.message.created', ['ticket_id' => $this->ticket->id, 'message_id' => 1, 'type' => 'message.created', 'direction' => 'in']);
-        $this->assertArrayNotHasKey('html', $fila->effects);
+        $evento = fn (int $id) => $fila->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $id]);
 
-        return $fila->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => $this->ticket->id]);
+        return match ($acao) {
+            'chegada' => $evento($this->outroTicket()->id),
+            'encerrar' => $this->encerrar($fila),
+            'trocar de aba' => $fila->set('tab', 'encerrados'),
+            'buscar' => $fila->set('search', 'zzzz'),
+            'sem mudança' => $fila->call('$refresh'),
+            '20 chegadas' => $this->chegadas($fila, 20),
+            '21 chegadas' => $this->chegadas($fila, 21),
+        };
     }
 
-    public function test_abrir_ticket_trocar_aba_e_buscar_nao_animam(): void
+    private function encerrar(Testable $fila): Testable
+    {
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
+
+        return $fila->dispatch('ticket-moved');
+    }
+
+    private function chegadas(Testable $fila, int $quantas): Testable
+    {
+        for ($i = 0; $i < $quantas; $i++) {
+            $this->outroTicket();
+        }
+
+        return $fila->call('$refresh');
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function acoesDaFila(): array
+    {
+        return [
+            'chegada em tempo real' => ['chegada', true],
+            'encerrar' => ['encerrar', true],
+            'trocar de aba' => ['trocar de aba', true],
+            'buscar' => ['buscar', true],
+            'sem mudança' => ['sem mudança', false],
+            'exatamente 20 mudanças' => ['20 chegadas', true],
+            'mais de 20 mudanças' => ['21 chegadas', false],
+        ];
+    }
+
+    #[DataProvider('acoesDaFila')]
+    public function test_a_fila_anima_de_1_a_20_mudancas(string $acao, bool $anima): void
+    {
+        $fila = $this->queue();
+        $this->assertTrue($this->pulou($fila), 'o primeiro desenho nunca anima');
+
+        $this->assertSame($anima, ! $this->pulou($this->agir($acao, $fila)));
+    }
+
+    public function test_abrir_ticket_no_inbox_nao_anima(): void
     {
         $t = $this->inbox();
         $this->assertTrue($this->pulou($t));
 
         $this->assertTrue($this->pulou($t->call('select', $this->ticket->id)));
         $this->assertTrue($this->pulou($t->call('$refresh')));
-
-        $fila = $this->queue();
-        $this->assertTrue($this->pulou($fila));
-        $this->assertTrue($this->pulou($fila->set('tab', 'meus')));
-        $this->assertTrue($this->pulou($fila->set('search', 'maria')));
-        $this->assertTrue($this->pulou($fila->dispatch('echo-private:inbox,.ticket.updated')));
     }
 
     public function test_a_conversa_sem_mensagem_nova_nao_anima_e_com_mensagem_nova_anima(): void
@@ -168,6 +217,18 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t->call('$refresh')));
     }
 
+    public function test_mensagem_nova_pelo_echo_na_pagina_viva_anima_a_bolha(): void
+    {
+        $this->mensagens(1);
+        $viva = $this->viva();
+        $this->mensagem(now());
+
+        $depois = $viva->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id]);
+
+        $depois->assertHasNoErrors();
+        $this->assertFalse($this->pulou($depois));
+    }
+
     public function test_status_de_mensagem_existente_nao_anima_a_conversa(): void
     {
         $this->mensagens(2);
@@ -179,5 +240,41 @@ class InboxMotionTest extends TestCase
 
         // A página que recebe o aviso relê a mensagem sem animar.
         $this->assertTrue($this->pulou($viva->dispatch('transcript-page.'.$this->ticket->id.'.1')));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function acoesDaConversaComNota(): array
+    {
+        return [
+            'apagar a nota' => ['apagar', true],
+            'desfazer: a página que contém a nota redesenha' => ['desfazer', true],
+        ];
+    }
+
+    #[DataProvider('acoesDaConversaComNota')]
+    public function test_a_nota_apagada_e_a_restaurada_animam_a_pagina_e_o_resto_nao(string $acao, bool $anima): void
+    {
+        $this->mensagens(2);
+        $nota = TicketNote::factory()->for($this->ticket)->create(['user_id' => $this->me->id]);
+        $viva = $this->viva();
+        $evento = 'transcript-page.'.$this->ticket->id.'.1';
+
+        $depois = match ($acao) {
+            'apagar' => $viva->call('deleteNote', $nota->id),
+            'desfazer' => $viva->dispatch($evento, animate: true),
+        };
+
+        $this->assertSame($anima, ! $this->pulou($depois));
+    }
+
+    public function test_desfazer_a_nota_manda_a_pagina_dona_redesenhar_com_transicao(): void
+    {
+        $nota = TicketNote::factory()->for($this->ticket)->create(['user_id' => $this->me->id]);
+        $token = app(TicketNoteTrash::class)->delete($nota, $this->me);
+
+        $this->transcript()->call('restoreNote', $token)
+            ->assertDispatched('transcript-page.'.$this->ticket->id.'.1', animate: true);
+
+        $this->assertSame(1, TicketNote::query()->where('ticket_id', $this->ticket->id)->count());
     }
 }

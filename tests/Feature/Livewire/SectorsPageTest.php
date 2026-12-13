@@ -153,6 +153,33 @@ class SectorsPageTest extends TestCase
         $this->assertNotNull($b->fresh());
     }
 
+    /** @return array<string, array{string, bool}> */
+    public static function acoesDosSetores(): array
+    {
+        return [
+            'subir' => ['subir', true],
+            'renomear' => ['renomear', false],
+            'reler' => ['reler', false],
+        ];
+    }
+
+    #[DataProvider('acoesDosSetores')]
+    public function test_so_subir_e_descer_animam_a_lista_de_setores(string $acao, bool $anima): void
+    {
+        Sector::factory()->create(['name' => 'A', 'menu_order' => 1]);
+        $b = Sector::factory()->create(['name' => 'B', 'menu_order' => 2]);
+        Sector::factory()->create(['name' => 'C', 'menu_order' => 3]);
+        $page = Livewire::actingAs($this->admin())->test(Sectors::class);
+
+        $depois = match ($acao) {
+            'subir' => $page->call('move', $b->id, 'up'),
+            'renomear' => $page->call('rename', $b->id, 'B2'),
+            'reler' => $page->call('$refresh'),
+        };
+
+        $this->assertSame($anima, ($depois->effects['transition']['skip'] ?? false) !== true);
+    }
+
     public function test_mover_para_baixo_e_no_ultimo_nao_faz_nada(): void
     {
         Sector::factory()->create(['name' => 'A', 'menu_order' => 1]);

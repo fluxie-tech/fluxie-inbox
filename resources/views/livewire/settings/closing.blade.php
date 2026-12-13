@@ -10,13 +10,13 @@
         </x-panel>
 
         <x-panel>
-            <ul>
+            <ul x-data="keepRowFocus" x-on:click="remember">
                 @foreach ($reasons as $reason)
-                    <li class="border-b border-line px-4 py-3 last:border-b-0" wire:key="reason-{{ $reason->id }}">
+                    <li class="border-b border-line px-4 py-3 last:border-b-0" wire:key="reason-{{ $reason->id }}" wire:transition="reason-{{ $reason->id }}">
                         <div class="flex flex-wrap items-center gap-3 pointer-coarse:gap-x-5">
                             <div class="flex flex-col pointer-coarse:flex-row pointer-coarse:gap-5">
-                                <flux:button size="xs" variant="subtle" icon="chevron-up" wire:click="move({{ $reason->id }}, 'up')" :disabled="$loop->first" aria-label="Subir {{ $reason->name }}" />
-                                <flux:button size="xs" variant="subtle" icon="chevron-down" wire:click="move({{ $reason->id }}, 'down')" :disabled="$loop->last" aria-label="Descer {{ $reason->name }}" />
+                                <flux:button size="xs" variant="subtle" icon="chevron-up" wire:click="move({{ $reason->id }}, 'up')" data-move-id="{{ $reason->id }}" data-move-dir="up" :disabled="$loop->first" aria-label="Subir {{ $reason->name }}" />
+                                <flux:button size="xs" variant="subtle" icon="chevron-down" wire:click="move({{ $reason->id }}, 'down')" data-move-id="{{ $reason->id }}" data-move-dir="down" :disabled="$loop->last" aria-label="Descer {{ $reason->name }}" />
                             </div>
 
                             <div class="min-w-36 flex-1" x-data="inlineRename(@js($reason->name))">
