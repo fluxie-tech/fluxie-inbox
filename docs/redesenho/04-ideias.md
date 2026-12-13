@@ -125,7 +125,7 @@ Os arquivos citados existem hoje no repositório. Antes de mudar qualquer um, le
 - **Respostas do dono (12/12):** quatro cartões (P1); ciano do documento na Automação das três cores novas (P2); sem aviso pelo Reverb (P3).
 - **Grava ao escolher.** Quem escolhe vê a cor (e a `theme-color` do navegador) mudar na hora, sem recarregar; os demais usuários veem na próxima navegação ou recarga. Não há aviso pelo Reverb.
 - **Automação.** Nas três cores novas, `bot`/`bot-soft` passam para o ciano (`#0A6C7D` / `#E0F3F6` no claro, `#4FD0E0` / `#0E2C33` no escuro), para a bolha da Automação não se confundir com a cor de ação. No Oceano segue o violeta.
-- **Recusadas** (distância perceptual medida, ver `tasks/plan.md`): vermelho, laranja, âmbar, amarelo, lima, verde, esmeralda e rosa (viram estado: erro, aviso, ok); céu, ciano e verde-azulado (colidem com o tique de lida `read` ou com o Oceano); Violeta, a 0,044 do Roxo (quase igual).
+- **Recusadas** (distância perceptual medida, ver `docs/redesenho/arquivo/plan.md`): vermelho, laranja, âmbar, amarelo, lima, verde, esmeralda e rosa (viram estado: erro, aviso, ok); céu, ciano e verde-azulado (colidem com o tique de lida `read` ou com o Oceano); Violeta, a 0,044 do Roxo (quase igual).
 
 **Valores** (claro / escuro), todos com contraste medido em `ThemeTokensTest`:
 
