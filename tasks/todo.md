@@ -2817,9 +2817,9 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 **Tamanho:** S
 
 ### Checkpoint AT (118 a 120): conta e texto
-- [ ] Suíte inteira, `vendor/bin/phpstan analyse` e `vendor/bin/pint --test` verdes.
+- [x] Suíte inteira, `vendor/bin/phpstan analyse` e `vendor/bin/pint --test` verdes.
 - [ ] `revisor` com `doubt-driven-development` só na regra (lista de origens, janela, descarte de 0 s, mínimo de 3) e na tabela do texto, antes de ligar no bot.
-- [ ] Dono respondeu P1 a P3 (ou vale a recomendação).
+- [x] Dono respondeu P1 a P3 (ou vale a recomendação): valeu a recomendação (decidida pela sessão, a confirmar com o dono).
 
 ## Tarefa 121: `BotEffects::firstResponseMedian` com cache de 60 s na produção  [testes]
 **Descrição:** (decisão 3) método novo na interface. `LiveEffects`: `Cache::remember('espera:'.($sector?->id ?? 'todos'), 60, fn (): array => ['s' => app(AttendanceReport::class)->medianFirstResponse($sector, CarbonInterval::hours(2))])['s']`. `SimulatedEffects`: o mesmo cálculo sem cache.
@@ -2862,8 +2862,8 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 **Tamanho:** S
 
 ### Checkpoint AU (121 a 123): a variável no bot
-- [ ] Suíte inteira, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test` e `npm run build` verdes.
-- [ ] `conferente-visual` a 1280 e a 390, claro e escuro: editor (lista de variáveis, dicas, teclado no seletor) e simulador nos três relógios; console limpo.
+- [x] Suíte inteira, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test` e `npm run build` verdes.
+- [ ] (feito a 1280 claro no Chrome local pela sessão: lista, dicas e simulador nos três relógios, console sem erro; falta 390 e escuro, a cargo do `conferente-visual`) `conferente-visual` a 1280 e a 390, claro e escuro: editor (lista de variáveis, dicas, teclado no seletor) e simulador nos três relógios; console limpo.
 
 ## Tarefa 124: Modelo da Distribuidora com `{{espera}}`  [testes]
 **Descrição:** `Distribuidora::route`: o texto do `_aviso` passa a ser o da P1 (recomendação a: "Certo! Seu protocolo é {{protocolo}}. Você entrou na fila. Tempo de resposta agora: {{espera}}."; troca o "um atendente responde em instantes", não soma). Se o dono escolher a alternativa (b) da P1, esta tarefa espera a tarefa extra do setor do Transferir e o texto nomeia o setor. Workflows já criados do modelo não mudam.
