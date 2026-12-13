@@ -12,7 +12,9 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Inbox\TicketNoteTrash;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -234,5 +236,45 @@ class InboxMotionTest extends TestCase
 
         // A página que recebe o aviso relê a mensagem sem animar.
         $this->assertTrue($this->pulou($viva->dispatch('transcript-page.'.$this->ticket->id.'.1')));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function acoesDaConversaComNota(): array
+    {
+        return [
+            'apagar a nota' => ['apagar', true],
+            'desfazer: a página que contém a nota redesenha' => ['desfazer', true],
+            'status de mensagem' => ['status', false],
+            'abrir e reler' => ['reler', false],
+        ];
+    }
+
+    #[DataProvider('acoesDaConversaComNota')]
+    public function test_a_nota_apagada_e_a_restaurada_animam_a_pagina_e_o_resto_nao(string $acao, bool $anima): void
+    {
+        $this->mensagens(2);
+        $nota = TicketNote::factory()->for($this->ticket)->create(['user_id' => $this->me->id]);
+        $viva = $this->viva();
+        $evento = 'transcript-page.'.$this->ticket->id.'.1';
+
+        $depois = match ($acao) {
+            'apagar' => $viva->call('deleteNote', $nota->id),
+            'desfazer' => $viva->dispatch($evento, animate: true),
+            'status' => $viva->dispatch($evento),
+            'reler' => $viva->call('$refresh'),
+        };
+
+        $this->assertSame($anima, ! $this->pulou($depois));
+    }
+
+    public function test_desfazer_a_nota_manda_a_pagina_dona_redesenhar_com_transicao(): void
+    {
+        $nota = TicketNote::factory()->for($this->ticket)->create(['user_id' => $this->me->id]);
+        $token = app(TicketNoteTrash::class)->delete($nota, $this->me);
+
+        $this->transcript()->call('restoreNote', $token)
+            ->assertDispatched('transcript-page.'.$this->ticket->id.'.1', animate: true);
+
+        $this->assertSame(1, TicketNote::query()->where('ticket_id', $this->ticket->id)->count());
     }
 }

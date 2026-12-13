@@ -195,12 +195,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 13) apagar a própria nota (`TranscriptPage::deleteNote`) deixa a página viva rodar a transição, e a nota sai (lado velho, como o card). O "Desfazer" (`Transcript::restoreNote`, no casco, que sempre pula) precisa fazer a página que contém a nota redesenhar **com** transição, para ela voltar ao mesmo lugar. Cuidado: o casco não tem bolha com nome; quem anima é a página, então o caminho é o evento que o casco já manda à página. A nota precisa de `wire:transition` com nome estável (id).
 
 **Critérios de aceite:**
-- [ ] Apagar a nota: ela sai com movimento; Desfazer: volta ao mesmo lugar com o movimento inverso
-- [ ] Nenhuma outra renderização da conversa passa a animar (`loadOlder`, status de mensagem e abrir continuam pulando)
+- [x] Apagar a nota: ela sai com movimento; Desfazer: volta ao mesmo lugar com o movimento inverso
+- [x] Nenhuma outra renderização da conversa passa a animar (`loadOlder`, status de mensagem e abrir continuam pulando)
 
 **Verificação:**
-- [ ] `php artisan test --filter "InboxMotion|InboxNotesTranscript|TranscriptPage"`
-- [ ] Chrome: apagar e desfazer com o teclado (foco no Desfazer do toast); o toast já espera a transição (guarda da tarefa 9), então a nota sai com movimento e o toast abre depois
+- [x] `php artisan test --filter "InboxMotion|InboxNotesTranscript|TranscriptPage"`
+- [x] Chrome: apagar e desfazer com o teclado (foco no Desfazer do toast); o toast já espera a transição (guarda da tarefa 9), então a nota sai com movimento e o toast abre depois
 
 **Testes que mudam:** `InboxMotionTest` ganha os cenários "apagar nota anima", "restaurar nota anima a página" e "status não anima" no data provider da conversa. `InboxNotesTranscriptTest` não muda (o estado já é provado).
 **Depende de:** 7, 9

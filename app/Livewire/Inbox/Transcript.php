@@ -237,7 +237,7 @@ class Transcript extends Component
             $trash->restore($user, $this->ticketId, $token);
         }
 
-        $this->sync([]);
+        $this->sync([], animate: true);
     }
 
     private function event(int $pageId): string
@@ -251,7 +251,7 @@ class Transcript extends Component
      *
      * @param  array<string, mixed>  $payload
      */
-    private function sync(array $payload, bool $all = false, bool $liveListens = false): void
+    private function sync(array $payload, bool $all = false, bool $liveListens = false, bool $animate = false): void
     {
         $user = auth()->user();
 
@@ -274,7 +274,7 @@ class Transcript extends Component
         $this->apply($result['state']);
 
         foreach ($result['notify'] as $pageId) {
-            $this->dispatch($this->event($pageId));
+            $this->dispatch($this->event($pageId), animate: $animate);
         }
 
         if (! $result['render']) {
