@@ -5,10 +5,12 @@ namespace App\Services\Reports;
 use App\Enums\ClosedReason;
 use App\Enums\MessageDirection;
 use App\Models\BusinessHour;
+use App\Models\Sector;
 use App\Models\Ticket;
 use App\Services\Inbox\BusinessHours;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Carbon\CarbonInterval;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +33,9 @@ class AttendanceReport
     private const HEATMAP_FIRST_HOUR = 7;
 
     private const HEATMAP_LAST_HOUR = 20;
+
+    /** Com menos respostas medidas na janela a mediana não diz nada. */
+    private const MIN_SAMPLES = 3;
 
     public function __construct(private readonly BusinessHours $hours) {}
 
@@ -94,6 +99,29 @@ class AttendanceReport
                 'seconds' => $hours->businessSecondsBetween(CarbonImmutable::parse($this->text($row->first_wait_started_at), $zone), CarbonImmutable::parse($this->text($row->first_human_reply_at), $zone)),
             ])
             ->all());
+    }
+
+    /**
+     * Mediana, em segundos de expediente, da espera até a primeira resposta humana dada na janela (`$window` até agora), para a
+     * estimativa que o cliente lê. `$sector` nulo soma todos os setores e a Fila geral. Descarta amostra de 0 s (resposta dada
+     * com a empresa fechada a quem esperava desde antes: puxaria a mediana para zero logo depois de abrir) e devolve `null`
+     * com menos de `MIN_SAMPLES` amostras. Sem cache: quem chama decide.
+     */
+    public function medianFirstResponse(?Sector $sector, CarbonInterval $window): ?int
+    {
+        $hours = $this->hours->snapshot();
+        $zone = config()->string('app.timezone');
+
+        $seconds = array_values($this->withoutImported(DB::table('tickets'))
+            ->whereBetween('tickets.first_human_reply_at', [now()->sub($window), now()])
+            ->whereNotNull('tickets.first_wait_started_at')
+            ->when($sector !== null, fn (Builder $q) => $q->where('tickets.sector_id', $sector?->id))
+            ->get(['tickets.first_wait_started_at', 'tickets.first_human_reply_at'])
+            ->map(fn (object $row): int => $hours->businessSecondsBetween(CarbonImmutable::parse($this->text($row->first_wait_started_at), $zone), CarbonImmutable::parse($this->text($row->first_human_reply_at), $zone)))
+            ->filter(fn (int $s): bool => $s > 0)
+            ->all());
+
+        return count($seconds) < self::MIN_SAMPLES ? null : $this->median($seconds);
     }
 
     /**

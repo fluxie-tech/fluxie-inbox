@@ -2797,8 +2797,8 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 ## Tarefa 119: `AttendanceReport::medianFirstResponse`  [testes] [doubt]
 **Descrição:** `medianFirstResponse(?Sector $sector, CarbonInterval $window): ?int` (decisão 2 do plano): tickets com `first_human_reply_at` entre `now() - $window` e `now()` e `first_wait_started_at` não nulo, sem importado (`withoutImported`), `sector_id` igual ao do setor ou qualquer um com `null`; segundos de expediente com `$this->hours->snapshot()->businessSecondsBetween` (mesmo parse de fuso do `responses()`); amostras de 0 s fora; menos de `MIN_SAMPLES = 3` → `null`; senão `median()`. Sem cache aqui.
 **Critérios:**
-- [ ] Data provider de cenários: 3 respostas no setor → a mediana; 2 → `null`; resposta de outro setor não entra; `null` soma todos os setores e a Fila geral; resposta dada antes da janela fica fora; importado fica fora; amostra de 0 s (respondida com a empresa fechada) fica fora e não conta para o mínimo; espera que começou antes da abertura conta só do abrir (feriado incluso).
-- [ ] Ticket só com mensagens da Automação não entra (depende da 118).
+- [x] Data provider de cenários: 3 respostas no setor → a mediana; 2 → `null`; resposta de outro setor não entra; `null` soma todos os setores e a Fila geral; resposta dada antes da janela fica fora; importado fica fora; amostra de 0 s (respondida com a empresa fechada) fica fora e não conta para o mínimo; espera que começou antes da abertura conta só do abrir (feriado incluso).
+- [x] Ticket só com mensagens da Automação não entra (depende da 118).
 **Verificação:** `php artisan test --filter=AttendanceReport`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
 **Arquivos:** `app/Services/Reports/AttendanceReport.php`, `tests/Feature/Reports/AttendanceReportTest.php`
 **Testes que mudam:** nenhum; casos novos.

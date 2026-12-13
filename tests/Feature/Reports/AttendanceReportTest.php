@@ -9,11 +9,13 @@ use App\Enums\UserRole;
 use App\Livewire\Reports\Index;
 use App\Models\BusinessHour;
 use App\Models\Channel;
+use App\Models\Holiday;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Reports\AttendanceReport;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -427,5 +429,64 @@ class AttendanceReportTest extends TestCase
         $page->assertSet('period', '7')->assertSee('Comercial')->assertSee('Ana')->assertSee('5 min 0 s')->assertSee('66,7%');
         $page->set('period', '30')->assertSee('6');
         $page->set('period', 'hoje')->assertSee('Atendimentos');
+    }
+
+    /**
+     * Cada linha: setor ('a', 'b' ou null = Fila geral), minutos desde a resposta, espera em segundos, atributos extras.
+     * O ticket fica respondido `$ago` minutos antes de agora (12h UTC) e esperou `$wait` s antes disso.
+     *
+     * @return array<string, array{list<array{string|null, int, int, array<string, mixed>}>, string|null, int|null}>
+     */
+    public static function medianScenarios(): array
+    {
+        $three = [['a', 10, 60, []], ['a', 20, 180, []], ['a', 30, 300, []]];
+
+        return [
+            'três respostas no setor dão a mediana' => [$three, 'a', 180],
+            'duas respostas não bastam' => [[['a', 10, 60, []], ['a', 20, 180, []]], 'a', null],
+            'resposta de outro setor não entra' => [[...$three, ['b', 15, 9000, []]], 'a', 180],
+            'sem setor soma todos e a Fila geral' => [[['a', 10, 60, []], ['b', 20, 180, []], [null, 30, 300, []]], null, 180],
+            'resposta de antes da janela fica fora' => [[...$three, ['a', 180, 3000, []]], 'a', 180],
+            'importado fica fora' => [[...$three, ['a', 15, 3000, ['closed_reason' => ClosedReason::IMPORTADO]]], 'a', 180],
+            'sem início de espera medido fica fora' => [[...$three, ['a', 15, 3000, ['first_wait_started_at' => null]]], 'a', 180],
+            'sem resposta humana (só a Automação) fica fora' => [[...$three, ['a', 15, 3000, ['first_human_reply_at' => null]]], 'a', 180],
+            'amostra de 0 s fica fora da mediana' => [[...$three, ['a', 15, 0, []]], 'a', 180],
+            'amostra de 0 s não conta para o mínimo' => [[['a', 10, 0, []], ['a', 20, 60, []], ['a', 30, 180, []]], 'a', null],
+        ];
+    }
+
+    /**
+     * @param  list<array{string|null, int, int, array<string, mixed>}>  $tickets
+     */
+    #[DataProvider('medianScenarios')]
+    public function test_mediana_da_primeira_resposta_recente(array $tickets, ?string $sector, ?int $expected): void
+    {
+        $sectors = ['a' => $this->a, 'b' => $this->b, null => null];
+
+        foreach ($tickets as [$key, $ago, $wait, $extra]) {
+            $replied = now()->subMinutes($ago);
+            $this->ticket($sectors[$key] ?? $this->a, '09:00', null, TicketStatus::ENCERRADO, null, [
+                'sector_id' => $sectors[$key]?->id,
+                'opened_at' => $replied->subSeconds($wait),
+                'first_wait_started_at' => $replied->subSeconds($wait),
+                'first_human_reply_at' => $replied,
+                ...$extra,
+            ]);
+        }
+
+        $this->assertSame($expected, app(AttendanceReport::class)->medianFirstResponse($sectors[$sector], CarbonInterval::hours(2)));
+    }
+
+    public function test_espera_que_comecou_antes_da_abertura_conta_so_do_abrir(): void
+    {
+        $this->weekdayWindows();
+        // Quinta-feira (29/10) é feriado que fecha: a espera de 17h de quinta só conta a partir das 8h de sexta (agora são 9h em Brasília).
+        Holiday::create(['date' => '2026-10-29', 'name' => 'Feriado', 'closes' => true]);
+
+        foreach (['08:05', '08:10', '08:20'] as $reply) {
+            $this->waited('2026-10-29 17:00', '2026-10-30 '.$reply);
+        }
+
+        $this->assertSame(600, app(AttendanceReport::class)->medianFirstResponse($this->a, CarbonInterval::hours(2)));
     }
 }
