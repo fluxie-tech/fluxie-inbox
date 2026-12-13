@@ -67,14 +67,14 @@ Regras para todas as tarefas: design idêntico (cor, espaço, tipografia, layout
 **Descrição:** `resources/js/queue-flip.js` (novo, importado no `app.js`): hooks globais do Livewire filtrados por `component.name === 'inbox.queue'`. Primeiro passo: conferir no console que, no hook `morph`, `component.$wire.animate` já traz o valor da resposta nova (se não trouxer, plano B do `plan.md`: manter o `skipTransition()` e ler `component.effects.transition.skip`). No `morph`: se `component.$wire.animate`, sem reduced-motion e sem `document.hidden`, mede (`flip.js`) os cards a até 160 px da área visível da lista (`isNear`). Card = `.queue-card:not([data-card="closed"])` (os da aba Encerrados nunca animam, como hoje); o divisor "Já respondidos" (`<h2>` da lista) desliza junto. No `morphed`: desliza quem mudou de lugar (retarget como no `keep-row-focus`). Tirar `wire:transition` do card (`queue-card.blade.php:20`; ficam `wire:key` e `data-seen-on-open`) e o `skipTransition()` do `Queue::render` (fica `animate`). Nesta tarefa o card que entra e o que sai ainda trocam secos (T5).
 
 **Critérios de aceite:**
-- [ ] Encerrar, Transferir, Reabrir, chegada em tempo real e Desfazer: os vizinhos deslizam como hoje; mudança de ordem com mais de 20 mudanças não anima
-- [ ] Clique num card que está deslizando abre a conversa na primeira vez
-- [ ] Uma mudança no meio da animação parte da posição visual; reduced-motion e aba escondida não animam; cards longe da área trocam secos
+- [x] Encerrar, Transferir, Reabrir, chegada em tempo real e Desfazer: os vizinhos deslizam como hoje; mudança de ordem com mais de 20 mudanças não anima
+- [x] Clique num card que está deslizando abre a conversa na primeira vez
+- [x] Uma mudança no meio da animação parte da posição visual; reduced-motion e aba escondida não animam; cards longe da área trocam secos
 
 **Verificação:**
-- [ ] `node --test tests/js`; `php artisan test --filter "InboxMotion|InboxQueue|Queue"`
-- [ ] `grep -rn "wire:transition" resources/views/livewire/inbox/queue*.blade.php` vazio
-- [ ] Chrome (Network "Slow 4G" ou mais lento, CPU 4x): Encerrar e, durante o deslize, clicar no card vizinho; `document.elementFromPoint` no meio da animação devolve o `<button>` do card (não o `<html>`)
+- [x] `node --test tests/js`; `php artisan test --filter "InboxMotion|InboxQueue|Queue"`
+- [x] `grep -rn "wire:transition" resources/views/livewire/inbox/queue*.blade.php` vazio
+- [x] Chrome (Network "Slow 4G" ou mais lento, CPU 4x): Encerrar e, durante o deslize, clicar no card vizinho; `document.elementFromPoint` no meio da animação devolve o `<button>` do card (não o `<html>`)
 
 **Testes que mudam:** `tests/js/queue-flip.test.mjs` (novo, data provider): decisão de animar (`animate` × reduced-motion × aba escondida), só os perto da área, delta do deslize, retarget no meio. Nenhum teste PHP além da T3.
 **Depende de:** 2, 3

@@ -305,12 +305,9 @@ class Queue extends Component
         $this->digest = $this->tab === 'encerrados' ? '' : $this->digestOf($data);
         $ids = array_values(array_map(intval(...), $drawn->modelKeys()));
 
-        // A View Transition só corre com 1 a 20 mudanças na lista; a conta usa os ids que a Fila já tem, sem consulta nova.
+        // O navegador só desliza a lista com 1 a 20 mudanças; a conta usa os ids que a Fila já tem, sem consulta nova.
         $changes = ListChange::count($this->drawnIds, $ids);
         $this->animate = $this->hasDrawn && $changes >= 1 && $changes <= self::MAX_ANIMATED_CHANGES;
-        if (! $this->animate) {
-            $this->skipTransition();
-        }
 
         $this->hasDrawn = true;
         $this->drawnIds = $ids;
