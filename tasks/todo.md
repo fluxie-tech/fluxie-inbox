@@ -51,11 +51,11 @@ Regras para todas as tarefas: design idêntico (cor, espaço, tipografia, layout
 **Descrição:** `Queue` ganha `#[Locked] public bool $animate = false`, gravada no `render` com a regra de hoje (`false` no primeiro desenho, com 0 e com mais de 20 mudanças de `ListChange::count`; `true` de 1 a 20). Por enquanto o `skipTransition()` continua (sai na T4, junto com o `wire:transition` dos cards). Nenhuma consulta nova.
 
 **Critérios de aceite:**
-- [ ] Chegada em tempo real, Encerrar, trocar de aba, buscar e exatamente 20 mudanças: `animate` ligado; primeiro desenho, re-render sem mudança e 21 mudanças: desligado
-- [ ] `QueueRenderCountTest` e `InboxQueryCountTest` verdes (nenhuma consulta a mais)
+- [x] Chegada em tempo real, Encerrar, trocar de aba, buscar e exatamente 20 mudanças: `animate` ligado; primeiro desenho, re-render sem mudança e 21 mudanças: desligado
+- [x] `QueueRenderCountTest` e `InboxQueryCountTest` verdes (nenhuma consulta a mais)
 
 **Verificação:**
-- [ ] `php artisan test --filter "InboxMotion|Queue|ListChange"`, depois a suíte inteira
+- [x] `php artisan test --filter "InboxMotion|Queue|ListChange"`, depois a suíte inteira
 
 **Testes que mudam:** `InboxMotionTest::test_a_fila_anima_de_1_a_20_mudancas` passa a conferir `$fila->get('animate')` (o primeiro desenho e cada cenário do provider `acoesDaFila`), no lugar de `effects['transition']['skip']`. Mesmos cenários; os testes da conversa e do Inbox não mudam.
 **Depende de:** nada
