@@ -303,8 +303,8 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 17, uma fonte só) uma classe em `app/Support` (nome sugerido `PasswordRequirements`) lê `Password::default()->appliedRules()` e devolve a lista de requisitos ligados (tamanho mínimo, maiúscula e minúscula, letra, número, símbolo). Confirmar a API do `appliedRules()` no Laravel 13 pelo Context7 antes. `resources/js/password-rules.js` (função pura) avalia uma senha contra essa lista, com as mesmas classes Unicode do Laravel. A fixture `tests/js/fixtures/password-samples.json` (senha → requisitos atendidos) é lida pelos dois testes.
 
 **Critérios de aceite:**
-- [ ] Produção: 12 caracteres, maiúscula e minúscula, letra, número e símbolo; fora da produção: 8 caracteres (o que `Password::default()` vale)
-- [ ] Para toda senha da fixture, o JS e o validador do Laravel concordam em cada requisito
+- [x] Produção: 12 caracteres, maiúscula e minúscula, letra, número e símbolo; fora da produção: 8 caracteres (o que `Password::default()` vale)
+- [x] Para toda senha da fixture, o JS e o validador do Laravel concordam em cada requisito
 
 **Verificação:**
 - [ ] `php artisan test --filter PasswordDefaults`; `node --test tests/js/password-rules.test.mjs`
