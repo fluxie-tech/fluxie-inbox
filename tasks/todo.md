@@ -130,10 +130,10 @@ Regras para todas as tarefas: design idêntico (cor, espaço, tipografia, layout
 **Descrição:** atualizar a seção Motion: Fila por FLIP (`queue-flip.js` + `flip.js`, regra do servidor `Queue::$animate` com `ListChange`, só os perto da área, fantasma da saída, reduced-motion e aba escondida); "Listas (View Transitions)" passa a listar só o que ainda usa (bolha, nota, chips, conversa no celular); `view-transition-guard.js` só com a espera do toast de nota e etiqueta; sai o "Limite aceito" do clique perdido; tokens: `--duration-fast` sem "todas as View Transitions de lista"; "Onde cada padrão vive": `flip.js` como o módulo a reaproveitar; a Fila anima também no Safari e no Firefox (recomendação da Pergunta 2).
 
 **Critérios de aceite:**
-- [ ] Nenhuma menção a View Transition na Fila nem ao limite do clique; o texto bate com o código
+- [x] Nenhuma menção a View Transition na Fila nem ao limite do clique; o texto bate com o código
 
 **Verificação:**
-- [ ] `grep -n "vt-card\|queue-list\|Limite aceito" DESIGN.md` vazio
+- [x] `grep -n "vt-card\|queue-list\|Limite aceito" DESIGN.md` vazio
 
 **Testes que mudam:** nenhum.
 **Depende de:** 6
