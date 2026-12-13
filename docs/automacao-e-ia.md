@@ -18,3 +18,65 @@ A IA ainda não existe no código; estas regras guiam o desenho quando ela vier.
 - **Métricas separadas:** resolvido pela IA, assistido pela IA e passado para humano (Zendesk).
 - **Fora da conta de resposta humana:** a IA não pode marcar a primeira resposta humana (`first_human_reply_at`, SLA, `{{espera}}`). Além de uma origem nova em `MessageOrigin`, `PanelEcho::match` e `StoreInbound::recordActivity` precisam olhar a origem: hoje o eco `fromMe` que não casa vira `FORA_DO_PAINEL` e conta como humano.
 - **Aviso ao cliente:** avisar o cliente de que fala com IA é decisão do dono quando a IA for desenhada.
+
+## Onde a IA encaixa no código (mapa de 13/12)
+
+Nada disto está implementado: é a lista do que olhar quando a IA vier, conferida no código de 13/12. Regra de leitura: `match` **sem `default`** é
+o lado seguro (caso novo no enum não compila sem rótulo, tom ou ícone). Comparação com `BOT`/`PAINEL` e lista de exclusão são o risco, porque um
+caso `IA` cai calado no lado errado.
+
+| Ponto | Onde (arquivo:símbolo) | Hoje | Quando a IA vier | Risco |
+|---|---|---|---|---|
+| Entrada | `app/Services/Bot/BotEntry.php`: `handle` (46), `advance` (56), `begin` (76); efeitos em `app/Services/Bot/Effects/BotEffects.php` (`LiveEffects`, `SimulatedEffects`) | Único ponto que decide quem conduz o ticket `pendente` (comentário da classe: "um LLM pode entrar aqui"). Roda no job `AdvanceBotSessionJob`, sob o lock do ticket. | A IA (modo agente) entra aqui como outro condutor; as ações dela usam os mesmos efeitos (nota, tag, transferir, encerrar). | Médio: duas condutoras no mesmo ticket. O lock do `advance` já serializa; falta decidir a precedência. |
+| Estado da triagem | `app/Enums/TicketStatus.php`: `PENDENTE` (`label`, `tone`, `icon`, `inHumanQueue` sem `default`); `Ticket::inBotTriage`; `TicketQueueQuery::queue` (botão "Na automação"); `SidebarState` | `pendente` = triagem automática. | Manter `pendente` para Automação e IA e gravar o condutor à parte (filtro "IA envolvida" e motivo da passagem para humano, como dado). Caso novo no enum mexe nas ~35 linhas com `PENDENTE` em `app/`. | Alto se virar status novo; baixo com coluna à parte. |
+| Notas | `app/Enums/NoteOrigin.php` (`EQUIPE`, `BOT`; `label` sem `default`); `app/Policies/TicketNotePolicy.php` (só `EQUIPE` do próprio autor apaga); `LiveRecords::note`; `resources/views/livewire/inbox/note.blade.php` | Só `EQUIPE` tem autor. | Caso `IA`, sem autor; o `match` obriga o rótulo. | Baixo. |
+| Primeira resposta humana | `app/Enums/MessageOrigin.php::countsAsHumanReply` (lista positiva), chamada em `OutboundStatus::sent` (`OutboundStatus.php:40`) e `PanelEcho::adopt` (`PanelEcho.php:66`) | A IA, como origem nova, fica fora da conta (`tests/Unit/Enums/MessageOriginTest.php` obriga a classificar todo caso). | Nada no enum. | Baixo no enum. |
+| Eco do WhatsApp | `app/Services/Inbox/PanelEcho.php::match` (linhas 37–38 casam só `PAINEL` e `BOT`); `app/Services/Inbox/StoreInbound.php::recordActivity` (`fromMe` chama `Ticket::recordOutbound`, sem olhar origem); `InboundRow` (`fromMe` grava `FORA_DO_PAINEL`) | O eco `fromMe` que não casa vira `FORA_DO_PAINEL` e conta como humano. | `match` aceita a origem da IA (com janela própria); `recordActivity` não grava resposta humana para eco da IA. | **Alto:** SLA parado, `first_human_reply_at` falso, `{{espera}}` e relatórios errados. |
+| Autor na transcrição | `app/Services/Inbox/MessageAuthor.php::label` (`origin !== PAINEL` devolve nulo); `TranscriptTimeline`, `TranscriptSync`; bolha em `inbox/timeline.blade.php` (`bubble--bot`) | A Automação aparece sem nome; o rótulo "Automação · resposta automática" vem da bolha (`origin === BOT`). | Selo próprio ("Gerado pela IA", com detalhes) na bolha e na transcrição exportada; `label` hoje devolveria nulo para a IA. | Médio: a IA passaria por "sem autor" e sem selo. |
+| Ator dos eventos | `app/Models/TicketEvent.php` (`actor_user_id` nulo = sistema, Automação ou cliente); `TicketTimeline::sentence` (`app/Support/TicketTimeline.php`, sem ator vira frase sem nome); `UndoTicketChange` (linha 93: "mesmo ator" só com `actor_user_id` não nulo) | Nulo não distingue Automação de IA. | Coluna `actor_origin` (`equipe`/`bot`/`ia`), nula nas linhas antigas: decisão anotada no Desfazer (seção "O ator hoje e a porta para a IA", Ideia 1, em `tasks/plan.md`). A coluna ainda não existe. | Médio: sem ela, a Auditoria do ticket mistura Automação e IA. |
+| Auditoria do sistema | `app/Models/AuditLog.php` (`actor_user_id` nulo + `actor_label` livre); `Auditor::record(..., ?string $actorLabel)`; `AuditLogText::sentence` (`actor_label ?? 'Sistema'`) | **Já aceita ator não humano** pelo `actor_label`. | Gravar `actorLabel: 'IA'`. Filtrar por origem pediria coluna. | Baixo. |
+| Relatórios por responsável | `app/Services/Reports/AttendanceReport.php`: `responses` (`first_human_reply_at`, `assigned_user_id`) e `byAgent` (`join users` por `assigned_user_id`); `ClosedReason::BOT` (gravado em `LiveRecords.php:31`) | Ticket sem responsável fica fora da tabela por pessoa; "encerrado pela Automação" já se distingue por `ClosedReason::BOT`. | Métricas separadas: resolvido pela IA (encerrado pela IA, sem resposta humana), assistido (IA e humano), passado para humano (evento de passagem com motivo). Pede caso `IA` em `ClosedReason` e o evento de passagem. | Médio: números de equipe inflados ou misturados. |
+| `{{espera}}` | `AttendanceReport::medianFirstResponse`, `BotEffects::firstResponseMedian`, `Vars::wait`, `BotRun::waitText` | Conta só `first_human_reply_at`. | Nada próprio: fica certa se a linha "Eco do WhatsApp" for feita. | Médio (herda o risco do eco). |
+
+### Outras decisões por origem ou estado (o que cada arquivo decide hoje e a pergunta da IA)
+
+A varredura de 13/12 olhou o enum (`MessageOrigin`, `NoteOrigin`, `ClosedReason::BOT`, `TicketStatus::PENDENTE`, `inBotTriage`) e o valor cru
+(`'bot'`, `'pendente'`, `'painel'`, `'fora_do_painel'`, `whereIn('origin'`, `closed_reason`, SQL em `selectRaw`/`whereRaw`) em `app/`,
+`resources/views` e `resources/js`. Para cada um, a pergunta é a mesma: a IA é "automática" como `BOT` ou um terceiro caso?
+
+- `Services/Inbox/AfterHoursReply.php` (58, 86, 108, 117): o aviso de fora do horário é `BOT`; `humanRepliedRecently` só conta `PAINEL` e `FORA_DO_PAINEL`
+  (lista de inclusão). A IA respondendo conta como "alguém já respondeu" e adia o aviso?
+- `Services/Inbox/ConcurrentReply.php` (33, 34, 44): outra resposta humana na mesma conversa (`FORA_DO_PAINEL` ou `PAINEL` de outro autor) gera o aviso de
+  resposta concorrente. A IA respondendo junto avisa a pessoa? Hoje não avisaria.
+- `Services/Inbox/MessageView.php` (66, 149, 168): `outside` (`FORA_DO_PAINEL`), figurinha sem bolha e botão de menu sobre a mídia, por exclusão de
+  `FORA_DO_PAINEL` e `BOT` (lista de exclusão). A mensagem da IA seria tratada como a do painel.
+- `Services/Inbox/Presence.php` (44, 49, 63, 76): `BOT` tem tempo de "visto" e de "digitando" próprios e não digita se há humano ativo. A IA usa os da
+  Automação ou os dela?
+- `Services/Inbox/Quote.php` (118): `PAINEL` mostra o nome do autor; qualquer outra origem de saída vira "Empresa". A IA citada sairia como "Empresa".
+- `Services/Inbox/ResendTicketMessage.php` (39, 61) e `Services/Inbox/OutboxRecovery.php` (35): só reenviam/recuperam `PAINEL`. A IA que falhar ao enviar
+  fica sem reenvio nem recuperação?
+- `Services/Inbox/OutgoingMessages.php` (21, 41, 59): `PAINEL` é o padrão da origem; só `PAINEL` com autor atualiza a atividade do autor. Quem chama a IA
+  precisa passar a origem; esquecer cai em `PAINEL`.
+- `Policies/MessagePolicy.php` (88, `owns`): só `PAINEL` do próprio autor passa; a mensagem da IA não seria da pessoa que está olhando.
+- `Services/Inbox/InboundTicket.php` (24, 63): eco `fromMe` com o ticket `PENDENTE` chama `BotEntry::humanTookOver` (alguém assumiu pelo celular). O eco de uma
+  mensagem da IA não pode ser lido como "humano assumiu": ligado ao risco do "Eco do WhatsApp". `NoteMentions.php` (62): em `PENDENTE` qualquer pessoa pode ser
+  mencionada; vale para a IA sem mudar.
+- `Services/Inbox/ConversationHandoff.php` (51), `Policies/TicketPolicy.php` (101, transferir), `Actions/Inbox/ClaimTicket.php` (23),
+  `TransferTicket.php` (31, 44, 53), `HandOverTicket.php` (36, 49), `UndoTicketChange.php` (95): tratam `PENDENTE` como "na Automação". Quem assume ou
+  transfere uma conversa em que a IA responde: a IA para na hora? `LiveSessions` (30) só segue com o ticket `PENDENTE`.
+- `Services/AutoClose/AutoCloseClock.php` (73, 74), `AutoCloseCandidates.php` (39) e `AutoCloseMessages.php` (42): o encerramento por inatividade inclui
+  `PENDENTE`, exceto com sessão da Automação ativa e prazo marcado, e manda o aviso como `BOT`. A IA conversando adia o encerramento como a Automação?
+- `Services/Bot/Effects/LiveMessages.php` (29, 67), `LiveRecords.php` (26, 31), `LiveEffects.php` (103), `LiveQueue.php` (87) e `LiveSessions.php` (30):
+  o que a Automação grava (mensagem `BOT`, nota `BOT`, encerramento `ClosedReason::BOT`) e as guardas `PENDENTE`. A IA reaproveita os efeitos ou ganha os dela?
+- `Services/Inbox/TicketQueueQuery.php` (105–107, 134), `Support/SidebarState.php` (39) e `Models/Ticket.php` (126, 136, 238): grupo "Na automação", abas e
+  contagens por `PENDENTE`, inclusive em SQL (`selectRaw`). Um grupo "IA" à parte ou o mesmo?
+- `Models/Ticket.php::recordOutbound` (320) e `Services/Inbox/StoreInbound.php` (47): ver "Eco do WhatsApp".
+- `resources/views/livewire/inbox/timeline.blade.php` (38, 53, 73): bolha `bubble--bot`, rótulo da Automação e texto "apagada pelo atendente" por
+  `origin === PAINEL`/`BOT`. A IA pede selo próprio e texto próprio.
+- `resources/views/livewire/inbox/note.blade.php` (5): `EQUIPE` mostra o autor, o resto mostra `NoteOrigin::label`.
+- `resources/views/livewire/inbox/queue.blade.php` (72) e `components/status-badge.blade.php` (13): filtro "Na automação" e tom `bot` do selo.
+- Só rótulo, `match` sem `default` (seguro): `ClosedReason::label` (usado em `history/index`, `previous-ticket`, `queue-card`, `inbox`, `ticket-details`),
+  `SectorStatus` e `TicketStatus::tone` (o valor `'bot'` é token de cor, não origem).
+- Não decidem por origem (varridos e descartados): `TranscriptQuery.php` (126, só ordena por `sent_at`), `TicketNoteTrash.php` (copia a origem da nota),
+  `ReopenTicket`, `CloseTicket` e `ImportedTicket` (`closed_reason` como dado), `Maintenance.php` e `AdvanceBotSessionJob.php` (`'bot'` é nome de fila),
+  `editor.blade.php` (136, `line.kind === 'bot'` do simulador).
