@@ -2764,3 +2764,14 @@ Plano: `tasks/plan.md`, seção "Ideia 5" (tabela de valores e contraste lá). E
 ### Checkpoint AS (117), final da Ideia 5
 - [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` na 113 (valores, cascata, parser do teste).
 - [ ] Abrir a PR quando o dono pedir.
+
+### Correções da revisão (Ideia 5)
+Revisão independente do `6998ecd9` (sem crítico). Decisões no `tasks/plan.md` ("Decisões da revisão"): P1 = 4 cartões, P2 = ciano do documento, P3 = sem Reverb; M-3 e M-5 mantidos.
+- [x] Importante 1: menção em nota com `text-accent-content`; par `accent-content`/`accent-soft` no `ThemeTokensTest` nas 4 paletas e teste que barra `text-accent` cru (só a logo da página de erro, desenho em `currentColor`, fica de fora; não há outro uso).
+- [x] Importante 2: ícone de check no cartão marcado e contorno `Highlight` em forced-colors, em Empresa e no Tema (conferido no Chrome: claro, escuro, 390 e forced-colors emulado).
+- [x] M-1: `required` na validação; cenários `''` e `' '` no data provider.
+- [x] M-2: `AuditAction::AccentPaletteUpdated` (Configurações), só quando o valor muda; frase em `AuditLogText`.
+- [x] M-4: `accent-color.js` guarda a última cor (servidor ou `accent-changed`) e reaplica após o Voltar (`livewire:navigate` com `history` + `cached`); teste em node e conferido no Chrome.
+- [x] M-6: admin rebaixado com a tela aberta recebe 403 (data provider por papel; mutação sem `authorize` derruba).
+- [x] M-7: `errors/layout` lê a paleta no mesmo `try` da marca; erro de banco cai no Oceano.
+- [x] M-3 e M-5: mantidos como decididos (registrados no plano).

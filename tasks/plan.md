@@ -81,7 +81,7 @@ O par mais justo de cada paleta está em negrito; o 4,56 do ciano é o valor do 
 - **Gravar e aplicar:** cartão escolhido grava na hora (como o Tema e o Logotipo, e o painel fica fora do formulário "Nome e assinatura"): `wire:model.live="accentPalette"` → `updatedAccentPalette()` com `authorize('admin')`, valida pelo enum (`Rule::enum`), grava e despacha `accent-changed` com `palette`. Um ouvinte no bundle (`window.addEventListener('accent-changed', …)` troca `document.documentElement.dataset.accent`): a cor muda na hora para quem escolheu, sem expressão Alpine. Os demais usuários pegam na próxima navegação ou recarga (sem broadcast; ver P3).
 - **Layout:** `data-accent="{{ CompanySettings::accentPalette()->value }}"` no `<html>` de `sidebar` e `auth/simple` (a tela de login mostra a cor do cliente, como já mostra o logo); `theme-color` claro vem de `themeColor()`. Sem script inline: o atributo vem pronto do servidor, sem piscar.
 - **Fica como está:** gráficos (`chart-*`) e mapa de calor (`heat-*`) seguem azuis (cor por série, validada para daltonismo); estado, `read`, etiquetas e categorias do editor de fluxo não mudam; páginas de erro e de restauração ficam Oceano.
-- **Sem auditoria** da troca: é cosmético, como o tema (as auditorias de Configuração são de acesso, contas, canais, backup). Se o dono quiser, é uma linha em `AuditAction`.
+- ~~Sem auditoria da troca~~ (revisto na revisão de 12/12, M-2): Empresa já audita o contato para acesso, então a troca entra na Auditoria (`AuditAction::AccentPaletteUpdated`, grupo Configurações), só quando o valor muda.
 
 ## Riscos
 
@@ -104,10 +104,17 @@ O par mais justo de cada paleta está em negrito; o 4,56 do ciano é o valor do 
 
 ## Decisões tomadas no plano (sem pergunta)
 
-- Grava ao escolher o cartão (padrão do Tema e do Logotipo); o retorno é a própria cor mudando e o rádio marcado (sem "Salvo." no painel); sem auditoria.
-- Login e telas de Acesso seguem a paleta; erro/restauração ficam Oceano.
+- Grava ao escolher o cartão (padrão do Tema e do Logotipo); o retorno é a própria cor mudando e o rádio marcado (sem "Salvo." no painel); com auditoria quando o valor muda (revisão M-2).
+- Login e telas de Acesso seguem a paleta; restauração e boas-vindas ficam Oceano (sem banco). Páginas de erro seguem a paleta quando o banco responde (revisão M-7) e caem no Oceano no erro de banco.
 - `theme-color` e miniaturas do Tema seguem a paleta; gráficos e mapa de calor não.
 - Nomes em português: Oceano, Índigo, Roxo, Fúcsia (`purple` do Tailwind = "Roxo"; "Violeta" fica livre para não confundir com o documento).
+
+### Decisões da revisão (12/12)
+
+- P1 = 4 cartões (Oceano, Índigo, Roxo, Fúcsia); P2 = ciano do documento para a Automação nas três cores novas; P3 = sem aviso pelo Reverb (vale na próxima navegação; quem escolhe vê na hora).
+- M-3 mantida: as setas do teclado gravam a cada passo, como pede a tarefa 114 (o último vale; cada troca de valor gera um registro na Auditoria).
+- M-5 mantida: o tique de lida difere do ciano da Automação pela forma (✓✓ ao lado da hora), decisão P2; bot↔read abaixo do piso 0,113 é aceito.
+- Corrigidos: I-1 (menção em nota com `text-accent-content`), I-2 (check e contorno em forced-colors nos cartões de Empresa e do Tema), M-1 (`required`), M-2 (Auditoria), M-4 (Voltar reaplica a cor atual no `livewire:navigated`), M-6 (teste do 403), M-7 (páginas de erro).
 
 ## Consultas ao CodeGraph (checkout `C:/Projetos/chatbot`, branch `feat/cor-do-sistema`)
 
