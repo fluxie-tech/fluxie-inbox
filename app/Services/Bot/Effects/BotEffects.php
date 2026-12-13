@@ -55,6 +55,9 @@ interface BotEffects
 
     public function isOpen(): bool;
 
+    /** Mediana da primeira resposta humana das últimas 2 h (setor, ou a empresa inteira se nulo), em segundos de expediente; nulo sem amostras suficientes. */
+    public function firstResponseMedian(?Sector $sector): ?int;
+
     /** Vazio se o contato não tem nome. */
     public function contactName(): string;
 

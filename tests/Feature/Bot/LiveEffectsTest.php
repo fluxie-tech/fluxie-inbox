@@ -270,4 +270,59 @@ class LiveEffectsTest extends TestCase
         $this->contact->update(['name' => null]);
         $this->assertSame('', (new LiveEffects($this->ticket->refresh()))->contactName());
     }
+
+    /** Três respostas humanas recentes no setor (ou em nenhum), cada uma depois de `$wait` segundos de espera. */
+    private function replied(?Sector $sector, int $wait, int $count = 3): void
+    {
+        for ($i = 0; $i < $count; $i++) {
+            $replied = now()->subMinutes(10);
+            Ticket::factory()->create([
+                'channel_id' => $this->ticket->channel_id,
+                'contact_id' => $this->contact->id,
+                'sector_id' => $sector?->id,
+                'status' => TicketStatus::ENCERRADO,
+                'first_wait_started_at' => $replied->copy()->subSeconds($wait),
+                'first_human_reply_at' => $replied,
+            ]);
+        }
+    }
+
+    public function test_mediana_da_espera_fica_em_cache_por_60_segundos(): void
+    {
+        $sector = Sector::factory()->create();
+        $this->replied($sector, 120);
+
+        $this->assertSame(120, $this->fx->firstResponseMedian($sector));
+
+        $this->replied($sector, 600, 5);
+        $this->travel(59)->seconds();
+        $this->assertSame(120, $this->fx->firstResponseMedian($sector), 'dentro dos 60 s vale o valor guardado');
+
+        $this->travel(2)->seconds();
+        $this->assertSame(600, $this->fx->firstResponseMedian($sector));
+    }
+
+    public function test_sem_dados_tambem_fica_em_cache(): void
+    {
+        $sector = Sector::factory()->create();
+        $this->assertNull($this->fx->firstResponseMedian($sector));
+
+        $this->replied($sector, 120);
+        $this->assertNull($this->fx->firstResponseMedian($sector));
+
+        $this->travel(61)->seconds();
+        $this->assertSame(120, $this->fx->firstResponseMedian($sector));
+    }
+
+    public function test_setores_e_a_empresa_inteira_nao_dividem_o_cache(): void
+    {
+        $a = Sector::factory()->create();
+        $b = Sector::factory()->create();
+        $this->replied($a, 120);
+        $this->replied($b, 600);
+
+        $this->assertSame(120, $this->fx->firstResponseMedian($a));
+        $this->assertSame(600, $this->fx->firstResponseMedian($b));
+        $this->assertNotContains($this->fx->firstResponseMedian(null), [120, 600], 'todos os setores juntos têm a sua própria conta');
+    }
 }

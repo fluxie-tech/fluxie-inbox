@@ -2824,8 +2824,8 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 ## Tarefa 121: `BotEffects::firstResponseMedian` com cache de 60 s na produção  [testes]
 **Descrição:** (decisão 3) método novo na interface. `LiveEffects`: `Cache::remember('espera:'.($sector?->id ?? 'todos'), 60, fn (): array => ['s' => app(AttendanceReport::class)->medianFirstResponse($sector, CarbonInterval::hours(2))])['s']`. `SimulatedEffects`: o mesmo cálculo sem cache.
 **Critérios:**
-- [ ] `LiveEffectsTest`: resposta nova dentro de 60 s não muda o valor; depois de 61 s (`travel`) muda; setores diferentes e "todos" não dividem a mesma chave; "sem dados" (`null`) também fica em cache.
-- [ ] O simulado não grava cache (coberto pela 122 no `BotSimulatorReadOnlyTest`).
+- [x] `LiveEffectsTest`: resposta nova dentro de 60 s não muda o valor; depois de 61 s (`travel`) muda; setores diferentes e "todos" não dividem a mesma chave; "sem dados" (`null`) também fica em cache.
+- [x] O simulado não grava cache (coberto pela 122 no `BotSimulatorReadOnlyTest`).
 **Verificação:** `php artisan test --filter='LiveEffects|BotSimulator'`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
 **Arquivos:** `app/Services/Bot/Effects/BotEffects.php`, `app/Services/Bot/Effects/LiveEffects.php`, `app/Services/Bot/Effects/SimulatedEffects.php`, `tests/Feature/Bot/LiveEffectsTest.php`
 **Testes que mudam:** nenhum; casos novos.
