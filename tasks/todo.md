@@ -2930,14 +2930,15 @@ Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conv
 ## Tarefa 127: Encerrar e Transferir: escolha visível no alto contraste
 **Descrição:** (P1) acrescentar ao `$card` de `partials/close.blade.php:5` e `partials/transfer.blade.php:8` as classes que a Cor do sistema usa: `forced-colors:has-checked:outline-4 forced-colors:has-checked:outline-[Highlight]`. O rádio nativo continua visível, e o ponto dele é o sinal que não depende de cor. Pelo pedido do dono (B, padrão da P1) entra também o check no canto (`svg` com `peer-checked:block`, rádio com `peer`, como em `settings/company.blade.php:29`), e o cartão ganha `relative`. Se o dono responder A, o check fica de fora. Sem Alpine novo.
 **Critérios:**
-- [ ] Com `forced-colors: active` emulado (DevTools › Rendering), o cartão escolhido tem contorno visível em Encerrar (motivo) e em Transferir (setor e pessoa); o não escolhido, não.
-- [ ] Sem alto contraste, claro e escuro, o cartão escolhido mostra o check (com B) e nada mais muda; foco por teclado (setas no grupo de rádios) segue com o anel.
-- [ ] Transferir: trocar de setor recria os rádios de pessoa e o contorno acompanha o escolhido (o morph do comentário da linha 40).
+- [x] Com `forced-colors: active` emulado (DevTools › Rendering), o cartão escolhido tem contorno visível em Encerrar (motivo) e em Transferir (setor e pessoa); o não escolhido, não.
+- [x] Sem alto contraste, claro e escuro, o cartão escolhido mostra o check (com B) e nada mais muda; foco por teclado (setas no grupo de rádios) segue com o anel.
+- [x] Transferir: trocar de setor recria os rádios de pessoa e o contorno acompanha o escolhido (o morph do comentário da linha 40).
 **Verificação:** Chrome local a 1280 e a 390 (folha), claro, escuro e alto contraste emulado; `php artisan test --filter='CloseWithSummary|ClaimAndClose|SetUserCanTransfer|TransferDeadlock'` (regressão, sem caso novo); `npm run build`.
 **Arquivos:** `resources/views/livewire/inbox/partials/close.blade.php`, `resources/views/livewire/inbox/partials/transfer.blade.php`
 **Testes que mudam:** nenhum.
 **Depende de:** P1 (sem resposta, vale o pedido: B)
 **Tamanho:** S
+**Feito (13/12):** decisão P1 = A (registrada no plan.md): só o contorno em forced-colors, sem check. Conferido a 390 no Chrome local com forced-colors emulado: o cartão escolhido tem contorno de 4 px Highlight em Encerrar (motivo) e em Transferir (setor e pessoa), o não escolhido, nenhum; trocar de setor recria os rádios de pessoa e o contorno acompanha.
 
 ### Checkpoint AW (126 e 127): acessibilidade
 - [ ] Suíte inteira, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test` e `npm run build` verdes.

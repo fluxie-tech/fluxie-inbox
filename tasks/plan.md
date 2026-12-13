@@ -65,7 +65,7 @@ Regra de leitura: `match` **sem `default`** é o lado seguro (caso novo não com
 
 ## Perguntas em aberto
 
-- **P1 (Encerrar e Transferir):** o pedido manda seguir o padrão check + forced-colors da Cor do sistema, mas aqui o rádio nativo está visível e o ponto dele já indica o estado sem cor (1.4.1 atendido). A. Só `forced-colors:has-checked:outline` no cartão; sem check, que duplicaria o ponto do rádio. **Recomendado.** B. Também o check no canto, igual ao da Cor do sistema (o que o pedido diz). Sem resposta, a 127 faz B, o pedido; com A, o `svg` fica de fora.
+- **P1 (Encerrar e Transferir):** o pedido manda seguir o padrão check + forced-colors da Cor do sistema, mas aqui o rádio nativo está visível e o ponto dele já indica o estado sem cor (1.4.1 atendido). A. Só `forced-colors:has-checked:outline` no cartão; sem check, que duplicaria o ponto do rádio. **Recomendado.** B. Também o check no canto, igual ao da Cor do sistema (o que o pedido diz). Sem resposta, a 127 faz B, o pedido; com A, o `svg` fica de fora. **Decidido (13/12, dono): A.** A 127 entra só com o contorno em `forced-colors`, sem check; o rádio nativo já mostra a escolha.
 
 ## Lições aplicadas
 
