@@ -81,7 +81,7 @@ document.addEventListener('alpine:init', () => {
 
         /** Desliza: a largura de agora vira escala; cliques seguidos só trocam o alvo, e a transição parte de onde a pílula está. */
         glide(box) {
-            this.pill.style.transition = 'transform var(--duration-fast) var(--ease-spring)';
+            this.pill.style.transition = 'transform var(--duration-fast) var(--ease-out)';
             this.pill.style.transform = 'translateX(' + box.x + 'px) scaleX(' + (box.w / this.pill.offsetWidth) + ')';
         },
 
