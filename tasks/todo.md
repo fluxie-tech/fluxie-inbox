@@ -31,12 +31,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 07) o chevron do `x-disclosure` e do `x-chart-table` (hoje `duration-200`) e o do grupo do menu lateral (navlist do Flux: confirmar no Chrome se já gira; se não, a regra fica no `app.css`) giram com `--duration-fast` e `--ease-spring`. Só `transform: rotate`.
 
 **Critérios de aceite:**
-- [ ] Os três chevrons giram no mesmo tempo e na mesma curva, com mouse e com teclado (Enter/Espaço no `summary` ou no botão do grupo)
-- [ ] Abrir e fechar rápido termina no estado certo; reduced-motion gira sem animação
+- [x] Os chevrons giram no mesmo tempo e na mesma curva, com mouse e com teclado (Enter/Espaço no `summary` ou no botão do grupo). O menu lateral não tem grupo expansível em uso (só títulos fixos), então ficaram dois chevrons: `x-disclosure` e `x-chart-table`
+- [x] Abrir e fechar rápido termina no estado certo; reduced-motion gira sem animação
 
 **Verificação:**
-- [ ] Chrome: Detalhes do ticket (disclosure), Relatórios (tabela do gráfico), menu lateral com grupo
-- [ ] `grep -rn "duration-200" resources/views/components` sem os dois casos
+- [x] Chrome: Relatórios (tabela do gráfico, mesmo componente de classes do disclosure); menu lateral sem grupo expansível
+- [x] `grep -rn "duration-200" resources/views/components` sem os dois casos
 
 **Testes que mudam:** nenhum.
 **Depende de:** 1
