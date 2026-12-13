@@ -59,7 +59,7 @@ final class Distribuidora implements Template
         $builder->branch('menu', "opt:{$option}", [
             ...$steps,
             ["{$slug}_registro", 'nota', ['texto' => $note]],
-            ["{$slug}_aviso", 'mensagem', ['texto' => 'Certo! Seu protocolo é {{protocolo}}. Você entrou na fila e um atendente responde em instantes.']],
+            ["{$slug}_aviso", 'mensagem', ['texto' => 'Certo! Seu protocolo é {{protocolo}}. Você entrou na fila. Tempo de resposta agora: {{espera}}.']],
             ["{$slug}_transferir", 'transferir', ['setor' => $sector]],
         ]);
     }

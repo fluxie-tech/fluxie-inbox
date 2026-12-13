@@ -152,6 +152,11 @@ class SegmentTemplatesTest extends TestCase
         foreach ($noteParts as $part) {
             $this->assertStringContainsString($part, $notes[0]);
         }
+
+        $notice = array_values(array_filter($this->texts($state, 'bot'), fn (string $t): bool => str_starts_with($t, 'Certo!')));
+        $this->assertCount(1, $notice);
+        $this->assertStringNotContainsString('{{', $notice[0]);
+        $this->assertMatchesRegularExpression('/^Certo! Seu protocolo é TESTE\. Você entrou na fila\. Tempo de resposta agora: (em breve|cerca de \d+ (min|hora)|mais de 1 hora)\.$/', $notice[0]);
     }
 
     public function test_distribuidora_tres_cnpj_errados_vao_a_fila(): void

@@ -2868,7 +2868,7 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 ## Tarefa 124: Modelo da Distribuidora com `{{espera}}`  [testes]
 **Descrição:** `Distribuidora::route`: o texto do `_aviso` passa a ser o da P1 (recomendação a: "Certo! Seu protocolo é {{protocolo}}. Você entrou na fila. Tempo de resposta agora: {{espera}}."; troca o "um atendente responde em instantes", não soma). Se o dono escolher a alternativa (b) da P1, esta tarefa espera a tarefa extra do setor do Transferir e o texto nomeia o setor. Workflows já criados do modelo não mudam.
 **Critérios:**
-- [ ] `SegmentTemplatesTest`: no simulador, cada ramo da Distribuidora termina com o aviso renderizado sem `{{` e com o protocolo `TESTE` e um dos textos da tabela.
+- [x] `SegmentTemplatesTest`: no simulador, cada ramo da Distribuidora termina com o aviso renderizado sem `{{` e com o protocolo `TESTE` e um dos textos da tabela.
 **Verificação:** `php artisan test --filter='SegmentTemplates|WorkflowTemplates'`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`; no Chrome, criar workflow pelo modelo e simular um ramo.
 **Arquivos:** `app/Services/Bot/Templates/Segments/Distribuidora.php`, `tests/Feature/Bot/SegmentTemplatesTest.php`
 **Testes que mudam:** os que comparam o texto antigo do aviso, se houver (`revisor-de-testes` antes).
