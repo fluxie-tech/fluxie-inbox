@@ -229,12 +229,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 10) `Sectors::move` e `Closing::move` (via `MovesRows`) deixam a transição correr; todo outro render das duas telas pula. As linhas (`wire:key="sector-ID"`, `reason-ID`) ganham `wire:transition` com `view-transition-class` de linha. O foco continua no botão Subir/Descer da linha movida.
 
 **Critérios de aceite:**
-- [ ] Subir e descer: as duas linhas trocam de lugar deslizando; o foco segue a linha
-- [ ] Editar nome, ativar/desativar e criar não animam
+- [x] Subir e descer: as duas linhas trocam de lugar deslizando; o foco segue a linha
+- [x] Editar nome, ativar/desativar e criar não animam
 
 **Verificação:**
-- [ ] `php artisan test --filter "Closing|Sectors"`
-- [ ] Chrome: só teclado (Tab até Descer, Enter várias vezes rápido)
+- [x] `php artisan test --filter "Closing|Sectors"`
+- [x] Chrome: só teclado (Tab até Descer, Enter várias vezes rápido)
 
 **Testes que mudam:** data provider de ação → pula/não pula no `tests/Feature/Livewire/ClosingPageTest.php` e no teste da tela de Setores.
 **Depende de:** 9

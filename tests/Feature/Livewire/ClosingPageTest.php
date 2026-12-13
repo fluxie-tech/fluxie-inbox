@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ClosingPageTest extends TestCase
@@ -146,6 +147,37 @@ class ClosingPageTest extends TestCase
 
         $page->call('move', $this->reason('Cliente pediu')->id, 'down');
         $this->assertSame(['Sem resposta', 'Resolvido', 'Cliente pediu'], $names());
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function acoesDosMotivos(): array
+    {
+        return [
+            'subir' => ['subir', true],
+            'descer' => ['descer', true],
+            'renomear' => ['renomear', false],
+            'desativar' => ['desativar', false],
+            'criar' => ['criar', false],
+            'reler' => ['reler', false],
+        ];
+    }
+
+    #[DataProvider('acoesDosMotivos')]
+    public function test_so_subir_e_descer_animam_a_lista_de_motivos(string $acao, bool $anima): void
+    {
+        $reason = $this->reason('Resolvido');
+        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+
+        $depois = match ($acao) {
+            'subir' => $page->call('move', $reason->id, 'up'),
+            'descer' => $page->call('move', $reason->id, 'down'),
+            'renomear' => $page->call('rename', $reason->id, 'Resolvido de novo'),
+            'desativar' => $page->call('setActive', $reason->id, false),
+            'criar' => $page->call('create', 'Outro motivo'),
+            'reler' => $page->call('$refresh'),
+        };
+
+        $this->assertSame($anima, ($depois->effects['transition']['skip'] ?? false) !== true);
     }
 
     public function test_apagar_motivo_usado_e_recusado_e_o_sem_uso_some(): void

@@ -56,6 +56,7 @@ import './trend-crosshair';
 import './chart-tip';
 import './responsive-placeholder';
 import './focus-on-render';
+import './keep-row-focus';
 import './load-error';
 import './tab-title';
 import './activity';

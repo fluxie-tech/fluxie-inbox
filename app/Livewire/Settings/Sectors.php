@@ -159,6 +159,8 @@ class Sectors extends Component
 
     public function render(): View
     {
+        $this->skipTransitionUnlessMoved();
+
         return view('livewire.settings.sectors', [
             'sectors' => Sector::query()->withCount('users')->orderBy('menu_order')->orderBy('id')->get(),
             'statuses' => SectorStatus::cases(),
