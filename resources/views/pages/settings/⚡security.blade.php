@@ -189,8 +189,9 @@ new #[Title('Segurança')] class extends Component {
                             />
                             <flux:input
                                 wire:model="password"
-                                aria-describedby="new-password-error"
-                                error:id="new-password-error"
+                                id="new-password"
+                                aria-describedby="new-password-rules new-password-error"
+                                error:name="none"
                                 :label="__('New password')"
                                 type="password"
                                 required
@@ -198,6 +199,7 @@ new #[Title('Segurança')] class extends Component {
                                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                                 viewable
                             />
+                            <x-password-rules for="new-password" />
                             <flux:input
                                 wire:model="password_confirmation"
                                 :label="__('Confirm password')"

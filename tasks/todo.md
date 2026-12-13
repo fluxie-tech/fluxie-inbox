@@ -319,12 +319,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 17, texto e função novos aprovados; pergunta em aberto 3, escrita para a recomendação) componente `x-password-rules` (desenha a lista que a tarefa 15 expõe) com `Alpine.data` que usa `password-rules.js`. Cada requisito mostra o estado por ícone **e** texto (nunca só cor); a marca entra com movimento curto (`--duration-fast`). Uma região `aria-live="polite"` diz o resumo ("3 de 5 requisitos atendidos") só quando o número muda, não a cada tecla. O erro do servidor ocupa o lugar da lista, sem empurrar o layout. Usar em Configurações › Segurança (senha nova) e em Usuários (senha de quem é criado e "Nova senha" ao editar). O `Install` fica fora. O servidor continua validando.
 
 **Critérios de aceite:**
-- [ ] Os requisitos marcam enquanto a pessoa digita e são exatamente os do servidor no ambiente
-- [ ] O leitor de tela ouve uma vez por mudança de estado; o foco fica no campo
-- [ ] Senha recusada pelo servidor: o erro aparece no lugar da lista, com movimento, sem pular o formulário
+- [x] Os requisitos marcam enquanto a pessoa digita e são exatamente os do servidor no ambiente
+- [x] O leitor de tela ouve uma vez por mudança de estado; o foco fica no campo
+- [x] Senha recusada pelo servidor: o erro aparece no lugar da lista, com movimento, sem pular o formulário
 
 **Verificação:**
-- [ ] `php artisan test --filter "Security|Users|SessoesEncerradas"` (nada muda no servidor)
+- [x] `php artisan test --filter "Security|Users|SessoesEncerradas"` (nada muda no servidor)
 - [ ] Chrome com o leitor de tela (NVDA ou o painel de acessibilidade do DevTools); só teclado; 390 px
 
 **Testes que mudam:** nenhum (comportamento novo só no navegador, provado pela tarefa 15).
