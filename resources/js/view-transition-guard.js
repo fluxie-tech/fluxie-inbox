@@ -1,13 +1,9 @@
 // Duas regras das View Transitions da Fila (decisões do dono, tarefa 7 do plano de microinterações):
 // 1. só os cards à vista (mais uma margem) recebem nome: os de fora trocam sem animar, e a captura não cresce com a lista;
 // 2. o toast de uma ação espera a transição acabar: um popover aberto com conteúdo faz o Livewire pular a transição.
+import { isNear } from './flip.js';
 
-const MARGIN = 160;
 const state = { inflight: 0, active: 0 };
-
-export function isNear(rect, area, margin = MARGIN) {
-    return rect.bottom > area.top - margin && rect.top < area.bottom + margin;
-}
 
 /** Resolve quando a requisição respondeu e a transição, se veio, acabou. Sem resposta ainda, espera até o teto de segurança `ceiling`
  *  (a lentidão do servidor não conta contra o toast). Respondida e sem transição começando em `grace`, libera; começada, espera o fim

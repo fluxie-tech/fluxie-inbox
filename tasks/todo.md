@@ -29,12 +29,12 @@ Regras para todas as tarefas: design idêntico (cor, espaço, tipografia, layout
 **Descrição:** criar `resources/js/flip.js` com o que o `keep-row-focus.js` faz hoje, em funções puras: medir o topo de cada linha (lendo todos os retângulos antes de escrever), deslizar do topo antigo ao novo cancelando a animação em curso (retarget: parte da posição visual já medida) e devolver as animações. Mover `isNear` do `view-transition-guard.js` para o `flip.js` (o guarda passa a importá-lo de lá até a T6). O `keep-row-focus.js` passa a usar o módulo, sem mudar a regra de quando anima. Refatoração: nada muda na tela.
 
 **Critérios de aceite:**
-- [ ] `keep-row-focus.js` sem lógica de FLIP própria (só a regra: clique de mover, sem reduced-motion)
-- [ ] Setores e Motivos sobem e descem como antes, com retarget e foco no botão
+- [x] `keep-row-focus.js` sem lógica de FLIP própria (só a regra: clique de mover, sem reduced-motion)
+- [x] Setores e Motivos sobem e descem como antes, com retarget e foco no botão
 
 **Verificação:**
-- [ ] `node --test tests/js`: `keep-row-focus.test.mjs` verde **sem mudar** (é a prova da extração)
-- [ ] Chrome: Setores, Descer com Enter várias vezes rápido
+- [x] `node --test tests/js`: `keep-row-focus.test.mjs` verde **sem mudar** (é a prova da extração)
+- [x] Chrome: Setores, Descer com Enter várias vezes rápido
 
 **Testes que mudam:** `tests/js/flip.test.mjs` (novo) recebe os 6 cenários de `isNear` de `view-transition-guard.test.mjs` (movidos, não apagados). Nada mais.
 **Depende de:** nada

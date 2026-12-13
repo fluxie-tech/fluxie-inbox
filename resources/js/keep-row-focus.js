@@ -1,9 +1,10 @@
 // Subir/Descer em lista ordenada: o morph do Livewire move a linha no DOM e o foco cai no body. Guarda qual botão foi clicado e, quando a
 // lista muda, devolve o foco a ele (ou ao outro botão da mesma linha, se este ficou desabilitado na ponta).
-// A troca das linhas desliza por FLIP no cliente: mede as linhas logo antes do morph (hook 'morph'), deixa o morph reordenar e anima do lugar antigo (inverso) até o
+// A troca das linhas desliza por FLIP no cliente (flip.js): mede as linhas logo antes do morph (hook 'morph'), deixa o morph reordenar e anima do lugar antigo (inverso) até o
 // novo. É WAAPI, sem bloquear clique: a linha segue clicável e uma resposta no meio da animação parte da posição em que a linha está (retarget).
 // Uso: <ul x-data="keepRowFocus" x-on:click="remember">, botões com data-move-id e data-move-dir (up|down). Alpine CSP: só nomes.
-import { fastMotion, reducedMotion } from './motion.js';
+import { measureTops, slide } from './flip.js';
+import { reducedMotion } from './motion.js';
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('keepRowFocus', () => ({
@@ -50,20 +51,13 @@ document.addEventListener('alpine:init', () => {
         },
         // Só morph de move (botão clicado) deste componente e sem reduced-motion: editar, criar e apagar não animam.
         measure(component) {
-            this.first = this.saved === null || ! component.contains(this.$el) || reducedMotion() ? null : new Map(this.rows().map((row) => [row, row.getBoundingClientRect().top]));
+            this.first = this.saved === null || ! component.contains(this.$el) || reducedMotion() ? null : measureTops(this.rows());
         },
         flip() {
             const first = this.first;
             this.first = null;
             if (first === null) return;
-            // Animação em curso sai antes de medir o lugar novo; o "primeiro" já foi medido com ela aplicada.
-            this.running.forEach((animation) => animation.cancel());
-            const { duration, easing } = fastMotion();
-            this.running = this.rows().flatMap((row) => {
-                const delta = (first.get(row) ?? row.getBoundingClientRect().top) - row.getBoundingClientRect().top;
-
-                return Math.abs(delta) < 1 ? [] : [row.animate([{ transform: 'translateY(' + delta + 'px)' }, { transform: 'translateY(0)' }], { duration, easing })];
-            });
+            this.running = slide(this.rows(), first, this.running);
         },
         restore() {
             // O mousedown no meio da animação pode largar o foco no <main id="conteudo"> (tabindex -1), não só no body.
