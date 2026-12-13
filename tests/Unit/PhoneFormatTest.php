@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Support\PhoneFormat;
+use Illuminate\Support\Arr;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -43,5 +44,32 @@ class PhoneFormatTest extends TestCase
     public function test_to_wa_id(string $entrada, ?string $esperado): void
     {
         $this->assertSame($esperado, PhoneFormat::toWaId($entrada));
+    }
+
+    /**
+     * Amostras compartilhadas com o aviso ao vivo do navegador (tests/js/phone-hint.test.mjs): o veredito e o "como fica" têm de bater.
+     *
+     * @return array<string, array{string, string|null, string|null}>
+     */
+    public static function amostras(): array
+    {
+        $cases = [];
+        $samples = Arr::array(['lista' => json_decode((string) file_get_contents(__DIR__.'/../js/fixtures/phone-samples.json'), true)], 'lista');
+
+        foreach (array_keys($samples) as $i) {
+            $waId = Arr::get($samples, "{$i}.waId");
+            $shown = Arr::get($samples, "{$i}.shown");
+            $input = Arr::string($samples, "{$i}.input");
+            $cases[(string) json_encode($input)] = [$input, is_string($waId) ? $waId : null, is_string($shown) ? $shown : null];
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('amostras')]
+    public function test_amostras_do_aviso_ao_vivo(string $entrada, ?string $waId, ?string $mostrado): void
+    {
+        $this->assertSame($waId, PhoneFormat::toWaId($entrada));
+        $this->assertSame($mostrado, $waId === null ? null : PhoneFormat::display($waId));
     }
 }

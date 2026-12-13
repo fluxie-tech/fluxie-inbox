@@ -81,3 +81,22 @@ test('keepRowFocus: clique feito depois do envio sobrevive à resposta anterior'
     assert.deepEqual(focused, ['a|down', 'a|down']);
     assert.equal(row.saved, null);
 });
+
+// O Livewire junta duas ações iguais na fila (mesmo método e mesmos parâmetros) e engole o clique repetido: o próximo move só sai depois da resposta do anterior.
+test('keepRowFocus: cliques seguidos chamam o move um depois do outro', async () => {
+    const { row } = setup();
+    const calls = [];
+    const pending = [];
+    row.$wire = { move: (...args) => { calls.push(args); return new Promise((resolve) => pending.push(resolve)); } };
+
+    for (let i = 0; i < 3; i++) row.move(7, 'down');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(calls.length, 1);
+
+    for (let i = 1; i <= 3; i++) {
+        pending[i - 1]();
+        await new Promise((r) => setTimeout(r, 0));
+        assert.equal(calls.length, Math.min(i + 1, 3));
+    }
+    assert.deepEqual(calls, [[7, 'down'], [7, 'down'], [7, 'down']]);
+});

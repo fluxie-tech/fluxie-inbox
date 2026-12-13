@@ -1,0 +1,158 @@
+[
+ {
+  "input": "",
+  "waId": null,
+  "state": "empty",
+  "shown": null
+ },
+ {
+  "input": "   ",
+  "waId": null,
+  "state": "empty",
+  "shown": null
+ },
+ {
+  "input": "+",
+  "waId": null,
+  "state": "incomplete",
+  "shown": null
+ },
+ {
+  "input": "1",
+  "waId": null,
+  "state": "incomplete",
+  "shown": null
+ },
+ {
+  "input": "12",
+  "waId": null,
+  "state": "incomplete",
+  "shown": null
+ },
+ {
+  "input": "(16) 9999",
+  "waId": null,
+  "state": "incomplete",
+  "shown": null
+ },
+ {
+  "input": "1234567",
+  "waId": null,
+  "state": "incomplete",
+  "shown": null
+ },
+ {
+  "input": "+12",
+  "waId": null,
+  "state": "incomplete",
+  "shown": null
+ },
+ {
+  "input": "+55 16 9",
+  "waId": null,
+  "state": "incomplete",
+  "shown": null
+ },
+ {
+  "input": "12345678",
+  "waId": "12345678@c.us",
+  "state": "valid",
+  "shown": "+12345678"
+ },
+ {
+  "input": "123456789",
+  "waId": "123456789@c.us",
+  "state": "valid",
+  "shown": "+123456789"
+ },
+ {
+  "input": "16997524950",
+  "waId": "5516997524950@c.us",
+  "state": "valid",
+  "shown": "(16) 99752-4950"
+ },
+ {
+  "input": "(16) 99999-9999",
+  "waId": "5516999999999@c.us",
+  "state": "valid",
+  "shown": "(16) 99999-9999"
+ },
+ {
+  "input": "1633334444",
+  "waId": "551633334444@c.us",
+  "state": "valid",
+  "shown": "(16) 3333-4444"
+ },
+ {
+  "input": "016 99752-4950",
+  "waId": "5516997524950@c.us",
+  "state": "valid",
+  "shown": "(16) 99752-4950"
+ },
+ {
+  "input": "011 98765-4321",
+  "waId": "5511987654321@c.us",
+  "state": "valid",
+  "shown": "(11) 98765-4321"
+ },
+ {
+  "input": "+55 16 99752-4950",
+  "waId": "5516997524950@c.us",
+  "state": "valid",
+  "shown": "(16) 99752-4950"
+ },
+ {
+  "input": "551633334444",
+  "waId": "551633334444@c.us",
+  "state": "valid",
+  "shown": "(16) 3333-4444"
+ },
+ {
+  "input": "+1 415 555 0100",
+  "waId": "14155550100@c.us",
+  "state": "valid",
+  "shown": "+14155550100"
+ },
+ {
+  "input": "+16997524950",
+  "waId": "16997524950@c.us",
+  "state": "valid",
+  "shown": "+16997524950"
+ },
+ {
+  "input": "+123456789012345",
+  "waId": "123456789012345@c.us",
+  "state": "valid",
+  "shown": "+123456789012345"
+ },
+ {
+  "input": "abc",
+  "waId": null,
+  "state": "invalid",
+  "shown": null
+ },
+ {
+  "input": "1234567890123456",
+  "waId": null,
+  "state": "invalid",
+  "shown": null
+ },
+ {
+  "input": "+1234567890123456",
+  "waId": null,
+  "state": "invalid",
+  "shown": null
+ },
+ {
+  "input": " +1 415 555 0100",
+  "waId": "14155550100@c.us",
+  "state": "valid",
+  "shown": "+14155550100"
+ },
+ {
+  "input": "\u00a0+1 212 555 1234",
+  "waId": "5512125551234@c.us",
+  "state": "valid",
+  "shown": "(12) 12555-1234"
+ }
+]

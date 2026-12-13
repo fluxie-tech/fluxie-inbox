@@ -35,7 +35,8 @@
                         </div>
 
                         <div>
-                            <flux:input wire:model="password" type="password" :label="$editingId ? 'Nova senha (deixe em branco para manter)' : 'Senha'" autocomplete="new-password" />
+                            <flux:input wire:model="password" id="user-password" aria-describedby="user-password-rules user-password-error" error:name="none" type="password" :label="$editingId ? 'Nova senha (deixe em branco para manter)' : 'Senha'" autocomplete="new-password" />
+                            <x-password-rules for="user-password" class="mt-2" :hide-when-blank="(bool) $editingId" :attempt="$attempt" />
                         </div>
                     </div>
 

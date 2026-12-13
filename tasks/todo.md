@@ -303,8 +303,8 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 17, uma fonte só) uma classe em `app/Support` (nome sugerido `PasswordRequirements`) lê `Password::default()->appliedRules()` e devolve a lista de requisitos ligados (tamanho mínimo, maiúscula e minúscula, letra, número, símbolo). Confirmar a API do `appliedRules()` no Laravel 13 pelo Context7 antes. `resources/js/password-rules.js` (função pura) avalia uma senha contra essa lista, com as mesmas classes Unicode do Laravel. A fixture `tests/js/fixtures/password-samples.json` (senha → requisitos atendidos) é lida pelos dois testes.
 
 **Critérios de aceite:**
-- [ ] Produção: 12 caracteres, maiúscula e minúscula, letra, número e símbolo; fora da produção: 8 caracteres (o que `Password::default()` vale)
-- [ ] Para toda senha da fixture, o JS e o validador do Laravel concordam em cada requisito
+- [x] Produção: 12 caracteres, maiúscula e minúscula, letra, número e símbolo; fora da produção: 8 caracteres (o que `Password::default()` vale)
+- [x] Para toda senha da fixture, o JS e o validador do Laravel concordam em cada requisito
 
 **Verificação:**
 - [ ] `php artisan test --filter PasswordDefaults`; `node --test tests/js/password-rules.test.mjs`
@@ -319,12 +319,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 17, texto e função novos aprovados; pergunta em aberto 3, escrita para a recomendação) componente `x-password-rules` (desenha a lista que a tarefa 15 expõe) com `Alpine.data` que usa `password-rules.js`. Cada requisito mostra o estado por ícone **e** texto (nunca só cor); a marca entra com movimento curto (`--duration-fast`). Uma região `aria-live="polite"` diz o resumo ("3 de 5 requisitos atendidos") só quando o número muda, não a cada tecla. O erro do servidor ocupa o lugar da lista, sem empurrar o layout. Usar em Configurações › Segurança (senha nova) e em Usuários (senha de quem é criado e "Nova senha" ao editar). O `Install` fica fora. O servidor continua validando.
 
 **Critérios de aceite:**
-- [ ] Os requisitos marcam enquanto a pessoa digita e são exatamente os do servidor no ambiente
-- [ ] O leitor de tela ouve uma vez por mudança de estado; o foco fica no campo
-- [ ] Senha recusada pelo servidor: o erro aparece no lugar da lista, com movimento, sem pular o formulário
+- [x] Os requisitos marcam enquanto a pessoa digita e são exatamente os do servidor no ambiente
+- [x] O leitor de tela ouve uma vez por mudança de estado; o foco fica no campo
+- [x] Senha recusada pelo servidor: o erro aparece no lugar da lista, com movimento, sem pular o formulário
 
 **Verificação:**
-- [ ] `php artisan test --filter "Security|Users|SessoesEncerradas"` (nada muda no servidor)
+- [x] `php artisan test --filter "Security|Users|SessoesEncerradas"` (nada muda no servidor)
 - [ ] Chrome com o leitor de tela (NVDA ou o painel de acessibilidade do DevTools); só teclado; 390 px
 
 **Testes que mudam:** nenhum (comportamento novo só no navegador, provado pela tarefa 15).
@@ -337,12 +337,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 17) `resources/js/phone-hint.js` (função pura) espelha `PhoneFormat::toWaId`: vazio, incompleto, nacional válido (mostra como fica, "(16) 99999-9999"), internacional (`+`) válido, inválido. O campo "Ou um telefone novo" da Nova conversa mostra o aviso ao vivo abaixo do campo (`aria-live="polite"`, só quando o estado muda). O erro do servidor (`test_telefone_invalido_mostra_erro_no_campo`) ocupa o lugar do aviso, sem empurrar o formulário. A fixture `tests/js/fixtures/phone-samples.json` é lida pelos dois testes. Registro no `app.js`: uma linha.
 
 **Critérios de aceite:**
-- [ ] O aviso diz o formato enquanto a pessoa digita, e o veredito bate com `PhoneFormat::toWaId` em toda amostra da fixture
-- [ ] O erro do servidor aparece no lugar do aviso; o leitor de tela ouve uma vez por mudança de estado
+- [x] O aviso diz o formato enquanto a pessoa digita, e o veredito bate com `PhoneFormat::toWaId` em toda amostra da fixture
+- [x] O erro do servidor aparece no lugar do aviso; o leitor de tela ouve uma vez por mudança de estado
 
 **Verificação:**
-- [ ] `node --test tests/js/phone-hint.test.mjs`; `php artisan test --filter "PhoneFormat|NewConversation"`
-- [ ] Chrome: número nacional, com zero de tronco, com `+`, curto demais; leitor de tela; 390 px
+- [x] `node --test tests/js/phone-hint.test.mjs`; `php artisan test --filter "PhoneFormat|NewConversation"`
+- [x] Chrome: número nacional, com zero de tronco, com `+`, curto demais; leitor de tela; 390 px
 
 **Testes que mudam:** `tests/Unit/PhoneFormatTest.php` ganha um data provider que lê a fixture (válido/inválido de `toWaId`); novo `tests/js/phone-hint.test.mjs` com a mesma fixture.
 **Depende de:** PR 1
@@ -354,11 +354,11 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 17, "o erro que já existe entra com movimento") o `flux:error` do app inteiro (`[data-flux-error]`) entra com opacidade e translateY curto (`@starting-style`, `--duration-fast`, `--ease-out`). Só CSS. Nos campos de senha e telefone (tarefas 16 e 17), o erro já ocupa o lugar do aviso; nos outros, a linha do erro continua abrindo espaço como hoje: reservar espaço seria mudar o layout.
 
 **Critérios de aceite:**
-- [ ] Erro de validação em qualquer formulário entra com movimento, sem piscar; reduced-motion: aparece seco
-- [ ] O foco e o anúncio do erro (como hoje) não mudam
+- [x] Erro de validação em qualquer formulário entra com movimento, sem piscar; reduced-motion: aparece seco
+- [x] O foco e o anúncio do erro (como hoje) não mudam
 
 **Verificação:**
-- [ ] Chrome: Usuários (e-mail repetido), Contatos (telefone vazio), Segurança (senha atual errada), só teclado
+- [x] Chrome: Usuários (e-mail repetido), Contatos (telefone vazio), Segurança (senha atual errada), só teclado
 
 **Testes que mudam:** nenhum.
 **Depende de:** 1

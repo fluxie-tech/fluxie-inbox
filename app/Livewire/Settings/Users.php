@@ -25,6 +25,9 @@ class Users extends Component
 
     use ReceivesAvatar;
 
+    /** Conta os envios: a wire:key do erro de `x-password-rules` muda só a cada envio, não a cada render. */
+    public int $attempt = 0;
+
     public ?int $editingId = null;
 
     public string $name = '';
@@ -104,6 +107,7 @@ class Users extends Component
 
     public function save(SaveUser $save): void
     {
+        $this->attempt++;
         $this->authorize('viewAny', User::class);
 
         $role = UserRole::tryFrom($this->role);

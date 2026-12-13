@@ -20,6 +20,9 @@ use Livewire\Attributes\On;
 new #[Title('Segurança')] class extends Component {
     use PasswordValidationRules;
 
+    /** Conta os envios da troca de senha: a wire:key do erro de `x-password-rules` muda só a cada envio, não a cada render. */
+    public int $attempt = 0;
+
     public string $current_password = '';
     public string $password = '';
     public string $password_confirmation = '';
@@ -73,6 +76,8 @@ new #[Title('Segurança')] class extends Component {
      */
     public function updatePassword(): void
     {
+        $this->attempt++;
+
         try {
             $validated = $this->validate([
                 'current_password' => $this->currentPasswordRules(),
@@ -189,8 +194,9 @@ new #[Title('Segurança')] class extends Component {
                             />
                             <flux:input
                                 wire:model="password"
-                                aria-describedby="new-password-error"
-                                error:id="new-password-error"
+                                id="new-password"
+                                aria-describedby="new-password-rules new-password-error"
+                                error:name="none"
                                 :label="__('New password')"
                                 type="password"
                                 required
@@ -198,6 +204,7 @@ new #[Title('Segurança')] class extends Component {
                                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                                 viewable
                             />
+                            <x-password-rules for="new-password" :attempt="$attempt" />
                             <flux:input
                                 wire:model="password_confirmation"
                                 :label="__('Confirm password')"
