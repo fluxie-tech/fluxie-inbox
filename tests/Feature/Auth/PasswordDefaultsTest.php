@@ -86,8 +86,8 @@ class PasswordDefaultsTest extends TestCase
         ];
 
         foreach ($regras as $requisito => $regra) {
-            // Senha vazia vira null no validador (ConvertEmptyStringsToNull não vale aqui, mas "required" sim): testa o texto, não a presença.
-            $passa = Validator::make(['password' => $senha], ['password' => ['sometimes', $regra]])->passes();
+            // O validador do Laravel ignora string vazia (a regra nem roda): vazio não atende requisito nenhum, como na tela.
+            $passa = $senha !== '' && Validator::make(['password' => $senha], ['password' => ['sometimes', $regra]])->passes();
 
             $this->assertSame(in_array($requisito, $atendidos, true), $passa, "{$requisito} para ".json_encode($senha, JSON_UNESCAPED_UNICODE));
         }

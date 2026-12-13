@@ -6,9 +6,12 @@ document.addEventListener('alpine:init', () => {
         met: [],
         total: 0,
         showError: false,
+        hideWhenBlank: false,
+        blank: false,
 
         init() {
-            const { for: inputId, rules, hasError } = this.$el.dataset;
+            const { for: inputId, rules, hasError, hideWhenBlank } = this.$el.dataset;
+            this.hideWhenBlank = hideWhenBlank === 'true';
             this.rules = JSON.parse(rules);
             this.total = Object.keys(this.rules).length;
             this.showError = hasError === 'true';
@@ -24,6 +27,11 @@ document.addEventListener('alpine:init', () => {
             this.input.removeEventListener('input', this.listener);
         },
 
+        // Editando, a senha em branco mantém a atual: a lista só aparece quando começa a digitar (ou quando o servidor devolve erro).
+        get visible() {
+            return !this.hideWhenBlank || !this.blank || this.showError;
+        },
+
         read() {
             return metRequirements(this.input.value, this.rules);
         },
@@ -35,6 +43,7 @@ document.addEventListener('alpine:init', () => {
 
         refresh() {
             this.met = this.read();
+            this.blank = this.input.value === '';
             this.$el.toggleAttribute('data-error', this.showError);
             // O leitor de tela só ouve quando o número muda (não a cada tecla); trocar o texto por outro igual já dispararia.
             if (this.met.length !== this.count) {

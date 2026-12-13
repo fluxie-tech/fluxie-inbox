@@ -1,4 +1,4 @@
-@props(['for', 'field' => 'password'])
+@props(['for', 'field' => 'password', 'hideWhenBlank' => false])
 
 {{-- Requisitos da senha ao vivo (resources/js/password-rules-ui.js lê o campo `for`). O servidor continua validando; o erro dele ocupa o lugar da lista, na mesma célula, sem mexer na altura. A `wire:key` nova (a cada render com erro) refaz o componente, e o erro volta mesmo que seja o mesmo texto. --}}
 @php
@@ -14,8 +14,10 @@
     $total = count($rules);
 @endphp
 <div
-    wire:key="password-rules-{{ $field }}-{{ $error !== '' ? uniqid() : 'ok' }}"
+    wire:key="password-rules-{{ $field }}-{{ $hideWhenBlank ? 'blank-hides' : 'always' }}-{{ $error !== '' ? uniqid() : 'ok' }}"
     x-data="passwordRules"
+    x-show="visible"
+    data-hide-when-blank="{{ $hideWhenBlank ? 'true' : 'false' }}"
     data-for="{{ $for }}"
     data-rules='@json($rules)'
     data-has-error="{{ $error !== '' ? 'true' : 'false' }}"
