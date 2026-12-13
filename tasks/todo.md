@@ -2785,9 +2785,9 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 - `MessageOrigin::countsAsHumanReply(): bool`: verdadeiro só para `PAINEL` e `FORA_DO_PAINEL` (`in_array`, sem `default` que inclua casos novos).
 - `OutboundStatus` (linha 41) e `PanelEcho::adopt` (linha 66) trocam `origin !== MessageOrigin::BOT` por `origin->countsAsHumanReply()`. Comentários atualizados ("a Automação e a IA não são trabalho humano").
 **Critérios:**
-- [ ] Teste com data provider sobre **todos** os `MessageOrigin::cases()` e um mapa explícito do esperado: caso sem entrada no mapa derruba o teste.
-- [ ] Mensagem da Automação confirmada (envio e eco) não marca `first_human_reply_at` nem fecha a espera; do painel marca (se já houver teste disso, ele segue verde sem ajuste; se não, um cenário por caminho).
-- [ ] Suíte de SLA e relatórios verde sem mudar teste.
+- [x] Teste com data provider sobre **todos** os `MessageOrigin::cases()` e um mapa explícito do esperado: caso sem entrada no mapa derruba o teste.
+- [x] Mensagem da Automação confirmada (envio e eco) não marca `first_human_reply_at` nem fecha a espera; do painel marca (se já houver teste disso, ele segue verde sem ajuste; se não, um cenário por caminho).
+- [x] Suíte de SLA e relatórios verde sem mudar teste.
 **Verificação:** `php artisan test --filter='MessageOrigin|OutboundStatus|PanelEcho|Sla|AttendanceReport'`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`.
 **Arquivos:** `app/Enums/MessageOrigin.php`, `app/Services/Inbox/OutboundStatus.php`, `app/Services/Inbox/PanelEcho.php`, `tests/Unit/Enums/MessageOriginTest.php` (novo)
 **Testes que mudam:** nenhum; teste novo.
