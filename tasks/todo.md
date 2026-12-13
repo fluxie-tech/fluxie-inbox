@@ -28,13 +28,13 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 **PR:** A, junto com a 2
 **Tamanho:** S
 
-## Tarefa 2: Conferência com volume (EXPLAIN das consultas reais)
+## Tarefa 2 (concluída): Conferência com volume (EXPLAIN das consultas reais)
 
 **Descrição:** sem código de produção. Num banco de rascunho no `pg-test` (ex.: `fluxie_volume`), semeado como na auditoria (1 milhão de mensagens, 100 mil tickets, 20 mil contatos, com uma fração de `queued` e de mídia sem cópia), rodar as migrations e, para cada consulta, capturar o SQL que o Eloquent gera de fato (`DB::listen` ou `toRawSql` chamando o código real: `DrainOutbox::expire`, `DrainOutbox::__invoke` (`waiting`), `SendTicketMessage::deliver` (`waitingAhead`), a segunda passada do `app:purge-media` e a busca de protocolo da Palette). Depois rodar `EXPLAIN (ANALYZE, BUFFERS)` com os valores ligados. Ao fim, `DROP DATABASE` do rascunho.
 
 **Critérios de aceite:**
-- [ ] As cinco consultas usam o índice novo (Index/Bitmap/Index Only Scan com o nome dele), com tempo e blocos lidos antes e depois
-- [ ] Tabela com os números colada na descrição da PR A; o banco de rascunho foi apagado
+- [x] As cinco consultas usam o índice novo (Index/Bitmap/Index Only Scan com o nome dele), com tempo e blocos lidos antes e depois
+- [x] Tabela com os números colada na descrição da PR A; o banco de rascunho foi apagado
 
 **Verificação:** `psql -X -U <usuário do pg-test> -d fluxie_volume` com os EXPLAIN; `\l` sem `fluxie_volume` ao fim
 **Depende de:** 1
