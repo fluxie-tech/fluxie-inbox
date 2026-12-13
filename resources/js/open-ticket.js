@@ -1,6 +1,16 @@
 // A conversa aberta, no navegador: destaca o card da Fila (`aria-current`) sem redesenhar a lista (resources/views/livewire/inbox/queue-card.blade.php).
 // O card a muda no clique (antes da resposta do servidor) e a raiz do Inbox a acerta pelo servidor (resources/js/ticket-details.js).
 
+const isNarrow = () => window.matchMedia?.('(max-width: 63.999rem)').matches === true;
+
+/** A resposta do servidor perde a transição: se o clique já deslizou (cortaria o slide) ou se a tela é larga (nada desliza, a captura só congela). */
+export function skipsTransition({ slid, narrow, transition }) {
+    return Boolean(transition) && (slid || ! narrow);
+}
+
+// Depois da morph (o x-effect que chama `set` roda antes de ela terminar): um turno depois o elemento já está no lugar.
+const focusAfter = (selector) => setTimeout(() => document.querySelector?.(selector)?.focus({ preventScroll: true }), 0);
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.store('openTicket', {
         id: null,
@@ -10,13 +20,25 @@ document.addEventListener('alpine:init', () => {
         // O clique já fez a troca deslizar (`open`): a resposta do servidor não pode abrir outra transição por cima e cortá-la.
         slid: false,
 
+        // O card clicado cuja troca dentro da transição ainda não rodou.
+        opening: null,
+
         is(id) {
             return this.id === id;
         },
 
         set(id) {
+            const opened = id !== null && (this.id === id || this.opening === id) && this.confirmed !== id;
+            // Um `set` de outro id (o x-effect roda no clique) não encerra a abertura; só a confirmação dela ou a falha (`restore`).
+            if (this.opening === id) this.opening = null;
+            const closed = id === null && this.confirmed !== null;
+            const before = this.confirmed;
+
             this.id = id;
             this.confirmed = id;
+
+            // Celular: a troca de tela tira de cena o que tinha o foco (o card, o botão Voltar); sem isto ele cai no body.
+            if (isNarrow() && (opened || closed)) focusAfter(opened ? '[data-testid="header-title"]' : `[wire\\:key="ticket-${before}"]`);
         },
 
         // Clicou num card e o servidor ainda não respondeu: a conversa mostra o estado de espera (resources/views/livewire/inbox/inbox.blade.php).
@@ -27,9 +49,11 @@ document.addEventListener('alpine:init', () => {
         // O selo de não lidas some no clique; o próximo redesenho da Fila apaga o atributo.
         open(id, el) {
             // Abaixo de `lg` o clique troca a Fila pela conversa (esqueleto) na hora: a troca cai dentro da transição, que a faz entrar da direita.
-            if (this.id === null && window.matchMedia('(max-width: 63.999rem)').matches && document.startViewTransition) {
-                const update = async () => { this.id = id; await window.Alpine.nextTick(); };
-                try { document.startViewTransition({ update, types: ['forward'] }); this.slid = true; } catch { update(); }
+            if (this.id === null && isNarrow() && document.startViewTransition) {
+                // O update roda no primeiro quadro, às vezes depois da resposta: se `set` (confirmação ou erro) já veio, `opening` caiu e ele não põe o id de volta.
+                this.opening = id;
+                const update = async () => { if (this.opening === id) this.id = id; await window.Alpine.nextTick(); };
+                try { document.startViewTransition({ update, types: ['forward'] }); this.slid = true; } catch { this.id = id; }
             } else {
                 this.id = id;
             }
@@ -41,25 +65,33 @@ document.addEventListener('alpine:init', () => {
 // A abertura pelo servidor falhou (403 num ticket que o usuário não vê, rede): o card clicado já foi destacado, então o destaque volta
 // ao ticket que segue aberto no Inbox. O `fail` também dispara se a requisição for cancelada (cliques rápidos em dois cards): o destaque
 // pode voltar por um instante e o `x-effect` da Fila o corrige.
+const restore = (component) => {
+    window.Alpine.store('openTicket').slid = false;
+    window.Alpine.store('openTicket').opening = null;
+    window.Alpine.store('openTicket').set(component.$wire.ticketId ?? null);
+};
+
 const hookCommit = () => {
     window.Livewire.hook('commit', ({ component, fail }) => {
         if (component.name !== 'inbox.inbox') return;
 
-        fail(() => {
-            window.Alpine.store('openTicket').slid = false;
-            window.Alpine.store('openTicket').set(component.$wire.ticketId ?? null);
-        });
+        fail(() => restore(component));
     });
 
     // Antes do morph: a resposta do clique que já deslizou não abre outra transição por cima (cortaria o slide).
-    window.Livewire.interceptMessage(({ message, onSuccess }) => {
+    window.Livewire.interceptMessage(({ message, onSuccess, onFailure, onFinish }) => {
         if (message.component.name !== 'inbox.inbox') return;
 
+        const store = window.Alpine.store('openTicket');
+        // A marca é do clique: só a mensagem que leva o `select` a consome (um `refresh` que chegue antes não).
+        const select = message.getActions().some((action) => action.name === 'select');
+
         onSuccess(({ payload }) => {
-            const store = window.Alpine.store('openTicket');
-            if (store.slid && payload.effects.transition) payload.effects.transition = { skip: true };
-            store.slid = false;
+            if (skipsTransition({ slid: select && store.slid, narrow: isNarrow(), transition: payload.effects.transition })) payload.effects.transition = { skip: true };
         });
+        // O `fail` do hook acima não cobre falha de rede: sem isto o esqueleto fica preso e o "Tentar de novo" não acerta o store.
+        onFailure(() => restore(message.component));
+        onFinish(() => { if (select) store.slid = false; });
     });
 };
 window.Livewire ? hookCommit() : document.addEventListener('livewire:init', hookCommit, { once: true });

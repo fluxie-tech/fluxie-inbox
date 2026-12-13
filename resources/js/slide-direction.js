@@ -5,6 +5,7 @@
 export function slideDirection(detail) {
     if (! detail) return null;
 
+    // Limite: o Livewire marca `history: true` no voltar e no avançar do navegador, então o avançar também entra pela esquerda.
     return detail.history ? 'back' : 'forward';
 }
 

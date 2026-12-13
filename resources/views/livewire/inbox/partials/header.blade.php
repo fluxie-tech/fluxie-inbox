@@ -18,7 +18,7 @@
     <div class="relative min-w-0 flex-1 basis-56 max-lg:grid max-lg:min-h-11 max-lg:basis-0 max-lg:grid-cols-[minmax(0,1fr)] max-lg:content-center">
         {{-- Tocar no nome abre os detalhes (abaixo de `lg`); o mesmo caminho está no menu ⋮, para quem usa teclado ou leitor de tela. --}}
         <button type="button" class="absolute inset-0 rounded-md lg:hidden" aria-label="Ver os detalhes de {{ $name }}" aria-controls="ticket-details" x-on:click="sheet = true"></button>
-        <div data-testid="header-title" class="flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink max-sm:flex-wrap max-sm:gap-y-0">
+        <div data-testid="header-title" tabindex="-1" class="flex flex-nowrap items-center gap-x-2 text-base font-semibold text-ink max-sm:flex-wrap max-sm:gap-y-0">
             <span class="max-w-full min-w-0 truncate max-sm:basis-full max-sm:leading-5" title="{{ $name }}">{{ $name }}</span>
             <x-status-badge :status="$ticket->status" class="shrink-0" />
             @if ($ticket->auto_close_paused_at)

@@ -718,6 +718,14 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
 ::view-transition-new(*.queue-card):only-child { animation: vt-card-volta var(--duration-fast) var(--ease-out) both; }
 @keyframes vt-card-sai { to { opacity: 0; transform: scaleY(0.6); } }
 @keyframes vt-card-volta { from { opacity: 0; transform: scaleY(0.6); } }
+/* Sem `view-transition-group` (só o Chromium tem) o contêiner não corta e o card vazaria por cima do cabeçalho: cards e bolhas sem animação.
+   Fica depois das regras de cards e bolhas e antes das de nome próprio (conversa, livewire-navigate): elas têm especificidade maior e seguem animando no Safari e no Firefox. */
+@supports not (view-transition-group: contain) {
+    ::view-transition-group(*),
+    ::view-transition-old(*.queue-card):only-child,
+    ::view-transition-new(*.queue-card):only-child,
+    ::view-transition-new(*):only-child { animation: none; }
+}
 /* Primeiros passos: o conteúdo do passo (wire:transition.navigate) desliza no sentido da navegação, marcado em <html data-slide> por slide-direction.js.
    Reduced-motion: o Livewire já troca a página sem transição. */
 @media (prefers-reduced-motion: no-preference) {
@@ -748,13 +756,6 @@ html:active-view-transition-type(forward, backward) :is(.vt-queue-list, .vt-talk
 /* Nota nova de colega: o fundo âmbar sai de um tom mais forte em 1,2 s. Reduced-motion zera a animação (regra global). */
 [data-new-note] { animation: nota-nova 1200ms var(--ease-out) both; }
 @keyframes nota-nova { from { background-color: var(--color-warn-line); } }
-/* Sem `view-transition-group` o contêiner não corta e o card vazaria por cima do cabeçalho: sem animação. */
-@supports not (view-transition-group: contain) {
-    ::view-transition-group(*),
-    ::view-transition-old(*),
-    ::view-transition-new(*),
-    ::view-transition-new(*):only-child { animation: none !important; }
-}
 
 @layer base {
     /* Anel de foco do teclado: a cor de texto da marca (legível nos dois temas). Em `base` para os utilitários do Flux (`outline-hidden`) ainda vencerem. */
