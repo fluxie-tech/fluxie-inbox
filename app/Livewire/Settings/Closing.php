@@ -72,7 +72,8 @@ class Closing extends Component
         $this->attempt('remove.'.$id, fn () => $save->delete(CloseReason::query()->findOrFail($id)));
     }
 
-    public function move(int $id, string $direction): void
+    // `$press` (o contador do clique) só distingue cliques seguidos: o Livewire junta ações iguais na fila e engoliria o segundo Enter.
+    public function move(int $id, string $direction, int|float $press = 0): void
     {
         $this->authorize('admin');
 

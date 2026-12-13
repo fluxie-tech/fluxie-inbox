@@ -142,5 +142,17 @@
   "waId": null,
   "state": "invalid",
   "shown": null
+ },
+ {
+  "input": " +1 415 555 0100",
+  "waId": "14155550100@c.us",
+  "state": "valid",
+  "shown": "+14155550100"
+ },
+ {
+  "input": "\u00a0+1 212 555 1234",
+  "waId": "5512125551234@c.us",
+  "state": "valid",
+  "shown": "(12) 12555-1234"
  }
 ]

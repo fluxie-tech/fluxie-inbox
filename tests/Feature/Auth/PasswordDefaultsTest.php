@@ -4,10 +4,12 @@ namespace Tests\Feature\Auth;
 
 use App\Actions\Users\SaveUser;
 use App\Support\PasswordRequirements;
+use Closure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -56,6 +58,27 @@ class PasswordDefaultsTest extends TestCase
         $this->app->detectEnvironment(fn (): string => $ambiente);
 
         $this->assertSame($esperado, PasswordRequirements::current());
+    }
+
+    /** @return array<string, array{Closure(Password): Password}> */
+    public static function regrasQueATelaNaoMostra(): array
+    {
+        return [
+            'tamanho máximo' => [fn (Password $regra): Password => $regra->max(64)],
+            'senha vazada' => [fn (Password $regra): Password => $regra->uncompromised()],
+            'regra própria' => [fn (Password $regra): Password => $regra->rules(['not_in:123'])],
+        ];
+    }
+
+    /** @param Closure(Password): Password $liga */
+    #[DataProvider('regrasQueATelaNaoMostra')]
+    public function test_recusa_expor_requisitos_que_a_tela_nao_sabe_mostrar(Closure $liga): void
+    {
+        Password::defaults(fn (): Password => $liga(Password::min(8)));
+
+        $this->expectException(LogicException::class);
+
+        PasswordRequirements::current();
     }
 
     /** @return array<int|string, array<int, mixed>> */

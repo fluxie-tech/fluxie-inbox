@@ -1,6 +1,6 @@
-@props(['for', 'field' => 'password', 'hideWhenBlank' => false])
+@props(['for', 'field' => 'password', 'hideWhenBlank' => false, 'attempt' => 0])
 
-{{-- Requisitos da senha ao vivo (resources/js/password-rules-ui.js lê o campo `for`). O servidor continua validando; o erro dele ocupa o lugar da lista, na mesma célula, sem mexer na altura. A `wire:key` nova (a cada render com erro) refaz o componente, e o erro volta mesmo que seja o mesmo texto. --}}
+{{-- Requisitos da senha ao vivo (resources/js/password-rules-ui.js lê o campo `for`). O servidor continua validando; o erro dele ocupa o lugar da lista, na mesma célula, sem mexer na altura. A `wire:key` leva o contador de tentativas de envio (`attempt`): cada envio recusado refaz o componente e o erro volta mesmo que seja o mesmo texto; outros renders (busca, foto, tabela) mantêm o nó e o erro não se repete para o leitor de tela. --}}
 @php
     $labels = [
         'min' => fn ($min) => "Pelo menos {$min} caracteres",
@@ -14,16 +14,17 @@
     $total = count($rules);
 @endphp
 <div
-    wire:key="password-rules-{{ $field }}-{{ $hideWhenBlank ? 'blank-hides' : 'always' }}-{{ $error !== '' ? uniqid() : 'ok' }}"
+    wire:key="password-rules-{{ $field }}-{{ $hideWhenBlank ? 'blank-hides' : 'always' }}-{{ $error !== '' ? $attempt : 'ok' }}"
     x-data="passwordRules"
     x-show="visible"
+    x-bind:data-error="errorFlag"
     data-hide-when-blank="{{ $hideWhenBlank ? 'true' : 'false' }}"
     data-for="{{ $for }}"
     data-rules='@json($rules)'
     data-has-error="{{ $error !== '' ? 'true' : 'false' }}"
     {{ $attributes->class('group grid min-h-10 content-start text-sm') }}
 >
-    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" x-ref="status">0 de {{ $total }} {{ $total === 1 ? 'requisito atendido' : 'requisitos atendidos' }}</p>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" x-ref="status" x-text="announced">0 de {{ $total }} {{ $total === 1 ? 'requisito atendido' : 'requisitos atendidos' }}</p>
 
     <ul id="{{ $for }}-rules" class="col-start-1 row-start-1 grid gap-1 transition-[opacity,visibility] duration-(--duration-fast) group-data-[error]:invisible group-data-[error]:opacity-0" aria-label="Requisitos da senha">
         @foreach ($rules as $key => $value)

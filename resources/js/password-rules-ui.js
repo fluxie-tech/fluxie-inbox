@@ -8,6 +8,7 @@ document.addEventListener('alpine:init', () => {
         showError: false,
         hideWhenBlank: false,
         blank: false,
+        announced: '',
 
         init() {
             const { for: inputId, rules, hasError, hideWhenBlank } = this.$el.dataset;
@@ -17,6 +18,7 @@ document.addEventListener('alpine:init', () => {
             this.showError = hasError === 'true';
             this.input = document.getElementById(inputId);
             this.count = 0; // o servidor desenha "0 de N"
+            this.announced = this.$refs.status.textContent;
             this.refresh();
             this.listener = () => this.typed();
             this.input.addEventListener('input', this.listener);
@@ -36,6 +38,11 @@ document.addEventListener('alpine:init', () => {
             return metRequirements(this.input.value, this.rules);
         },
 
+        // Reativo (x-bind): um render do Livewire sem troca de chave refaz o que o servidor desenhou, e o Alpine reaplica este.
+        get errorFlag() {
+            return this.showError || null;
+        },
+
         typed() {
             this.showError = false;
             this.refresh();
@@ -44,11 +51,11 @@ document.addEventListener('alpine:init', () => {
         refresh() {
             this.met = this.read();
             this.blank = this.input.value === '';
-            this.$el.toggleAttribute('data-error', this.showError);
             // O leitor de tela só ouve quando o número muda (não a cada tecla); trocar o texto por outro igual já dispararia.
-            if (this.met.length !== this.count) {
+            // Com o erro do servidor à vista (role="alert") a contagem espera: o leitor ouviria os dois juntos.
+            if (this.met.length !== this.count && !this.showError) {
                 this.count = this.met.length;
-                this.$refs.status.textContent = this.met.length + ' de ' + this.total + (this.total === 1 ? ' requisito atendido' : ' requisitos atendidos');
+                this.announced = this.met.length + ' de ' + this.total + (this.total === 1 ? ' requisito atendido' : ' requisitos atendidos');
             }
         },
 

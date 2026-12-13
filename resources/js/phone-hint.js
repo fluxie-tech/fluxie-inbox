@@ -8,12 +8,15 @@ function display(digits) {
     return '(' + digits.slice(2, 4) + ') ' + digits.slice(4, 4 + mid) + '-' + digits.slice(4 + mid);
 }
 
+// O trim() do PHP só tira estes caracteres; o do JS tiraria também o espaço sem quebra (NBSP) e outros, e o aviso prometeria outro número.
+const phpTrim = (s) => s.replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '');
+
 /** Devolve { state: empty|incomplete|valid|invalid, text, shown }; `shown` é o número como fica, só quando válido. */
 export function phoneHint(input) {
     const raw = String(input ?? '');
-    if (raw.trim() === '') return { state: 'empty', text: '', shown: null };
+    if (phpTrim(raw) === '') return { state: 'empty', text: '', shown: null };
 
-    const international = raw.trim().startsWith('+');
+    const international = phpTrim(raw).startsWith('+');
     let digits = raw.replace(/\D/g, '');
     if (!international) digits = digits.replace(/^0+/, '');
     if (!international && (digits.length === 10 || digits.length === 11)) digits = '55' + digits;
@@ -33,6 +36,7 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
     window.Alpine.data('phoneHint', () => ({
         state: 'empty',
         text: '',
+        announced: '',
         showError: false,
 
         init() {
@@ -50,6 +54,11 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
             this.input.removeEventListener('input', this.listener);
         },
 
+        // Reativos (x-bind): um render do Livewire sem troca de chave refaz o que o servidor desenhou, e o Alpine reaplica estes.
+        get errorFlag() {
+            return this.showError || null;
+        },
+
         typed() {
             this.showError = false;
             this.refresh();
@@ -58,12 +67,10 @@ if (typeof document !== 'undefined') document.addEventListener('alpine:init', ()
         refresh() {
             const hint = phoneHint(this.input.value);
             this.text = hint.text;
-            this.$el.toggleAttribute('data-error', this.showError);
-            this.$el.dataset.state = hint.state;
             // O leitor de tela só ouve quando o estado muda (não a cada tecla); o erro do servidor já se anuncia sozinho (role="alert").
             if (hint.state !== this.state) {
                 this.state = hint.state;
-                if (!this.showError) this.$refs.status.textContent = hint.text;
+                if (!this.showError) this.announced = hint.text;
             }
         },
     }));

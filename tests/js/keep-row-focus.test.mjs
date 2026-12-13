@@ -81,3 +81,17 @@ test('keepRowFocus: clique feito depois do envio sobrevive à resposta anterior'
     assert.deepEqual(focused, ['a|down', 'a|down']);
     assert.equal(row.saved, null);
 });
+
+// O Livewire junta duas ações iguais na fila (mesmo método e mesmos parâmetros) e engole o clique repetido: cada clique leva um número novo.
+test('keepRowFocus: cada clique chama o move com um número novo', () => {
+    const { row, click } = setup();
+    const calls = [];
+    row.$wire = { move: (...args) => calls.push(args) };
+
+    for (let i = 0; i < 3; i++) {
+        row.move(7, 'down');
+        click();
+    }
+
+    assert.deepEqual(calls, [[7, 'down', 0], [7, 'down', 1], [7, 'down', 2]]);
+});

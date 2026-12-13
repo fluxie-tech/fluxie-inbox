@@ -24,6 +24,9 @@ class NewConversation extends Component
 
     public string $search = '';
 
+    /** Conta os envios: a wire:key do erro do telefone muda só a cada envio, não a cada render (o leitor de tela não ouve o mesmo erro de novo). */
+    public int $attempt = 0;
+
     public string $phone = '';
 
     public string $name = '';
@@ -100,6 +103,7 @@ class NewConversation extends Component
 
     public function submit(StartConversation $start, ResolveTypedContact $typed): void
     {
+        $this->attempt++;
         $this->failure = null;
         $this->resetErrorBag();
 
