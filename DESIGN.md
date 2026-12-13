@@ -338,15 +338,85 @@ A bolha de mensagem tem a sua sombra fina (`0 1px .5px`), definida em `.bubble`.
 
 ## Motion
 
-Os tempos são os tokens `--duration-fast` (200 ms) e `--duration-medium` (320 ms), com as curvas
-`--ease-out` (`cubic-bezier(.22, 1, .36, 1)`) e `--ease-spring` (`linear()` com leve sobra).
+O movimento só muda a forma de chegar ao estado final; layout, cor e texto ficam idênticos. Anima-se `transform` e
+`opacity` (a exceção é o `clip-path` do tema). Nada trava clique, tecla ou rolagem, e toda animação pode ser interrompida.
 
-- 200 ms: o botão do Flux encolhe a 0,96 ao pressionar e volta com `--ease-spring`; card que sobe na Fila e bolha nova que sobe 8 px (View Transitions, só quando chega mensagem); saída da folha.
-- 320 ms: entrada da folha e do painel lateral do Histórico.
-- Esqueleto com brilho de 1,4 s; nota nova de colega pisca o fundo âmbar por 1,2 s.
-- A raiz da página não tem transição; só as listas da Fila e da conversa (`.vt-queue-list`, `.vt-talk-list`).
-- Com `prefers-reduced-motion: reduce`: animação e transição caem para 0,01 ms, o brilho do esqueleto para, folhas e
-  diálogos entram sem transição e as View Transitions são desligadas.
+### Tokens (`resources/css/app.css`, `@theme`)
+
+- `--duration-fast` (200 ms): botão, chevron, pílula da aba, fade do esqueleto, erro do campo, vazio, cor do sistema e
+  todas as View Transitions de lista (card que sobe, que sai, que volta, bolha nova).
+- `--duration-medium` (320 ms): entrada da folha e do painel do Histórico, slide entre telas (Primeiros passos, conversa
+  no celular), círculo do tema, barra da restauração, contador.
+- `--ease-out` (`cubic-bezier(.22, 1, .36, 1)`): tudo que entra ou sai.
+- `--ease-spring` (`linear()` com sobra de uns 10%): o que o dedo move e volta (botão, pílula da aba, chevron).
+- Não há outra duração nem outra curva: ao animar algo novo, use estes tokens (`var(--duration-fast)` no CSS,
+  `duration-(--duration-fast) ease-(--ease-out)` no Tailwind). No JS, `motion.js` lê o token (`durationMedium`, `tokenMs`).
+
+### Reduced-motion
+
+- Regra global (`@media (prefers-reduced-motion: reduce)` no fim do `app.css`): animação e transição caem para 0,01 ms, o
+  brilho do esqueleto para, folhas e diálogos entram sem transição, o botão não encolhe e os pseudo-elementos das View
+  Transitions não animam.
+- Os padrões em JS consultam `reducedMotion()` (`motion.js`): contador, cor do sistema e tema trocam direto, sem View
+  Transition; o toast abre na hora. Os de CSS que só valem com movimento ficam em `prefers-reduced-motion: no-preference`
+  (erro do campo, vazio, slide do Primeiros passos).
+- O que fica: o estado final, o foco, o texto e o anúncio ao leitor de tela. O atraso de 300 ms do esqueleto da conversa
+  (`.pending-skeleton`) não é movimento e continua.
+
+### Onde cada padrão vive e como reaproveitar
+
+- Botão pressionado: `[data-flux-button]:active` (`app.css`) encolhe a 0,96. `press-feedback.js` marca `data-pressed` por
+  `--duration-fast` no Enter, que não acende `:active` (o Espaço acende). Vale para todo `flux:button`, sem marcar nada.
+- Chevron: `rotate` com `duration-(--duration-fast) ease-(--ease-spring)` (`x-disclosure`, `x-chart-table`).
+- Aba que desliza: `tab-indicator.js` (`Alpine.data('tabIndicator')`). No `flux:radio.group` segmented, ponha
+  `x-data="tabIndicator"` e um `<span data-tab-indicator aria-hidden hidden wire:ignore>`.
+  Fila, período de Relatórios e Densidade usam. O `wire:ignore` impede o morph de
+  refazer a pílula; sem JS ou com a aba oculta, vale a pílula do Flux.
+- Número que conta: `count-to.js` (puro: `parseValue`, `createCounter`) e `stat-counter.js` (`Alpine.data('countTo')`).
+  Cartão de métrica (`x-stat`), selo de não lidas, selo de SLA e sino. Conta só entre dois números pt-BR com o mesmo
+  prefixo e sufixo (inteiro e percentual); "—", duração e o slot "Online agora" trocam secos. O número que anima é
+  `aria-hidden` num filho `wire:ignore`; o valor final fica num `sr-only`. O "(N)" do título da aba não anima: é texto
+  do navegador.
+- Esqueleto que sai: classe `.skeleton-fade` (`x-loading-region`, `x-conversation-skeleton`, esqueleto do canvas da
+  Automação): fade de saída com o mesmo tamanho, sem layout shift.
+- Vazio que entra: `x-empty-state` (`[data-empty-state]`) sobe 8 px com `@starting-style`, atrasado por
+  `--duration-fast` para esperar a lista colapsar. Vale em toda tela que usa o componente.
+- Campo: o `[data-flux-error]` entra com fade e sobe 4 px (`@starting-style`). `x-password-rules` +
+  `password-rules.js` (a conta) e `password-rules-ui.js` (liga ao campo) marcam cada requisito enquanto se digita; a
+  lista vem do servidor (`PasswordRequirements`) e o teste PHP e o `node --test` leem a mesma fixture. O erro do servidor
+  ocupa o lugar da lista, sem empurrar o layout. O aviso do telefone é `phone-hint.js` (fixture própria, contra
+  `PhoneFormat::toWaId`).
+- Direção do slide: `slide-direction.js` marca `<html data-slide>` em cada `livewire:navigate` e `livewire:navigated`
+  (avançar entra da direita, o voltar do navegador da esquerda). Primeiros passos usa `wire:transition.navigate` na
+  raiz do passo; a conversa no celular usa o nome `conversa` (`open-ticket.js` desliza o clique no card na hora).
+- Tema: `theme-reveal.js` envolve `Flux.applyAppearance` e revela o tema novo em `clip-path: circle()` (`html.theme-reveal`)
+  a partir do clique (centro do controle, no teclado; centro da tela, na paleta de comandos). `accent-color.js` troca a
+  cor do sistema com fade da raiz (`html.accent-fade`); o Voltar do navegador continua restaurando a cor atual.
+
+### Listas (View Transitions)
+
+- O Livewire anima a lista com `wire:transition="nome-ID"` no item; o servidor decide se roda ou se pula
+  (`skipTransition()` no `render`). Para animar uma lista nova: nome único por item e uma regra de quando pula.
+- Fila (`Queue::render`): anima de 1 a 20 mudanças (`App\Support\ListChange`: entrou + saiu + trocou de lugar; quem manteve a
+  ordem relativa não conta). Pula no primeiro desenho, com 0 mudanças (abrir um ticket só muda o destaque) e com mais de 20.
+- Setores e Motivos de encerramento só animam ao subir ou descer (`MovesRows`); `keep-row-focus.js` devolve o foco ao botão.
+- Nota apagada e etiqueta removida (ticket e contato) só animam em remover e desfazer; o resto da tela pula. A conversa
+  só anima a bolha nova (maior id cresce na página viva). Transcript e Histórico pulam sempre; o Inbox só desliza no
+  celular (Fila <-> conversa), e o desktop troca de conversa sem transição.
+- `view-transition-guard.js`: (1) só os cards à vista (mais 160 px) recebem `view-transition-name`; (2) o toast de uma ação
+  espera a transição acabar, porque um popover aberto com conteúdo faz o Livewire pular a transição. Sem transição, em
+  reduced-motion ou com a aba escondida, o toast abre na hora; a aba escondida nunca anima (regra do navegador).
+- Saída do card: `vt-card-sai` (`scaleY` e opacidade); volta do Desfazer: o inverso. Os pares `:only-child` do `app.css`.
+
+### Exceções ao "só token"
+
+Decididas pelo dono em 13/12/2026; fora disto, duração ou curva solta é erro.
+
+- Folhas e painel do Histórico: a curva é o `ease-out` do CSS (`app.css`) e do `sheet-drag.js`; só o tempo vem do token.
+- `x-collapse.duration.200ms` do compositor: modificador do Alpine, que não lê variável CSS.
+- Animações em laço: brilho do esqueleto (1,4 s), `flow-pulse` do canvas da Automação e o truque de 1 ms do
+  `.pending-skeleton`. A nota nova de colega pisca o fundo âmbar por 1,2 s (`nota-nova`, `--ease-out`).
+- O `clip-path` do círculo do tema: é o único movimento que não é `transform` nem `opacity`.
 
 ## Shapes
 

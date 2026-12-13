@@ -460,8 +460,8 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** reescrever a seção `## Motion` do `DESIGN.md` (não criar `MICROINTERACTIONS.md`), com a fonte de cada afirmação: os tokens (`app.css`) e quando usar cada um; o reduced-motion (o que some e o que fica); onde cada padrão vive e como reaproveitar (`press-feedback`, `tab-indicator`, `count-to`, `motion`, `slide-direction`, `theme-reveal`, `password-rules`, `phone-hint`, `x-password-rules`, `x-loading-region`, `x-empty-state`); a regra do servidor das View Transitions (1 a 20 mudanças, quem pula e por quê); e as exceções (as da pergunta em aberto 5, conforme a resposta do dono; o `clip-path` do tema; o "(N)" do título). Linhas até ~125 caracteres, como o resto do arquivo.
 
 **Critérios de aceite:**
-- [ ] Toda afirmação da seção bate com o código (conferir arquivo por arquivo)
-- [ ] Quem for animar algo novo acha o token e o padrão a reaproveitar sem ler o código
+- [x] Toda afirmação da seção bate com o código (conferir arquivo por arquivo)
+- [x] Quem for animar algo novo acha o token e o padrão a reaproveitar sem ler o código
 
 **Verificação:** `revisor` confere a seção contra o diff das PRs 1 a 5.
 **Testes que mudam:** nenhum.
