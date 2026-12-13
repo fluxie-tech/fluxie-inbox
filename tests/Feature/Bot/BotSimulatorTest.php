@@ -9,6 +9,7 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\Simulation\BotSimulator;
 use App\Services\Bot\Simulation\SimulationState;
 use App\Services\Inbox\BusinessHours;
@@ -237,6 +238,17 @@ class BotSimulatorTest extends TestCase
         $state = $this->sim()->start($g, 'Maria', 'real');
 
         $this->assertContains("Tempo: {$expected}.", $this->texts($state, 'bot'));
+    }
+
+    public function test_atendimento_padrao_avisa_a_espera_do_setor_escolhido(): void
+    {
+        $this->repliedRecently($this->vendas, 180);
+        $g = DefaultWorkflow::graph();
+
+        $state = $this->sim()->start($g, 'Maria', 'aberto');
+        $this->sim()->reply($g, $state, '1');
+
+        $this->assertContains('Certo! Seu protocolo é TESTE. Você entrou na fila de Vendas. Tempo de resposta agora: cerca de 5 min.', $this->texts($state, 'bot'));
     }
 
     public function test_aviso_de_encaminhamento_usa_a_espera_do_setor_entregue(): void

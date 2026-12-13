@@ -25,7 +25,7 @@ final class DefaultWorkflow
                 $node('horario', 'condicao', 260, 0, ['kind' => 'horario']),
                 $node('saudacao', 'mensagem', 520, 0, ['texto' => 'Olá, {{nome}}! Bem-vindo a {{empresa}}.']),
                 $node('menu', 'menu_setores', 780, 0, ['texto' => 'Com qual setor você quer falar? Responda com o número da opção:', 'invalido' => 'Resposta inválida.', 'timeout_min' => 5]),
-                $node('encaminhamento', 'mensagem', 1040, 0, ['texto' => 'Certo! Seu protocolo é {{protocolo}}. Você entrou na fila de {{setor}} e um atendente já te responde em instantes.']),
+                $node('encaminhamento', 'mensagem', 1040, 0, ['texto' => 'Certo! Seu protocolo é {{protocolo}}. Você entrou na fila de {{setor}}. Tempo de resposta agora: {{espera}}.']),
                 $node('transferir', 'transferir', 1300),
                 $node('fora', 'mensagem', 520, 240, ['texto' => "Olá, {{nome}}! \nBem-vindo a {{empresa}}. \nNosso horário de atendimento é {{horario}}. Retornamos {{proximo_horario}} e você já está na fila para ser atendido."]),
                 $node('transferir_fora', 'transferir', 780, 240, ['fila_geral' => true]),
