@@ -400,13 +400,13 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 03, também nos selos) reaproveitar o `count-to` no selo de não lidas (`x-unread-badge`, teto 99+, já tem `sr-only`), no selo de SLA do menu (`navigation/queue-item.blade.php`, o `aria-label` fica com o valor final) e no sino (`alerts/bell.blade.php`, teto 9+, `aria-hidden`). O selo que nasce (0 → N) entra; o que some (N → 0) sai; quem decide é o Blade de hoje. O "(N)" do título da aba não anima.
 
 **Critérios de aceite:**
-- [ ] Os três selos contam até o valor novo; 99+ e 9+ continuam valendo
-- [ ] Nenhum anúncio extra: o leitor de tela ouve o selo como hoje (valor final)
-- [ ] Uma rajada de eventos (5 mensagens em 1 s) termina no número certo, sem tremer
+- [x] Os três selos contam até o valor novo; 99+ e 9+ continuam valendo
+- [x] Nenhum anúncio extra: o leitor de tela ouve o selo como hoje (valor final)
+- [x] Uma rajada de eventos (5 mensagens em 1 s) termina no número certo, sem tremer
 
 **Verificação:**
-- [ ] `php artisan test --filter "Bell|QueueItem|UnreadTitle|InboxQueueCard"` (nada muda no servidor)
-- [ ] Chrome com duas abas mandando mensagens; leitor de tela no menu e no card
+- [x] `php artisan test --filter "Bell|QueueItem|UnreadTitle|InboxQueueCard"` (nada muda no servidor)
+- [x] Chrome com duas abas mandando mensagens; leitor de tela no menu e no card
 
 **Testes que mudam:** nenhum (a lógica é a da 19).
 **Depende de:** 19

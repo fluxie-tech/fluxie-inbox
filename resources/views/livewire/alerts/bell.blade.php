@@ -17,7 +17,7 @@
         {{-- Nome acessível: "problema ativo" separado do número de não vistos. --}}
         <span class="sr-only">Alertas{{ $unread > 0 ? ', '.$unreadLabel : '' }}<span x-show="hasProblem" x-cloak wire:ignore>, problema ativo</span></span>
         @if ($unread > 0)
-            <span class="absolute -end-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs leading-4 font-bold text-accent-foreground" aria-hidden="true">{{ $unread > 9 ? '9+' : $unread }}</span>
+            <span class="absolute -end-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs leading-4 font-bold text-accent-foreground" aria-hidden="true" x-data="countTo" data-count-to="{{ $unread > 9 ? '9+' : $unread }}"><span data-count-live wire:ignore>{{ $unread > 9 ? '9+' : $unread }}</span></span>
         @endif
     </button>
     {{-- Anuncia "Som desligado" ao aparecer o ícone (o `aria-label` do botão venceria um texto dentro dele); o alerts.js escreve o texto. --}}
