@@ -177,6 +177,16 @@ class CompanyPageTest extends TestCase
         $this->page()->assertSet('accentPalette', $palette->value);
     }
 
+    public function test_trocar_a_cor_audita_so_quando_muda(): void
+    {
+        $page = $this->page();
+
+        $page->set('accentPalette', 'roxo')->set('accentPalette', 'roxo')->set('accentPalette', 'fucsia');
+
+        $this->assertSame(['accent_palette.updated' => 2], AuditLog::query()->pluck('action')->countBy()->all());
+        $this->assertSame(['Roxo', 'Fúcsia'], AuditLog::query()->orderBy('id')->pluck('subject')->all());
+    }
+
     /** @return array<string, array{string}> */
     public static function coresRecusadas(): array
     {

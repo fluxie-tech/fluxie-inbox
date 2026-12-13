@@ -12,7 +12,7 @@ class AuditActionTest extends TestCase
 {
     public function test_todo_caso_tem_rotulo_e_grupo_conhecido(): void
     {
-        $this->assertCount(29, AuditAction::cases());
+        $this->assertCount(30, AuditAction::cases());
         $this->assertSame(['Acesso', 'Usuários', 'Backup', 'Configurações', 'Segurança'], AuditAction::groups());
 
         foreach (AuditAction::cases() as $action) {
@@ -65,6 +65,7 @@ class AuditActionTest extends TestCase
         $this->assertSame('Ana Souza <ana@fluxie.test> alterou o SLA: 15 min, meta de 85%', $text(AuditAction::SlaUpdated, null, ['minutos' => 15, 'meta' => 85]));
         $this->assertSame('Ana Souza <ana@fluxie.test> alterou o SLA', $text(AuditAction::SlaUpdated, null));
         $this->assertSame('Ana Souza <ana@fluxie.test> alterou o contato para acesso: Marina Costa', $text(AuditAction::AccessContactUpdated, 'Marina Costa'));
+        $this->assertSame('Ana Souza <ana@fluxie.test> trocou a cor do sistema para Roxo', $text(AuditAction::AccentPaletteUpdated, 'Roxo'));
         $this->assertSame('Navegador bloqueou https://evil.test/x.js (script-src-elem) em https://app.test/inbox', $text(AuditAction::CspViolation, 'script-src-elem', ['blocked' => 'https://evil.test/x.js', 'document' => 'https://app.test/inbox'], 'Navegador'));
     }
 

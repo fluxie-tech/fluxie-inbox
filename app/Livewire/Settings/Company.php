@@ -53,8 +53,16 @@ class Company extends Component
 
         $this->validateOnly('accentPalette', ['accentPalette' => ['required', Rule::in(CompanySettings::accentPaletteValues())]], ['accentPalette.*' => 'Escolha uma das cores.']);
 
+        $before = CompanySettings::accentPalette();
+
         CompanySettings::setAccentPalette($this->accentPalette);
-        $this->dispatch('accent-changed', palette: $this->accentPalette, themeColor: CompanySettings::accentPalette()->themeColor());
+        $palette = CompanySettings::accentPalette();
+
+        if ($palette !== $before) {
+            Auditor::record(AuditAction::AccentPaletteUpdated, auth()->user(), $palette->label());
+        }
+
+        $this->dispatch('accent-changed', palette: $this->accentPalette, themeColor: $palette->themeColor());
     }
 
     public function removeLogo(): void
