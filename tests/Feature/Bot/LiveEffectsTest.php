@@ -22,6 +22,7 @@ use App\Services\Bot\Effects\LiveEffects;
 use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -46,6 +47,9 @@ class LiveEffectsTest extends TestCase
     {
         parent::setUp();
 
+        // O Redis do CI é compartilhado entre processos e expira pelo relógio real, que o travelTo não move: a suíte usa cache em memória.
+        config(['cache.default' => 'array']);
+        Cache::forgetDriver();
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
         Queue::fake();
         Sleep::fake();
