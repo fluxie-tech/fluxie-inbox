@@ -212,12 +212,12 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 13) nos chips de etiqueta da conversa (`TicketTags`) e do contato (`ContactCard`): remover anima a saída, e o Desfazer (`undo-ticket-tag`, `undo-contact-tag`) devolve o chip ao mesmo lugar. Os chips ganham `wire:transition` com nome estável. Os dois componentes pulam a transição em todo outro render (hoje não chamam `skipTransition`, então qualquer render com nome animaria).
 
 **Critérios de aceite:**
-- [ ] Remover e desfazer, nas duas listas: sai e volta ao mesmo lugar
-- [ ] Adicionar, renomear (evento `tags.changed`) e abrir os detalhes não animam
+- [x] Remover e desfazer, nas duas listas: sai e volta ao mesmo lugar
+- [x] Adicionar, renomear (evento `tags.changed`) e abrir os detalhes não animam
 
 **Verificação:**
-- [ ] `php artisan test --filter "TicketTags|ContactCard|ContactTags"`
-- [ ] Chrome: detalhes da conversa no desktop e na folha do celular (o toast da remoção espera a transição, guarda da tarefa 9; só vale se houver `[wire:transition]` na tela)
+- [x] `php artisan test --filter "TicketTags|ContactCard|ContactTags"`
+- [x] Chrome: detalhes da conversa no desktop e na folha do celular (o toast da remoção espera a transição, guarda da tarefa 9; só vale se houver `[wire:transition]` na tela)
 
 **Testes que mudam:** um data provider novo por componente (ação → pula/não pula), no teste que já cobre o componente (`tests/Feature/Livewire/ContactCardTagsTest.php` e o de `TicketTags`); o `revisor-de-testes` indica o arquivo.
 **Depende de:** 7 (caso e), 9

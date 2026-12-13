@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ContactCardTagsTest extends TestCase
@@ -268,5 +269,36 @@ class ContactCardTagsTest extends TestCase
 
         $this->card()->call('undoRemove', $this->contact->id, $removed->id)->assertHasErrors(['tag']);
         $this->assertSame(ContactTags::MAX_TAGS, $this->contact->tags()->count());
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function acoesDasEtiquetasDoContato(): array
+    {
+        return [
+            'remover' => ['remover', true],
+            'desfazer a remoção' => ['desfazer', true],
+            'adicionar' => ['adicionar', false],
+            'ticket atualizado' => ['atualizar', false],
+            'reler' => ['reler', false],
+        ];
+    }
+
+    #[DataProvider('acoesDasEtiquetasDoContato')]
+    public function test_so_remover_e_desfazer_animam_os_chips(string $acao, bool $anima): void
+    {
+        $tag = Tag::factory()->contato()->create();
+        $outra = Tag::factory()->contato()->create();
+        $this->contact->tags()->attach($tag);
+        $card = $this->card();
+
+        $depois = match ($acao) {
+            'remover' => $card->call('removeTag', $tag->id),
+            'desfazer' => $card->call('undoRemove', $this->contact->id, $outra->id),
+            'adicionar' => $card->call('addTag', $outra->id),
+            'atualizar' => $card->dispatch('realtime-reconnected'),
+            'reler' => $card->call('$refresh'),
+        };
+
+        $this->assertSame($anima, ($depois->effects['transition']['skip'] ?? false) !== true);
     }
 }

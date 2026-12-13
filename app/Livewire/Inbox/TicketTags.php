@@ -34,6 +34,9 @@ class TicketTags extends Component
     #[Locked]
     public string $signature = '';
 
+    /** Só tirar a etiqueta e desfazer movem os chips; adicionar, renomear e reler pulam a transição. */
+    private bool $moveChips = false;
+
     /** @var array{applied: Collection<int, Tag>, available: Collection<int, Tag>, editable: bool}|null */
     private ?array $data = null;
 
@@ -80,6 +83,7 @@ class TicketTags extends Component
 
     public function removeTag(int $tagId): void
     {
+        $this->moveChips = true;
         $tag = $this->change($tagId, 'tag_removed', Tag::query(), fn (Ticket $ticket, Tag $tag): bool => $ticket->tags()->detach($tag->id) > 0);
 
         if ($tag !== null) {
@@ -98,6 +102,8 @@ class TicketTags extends Component
         if ($ownerId !== $this->ticketId) {
             return;
         }
+
+        $this->moveChips = true;
 
         // A conversa pode ter sido encerrada depois da remoção: aviso, e não o 403 (modal de erro) do `addTag`. Se ela sumiu ou deixou de ser
         // visível, o painel inteiro já responde 404 (`ticket()`), e nenhum aviso chegaria.
@@ -197,6 +203,10 @@ class TicketTags extends Component
     {
         $data = $this->read();
         $this->signature = $this->signatureOf($data);
+
+        if (! $this->moveChips) {
+            $this->skipTransition();
+        }
 
         return view('livewire.inbox.ticket-tags', $data);
     }
