@@ -242,6 +242,10 @@ class BotSimulatorTest extends TestCase
     public function test_aviso_de_encaminhamento_usa_a_espera_do_setor_entregue(): void
     {
         $this->repliedRecently($this->vendas, 180);
+        // Setor lento com mais respostas: a mediana da empresa inteira sairia "mais de 30 min", diferente da de Vendas.
+        $suporte = Sector::factory()->create(['name' => 'Suporte', 'menu_order' => 2]);
+        $this->repliedRecently($suporte, 3000);
+        $this->repliedRecently($suporte, 3000);
         $g = [...$this->menuGraph(), 'settings' => ['mensagens' => ['encaminhamento_setor' => 'Entrando na fila de {{setor}}: {{espera}}.']]];
 
         $state = $this->sim()->start($g, 'Maria', 'aberto');
