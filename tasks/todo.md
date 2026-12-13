@@ -1917,8 +1917,8 @@ Relatório: conferente-visual, 10/12 (sem regressão grave; achados distribuído
 - Editor da Automação, Salvar, "← Automação", Voltar: reabre com o grafo de antes do Salvar (8 blocos em vez de 9). Anterior à branch (o "← Automação" já usava `wire:navigate` e o Voltar do Livewire restaura o HTML guardado ao sair); só relatado.
 
 ## Para depois (anotado pelo dono em 12/12; não começar sem pedido)
-- [ ] Atendimento anterior aberto pela coluna da direita da conversa (ex.: ticket 15 no staging): hoje sai da Fila, vai para o Histórico e abre lá a folha do ticket anterior. Deve abrir só a folha/painel lateral com o histórico do atendimento anterior por cima da conversa atual; ao fechar, continua na Fila com a mesma conversa aberta (sem trocar de página nem perder rascunho/rolagem).
-- [ ] Editor da Automação: avisar ao sair com alterações não salvas (antes e depois do wire:navigate o rascunho não salvo some sem aviso).
+- [x] (entregue no #222) Atendimento anterior aberto pela coluna da direita da conversa (ex.: ticket 15 no staging): hoje sai da Fila, vai para o Histórico e abre lá a folha do ticket anterior. Deve abrir só a folha/painel lateral com o histórico do atendimento anterior por cima da conversa atual; ao fechar, continua na Fila com a mesma conversa aberta (sem trocar de página nem perder rascunho/rolagem).
+- [x] (entregue no #222) Editor da Automação: avisar ao sair com alterações não salvas (antes e depois do wire:navigate o rascunho não salvo some sem aviso).
 
 ### Ajustes da conferência rc.2 (12/12)
 - [x] Esqueleto de Auditoria, Histórico, Relatórios e Contatos só depois de 1 s (`.delay.longest` no `loading-region`); esmaecido, `aria-busy` e `role="status"` seguem em 100 ms.
@@ -2115,7 +2115,7 @@ Plano e decisões: `tasks/plan.md`, seção "PR A" no topo. Skills: `incremental
   - as cinco frentes (84 a 91);
   - "sem ids repetidos" e console limpo.
 - [ ] `revisor` (Opus) no diff da PR A, com `doubt-driven-development` nas tarefas [doubt].
-- [ ] Marcar os dois itens de "Para depois (12/12)" e abrir a PR quando o dono pedir.
+- [x] Marcar os dois itens de "Para depois (12/12)" (feito na tarefa 133) e abrir a PR quando o dono pedir.
 
 ### Correções da revisão (PR A)
 - [x] 1: `x-loading-region` da folha do anterior usa `target="__dispatch"` (o evento chega como `$wire.call('__dispatch')`; conferido em vendor/livewire, `containsTargets` compara com o nome do método).
@@ -2994,12 +2994,13 @@ Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conv
 ## Tarefa 131: Mapa dos pontos de encaixe da IA em `docs/automacao-e-ia.md`
 **Descrição:** seção nova "Onde a IA encaixa no código (mapa de 13/12)", depois de "Regras para a IA", com a tabela do plano (seção "Mapa da IA"): ponto, arquivo:símbolo, hoje, quando a IA vier e risco. Mais a regra de leitura (`match` sem `default` é seguro; comparação com `BOT`/`PAINEL` e lista de exclusão são o risco). A linha "Outras comparações com a origem" vira uma lista com uma linha por arquivo: o que ele decide hoje e a pergunta que a IA levanta ("automática como `BOT`?" ou "terceiro caso?"). Além do grep pelo enum, uma varredura por valor cru (`'bot'`, `'pendente'`, `'fora_do_painel'`, `'painel'`, `whereIn('origin'`, `closed_reason`, SQL em `selectRaw`/`whereRaw`) em `app/`, `resources/views` e `resources/js`; o que achar entra na lista. Nada é implementado.
 **Critérios:**
-- [ ] Os pontos pedidos estão no mapa: `BotEntry`; status pendente/triagem; `NoteOrigin`; `MessageOrigin` (`countsAsHumanReply`, `PanelEcho::match`, `StoreInbound`); `MessageAuthor`; ator dos eventos (`actor_user_id` → `actor_origin`); Auditoria (`actor_label`: já aceita ator não humano); relatórios por responsável (resolvido e assistido pela IA); `{{espera}}`.
-- [ ] Todo arquivo:símbolo citado existe (`codegraph explore` com os nomes; consultas listadas no relatório) e as linhas citadas conferem.
+- [x] Os pontos pedidos estão no mapa: `BotEntry`; status pendente/triagem; `NoteOrigin`; `MessageOrigin` (`countsAsHumanReply`, `PanelEcho::match`, `StoreInbound`); `MessageAuthor`; ator dos eventos (`actor_user_id` → `actor_origin`); Auditoria (`actor_label`: já aceita ator não humano); relatórios por responsável (resolvido e assistido pela IA); `{{espera}}`.
+- [x] Todo arquivo:símbolo citado existe (`codegraph explore` com os nomes; consultas listadas no relatório) e as linhas citadas conferem.
 **Verificação:** leitura; `codegraph explore "<símbolos da tabela>"`.
 **Arquivos:** `docs/automacao-e-ia.md`
 **Depende de:** nada (pode ir em paralelo à 126; vem antes da 132, que aponta para ela)
 **Tamanho:** S
+**Feito (13/12):** mapa em `docs/automacao-e-ia.md` ("Onde a IA encaixa no código"), com a varredura por valor cru; símbolos e linhas conferidos no código; `actor_origin` marcado como ainda inexistente.
 
 ## Tarefa 132: `PRODUCT.md` atualizado
 **Descrição:** manter o marcador `impeccable:product-schema` e o formato. Mudar:
@@ -3009,9 +3010,9 @@ Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conv
 - Capabilities: o que já foi entregue (desfazer transferir/encerrar, reabrir com o mesmo protocolo, atalhos da Fila, ações no Ctrl+K, cor do sistema com 4 paletas, `{{espera}}` na Automação);
 - IA: depois da v1, com as regras de `docs/automacao-e-ia.md` em resumo (três autores, dois modos, fora da conta de resposta humana, métricas separadas) e o link para o mapa da 131; o aviso ao cliente segue decisão em aberto.
 **Critérios:**
-- [ ] Nenhuma frase diz que o celular está fora do escopo ou que a meta vale só no desktop.
-- [ ] Cada ideia entregue citada existe na `main` (PRs #224, #226, #227, #228 e #229).
-- [ ] Nada inventado na "Evidence on Hand" (sem número de cliente nem depoimento).
+- [x] Nenhuma frase diz que o celular está fora do escopo ou que a meta vale só no desktop.
+- [x] Cada ideia entregue citada existe na `main` (PRs #224, #226, #227, #228 e #229).
+- [x] Nada inventado na "Evidence on Hand" (sem número de cliente nem depoimento).
 **Verificação:** leitura; `grep -n "fora do escopo\|em desktop" PRODUCT.md` sem resultado.
 **Arquivos:** `PRODUCT.md`
 **Depende de:** 130 (mesmo vocabulário de acessibilidade) e 131 (link para o mapa)
@@ -3022,12 +3023,13 @@ Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conv
 - `tasks/todo.md`: os dois itens de "Para depois (anotado pelo dono em 12/12)" foram entregues na PR A (#222, `dacd683a`). Marcar `[x]` com "(entregue no #222)", e também a linha "Marcar os dois itens de 'Para depois (12/12)'…" do checkpoint final da PR A. Só marcar; nenhum texto antigo é reescrito.
 - **Máquina local, não é código:** `psql -l` (ou `docker exec` no Postgres local) e listar `fluxie_dev_test_1` a `_4`. Se existirem e nenhum `php artisan test --parallel` estiver rodando, `dropdb` em cada um (o paratest recria quando precisa). O resultado vai no relatório da tarefa; nada no repositório muda.
 **Critérios:**
-- [ ] Os dois itens e a linha do checkpoint marcados, com a PR citada.
-- [ ] Relatório diz quais bancos existiam e quais foram apagados.
+- [x] Os dois itens e a linha do checkpoint marcados, com a PR citada.
+- [x] Relatório diz quais bancos existiam e quais foram apagados.
 **Verificação:** `grep -n "Para depois" -A3 tasks/todo.md`; `psql -l | grep fluxie_dev_test` sem saída.
 **Arquivos:** `tasks/todo.md`
 **Depende de:** nada
 **Tamanho:** S
+**Feito (13/12):** itens marcados. Bancos locais (Postgres `pg-test`, via `docker exec`): existiam `fluxie_dev_test_1` a `_4`, sem conexão aberta; os quatro foram apagados. Também saiu `timeline.blade.php` da lista de `font-mono` do `ViewConventionsTest` (a view não usa mais).
 
 ### Checkpoint AY (131 a 133), final da Fase 6
 - [ ] Suíte inteira, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test` e `npm run build` verdes.
