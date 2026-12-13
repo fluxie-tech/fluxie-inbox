@@ -134,9 +134,9 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (risco do M5, primeiro para falhar cedo) provar no Chrome, numa branch de prova, sem código para o merge, o que o `transitionDomMutation` do Livewire 4.4.11 faz em quatro casos: (a) Encerrar e Transferir, porque o morph chega com o modal ainda aberto ou já fechado?; (b) Desfazer clicado no toast (`ui-toast popover="manual"`), porque o toast fecha antes do morph?; (c) aba do navegador escondida, que deve pular sem erro no console (especificação de View Transitions); (e) **o toast que nasce da própria ação** (Encerrar, Transferir, apagar nota, remover etiqueta abrem um toast de 6 a 8 s): ele já está `:popover-open` quando a Fila, a página da conversa e os chips redesenham? Se estiver, nem a saída anima, e um toast qualquer aberto (outra ação, alerta) bloqueia toda animação de lista; (d) o custo de 150 a 200 cards com nome de transição (`FilaDe150ComConversaLonga` mais factory). Para cada um, liberar a transição só de passagem (`skipTransition` desligado localmente).
 
 **Critérios de aceite:**
-- [ ] Os cinco casos respondidos, com o que se viu no Chrome, numa seção "Resultado da prova (tarefa 7)" acrescentada ao `tasks/plan.md`
-- [ ] Se (a), (b) ou (e) não animarem: as saídas possíveis (sem remendar o vendor) vão à sessão principal, que pergunta ao dono antes das tarefas 9 a 11. As tarefas 8, 10 e 11 seguem de qualquer jeito: o estado final fica certo sem animação
-- [ ] Nenhuma mudança da prova entra na `main`
+- [x] Os cinco casos respondidos, com o que se viu no Chrome, numa seção "Resultado da prova (tarefa 7)" acrescentada ao `tasks/plan.md`
+- [x] Se (a), (b) ou (e) não animarem: as saídas possíveis (sem remendar o vendor) vão à sessão principal, que pergunta ao dono antes das tarefas 9 a 11. As tarefas 8, 10 e 11 seguem de qualquer jeito: o estado final fica certo sem animação
+- [x] Nenhuma mudança da prova entra na `main`
 
 **Verificação:** gravação de desempenho do DevTools para (d); console limpo em (c).
 **Testes que mudam:** nenhum.

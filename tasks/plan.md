@@ -81,7 +81,7 @@ As PRs 3 e 4 não dependem uma da outra, nem da 2 (só do M0). A ordem acima é 
 - [ ] Checkpoint B (fecha a PR 1)
 
 ### PR 2: Listas
-- [ ] 7. Prova: View Transitions com toast (o do Desfazer e o que nasce da ação), modal, aba escondida e 200 cards [doubt]
+- [x] 7. Prova: View Transitions com toast (o do Desfazer e o que nasce da ação), modal, aba escondida e 200 cards [doubt]
 - [ ] 8. Regra do servidor: a Fila anima de 1 a 20 mudanças (10) [doubt] [testes]
 - [ ] 9. Card que entra, sai e volta; vazio que sobe (10, 13, 24)
 - [ ] Checkpoint C (`auditor-desempenho`)
@@ -138,3 +138,26 @@ As tarefas estão escritas para a opção recomendada.
 
 ## Respostas do dono (13/12/2026)
 As 5 perguntas em aberto ficaram com a recomendação: (1) primeiro acesso sem botão Voltar, o voltar do navegador entra da esquerda; (2) no celular só Fila ↔ conversa, a folha de detalhes não muda; (3) "redefinir senha" = Nova senha em Usuários + troca na Segurança, primeiro admin fora; (4) contador só em número e percentual; (5) três exceções ao "só token" (curva das folhas, x-collapse do compositor, animações em laço), registradas no DESIGN.md. Plano aprovado com /construir auto. A PR 1 leva também o commit do CLAUDE.md + CONSTRAINTS.md (branch sai de chore/agent-skills-comandos).
+
+## Resultado da prova (tarefa 7)
+
+Prova no Chrome (MCP chrome-devtools) em `localhost:8000`, banco `fluxie_dev` (189 cards na Fila), Livewire 4.4.11, Flux 2.22.0. Só para a prova, o `skipTransition` da `Queue::render` ficou desligado localmente (revertido; nada da prova entra no commit). `document.startViewTransition` foi embrulhado para registrar quando ele roda, e o `Livewire.hook('commit')` registrou cada resposta com o estado de `dialog:modal` e de popover com conteúdo visível.
+
+**Causa raiz.** O `transitionDomMutation` só começa a transição se não houver `dialog:modal` e se nenhum `:popover-open` tiver descendente visível. O `ui-toast-group` é um popover sempre aberto, mas vazio: vazio não bloqueia. Com um toast na tela, bloqueia.
+
+| Caso | O que se viu | Anima? |
+|---|---|---|
+| (a) Encerrar e Transferir (modal) | Na resposta da Inbox chegam `modal-close`, `toast-show` e `ticket-moved` juntos. Quando a Fila redesenha, o modal já está fechado (`dialog:modal` falso), mas o toast já está aberto (22 descendentes visíveis). `startViewTransition` não foi chamado (0 chamadas). O modal não é o bloqueio; o toast é. Transferir idêntico. | Não |
+| (b) Desfazer clicado no toast | O toast do Encerrar continua aberto no clique (`toastOpen: true`). A resposta do Desfazer traz `toast-show` ("Encerramento desfeito") e `ticket-moved`; o redesenho da Fila chega com o toast aberto. 0 transições. O toast não fecha antes do morph. | Não |
+| (c) Aba escondida | Não reproduzível neste Chrome: toda página do MCP reporta `document.hidden === false` (mesmo `new_page` em segundo plano e `bringToFront` de outra). O caminho equivalente (transição pulada: `ready` rejeita com `AbortError`, `finished` resolve, o update roda) apareceu várias vezes na prova: DOM final certo, console limpo (só o aviso do AudioContext). Pela especificação, o documento escondido segue o mesmo caminho. Fica uma conferência manual do dono: aba em segundo plano recebendo uma conversa. | Pula (esperado) |
+| (e) Toast que nasce da própria ação | Já está aberto (visível) antes do primeiro morph da Fila: `popVis: 1` em todas as respostas da Fila depois da ação, 0 transições. Também o redesenho em tempo real (`ticket.updated`) que chega com o toast aberto (6 a 8 s) não anima. Depois do toast fechar, a mesma Fila anima (`ready: true`, `finished: true`). O mesmo vale para nota apagada e etiqueta removida (mesmo `Flux::toast`). | Não, e um toast aberto bloqueia toda animação de lista |
+| (d) 150 a 200 cards | 189 cards com nome: `update` do morph 23 a 233 ms; `ready` (quadro congelado até a captura) 1,4 a 1,8 s; `finished` 2,0 a 3,2 s (reordenar tudo). Com 10 cards: `ready` 0,9 a 1,3 s. Uma transição vazia (`startViewTransition(() => {})`) na mesma página: `ready` 1,0 s. Ou seja, o ambiente de teste (Chrome automatizado, sem GPU) já gasta ~1 s por transição; os 189 cards somam cerca de 0,4 a 0,8 s por cima. Não há gravação de desempenho do DevTools disponível no MCP; as medidas são de `performance.now()` na página. Com `prefers-reduced-motion: reduce` emulado: a transição ainda roda e congela o mesmo tempo (`ready` 1,6 s), mas `finished` vem 14 ms depois e há 0 animações de pseudo-elemento. | Roda, com custo; conferir em aparelho real no checkpoint C |
+
+**Saídas para (a), (b), (e)** (sem remendar o vendor):
+
+1. **Segurar o toast até a transição acabar** (JS do app, ~25 linhas): ouvinte em captura de `toast-show` que guarda o evento e o reenvia quando a `document.activeViewTransition` (ou o último `startViewTransition`) termina, com teto de ~1,5 s. Provado no Chrome: com o toast segurado, o Encerrar animou (`ready` e `finished` verdadeiros, 1 transição) e o toast apareceu logo depois. Custo: o toast atrasa de 0,2 a 1,5 s, mais com 189 cards. Cobre Encerrar, Transferir, Desfazer, nota e etiqueta. Não cobre toast aberto por outra ação enquanto a Fila muda em tempo real (esse caso passa a pular, o que é aceitável).
+2. **Fechar o toast antes do morph** (`hidePopover` do grupo): não funciona sozinho. Provado: o `toast-show` da mesma resposta reabre o popover durante a transição, e o `beforetoggle` do Livewire (`skipTransitionWhenTopLayerOpens`) pula a transição (`ready` com `AbortError`). Só serve se o toast for segurado (saída 1).
+3. **Aceitar sem animação para as ações com toast** (Encerrar, Transferir, Desfazer, Reabrir, nota, etiqueta) e animar só o que chega em tempo real e as ações sem toast (trocar aba, busca, ordem). O estado final fica certo; a saída do card é seca.
+4. **Toast próprio, sem `popover`** (região `role="status"` fixa na tela): resolve na raiz, mas troca o componente do Flux em todo o app: função nova, fora do que o dono liberou. Só com decisão dele.
+
+Recomendação: saída 1. Aviso para a tarefa 8: o teto de 1 a 20 mudanças vale como está; o bloqueio é do navegador e não muda a regra do servidor.
