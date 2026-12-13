@@ -16,7 +16,7 @@ Neste pacote, tudo o que é decisão está escrito, então dá para implementar 
 |---|---|
 | Ícone do app | Opção A, “Balão com fila”: balão branco com duas barras, sobre um quadrado azul `#1763D1`. Os arquivos prontos estão em `public/`. |
 | Paleta | **B · Oceano**: azul `#1763D1` (claro) e `#6FA8FF` (escuro), com neutros azulados. Na mesma mudança, a Automação passa a violeta (`bot`) e o tique de lida passa a azul-petróleo (`read`), para não competirem com o azul de ação. |
-| Fonte | **Onest** (interface) e **JetBrains Mono** (protocolo, versão e identificadores). As duas vêm por npm (`@fontsource`) e são empacotadas pelo Vite, sem CDN, então a CSP não muda. |
+| Fonte | **Onest** (interface) e **JetBrains Mono** (protocolo, versão e identificadores). O `laravel-vite-plugin` baixa as duas do Bunny Fonts no build (`vite.config.js`) e o app as serve de `public/build`, sem CDN em tempo de execução, então a CSP não muda. |
 | Marca | O app não tem marca própria. Quem usa vê o nome e o logo da empresa cliente; sem logo, aparece um monograma com a inicial. O título da aba segue o formato “(não lidas) Tela · Empresa”. |
 | Fila | **“Mais urgente” é a ordem padrão e o diferencial do produto.** O topo da Fila ganha um resumo de urgência e um controle segmentado “Mais urgente / Mais recente” sempre à vista. Detalhes em `03-telas.md`. |
 | Ideias | As 7 ideias foram aprovadas e entram como tarefas de código em `04-ideias.md`. |

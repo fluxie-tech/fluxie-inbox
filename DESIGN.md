@@ -457,15 +457,71 @@ marcado sobe para `surface` com `shadow-1`.
   este em `danger` quando destrói. Só aparece onde não há "Desfazer".
 - **Aviso de reinício** (`x-restart-overlay`): cobre a página e deixa o resto inerte até o sistema voltar.
 
+## Interaction Patterns
+
+### Carregamento
+
+- **`x-loading-region`** (`target`, slot e slot `skeleton`): o conteúdo de antes esmaece a partir de 100 ms
+  (`wire:loading.delay.shorter`) e, passado 1 s (`.delay.longest`), fica invisível mas ocupa o mesmo espaço, sem pulo de
+  altura, enquanto o esqueleto o cobre. Resposta rápida não pisca esqueleto. O `role="status"` com o texto vem num irmão da
+  região, fora do `aria-busy`, para o leitor de tela não segurar o aviso.
+- **`x-skeleton-rows`** (`list`, `stats` ou `cards`), **`x-conversation-skeleton`** e **`x-flow-canvas-skeleton`**:
+  sempre `aria-hidden`. Ao abrir uma conversa a coluna esmaece, fica `inert` (o Tab não chega ao que o esqueleto cobre) e o
+  esqueleto aparece depois de 300 ms (`.pending-skeleton`); abaixo de `lg` ele entra na hora, porque a Fila já saiu.
+  O canvas da Automação usa o mesmo atraso de 300 ms.
+- **`.skeleton`**: barra `muted` com brilho de 1,4 s. Em `forced-colors` ganha contorno de 1 px, porque o fundo some.
+
+### Atalhos
+
+- **Fila** (`queue-keys.js`): J e K trocam de conversa, E encerra, A assume, R vai para a resposta e "?" abre a lista
+  (`shortcuts-help.blade.php`, um `<dialog>`). Não valem dentro de campo de texto. Quem liga é o interruptor "Atalhos de
+  teclado" em Minha conta › Aparência (`Account\KeyboardShortcuts`). O botão com atalho leva o `aria-keyshortcuts`.
+- **Ctrl+K** (ou ⌘K) abre a busca (`command-palette.js`); o item "Buscar" do menu lateral anuncia o atalho.
+
+### Acessibilidade
+
+- **Alvos:** 24 px no mouse (WCAG 2.5.8). No toque (`@media (hover: none)`, no fim do `app.css`) o botão `sm` e os de ícone
+  vão a 44 px, e os pequenos (`xs`, `.urg-overdue`, o menu e o reenvio da bolha, os botões do player de áudio) ganham a área
+  de 44 por um `::before` transparente, sem mudar o desenho. O blade não troca `size` para o toque. A exceção é o
+  segmentado, com trilho de 44 e itens de 40 (`docs/ui-botoes.md`).
+- **Foco:** anel de 2 px em `accent-content`, afastado 2 px, em todo elemento interativo (`:focus-visible`, em `@layer
+  base`),
+  sem transição. No card da Fila o anel fica por dentro.
+- **Estado nunca só por cor:** o selo de estado tem texto (e ícone no contêiner estreito); o tempo de espera tem ícone e
+  número; o botão ligado leva `aria-pressed` ("Na automação", densidade da Fila); o cartão escolhido em Encerrar e
+  Transferir tem o rádio nativo visível; na Cor do sistema o rádio é invisível e por isso o cartão leva um check.
+- **Alto contraste (`forced-colors`):** o cartão escolhido ganha contorno de 4 px `Highlight`
+  (`forced-colors:has-checked:outline-4`) em Encerrar, Transferir e Cor do sistema. Em Encerrar e Transferir não há check,
+  porque o rádio nativo já mostra a escolha. O esqueleto ganha contorno (ver Carregamento).
+- **Movimento:** `prefers-reduced-motion: reduce` zera animação e transição (ver Motion).
+- **Leitor de tela:** mudança de estado vai em região `role="status"` que já existia no DOM (o aviso de "fora do SLA", a
+  espera do esqueleto, o texto de quem está vendo a conversa); a espera que sobe sozinha fica fora, com `aria-live="off"`.
+
+### CSP e Alpine
+
+- **Política** (`SecurityHeaders`, `CSP_MODE=enforce` por padrão): `default-src 'self'`; `script-src 'self'` mais o hash do
+  script de aparência do Flux, sem `unsafe-eval` (`LIVEWIRE_CSP_SAFE`, ligado por padrão); `connect-src` só do próprio
+  domínio e do websocket do Reverb. `style-src` aceita `unsafe-inline`, porque o Flux e o Livewire escrevem `style`; o
+  app só usa `style` para geometria e posição (barras e marcas dos gráficos, menus flutuantes, player de áudio) e para
+  apontar um token de cor do mapa de calor.
+- **Build CSP do Alpine:** ele não avalia strings. Cada atributo `x-`, `@` ou `wire:` leva **uma instrução**, sem seta,
+  crase, `?.`, `??`, `new`, `if`, método dentro do `x-data` nem atribuição a nó do DOM. A lógica mora em componentes
+  registrados em `resources/js`. `tests/Unit/AlpineCspSubsetTest.php` varre `resources/views` e aponta arquivo e linha.
+- **Sem terceiros em tempo de execução:** fontes baixadas no build (ver Typography), ícones Heroicons do Flux, nenhum CDN.
+
 ## Do's and Don'ts
 
 ### Do:
 
 - Mostrar o tempo de espera e o estado em todo lugar onde aparece um ticket.
-- Usar o vocabulário fixo: Automação, Fila, Histórico, Contatos, Relatórios, Auditoria, Configuração, protocolo,
-  setor, etiqueta, resposta rápida e nota privada.
+- Usar o vocabulário fixo: Automação, Fila, Histórico, Contatos, Relatórios, Auditoria, Configuração, protocolo, setor,
+  etiqueta, resposta rápida e nota privada.
 - Ilustração leve em vazio, primeiros passos e erro, desenhada em SVG com tokens.
 - Medir contraste de todo par de texto novo no `ThemeTokensTest`.
+- Envolver em `x-loading-region` a região que recarrega, com esqueleto e o `role="status"` fora do `aria-busy`.
+- Escrever o tamanho de desktop no blade e deixar o CSS levar o alvo a 44 px no toque.
+- Pôr a lógica de Alpine em `resources/js` e deixar nos atributos só uma instrução.
+- Dar contorno em `forced-colors` ao cartão escolhido e ao esqueleto.
 
 ### Don't:
 
@@ -474,3 +530,6 @@ marcado sobe para `surface` com `shadow-1`.
 - Termo técnico em tela de atendente.
 - Fonte, ícone ou serviço de terceiros em tempo de execução.
 - Confirmação em ação que se desfaz (ideia 1: desfazer em vez de perguntar).
+- Script inline, `unsafe-eval` ou expressão do Alpine fora do subconjunto do build CSP.
+- `font-mono` fora da lista de `ViewConventionsTest`, ou texto abaixo de 12 px.
+- `<button>` cru onde cabe `flux:button`.

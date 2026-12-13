@@ -2950,9 +2950,9 @@ Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conv
 - **Colors:** subseção "Cor do sistema" com as 4 paletas (`AccentPalette`: Oceano, que é o padrão, Índigo, Roxo e Fúcsia; blocos `[data-accent]` do `app.css` ~508–595). Diz que o administrador escolhe em Configuração › Empresa, que vale para todos, que `data-accent` fica no `<html>` e muda também o `theme-color`, e que a Automação (`bot`/`bot-soft`) vai para o ciano nas três paletas novas e só fica violeta no Oceano (Ideia 5, neste plano); os avisos mantêm as cores próprias.
 - `docs/redesenho/README.md`: a linha do `DESIGN-novo.md` passa a dizer que ele virou o `DESIGN.md` da raiz em 13/12 (Fase 6), e o item 9 da ordem é marcado como feito.
 **Critérios:**
-- [ ] `docs/redesenho/DESIGN-novo.md` não existe mais; a troca é um commit próprio.
-- [ ] Todo hex do frontmatter existe no `app.css` (comando abaixo sem saída; prova presença, não o par) e cada par token→valor foi conferido por bloco, com a tabela no relatório.
-- [ ] Nenhuma referência viva a `DESIGN-novo.md` fora do histórico (`grep -rn DESIGN-novo docs README.md .claude` só acha a nota do README do pacote).
+- [x] `docs/redesenho/DESIGN-novo.md` não existe mais; a troca é um commit próprio.
+- [x] Todo hex do frontmatter existe no `app.css` (comando abaixo sem saída; prova presença, não o par) e cada par token→valor foi conferido por bloco, com a tabela no relatório.
+- [x] Nenhuma referência viva a `DESIGN-novo.md` fora do histórico (`grep -rn DESIGN-novo docs README.md .claude` só acha a nota do README do pacote).
 **Verificação:** `for h in $(awk '/^---$/{n++; next} n==1' DESIGN.md | grep -oiE '#[0-9a-f]{6}' | sort -u); do grep -qi "$h" resources/css/app.css || echo "falta $h"; done`; `php artisan test --filter='ThemeTokens|ViewConventions'`.
 **Arquivos:** `DESIGN.md`, `docs/redesenho/DESIGN-novo.md` (sai), `docs/redesenho/README.md`
 **Depende de:** AW
@@ -2965,9 +2965,9 @@ Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conv
 - Layout: celular 390 no escopo, Fila → conversa → detalhes em folha (`.sheet`, até 640 px entre 640 e 1023), flyouts (`x-flyout-close`), diálogos que viram folha;
 - Components: selo de estado com ícone (`TicketStatus::icon`), segmentado, menu, toast com "Desfazer" (6 s), diálogo de confirmação, paleta Ctrl+K com o grupo "Ações".
 **Critérios:**
-- [ ] Nenhuma frase descreve componente ou medida que o código não tem (conferido por `codegraph explore` ou grep de cada item; a lista das consultas vai no relatório).
-- [ ] O que o pacote pedia e não foi feito sai do texto ou vira "não feito", sem ficar descrito como existente.
-- [ ] Linhas de prosa até ~125 caracteres.
+- [x] Nenhuma frase descreve componente ou medida que o código não tem (conferido por `codegraph explore` ou grep de cada item; a lista das consultas vai no relatório).
+- [x] O que o pacote pedia e não foi feito sai do texto ou vira "não feito", sem ficar descrito como existente.
+- [x] Linhas de prosa até ~125 caracteres.
 **Verificação:** leitura contra o código; `php artisan test --filter=ViewConventions`.
 **Arquivos:** `DESIGN.md`; `tests/Unit/ViewConventionsTest.php` (só o comentário, se o nome da regra mudar)
 **Depende de:** 128
@@ -2981,8 +2981,8 @@ Fora do escopo, visto e não mexido: o `span` do protocolo no cabeçalho da conv
 - **CSP:** build do Alpine com CSP, uma instrução por expressão; nada de `style`/script inline nem serviço de terceiros.
 - Do's and Don'ts atualizados com esses padrões.
 **Critérios:**
-- [ ] Cada padrão cita o componente ou arquivo que o implementa, e o nome confere com o código.
-- [ ] O texto do `DESIGN.md` e o de `docs/redesenho/README.md` ("Regras que não mudam") não se contradizem.
+- [x] Cada padrão cita o componente ou arquivo que o implementa, e o nome confere com o código.
+- [x] O texto do `DESIGN.md` e o de `docs/redesenho/README.md` ("Regras que não mudam") não se contradizem.
 **Verificação:** leitura contra o código.
 **Arquivos:** `DESIGN.md`
 **Depende de:** 126, 127, 129
