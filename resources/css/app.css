@@ -64,10 +64,10 @@
     --shadow-1: 0 1px 2px rgb(15 27 45 / .06), 0 1px 1px rgb(15 27 45 / .04);
     --shadow-2: 0 8px 24px -6px rgb(15 27 45 / .18), 0 2px 6px rgb(15 27 45 / .06);
     --shadow-3: 0 24px 48px -12px rgb(15 27 45 / .28), 0 4px 12px rgb(15 27 45 / .08);
-    --duration-fast: 120ms;
-    --duration-base: 200ms;
-    --duration-slow: 320ms;
+    --duration-fast: 200ms;
+    --duration-medium: 320ms;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: linear(0, 0.387, 0.72, 0.947, 1.067, 1.107, 1.1, 1.072, 1.041, 1.016, 1.001, 0.993, 0.991, 0.993, 0.995, 0.997, 0.999); /* mola com leve sobra: botão, aba e chevron */
 
     /* Botão danger do Flux (red-500 no claro, red-600 no escuro) com o vermelho do sistema. */
     --color-red-500: #BE1E2D;
@@ -103,7 +103,7 @@
 [data-flux-button] {
     transition-property: transform;
     transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-out);
+    transition-timing-function: var(--ease-spring);
 }
 [data-flux-button].h-10:not([data-flux-button-group] *) { border-radius: var(--radius-md); }
 [data-flux-button].h-6:not([data-flux-button-group] *) { border-radius: var(--radius-sm); }
@@ -134,7 +134,7 @@
     [data-flux-button][class~="bg-[var(--color-accent)]"]:hover:not(:disabled) { background-color: var(--color-accent-hover); }
     [data-flux-button][class~="hover:text-zinc-800"]:hover:not(:disabled) { color: var(--color-ink); }
 }
-[data-flux-button]:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }
+[data-flux-button]:is(:active, [data-pressed]):not(:disabled):not([aria-disabled="true"]) { transform: scale(.96); transition-timing-function: var(--ease-out); }
 [data-flux-button]:disabled,
 [data-flux-button][aria-disabled="true"] {
     opacity: .45;
@@ -238,6 +238,22 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     box-shadow: var(--shadow-1);
     color: var(--color-ink);
 }
+/* Indicador que desliza (resources/js/tab-indicator.js): com ele visível, o item ligado fica transparente e a pílula é o elemento do Blade. Os itens sobem acima dele (z-index) para o texto e o foco ficarem na frente. */
+[data-flux-radio-group-segmented] { position: relative; }
+[data-flux-radio-segmented] { position: relative; z-index: 1; }
+[data-tab-indicator] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    background-color: var(--color-surface);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-1);
+    pointer-events: none;
+    transform-origin: 0 0;
+}
+[data-tab-indicator]:not([hidden]) ~ [data-flux-radio-segmented][data-checked] {
+    background-color: transparent;
+    box-shadow: none;
+}
 [data-flux-radio-segmented] [data-flux-icon] { color: var(--color-ink-3); }
 [data-flux-radio-segmented][data-checked] [data-flux-icon] { color: var(--color-ink); }
 [data-flux-radio-segmented]:focus-visible {
@@ -326,11 +342,11 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     aside.sheet { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
     /* Painel lateral (flyout do Flux: `min-h-dvh`, `m-0`) vira folha embaixo: altura pelo conteúdo, até 90 % da tela, rolagem por dentro. A especificidade vence as utilidades do Flux. */
     [data-flux-modal] > dialog.sheet[data-flux-flyout] { min-height: 0; max-height: 90dvh; max-width: 40rem; margin: auto auto 0; }
-    /* Entrada de baixo para cima em duration-slow (docs/redesenho/01-tokens.md): o Flux só faz fade e escala. O arrasto (sheet-drag.js) escreve o transform inline e vence esta regra. */
-    [data-flux-modal] > dialog.sheet { transform: translateY(100%); transition: all var(--duration-base) ease-out allow-discrete; }
-    [data-flux-modal] > dialog.sheet[open] { transform: translateY(0); transition: all var(--duration-slow) ease-out allow-discrete; }
+    /* Entrada de baixo para cima em duration-medium (docs/redesenho/01-tokens.md): o Flux só faz fade e escala. O arrasto (sheet-drag.js) escreve o transform inline e vence esta regra. */
+    [data-flux-modal] > dialog.sheet { transform: translateY(100%); transition: all var(--duration-fast) ease-out allow-discrete; }
+    [data-flux-modal] > dialog.sheet[open] { transform: translateY(0); transition: all var(--duration-medium) ease-out allow-discrete; }
     @starting-style { [data-flux-modal] > dialog.sheet[open] { transform: translateY(100%); } }
-    aside.sheet { animation: sheet-in var(--duration-slow) ease-out; }
+    aside.sheet { animation: sheet-in var(--duration-medium) ease-out; }
     .sheet::before {
         content: "";
         position: absolute;
@@ -349,9 +365,9 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
 
 @keyframes sheet-in { from { transform: translateY(100%); } }
 
-/* Painel da transcrição do Histórico (de lg para cima): entra da direita em duration-slow, com a sombra do modal. */
+/* Painel da transcrição do Histórico (de lg para cima): entra da direita em duration-medium, com a sombra do modal. */
 @media (width >= 64rem) {
-    .history-panel { animation: panel-in var(--duration-slow) ease-out; box-shadow: var(--shadow-3); }
+    .history-panel { animation: panel-in var(--duration-medium) ease-out; box-shadow: var(--shadow-3); }
 }
 @keyframes panel-in { from { transform: translateX(100%); } }
 
@@ -638,10 +654,21 @@ ui-checkbox::before { content: ""; position: absolute; top: 50%; left: 50%; widt
    (resposta rápida não pisca). Abaixo de `lg` a Fila já saiu e o esqueleto entra na hora. O atraso fica em animation-delay: o reduced-motion
    só encurta a duração, então o atraso (que não é movimento) continua valendo. */
 [data-pending] > :not([data-pending-skeleton]) { opacity: 0.6; }
-#ticket-details[data-pending]:not(.sheet) { position: relative; }
-.pending-skeleton { animation: pending-skeleton-in 1ms linear 300ms backwards; }
+#ticket-details:not(.sheet) { position: relative; }
+.pending-skeleton:not([hidden]) { animation: pending-skeleton-in 1ms linear 300ms backwards; }
 @keyframes pending-skeleton-in { from { visibility: hidden; } }
-@media (max-width: 63.999rem) { .pending-skeleton { animation: none; } }
+@media (max-width: 63.999rem) { .pending-skeleton:not([hidden]) { animation: none; } }
+
+/* Esqueleto que sai (o conteúdo chegou): esmaece em vez de sumir seco, no mesmo lugar e tamanho. O display (inline do wire:loading e do x-show) e o
+   visibility (o [hidden] da conversa, que o preflight do Tailwind força a display:none !important) transitam como valores discretos: o
+   display só vira none no fim da transição, e até lá o visibility e o pointer-events mantêm o esqueleto sem clique. O reduced-motion encurta a transição para 0,01 ms (troca seca). */
+.skeleton-fade {
+    transition: opacity var(--duration-fast) var(--ease-out), display var(--duration-fast) allow-discrete, visibility var(--duration-fast) allow-discrete;
+}
+.skeleton-fade:is([hidden], [style*="display: none"], [wire\:loading\.delay\.longest]:not([style*="display"])) { opacity: 0; }
+.skeleton-fade[hidden] { visibility: hidden; pointer-events: none; }
+/* Entrada com fade só de lg para cima; abaixo, o esqueleto da conversa aparece na hora. */
+@media (min-width: 64rem) { @starting-style { .skeleton-fade { opacity: 0; } } }
 
 /* Barra de progresso do wire:navigate na cor de destaque do tema (o Livewire a lê desta variável; `html:root` vence o `:root` do style dele). O movimento já é zerado pelo reduced-motion abaixo. */
 html:root { --livewire-progress-bar-color: var(--color-accent); }
@@ -662,6 +689,8 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
     /* Folhas e diálogos entram sem transição nenhuma (o 0,01 ms acima ainda anima o Flux e o ::backdrop por um quadro). */
     [data-flux-modal] > dialog, [data-flux-modal] > dialog::backdrop, aside.sheet, .history-panel { transition: none !important; animation: none !important; }
 
+    [data-flux-button]:is(:active, [data-pressed]) { transform: none !important; }
+
     /* As View Transitions animam pseudo-elementos que o `*` acima não pega. */
     ::view-transition-group(*),
     ::view-transition-old(*),
@@ -678,9 +707,9 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
 .vt-talk-list { view-transition-name: talk-list; view-transition-group: contain; }
 ::view-transition-group-children(queue-list),
 ::view-transition-group-children(talk-list) { overflow: clip; }
-::view-transition-group(*) { animation-duration: 200ms; animation-timing-function: var(--ease-out); }
+::view-transition-group(*) { animation-duration: var(--duration-fast); animation-timing-function: var(--ease-out); }
 /* Bolha nova: só tem o lado novo, sobe 8 px com opacidade de 0 a 1. */
-::view-transition-new(*):only-child { animation: vt-bolha-nova 200ms var(--ease-out) both; }
+::view-transition-new(*):only-child { animation: vt-bolha-nova var(--duration-fast) var(--ease-out) both; }
 @keyframes vt-bolha-nova { from { opacity: 0; transform: translateY(8px); } }
 /* Nota nova de colega: o fundo âmbar sai de um tom mais forte em 1,2 s. Reduced-motion zera a animação (regra global). */
 [data-new-note] { animation: nota-nova 1200ms var(--ease-out) both; }
@@ -908,7 +937,7 @@ html:has([data-page-layout]) {
         background: linear-gradient(to right, transparent, var(--bubble-bg) 40%);
         opacity: 0;
         pointer-events: none;
-        transition: opacity var(--duration-base) var(--ease-out);
+        transition: opacity var(--duration-fast) var(--ease-out);
     }
     .bubble-menu::after, .float-btn::after {
         content: "";

@@ -5,5 +5,5 @@
 <p role="status" class="sr-only"><span wire:loading.delay.shorter wire:target="{{ $all }}">{{ $label }}</span></p>
 <div {{ $attributes->class('relative') }} wire:loading.delay.shorter.attr="aria-busy" wire:target="{{ $all }}">
     <div wire:loading.delay.shorter.class="opacity-60" wire:loading.delay.longest.class="invisible" wire:target="{{ $target }}">{{ $slot }}</div>
-    <div class="pointer-events-none absolute inset-0 overflow-hidden" wire:loading.delay.longest wire:target="{{ $target }}">{{ $skeleton }}</div>
+    <div class="skeleton-fade pointer-events-none absolute inset-0 overflow-hidden" wire:loading.delay.longest wire:target="{{ $target }}">{{ $skeleton }}</div>
 </div>

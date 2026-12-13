@@ -3,7 +3,8 @@
 
     {{-- Fixo ao rolar: abaixo da barra de cima no celular (`--top-bar-h` é 0 a partir de lg). --}}
     <div class="sticky top-(--top-bar-h) z-10 -mx-1 bg-surface px-1 py-2">
-        <flux:radio.group wire:model.live="period" variant="segmented" size="sm" aria-label="Período" class="w-fit" data-test="reports-period">
+        <flux:radio.group wire:model.live="period" variant="segmented" size="sm" aria-label="Período" class="w-fit" data-test="reports-period" x-data="tabIndicator">
+            <span data-tab-indicator aria-hidden="true" hidden wire:ignore></span>
             @foreach (\App\Livewire\Reports\Index::PERIODS as $value => $label)
                 <flux:radio :value="$value" :label="$label" />
             @endforeach

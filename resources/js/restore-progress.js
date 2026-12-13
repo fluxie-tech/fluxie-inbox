@@ -34,7 +34,7 @@ if (root) {
             bar.setAttribute('aria-valuenow', barra.now);
             bar.setAttribute('aria-valuetext', barra.text);
             fill.style.width = `${barra.width}%`;
-            fill.className = `h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${fills[state.status] ?? fills.running}`;
+            fill.className = `h-full rounded-full transition-[width] duration-(--duration-medium) motion-reduce:transition-none ${fills[state.status] ?? fills.running}`;
         }
 
         if (state.status !== 'running') {

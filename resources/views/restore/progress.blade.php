@@ -46,7 +46,7 @@
                                 <p data-stage-label class="text-sm font-medium text-ink">{{ $stage !== null && $status !== 'done' ? $stage['label'] : '' }}</p>
                             </div>
                             <div data-bar role="progressbar" aria-label="Andamento" aria-valuemin="0" aria-valuemax="{{ $stage['total'] ?? 0 }}" aria-valuenow="{{ $filled }}" aria-valuetext="{{ $barText }}" class="h-2 overflow-hidden rounded-full bg-line">
-                                <div data-bar-fill class="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none {{ match ($status) { 'done' => 'bg-ok', 'failed' => 'bg-danger', default => 'bg-accent' } }}" style="width: {{ $stage === null ? 0 : round($filled / $stage['total'] * 100) }}%"></div>
+                                <div data-bar-fill class="h-full rounded-full transition-[width] duration-(--duration-medium) motion-reduce:transition-none {{ match ($status) { 'done' => 'bg-ok', 'failed' => 'bg-danger', default => 'bg-accent' } }}" style="width: {{ $stage === null ? 0 : round($filled / $stage['total'] * 100) }}%"></div>
                             </div>
                         </div>
 

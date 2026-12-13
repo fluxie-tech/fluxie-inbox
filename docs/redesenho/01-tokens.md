@@ -8,7 +8,7 @@ O código pronto está em `resources/css/redesenho-tokens.css`. Este arquivo exp
 2. **`@theme { … }`:** substitui o bloco `@theme` inteiro. Os nomes antigos continuam todos. Entram estes novos:
    - `line-strong`, `accent-hover`, `ok-soft`, `danger-soft`, `bot-soft`;
    - `chart-1…6` e `heat-0…5`;
-   - `radius-*`, `shadow-1…3`, `duration-fast` e `duration-slow`.
+   - `radius-*`, `shadow-1…3`, `duration-fast` e `duration-medium`.
 3. **`@layer theme { .dark { … } }`:** substitui o bloco `.dark` atual.
 4. **Etiquetas:** substitua as linhas `.tag-*` atuais pelas 12 do arquivo e acrescente `case OLIVA = 'oliva';` em `App\Enums\TagColor`. Ele entra antes de `ARDOSIA`, para a ordem das amostras ficar igual à do canvas. Confira se o seletor de cor de etiqueta (Configuração › Etiquetas) lista o tom novo.
 5. **Categorias da Automação:** troque os 12 valores `--flow-cat-*`. Fala (violeta) e Ação (petróleo) deixam de se confundir com o azul de seleção.
@@ -170,7 +170,7 @@ Números (hora, contador, telefone, tabela) usam `tabular-nums`. A monoespaçada
   - `shadow-3`: diálogo, toast, folha do celular.
 - **Movimento:**
   - `duration-fast` 120 ms: hover e pressionar;
-  - `duration-base` 200 ms: card que sobe na Fila, bolha nova, toast;
-  - `duration-slow` 320 ms: diálogo e folha entrando.
+  - `duration-fast` 200 ms: card que sobe na Fila, bolha nova, toast;
+  - `duration-medium` 320 ms: diálogo e folha entrando.
   - Curva: `ease-out`.
   - A regra global de `prefers-reduced-motion` continua. “Digitando…” fica parado e o skeleton para de brilhar.

@@ -351,7 +351,7 @@ class ThemeTokensTest extends TestCase
     public function test_movimento_reduzido_zera_transicoes(): void
     {
         $this->assertStringContainsString('@media (prefers-reduced-motion: reduce)', $this->css());
-        $this->assertStringContainsString('--duration-base: 200ms', $this->css());
+        $this->assertStringContainsString('--duration-fast: 200ms', $this->css());
     }
 
     public function test_cada_fundo_de_token_tem_texto_proprio_com_contraste(): void
