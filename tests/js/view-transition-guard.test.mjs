@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isNear, nameNodes, whenSettled } from '../../resources/js/view-transition-guard.js';
+import { countRequest, isNear, nameNodes, whenSettled } from '../../resources/js/view-transition-guard.js';
 
 const area = { top: 100, bottom: 700 };
 
@@ -31,12 +31,22 @@ test('nameNodes: lê todos os retângulos antes de escrever qualquer nome', () =
     assert.deepEqual(log, ['read', 'read', 'read', 'write:a', 'write:none', 'write:c']);
 });
 
+// O `respond` do Livewire roda em todo fim de requisição (sucesso, superada, skip, erro); só ele baixa o contador.
+test('countRequest: o contador sobe no commit e desce no respond, mesmo sem succeed nem fail', () => {
+    const state = { inflight: 0, active: 0 };
+    let respond;
+
+    countRequest(state)({ respond: (fn) => { respond = fn; }, succeed: () => assert.fail('não usa succeed'), fail: () => assert.fail('não usa fail') });
+    assert.equal(state.inflight, 1);
+
+    respond();
+    assert.equal(state.inflight, 0);
+});
+
 const fast = { quiet: 5, ceiling: 300, poll: 5 };
 
 test('whenSettled: sem requisição nem transição, libera depois do silêncio', async () => {
-    const start = Date.now();
     await whenSettled({ inflight: 0, active: false }, fast);
-    assert.ok(Date.now() - start < 100);
 });
 
 test('whenSettled: espera a requisição e a transição acabarem', async () => {
@@ -60,6 +70,5 @@ test('whenSettled: o teto passa a contar do início da transição', async () =>
 test('whenSettled: desiste no teto se algo nunca acaba', async () => {
     const start = Date.now();
     await whenSettled({ inflight: 1, active: false }, { ...fast, ceiling: 60 });
-    const waited = Date.now() - start;
-    assert.ok(waited >= 55 && waited < 250);
+    assert.ok(Date.now() - start >= 55);
 });

@@ -10,6 +10,8 @@ document.addEventListener('alpine:init', () => {
         remember(event) {
             const button = event.target.closest('[data-move-id]');
             this.saved = button ? { id: button.dataset.moveId, dir: button.dataset.moveDir } : null;
+            // Sem mudança na lista (botão na ponta) o clique não deve deixar o botão guardado para a próxima mutação.
+            if (this.saved) setTimeout(() => { this.saved = null; }, 3000);
         },
         restore() {
             if (this.saved === null || document.activeElement !== document.body) return;

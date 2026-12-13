@@ -73,7 +73,7 @@ class Queue extends Component
 
     /** Já houve um desenho: o primeiro nunca anima (a lista vazia de antes não é "tudo entrou"). */
     #[Locked]
-    public bool $drawn = false;
+    public bool $hasDrawn = false;
 
     /** Digest (`QueueDigest`) do que foi desenhado por último; vazio na aba Encerrados. Só o servidor escreve. */
     #[Locked]
@@ -303,11 +303,11 @@ class Queue extends Component
 
         // A View Transition só corre com 1 a 20 mudanças na lista; a conta usa os ids que a Fila já tem, sem consulta nova.
         $changes = ListChange::count($this->drawnIds, $ids);
-        if (! $this->drawn || $changes < 1 || $changes > self::MAX_ANIMATED_CHANGES) {
+        if (! $this->hasDrawn || $changes < 1 || $changes > self::MAX_ANIMATED_CHANGES) {
             $this->skipTransition();
         }
 
-        $this->drawn = true;
+        $this->hasDrawn = true;
         $this->drawnIds = $ids;
         $this->unreadIds = array_values(array_map(intval(...), $drawn->filter(fn (Ticket $t): bool => $t->getAttribute('unread') > 0)->modelKeys()));
 

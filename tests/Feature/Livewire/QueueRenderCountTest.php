@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** O que a Fila mostra depois dos eventos em tempo real: visibilidade por setor, selo de não lidas, espera, ordem e etiquetas. */
@@ -161,6 +162,33 @@ class QueueRenderCountTest extends TestCase
 
         $html = $queue->html();
         $this->assertLessThan(strpos($html, 'ticket-'.$old->id), strpos($html, 'ticket-'.$new->id));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function eventosQueNaoMudamNada(): array
+    {
+        return [
+            'ticket de outro setor, que a Fila não mostra' => ['ignorado'],
+            'mensagem de entrada, que espera o ticket.updated' => ['entrada'],
+            'ticket atualizado com os mesmos dados' => ['dados iguais'],
+            'visto de ticket sem selo de não lida' => ['visto sem selo'],
+        ];
+    }
+
+    #[DataProvider('eventosQueNaoMudamNada')]
+    public function test_evento_que_nao_muda_o_que_a_fila_mostra_nao_redesenha(string $caso): void
+    {
+        [$queue, $t, $u] = $this->scene();
+        $fora = $this->ticket(['sector_id' => $this->other->id]);
+
+        $depois = match ($caso) {
+            'ignorado' => $queue->dispatch(self::UPDATED, ['ticket_id' => $fora->id]),
+            'entrada' => $this->created($queue, $u->id, $this->inbound($u)->id, 'in'),
+            'dados iguais' => $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]),
+            'visto sem selo' => $queue->dispatch(self::SEEN, ['ticket_id' => $u->id]),
+        };
+
+        $this->assertArrayNotHasKey('html', $depois->effects);
     }
 
     public function test_etiqueta_renomeada_aparece_na_fila(): void

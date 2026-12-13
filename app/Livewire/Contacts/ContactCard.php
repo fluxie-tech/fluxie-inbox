@@ -46,6 +46,9 @@ class ContactCard extends Component
     #[Locked]
     public bool $readonly = false;
 
+    /** Só tirar a etiqueta e desfazer movem os chips; adicionar e qualquer outra releitura pulam a transição. */
+    private bool $moveChips = false;
+
     public function mount(int $contactId, bool $compact = false, bool $readonly = false, ?int $currentTicketId = null): void
     {
         $this->currentTicketId = $currentTicketId;
@@ -149,9 +152,6 @@ class ContactCard extends Component
 
         $resync($this->contact());
     }
-
-    /** Só tirar a etiqueta e desfazer movem os chips; adicionar e qualquer outra releitura pulam a transição. */
-    private bool $moveChips = false;
 
     public function addTag(int $tagId, ContactTags $tags): void
     {

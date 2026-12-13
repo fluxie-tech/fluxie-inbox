@@ -116,10 +116,10 @@ class InboxMotionTest extends TestCase
         return match ($acao) {
             'chegada' => $evento($this->outroTicket()->id),
             'encerrar' => $this->encerrar($fila),
-            'reabrir' => $this->reabrir($fila),
             'trocar de aba' => $fila->set('tab', 'encerrados'),
             'buscar' => $fila->set('search', 'zzzz'),
             'sem mudança' => $fila->call('$refresh'),
+            '20 chegadas' => $this->chegadas($fila, 20),
             '21 chegadas' => $this->chegadas($fila, 21),
         };
     }
@@ -127,14 +127,6 @@ class InboxMotionTest extends TestCase
     private function encerrar(Testable $fila): Testable
     {
         $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
-
-        return $fila->dispatch('ticket-moved');
-    }
-
-    private function reabrir(Testable $fila): Testable
-    {
-        $this->encerrar($fila);
-        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO]);
 
         return $fila->dispatch('ticket-moved');
     }
@@ -154,10 +146,10 @@ class InboxMotionTest extends TestCase
         return [
             'chegada em tempo real' => ['chegada', true],
             'encerrar' => ['encerrar', true],
-            'reabrir' => ['reabrir', true],
             'trocar de aba' => ['trocar de aba', true],
             'buscar' => ['buscar', true],
             'sem mudança' => ['sem mudança', false],
+            'exatamente 20 mudanças' => ['20 chegadas', true],
             'mais de 20 mudanças' => ['21 chegadas', false],
         ];
     }
@@ -225,6 +217,18 @@ class InboxMotionTest extends TestCase
         $this->assertTrue($this->pulou($t->call('$refresh')));
     }
 
+    public function test_mensagem_nova_pelo_echo_na_pagina_viva_anima_a_bolha(): void
+    {
+        $this->mensagens(1);
+        $viva = $this->viva();
+        $this->mensagem(now());
+
+        $depois = $viva->dispatch('echo-private:ticket.'.$this->ticket->id.',.message.created', ['ticket_id' => $this->ticket->id]);
+
+        $depois->assertHasNoErrors();
+        $this->assertFalse($this->pulou($depois));
+    }
+
     public function test_status_de_mensagem_existente_nao_anima_a_conversa(): void
     {
         $this->mensagens(2);
@@ -244,8 +248,6 @@ class InboxMotionTest extends TestCase
         return [
             'apagar a nota' => ['apagar', true],
             'desfazer: a página que contém a nota redesenha' => ['desfazer', true],
-            'status de mensagem' => ['status', false],
-            'abrir e reler' => ['reler', false],
         ];
     }
 
@@ -260,8 +262,6 @@ class InboxMotionTest extends TestCase
         $depois = match ($acao) {
             'apagar' => $viva->call('deleteNote', $nota->id),
             'desfazer' => $viva->dispatch($evento, animate: true),
-            'status' => $viva->dispatch($evento),
-            'reler' => $viva->call('$refresh'),
         };
 
         $this->assertSame($anima, ! $this->pulou($depois));

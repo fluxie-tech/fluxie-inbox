@@ -295,7 +295,7 @@ class ContactCardTagsTest extends TestCase
             'remover' => $card->call('removeTag', $tag->id),
             'desfazer' => $card->call('undoRemove', $this->contact->id, $outra->id),
             'adicionar' => $card->call('addTag', $outra->id),
-            'atualizar' => $card->dispatch('realtime-reconnected'),
+            'atualizar' => $card->dispatch('echo-private:inbox,.ticket.updated', ['ticket_id' => 0, 'contact_id' => $this->contact->id]),
             'reler' => $card->call('$refresh'),
         };
 

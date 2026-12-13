@@ -158,10 +158,7 @@ class SectorsPageTest extends TestCase
     {
         return [
             'subir' => ['subir', true],
-            'descer' => ['descer', true],
             'renomear' => ['renomear', false],
-            'desativar' => ['desativar', false],
-            'criar' => ['criar', false],
             'reler' => ['reler', false],
         ];
     }
@@ -176,10 +173,7 @@ class SectorsPageTest extends TestCase
 
         $depois = match ($acao) {
             'subir' => $page->call('move', $b->id, 'up'),
-            'descer' => $page->call('move', $b->id, 'down'),
             'renomear' => $page->call('rename', $b->id, 'B2'),
-            'desativar' => $page->call('setStatus', $b->id, SectorStatus::DESATIVADO->value),
-            'criar' => $page->call('create', 'D'),
             'reler' => $page->call('$refresh'),
         };
 

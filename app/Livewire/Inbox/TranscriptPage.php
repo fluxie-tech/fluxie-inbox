@@ -62,12 +62,16 @@ class TranscriptPage extends Component
      */
     public function getListeners(): array
     {
-        return $this->to === null ? ['echo-private:ticket.'.$this->ticketId.',.message.created' => 'refreshPage'] : [];
+        return $this->to === null ? ['echo-private:ticket.'.$this->ticketId.',.message.created' => 'messageArrived'] : [];
     }
 
     /** A nota apagada e a restaurada movem a lista: é a única releitura que anima sem mensagem nova (o `Transcript::restoreNote` pede). */
     private bool $moveNotes = false;
 
+    /** O Echo manda o payload como primeiro parâmetro: o método não o recebe, o render já relê a mensagem nova. */
+    public function messageArrived(): void {}
+
+    /** O aviso do casco (`animate` vem por nome, só no desfazer da nota). */
     #[On('transcript-page.{ticketId}.{pageId}')]
     public function refreshPage(bool $animate = false): void
     {

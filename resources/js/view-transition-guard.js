@@ -41,6 +41,14 @@ export function nameNodes(nodes, area) {
     });
 }
 
+/** Hook `commit` do Livewire: conta a requisição até o `respond`, que roda em todo fim (sucesso, superada, skip, cancelada, erro, falha de rede). */
+export function countRequest(current) {
+    return ({ respond }) => {
+        current.inflight += 1;
+        respond(() => { current.inflight -= 1; });
+    };
+}
+
 function nameOnlyVisible() {
     const area = document.querySelector('.vt-queue-list')?.getBoundingClientRect();
     if (! area) return;
@@ -53,16 +61,14 @@ if (typeof document !== 'undefined' && typeof document.startViewTransition === '
 
     // O Livewire nomeia todo [wire:transition] antes de chamar e de novo dentro do update; aqui o nome dos cards longe vira none nos dois momentos.
     document.startViewTransition = (arg) => {
-        const config = typeof arg === 'function' ? { update: arg } : arg;
         nameOnlyVisible();
 
-        const transition = original({
-            ...config,
-            update: async () => {
-                await config.update?.();
-                nameOnlyVisible();
-            },
-        });
+        // O Livewire tenta primeiro a forma com objeto e, se o navegador a recusa, a com função: cada uma é repassada na mesma forma.
+        const wrap = (update) => async () => {
+            await update?.();
+            nameOnlyVisible();
+        };
+        const transition = typeof arg === 'function' ? original(wrap(arg)) : original({ ...arg, update: wrap(arg.update) });
 
         state.active += 1;
         transition.finished.catch(() => {}).finally(() => { state.active -= 1; });
@@ -70,11 +76,7 @@ if (typeof document !== 'undefined' && typeof document.startViewTransition === '
         return transition;
     };
 
-    const hookCommit = () => window.Livewire.hook('commit', ({ succeed, fail }) => {
-        state.inflight += 1;
-        succeed(() => { state.inflight -= 1; });
-        fail(() => { state.inflight -= 1; });
-    });
+    const hookCommit = () => window.Livewire.hook('commit', countRequest(state));
     window.Livewire ? hookCommit() : document.addEventListener('livewire:init', hookCommit, { once: true });
 
     const released = new WeakSet();
