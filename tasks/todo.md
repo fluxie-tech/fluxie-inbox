@@ -2887,3 +2887,11 @@ Plano: `tasks/plan.md`, seção "Ideia 7" (decisões, tabela do texto e P1 a P3)
 ### Checkpoint AV (124 e 125), final da Ideia 7
 - [ ] `revisor` (Opus) no diff da PR, com `doubt-driven-development` em 118, 119, 120 e 122 (origem, conta, texto ao cliente, setor).
 - [ ] Abrir a PR quando o dono pedir.
+
+## Correções da revisão (Ideia 7)
+- [x] I-1: `{{espera}}` vira "a partir de {próxima abertura}" quando a mediana em expediente atravessa o fechamento (`BotEffects::closesWithin`; cenários 17:55, antes do almoço, meio do expediente; teste do efeito no `LiveEffectsTest`).
+- [x] M-1: o teste do aviso de encaminhamento ganhou um setor lento (Suporte); trocar o setor entregue pela empresa inteira derruba o teste (conferido por mutação).
+- [x] M-2: plano diz Redis em produção.
+- [x] M-3: plano, `docs/redesenho/04-ideias.md` (seção 7) e `docs/automacao-e-ia.md` registram que `PanelEcho::match` e `StoreInbound` também precisam olhar a origem quando a IA vier (nada implementado).
+- [x] M-4 (decidido pela sessão, a confirmar com o dono): `DefaultWorkflow` usa `{{espera}}` no aviso da fila; só instalação nova, fluxos salvos não mudam.
+- [x] M-5: degraus mantidos (1, 5, 10, 15, 30, 60 min), como na especificação.
