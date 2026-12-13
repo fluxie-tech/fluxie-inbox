@@ -89,11 +89,11 @@ Regras para todas as tarefas: o design fica idêntico (cor, espaço, tipografia,
 **Descrição:** (item 02) reaproveitar a diretiva da tarefa 4, sem lógica nova, no período de Relatórios (`reports/index.blade.php:6`) e na Densidade (`account/queue-density.blade.php:3`, na tela Aparência). As abas da Auditoria são links e ficam fora.
 
 **Critérios de aceite:**
-- [ ] As duas telas têm o mesmo deslize da Fila, com mouse, toque e setas
-- [ ] Trocar o período com a resposta do servidor lenta (throttling no DevTools) não deixa o indicador em lugar errado
+- [x] As duas telas têm o mesmo deslize da Fila, com mouse, toque e setas
+- [x] Trocar o período com a resposta do servidor lenta (throttling no DevTools) não deixa o indicador em lugar errado
 
 **Verificação:**
-- [ ] Chrome: Relatórios e Configurações › Aparência, nas 6 situações
+- [x] Chrome: Relatórios e Configurações › Aparência, nas 6 situações
 
 **Testes que mudam:** nenhum.
 **Depende de:** 4

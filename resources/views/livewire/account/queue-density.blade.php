@@ -1,6 +1,7 @@
 <div>
     @if ($variant === 'segmented')
-        <flux:radio.group variant="segmented" size="sm" wire:model.live="density" aria-label="Densidade da Fila" class="sm:w-fit" data-test="queue-density-segmented">
+        <flux:radio.group variant="segmented" size="sm" wire:model.live="density" aria-label="Densidade da Fila" class="sm:w-fit" data-test="queue-density-segmented" x-data="tabIndicator">
+            <span data-tab-indicator aria-hidden="true" hidden wire:ignore></span>
             <flux:radio value="confortavel">Confortável</flux:radio>
             <flux:radio value="compacto">Compacto</flux:radio>
         </flux:radio.group>
