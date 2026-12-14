@@ -122,6 +122,13 @@ jobs:
         if: steps.tested.outputs.tested != 'true'
         run: composer ci:tests
 
+      # CONSTRAINTS.md: linhas alteradas no mínimo 80 % cobertas, lidas do Cobertura que a suíte acima já gerou. Só avisa até
+      # 2026-12-28 (decisão do dono em 14/12); depois tirar o continue-on-error. HEAD^1 do merge commit é a base do PR.
+      - name: Coverage of changed lines
+        if: github.event_name == 'pull_request' && steps.tested.outputs.tested != 'true'
+        continue-on-error: true
+        run: pipx run diff-cover==12.0.0 storage/logs/cobertura.xml --compare-branch=HEAD^1 --fail-under=80
+
       # Registro para o push da main (passo already-tested). Só vale se o run inteiro terminar verde, o que o lookup confere.
       - name: Record tested tree
         if: github.event_name == 'pull_request'
@@ -147,6 +154,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      pull-requests: read
 
     steps:
       - name: Checkout code
@@ -226,6 +234,21 @@ jobs:
         run: |
           files=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- database/migrations)
           [ -z "$files" ] || node .github/scripts/migration-guard.mjs $files
+
+      # CONSTRAINTS.md, piso: supressão nova, teste pulado ou asserção removida, stub, catch vazio, régua afrouxada. Bloqueia.
+      # Mudar o CONSTRAINTS.md é decisão do dono: com o rótulo regua-aprovada na PR, a mudança dele só avisa; o resto do piso segue bloqueando.
+      # Os rótulos são lidos na hora (não do evento), para um re-run depois de pôr o rótulo valer.
+      - name: Floor guard
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          approved=""
+          if gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name' | grep -qx regua-aprovada; then
+            approved="--constraints-approved"
+          fi
+          node .github/scripts/floor-guard.mjs --base HEAD^1 $approved
   # Separado dos testes: um aviso de segurança novo não deve reprovar um PR que não tem relação com ele.
   audit:
     runs-on: ubuntu-26.04

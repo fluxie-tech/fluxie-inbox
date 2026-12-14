@@ -460,7 +460,7 @@ O card da Fila é uma linha reta, sem canto: a lista inteira é um bloco com div
 
 ## Components
 
-O mapa, com Flux ou próprio (histórico do pacote), está em `docs/redesenho/02-componentes.md`. O sistema usa o Flux grátis e só cria
+O mapa, com Flux ou próprio (histórico do pacote), está em `docs/arquivo/2026-12-redesenho/02-componentes.md`. O sistema usa o Flux grátis e só cria
 componente próprio quando o Flux grátis não tem; o próprio é estilizado por tokens e fica em `resources/views/components`.
 
 ### Buttons

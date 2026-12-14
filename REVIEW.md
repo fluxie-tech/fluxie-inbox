@@ -1,6 +1,6 @@
 # Instruções de revisão
 
-Responda em português. O plano em vigor está em `docs/plano-revisao-2026-12.md`.
+Responda em português.
 
 ## O que é Important aqui
 Reserve Important para o que quebra comportamento, vaza dado de outro setor/usuário, pula autorização (Policy, `readableBy`, `can:`) ou perde mensagem do WhatsApp.

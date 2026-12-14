@@ -83,3 +83,21 @@ jobs:
           target: 'https://staging.inbox.fluxie.com.br'
           allow_issue_writing: false
           fail_action: false
+
+      # CONSTRAINTS.md: LCP até 2500 ms e CLS até 0.1 no login do staging (a única página sem sessão), mediana de 3 rodadas.
+      # Só avisa até 2026-12-28 (decisão do dono em 14/12); os valores vão para o resumo do job.
+      - name: Lighthouse of the staging login
+        continue-on-error: true
+        run: |
+          for i in 1 2 3; do
+            npx --yes lighthouse@13.8.0 https://staging.inbox.fluxie.com.br/login --only-categories=performance \
+              --output=json --output-path="lh-$i.json" --chrome-flags="--headless=new --no-sandbox" --quiet
+          done
+          node -e '
+            const fs = require("fs");
+            const runs = [1, 2, 3].map((i) => JSON.parse(fs.readFileSync("lh-" + i + ".json", "utf8")).audits);
+            const median = (k) => runs.map((a) => a[k].numericValue).sort((x, y) => x - y)[1];
+            const lcp = median("largest-contentful-paint"), cls = median("cumulative-layout-shift");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "Lighthouse /login: LCP " + Math.round(lcp) + " ms, CLS " + cls.toFixed(3) + "\n");
+            process.exit(lcp > 2500 || cls > 0.1 ? 1 : 0);
+          '

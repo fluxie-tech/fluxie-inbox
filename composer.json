@@ -98,11 +98,29 @@
             "@php artisan test --parallel"
         ],
         "coverage": [
-            "@php artisan test --parallel --coverage --min=80"
+            "@php artisan test --parallel --coverage --min=80 --coverage-cobertura=storage/logs/cobertura.xml"
         ],
         "security:audit": [
             "composer audit --locked --no-interaction",
             "node .github/scripts/npm-audit.mjs"
+        ],
+        "check:fast": [
+            "pint --test --dirty",
+            "gitleaks git --redact --no-banner --log-opts=origin/main..HEAD .",
+            "gitleaks git --pre-commit --redact --no-banner .",
+            "node .github/scripts/floor-guard.mjs"
+        ],
+        "check:task": [
+            "@check:fast",
+            "@types:check",
+            "node .github/scripts/affected-tests.mjs"
+        ],
+        "check:full": [
+            "Composer\\Config::disableProcessTimeout",
+            "@ci:check",
+            "node --test tests/js",
+            "@security:audit",
+            "node .github/scripts/floor-guard.mjs"
         ],
         "test": [
             "@php artisan config:clear --ansi",

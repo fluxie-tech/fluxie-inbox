@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Guarda das expressões de atributo Alpine/Livewire: o build CSP do Alpine (`livewire.csp.js`) não avalia strings e só aceita um
- * subconjunto (ver docs/superpowers/specs/2026-11-12-csp-sem-unsafe-eval-design.md). Este teste varre `resources/views` e falha com
+ * subconjunto (ver docs/arquivo/2026-10-superpowers/specs/2026-11-12-csp-sem-unsafe-eval-design.md). Este teste varre `resources/views` e falha com
  * arquivo:linha para qualquer expressão fora dele, para que a chave `LIVEWIRE_CSP_SAFE` possa ficar ligada.
  */
 class AlpineCspSubsetTest extends TestCase

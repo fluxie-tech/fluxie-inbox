@@ -2,7 +2,7 @@
 
 O banco (conversas, tickets, contatos, usuários e configuração) é copiado todo dia para o RustFS e pode ser restaurado pela tela.
 Os anexos ficam fora: já estão no RustFS e a empresa os puxa por rclone. Desenho:
-`docs/superpowers/specs/2026-11-12-backup-banco-design.md` (backup) e `2026-11-12-restauracao-banco-design.md` (restauração).
+`docs/arquivo/2026-10-superpowers/specs/2026-11-12-backup-banco-design.md` (backup) e `2026-11-12-restauracao-banco-design.md` (restauração).
 
 ## O que existe
 
