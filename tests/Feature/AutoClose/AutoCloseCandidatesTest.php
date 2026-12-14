@@ -12,6 +12,9 @@ use App\Services\AutoClose\AutoCloseCandidates;
 use App\Settings\AutoCloseSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** O pré-filtro em SQL sozinho (o relógio e o comando só o veem depois dele). */
@@ -49,6 +52,52 @@ class AutoCloseCandidatesTest extends TestCase
     private function ids(): array
     {
         return (new AutoCloseCandidates)->ids(CarbonImmutable::now(), AutoCloseSettings::snapshot());
+    }
+
+    /** Cria o vencido e mais `$total - 1` cópias em massa (contatos, chamados e mensagens por inserção direta, sem fábrica um a um). */
+    private function overdueInBulk(int $total): void
+    {
+        $template = $this->overdue();
+        $ticket = collect($template->getAttributes())->except('id', 'protocol');
+        $message = collect(Message::query()->where('ticket_id', $template->id)->firstOrFail()->getAttributes())->except('id');
+        $now = now();
+
+        DB::table('contacts')->insert(array_map(
+            fn (int $i): array => ['wa_id' => "bulk-{$i}", 'created_at' => $now, 'updated_at' => $now],
+            range(1, $total - 1),
+        ));
+        $contacts = DB::table('contacts')->where('wa_id', 'like', 'bulk-%')->pluck('id');
+
+        DB::table('tickets')->insert($contacts->map(fn (mixed $id): array => $ticket->merge(['contact_id' => $id])->all())->all());
+        $ids = Ticket::query()->where('id', '>', $template->id)->pluck('id');
+
+        foreach ($ids->chunk(200) as $chunk) {
+            DB::table('messages')->insert($chunk->map(fn (mixed $id): array => $message->merge(['ticket_id' => $id, 'wa_message_id' => (string) Str::uuid()])->all())->all());
+        }
+    }
+
+    /** @return array<string, array{int}> */
+    public static function lotes(): array
+    {
+        return [
+            'mais candidatos que o lote' => [AutoCloseCandidates::LIMIT + 1],
+            'menos candidatos que o lote' => [3],
+            'exatamente o lote' => [AutoCloseCandidates::LIMIT],
+        ];
+    }
+
+    #[DataProvider('lotes')]
+    public function test_rodadas_sucessivas_cobrem_todos_os_candidatos(int $total): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::now());
+        $this->overdueInBulk($total);
+        $all = Ticket::query()->orderBy('id')->pluck('id')->all();
+
+        $first = $this->ids();
+        $second = $this->ids();
+
+        $this->assertCount(min($total, AutoCloseCandidates::LIMIT), $first);
+        $this->assertEqualsCanonicalizing($all, array_values(array_unique([...$first, ...$second])));
     }
 
     public function test_vencido_entra_e_o_marcado_nao_fecha_sozinho_fica_de_fora(): void

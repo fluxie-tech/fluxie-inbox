@@ -52,14 +52,14 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 
 ## PR B: encerramento automático justo (E4), branch `fix/encerramento-lote-cursor`
 
-## Tarefa 3: Cursor no lote do AutoCloseCandidates [testes] [doubt]
+## Tarefa 3 (concluída): Cursor no lote do AutoCloseCandidates [testes] [doubt]
 
 **Descrição:** TDD. Primeiro o teste vermelho: com `LIMIT + 1` chamados vencidos (inserção em massa, sem fábrica um a um, para ficar rápido) e o relógio parado (`CarbonImmutable::now()` fixo), duas chamadas seguidas de `ids()` precisam cobrir todos. Hoje a segunda devolve os mesmos 500 e o último fica de fora: o teste falha. Depois a correção em `AutoCloseCandidates::ids()`: lê o cursor (`Cache`, chave `auto-close:cursor`, sem expirar), filtra `tickets.id > cursor`, ordena por `tickets.id` e busca `LIMIT + 1`, devolvendo só `LIMIT`. Se veio o `LIMIT + 1`-ésimo, grava como cursor o último id devolvido; senão, apaga o cursor. Não usar "lote cheio" como critério: com exatamente `LIMIT` candidatos ele gravaria o cursor e a rodada seguinte viria vazia. O comentário da classe explica a volta ao início e o custo (com mais de 500 candidatos, quem ficou sem vaga de aviso ou despedida, ou com o lock do bot ocupado, espera a volta do cursor). Justificativa da escolha em `tasks/plan.md` (E4).
 
 **Critérios de aceite:**
-- [ ] Teste novo com data provider em `AutoCloseCandidatesTest`. Cenário "mais candidatos que o lote": a 1ª rodada devolve `LIMIT` ids, e a 1ª e a 2ª juntas cobrem todos os `LIMIT + 1`. Cenários "menos que o lote" e "exatamente `LIMIT`": duas rodadas seguidas devolvem o mesmo conjunto completo (o segundo pega a rodada vazia de um critério "lote cheio"). O primeiro cenário falha antes da correção (registrar a saída vermelha no relatório)
-- [ ] Com até `LIMIT` candidatos o resultado é idêntico ao de hoje: `tests/Feature/AutoClose/*` e `tests/Feature/Console/CloseInactiveTicketsTest.php` verdes **sem alteração**. Se algum precisar mudar, parar e chamar o `revisor-de-testes`
-- [ ] Perder o cursor (cache vazio) só recomeça do id 0; nenhuma coluna nova, nenhuma escrita por chamado
+- [x] Teste novo com data provider em `AutoCloseCandidatesTest`. Cenário "mais candidatos que o lote": a 1ª rodada devolve `LIMIT` ids, e a 1ª e a 2ª juntas cobrem todos os `LIMIT + 1`. Cenários "menos que o lote" e "exatamente `LIMIT`": duas rodadas seguidas devolvem o mesmo conjunto completo (o segundo pega a rodada vazia de um critério "lote cheio"). O primeiro cenário falha antes da correção (registrar a saída vermelha no relatório)
+- [x] Com até `LIMIT` candidatos o resultado é idêntico ao de hoje: `tests/Feature/AutoClose/*` e `tests/Feature/Console/CloseInactiveTicketsTest.php` verdes **sem alteração**. Se algum precisar mudar, parar e chamar o `revisor-de-testes`
+- [x] Perder o cursor (cache vazio) só recomeça do id 0; nenhuma coluna nova, nenhuma escrita por chamado
 
 **Verificação:**
 - [ ] `php artisan test --filter AutoCloseCandidatesTest` vermelho antes e verde depois

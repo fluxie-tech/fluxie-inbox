@@ -8,14 +8,23 @@ use App\Models\Message;
 use App\Models\Ticket;
 use App\Settings\AutoCloseSnapshot;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Os chamados que a rotina do encerramento automático olha numa rodada. É um pré-filtro em SQL que nunca deixa de fora um
  * chamado vencido; quem decide de verdade é o `AutoCloseClock`.
+ *
+ * Com mais de `LIMIT` candidatos o lote anda por cursor (último id devolvido, no cache, sem expirar): a rodada seguinte
+ * começa depois dele e, ao esgotar a lista, volta ao início. Assim um chamado recusado de forma persistente (por exemplo
+ * pelo horário de atendimento) não prende os de id maior. O custo: quem ficou sem vaga de aviso ou despedida, ou com o lock
+ * do bot ocupado, espera o cursor dar a volta (no máximo ⌈N/LIMIT⌉ rodadas). Perder a chave só recomeça do id 0. Com até
+ * `LIMIT` candidatos toda rodada começa do zero e nada muda.
  */
 class AutoCloseCandidates
 {
     public const LIMIT = 500;
+
+    private const CURSOR_KEY = 'auto-close:cursor';
 
     /** @return array<int, int> */
     public function ids(CarbonImmutable $now, AutoCloseSnapshot $config): array
@@ -34,7 +43,9 @@ class AutoCloseCandidates
         // Só entra quem tem a última mensagem que conta nossa. Com marca de aviso válida (posterior a ela) só importa o prazo Y
         // desde o aviso; sem marca, o prazo X desde a mensagem. Os minutos corridos nunca passam dos de expediente, então este
         // corte nunca exclui quem o relógio daria como vencido (o horário de atendimento só adia o vencimento).
-        return Ticket::query()
+        $cursor = Cache::integer(self::CURSOR_KEY, 0);
+
+        $ids = Ticket::query()
             ->joinLateral($lastCounting, 'lm')
             ->whereIn('tickets.status', [TicketStatus::PENDENTE->value, TicketStatus::EM_ATENDIMENTO->value])
             ->whereNull('tickets.auto_close_paused_at')
@@ -47,10 +58,24 @@ class AutoCloseCandidates
             ->where(fn ($query) => $query
                 ->where('tickets.status', TicketStatus::EM_ATENDIMENTO->value)
                 ->orWhereDoesntHave('botSession', fn ($session) => $session->active()->whereNotNull('expires_at')))
+            ->where('tickets.id', '>', $cursor)
             ->orderBy('tickets.id')
-            ->limit(self::LIMIT)
+            ->limit(self::LIMIT + 1)
             ->get(['tickets.id'])
             ->map(fn (Ticket $ticket): int => $ticket->id)
             ->all();
+
+        // Veio o LIMIT+1-ésimo: ainda há candidatos depois, o cursor guarda onde parou. Senão a próxima rodada recomeça do início.
+        $batch = array_slice($ids, 0, self::LIMIT);
+
+        if (count($ids) <= self::LIMIT) {
+            Cache::forget(self::CURSOR_KEY);
+
+            return $batch;
+        }
+
+        Cache::forever(self::CURSOR_KEY, end($batch));
+
+        return $batch;
     }
 }

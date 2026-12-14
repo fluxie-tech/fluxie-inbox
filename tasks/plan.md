@@ -75,7 +75,7 @@ Nenhum arquivo é tocado por duas tarefas: as tarefas podem ir em sequência sem
 - [ ] Checkpoint A
 
 ### PR B: encerramento automático justo (E4), branch `fix/encerramento-lote-cursor`
-- [ ] Tarefa 3: Cursor no lote do `AutoCloseCandidates` [testes] [doubt]
+- [x] Tarefa 3: Cursor no lote do `AutoCloseCandidates` [testes] [doubt]
 - [ ] Checkpoint B
 
 ### PR C: `pg_stat_statements` no boot (E3), branch `feat/pg-stat-statements`
