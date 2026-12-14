@@ -1,59 +1,65 @@
 # Constraints
 
-Última revisão: 2026-12-13, Jessé Pasqualin
+Última revisão: 2026-12-14, Jessé Pasqualin (entrevista `/constraints` do agent-skills). A régua anterior está em `docs/arquivo/2026-12-regua-antiga/`.
 
-Régua de qualidade do projeto. Todo agente lê este arquivo antes de escrever código e **não o enfraquece para uma mudança passar**. Mudar a régua é decisão do dono, num PR próprio.
+Régua de qualidade do projeto. Leia antes de escrever código e não a enfraqueça para uma mudança passar: mudar a régua é decisão do dono,
+num commit próprio. Afrouxar é barulhento (a guarda do piso aponta); apertar é livre.
 
-## Piso (sempre vale, sem configuração)
+## Piso (bloqueia sempre)
 
-- Nenhuma supressão nova de PHPStan (`@phpstan-ignore`, `ignoreErrors` no `phpstan.neon`, baseline que cresce) nem de PHPMD (`@SuppressWarnings`, regra afrouxada no `phpmd.xml`).
-- Nenhum teste pulado (`skip`, `markTestSkipped`) nem apagado sem motivo na mensagem do commit.
-- Nenhum assert removido ou trocado por um mais fraco para o teste passar.
+- Nenhuma supressão nova: `@phpstan-ignore`, `ignoreErrors` ou baseline que cresce no `phpstan.neon`, `@SuppressWarnings` ou regra afrouxada no
+  `phpmd.xml`, `@codeCoverageIgnore`, `phpcs:ignore`, `gitleaks:allow`.
+- Nenhum teste pulado (`markTestSkipped`, `markTestIncomplete`, `#[Skip]`) nem apagado, e nenhuma asserção removida de teste que ficou.
 - Nenhum stub não implementado nem `catch` vazio.
-- Nenhum segredo no código (repositório público). `.env` e `.env.coolify.local` nunca são lidos nem impressos.
-- Nenhum limite reduzido (cobertura, nível do PHPStan, alvo de toque).
+- Nenhum segredo no código: o repositório é público.
 - Este arquivo não é enfraquecido para uma mudança passar.
 
-## Régua aplicada
+Conferido por `node .github/scripts/floor-guard.mjs` (diff contra `origin/main`; sai 1 com violação, 2 se não conseguiu rodar) e pelo
+`gitleaks` (sempre com `--redact`, para o valor do segredo não aparecer no log).
 
-| Dimensão | Regra | Conferido por | Roda em |
-|---|---|---|---|
-| Estilo PHP | Pint sem diferença | `vendor/bin/pint --test` (CI: `composer lint:check`) | hook `quality-gate` (arquivos PHP alterados), CI |
-| Tipos PHP | PHPStan nível `max` na configuração inteira (`app/`, `bootstrap/app.php`, `config/`, `database/`, `routes/`, `tests/Architecture/`), com Larastan e as regras de camada (PHPat) | `vendor/bin/phpstan analyse` (CI: `composer types:check`) | hook `quality-gate` (a análise é da config inteira, não só do diff), CI |
-| Complexidade | PHPMD em `app/` com `phpmd.xml` | `composer complexity` | antes de cada commit que mexe em `app/` (`implementador`, pelo `.claude/agents/implementador.md`), hook `quality-gate` (só em agent teams), CI |
-| Testes PHP | Suíte toda verde | `php artisan test --parallel` | fim da tarefa (os afetados), CI (todos) |
-| Cobertura | Mínimo de 80 % do projeto | `composer coverage` (`php artisan test --parallel --coverage --min=80`) | CI |
-| Testes JS | Verdes | `node --test tests/js` | CI |
-| Build | Compila sem erro | `npm run build` | quando mexe em CSS/JS, CI (imagem) |
-| Dependências | Nada com aviso conhecido | `composer security:audit` (`composer audit --locked` e audit do npm) | CI (job `audit`) |
-| Migrations | Nenhuma destrutiva nova (apagar, renomear, mudar tipo de coluna) | `node .github/scripts/migration-guard.mjs` | CI (PR) |
-| Acessibilidade | WCAG 2.2 AA: foco visível, nome acessível, estado nunca só por cor, texto ≥ 12 px, alvo de **24 px no mouse e 44 px no toque** | skill `accessibility-engineering` e `conferente-visual` (`/acessibilidade`); regras em `DESIGN.md` e `docs/ui-botoes.md` | UI alterada: antes do PR |
+## Regras com número
 
-## Testes novos
+| Dimensão | Regra | Por quê | Conferido por | Roda em |
+|---|---|---|---|---|
+| Estilo PHP | Pint sem diferença | Diff limpo na revisão | `vendor/bin/pint --test` (`--dirty` no laço rápido) | edição, CI |
+| Tipos PHP | PHPStan nível `max` com Larastan e as regras de camada (PHPat) em `app/`, `bootstrap/app.php`, `config/`, `database/`, `routes/`, `tests/Architecture/` | Erro de tipo e camada violada aparecem antes do teste | `composer types:check` | fim da tarefa, CI |
+| Complexidade | PHPMD em `app/` com o `phpmd.xml` | Método grande demais é onde o bug se esconde | `composer complexity` | CI |
+| Testes PHP | Suíte toda verde | Regra de negócio provada | `php artisan test --parallel`; no fim da tarefa só os testes ligados ao que mudou | fim da tarefa (afetados), CI (todos) |
+| Cobertura do projeto | No mínimo 80 % | Piso histórico; o valor real (abaixo) é muito maior | `composer coverage` (`--min=80`) | CI |
+| Testes JS | Verdes | Funções puras do front provadas | `node --test tests/js` | CI |
+| Segredos | Nenhum achado | Repositório público | `gitleaks git --redact` no histórico | edição (commits do branch e o não commitado), CI (histórico todo) |
+| Dependências | Nada com aviso conhecido; dependency-review barra alta ou crítica no PR | Fonte externa: banco de vulnerabilidades | `composer security:audit`, `actions/dependency-review-action` | CI |
+| Imagem | Nada crítico ou alto com correção publicada | Fonte externa: Trivy | `aquasecurity/trivy-action` em `security-scan.yml` | CI |
+| Migrations | Nenhuma destrutiva nova (apagar, renomear, mudar tipo) | A produção atende clientes reais | `node .github/scripts/migration-guard.mjs` | CI (PR) |
 
-- Um teste por comportamento; variações do mesmo caso viram cenários (data provider), não testes separados.
-- Confira estado, banco ou evento, não marcação: nada de `assertSeeHtml`, regex com classe CSS, `wire:` ou `data-`.
-- Não teste detalhe interno (quantas vezes renderiza, método privado), estilo (`app.css`) nem ferramenta de dev (seeders).
-- Não escreva teste só para subir a cobertura.
-- A meta do dono é ter menos testes e menos frágeis, sem perder prova de regra de negócio.
+## Novas, só avisam até 2026-12-28
 
-## O que conta como baixar a régua
+Decisão do dono em 14/12: avisam por duas semanas para mostrar se dão falso alarme; em 28/12/2026 passam a bloquear, se não deram. Quem
+mudar a data registra o motivo aqui.
 
-Quem implementa não faz, e o `revisor` e o `/regua guard` apontam como Important:
+| Dimensão | Regra | Por quê | Conferido por | Roda em |
+|---|---|---|---|---|
+| Cobertura do que mudou | Linhas alteradas no mínimo 80 % cobertas | O número que a mudança consegue mover; os 80 % do projeto já estão garantidos | `diff-cover` sobre o Cobertura que a suíte do CI já gera (sem rodar duas vezes) | CI (PR) |
+| Desempenho da página de login | LCP até 2500 ms, CLS até 0.1 | Limites "bom" do Core Web Vitals; o login é a única página sem sessão | Lighthouse contra `https://staging.inbox.fluxie.com.br/login` | CI (push na main, contra o staging) |
 
-- Supressão nova de PHPStan, `ignoreErrors` novo ou nível abaixo de `max`.
-- Supressão nova de PHPMD (`@SuppressWarnings`) ou parâmetro/código inventado só para calar uma regra.
-- Teste pulado, apagado ou com asserção removida/enfraquecida sem substituto que prove a mesma regra.
-- Troca de asserção por texto que aparece mais de uma vez na página.
-- `--min=80` reduzido, ou arquivo/pasta excluído da cobertura ou do PHPStan só para passar.
-- Alvo de toque abaixo de 44 px, texto abaixo de 12 px ou estado só por cor, para encaixar um layout.
-- Regra de Pint, PHPMD ou de camada (PHPat) afrouxada, ou checagem do CI removida ou marcada como `continue-on-error`.
+Cobertura do que mudou não roda no laço local: esta máquina não tem pcov nem Xdebug.
 
 ## Medido, ainda não imposto
 
-| Métrica | Hoje | Direção |
-|---|---|---|
-| Cobertura do projeto | não medida neste arquivo; o CI barra abaixo de 80 % | não pode cair |
+| Métrica | Hoje | Direção | Fonte |
+|---|---|---|---|
+| Cobertura do projeto | 97,3 % (CI do PR #244, 14/12/2026) | não pode cair mais de 0,5 ponto | log do job `tests` |
+| LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security.yml` |
+
+## Onde cada checagem roda (orçamento)
+
+| Momento | Comando | O que roda | Orçamento |
+|---|---|---|---|
+| Edição | `composer check:fast` | Pint nos arquivos alterados, gitleaks, guarda do piso | segundos |
+| Fim da tarefa | `composer check:task` | `check:fast`, PHPStan (~70 s nesta máquina), testes ligados ao que mudou (`codegraph affected -d 1`) | até ~90 s |
+| CI | `composer check:full` e os workflows | tudo acima, suíte inteira com cobertura, PHPMD, testes JS, audit, migration-guard, Trivy, diff-cover, Lighthouse | sem limite |
+
+As regras de teste novo (um por comportamento, conferir estado e não marcação) estão no `REVIEW.md`.
 
 ## Exceções
 
