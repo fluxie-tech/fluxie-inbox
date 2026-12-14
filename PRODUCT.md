@@ -50,14 +50,8 @@ Sucesso: nenhum cliente esquecido na fila, atendente respondendo sem atrito e o 
 - Stack fixa: Laravel 13, Livewire 4, Flux 2 (versão grátis antes de componente próprio), Tailwind 4, PostgreSQL, Redis.
 - Política de segurança de conteúdo (CSP) ativa; nada de chamada a serviço de terceiros sem decisão do dono.
 - Regras de botão em `docs/ui-botoes.md`: `danger` e vermelho só para ação destrutiva, SLA estourado e erro.
-- Já entregue no atendimento: desfazer transferir e encerrar por alguns segundos, reabrir ticket encerrado com o mesmo protocolo, atalhos
-  de teclado na Fila e ações no Ctrl+K, atendimento anterior em folha, cor do sistema escolhida pelo administrador (4 paletas: Oceano,
-  Índigo, Roxo e Fúcsia) e `{{espera}}` (tempo de resposta do setor) na mensagem da Automação.
-- IA: depois da v1; ainda não existe no código. As regras para quando vier estão em `docs/automacao-e-ia.md`, em resumo: três autores
-  distintos na conversa (equipe, Automação e IA, com selo próprio); dois modos (copiloto, que rascunha, e agente, que responde e passa para
-  humano); fora da conta de resposta humana (não para o SLA nem marca a primeira resposta); e métricas separadas (resolvido, assistido e
-  passado para humano). O mapa de onde ela encaixa no código está na seção "Onde a IA encaixa no código" do mesmo arquivo. Avisar o cliente
-  de que fala com IA é decisão em aberto.
+- IA: depois da v1; ainda não existe no código. Regras e o mapa de onde ela encaixa: `docs/automacao-e-ia.md`. Avisar o cliente de que
+  fala com IA é decisão em aberto.
 - Em aberto: outros segmentos além de Distribuidora.
 
 ## Brand Commitments
