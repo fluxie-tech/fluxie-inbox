@@ -14,8 +14,11 @@ class PgStatStatements
 {
     private const EXTENSION = 'pg_stat_statements';
 
-    /** @param  ConnectionInterface  $postgres  a conexão ao banco `postgres` */
-    public function enable(ConnectionInterface $postgres): void
+    /**
+     * @param  ConnectionInterface  $postgres  a conexão ao banco `postgres`
+     * @return string o que aconteceu, numa frase curta
+     */
+    public function enable(ConnectionInterface $postgres): string
     {
         try {
             $preload = $postgres->scalar("select current_setting('shared_preload_libraries')");
@@ -23,9 +26,15 @@ class PgStatStatements
 
             if (in_array(self::EXTENSION, $libraries, true)) {
                 $postgres->statement('create extension if not exists '.self::EXTENSION);
+
+                return 'ativa';
             }
+
+            return 'preload desligado, nada a fazer';
         } catch (Throwable $e) {
             Log::warning('Não foi possível ativar o pg_stat_statements no banco postgres: '.$e->getMessage());
+
+            return 'não ativada (veja o aviso acima)';
         }
     }
 }

@@ -101,7 +101,7 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 **PR:** C, junto com a 5
 **Tamanho:** M
 
-## Tarefa 5: Script de entrada 70-pg-stat-statements.sh no container app
+## Tarefa 5 (concluída): Script de entrada 70-pg-stat-statements.sh no container app
 
 **Descrição:** `docker/entrypoint/70-pg-stat-statements.sh`: mesmo portão do 60 (`[ "${AUTORUN_ENABLED:-false}" = "true" ] || exit 0`), `timeout 15 php /var/www/html/artisan app:pg-stat-statements || echo "aviso: …"` e **sempre** `exit 0`. O 60 não serve de molde, porque sai com 1 na falha. Cabeçalho de comentário em português no estilo do 60. No `docker/Dockerfile`, um `COPY --chmod=755` para `/etc/entrypoint.d/70-pg-stat-statements.sh` ao lado do 60, e o comentário da linha atualizado.
 

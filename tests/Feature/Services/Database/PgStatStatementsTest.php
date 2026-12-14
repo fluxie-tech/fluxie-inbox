@@ -19,7 +19,8 @@ class PgStatStatementsTest extends TestCase
     {
         return [
             'só a extensão' => ['pg_stat_statements', true],
-            'numa lista com outro item e aspas' => ['"auto_explain", pg_stat_statements ,pg_cron', true],
+            'numa lista com outro item e espaços' => ['auto_explain, pg_stat_statements ,pg_cron', true],
+            'entre aspas' => ['"pg_stat_statements"', true],
             'sem a extensão' => ['auto_explain,pg_cron', false],
             'preload vazio' => ['', false],
             'nome parecido' => ['pg_stat_statements_extra', false],
@@ -39,23 +40,26 @@ class PgStatStatementsTest extends TestCase
         Log::shouldNotHaveReceived('warning');
     }
 
-    public function test_falta_de_permissao_no_create_nao_lanca_e_registra_aviso(): void
+    /** @return array<string, array{string, \Throwable, bool}> */
+    public static function falhas(): array
     {
-        $db = Mockery::mock(ConnectionInterface::class);
-        $db->shouldReceive('scalar')->andReturn('pg_stat_statements');
-        $db->shouldReceive('statement')->andThrow(new QueryException('pgsql', 'create extension', [], new PDOException('permission denied', 42501)));
-        Log::spy();
-
-        (new PgStatStatements)->enable($db);
-
-        Log::shouldHaveReceived('warning')->once();
+        return [
+            'sem permissão no create' => ['pg_stat_statements', new QueryException('pgsql', 'create extension', [], new PDOException('permission denied', 42501)), true],
+            'falha ao ler o preload' => ['', new \RuntimeException('sem conexão'), false],
+        ];
     }
 
-    public function test_falha_ao_ler_o_preload_nao_lanca_e_registra_aviso(): void
+    #[DataProvider('falhas')]
+    public function test_falha_nao_lanca_e_registra_aviso(string $failsAt, \Throwable $error, bool $failsOnCreate): void
     {
         $db = Mockery::mock(ConnectionInterface::class);
-        $db->shouldReceive('scalar')->andThrow(new \RuntimeException('sem conexão'));
-        $db->shouldNotReceive('statement');
+        if ($failsOnCreate) {
+            $db->shouldReceive('scalar')->andReturn('pg_stat_statements');
+            $db->shouldReceive('statement')->andThrow($error);
+        } else {
+            $db->shouldReceive('scalar')->andThrow($error);
+            $db->shouldNotReceive('statement');
+        }
         Log::spy();
 
         (new PgStatStatements)->enable($db);

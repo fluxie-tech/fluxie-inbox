@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\Backup\Restore\AdminDatabase;
 use App\Services\Database\PgStatStatements;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class PgStatStatementsCommand extends Command
@@ -16,9 +17,18 @@ class PgStatStatementsCommand extends Command
     public function handle(AdminDatabase $admin, PgStatStatements $extension): int
     {
         try {
-            $extension->enable($admin->connection());
+            $postgres = $admin->connection();
+
+            // Banco da aplicação chamado `postgres`: a extensão entraria nos backups e o DumpInspector recusaria a restauração.
+            if ($postgres->getDatabaseName() === DB::connection()->getDatabaseName()) {
+                $this->warn('pg_stat_statements: não ativada, o banco da aplicação é o próprio postgres e a extensão entraria nos backups');
+
+                return self::SUCCESS;
+            }
+
+            $this->line('pg_stat_statements: '.$extension->enable($postgres));
         } catch (Throwable $e) {
-            $this->warn('pg_stat_statements não ativado: '.$e->getMessage());
+            $this->warn('pg_stat_statements: não ativada: '.$e->getMessage());
         }
 
         return self::SUCCESS;

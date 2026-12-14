@@ -80,7 +80,7 @@ Nenhum arquivo é tocado por duas tarefas: as tarefas podem ir em sequência sem
 
 ### PR C: `pg_stat_statements` no boot (E3), branch `feat/pg-stat-statements`
 - [x] Tarefa 4: Comando e serviço que criam a extensão no banco `postgres` [testes] [doubt]
-- [ ] Tarefa 5: Script de entrada `70-pg-stat-statements.sh` no container `app`
+- [x] Tarefa 5: Script de entrada `70-pg-stat-statements.sh` no container `app`
 - [ ] Checkpoint C
 
 ### PR D: configuração do Postgres e documentação (E2 + E5), branch `feat/postgres-config`
