@@ -24,8 +24,8 @@ class BusinessHours
 
     private const LONG_NAMES = [0 => 'domingo', 1 => 'segunda-feira', 2 => 'terça-feira', 3 => 'quarta-feira', 4 => 'quinta-feira', 5 => 'sexta-feira', 6 => 'sábado'];
 
-    /** Quantos dias à frente procurar a próxima abertura (cobre feriados emendados). */
-    private const LOOKAHEAD_DAYS = 60;
+    /** Quantos dias à frente procurar a próxima abertura (cobre feriados emendados e recesso longo: 366 dias). */
+    private const LOOKAHEAD_DAYS = 366;
 
     /** @var array<int, list<BusinessHour>>|null faixas já lidas por `snapshot()` */
     private ?array $windowsMemo = null;
@@ -91,7 +91,7 @@ class BusinessHours
         return null;
     }
 
-    /** "hoje às 13h", "amanhã às 8h", "segunda-feira às 8h30"; vazio quando não há faixa. */
+    /** "hoje às 13h", "amanhã às 8h", "segunda-feira às 8h30", "terça-feira, 5/1, às 8h" (a partir de 7 dias); vazio quando não há faixa. */
     public function nextOpeningLabel(CarbonInterface $at): string
     {
         $next = $this->nextOpening($at);
@@ -99,7 +99,7 @@ class BusinessHours
         return $next === null ? '' : $this->whenLabel($next, $at);
     }
 
-    /** O instante `$at` como "hoje às 10h20", "amanhã às 8h10" ou "segunda-feira às 8h30", visto de `$now`; no fuso de exibição. */
+    /** O instante `$at` como "hoje às 10h20", "amanhã às 8h10" ou "segunda-feira às 8h30", visto de `$now`; a 7 dias ou mais (para a frente ou para trás) o dia e o mês entram: "terça-feira, 5/1, às 8h". No fuso de exibição. */
     public function whenLabel(CarbonInterface $at, CarbonInterface $now): string
     {
         $local = $this->local($at);
@@ -107,6 +107,7 @@ class BusinessHours
         $when = match (true) {
             $days === 0 => 'hoje',
             $days === 1 => 'amanhã',
+            abs($days) >= 7 => self::LONG_NAMES[$local->dayOfWeek].', '.$local->format('j/n').',',
             default => self::LONG_NAMES[$local->dayOfWeek],
         };
 
@@ -118,7 +119,7 @@ class BusinessHours
      * a conta começa na próxima abertura; esgotar uma faixa exata vence no fechamento dela. Sem nenhuma faixa cadastrada o
      * atendimento conta como sempre aberto e os segundos são somados direto. Devolve no fuso do banco.
      *
-     * shortcut: passados os 60 dias de busca devolve o fim da última faixa vista, sem somar o resto; subir se um calendário
+     * shortcut: passados os 366 dias de busca devolve o fim da última faixa vista, sem somar o resto; subir se um calendário
      * ficar tão vazio (um erro de cadastro) a ponto de importar.
      */
     public function addBusinessSeconds(CarbonInterface $from, int $seconds): CarbonImmutable
@@ -161,7 +162,7 @@ class BusinessHours
 
     /**
      * Quantos segundos de expediente (faixas da semana, sem os feriados que fecham) há entre `$from` e `$to`; a conta inversa do
-     * `addBusinessSeconds`, sem o limite de 60 dias. `$to` não depois de `$from` dá 0; sem nenhuma faixa cadastrada o atendimento
+     * `addBusinessSeconds`, sem o limite de 366 dias. `$to` não depois de `$from` dá 0; sem nenhuma faixa cadastrada o atendimento
      * conta como sempre aberto e vale a diferença simples. Faixas do mesmo dia não se sobrepõem (o cadastro recusa), então somar cada uma não conta em dobro.
      */
     public function businessSecondsBetween(CarbonInterface $from, CarbonInterface $to): int
