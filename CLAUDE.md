@@ -35,7 +35,8 @@ Avulsos: `/regua` (CONSTRAINTS.md), `/acessibilidade` (`conferente-visual`), `/d
 - Em tela: o `conferente-visual` confere no Chrome (browser-testing-with-devtools, accessibility-engineering) nos checkpoints.
 - Mudança em ticket, mensagem ou dado de produção (ex.: desfazer, reabrir): o pedido ao `revisor` inclui `doubt-driven-development`.
 - Autonomia "até o staging" (decisão do dono, 12/12): em cada PR o fluxo segue sozinho: `implementador` → `revisor` (Opus) → PR → merge com o CI verde → pré-release `vX.Y.Z-rc.N` → atualizar o staging pela tela Configuração → Sistema → `conferente-visual` no staging. Tarefas pequenas do mesmo assunto vão juntas numa PR. Para só em falha ou decisão nova. Release estável e produção só com pedido do dono; a produção também se atualiza pela tela Sistema (`docs/deploy.md`).
-- Ao terminar um processo, `SPEC.md` e `tasks/` vão para arquivo (como em `docs/redesenho/arquivo/`, com um README do que ficou de fora). O próximo processo começa do zero.
+- Ao terminar um processo, `SPEC.md` e `tasks/` vão para arquivo (como em `docs/redesenho/arquivo/`, com um README do que ficou de fora). O próximo processo começa do zero, então antes de arquivar a regra de processo aprendida no caminho (ex.: como medir, falso positivo recorrente) sobe para o agente em `.claude/agents/`, o `DESIGN.md` ou o `CONSTRAINTS.md`; no arquivo ela se perde. Capturas de tela não entram no git (repositório público).
+- Achado de subagente só vai ao dono depois de a sessão principal conferir que não é conteúdo do ambiente nem falso positivo já registrado (busque em `docs/**/arquivo/`).
 
 ## Quem implementa (custo)
 
