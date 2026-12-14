@@ -76,28 +76,35 @@ class AutoCloseCandidatesTest extends TestCase
         }
     }
 
-    /** @return array<string, array{int}> */
+    /** @return array<string, array{int, array<int, int>}> total de candidatos e o tamanho esperado de cada uma das três rodadas */
     public static function lotes(): array
     {
+        $limit = AutoCloseCandidates::LIMIT;
+
         return [
-            'mais candidatos que o lote' => [AutoCloseCandidates::LIMIT + 1],
-            'menos candidatos que o lote' => [3],
-            'exatamente o lote' => [AutoCloseCandidates::LIMIT],
+            'mais candidatos que o lote' => [$limit + 1, [$limit, 1, $limit]],
+            'menos candidatos que o lote' => [3, [3, 3, 3]],
+            'exatamente o lote' => [$limit, [$limit, $limit, $limit]],
         ];
     }
 
+    /** @param  array<int, int>  $sizes */
     #[DataProvider('lotes')]
-    public function test_rodadas_sucessivas_cobrem_todos_os_candidatos(int $total): void
+    public function test_rodadas_sucessivas_cobrem_todos_os_candidatos_e_o_cursor_volta_ao_inicio(int $total, array $sizes): void
     {
         CarbonImmutable::setTestNow(CarbonImmutable::now());
         $this->overdueInBulk($total);
         $all = Ticket::query()->orderBy('id')->pluck('id')->all();
 
-        $first = $this->ids();
-        $second = $this->ids();
+        $rounds = [$this->ids(), $this->ids(), $this->ids()];
 
-        $this->assertCount(min($total, AutoCloseCandidates::LIMIT), $first);
-        $this->assertEqualsCanonicalizing($all, array_values(array_unique([...$first, ...$second])));
+        $limit = AutoCloseCandidates::LIMIT;
+        $first = array_slice($all, 0, $limit);
+        $expected = $total > $limit ? [$first, array_slice($all, $limit), $first] : [$all, $all, $all];
+
+        $this->assertSame($sizes, array_map('count', $rounds));
+        $this->assertSame($expected, $rounds);
+        $this->assertEqualsCanonicalizing($all, array_values(array_unique([...$rounds[0], ...$rounds[1]])));
     }
 
     public function test_vencido_entra_e_o_marcado_nao_fecha_sozinho_fica_de_fora(): void

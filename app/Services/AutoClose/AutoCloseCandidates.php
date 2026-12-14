@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\Cache;
  * Com mais de `LIMIT` candidatos o lote anda por cursor (último id devolvido, no cache, sem expirar): a rodada seguinte
  * começa depois dele e, ao esgotar a lista, volta ao início. Assim um chamado recusado de forma persistente (por exemplo
  * pelo horário de atendimento) não prende os de id maior. O custo: quem ficou sem vaga de aviso ou despedida, ou com o lock
- * do bot ocupado, espera o cursor dar a volta (no máximo ⌈N/LIMIT⌉ rodadas). Perder a chave só recomeça do id 0. Com até
- * `LIMIT` candidatos toda rodada começa do zero e nada muda.
+ * do bot ocupado, espera o cursor dar a volta. A volta tem uma rodada curta (ou vazia) no fim da lista, e o cursor anda antes
+ * de o lote ser examinado: se o processo morrer no meio, o resto do lote espera a volta. Perder a chave só recomeça do id 0. Com
+ * até `LIMIT` candidatos toda rodada começa do zero e nada muda.
  */
 class AutoCloseCandidates
 {
@@ -26,7 +27,11 @@ class AutoCloseCandidates
 
     private const CURSOR_KEY = 'auto-close:cursor';
 
-    /** @return array<int, int> */
+    /**
+     * Avança o cursor ao ser chamado: só a rodada do encerramento automático deve chamar.
+     *
+     * @return array<int, int>
+     */
     public function ids(CarbonImmutable $now, AutoCloseSnapshot $config): array
     {
         $lastCounting = Message::query()
