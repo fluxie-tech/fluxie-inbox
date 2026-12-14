@@ -154,6 +154,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      pull-requests: read
 
     steps:
       - name: Checkout code
@@ -236,11 +237,18 @@ jobs:
 
       # CONSTRAINTS.md, piso: supressão nova, teste pulado ou asserção removida, stub, catch vazio, régua afrouxada. Bloqueia.
       # Mudar o CONSTRAINTS.md é decisão do dono: com o rótulo regua-aprovada na PR, a mudança dele só avisa; o resto do piso segue bloqueando.
+      # Os rótulos são lidos na hora (não do evento), para um re-run depois de pôr o rótulo valer.
       - name: Floor guard
         if: github.event_name == 'pull_request'
         env:
-          APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'regua-aprovada') && '--constraints-approved' || '' }}
-        run: node .github/scripts/floor-guard.mjs --base HEAD^1 $APPROVED
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          approved=""
+          if gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name' | grep -qx regua-aprovada; then
+            approved="--constraints-approved"
+          fi
+          node .github/scripts/floor-guard.mjs --base HEAD^1 $approved
   # Separado dos testes: um aviso de segurança novo não deve reprovar um PR que não tem relação com ele.
   audit:
     runs-on: ubuntu-26.04
