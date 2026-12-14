@@ -140,14 +140,15 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 No `upgrade-smoke.sh`, depois da troca: `shared_preload_libraries` com `source = command line` e a extensão no banco `postgres`.
 
 **Critérios de aceite:**
-- [ ] `docker compose -f docker-compose.yml config -q` valida com e sem as `PG_*`
-- [ ] Fumaças verdes, com as asserções novas de E2 e de E3 (a prova de estado do aceite do `DumpInspector`: o `fluxie` não tem a extensão)
-- [ ] `Preflight::composeEdited` sem mudança de código. A leitura confirmou que só a Release nova carrega o bloco (ver `tasks/plan.md`, E2), e a conferência no Coolify fica para o checkpoint D
+- [x] `docker compose -f docker-compose.yml config -q` valida com e sem as `PG_*`
+- [x] Fumaças verdes, com as asserções novas de E2 e de E3 (a prova de estado do aceite do `DumpInspector`: o `fluxie` não tem a extensão)
+- [x] `Preflight::composeEdited` sem mudança de código. A leitura confirmou que só a Release nova carrega o bloco (ver `tasks/plan.md`, E2), e a conferência no Coolify fica para o checkpoint D
 
 **Verificação:**
-- [ ] `docker compose -f docker-compose.yml config -q` e `PG_SHARED_BUFFERS=512MB docker compose -f docker-compose.yml config | grep shared_buffers=512MB`
-- [ ] `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` e `bash docker/smoke/upgrade-smoke.sh fluxie-smoke:local` verdes; CI `compose-smoke` verde
-- [ ] `php artisan test --filter "Preflight|ApplyUpdate|SystemPage"` verdes (usam a fixture, não o compose da raiz)
+- [x] `docker compose -f docker-compose.yml config -q` e `PG_SHARED_BUFFERS=512MB docker compose -f docker-compose.yml config | grep shared_buffers=512MB`
+- [x] `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` e `bash docker/smoke/upgrade-smoke.sh fluxie-smoke:local` verdes
+- [ ] CI `compose-smoke` verde (confirma na PR)
+- [x] `php artisan test --filter "Preflight|ApplyUpdate|SystemPage"` verdes (usam a fixture; a prova de que o Coolify não reescreve `${PG_*:-…}` no `command` é a conferência no staging, Checkpoint D)
 
 **Depende de:** 5
 **Arquivos:** `docker-compose.yml`, `docker/smoke/compose-smoke.sh`, `docker/smoke/upgrade-smoke.sh`
@@ -167,8 +168,8 @@ No `upgrade-smoke.sh`, depois da troca: `shared_preload_libraries` com `source =
 Na descrição da PR D, o texto pronto das **notas da Release**: reinício do `postgres` na atualização, `PG_*` opcionais com link para a seção, índices novos (PR A) e o encerramento automático justo (PR B).
 
 **Critérios de aceite:**
-- [ ] Os quatro pontos de E5 do SPEC estão no `deploy.md`, em português, sem segredo nem nome de container de produção
-- [ ] As notas da Release estão na descrição da PR D
+- [x] Os quatro pontos de E5 do SPEC estão no `deploy.md`, em português, sem segredo nem nome de container de produção
+- [x] As notas da Release estão prontas (texto no relatório da tarefa; vão na descrição da PR D)
 
 **Verificação:** leitura pelo `revisor`; links internos do `deploy.md` abrem (âncoras)
 **Depende de:** 6
