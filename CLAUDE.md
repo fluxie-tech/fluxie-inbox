@@ -19,6 +19,8 @@ Leia `CONSTRAINTS.md` antes de escrever código e nunca o enfraqueça para uma m
 
 O Claude Code já ativa as skills de `.claude/skills/` pela descrição de cada uma; o fluxo abaixo diz a ordem e quem faz cada passo.
 
+**Todo pedido que muda código começa em Especificar**, também bug pequeno com causa óbvia: diagnóstico e perguntas ao dono são parte do `/especificar`, não licença para pular. A sessão principal não chama o `implementador` sem `SPEC.md` (ou spec delta) confirmado e `tasks/todo.md` do `planejador`. Os comandos só o dono digita (`disable-model-invocation`); se ele pediu a mudança sem o comando, a sessão segue o roteiro de `.claude/commands/especificar.md` e depois o de `planejar.md`. A "autonomia até o staging" abaixo vale da fase Construir em diante.
+
 | Fase | Comando | Skill | Agente |
 |---|---|---|---|
 | Especificar | `/especificar` | spec-driven-development (`interview-me` se o pedido estiver vago) | sessão principal pergunta; `auxiliar` confere as skills com o GitHub |
