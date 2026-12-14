@@ -146,7 +146,8 @@ No `upgrade-smoke.sh`, depois da troca: `shared_preload_libraries` com `source =
 
 **Verificação:**
 - [x] `docker compose -f docker-compose.yml config -q` e `PG_SHARED_BUFFERS=512MB docker compose -f docker-compose.yml config | grep shared_buffers=512MB`
-- [x] `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` e `bash docker/smoke/upgrade-smoke.sh fluxie-smoke:local` verdes; CI `compose-smoke` verde
+- [x] `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` e `bash docker/smoke/upgrade-smoke.sh fluxie-smoke:local` verdes
+- [ ] CI `compose-smoke` verde (confirma na PR)
 - [x] `php artisan test --filter "Preflight|ApplyUpdate|SystemPage"` verdes (usam a fixture, não o compose da raiz)
 
 **Depende de:** 5
@@ -167,8 +168,8 @@ No `upgrade-smoke.sh`, depois da troca: `shared_preload_libraries` com `source =
 Na descrição da PR D, o texto pronto das **notas da Release**: reinício do `postgres` na atualização, `PG_*` opcionais com link para a seção, índices novos (PR A) e o encerramento automático justo (PR B).
 
 **Critérios de aceite:**
-- [ ] Os quatro pontos de E5 do SPEC estão no `deploy.md`, em português, sem segredo nem nome de container de produção
-- [ ] As notas da Release estão na descrição da PR D
+- [x] Os quatro pontos de E5 do SPEC estão no `deploy.md`, em português, sem segredo nem nome de container de produção
+- [x] As notas da Release estão prontas (texto no relatório da tarefa; vão na descrição da PR D)
 
 **Verificação:** leitura pelo `revisor`; links internos do `deploy.md` abrem (âncoras)
 **Depende de:** 6
