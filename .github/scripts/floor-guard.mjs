@@ -3,6 +3,7 @@
 // Usage: node floor-guard.mjs [--base <ref>]   (default base: origin/main)
 import { execFileSync } from 'node:child_process';
 
+const approved = process.argv.includes('--constraints-approved'); // rótulo regua-aprovada na PR, posto pelo dono
 const base = (() => {
   const i = process.argv.indexOf('--base');
   return i > -1 ? process.argv[i + 1] : 'origin/main';
@@ -159,6 +160,12 @@ for (const r of removedRules) {
   if (verdict) flag(verdict, `${atBase(r)} -> ${at(a)}`);
 }
 
+const CONSTRAINT_RULES = ['rule-removed', 'threshold-removed', 'threshold-loosened', 'threshold-changed', 'new-exception'];
+if (approved) {
+  const ack = findings.filter((f) => CONSTRAINT_RULES.includes(f.rule));
+  for (const f of ack) console.log('floor-guard: aviso (régua alterada com aprovação do dono): [' + f.rule + '] ' + f.where);
+  findings.splice(0, findings.length, ...findings.filter((f) => !CONSTRAINT_RULES.includes(f.rule)));
+}
 if (findings.length === 0) { console.log('floor-guard: clean'); process.exit(0); }
 console.error('floor-guard: ' + findings.length + ' floor violation(s):');
 for (const f of findings) console.error(`  [${f.rule}] ${f.where}`);

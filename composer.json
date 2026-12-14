@@ -98,7 +98,7 @@
             "@php artisan test --parallel"
         ],
         "coverage": [
-            "@php artisan test --parallel --coverage --min=80"
+            "@php artisan test --parallel --coverage --min=80 --coverage-cobertura=storage/logs/cobertura.xml"
         ],
         "security:audit": [
             "composer audit --locked --no-interaction",

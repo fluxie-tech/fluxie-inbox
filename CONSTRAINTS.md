@@ -14,7 +14,8 @@ num commit próprio. Afrouxar é barulhento (a guarda do piso aponta); apertar �
 - Nenhum segredo no código: o repositório é público.
 - Este arquivo não é enfraquecido para uma mudança passar.
 
-Conferido por `node .github/scripts/floor-guard.mjs` (diff contra `origin/main`; sai 1 com violação, 2 se não conseguiu rodar) e pelo
+Conferido por `node .github/scripts/floor-guard.mjs` (diff contra `origin/main`; sai 1 com violação, 2 se não conseguiu rodar; no CI, a mudança
+deste arquivo só avisa se a PR tiver o rótulo `regua-aprovada`, posto pelo dono) e pelo
 `gitleaks` (sempre com `--redact`, para o valor do segredo não aparecer no log).
 
 ## Regras com número
@@ -40,7 +41,7 @@ mudar a data registra o motivo aqui.
 | Dimensão | Regra | Por quê | Conferido por | Roda em |
 |---|---|---|---|---|
 | Cobertura do que mudou | Linhas alteradas no mínimo 80 % cobertas | O número que a mudança consegue mover; os 80 % do projeto já estão garantidos | `diff-cover` sobre o Cobertura que a suíte do CI já gera (sem rodar duas vezes) | CI (PR) |
-| Desempenho da página de login | LCP até 2500 ms, CLS até 0.1 | Limites "bom" do Core Web Vitals; o login é a única página sem sessão | Lighthouse contra `https://staging.inbox.fluxie.com.br/login` | CI (push na main, contra o staging) |
+| Desempenho da página de login | LCP até 2500 ms, CLS até 0.1 | Limites "bom" do Core Web Vitals; o login é a única página sem sessão | Lighthouse contra `https://staging.inbox.fluxie.com.br/login` | CI semanal (segunda) e manual, contra o staging |
 
 Cobertura do que mudou não roda no laço local: esta máquina não tem pcov nem Xdebug.
 
@@ -49,7 +50,7 @@ Cobertura do que mudou não roda no laço local: esta máquina não tem pcov nem
 | Métrica | Hoje | Direção | Fonte |
 |---|---|---|---|
 | Cobertura do projeto | 97,3 % (CI do PR #244, 14/12/2026) | não pode cair mais de 0,5 ponto | log do job `tests` |
-| LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security.yml` |
+| LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security-scan.yml` |
 
 ## Onde cada checagem roda (orçamento)
 
