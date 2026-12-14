@@ -13,7 +13,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
-use Symfony\Component\Yaml\Yaml;
 use Tests\TestCase;
 
 class PreflightTest extends TestCase
@@ -295,30 +294,6 @@ class PreflightTest extends TestCase
     public function test_compose_regravado_pelo_coolify_nao_e_editado(): void
     {
         $this->assertFalse($this->coolifyCompose($this->reserialized()));
-    }
-
-    /** O compose desta branch (com o command do postgres e as PG_*) regravado como o Coolify faz: âncoras expandidas, sem comentários, ${VAR:-padrão} mantido como texto (ver o fixture real). */
-    private function composeDaRaizRegravado(?string $replace = null, ?string $by = null): bool
-    {
-        $raiz = (string) file_get_contents(base_path('docker-compose.yml'));
-        $regravado = Yaml::dump(Yaml::parse($raiz), 8, 2);
-        $this->assertStringContainsString('shared_buffers=${PG_SHARED_BUFFERS:-256MB}', $regravado);
-
-        $this->world['installed_compose'] = [200, $raiz];
-        $this->world['service_get'] = [200, ['docker_compose_raw' => $replace === null ? $regravado : str_replace($replace, (string) $by, $regravado)]];
-        $this->fakeWorld();
-
-        return app(Preflight::class)->composeEdited();
-    }
-
-    public function test_command_do_postgres_regravado_pelo_coolify_nao_e_editado(): void
-    {
-        $this->assertFalse($this->composeDaRaizRegravado());
-    }
-
-    public function test_pg_interpolada_no_command_seria_lida_como_edicao(): void
-    {
-        $this->assertTrue($this->composeDaRaizRegravado('${PG_SHARED_BUFFERS:-256MB}', '512MB'));
     }
 
     public function test_variavel_a_mais_no_app_e_edicao(): void

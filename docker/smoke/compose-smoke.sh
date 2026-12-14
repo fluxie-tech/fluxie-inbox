@@ -24,10 +24,10 @@ for s in app worker scheduler reverb waha; do
   wait_for "$s" healthy 180 || { dc logs "$s" | tail -30; fail "$s não ficou healthy"; }
 done
 
-echo "2b. postgres: os 12 parâmetros vêm da linha de comando; pg_stat_statements só no banco postgres (o fluxie fica limpo para o DumpInspector)"
+echo "2b. postgres: os 13 parâmetros vêm da linha de comando; pg_stat_statements só no banco postgres (o fluxie fica limpo para o DumpInspector)"
 psqlq() { dc exec -T postgres psql -U fluxie -d "$1" -Atc "$2"; }
-n=$(psqlq fluxie "select count(*) from pg_settings where source = 'command line' and name in ('shared_buffers','effective_cache_size','work_mem','maintenance_work_mem','random_page_cost','jit','shared_preload_libraries','pg_stat_statements.track','log_min_duration_statement','log_lock_waits','idle_in_transaction_session_timeout','track_io_timing')")
-[ "$n" = 12 ] || fail "esperava 12 parâmetros em command line, achei $n"
+n=$(psqlq fluxie "select count(*) from pg_settings where source = 'command line' and name in ('shared_buffers','effective_cache_size','work_mem','maintenance_work_mem','random_page_cost','jit','shared_preload_libraries','pg_stat_statements.track','log_min_duration_statement','log_parameter_max_length','log_lock_waits','idle_in_transaction_session_timeout','track_io_timing')")
+[ "$n" = 13 ] || fail "esperava 13 parâmetros em command line, achei $n"
 [ "$(psqlq fluxie "select current_setting('shared_buffers')")" = 256MB ] || fail "shared_buffers não é o padrão 256MB"
 [ "$(psqlq postgres "select count(*) from pg_extension where extname = 'pg_stat_statements'")" = 1 ] || fail "pg_stat_statements ausente no banco postgres"
 [ "$(psqlq fluxie "select count(*) from pg_extension where extname = 'pg_stat_statements'")" = 0 ] || fail "pg_stat_statements não pode existir no banco fluxie"

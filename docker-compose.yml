@@ -188,11 +188,15 @@ services:
       - -c
       - log_min_duration_statement=${PG_SLOW_MS:-500}
       - -c
+      - log_parameter_max_length=0
+      - -c
       - log_lock_waits=on
       - -c
       - idle_in_transaction_session_timeout=5min
       - -c
       - track_io_timing=on
+    # /dev/shm padrão do Docker (64 MB) é pouco para junção paralela com work_mem de 16MB.
+    shm_size: 256mb
     environment:
       POSTGRES_DB: fluxie
       POSTGRES_USER: fluxie

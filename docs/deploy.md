@@ -135,14 +135,23 @@ perto de 3/4:
 | 8 GB ou mais | `2GB` | `6GB` | `16MB` | `512MB` |
 
 `PG_RANDOM_PAGE_COST` não depende de RAM: deixe `1.1` em SSD e use `4` se o disco for HDD (confirme o tipo com o provedor).
-O teto de conexões do sistema é cerca de 36, então `PG_WORK_MEM` alto demais só desperdiça memória.
+Cada conexão pode usar vários `work_mem` ao mesmo tempo (um por ordenação ou junção), e o sistema chega a cerca de 36 conexões:
+`PG_WORK_MEM` alto demais multiplica e pode faltar memória. O `postgres` do compose tem `shm_size: 256mb` (o padrão do Docker é 64 MB),
+suficiente para o `work_mem` de 16MB da tabela.
 
-Ficam fixos no compose: `jit=off`, `pg_stat_statements` no preload, `log_lock_waits`, `track_io_timing` e
+**Como escrever os valores.** Memória com unidade em maiúsculas e sem espaço: `kB`, `MB`, `GB` (`512MB`, não `512mb` nem `512 M`).
+Decimal com ponto (`1.1`, não `1,1`). `PG_SLOW_MS` é um número inteiro, em milissegundos. **Valor inválido impede o `postgres`
+de subir** (e, sem ele, o app, o worker e o scheduler também não sobem; o app não consegue devolver o compose sozinho). Para
+recuperar: corrija ou apague a variável `PG_*` no Coolify, reinicie o Service e leia o motivo no log do `postgres`. Variável
+vazia vale como apagada (usa o padrão).
+
+Ficam fixos no compose: `jit=off`, `pg_stat_statements` no preload, `pg_stat_statements.track=top`, `log_lock_waits`, `log_parameter_max_length=0` (o log
+de consulta lenta não grava os valores, que podem ser telefone ou texto de cliente), `track_io_timing` e
 `idle_in_transaction_session_timeout=5min`. Não há `statement_timeout` global, porque ele mataria o backup e a restauração.
 
 **Como chega a uma instalação existente.** O compose novo vem pelo botão **Atualizar** (ver [Pelo app](#pelo-app)): o app
-grava o compose da Release no Coolify e reinicia o Service, o que recria o `postgres` com os parâmetros novos. Ele fica fora
-do ar por alguns segundos. Colar o compose à mão só vale para quem não ligou o Coolify ao app.
+grava o compose da Release no Coolify e reinicia o Service, o que recria o `postgres` com os parâmetros novos. Durante o reinício
+do Service (1 a 2 minutos), o `postgres` também é recriado. Colar o compose à mão só vale para quem não ligou o Coolify ao app.
 
 **Onde ficam as `PG_*`.** Nas variáveis do Service no Coolify. Elas sobrevivem às atualizações, porque o app grava só o
 compose e `FLUXIE_VERSION`. Depois de mudar uma, reinicie o Service (o `postgres` recria).
@@ -152,12 +161,13 @@ nova dentro do `fluxie` faria a restauração recusar os backups. A view enxerga
 `dbid`, como as consultas já fazem). Se o servidor não carregou o preload (compose antigo) ou o papel não tem permissão, o
 app só registra um aviso no log e sobe normalmente; a medição fica indisponível até o compose novo chegar.
 
-**Medir.** As consultas estão em `docs/auditoria-postgres-2026-12/`. O nome do container muda por instalação
+**Medir.** As consultas estão em `docs/auditoria-postgres-2026-12/` do repositório; o servidor do Coolify não tem o repositório,
+então copie os dois `.sql` para lá (ou cole o conteúdo) antes de rodar. O nome do container muda por instalação
 (`docker ps | grep postgres`; no Coolify, também aparece no terminal do Service):
 
 ```bash
-docker exec -i <container-do-postgres> psql -X -U fluxie -d fluxie < docs/auditoria-postgres-2026-12/diagnostico.sql
-docker exec -i <container-do-postgres> psql -X -U fluxie -d postgres < docs/auditoria-postgres-2026-12/diagnostico-pg-stat-statements.sql
+docker exec -i <container-do-postgres> psql -X -U fluxie -d fluxie < diagnostico.sql
+docker exec -i <container-do-postgres> psql -X -U fluxie -d postgres < diagnostico-pg-stat-statements.sql
 ```
 
 O primeiro arquivo roda no banco `fluxie`; o segundo (`pg_stat_statements`) no banco `postgres`. Os contadores são

@@ -148,7 +148,7 @@ No `upgrade-smoke.sh`, depois da troca: `shared_preload_libraries` com `source =
 - [x] `docker compose -f docker-compose.yml config -q` e `PG_SHARED_BUFFERS=512MB docker compose -f docker-compose.yml config | grep shared_buffers=512MB`
 - [x] `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` e `bash docker/smoke/upgrade-smoke.sh fluxie-smoke:local` verdes
 - [ ] CI `compose-smoke` verde (confirma na PR)
-- [x] `php artisan test --filter "Preflight|ApplyUpdate|SystemPage"` verdes (usam a fixture, não o compose da raiz)
+- [x] `php artisan test --filter "Preflight|ApplyUpdate|SystemPage"` verdes (usam a fixture; a prova de que o Coolify não reescreve `${PG_*:-…}` no `command` é a conferência no staging, Checkpoint D)
 
 **Depende de:** 5
 **Arquivos:** `docker-compose.yml`, `docker/smoke/compose-smoke.sh`, `docker/smoke/upgrade-smoke.sh`
