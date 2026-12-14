@@ -8,7 +8,7 @@ return new class extends Migration
     /** `CREATE INDEX CONCURRENTLY` não roda dentro de transação; sem ele a criação bloquearia a gravação no deploy. */
     public $withinTransaction = false;
 
-    /** Medidos com 20 mil tickets, 500 mil mensagens e 30 mil contatos (etapa 4 da revisão, docs/relatorio-etapa-4-2026-12.md). */
+    /** Medidos com 20 mil tickets, 500 mil mensagens e 30 mil contatos (etapa 4 da revisão, docs/arquivo/2026-12-revisao-codigo/relatorio-etapa-4-2026-12.md). */
     private const INDEXES = [
         // Ficha do contato e filtro por contato do Histórico: o único índice com contact_id era o parcial dos abertos.
         'tickets_contact_opened_index' => 'tickets (contact_id, opened_at desc)',

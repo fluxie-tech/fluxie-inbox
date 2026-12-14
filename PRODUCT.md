@@ -69,7 +69,7 @@ Sucesso: nenhum cliente esquecido na fila, atendente respondendo sem atrito e o 
 ## Evidence on Hand
 
 - Uso real: Dimetal em produção (instância `fluxie-inbox`/production).
-- Auditoria de UX de 14/11/2026: `docs/ux-audit/2026-11-14-ux-audit.md` (nota 58/85, personas provisórias, prioridades).
+- Auditoria de UX de 14/11/2026: `docs/arquivo/2026-12-redesenho/ux-audit/2026-11-14-ux-audit.md` (nota 58/85, personas provisórias, prioridades).
 - Capturas de tela do painel na raiz do repositório (`Captura de tela 2026-11-*.png`).
 - Não existem: depoimentos, estudos de caso, números de clientes, preços. Não inventar.
 

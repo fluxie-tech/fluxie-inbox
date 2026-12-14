@@ -90,7 +90,7 @@ class ViewConventionsTest extends TestCase
     /**
      * Piso de toque: link de protocolo sublinhado e os controles pequenos conhecidos têm alvo de ao menos 24 px (WCAG 2.2, 2.5.8).
      * É uma guarda de convenção: vê o padrão `underline-offset-2` do app (link novo sublinhado de outro jeito não entra); o script de
-     * auditoria `docs/superpowers/audit/ux-audit.js` mede todos os alvos no navegador.
+     * auditoria `docs/arquivo/2026-10-superpowers/audit/ux-audit.js` mede todos os alvos no navegador.
      */
     public function test_alvos_de_clique_pequenos_tem_ao_menos_24px(): void
     {

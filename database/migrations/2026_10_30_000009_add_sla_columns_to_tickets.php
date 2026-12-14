@@ -9,7 +9,7 @@ return new class extends Migration
 {
     // Só expande. `waiting_since` é desde quando o cliente espera resposta humana; os demais são o aviso, o vencimento e as marcas
     // de "já avisei". Os índices são parciais, só sobre o que a rotina e as telas leem (abertos e encerrados): medição em
-    // docs/superpowers/notes/2026-10-30-sla-risco-benchmark.md (de ~40 ms para ~0,1 ms com 1 milhão de tickets).
+    // docs/arquivo/2026-10-superpowers/notes/2026-10-30-sla-risco-benchmark.md (de ~40 ms para ~0,1 ms com 1 milhão de tickets).
     // shortcut: o CREATE INDEX trava a escrita em `tickets` enquanto roda; na produção, usar CONCURRENTLY (fora de transação).
     public function up(): void
     {

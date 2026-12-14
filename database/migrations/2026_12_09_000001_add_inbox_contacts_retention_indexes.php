@@ -3,7 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/** Medidos com EXPLAIN numa carga de 20 mil tickets e 500 mil mensagens (docs/plano-revisao-2026-12.md, pendentes menores). */
+/** Medidos com EXPLAIN numa carga de 20 mil tickets e 500 mil mensagens (docs/arquivo/2026-12-revisao-codigo/plano-revisao-2026-12.md, pendentes menores). */
 return new class extends Migration
 {
     /** `CREATE INDEX CONCURRENTLY` não roda dentro de transação; sem ele a criação bloquearia a gravação no deploy. */

@@ -99,7 +99,7 @@
     color: var(--color-ink-3);
 }
 
-/* Botões do Flux (docs/redesenho/02-componentes.md): o Flux desenha em zinc e com o raio do tamanho (o base usa rounded-lg, que no redesenho é 14 px). Cada variante é achada pela classe que o Flux põe nela, e o botão dentro de um flux:button.group fica de fora do que mexe em borda e raio, porque o grupo solda as bordas. */
+/* Botões do Flux (docs/arquivo/2026-12-redesenho/02-componentes.md): o Flux desenha em zinc e com o raio do tamanho (o base usa rounded-lg, que no redesenho é 14 px). Cada variante é achada pela classe que o Flux põe nela, e o botão dentro de um flux:button.group fica de fora do que mexe em borda e raio, porque o grupo solda as bordas. */
 [data-flux-button] {
     transition-property: transform;
     transition-duration: var(--duration-fast);
@@ -347,7 +347,7 @@ select:focus[data-flux-control]:not([data-invalid]) { border-color: var(--color-
     aside.sheet { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
     /* Painel lateral (flyout do Flux: `min-h-dvh`, `m-0`) vira folha embaixo: altura pelo conteúdo, até 90 % da tela, rolagem por dentro. A especificidade vence as utilidades do Flux. */
     [data-flux-modal] > dialog.sheet[data-flux-flyout] { min-height: 0; max-height: 90dvh; max-width: 40rem; margin: auto auto 0; }
-    /* Entrada de baixo para cima em duration-medium (docs/redesenho/01-tokens.md): o Flux só faz fade e escala. O arrasto (sheet-drag.js) escreve o transform inline e vence esta regra. */
+    /* Entrada de baixo para cima em duration-medium (docs/arquivo/2026-12-redesenho/01-tokens.md): o Flux só faz fade e escala. O arrasto (sheet-drag.js) escreve o transform inline e vence esta regra. */
     [data-flux-modal] > dialog.sheet { transform: translateY(100%); transition: all var(--duration-fast) ease-out allow-discrete; }
     [data-flux-modal] > dialog.sheet[open] { transform: translateY(0); transition: all var(--duration-medium) ease-out allow-discrete; }
     @starting-style { [data-flux-modal] > dialog.sheet[open] { transform: translateY(100%); } }
@@ -399,7 +399,7 @@ body:has(:is([data-open-ticket]:not([data-open-ticket=""]), [data-conversation-o
     .queue-fab { position: fixed; inset-inline-end: 1rem; bottom: calc(var(--bottom-bar-h) + 1rem); z-index: 20; width: 3.5rem !important; height: 3.5rem !important; border-radius: 18px !important; box-shadow: var(--shadow-3); }
     .queue-list { padding-bottom: 5.5rem; }
 }
-/* Toast (docs/redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
+/* Toast (docs/arquivo/2026-12-redesenho/02-componentes.md): fundo ink e texto canvas (invertem sozinhos no escuro), radius-lg, shadow-3, até 360 px. */
 ui-toast-group { width: min(22.5rem, calc(100vw - 2rem)); }
 /* O toast que fica (alert-toast.blade.php): mesma posição do Flux (embaixo, ao centro), em camada própria (popover). */
 [data-alert-toast] {

@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    // Só expande: o índice acelera `ilike '%termo%'` na busca do histórico. Medição em docs/superpowers/notes/2026-10-30-busca-de-texto-benchmark.md.
+    // Só expande: o índice acelera `ilike '%termo%'` na busca do histórico. Medição em docs/arquivo/2026-10-superpowers/notes/2026-10-30-busca-de-texto-benchmark.md.
     public function up(): void
     {
         DB::statement('create extension if not exists pg_trgm');
