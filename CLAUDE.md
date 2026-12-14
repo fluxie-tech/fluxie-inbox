@@ -23,5 +23,6 @@ valem quando a mudança é grande, ambígua ou mexe em dado de produção; pedid
 ## Onde está cada coisa
 
 - Telas, componentes e movimento: `DESIGN.md`.
-- Régua de qualidade (o que o CI cobra): `CONSTRAINTS.md`.
+- Régua de qualidade: leia o `CONSTRAINTS.md` antes de escrever código e não o enfraqueça para uma mudança passar; `composer check:task`
+  no fim da tarefa.
 - Deploy, staging, produção e recuperação: `docs/deploy.md`.
