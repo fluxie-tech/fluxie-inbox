@@ -188,6 +188,6 @@ class BusinessHoursTest extends TestCase
 
         $holiday = DB::table('holidays')->where('date', '2027-01-20')->first();
         $this->assertSame('manual', $holiday?->kind);
-        $this->assertTrue((bool) $holiday?->closes);
+        $this->assertTrue((bool) $holiday->closes);
     }
 }
