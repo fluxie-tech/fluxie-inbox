@@ -123,13 +123,16 @@ abaixo (pensados para VPS de 4 GB ou mais). Troque só se a máquina for diferen
 | `PG_RANDOM_PAGE_COST` | `1.1` | Custo de leitura aleatória: `1.1` para SSD ou NVMe, `4` para HDD |
 | `PG_SLOW_MS` | `500` | Consulta mais lenta que isso (ms) vai para o log do `postgres` |
 
-Valores por RAM **disponível para o Postgres** (o que sobra depois do app, do worker, do Redis e dos outros serviços):
+Valores por RAM **livre para o Postgres** (o que sobra na máquina depois do app, do worker, do WAHA, do Redis e de outros
+projetos; `free -h`, coluna `available`). A regra é `shared_buffers` perto de 1/4 dessa RAM e `effective_cache_size`
+perto de 3/4:
 
-| RAM do Postgres | `PG_SHARED_BUFFERS` | `PG_EFFECTIVE_CACHE_SIZE` | `PG_WORK_MEM` | `PG_MAINTENANCE_WORK_MEM` |
+| RAM livre para o Postgres | `PG_SHARED_BUFFERS` | `PG_EFFECTIVE_CACHE_SIZE` | `PG_WORK_MEM` | `PG_MAINTENANCE_WORK_MEM` |
 |---|---|---|---|---|
-| 4 GB (padrão) | `256MB` | `1GB` | `8MB` | `128MB` |
-| 8 GB | `1GB` | `4GB` | `8MB` | `256MB` |
-| 16 GB | `2GB` | `10GB` | `16MB` | `512MB` |
+| 1 GB (padrão) | `256MB` | `1GB` | `8MB` | `128MB` |
+| 2 GB | `512MB` | `1536MB` | `8MB` | `256MB` |
+| 4 GB | `1GB` | `3GB` | `16MB` | `256MB` |
+| 8 GB ou mais | `2GB` | `6GB` | `16MB` | `512MB` |
 
 `PG_RANDOM_PAGE_COST` não depende de RAM: deixe `1.1` em SSD e use `4` se o disco for HDD (confirme o tipo com o provedor).
 O teto de conexões do sistema é cerca de 36, então `PG_WORK_MEM` alto demais só desperdiça memória.
