@@ -20,14 +20,14 @@ Central de atendimento por WhatsApp: fila por setor, tickets, automação sem c�
 | Banco | PostgreSQL 18 |
 | Cache/fila | Redis 8 (`predis` no Windows, `phpredis` no Linux) |
 | WhatsApp | WAHA self-hosted, engine GOWS |
-| Build | Vite, Node 24 LTS |
-| Qualidade | PHPUnit 12, Larastan 7, Pint, PHPMD |
+| Build | Vite+ (`vite-plus`), Node 26 |
+| Qualidade | PHPUnit 12, Larastan 3, Pint, PHPMD |
 
 ## Requisitos locais
 
 - PHP 8.5 com `pdo_pgsql`, `pgsql`, `mbstring`, `intl`, `zip`, `gd`
 - Composer 2
-- Node 24 LTS
+- Node 26
 - Docker (para PostgreSQL e Redis)
 
 ## Rodando localmente
@@ -40,6 +40,8 @@ npm run dev
 php artisan serve
 php artisan queue:work --queue=outbound,inbound,realtime,default,google,history,media,bot
 ```
+
+Atalhos: `composer dev` (roda `php artisan dev`) e `composer test:fast` (suíte em paralelo).
 
 A aplicação fica em `http://localhost:8000`. O `queue:work` é necessário para o webhook do WhatsApp:
 os eventos entram na fila do Redis antes de serem processados. As respostas do painel vão para a fila `outbound`

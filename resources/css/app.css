@@ -59,7 +59,7 @@
     --radius-xs: 4px;  /* etiqueta de contato, setor */
     --radius-sm: 8px;  /* botão xs, item de menu, mídia */
     --radius-md: 10px; /* botão, campo, segmentado */
-    --radius-lg: 14px; /* card da Fila, bolha, cartão, menu */
+    --radius-lg: 14px; /* bolha, cartão, menu */
     --radius-xl: 20px; /* diálogo, folha do celular */
     --shadow-1: 0 1px 2px rgb(15 27 45 / .06), 0 1px 1px rgb(15 27 45 / .04);
     --shadow-2: 0 8px 24px -6px rgb(15 27 45 / .18), 0 2px 6px rgb(15 27 45 / .06);

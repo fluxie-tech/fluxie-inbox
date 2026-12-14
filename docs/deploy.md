@@ -18,7 +18,7 @@ O Fluxie Inbox roda como um único Service de Docker Compose no Coolify: app, wo
    mesmo domínio, em `/app`, pelo nginx do app, sem rota própria no Coolify.
 4. Faça o deploy e espere todos os serviços ficarem saudáveis. O `app` roda as migrações ao subir.
 5. Abra `https://seu.dominio`. A tela pede o código de instalação: está no Coolify → Service → Environment →
-   `SERVICE_PASSWORD_SETUP`. Digite o código, crie o administrador (senha de no mínimo 8 caracteres) e siga os primeiros passos:
+   `SERVICE_PASSWORD_SETUP`. Digite o código, crie o administrador (senha de no mínimo 12 caracteres) e siga os primeiros passos:
    empresa, segmento (Distribuidora ou Em branco) e o primeiro canal, lendo o QR no WhatsApp (ou pulando para depois).
 6. Confirme que o canal fica **Conectado** e envie uma mensagem de teste.
 
@@ -46,8 +46,8 @@ Uma versão futura vai levar essa configuração para a tela do painel.
 
 ### Pelo app
 
-Vale para instalação de Release rodando como Service do Coolify (o Coolify injeta `COOLIFY_RESOURCE_UUID` no container). A
-0.1.0 ainda não tem o botão: a primeira atualização dela é a manual, abaixo. Versão de desenvolvimento (`sha-…`) não mostra o
+Vale para instalação de Release rodando como Service do Coolify (o Coolify injeta `COOLIFY_RESOURCE_UUID` no container).
+Versão de desenvolvimento (`sha-…`) não mostra o
 botão.
 
 **Token do Coolify.** Uma vez só:
@@ -196,9 +196,7 @@ versão mais velha é recusado ("Atualize o sistema para essa versão antes de r
 - **production** (`inbox.fluxie.com.br`): **Service** com o compose colado da Release (como no passo 2 acima). Ao publicar uma
   Release `vX.Y.Z`, o workflow cria as tags `X.Y.Z` e `X.Y` e anexa à Release o compose com a versão no padrão. O job
   `production` grava o compose e `FLUXIE_VERSION` e reinicia o Service com pull, devolvendo os dois se falhar; pula
-  pré-releases. Ele existe só para a primeira atualização da production (0.1.0 → primeira versão com o botão); um PR seguinte
-  o tira, e daí em diante a production se atualiza pelo app.
-
+  pré-releases.
 ### Segredos do repositório
 
 | Segredo | Para quê |

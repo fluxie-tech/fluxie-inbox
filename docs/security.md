@@ -9,7 +9,7 @@ Linha de base de segurança do app, o que está decidido e como mudar cada contr
 |---|---|---|
 | HTTPS e HSTS (1 ano) | Traefik e nginx da imagem | `includeSubDomains`; sem `preload` (ver Cabeçalhos e CSP) |
 | `X-Frame-Options`, `nosniff`, `Referrer-Policy` | nginx da imagem | |
-| Cookies `Secure`, `HttpOnly`, `SameSite=lax` | `config/session.php` | verificado no beta |
+| Cookies `Secure`, `HttpOnly`, `SameSite=lax` | `config/session.php` | verificado no staging |
 | CSRF | Laravel e Livewire | só o webhook do WAHA (exige HMAC) e o `/csp-report` são isentos; o relatório de CSP é anônimo, sem sessão, com limite por IP e teto por hora |
 | Webhook do WAHA | HMAC SHA-512 (`hash_equals`), dedupe por id | 401 sem assinatura válida |
 | Autorização | `TicketPolicy` e escopo `visibleTo` | toda ação do Livewire chama `authorize` |
@@ -27,23 +27,10 @@ Linha de base de segurança do app, o que está decidido e como mudar cada contr
 (`script-src 'self'`, sem `unsafe-eval`), proíbe `object`, fixa `base-uri`, `form-action` e `frame-ancestors`, e libera
 no `connect-src` apenas o websocket do Reverb.
 
-**Resultado da varredura no beta (28/10/2026).** A página em si não gera violação, e o websocket do Reverb conecta. As
-**interações** geram violações de `script-src` por `eval`: o Alpine, que o Livewire e o Flux usam, avalia expressões com
-`new Function`. Em `report-only` isso só é registrado; **em `enforce` quebraria o menu do usuário e os demais componentes
-com Alpine**. Por isso a política continua em `report-only`.
-
-**Próximo passo para poder bloquear, sem afrouxar `script-src`:** o Livewire 4.4.8 já traz o build compatível com CSP
-(`livewire.csp.min.js`, ligado por `'csp_safe' => true` em `config/livewire.php`, hoje `false`) e o Flux 2.21 aceita `nonce`
-nos scripts inline. Falta testar se os componentes do Flux funcionam com o build seguro de CSP (expressões inline em
-`x-data` não são permitidas nele). Fazer isso no beta, com o console aberto e clicando em tudo, antes de qualquer `enforce`.
-
-A CSP começa em `report-only`: o navegador **registra** as violações no console, sem bloquear nada. Para virar bloqueio:
-
-1. Abrir o app no navegador com o console aberto e navegar por login, inbox e canais. Nenhuma linha
-   "Content-Security-Policy-Report-Only" deve aparecer. Se aparecer, ajustar a política em `SecurityHeaders` (por exemplo,
-   o Alpine do Livewire pode pedir a versão compatível com CSP) antes de seguir.
-2. No Coolify, definir `CSP_MODE=enforce` no `app-beta` e reiniciar.
-3. Repetir a navegação e conferir que nada quebrou. Para desligar rápido: `CSP_MODE=report-only` ou `off`.
+**Modo.** A CSP roda em `enforce` por padrão (`CSP_MODE` em `config/security.php`), com o build do Livewire compatível com CSP
+(`'csp_safe' => true` em `config/livewire.php`), que dispensa `unsafe-eval`. O `tests/Unit/AlpineCspSubsetTest.php` falha se uma
+view usar expressão Alpine fora do subconjunto que esse build aceita. Para voltar atrás em produção: `CSP_MODE=report-only` e
+reiniciar; `off` não envia o cabeçalho.
 
 **Relatórios de violação.** Nos modos `enforce` e `report-only` a política manda o navegador relatar as violações ao próprio
 app (`report-uri /csp-report` e `report-to csp`, com o cabeçalho `Reporting-Endpoints: csp="/csp-report"`). O coletor é
@@ -88,7 +75,6 @@ vídeo, PDF); o resto baixa como `application/octet-stream` com `Content-Disposi
 
 - **2FA obrigatório** para admin e supervisor: o recurso (2FA e passkey) existe e está disponível, mas **não é exigido**
   (decisão do dono, 28/10/2026). Recomendação para antes de subir a produção: exigir de admin e supervisor.
-- **Enforce da CSP**: depende do teste do build compatível com CSP descrito acima.
 
 ## Auditoria do sistema
 
@@ -112,7 +98,7 @@ atendimento). Grava, com quem fez, o IP e o que mudou:
 
 ## Variáveis de produção
 
-Conferir no Coolify antes de subir a produção (o beta é ambiente de desenvolvimento e segue com `LOG_LEVEL=debug`):
+Conferir no Coolify antes de subir a produção:
 
 | Variável | Valor | Por quê |
 |---|---|---|
@@ -163,7 +149,7 @@ Varredura passiva, só das páginas sem login. Triagem de cada aviso:
 | Aviso do ZAP | Veredito | O que foi feito |
 |---|---|---|
 | `X-Content-Type-Options` e HSTS ausentes em assets e fontes | **Real.** A imagem base define os cabeçalhos no `server`, mas o `performance.conf` dela declara `add_header` nos locations de assets e fontes, e o nginx não herda os do `server` num location que declara os próprios | Corrigido: `docker/nginx/static-security-headers.conf` é incluído nesses locations pelo Dockerfile, e o build falha se a inclusão não ocorrer duas vezes |
-| CSP e Permissions-Policy ausentes em assets, 404 e rotas do Livewire/Flux | Baixo risco: política de conteúdo só importa em documento HTML. A CSP segue em `report-only` (ver acima) | Nenhuma ação agora |
+| CSP e Permissions-Policy ausentes em assets, 404 e rotas do Livewire/Flux | Baixo risco: política de conteúdo só importa em documento HTML. A CSP vale para as páginas HTML (ver acima) | Nenhuma ação agora |
 | Cookie sem `HttpOnly` | **Esperado.** É o `XSRF-TOKEN`, que o Laravel deixa legível pelo JavaScript de propósito; o cookie de sessão tem `HttpOnly` | Nenhuma |
 | "Cross-Domain Misconfiguration" nas fontes | Esperado: `Access-Control-Allow-Origin: *` em arquivos de fonte públicos, definido pela imagem base | Nenhuma |
 | `Cross-Origin-Embedder-Policy` ausente | Opcional: só serve para isolamento de origem cruzada | Nenhuma |
