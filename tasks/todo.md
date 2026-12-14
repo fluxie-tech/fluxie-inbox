@@ -106,13 +106,13 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 **Descrição:** `docker/entrypoint/70-pg-stat-statements.sh`: mesmo portão do 60 (`[ "${AUTORUN_ENABLED:-false}" = "true" ] || exit 0`), `timeout 15 php /var/www/html/artisan app:pg-stat-statements || echo "aviso: …"` e **sempre** `exit 0`. O 60 não serve de molde, porque sai com 1 na falha. Cabeçalho de comentário em português no estilo do 60. No `docker/Dockerfile`, um `COPY --chmod=755` para `/etc/entrypoint.d/70-pg-stat-statements.sh` ao lado do 60, e o comentário da linha atualizado.
 
 **Critérios de aceite:**
-- [ ] Com `AUTORUN_ENABLED=false` (worker, scheduler, reverb, `image-check.sh`) o script sai 0 sem chamar o artisan
-- [ ] Falha ou demora do comando nunca derruba o `app`: o script termina em 0
-- [ ] O passo 8 do `compose-smoke` (RustFS fora: `app` sai com 1 pelo 60) continua igual, porque o 70 nem roda
+- [x] Com `AUTORUN_ENABLED=false` (worker, scheduler, reverb, `image-check.sh`) o script sai 0 sem chamar o artisan
+- [x] Falha ou demora do comando nunca derruba o `app`: o script termina em 0
+- [x] O passo 8 do `compose-smoke` (RustFS fora: `app` sai com 1 pelo 60) continua igual, porque o 70 nem roda
 
 **Verificação:**
-- [ ] `sh -n docker/entrypoint/70-pg-stat-statements.sh` (e `shellcheck`, se houver)
-- [ ] `docker build --target runtime -f docker/Dockerfile -t fluxie-smoke:local .` e `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` verdes (o preload ainda está desligado: o comando só registra que não tentou)
+- [x] `sh -n docker/entrypoint/70-pg-stat-statements.sh` (e `shellcheck`, se houver)
+- [x] `docker build --target runtime -f docker/Dockerfile -t fluxie-smoke:local .` e `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` verdes (o preload ainda está desligado: o comando só registra que não tentou)
 - [ ] CI `compose-smoke` (smoke e upgrade) verde
 
 **Depende de:** 4
