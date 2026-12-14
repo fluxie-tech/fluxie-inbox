@@ -79,7 +79,7 @@ Nenhum arquivo é tocado por duas tarefas: as tarefas podem ir em sequência sem
 - [ ] Checkpoint B
 
 ### PR C: `pg_stat_statements` no boot (E3), branch `feat/pg-stat-statements`
-- [ ] Tarefa 4: Comando e serviço que criam a extensão no banco `postgres` [testes] [doubt]
+- [x] Tarefa 4: Comando e serviço que criam a extensão no banco `postgres` [testes] [doubt]
 - [ ] Tarefa 5: Script de entrada `70-pg-stat-statements.sh` no container `app`
 - [ ] Checkpoint C
 

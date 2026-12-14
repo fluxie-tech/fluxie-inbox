@@ -81,14 +81,14 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 
 ## PR C: `pg_stat_statements` no boot (E3), branch `feat/pg-stat-statements`
 
-## Tarefa 4: Comando e serviço que criam a extensão no banco postgres [testes] [doubt]
+## Tarefa 4 (concluída): Comando e serviço que criam a extensão no banco postgres [testes] [doubt]
 
 **Descrição:** TDD. Sem conexão nova: o banco `postgres` vem de `AdminDatabase::connection()` (`app/Services/Backup/Restore/AdminDatabase.php`, a conexão `pgsql_admin` que a restauração já usa). Serviço em `app/Services/Database/` (ex.: `PgStatStatements`; se as regras de camada recusarem o uso de `AdminDatabase` dali, em `app/Services/Backup/`), com um método que recebe a conexão ao banco `postgres` como parâmetro. Ele lê `current_setting('shared_preload_libraries')`, separa por vírgula sem espaços nem aspas e, se achar `pg_stat_statements`, roda `create extension if not exists pg_stat_statements`. Qualquer `Throwable` vira uma linha `Log::warning` em português, sem relançar. Comando `app:pg-stat-statements` em `app/Console/Commands/`, que passa `AdminDatabase::connection()` ao serviço e sempre devolve `SUCCESS`. Nunca usa a conexão padrão.
 
 **Critérios de aceite:**
-- [ ] Um teste com data provider, com a conexão como dublê (`Mockery` de `ConnectionInterface`), um cenário por regra: preload com `pg_stat_statements` (inclusive numa lista com outro item e aspas) → o `create extension` é emitido; preload sem ele → nada é emitido; `QueryException` `42501` no `create` → não lança e registra um aviso
-- [ ] Teste do comando contra o servidor real, com a `AdminDatabase` do contêiner devolvendo `connectionTo('<banco que não existe>', …)`: sai 0 e registra aviso
-- [ ] Nenhuma extensão nova no banco da aplicação: a conexão padrão não é usada (conferido no `revisor`; a prova de estado fica na tarefa 6)
+- [x] Um teste com data provider, com a conexão como dublê (`Mockery` de `ConnectionInterface`), um cenário por regra: preload com `pg_stat_statements` (inclusive numa lista com outro item e aspas) → o `create extension` é emitido; preload sem ele → nada é emitido; `QueryException` `42501` no `create` → não lança e registra um aviso
+- [x] Teste do comando contra o servidor real, com a `AdminDatabase` do contêiner devolvendo `connectionTo('<banco que não existe>', …)`: sai 0 e registra aviso
+- [x] Nenhuma extensão nova no banco da aplicação: a conexão padrão não é usada (conferido no `revisor`; a prova de estado fica na tarefa 6)
 
 **Verificação:**
 - [ ] `php artisan test --filter PgStatStatements` vermelho antes, verde depois; `php artisan test --parallel`
