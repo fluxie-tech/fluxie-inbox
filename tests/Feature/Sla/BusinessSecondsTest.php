@@ -7,6 +7,7 @@ use App\Models\Holiday;
 use App\Services\Inbox\BusinessHours;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BusinessSecondsTest extends TestCase
@@ -185,13 +186,23 @@ class BusinessSecondsTest extends TestCase
         $this->assertSame(10 * 49 * 3600, $this->between('2026-10-26 08:00', '2027-01-04 08:00'));
     }
 
-    public function test_when_label_hoje_amanha_e_dia_da_semana(): void
+    /** @return array<string, array{string, string}> instante, rótulo visto de sexta 30/10/2026 10h */
+    public static function whenLabelScenarios(): array
     {
-        $now = $this->sp('2026-10-30 10:00');
-        $hours = new BusinessHours;
+        return [
+            'hoje' => ['2026-10-30 10:20', 'hoje às 10h20'],
+            'amanhã' => ['2026-10-31 08:10', 'amanhã às 8h10'],
+            'dia da semana' => ['2026-11-02 08:30', 'segunda-feira às 8h30'],
+            '6 dias sem data' => ['2026-11-05 08:00', 'quinta-feira às 8h'],
+            '7 dias com data' => ['2026-11-06 08:00', 'sexta-feira, 6/11, às 8h'],
+            'virada de ano com minutos' => ['2027-01-05 08:30', 'terça-feira, 5/1, às 8h30'],
+            'vencido há 8 dias com data' => ['2026-10-22 08:00', 'quinta-feira, 22/10, às 8h'],
+        ];
+    }
 
-        $this->assertSame('hoje às 10h20', $hours->whenLabel($this->sp('2026-10-30 10:20'), $now));
-        $this->assertSame('amanhã às 8h10', $hours->whenLabel($this->sp('2026-10-31 08:10'), $now));
-        $this->assertSame('segunda-feira às 8h30', $hours->whenLabel($this->sp('2026-11-02 08:30'), $now));
+    #[DataProvider('whenLabelScenarios')]
+    public function test_when_label_hoje_amanha_dia_da_semana_e_data(string $at, string $expected): void
+    {
+        $this->assertSame($expected, (new BusinessHours)->whenLabel($this->sp($at), $this->sp('2026-10-30 10:00')));
     }
 }

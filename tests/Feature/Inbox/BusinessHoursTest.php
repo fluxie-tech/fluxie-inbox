@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BusinessHoursTest extends TestCase
@@ -110,6 +111,27 @@ class BusinessHoursTest extends TestCase
         $this->assertSame('segunda-feira às 8h30', $this->hours()->nextOpeningLabel($this->sp('2026-10-30 19:00')));
     }
 
+    /** @return array<string, array{string, string, string}> primeiro e último dia fechado, rótulo esperado */
+    public static function recessoScenarios(): array
+    {
+        return [
+            'recesso até 04/01' => ['2026-12-15', '2027-01-04', 'terça-feira, 5/1, às 8h'],
+            'fechado por 77 dias, além dos 60' => ['2026-12-15', '2027-02-28', 'segunda-feira, 1/3, às 8h'],
+        ];
+    }
+
+    #[DataProvider('recessoScenarios')]
+    public function test_proxima_abertura_depois_de_recesso_longo_mostra_dia_e_mes(string $from, string $to, string $expected): void
+    {
+        $this->schedule();
+
+        for ($day = CarbonImmutable::parse($from); $day->lte(CarbonImmutable::parse($to)); $day = $day->addDay()) {
+            Holiday::create(['date' => $day->toDateString(), 'name' => 'Recesso']);
+        }
+
+        $this->assertSame($expected, $this->hours()->nextOpeningLabel($this->sp('2026-12-14 20:00')));
+    }
+
     public function test_resumo_agrupa_dias_iguais(): void
     {
         $this->schedule();
@@ -166,6 +188,6 @@ class BusinessHoursTest extends TestCase
 
         $holiday = DB::table('holidays')->where('date', '2027-01-20')->first();
         $this->assertSame('manual', $holiday?->kind);
-        $this->assertTrue((bool) $holiday?->closes);
+        $this->assertTrue((bool) $holiday->closes);
     }
 }
