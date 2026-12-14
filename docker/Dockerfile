@@ -62,10 +62,11 @@ USER root
 
 COPY --from=assets --chown=www-data:www-data /build/public/build ./public/build
 
-# Scripts e proxy usados pelo compose: worker.sh (fila), proxy do Reverb em /app e buckets na entrada (depois das automações).
+# Scripts e proxy usados pelo compose: worker.sh (fila), proxy do Reverb em /app e buckets (60) e extensão pg_stat_statements (70) na entrada, depois das automações.
 COPY --chmod=755 docker/worker.sh /usr/local/bin/worker.sh
 COPY docker/nginx/reverb-proxy.conf /etc/nginx/server-opts.d/reverb-proxy.conf
 COPY --chmod=755 docker/entrypoint/60-prepare-media.sh /etc/entrypoint.d/60-prepare-media.sh
+COPY --chmod=755 docker/entrypoint/70-pg-stat-statements.sh /etc/entrypoint.d/70-pg-stat-statements.sh
 
 RUN chown -R www-data:www-data storage bootstrap/cache
 

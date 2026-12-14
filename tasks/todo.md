@@ -81,14 +81,14 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 
 ## PR C: `pg_stat_statements` no boot (E3), branch `feat/pg-stat-statements`
 
-## Tarefa 4: Comando e serviço que criam a extensão no banco postgres [testes] [doubt]
+## Tarefa 4 (concluída): Comando e serviço que criam a extensão no banco postgres [testes] [doubt]
 
 **Descrição:** TDD. Sem conexão nova: o banco `postgres` vem de `AdminDatabase::connection()` (`app/Services/Backup/Restore/AdminDatabase.php`, a conexão `pgsql_admin` que a restauração já usa). Serviço em `app/Services/Database/` (ex.: `PgStatStatements`; se as regras de camada recusarem o uso de `AdminDatabase` dali, em `app/Services/Backup/`), com um método que recebe a conexão ao banco `postgres` como parâmetro. Ele lê `current_setting('shared_preload_libraries')`, separa por vírgula sem espaços nem aspas e, se achar `pg_stat_statements`, roda `create extension if not exists pg_stat_statements`. Qualquer `Throwable` vira uma linha `Log::warning` em português, sem relançar. Comando `app:pg-stat-statements` em `app/Console/Commands/`, que passa `AdminDatabase::connection()` ao serviço e sempre devolve `SUCCESS`. Nunca usa a conexão padrão.
 
 **Critérios de aceite:**
-- [ ] Um teste com data provider, com a conexão como dublê (`Mockery` de `ConnectionInterface`), um cenário por regra: preload com `pg_stat_statements` (inclusive numa lista com outro item e aspas) → o `create extension` é emitido; preload sem ele → nada é emitido; `QueryException` `42501` no `create` → não lança e registra um aviso
-- [ ] Teste do comando contra o servidor real, com a `AdminDatabase` do contêiner devolvendo `connectionTo('<banco que não existe>', …)`: sai 0 e registra aviso
-- [ ] Nenhuma extensão nova no banco da aplicação: a conexão padrão não é usada (conferido no `revisor`; a prova de estado fica na tarefa 6)
+- [x] Um teste com data provider, com a conexão como dublê (`Mockery` de `ConnectionInterface`), um cenário por regra: preload com `pg_stat_statements` (inclusive numa lista com outro item e aspas) → o `create extension` é emitido; preload sem ele → nada é emitido; `QueryException` `42501` no `create` → não lança e registra um aviso
+- [x] Teste do comando contra o servidor real, com a `AdminDatabase` do contêiner devolvendo `connectionTo('<banco que não existe>', …)`: sai 0 e registra aviso
+- [x] Nenhuma extensão nova no banco da aplicação: a conexão padrão não é usada (conferido no `revisor`; a prova de estado fica na tarefa 6)
 
 **Verificação:**
 - [ ] `php artisan test --filter PgStatStatements` vermelho antes, verde depois; `php artisan test --parallel`
@@ -101,18 +101,18 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 **PR:** C, junto com a 5
 **Tamanho:** M
 
-## Tarefa 5: Script de entrada 70-pg-stat-statements.sh no container app
+## Tarefa 5 (concluída): Script de entrada 70-pg-stat-statements.sh no container app
 
 **Descrição:** `docker/entrypoint/70-pg-stat-statements.sh`: mesmo portão do 60 (`[ "${AUTORUN_ENABLED:-false}" = "true" ] || exit 0`), `timeout 15 php /var/www/html/artisan app:pg-stat-statements || echo "aviso: …"` e **sempre** `exit 0`. O 60 não serve de molde, porque sai com 1 na falha. Cabeçalho de comentário em português no estilo do 60. No `docker/Dockerfile`, um `COPY --chmod=755` para `/etc/entrypoint.d/70-pg-stat-statements.sh` ao lado do 60, e o comentário da linha atualizado.
 
 **Critérios de aceite:**
-- [ ] Com `AUTORUN_ENABLED=false` (worker, scheduler, reverb, `image-check.sh`) o script sai 0 sem chamar o artisan
-- [ ] Falha ou demora do comando nunca derruba o `app`: o script termina em 0
-- [ ] O passo 8 do `compose-smoke` (RustFS fora: `app` sai com 1 pelo 60) continua igual, porque o 70 nem roda
+- [x] Com `AUTORUN_ENABLED=false` (worker, scheduler, reverb, `image-check.sh`) o script sai 0 sem chamar o artisan
+- [x] Falha ou demora do comando nunca derruba o `app`: o script termina em 0
+- [x] O passo 8 do `compose-smoke` (RustFS fora: `app` sai com 1 pelo 60) continua igual, porque o 70 nem roda
 
 **Verificação:**
-- [ ] `sh -n docker/entrypoint/70-pg-stat-statements.sh` (e `shellcheck`, se houver)
-- [ ] `docker build --target runtime -f docker/Dockerfile -t fluxie-smoke:local .` e `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` verdes (o preload ainda está desligado: o comando só registra que não tentou)
+- [x] `sh -n docker/entrypoint/70-pg-stat-statements.sh` (e `shellcheck`, se houver)
+- [x] `docker build --target runtime -f docker/Dockerfile -t fluxie-smoke:local .` e `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` verdes (o preload ainda está desligado: o comando só registra que não tentou)
 - [ ] CI `compose-smoke` (smoke e upgrade) verde
 
 **Depende de:** 4
