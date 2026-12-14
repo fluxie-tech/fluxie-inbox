@@ -140,14 +140,14 @@ Régua em toda tarefa de código (`CONSTRAINTS.md`, sem exceção): `vendor/bin/
 No `upgrade-smoke.sh`, depois da troca: `shared_preload_libraries` com `source = command line` e a extensão no banco `postgres`.
 
 **Critérios de aceite:**
-- [ ] `docker compose -f docker-compose.yml config -q` valida com e sem as `PG_*`
-- [ ] Fumaças verdes, com as asserções novas de E2 e de E3 (a prova de estado do aceite do `DumpInspector`: o `fluxie` não tem a extensão)
-- [ ] `Preflight::composeEdited` sem mudança de código. A leitura confirmou que só a Release nova carrega o bloco (ver `tasks/plan.md`, E2), e a conferência no Coolify fica para o checkpoint D
+- [x] `docker compose -f docker-compose.yml config -q` valida com e sem as `PG_*`
+- [x] Fumaças verdes, com as asserções novas de E2 e de E3 (a prova de estado do aceite do `DumpInspector`: o `fluxie` não tem a extensão)
+- [x] `Preflight::composeEdited` sem mudança de código. A leitura confirmou que só a Release nova carrega o bloco (ver `tasks/plan.md`, E2), e a conferência no Coolify fica para o checkpoint D
 
 **Verificação:**
-- [ ] `docker compose -f docker-compose.yml config -q` e `PG_SHARED_BUFFERS=512MB docker compose -f docker-compose.yml config | grep shared_buffers=512MB`
-- [ ] `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` e `bash docker/smoke/upgrade-smoke.sh fluxie-smoke:local` verdes; CI `compose-smoke` verde
-- [ ] `php artisan test --filter "Preflight|ApplyUpdate|SystemPage"` verdes (usam a fixture, não o compose da raiz)
+- [x] `docker compose -f docker-compose.yml config -q` e `PG_SHARED_BUFFERS=512MB docker compose -f docker-compose.yml config | grep shared_buffers=512MB`
+- [x] `bash docker/smoke/compose-smoke.sh fluxie-smoke:local` e `bash docker/smoke/upgrade-smoke.sh fluxie-smoke:local` verdes; CI `compose-smoke` verde
+- [x] `php artisan test --filter "Preflight|ApplyUpdate|SystemPage"` verdes (usam a fixture, não o compose da raiz)
 
 **Depende de:** 5
 **Arquivos:** `docker-compose.yml`, `docker/smoke/compose-smoke.sh`, `docker/smoke/upgrade-smoke.sh`

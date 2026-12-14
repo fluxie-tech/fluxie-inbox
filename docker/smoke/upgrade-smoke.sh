@@ -97,4 +97,10 @@ read -r sb tb <<<"${before#*|}"
 read -r sa ta <<<"${after#*|}"
 [ "$sa" -ge "$sb" ] && [ "$ta" -ge "$tb" ] || fail "setores ou etiquetas sumiram ($sb -> $sa, $tb -> $ta)"
 
+echo "6. postgres com o preload em command line e pg_stat_statements só no banco postgres"
+psqlq() { dc exec -T postgres psql -U fluxie -d "$1" -Atc "$2"; }
+[ "$(psqlq fluxie "select source from pg_settings where name = 'shared_preload_libraries'")" = "command line" ] || fail "shared_preload_libraries não veio da linha de comando"
+[ "$(psqlq postgres "select count(*) from pg_extension where extname = 'pg_stat_statements'")" = 1 ] || fail "pg_stat_statements ausente no banco postgres"
+[ "$(psqlq fluxie "select count(*) from pg_extension where extname = 'pg_stat_statements'")" = 0 ] || fail "pg_stat_statements não pode existir no banco fluxie"
+
 echo OK

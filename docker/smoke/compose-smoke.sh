@@ -10,14 +10,32 @@ source "$(dirname "$0")/lib.sh"
 export FLUXIE_VERSION=smoke
 docker tag "$IMG" ghcr.io/fluxie-tech/fluxie-inbox:smoke
 
-echo "1. compose config válido"
+echo "1. compose config válido, com e sem as PG_*"
 dc config -q
+[ "$(dc config | grep -c -e '- shared_buffers=256MB' -e '- log_min_duration_statement=500')" = 2 ] || fail "padrões das PG_* ausentes no config"
+cfg=$(PG_SHARED_BUFFERS=512MB PG_EFFECTIVE_CACHE_SIZE=2GB PG_WORK_MEM=16MB PG_MAINTENANCE_WORK_MEM=256MB PG_RANDOM_PAGE_COST=4 PG_SLOW_MS=250 dc config)
+for v in shared_buffers=512MB effective_cache_size=2GB work_mem=16MB maintenance_work_mem=256MB random_page_cost=4 log_min_duration_statement=250; do
+  grep -q -e "- $v\$" <<<"$cfg" || fail "PG_* não chegou ao command do postgres ($v)"
+done
 
 echo "2. app, worker, scheduler, reverb e waha saudáveis (até 180 s)"
 dc up -d --pull missing app worker scheduler reverb waha
 for s in app worker scheduler reverb waha; do
   wait_for "$s" healthy 180 || { dc logs "$s" | tail -30; fail "$s não ficou healthy"; }
 done
+
+echo "2b. postgres: os 12 parâmetros vêm da linha de comando; pg_stat_statements só no banco postgres (o fluxie fica limpo para o DumpInspector)"
+psqlq() { dc exec -T postgres psql -U fluxie -d "$1" -Atc "$2"; }
+n=$(psqlq fluxie "select count(*) from pg_settings where source = 'command line' and name in ('shared_buffers','effective_cache_size','work_mem','maintenance_work_mem','random_page_cost','jit','shared_preload_libraries','pg_stat_statements.track','log_min_duration_statement','log_lock_waits','idle_in_transaction_session_timeout','track_io_timing')")
+[ "$n" = 12 ] || fail "esperava 12 parâmetros em command line, achei $n"
+[ "$(psqlq fluxie "select current_setting('shared_buffers')")" = 256MB ] || fail "shared_buffers não é o padrão 256MB"
+[ "$(psqlq postgres "select count(*) from pg_extension where extname = 'pg_stat_statements'")" = 1 ] || fail "pg_stat_statements ausente no banco postgres"
+[ "$(psqlq fluxie "select count(*) from pg_extension where extname = 'pg_stat_statements'")" = 0 ] || fail "pg_stat_statements não pode existir no banco fluxie"
+
+echo "2c. um backup feito com os parâmetros novos passa no DumpInspector"
+dc exec -T postgres pg_dump -U fluxie -Fc fluxie | dc exec -T app sh -c 'cat >/tmp/smoke.dump'
+out=$(dc exec -T app php artisan tinker --execute 'echo (new App\Services\Backup\Restore\DumpInspector)->inspect("/tmp/smoke.dump", "smoke.dump")->database;') || fail "DumpInspector recusou o backup"
+[ "$out" = fluxie ] || fail "DumpInspector devolveu '$out'"
 
 echo "3. /up 200; instalação nova: /login redireciona (302) e /instalar abre (200)"
 for pc in /up:200 /login:302 /instalar:200; do
