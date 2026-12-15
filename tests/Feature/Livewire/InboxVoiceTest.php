@@ -31,7 +31,6 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Livewire\Livewire;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -395,18 +394,19 @@ class InboxVoiceTest extends TestCase
 
     public function test_disco_que_recusa_a_gravacao_libera_a_chave_e_deixa_o_erro_chegar(): void
     {
-        $partial = Mockery::mock(Storage::disk('local'))->makePartial();
-        $partial->shouldReceive('putFileAs')->andReturn(false);
-        Storage::set('local', $partial);
+        // Disco real que não consegue gravar: a raiz é um arquivo comum, então a pasta do anexo não pode ser criada dentro dele.
+        $root = (string) tempnam(sys_get_temp_dir(), 'disco');
+        config(['filesystems.disks.quebrado' => ['driver' => 'local', 'root' => $root], 'media.disk' => 'quebrado']);
         $component = $this->inbox()->set('voice', $this->ogg());
 
         try {
             $component->call('sendVoice', $this->ticket->id, null, false, 'k7');
             $this->fail('o disco recusou: a chamada devia lançar');
         } catch (RuntimeException $e) {
-            $this->assertSame('Não foi possível guardar o arquivo no servidor.', $e->getMessage());
+            $this->assertStringContainsString($root, $e->getMessage());
         }
 
+        unlink($root);
         $this->assertSame(0, $this->sentVoices());
         $this->assertTrue(app(SendOnce::class)->first($this->me, 'k7'));
     }

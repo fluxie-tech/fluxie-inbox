@@ -12,8 +12,11 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\AgentRateLimits;
 use App\Services\Inbox\PanelPresence;
+use App\Services\Inbox\Presence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -110,6 +113,24 @@ class AgentTypingTest extends TestCase
         }
 
         $this->assertAnnounced(true, false);
+    }
+
+    public function test_aviso_que_o_waha_recusa_nao_deixa_o_online_marcado_e_o_proximo_tenta_de_novo(): void
+    {
+        Http::swap(new HttpFactory);
+        Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
+        $online = app(Presence::class)->onlineKey($this->ticket->channel_id);
+
+        $this->screen()->call('typing', true, $this->ticket->id)->assertHasNoErrors();
+
+        $this->assertFalse(Cache::has($online));
+
+        Http::swap(new HttpFactory);
+        Http::fake(['*' => Http::response([], 201)]);
+        $this->screen()->call('typing', true, $this->ticket->id);
+
+        $this->assertTrue(Cache::has($online));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/presence') && $request['presence'] === 'online');
     }
 
     /** O Livewire enfileira as ações do componente: com o WAHA dentro da resposta, a troca de conversa esperava ele voltar. */
