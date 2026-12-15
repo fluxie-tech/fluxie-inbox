@@ -9,6 +9,7 @@ use App\Services\Update\Preflight;
 use App\Services\Update\Version;
 use App\Settings\UpdateSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -176,6 +177,20 @@ class PreflightTest extends TestCase
         $this->assertStringContainsString('GHCR', $this->check()[0]);
     }
 
+    /** @return array<string, array{string}> */
+    public static function ghcrSemConexao(): array
+    {
+        return ['no token' => ['ghcr_token'], 'no manifesto' => ['manifest']];
+    }
+
+    #[DataProvider('ghcrSemConexao')]
+    public function test_ghcr_sem_conexao_vira_mensagem_e_nao_excecao(string $key): void
+    {
+        $this->world[$key] = fn () => throw new ConnectionException('cURL error 28: Operation timed out');
+
+        $this->assertSame(['Sem conexão com o GHCR.'], $this->check());
+    }
+
     /** @return array<string, array{string, string}> */
     public static function composesInvalidos(): array
     {
@@ -248,9 +263,19 @@ class PreflightTest extends TestCase
         app(Preflight::class)->releaseCompose($this->target());
     }
 
-    public function test_download_do_compose_da_release_falhando(): void
+    /** @return array<string, array{mixed}> */
+    public static function downloadsQueFalham(): array
     {
-        $this->world['release_compose'] = [404, 'Not Found'];
+        return [
+            'HTTP 404' => [[404, 'Not Found']],
+            'sem conexão' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out')],
+        ];
+    }
+
+    #[DataProvider('downloadsQueFalham')]
+    public function test_download_do_compose_da_release_falhando(mixed $stub): void
+    {
+        $this->world['release_compose'] = $stub;
         $this->fakeWorld();
 
         $this->expectExceptionMessage('docker-compose.yml da Release');
@@ -309,12 +334,30 @@ class PreflightTest extends TestCase
         $this->assertTrue($this->coolifyCompose("services:\n  app: [\n"));
     }
 
-    public function test_compose_editado_e_falso_quando_nao_da_para_baixar(): void
+    #[DataProvider('downloadsQueFalham')]
+    public function test_compose_editado_e_falso_quando_nao_da_para_baixar(mixed $stub): void
     {
-        $this->world['installed_compose'] = [404, 'Not Found'];
+        $this->world['installed_compose'] = $stub;
         $this->fakeWorld();
 
         $this->assertFalse(app(Preflight::class)->composeEdited());
+    }
+
+    public function test_compose_da_versao_instalada_que_nao_e_yaml_nao_conta_como_editado(): void
+    {
+        $this->world['installed_compose'] = [200, "services:\n  app: [\n"];
+        $this->fakeWorld();
+
+        $this->assertFalse(app(Preflight::class)->composeEdited());
+    }
+
+    public function test_compose_editado_e_falso_quando_o_coolify_nao_entrega_o_compose(): void
+    {
+        $this->world['service_get'] = [500, ['message' => 'Internal Server Error']];
+        $this->fakeWorld();
+
+        $this->assertFalse(app(Preflight::class)->composeEdited());
+        Http::assertSent(fn (Request $r): bool => $r->url() === self::PANEL.'/svc123');
     }
 
     public function test_compose_editado_e_falso_em_versao_de_desenvolvimento_sem_chamar_a_rede(): void

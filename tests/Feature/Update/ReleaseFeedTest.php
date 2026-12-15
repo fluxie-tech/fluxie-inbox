@@ -14,6 +14,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ReleaseFeedTest extends TestCase
@@ -188,6 +189,49 @@ class ReleaseFeedTest extends TestCase
         Setting::query()->where('key', 'update.token')->update(['value' => 'lixo-que-nao-decifra']);
 
         $this->assertNull(UpdateSettings::token());
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function consultasGuardadasIlegiveis(): array
+    {
+        return [
+            'texto solto' => ['lixo'],
+            'sem data' => [['ok' => true]],
+            'data inválida' => [['at' => 'não é uma data', 'ok' => true]],
+        ];
+    }
+
+    #[DataProvider('consultasGuardadasIlegiveis')]
+    public function test_ultima_consulta_ilegivel_vira_sem_consulta(mixed $stored): void
+    {
+        Setting::put('update.last_check', $stored);
+
+        $this->assertNull(UpdateSettings::lastCheck());
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function ultimasVersoesIlegiveis(): array
+    {
+        return [
+            'texto solto' => ['lixo'],
+            'tag que não é texto' => [['tag' => 12, 'compose_url' => 'https://x/y.yml']],
+            'sem o asset do compose' => [['tag' => 'v0.2.0']],
+        ];
+    }
+
+    #[DataProvider('ultimasVersoesIlegiveis')]
+    public function test_ultima_versao_guardada_ilegivel_vira_sem_versao(mixed $stored): void
+    {
+        Setting::put('update.latest', $stored);
+
+        $this->assertNull(UpdateSettings::latest());
+    }
+
+    public function test_data_do_token_ilegivel_vira_sem_data(): void
+    {
+        Setting::put('update.token_saved_at', 'ontem à tarde');
+
+        $this->assertNull(UpdateSettings::tokenSavedAt());
     }
 
     public function test_comando_nao_deixa_escapar_excecao(): void
