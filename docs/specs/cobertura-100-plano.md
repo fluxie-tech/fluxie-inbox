@@ -469,6 +469,26 @@ comportamento e testando o resto pelo comportamento observável. Depois, medir q
 - `SaveCloseReason::delete`: na corrida (motivo usado entre a conferência e o delete) o Postgres devolve `23001` (restrict_violation), não `23503`; vira `QueryException` em vez de "já foi usado". A linha 69 só fica coberta com a correção (aceitar `23001`) — achado na 3.3. **Corrigido na PR #254.**
 - `AttachmentRules::inspect`: temporário do Livewire sumido faz o `finfo` lançar `ErrorException` (confirmado em uso real: limpeza de temporários do Livewire após 24 h). **Corrigido na PR #256.**
 
+
+## Fase 6: 100 % real (decisão do dono em 15/12: "o que for correto, mesmo que demore")
+
+Plano do Opus (15/12). Cobertura de linha não prova verificação; a prova é mutação nas linhas cobertas (Covered MSI do Infection) e testes que
+não dependem do ambiente.
+
+| # | Tarefa | Critérios | Quem | Status |
+|---|---|---|---|---|
+| 6.0 | Investigar os dois testes intermitentes (`LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot` em ordem aleatória; `TranscriptTest::test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio`) | causa achada e corrigida; passa em `--order-by=random` repetido | Sonnet | pendente |
+| 6.A1 | "Não redesenha" pela API pública `assertRenderSkipped()` no lugar de `effects['html']` | tirar um `skipRender()` derruba o caso; nenhum teste lê `effects['html']` | Sonnet | pendente |
+| 6.A2 | Apagar o caso "Encerrados sempre redesenha"; redesenho provado pelo que aparece (`assertSee`) | nenhum teste exige redesenho | Sonnet | pendente |
+| 6.A3 | Regra na spec: pular render é desempenho declarado, conferido só com `assertRenderSkipped()`; nunca se confere que redesenhou nem quantas vezes | spec e regras fixas atualizadas | Sonnet | pendente |
+| 6.C1 | As 4 linhas só do CI sem depender do ambiente: `SendTicketMessageJob:30` (handle direto), `SessionPurger:24` (config forçada), `RestoreSource:72-73` (stream wrapper de teste) | passa com `QUEUE_CONNECTION=redis SESSION_DRIVER=redis`; CI em 100 % | Sonnet | pendente |
+| 6.B1 | Infection: `source.directories: ["app"]` (o filtro só seleciona dentro do source), `logs.json`; lista dos arquivos de `descobertas.txt` que existem; `--dry-run` para contar | arquivos mutados = arquivos da lista | Sonnet | pendente |
+| 6.B2 | Uma rodada real numa worktree congelada, 8 threads, `--only-covering-test-cases` | JSON guardado; sobreviventes nas linhas que esta branch cobriu listados | Sonnet | pendente |
+| 6.B3 | Corrigir sobreviventes: código redundante sai; falta de verificação vira teste de comportamento; equivalente de verdade só com pergunta ao dono (é supressão) | zero sobreviventes nas linhas cobertas por esta branch; Covered MSI ≥ 95 % gravado em "Medido" | Sonnet (paralelo por área) | pendente |
+| 6.B4 | Covered MSI medido ou gate (recomendação: medido; gate só no job semanal) | decisão do dono | dono | pendente |
+
+Ordem: 6.0 primeiro (teste instável infla o MSI); depois 6.C1 e 6.A em paralelo; depois 6.B1/B2; por fim 6.B3 e 6.B4.
+
 ## Riscos
 
 | Risco | Impacto | Mitigação |

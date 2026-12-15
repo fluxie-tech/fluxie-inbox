@@ -61,3 +61,15 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [ ] Rodar o workflow `qualidade-semanal` por `workflow_dispatch` depois do merge e gravar MSI e ramos no `CONSTRAINTS.md`
 - [ ] 5.3 Mutantes sobreviventes
 - [ ] Investigar os dois testes intermitentes (`LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot` e `TranscriptTest::test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio`)
+
+## Fase 6: 100 % real
+- [ ] 6.0 Testes intermitentes (LiveEffectsTest em ordem aleatória, TranscriptTest)
+- [ ] 6.A1 assertRenderSkipped() no lugar de effects['html']
+- [ ] 6.A2 Apagar "Encerrados sempre redesenha"; redesenho pelo que aparece
+- [ ] 6.A3 Regra de render na spec
+- [ ] 6.C1 As 4 linhas só do CI sem depender do ambiente
+- [ ] 6.B1 Infection: source app/, lista, dry-run
+- [ ] 6.B2 Rodada real em worktree congelada
+- [ ] 6.B3 Zero sobreviventes nas linhas cobertas pela branch; Covered MSI ≥ 95 %
+- [ ] 6.B4 Decisão do dono: Covered MSI medido ou gate
+- [ ] Checkpoint fase 6: CI verde em 100 %, revisão Opus, #253 fora do rascunho e mesclada
