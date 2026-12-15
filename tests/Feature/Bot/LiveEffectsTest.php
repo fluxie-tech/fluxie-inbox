@@ -9,6 +9,7 @@ use App\Enums\NoteOrigin;
 use App\Enums\TicketStatus;
 use App\Events\TicketQueued;
 use App\Jobs\SendTicketMessageJob;
+use App\Models\BotSession;
 use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -89,6 +91,51 @@ class LiveEffectsTest extends TestCase
 
         $this->fx->media(' bot/catalogo.pdf ', '');
         $this->assertSame(1, Message::query()->where('ticket_id', $this->ticket->id)->count());
+    }
+
+    public function test_midia_que_nao_copia_para_o_disco_de_midia_vai_ao_log_e_nao_envia(): void
+    {
+        Storage::fake('local');
+        Storage::fake('media');
+        config(['media.disk' => 'media']);
+        Storage::disk('local')->put('bot/catalogo.pdf', 'pdf');
+        $media = Mockery::mock(Storage::disk('media'))->makePartial();
+        $media->shouldReceive('writeStream')->andReturn(false);
+        Storage::set('media', $media);
+        Log::spy();
+
+        $this->fx->media('bot/catalogo.pdf', '');
+
+        Log::shouldHaveReceived('warning')->with('Bot: não foi possível copiar o arquivo do bloco Enviar mídia', ['ticket' => $this->ticket->id, 'path' => 'bot/catalogo.pdf'])->once();
+        $this->assertSame(0, Message::query()->where('ticket_id', $this->ticket->id)->count());
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
+    public function test_exclusive_nao_roda_o_trabalho_de_sessao_que_ja_saiu_do_bot(): void
+    {
+        $session = BotSession::factory()->create(['ticket_id' => $this->ticket->id, 'state' => BotSession::TRANSFERRED]);
+        $ran = false;
+
+        $this->fx->exclusive($session, function () use (&$ran): void {
+            $ran = true;
+        });
+
+        $this->assertFalse($ran);
+        $this->assertSame(BotSession::TRANSFERRED, $session->fresh()?->state);
+    }
+
+    public function test_pessoa_escolhida_que_perde_o_ticket_para_outro_avisa_a_fila(): void
+    {
+        Event::fake([TicketQueued::class]);
+        $agent = User::factory()->create(['active' => true]);
+        $other = User::factory()->create(['active' => true]);
+        app(UserActivity::class)->touch($agent);
+        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $other->id]);
+
+        $this->assertNull($this->fx->enterQueue(null, $agent));
+
+        $this->assertSame($other->id, $this->ticket->refresh()->assigned_user_id);
+        Event::assertDispatched(TicketQueued::class);
     }
 
     public function test_tag_note_close_e_save_contact_field_fazem_o_que_os_blocos_faziam(): void

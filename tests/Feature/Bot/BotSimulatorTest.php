@@ -358,6 +358,18 @@ class BotSimulatorTest extends TestCase
         $this->assertSame(['SIM'], $this->texts($state, 'bot'));
     }
 
+    public function test_condicao_de_retorno_no_simulador_segue_o_caminho_de_quem_nunca_foi_atendido(): void
+    {
+        $g = $this->graph(
+            [['i', 'inicio', []], ['c', 'condicao', ['kind' => 'retorno']], ['s', 'mensagem', ['texto' => 'VOLTOU']], ['n', 'mensagem', ['texto' => 'NOVO']], ['e', 'encerrar', []]],
+            [['i', 'out', 'c'], ['c', 'true', 's'], ['c', 'false', 'n'], ['s', 'out', 'e'], ['n', 'out', 'e']],
+        );
+
+        $state = $this->sim()->start($g, 'Maria', 'real');
+
+        $this->assertSame(['NOVO'], $this->texts($state, 'bot'));
+    }
+
     public function test_encerrar_marca_o_desfecho(): void
     {
         $g = $this->graph([['i', 'inicio', []], ['e', 'encerrar', []]], [['i', 'out', 'e']]);
