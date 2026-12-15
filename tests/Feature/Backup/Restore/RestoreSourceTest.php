@@ -12,6 +12,36 @@ use Mockery;
 use Symfony\Component\Uid\Ulid;
 use Tests\TestCase;
 
+/** Stream de teste: toda leitura dispara E_USER_WARNING, que o Laravel converte em ErrorException. */
+class ReadWarningStream
+{
+    /** @var resource|null */
+    public $context;
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    {
+        return true;
+    }
+
+    public function stream_read(int $count): string|false
+    {
+        trigger_error('leitura interrompida', E_USER_WARNING);
+
+        return false;
+    }
+
+    public function stream_eof(): bool
+    {
+        return false;
+    }
+
+    /** @return array<string, mixed> */
+    public function stream_stat(): array
+    {
+        return [];
+    }
+}
+
 class RestoreSourceTest extends TestCase
 {
     private const UPLOAD = 'upload:01arz3ndektsv4rrffq69g5fav';
@@ -104,14 +134,16 @@ class RestoreSourceTest extends TestCase
 
     public function test_leitura_interrompida_apaga_o_temporario_e_diz_que_nao_leu(): void
     {
-        File::ensureDirectoryExists($this->tmp);
-        $write = fopen($this->tmp.'/so-escrita.bin', 'wb'); // ler dele falha
+        // Stream cujo read dispara aviso do PHP (igual em Windows e Linux, ao contrário de ler um arquivo só-escrita).
+        stream_wrapper_register('falha-leitura', ReadWarningStream::class);
+        $write = fopen('falha-leitura://x', 'rb');
         $this->bucketWith(fn ($disk) => $disk->shouldReceive('readStream')->andReturn($write));
 
         $this->assertInvalid(fn () => app(RestoreSource::class)->fetch(self::UPLOAD), 'Não foi possível ler o arquivo no bucket.');
         // O código já fecha o stream que não conseguiu ler; só fecha aqui se ele ficou aberto.
         is_resource($write) && fclose($write);
         $this->assertSame([], glob($this->tmp.'/restore-*.dump'));
+        stream_wrapper_unregister('falha-leitura');
     }
 
     public function test_copia_temporaria_abandonada_ha_mais_de_um_dia_e_apagada_no_proximo_fetch(): void

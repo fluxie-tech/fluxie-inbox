@@ -133,6 +133,17 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
     }
 
+    public function test_job_entrega_a_mensagem_gravada_pelo_handle(): void
+    {
+        Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi pela fila');
+
+        app()->call([new SendTicketMessageJob($message->id), 'handle']);
+
+        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
+        Http::assertSent(fn ($request) => $request['text'] === 'oi pela fila');
+    }
+
     public function test_fila_de_saida_espera_mais_que_o_timeout_do_job(): void
     {
         $this->assertGreaterThan((new SendTicketMessageJob(1))->timeout, config()->integer('queue.connections.redis.retry_after'));

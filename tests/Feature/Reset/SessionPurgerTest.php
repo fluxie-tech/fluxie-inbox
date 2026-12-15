@@ -58,6 +58,11 @@ class SessionPurgerTest extends TestCase
 
     public function test_driver_de_sessao_sem_redis_nao_apaga_nada(): void
     {
+        // Fixa o driver: numa suíte com SESSION_DRIVER=redis o store seria Redis e a rota "sem Redis" não passaria.
+        config(['session.driver' => 'array']);
+        app()->forgetInstance('session');
+        app()->forgetInstance('session.store');
+
         $this->assertSame(0, (new SessionPurger)->purge());
     }
 
