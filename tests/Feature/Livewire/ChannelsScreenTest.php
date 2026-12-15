@@ -228,6 +228,19 @@ class ChannelsScreenTest extends TestCase
             ->assertSet('sessionMissing', false)->assertSet('pairingCode', null)->assertSet('sentMessage', null);
     }
 
+    public function test_cancelar_fecha_a_confirmacao_sem_chamar_o_waha(): void
+    {
+        Http::fake();
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
+            ->call('ask', 'deactivate')->assertSet('confirming', 'deactivate')
+            ->call('cancel')->assertSet('confirming', null);
+
+        Http::assertNothingSent();
+        $this->assertTrue($channel->fresh()?->active);
+    }
+
     public function test_qr_que_nao_chega_limpa_o_qr_antigo_e_mostra_o_erro(): void
     {
         Http::fake(fn () => throw new ConnectionException('cURL error 7: Connection refused'));
