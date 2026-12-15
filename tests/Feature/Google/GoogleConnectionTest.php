@@ -9,6 +9,7 @@ use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Models\User;
 use App\Services\Google\GoogleAccount;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,8 @@ use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Livewire\Livewire;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class GoogleConnectionTest extends TestCase
@@ -127,6 +130,29 @@ class GoogleConnectionTest extends TestCase
         $this->assertSame(0, GoogleConnection::query()->count());
     }
 
+    /** @return array<string, array{Closure}> */
+    public static function respostasDoGoogleSemUsuario(): array
+    {
+        return [
+            'o Google recusa o código' => [fn () => throw new RuntimeException('invalid_grant')],
+            'resposta sem e-mail' => [fn (): SocialiteUser => (new SocialiteUser)->map(['email' => null])],
+        ];
+    }
+
+    #[DataProvider('respostasDoGoogleSemUsuario')]
+    public function test_callback_sem_usuario_utilizavel_volta_com_aviso_e_nada_e_gravado(Closure $answer): void
+    {
+        $provider = Mockery::mock(GoogleProvider::class);
+        $provider->shouldReceive('user')->andReturnUsing($answer);
+        Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
+
+        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc')
+            ->assertRedirect('/configuracoes/google')
+            ->assertSessionHas('google_error', 'Não foi possível concluir a conexão com o Google. Tente de novo.');
+
+        $this->assertSame(0, GoogleConnection::query()->count());
+    }
+
     public function test_token_valido_nao_chama_a_rede(): void
     {
         Http::fake();
@@ -164,15 +190,40 @@ class GoogleConnectionTest extends TestCase
         $this->assertFalse(app(GoogleAccount::class)->isConnected());
     }
 
-    public function test_falha_passageira_nao_derruba_a_conexao(): void
+    /** @return array<string, array{mixed}> */
+    public static function renovacoesQueFalham(): array
     {
-        Http::fake([self::TOKEN_URL => Http::response('boom', 503)]);
+        return [
+            'HTTP 503' => [[503, 'boom']],
+            'sem conexão' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out')],
+            'resposta sem o token' => [[200, ['expires_in' => 3599]]],
+            'token vazio' => [[200, ['access_token' => '', 'expires_in' => 3599]]],
+        ];
+    }
+
+    #[DataProvider('renovacoesQueFalham')]
+    public function test_falha_passageira_nao_derruba_a_conexao(mixed $answer): void
+    {
+        Http::fake([self::TOKEN_URL => is_array($answer) ? Http::response($answer[1], $answer[0]) : $answer]);
         $this->connection(['expires_at' => now()->subMinute()]);
 
         $this->assertNull(app(GoogleAccount::class)->accessToken());
 
         $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->firstOrFail()->status);
         $this->assertSame('token_refresh_failed', GoogleConnection::query()->firstOrFail()->last_error);
+    }
+
+    public function test_sem_refresh_token_pede_nova_autorizacao_sem_chamar_a_rede(): void
+    {
+        Http::fake();
+        $this->connection(['refresh_token' => null, 'expires_at' => now()->subMinute()]);
+
+        $this->assertNull(app(GoogleAccount::class)->accessToken());
+
+        $connection = GoogleConnection::query()->firstOrFail();
+        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, $connection->status);
+        $this->assertSame('no_refresh_token', $connection->last_error);
+        Http::assertNothingSent();
     }
 
     public function test_conexao_que_precisa_reautenticar_nao_chama_a_rede(): void

@@ -55,8 +55,9 @@ class SyncContactToGoogleTest extends TestCase
     private function fakeGoogle(array $options = []): void
     {
         $patch = $options['patch'] ?? [Http::response($this->person('people/c1', 'E2'), 200)];
+        $get = $options['get'] ?? null; // uma resposta fixa, ou uma fila (lista) para leituras seguidas diferentes
 
-        Http::fake(function (Request $request) use (&$patch, $options) {
+        Http::fake(function (Request $request) use (&$patch, &$get, $options) {
             $url = $request->url();
 
             if (str_contains($url, ':searchContacts')) {
@@ -74,7 +75,7 @@ class SyncContactToGoogleTest extends TestCase
                 return array_shift($patch) ?? Http::response('', 500);
             }
 
-            return $options['get'] ?? Http::response($this->person('people/c1', 'E1'), 200);
+            return is_array($get) ? (array_shift($get) ?? Http::response('', 500)) : ($get ?? Http::response($this->person('people/c1', 'E1'), 200));
         });
     }
 
@@ -723,6 +724,70 @@ class SyncContactToGoogleTest extends TestCase
 
         $this->assertCount(2, $this->sent(':updateContact'), 'uma nova tentativa só');
         $this->assertSame('conflict', $contact->fresh()?->google_error);
+    }
+
+    public function test_conflito_com_o_contato_sumido_na_releitura_falha_sem_nova_tentativa(): void
+    {
+        $this->connect();
+        $conflict = Http::response(['error' => ['code' => 400, 'status' => 'FAILED_PRECONDITION']], 400);
+        $this->fakeGoogle([
+            'patch' => [$conflict],
+            'get' => [Http::response($this->person('people/c1', 'E1'), 200), Http::response('', 404)],
+        ]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $this->assertCount(1, $this->sent(':updateContact'), 'sem contato para reler, não há segunda tentativa');
+        $this->assertSame('conflict', $contact->fresh()?->google_error);
+    }
+
+    public function test_contato_que_o_google_ja_tem_igual_nao_manda_patch_e_fica_em_dia(): void
+    {
+        $this->connect();
+        $igual = $this->person('people/c1', 'E1', '', 'maria@silva.com.br');
+        $igual['names'] = [['displayName' => 'Maria Silva', 'metadata' => ['source' => ['type' => 'CONTACT']]]];
+        $this->fakeGoogle(['get' => Http::response($igual, 200)]);
+        $contact = $this->contact(['wa_id' => '123@lid', 'email' => 'maria@silva.com.br', 'google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertCount(0, $this->sent(':updateContact'));
+        $fresh = $contact->fresh();
+        $this->assertSame('E1', $fresh?->google_etag);
+        $this->assertNull($fresh?->google_error);
+        $this->assertNotNull($fresh?->google_synced_at);
+    }
+
+    public function test_etag_que_so_vem_na_segunda_leitura_e_usado_no_patch(): void
+    {
+        $this->connect();
+        $semEtag = ['resourceName' => 'people/c5', 'metadata' => ['sources' => [['type' => 'PROFILE']]], 'phoneNumbers' => [['value' => self::PHONE, 'canonicalForm' => self::PHONE]]];
+        $this->fakeGoogle([
+            'search' => [self::PHONE => [$semEtag]],
+            'get' => [Http::response($semEtag, 200), Http::response($this->person('people/c5', 'E5'), 200)],
+        ]);
+
+        $this->assertSame('updated', $this->sync($this->contact()));
+
+        $patch = $this->sent(':updateContact', 'PATCH')[0];
+        $this->assertSame('E5', $patch->data()['metadata']['sources'][0]['etag']);
+        $this->assertCount(2, $this->sent('/people/c5', 'GET'));
+    }
+
+    public function test_token_que_nao_renova_falha_com_o_motivo_da_conta_e_nao_chama_o_google(): void
+    {
+        $this->connect();
+        GoogleConnection::query()->update(['expires_at' => now()->subMinute()]);
+        Http::fake(['oauth2.googleapis.com/*' => Http::response('boom', 503)]);
+        $contact = $this->contact();
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $fresh = $contact->fresh();
+        $this->assertSame('token_refresh_failed', $fresh?->google_error);
+        $this->assertNotNull($fresh?->google_attempted_at);
+        Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), 'people'));
     }
 
     public function test_contato_apagado_no_google_e_recriado(): void
