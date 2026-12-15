@@ -469,15 +469,20 @@ class ApresentacaoSeeder extends Seeder
     }
 
     /**
-     * Os encerrados de hoje (HOJE), abertos entre 8h e uma hora atrás, para a resposta e o fechamento caberem antes de agora. A atrasada
-     * de cada pessoa fica no meio da fila dela e leva de 33 a 45 min. Sem expediente suficiente (antes das 9h), nada é gerado.
+     * Os encerrados de hoje (HOJE), abertos entre 8h e uma hora atrás (até 17h em dia útil, até 11h no sábado, para fechar dentro do
+     * expediente), para a resposta e o fechamento caberem antes de agora. A atrasada de cada pessoa fica no meio da fila dela e leva de
+     * 33 a 45 min. No domingo e sem expediente suficiente (antes das 9h), nada é gerado.
      *
      * @return list<array{0: array{0: Contact, 1: string, 2: User, 3: CarbonImmutable, 4: CarbonImmutable, 5: CarbonImmutable}, 1: array{0: Contact, 1: User, 2: string, 3: array{sector: string, ask: string, answer: string, thanks: string, tag: string}, 4: CarbonImmutable, 5: CarbonImmutable, 6: CarbonImmutable}}>
      */
     private function hoje(CarbonImmutable $inicioDoDia, int $k): array
     {
+        if ($inicioDoDia->dayOfWeek === 0) {
+            return [];
+        }
+
         $inicio = $inicioDoDia->setTime(8, 0);
-        $fim = min($this->agora->subMinutes(55), $inicioDoDia->setTime(17, 0));
+        $fim = min($this->agora->subMinutes(55), $inicioDoDia->setTime($inicioDoDia->dayOfWeek === 6 ? 11 : 17, 0));
 
         if ($fim->lte($inicio)) {
             return [];
@@ -545,9 +550,13 @@ class ApresentacaoSeeder extends Seeder
         $fuso = config()->string('app.display_timezone');
 
         foreach ($eventos as $n => [$dias, $hora, $acao, $quem, $assunto, $detalhe]) {
-            // Hoje, um horário que ainda não chegou vira "há alguns minutos".
             $quando = CarbonImmutable::parse($this->agora->setTimezone($fuso)->subDays($dias)->format('Y-m-d').' '.$hora, $fuso);
-            $quando = $quando->gt($this->agora) ? $this->agora->subMinutes(count($eventos) - $n) : $quando;
+
+            // Um horário de hoje que ainda não chegou não é gravado.
+            if ($quando->gt($this->agora)) {
+                continue;
+            }
+
             Auditor::record($acao, $quem === null ? null : $this->equipe[$quem], $assunto, $detalhe);
             AuditLog::query()->whereKey(AuditLog::query()->max('id'))->update(['created_at' => $this->grava($quando), 'ip' => '203.0.113.'.(10 + $n % 4)]);
         }

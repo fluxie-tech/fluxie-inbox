@@ -33,19 +33,15 @@ class ApresentacaoSeederTest extends TestCase
     {
         $this->app->detectEnvironment(fn () => 'production');
 
-        try {
-            $this->app->make(ApresentacaoSeeder::class)->run();
-            $this->fail('Deveria recusar em produção.');
-        } catch (RuntimeException $e) {
-            $this->assertStringContainsString('local', $e->getMessage());
-        }
+        $this->assertThrows(fn () => $this->app->make(ApresentacaoSeeder::class)->run(), RuntimeException::class, 'local');
 
         $this->assertSame(0, User::query()->count());
         $this->assertSame(0, Ticket::query()->count());
     }
 
-    public function test_cria_a_equipe_o_canal_e_a_empresa_da_apresentacao(): void
+    public function test_num_dia_util_monta_equipe_fila_atendimentos_automacao_e_sla_de_hoje(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 14:00', config()->string('app.display_timezone')));
         $this->seed(ApresentacaoSeeder::class);
 
         $this->assertSame('Casa Norte Distribuidora', CompanySettings::name());
@@ -58,11 +54,10 @@ class ApresentacaoSeederTest extends TestCase
         $this->assertSame(0, User::query()->whereNotNull('avatar_path')->count());
         $this->assertTrue(Hash::check(ApresentacaoSeeder::SENHA, User::query()->where('email', 'admin@demo.local')->firstOrFail()->password));
         $this->assertGreaterThanOrEqual(40, Contact::query()->count());
-    }
-
-    public function test_monta_a_fila_com_sla_atendimentos_automacao_e_nota_privada(): void
-    {
-        $this->seed(ApresentacaoSeeder::class);
+        $this->assertSame(['boleto', 'encerrar', 'pix', 'prazo', 'saudacao'], QuickReply::query()->orderBy('shortcut')->pluck('shortcut')->all());
+        $canal = Channel::query()->with('workflow')->where('name', 'WhatsApp Vendas')->firstOrFail();
+        $this->assertSame('Distribuidora', $canal->workflow?->name);
+        $this->assertNotNull($canal->workflow->latestVersion());
 
         $esperando = Ticket::query()->where('status', TicketStatus::AGUARDANDO);
         $this->assertSame(14, $esperando->count());
@@ -75,55 +70,30 @@ class ApresentacaoSeederTest extends TestCase
         $this->assertSame(1, TicketNote::query()->whereNotNull('user_id')->count());
         $this->assertGreaterThan(0, Ticket::query()->whereHas('tags')->count());
         $this->assertSame(0, User::query()->where('email', 'like', '%@teste.local')->count());
-    }
-
-    public function test_cada_card_da_fila_e_dos_atendimentos_tem_ultima_mensagem_propria_e_natural(): void
-    {
-        $this->seed(ApresentacaoSeeder::class);
 
         $abertos = Ticket::query()->whereIn('status', [TicketStatus::AGUARDANDO, TicketStatus::EM_ATENDIMENTO])->pluck('id');
         $ultimas = $abertos->map(fn (int $id): Message => Message::query()->where('ticket_id', $id)->orderByDesc('sent_at')->orderByDesc('id')->firstOrFail());
-
+        $esperandoIds = Ticket::query()->where('status', TicketStatus::AGUARDANDO)->pluck('id');
         $this->assertCount(20, $ultimas);
         $this->assertCount(20, $ultimas->pluck('body')->unique(), 'A prévia de cada card é diferente das outras.');
         $this->assertSame(0, $ultimas->filter(fn (Message $m): bool => str_contains($m->body, 'Seu protocolo') || str_contains($m->body, 'ainda estou aguardando'))->count());
-        $esperando = Ticket::query()->where('status', TicketStatus::AGUARDANDO)->pluck('id');
-        $this->assertSame(14, $ultimas->filter(fn (Message $m): bool => $esperando->contains($m->ticket_id) && $m->direction === MessageDirection::IN)->count(), 'Quem espera tem a mensagem do cliente por último.');
-    }
-
-    public function test_a_entrada_na_fila_grava_a_transferencia_com_o_setor_de_destino(): void
-    {
-        $this->seed(ApresentacaoSeeder::class);
+        $this->assertSame(14, $ultimas->filter(fn (Message $m): bool => $esperandoIds->contains($m->ticket_id) && $m->direction === MessageDirection::IN)->count(), 'Quem espera tem a mensagem do cliente por último.');
 
         $eventos = TicketEvent::query()->where('type', 'transferred')->get();
-
         $this->assertGreaterThanOrEqual(20, $eventos->count());
         $this->assertSame(0, $eventos->filter(fn (TicketEvent $e): bool => ! is_int($e->payload['to_sector'] ?? null) || ($e->payload['from_sector'] ?? null) === $e->payload['to_sector'])->count());
-    }
-
-    public function test_cria_as_cinco_respostas_rapidas(): void
-    {
-        $this->seed(ApresentacaoSeeder::class);
-
-        $this->assertSame(['boleto', 'encerrar', 'pix', 'prazo', 'saudacao'], QuickReply::query()->orderBy('shortcut')->pluck('shortcut')->all());
-    }
-
-    public function test_a_equipe_tem_sla_de_hoje_variado_e_alguem_atrasado(): void
-    {
-        $this->travelTo(CarbonImmutable::parse('2026-12-15 14:00', config()->string('app.display_timezone')));
-        $this->seed(ApresentacaoSeeder::class);
 
         // A mesma janela da tela Equipe: o dia de Brasília, com os limites no fuso do banco.
         $agora = CarbonImmutable::now(config()->string('app.display_timezone'));
         $porNome = collect(app(AttendanceReport::class)->for($agora->startOfDay()->setTimezone(config()->string('app.timezone')), $agora->setTimezone(config()->string('app.timezone')), CompanySettings::slaMinutes())['by_agent'])->keyBy('name');
-
         $this->assertEqualsWithDelta(80, $porNome['Bruno Lima']['sla_percent'], 4);
         $this->assertEqualsWithDelta(92, $porNome['Fernanda Costa']['sla_percent'], 4);
         $this->assertEquals(100, $porNome['Camila Ferreira']['sla_percent']);
     }
 
-    public function test_gera_30_dias_de_encerrados_com_sla_perto_da_meta_e_sem_domingo(): void
+    public function test_num_domingo_nao_encerra_nada_hoje_e_mantem_30_dias_de_relatorio_e_a_auditoria_da_semana(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 14:00', config()->string('app.display_timezone')));
         $this->seed(ApresentacaoSeeder::class);
 
         $relatorio = app(AttendanceReport::class)->summary(now()->subDays(30), now(), CompanySettings::slaMinutes());
@@ -135,16 +105,10 @@ class ApresentacaoSeederTest extends TestCase
         $this->assertEqualsWithDelta(240, $relatorio['median_seconds'], 90);
         $this->assertNotContains(0, $dias->all());
         $this->assertContains(6, $dias->all());
-    }
-
-    public function test_grava_a_auditoria_da_semana_e_publica_a_automacao(): void
-    {
-        $this->seed(ApresentacaoSeeder::class);
 
         $this->assertGreaterThanOrEqual(40, AuditLog::query()->where('created_at', '>=', now()->subWeek())->count());
         $this->assertSame(0, AuditLog::query()->where('created_at', '>', now())->count());
-        $canal = Channel::query()->with('workflow')->where('name', 'WhatsApp Vendas')->firstOrFail();
-        $this->assertSame('Distribuidora', $canal->workflow?->name);
-        $this->assertNotNull($canal->workflow->latestVersion());
+        $maisAntiga = CarbonImmutable::parse(AuditLog::query()->min('created_at'))->setTimezone(config()->string('app.display_timezone'));
+        $this->assertSame(now()->subDays(6)->setTimezone(config()->string('app.display_timezone'))->toDateString(), $maisAntiga->toDateString());
     }
 }
