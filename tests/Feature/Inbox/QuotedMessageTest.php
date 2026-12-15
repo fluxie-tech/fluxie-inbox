@@ -96,6 +96,14 @@ class QuotedMessageTest extends TestCase
         $this->assertSame('Mensagem', $reply->quoted_snapshot['excerpt']);
     }
 
+    public function test_citada_sem_mensagem_no_evento_guarda_o_id_e_o_rotulo(): void
+    {
+        $reply = $this->ingest('Q6', $this->rawContext('3EB0FFFF', null));
+
+        $this->assertSame('3EB0FFFF', $reply->quoted_wa_message_id);
+        $this->assertSame('Mensagem', $reply->quoted_snapshot['excerpt']);
+    }
+
     public function test_citacao_de_midia_do_cliente_tambem_e_lida(): void
     {
         $reply = $this->ingest('Q5', $this->rawContext('3EB0EEEE', ['conversation' => 'x'], 'imageMessage'));

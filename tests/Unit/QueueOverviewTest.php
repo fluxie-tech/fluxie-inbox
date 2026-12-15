@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Enums\QueueSort;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Services\Inbox\QueueOverview;
 use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,6 +32,11 @@ class QueueOverviewTest extends TestCase
             'Mais recente nunca tem divisor' => [[[1, true], [2, false]], QueueSort::RECENTE, null],
             'lista vazia' => [[], QueueSort::URGENTE, null],
         ];
+    }
+
+    public function test_com_ticket_aberto_nao_ha_resumo_da_fila(): void
+    {
+        $this->assertNull(QueueOverview::summary(new Ticket, new User, ['aguardando' => 3, 'meus' => 1]));
     }
 
     /**
