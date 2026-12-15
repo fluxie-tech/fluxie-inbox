@@ -203,6 +203,43 @@ class ChannelsScreenTest extends TestCase
             ->assertSet('errorMessage', 'O WAHA recusou a chave de acesso (WAHA_API_KEY).');
     }
 
+    /** @return array<string, array{string}> */
+    public static function acoesQueFalamComOWaha(): array
+    {
+        return [
+            'desconectar' => ['disconnect'],
+            'desativar' => ['deactivate'],
+            'excluir sessao' => ['deleteSession'],
+            'codigo de pareamento' => ['requestPairingCode'],
+            'mensagem de teste' => ['sendTest'],
+        ];
+    }
+
+    #[DataProvider('acoesQueFalamComOWaha')]
+    public function test_waha_em_500_mostra_o_erro_na_acao_do_cartao_e_nao_marca_sucesso(string $acao): void
+    {
+        Http::fake(['*' => Http::response(['message' => 'fora do ar'], 500)]);
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
+            ->set('pairingPhone', '5511999998888')->set('testPhone', '5511999998888')
+            ->call($acao)
+            ->assertSet('errorMessage', 'O WAHA respondeu com erro. Tente de novo em instantes.')
+            ->assertSet('sessionMissing', false)->assertSet('pairingCode', null)->assertSet('sentMessage', null);
+    }
+
+    public function test_qr_que_nao_chega_limpa_o_qr_antigo_e_mostra_o_erro(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 7: Connection refused'));
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::SCAN_QR_CODE]);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
+            ->set('qr', 'data:image/png;base64,AAA')->set('qrValue', 'abc,def')
+            ->call('qrFallback')
+            ->assertSet('qr', null)->assertSet('qrValue', null)
+            ->assertSet('errorMessage', 'O WAHA não respondeu. Confira se ele está no ar e tente de novo.');
+    }
+
     private function connectComFalha(): Testable
     {
         $channel = Channel::factory()->create(['waha_session' => 'main']);

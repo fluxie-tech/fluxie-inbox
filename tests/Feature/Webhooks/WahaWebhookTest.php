@@ -130,6 +130,28 @@ class WahaWebhookTest extends TestCase
         Queue::assertNotPushed(HandleWahaEvent::class);
     }
 
+    public function test_evento_sem_id_responde_ok_e_nao_grava_nada(): void
+    {
+        $this->sendEvent(['id' => ''])->assertOk()->assertExactJson(['ok' => true]);
+        $this->sendEvent(['id' => null])->assertOk()->assertExactJson(['ok' => true]);
+
+        $this->assertSame(0, WahaEvent::count());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_evento_sem_sessao_grava_sem_canal_e_presenca_sem_sessao_e_ignorada(): void
+    {
+        Channel::factory()->create(['waha_session' => 'main']);
+
+        $this->sendEvent(['session' => null])->assertOk();
+        $this->sendEvent(['id' => 'evt_02', 'event' => 'presence.update', 'session' => null, 'payload' => ['id' => '5516997524950@c.us']])->assertOk();
+
+        $this->assertSame(1, WahaEvent::count());
+        $this->assertNull(WahaEvent::first()->channel_id);
+        $this->assertNull(WahaEvent::first()->session);
+        Queue::assertNotPushed(HandleClientPresence::class);
+    }
+
     public function test_presence_update_de_sessao_desconhecida_e_ignorado(): void
     {
         $this->sendEvent(['event' => 'presence.update', 'session' => 'nao-existe', 'payload' => ['id' => '5516997524950@c.us']])->assertOk();
