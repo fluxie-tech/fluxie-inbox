@@ -1,0 +1,33 @@
+{
+    // Mutação semanal dos módulos protegidos do REVIEW.md (qualidade-semanal.yml). Só mede: sem minMsi, sem gate.
+    // Dependências de ambiente (Infection não tem campo para isto): LARAVEL_PARALLEL_TESTING=1 no ambiente. O Infection já
+    // põe TEST_TOKEN por thread; com os dois, o Laravel usa um banco por thread (<DB_DATABASE>_test_<token>) em vez de todas
+    // as threads dividirem o mesmo (ParallelTesting::inParallel).
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        // Inbox entra inteiro aqui e o workflow restringe, por caminhos posicionais, aos arquivos de SLA e de envio/edição/apagamento.
+        "directories": [
+            "app/Services/Bot",
+            "app/Services/Backup",
+            "app/Services/Inbox",
+            "app/Policies"
+        ]
+    },
+    "phpUnit": {
+        "configDir": "."
+    },
+    "tmpDir": ".infection.cache",
+    // O Infection força executionOrder=random e a suíte tem dependência de ordem (LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot
+    // falhou na rodada inicial, passando sozinho). A ordem padrão reproduz o phpunit.xml do projeto.
+    "testFrameworkExtraArgs": "--order-by=default",
+    "threads": 4,
+    "timeout": 30,
+    "logs": {
+        "text": "storage/logs/infection/infection.log",
+        "summaryJson": "storage/logs/infection/summary.json",
+        "html": "storage/logs/infection/infection.html"
+    },
+    "mutators": {
+        "@default": true
+    }
+}
