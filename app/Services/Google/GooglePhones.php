@@ -12,15 +12,10 @@ final class GooglePhones
      * mesmo número com ou sem 55 e nono dígito) e nunca apaga telefone do Google.
      *
      * @param  array<string, mixed>  $person
-     * @param  list<string>  $fields
      * @return array<string, mixed>
      */
-    public static function merge(array $person, array $fields, GooglePerson $google): array
+    public static function merge(array $person, GooglePerson $google): array
     {
-        if (! in_array('phoneNumbers', $fields, true)) {
-            return $person;
-        }
-
         $merged = $google->phoneEntries;
         $seen = array_merge(...array_map(fn (array $entry): array => self::phoneKeys($entry['value']), $merged) ?: [[]]);
 

@@ -29,6 +29,13 @@ class GoogleFieldMatchTest extends TestCase
         $this->assertTrue(GoogleFieldMatch::same('names', $this->app(str_repeat('a', 120)), $this->google($long)));
     }
 
+    public function test_campo_que_o_app_nao_tem_nunca_conta_como_igual(): void
+    {
+        $semNome = GooglePerson::fromApi(['resourceName' => 'people/c1', 'metadata' => ['sources' => [['type' => 'CONTACT', 'id' => 'c1', 'etag' => 'E1']]]]);
+
+        $this->assertFalse(GoogleFieldMatch::same('names', [], $semNome));
+    }
+
     public function test_nome_diferente_ou_curto_demais_nao_conta_como_igual(): void
     {
         $this->assertFalse(GoogleFieldMatch::same('names', $this->app(str_repeat('a', 119)), $this->google(str_repeat('a', 119).'bcd')));

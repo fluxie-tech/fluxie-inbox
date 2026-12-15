@@ -521,6 +521,25 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame([['value' => 'u@x.com', 'type' => 'home'], ['value' => 'novo@x.com']], $this->patchBody()['emailAddresses']);
     }
 
+    public function test_contato_so_com_email_acha_pelo_email_sem_diferenciar_maiuscula_e_nao_mexe_nos_telefones_do_google(): void
+    {
+        $this->connect();
+        $google = $this->person('people/c1', 'E1', self::PHONE, 'MARIA@silva.com.br');
+        $this->fakeGoogle(['search' => ['maria@silva.com.br' => [$google]], 'get' => Http::response($google, 200)]);
+        $contact = $this->contact(['wa_id' => null, 'lid' => '1@lid', 'email' => ' Maria@Silva.com.br ']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertCount(0, $this->sent(':createContact'));
+        $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
+        $this->assertArrayNotHasKey('phoneNumbers', $this->patchBody());
+        $this->assertSame(['', 'maria@silva.com.br'], array_map(function (Request $r): string {
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+            return (string) $q['query'];
+        }, $this->sent(':searchContacts')), 'sem telefone do WhatsApp, só o e-mail é buscado');
+    }
+
     public function test_prefixo_nao_e_igualdade(): void
     {
         $this->connect();
@@ -1070,6 +1089,17 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('updated', $this->sync($this->contact()));
 
         $this->assertSame([['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
+    }
+
+    public function test_telefone_curto_demais_para_ter_ddi_conta_pelos_digitos_digitados_e_nao_duplica(): void
+    {
+        $this->connect();
+        $google = $this->personWithPhones([['value' => '12345'], ['value' => self::PHONE]]);
+        $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
+
+        $this->assertSame('updated', $this->sync($this->contact(['phone2' => '12345'])));
+
+        $this->assertSame([['value' => '12345'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
     }
 
     public function test_retry_de_conflito_leva_os_telefones_da_leitura_nova(): void

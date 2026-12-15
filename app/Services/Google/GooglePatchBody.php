@@ -12,7 +12,7 @@ final class GooglePatchBody
      */
     public static function build(array $person, array $fields, GooglePerson $google): array
     {
-        $body = GoogleOrganization::merge(GoogleLists::merge(GooglePhones::merge($person, $fields, $google), $fields, $google), $fields, $google);
+        $body = GoogleOrganization::merge(GoogleLists::merge(GooglePhones::merge($person, $google), $fields, $google), $fields, $google);
 
         return array_intersect_key($body, array_flip($fields));
     }
