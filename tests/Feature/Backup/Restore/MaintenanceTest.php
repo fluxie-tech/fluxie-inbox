@@ -116,6 +116,20 @@ class MaintenanceTest extends TestCase
         $this->assertStringContainsString('já está em manutenção', (string) (new Maintenance)->problem());
     }
 
+    public function test_entrar_e_sair_ligam_e_desligam_a_manutencao_de_verdade(): void
+    {
+        $maintenance = new Maintenance;
+        $this->assertFalse(app()->isDownForMaintenance());
+
+        $maintenance->enter();
+        $this->assertTrue(app()->isDownForMaintenance());
+        $this->assertSame(Maintenance::ALREADY_DOWN, $maintenance->problem());
+
+        $maintenance->leave();
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertNull($maintenance->problem());
+    }
+
     public function test_fresh_chama_migrate_fresh_com_force(): void
     {
         Artisan::shouldReceive('call')->once()->with('migrate:fresh', ['--force' => true])->andReturn(0);

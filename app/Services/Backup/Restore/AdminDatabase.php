@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use Throwable;
 
@@ -266,7 +267,7 @@ class AdminDatabase
                     throw $e;
                 }
 
-                usleep(500_000);
+                Sleep::usleep(500_000);
             }
         }
     }
