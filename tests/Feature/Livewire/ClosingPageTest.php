@@ -191,6 +191,30 @@ class ClosingPageTest extends TestCase
         $this->assertNull($free->fresh());
     }
 
+    public function test_motivo_usado_por_outro_chamado_entre_a_conferencia_e_o_delete_e_recusado(): void
+    {
+        $reason = $this->reason('Cliente pediu');
+        $ticket = Ticket::factory()->create();
+        $armed = true;
+
+        // Logo depois da conferência (isUsed deu falso), outro processo encerra um chamado com este motivo.
+        DB::listen(function ($query) use (&$armed, $reason, $ticket): void {
+            if ($armed && str_contains($query->sql, 'from "tickets"') && str_contains($query->sql, 'close_reason_id')) {
+                $armed = false;
+                DB::table('tickets')->where('id', $ticket->id)->update(['close_reason_id' => $reason->id]);
+            }
+        });
+
+        try {
+            (new SaveCloseReason)->delete($reason);
+            $this->fail('Era esperado CloseReasonRejected.');
+        } catch (CloseReasonRejected $e) {
+            $this->assertStringContainsString('já foi usado em chamados', $e->getMessage());
+        }
+
+        $this->assertNotNull($reason->fresh());
+    }
+
     public function test_pede_resumo_vem_do_interruptor_e_nao_inverte_no_servidor(): void
     {
         $reason = $this->reason('Sem resposta');
