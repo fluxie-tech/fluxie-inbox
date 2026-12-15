@@ -372,8 +372,18 @@ class HandleWahaEventTest extends TestCase
             'received_at' => now(),
         ]);
 
+        $newEvent = WahaEvent::create([
+            'waha_event_id' => 'evt_04',
+            'channel_id' => $channel->id,
+            'event' => 'evento.que.o.waha.inventou',
+            'session' => 'main',
+            'payload' => ['payload' => ['status' => 'STOPPED']],
+            'received_at' => now(),
+        ]);
+
         (new HandleWahaEvent($unknown->id))->handle();
         (new HandleWahaEvent($orphan->id))->handle();
+        (new HandleWahaEvent($newEvent->id))->handle();
 
         $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
     }

@@ -5,7 +5,6 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Reação (emoji) a uma mensagem. Não é mensagem: não muda última atividade. Só a do atendente a uma mensagem do cliente conta como
@@ -24,11 +23,5 @@ class MessageReaction extends Model
     protected function casts(): array
     {
         return ['reacted_at' => 'datetime'];
-    }
-
-    /** @return BelongsTo<Message, $this> */
-    public function message(): BelongsTo
-    {
-        return $this->belongsTo(Message::class);
     }
 }

@@ -1,8 +1,8 @@
 <?php
 
-use App\Concerns\PasswordValidationRules;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Features;
@@ -18,7 +18,6 @@ use Livewire\Attributes\On;
 /* @end-chisel-2fa */
 
 new #[Title('Segurança')] class extends Component {
-    use PasswordValidationRules;
 
     /** Conta os envios da troca de senha: a wire:key do erro de `x-password-rules` muda só a cada envio, não a cada render. */
     public int $attempt = 0;
@@ -80,8 +79,8 @@ new #[Title('Segurança')] class extends Component {
 
         try {
             $validated = $this->validate([
-                'current_password' => $this->currentPasswordRules(),
-                'password' => $this->passwordRules(),
+                'current_password' => ['required', 'string', 'current_password'],
+                'password' => ['required', 'string', Password::default(), 'confirmed'],
             ]);
         } catch (ValidationException $e) {
             // Só some o que errou: quem acertou a senha atual não precisa digitá-la de novo por causa da nova.

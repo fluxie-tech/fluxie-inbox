@@ -46,7 +46,7 @@ class UpdateWatchCommand extends Command
             UpdateStatus::Conferindo, UpdateStatus::Backup => $minutes > 20 && $apply->fail($update, 'A atualização parou no meio e foi encerrada. Nada mudou no Coolify.'),
             UpdateStatus::Aplicando => $minutes > 5 && $apply->revert($update, 'A gravação no Coolify não terminou a tempo.'),
             UpdateStatus::Reiniciando => $this->watchRestart($update, $apply, $running, $pending, $minutes),
-            default => null,
+            UpdateStatus::Concluida, UpdateStatus::Falhou, UpdateStatus::Revertida => null,
         };
     }
 
