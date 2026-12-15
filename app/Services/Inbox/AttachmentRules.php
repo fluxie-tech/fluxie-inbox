@@ -71,7 +71,8 @@ final class AttachmentRules
     {
         $name = self::safeName($file->getClientOriginalName());
 
-        if (! $file->isValid() || $file->getRealPath() === false) {
+        // O temporário do Livewire sai do disco (limpeza de 24 h): getRealPath() devolve o caminho mesmo sem o arquivo.
+        if (! $file->isValid() || ! is_file((string) $file->getRealPath())) {
             return "Não foi possível receber o arquivo {$name}.";
         }
 
