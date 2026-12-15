@@ -4,6 +4,7 @@ namespace Tests\Feature\Backup;
 
 use App\Enums\UserRole;
 use App\Livewire\Alerts\Bell;
+use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\BackupFailed;
 use App\Notifications\BackupSkipped;
@@ -53,6 +54,13 @@ class BackupAlertsTest extends TestCase
         BackupStatus::markStaleAlerted();
 
         $this->assertSame('2026-11-13 10:00:00', BackupStatus::staleAlertedAt()?->utc()->format('Y-m-d H:i:s'));
+    }
+
+    public function test_data_ilegivel_no_registro_vale_como_sem_registro(): void
+    {
+        Setting::put('backup.last_success_at', 'lixo');
+
+        $this->assertNull(BackupStatus::lastSuccessAt());
     }
 
     public function test_payload_so_tem_kind_state_e_level(): void

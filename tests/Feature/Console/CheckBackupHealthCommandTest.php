@@ -5,10 +5,13 @@ namespace Tests\Feature\Console;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Notifications\BackupStale;
+use App\Services\Backup\BackupCatalog;
 use App\Settings\BackupStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Mockery\MockInterface;
+use RuntimeException;
 use Tests\TestCase;
 
 class CheckBackupHealthCommandTest extends TestCase
@@ -50,6 +53,19 @@ class CheckBackupHealthCommandTest extends TestCase
         $this->artisan('app:check-backup-health')->assertSuccessful();
 
         Notification::assertNothingSent();
+    }
+
+    /** Bucket ilegível não muda nada: vale só o registro. */
+    public function test_bucket_ilegivel_deixa_valer_so_o_registro(): void
+    {
+        $this->mock(BackupCatalog::class, fn (MockInterface $mock) => $mock->shouldReceive('all')->andThrow(new RuntimeException('bucket fora do ar')));
+        $this->travelTo('2026-11-12 08:00:00');
+        BackupStatus::recordSuccess();
+        $this->travelTo('2026-11-13 12:00:00'); // 28 h depois
+
+        $this->artisan('app:check-backup-health')->assertSuccessful();
+
+        Notification::assertSentTo($this->admin, BackupStale::class);
     }
 
     public function test_nao_avisa_com_backup_recente(): void

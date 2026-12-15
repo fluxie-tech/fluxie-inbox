@@ -3,6 +3,7 @@
 namespace App\Services\Backup\Restore;
 
 use App\Services\Backup\BackupCatalog;
+use ErrorException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
@@ -54,7 +55,13 @@ class RestoreSource
         File::ensureDirectoryExists($directory);
         $this->sweepOrphans($directory);
         $path = $directory.'/restore-'.Str::lower((string) Str::ulid()).'.dump';
-        $target = fopen($path, 'wb');
+
+        try {
+            $target = fopen($path, 'wb');
+        } catch (ErrorException) {
+            // O Laravel converte o aviso do PHP em exceção: o fopen nunca devolve false aqui.
+            $target = false;
+        }
 
         if ($target === false) {
             throw new InvalidDump('Não foi possível preparar o arquivo temporário.');
@@ -62,6 +69,8 @@ class RestoreSource
 
         try {
             $copied = stream_copy_to_stream($stream, $target);
+        } catch (ErrorException) {
+            $copied = false;
         } finally {
             fclose($target);
             is_resource($stream) && fclose($stream);
