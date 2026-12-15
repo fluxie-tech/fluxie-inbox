@@ -1,0 +1,53 @@
+/* Onest servida localmente (pacote @fontsource/onest), sem CDN. Cores: DESIGN.md. */
+@import '@fontsource/onest/latin-400.css';
+@import '@fontsource/onest/latin-500.css';
+@import '@fontsource/onest/latin-600.css';
+@import '@fontsource/onest/latin-700.css';
+
+:root {
+  --vp-font-family-base: 'Onest', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* claro: accent-content (texto/link), accent-hover, accent (botão), accent-soft */
+  --vp-c-brand-1: #1450ab;
+  --vp-c-brand-2: #1354b5;
+  --vp-c-brand-3: #1763d1;
+  --vp-c-brand-soft: #e3eeff;
+
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f4f7fb;
+  --vp-c-bg-soft: #f4f7fb;
+  --vp-c-text-1: #0f1b2d;
+  --vp-c-text-2: #3d4a5e;
+  --vp-c-text-3: #566478;
+
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+}
+
+.dark {
+  --vp-c-brand-1: #8dbbff;
+  --vp-c-brand-2: #8ab9ff;
+  --vp-c-brand-3: #6fa8ff;
+  --vp-c-brand-soft: #14284a;
+
+  --vp-c-bg: #0d131d;
+  --vp-c-bg-alt: #151d2a;
+  --vp-c-bg-soft: #151d2a;
+  --vp-c-text-1: #eef3fa;
+  --vp-c-text-2: #c3cddb;
+  --vp-c-text-3: #93a0b4;
+
+  --vp-button-brand-text: #06172f;
+  --vp-button-brand-hover-text: #06172f;
+  --vp-button-brand-active-text: #06172f;
+}
+
+/* A captura do hero é larga: não a recorte nem a limite a um círculo. */
+.VPHero .image-container { transform: none; height: auto; width: 100%; }
+.VPHero .image-bg { display: none; }
+@media (max-width: 959px) {
+  .VPHero .image { margin: 8px 0 24px; }
+}
+.VPHero .image-src { position: static; max-width: 100%; max-height: none; transform: none; border-radius: 12px; box-shadow: 0 12px 40px rgb(15 27 45 / 0.18); }

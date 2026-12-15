@@ -1,0 +1,3 @@
+# Diagnóstico
+
+Em construção.

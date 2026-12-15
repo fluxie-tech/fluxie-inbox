@@ -1,0 +1,14 @@
+{
+  "name": "fluxie-inbox-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docs:dev": "vitepress dev",
+    "docs:build": "vitepress build",
+    "docs:preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "@fontsource/onest": "^5.2.0",
+    "vitepress": "1.6.4"
+  }
+}
