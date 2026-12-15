@@ -97,6 +97,22 @@ class InstallTest extends TestCase
             ->assertDontSee('Criar administrador');
     }
 
+    public function test_salvar_sem_codigo_configurado_nao_cria_nada_nem_com_o_formulario_forjado(): void
+    {
+        config(['setup.code' => '']);
+
+        Livewire::test(Install::class)
+            ->set('name', 'Dona')
+            ->set('email', 'dona@exemplo.com')
+            ->set('password', 'senha-bem-longa-123')
+            ->set('password_confirmation', 'senha-bem-longa-123')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertNoRedirect();
+
+        $this->assertSame(0, User::count());
+    }
+
     public function test_com_admin_vai_para_o_login(): void
     {
         User::factory()->create(['role' => UserRole::ADMIN]);

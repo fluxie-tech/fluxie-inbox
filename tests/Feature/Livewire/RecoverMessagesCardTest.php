@@ -45,6 +45,16 @@ class RecoverMessagesCardTest extends TestCase
             && $job->to->equalTo(now()));
     }
 
+    public function test_poll_sem_recuperacao_pedida_nao_consome_o_resultado_nem_muda_o_aviso(): void
+    {
+        $channel = Channel::factory()->connected()->create();
+        Cache::put(RecoverMessagesJob::resultKey($channel->id), 3, 600);
+
+        $this->card($channel)->call('checkRecoverResult')->assertSet('recoverPending', false)->assertSet('recoverNotice', '');
+
+        $this->assertTrue(Cache::has(RecoverMessagesJob::resultKey($channel->id)), 'o resultado fica para quem pediu');
+    }
+
     public function test_card_mostra_o_resultado_da_rodada_manual_quando_o_job_termina(): void
     {
         $channel = Channel::factory()->connected()->create();

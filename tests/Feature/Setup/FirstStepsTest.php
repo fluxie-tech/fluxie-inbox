@@ -14,6 +14,8 @@ use App\Services\Setup\ApplySegment;
 use App\Services\Setup\SetupState;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -264,6 +266,70 @@ class FirstStepsTest extends TestCase
         $component->call('onChannelStatus', ['channel_id' => $channel->id, 'status' => 'WORKING'])->assertRedirect(route('inbox'));
 
         $this->assertTrue(SetupState::concluded());
+    }
+
+    public function test_logo_enviada_no_assistente_vira_a_da_empresa_e_remover_volta_ao_monograma(): void
+    {
+        Storage::fake(config()->string('media.disk'));
+        $component = Livewire::actingAs($this->admin())->test(FirstSteps::class)
+            ->set('photo', UploadedFile::fake()->image('logo.png', 400, 400))
+            ->call('saveLogo')
+            ->assertHasNoErrors();
+
+        $path = CompanySettings::logoPath();
+        $this->assertNotNull($path);
+        Storage::disk(config()->string('media.disk'))->assertExists((string) $path);
+
+        $component->call('removeLogo');
+
+        $this->assertNull(CompanySettings::logoPath());
+    }
+
+    public function test_salvar_a_logo_sem_escolher_imagem_da_erro_e_nao_grava(): void
+    {
+        $component = Livewire::actingAs($this->admin())->test(FirstSteps::class)->call('saveLogo')->assertHasErrors('photo');
+
+        $this->assertSame('Escolha uma imagem.', $component->errors()->first('photo'));
+        $this->assertNull(CompanySettings::logoPath());
+    }
+
+    public function test_logo_depois_de_concluida_responde_404_e_nao_grava(): void
+    {
+        Storage::fake(config()->string('media.disk'));
+        $admin = $this->admin();
+        $upload = Livewire::actingAs($admin)->test(FirstSteps::class)->set('photo', UploadedFile::fake()->image('logo.png', 400, 400));
+        $remove = Livewire::actingAs($admin)->test(FirstSteps::class);
+        SetupState::markConcluded();
+
+        $upload->call('saveLogo')->assertNotFound();
+        $remove->call('removeLogo')->assertNotFound();
+
+        $this->assertNull(CompanySettings::logoPath());
+    }
+
+    public function test_segmento_desconhecido_da_erro_e_o_passo_fica(): void
+    {
+        $admin = $this->admin();
+        SetupState::setStep('segmento');
+        $component = Livewire::actingAs($admin)->test(FirstSteps::class)->call('chooseSegment', 'padaria')->assertNoRedirect();
+
+        $this->assertSame('Segmento [padaria] inválido.', $component->errors()->first('segment'));
+        $this->assertSame('segmento', SetupState::step());
+        $this->assertNull(SetupState::segment());
+    }
+
+    public function test_status_de_outro_canal_nao_conclui_o_assistente(): void
+    {
+        $admin = $this->admin();
+        app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
+        $component = Livewire::actingAs($admin)->test(FirstSteps::class)->call('createChannel');
+        Channel::query()->where('waha_session', 'principal')->firstOrFail()->update(['status' => ChannelStatus::WORKING]);
+        $outro = Channel::factory()->create();
+
+        $component->call('onChannelStatus', ['channel_id' => $outro->id, 'status' => 'WORKING'])->assertNoRedirect();
+        $component->call('onChannelStatus')->assertNoRedirect();
+
+        $this->assertFalse(SetupState::concluded());
     }
 
     public function test_pular_conclui_sem_canal(): void

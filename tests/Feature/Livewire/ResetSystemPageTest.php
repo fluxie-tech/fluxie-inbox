@@ -8,6 +8,7 @@ use App\Livewire\Settings\System;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Reset\ResetSystem;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -166,6 +167,28 @@ class ResetSystemPageTest extends TestCase
         $page->call('resetSystem')->assertNoRedirect();
 
         $lock->release();
+    }
+
+    public function test_cancelar_fecha_a_confirmacao_e_limpa_o_que_foi_digitado(): void
+    {
+        $this->reset('Há um backup em andamento.');
+
+        $this->filled($this->admin())
+            ->assertSet('resetting', true)
+            ->call('cancelReset')
+            ->assertSet('resetting', false)
+            ->assertSet('resetAgree', false)
+            ->assertSet('resetName', '')
+            ->assertSet('resetPassword', '')
+            ->assertSet('resetProblem', null);
+    }
+
+    public function test_cancelar_e_admin_somente(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+
+        $this->expectException(AuthorizationException::class);
+        (new System)->cancelReset();
     }
 
     public function test_ask_reset_com_a_variavel_desligada_nao_abre_o_painel(): void
