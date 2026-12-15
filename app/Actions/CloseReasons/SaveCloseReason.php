@@ -65,8 +65,8 @@ class SaveCloseReason
                 $reason->delete();
             });
         } catch (QueryException $e) {
-            // Um chamado foi encerrado com este motivo entre a conferência e o delete: a chave estrangeira (23503) barrou.
-            throw $e->getCode() === '23503' ? new CloseReasonRejected(self::IN_USE) : $e;
+            // Um chamado foi encerrado com este motivo entre a conferência e o delete: a chave estrangeira barrou (23001 com ON DELETE RESTRICT, que é o da migration; 23503 se virar NO ACTION).
+            throw in_array($e->getCode(), ['23001', '23503'], true) ? new CloseReasonRejected(self::IN_USE) : $e;
         }
     }
 

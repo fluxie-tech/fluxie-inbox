@@ -79,7 +79,13 @@ final class Mp4Size
         }
 
         // Tamanho 1: o tamanho real vem em 64 bits logo depois do tipo.
-        $wide = unpack('J', (string) fread($handle, 8));
+        $tail = (string) fread($handle, 8);
+
+        if (strlen($tail) !== 8) {
+            return null;
+        }
+
+        $wide = unpack('J', $tail);
 
         return ['type' => substr($head, 4, 4), 'size' => is_array($wide) && is_int($wide[1]) ? $wide[1] : 0, 'header' => 16];
     }
