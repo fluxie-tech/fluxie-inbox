@@ -12,9 +12,11 @@ use App\Models\CloseReason;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -164,6 +166,29 @@ class CloseWithSummaryTest extends TestCase
             ->assertDispatched('modal-close', name: 'close')
             ->assertNotDispatched('toast-show');
         $this->assertSame('Primeiro resumo', $this->ticket->fresh()?->close_summary);
+    }
+
+    public function test_encerramento_de_outra_pessoa_no_meio_do_encerrar_vira_aviso_e_nao_grava_segundo_evento(): void
+    {
+        $component = $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id);
+
+        // Corrida real: o outro encerramento entra no banco logo depois da conferência da tela, na validação do motivo.
+        $closed = false;
+        DB::listen(function (QueryExecuted $query) use (&$closed): void {
+            if (! $closed && str_contains($query->sql, 'close_reasons')) {
+                $closed = true;
+                (new CloseTicket)($this->ticket, User::factory()->create(['role' => UserRole::SUPERVISOR]), ClosedReason::MANUAL, $this->reason('Sem resposta'), 'Primeiro resumo');
+            }
+        });
+
+        $component->call('close')
+            ->assertSet('notice', 'Este ticket já foi encerrado por outra pessoa.')
+            ->assertSet('panel', null)
+            ->assertNotDispatched('toast-show');
+
+        $this->assertTrue($closed);
+        $this->assertSame('Primeiro resumo', $this->ticket->fresh()?->close_summary);
+        $this->assertSame(1, $this->ticket->events()->where('type', 'closed')->count());
     }
 
     public function test_o_painel_lista_so_os_ativos_na_ordem_e_avisa_quando_o_resumo_e_obrigatorio(): void
