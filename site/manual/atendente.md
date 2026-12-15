@@ -8,7 +8,7 @@ A Fila é a lista de conversas do seu setor. Ela é a primeira tela depois do lo
 
 ![A Fila com as conversas esperando, o tempo de espera de cada uma e uma conversa aberta ao lado.](/imagens/fila-claro.webp)
 
-No topo da Fila você vê, em uma linha, quantas conversas estão **fora do SLA**, quantas estão **esperando resposta** e há quanto tempo está a espera mais antiga. O SLA é o prazo combinado para a primeira resposta; quem define esse prazo é o supervisor. Clique no número de "fora do SLA" para ir direto às conversas atrasadas.
+No topo da Fila você vê, em uma linha, quantas conversas estão **fora do SLA**, quantas estão **esperando resposta** e há quanto tempo está a espera mais antiga. O SLA é o prazo combinado para a primeira resposta; quem define esse prazo é o administrador, em **Configuração → Horário e SLA**. Clique no número de "fora do SLA" para ir direto às conversas atrasadas.
 
 ### Ordem e tempo de espera
 
@@ -82,7 +82,7 @@ Valores, prazos e condições mudam. Confira o que o cliente pediu antes de mand
 
 Troque **Mensagem** por **Nota privada** acima do campo para escrever algo que só a equipe vê. O cliente nunca recebe a nota. Digite **@** para avisar um colega.
 
-![Uma nota privada e a lista de respostas rápidas abertas na conversa.](/imagens/nota-e-resposta-rapida-claro.webp)
+![Conversa com uma nota privada em destaque e a lista de respostas rápidas aberta ao digitar "/" no campo de baixo.](/imagens/nota-e-resposta-rapida-claro.webp)
 
 ## Transferir
 

@@ -39,7 +39,7 @@ Em **Configuração → Usuários** você cadastra quem usa o sistema.
 | Papel | O que faz |
 |---|---|
 | **Atendente** | Atende os setores em que foi cadastrado |
-| **Supervisor** | Vê todos os setores, redistribui conversas e mantém etiquetas, respostas rápidas e Automação |
+| **Supervisor** | Vê todos os setores, redistribui conversas, mantém etiquetas, respostas rápidas e Automação, e gerencia atendentes |
 | **Administrador** | Tudo isso, mais as configurações da instalação |
 
 Para cada pessoa você define nome, e-mail, papel, senha e os **setores** em que atende. Duas opções merecem atenção:
@@ -71,6 +71,12 @@ Também em **Configuração**:
 - **Encerramento automático:** encerra conversas paradas depois de um tempo, com aviso e despedida opcionais, e define até quando dá para **Reabrir**.
 - **Anexos e retenção:** o prazo para guardar arquivos. O texto das mensagens e o protocolo ficam para sempre.
 
+## Auditoria do sistema
+
+A **Auditoria** tem duas abas. A aba **Tickets** (descrita no [Manual do supervisor](/manual/supervisor#auditoria)) mostra o que mudou em cada atendimento. A aba **Sistema** só o administrador vê: ela registra acessos, usuários, backups e restaurações e mudanças de configuração, com data e hora, grupo, ação, o que aconteceu e o endereço IP. Filtre por **período**, **usuário** e **grupo**. Nada é editado, e os registros ficam por 365 dias.
+
+![A aba Sistema da Auditoria, com data e hora, grupo, ação, o que aconteceu e o endereço IP de cada evento.](/imagens/auditoria-claro.webp)
+
 ## Instalação e manutenção
 
 O que envolve o servidor tem páginas próprias:
@@ -81,8 +87,6 @@ O que envolve o servidor tem páginas próprias:
 - [Atualizar](/instalar/atualizar): atualização pelo botão do sistema.
 - [Google Contatos](/instalar/google-contatos) e [Diagnóstico](/instalar/diagnostico).
 
-::: danger Faça backup antes de atualizar ou restaurar
-Restaurar um backup substitui os dados atuais. Atualize e restaure só depois de baixar uma cópia recente.
+::: danger Faça backup antes de restaurar ou de atualizar à mão
+Restaurar um backup substitui os dados atuais, e a atualização feita à mão no Coolify não faz backup sozinha. Baixe uma cópia recente antes. O botão **Atualizar** de **Configuração → Sistema** já faz o backup por você.
 :::
-
-A **Auditoria do sistema** (acessos, usuários, backups e atualizações) fica na tela de Auditoria e só o administrador vê.

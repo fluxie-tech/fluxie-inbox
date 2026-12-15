@@ -32,8 +32,8 @@ Supervisor e administrador não escrevem em conversa de outra pessoa sem antes a
 
 Em **Configuração → Etiquetas** você cria as etiquetas do atendimento. Há dois tipos:
 
-- **Do contato:** diz quem é o cliente e acompanha o contato (por exemplo, VIP ou revenda). Aparece como um quadrado.
-- **Da conversa:** diz o assunto do atendimento. Aparece como um círculo.
+- **Do contato:** diz quem é o cliente e acompanha o contato (por exemplo, VIP ou revenda). Aparece como um retângulo de cantos arredondados.
+- **Da conversa:** diz o assunto do atendimento. Aparece como uma pílula.
 
 A Automação aplica as duas e a Fila filtra por elas. Apagar uma etiqueta a remove de todos os contatos e conversas.
 
@@ -73,15 +73,17 @@ No editor, arraste da bolinha de saída de um bloco até a entrada de outro para
 | **Menu** e **Menu de setores** | Mostra opções numeradas e segue pelo caminho escolhido |
 | **Pergunta** | Faz uma pergunta e guarda a resposta numa variável (texto, e-mail, números, CNPJ e outros) |
 | **Condição** | Segue por um caminho ou outro (dentro do horário, contato já tem nome, etiqueta, variável) |
+| **Horário de atendimento** | Atalho da Condição já pronto para verificar se é horário de atendimento, com as saídas **Aberto** e **Fechado** |
 | **Esperar** | Mostra "digitando…" por alguns segundos |
-| **Enviar mídia** | Envia um arquivo com legenda |
 | **Salvar no contato** | Grava nome, e-mail ou empresa no contato |
 | **Etiquetar** | Aplica uma etiqueta |
 | **Nota para a equipe** | Deixa uma nota privada na conversa |
 | **Transferir para setor** | Entrega a conversa à Fila de um setor, ou à Fila geral |
 | **Encerrar** | Encerra a conversa |
 
+::: v-pre
 Nos textos você pode usar variáveis como `{{nome}}`, `{{empresa}}`, `{{protocolo}}`, `{{setor}}`, `{{horario}}`, `{{proximo_horario}}` e `{{espera}}`, além das variáveis das suas perguntas.
+:::
 
 ### Testar e publicar
 
@@ -94,6 +96,10 @@ Só o que foi **publicado** atende os clientes. Alterações salvas ficam como r
 :::
 
 Cada publicação vira uma versão. Em **Versões publicadas** você pode copiar uma versão antiga ou restaurá-la no rascunho.
+
+## Usuários
+
+Em **Configuração → Usuários** o supervisor vê a lista de pessoas e cadastra, edita e desativa **atendentes**, incluindo os setores em que cada um atende e a opção **Pode transferir e tomar tickets**. As contas de supervisor e de administrador só o administrador gerencia, e só ele define o limite de conversas simultâneas de cada pessoa.
 
 ## Relatórios
 
@@ -109,9 +115,7 @@ Em **Relatórios**, escolha o período: **Hoje**, **7 dias** ou **30 dias**. A t
 
 ## Auditoria
 
-A **Auditoria** é a trilha dos eventos dos tickets: assumir, transferir, encerrar e outros. Ela nunca é editada nem apagada. Filtre por **período**, **usuário** e **ação**, e use **Ver detalhe** para abrir o evento.
-
-![A Auditoria com a lista de eventos, quem fez cada um e quando.](/imagens/auditoria-claro.webp)
+A **Auditoria** é a trilha dos eventos dos tickets: assumir, transferir, encerrar e outros. Ela nunca é editada nem apagada. Fica em **Auditoria**, na aba **Tickets**: filtre por **período**, **usuário** e **ação**, e use **Ver detalhe** para abrir o evento.
 
 ## Próximos passos
 

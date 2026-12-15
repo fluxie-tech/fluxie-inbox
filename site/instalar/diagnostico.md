@@ -28,7 +28,7 @@ Os problemas mais comuns e onde olhar. Os logs de cada serviço ficam no Coolify
 
 **Sistema preso em manutenção depois de uma restauração.** Rode `php artisan up` no terminal do serviço `app` e confira qual banco está ativo (veja [Backup](/instalar/backup)).
 
-**"Backup do banco atrasado" no sino.** Passaram mais de 26 horas sem backup bom. Veja o erro na tela **Backup do banco** e olhe se o `scheduler` está saudável.
+**"Backup do banco atrasado" no sino.** Passaram mais de 26 horas sem backup bom. Veja o erro na tela **Backup** e olhe se o `scheduler` está saudável.
 
 ## Terminal do app
 

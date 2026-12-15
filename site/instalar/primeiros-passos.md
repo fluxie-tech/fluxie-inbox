@@ -6,28 +6,30 @@ Com o Service no ar, a primeira visita ao seu domínio abre um assistente de ins
 
 A tela pede um código de instalação. Ele está no Coolify, em **Service → Environment → `SERVICE_PASSWORD_SETUP`**. Copie o valor, cole na tela e continue.
 
-![Primeira tela da instalação: código de instalação e criação do administrador](/imagens/primeiros-passos-claro.webp)
+![Tela Instalação com o código da instalação e os dados do primeiro administrador](/imagens/instalar-claro.webp)
 
 ## 2. Criar o administrador
 
 Informe nome, e-mail e senha da primeira pessoa administradora.
 
 ::: tip Senha
-Em produção a senha precisa ter no mínimo 12 caracteres.
+A senha precisa ter no mínimo 12 caracteres, em qualquer ambiente.
 :::
 
 ## 3. Empresa
 
 Preencha os dados da empresa (nome e o que o assistente pedir). Dá para ajustar tudo depois, em **Configuração**.
 
+![Passo 1 de 3, Sua empresa: logotipo opcional e nome fantasia](/imagens/primeiros-passos-claro.webp)
+
 ## 4. Segmento
 
-Escolha o segmento que mais se parece com o seu negócio. Ele define o ponto de partida de setores, etiquetas e respostas rápidas:
+Escolha o segmento que mais se parece com o seu negócio. Ele define o ponto de partida:
 
-- **Distribuidora**: já vem com uma estrutura pronta para esse tipo de operação.
+- **Distribuidora**: instala setores e etiquetas prontos para esse tipo de operação e publica a Automação padrão.
 - **Em branco**: você monta tudo do zero.
 
-![Escolha do segmento: Distribuidora ou Em branco](/imagens/primeiros-passos-segmento-claro.webp)
+![Passo 2 de 3, Segmento: os modelos Distribuidora, que já traz setores, etiquetas e a Automação padrão, e Em branco](/imagens/primeiros-passos-segmento-claro.webp)
 
 ## 5. Primeiro canal
 

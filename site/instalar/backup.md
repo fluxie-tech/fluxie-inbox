@@ -2,7 +2,7 @@
 
 O banco (conversas, tickets, contatos, usuários e configuração) é copiado todo dia para o RustFS e pode ser restaurado pela tela. Os anexos ficam fora do backup do banco: já estão no RustFS.
 
-![Tela Configuração, Backup do banco, com a lista de backups e as ações](/imagens/backup-claro.webp)
+![Tela Configuração, Backup, com a lista de backups e as ações](/imagens/backup-claro.webp)
 
 ## O que existe
 
@@ -10,7 +10,7 @@ O banco (conversas, tickets, contatos, usuários e configuração) é copiado to
 - **O quê:** uma cópia do banco, conferida antes de ser guardada.
 - **Nomes:** `fluxie-AAAA-MM-DD-HHMM-diario|semanal|manual|antes.dump`. O tipo `antes` é o backup de segurança que a restauração faz do estado atual antes de trocar o banco.
 - **Retenção:** 7 diários, 2 semanais (cópia do diário de domingo), 3 manuais e 2 "antes". O excedente só sai depois que um backup novo é gravado.
-- **Tela:** **Configuração → Backup do banco** (só administrador). Lista os backups e tem **Baixar**, **Restaurar**, **Fazer backup agora**, envio de arquivo do computador, bancos guardados e a última restauração.
+- **Tela:** **Configuração → Backup** (só administrador). Lista os backups e tem **Baixar**, **Restaurar**, **Criar backup agora**, o painel **Restaurar de um arquivo do seu computador**, os bancos guardados e a última restauração.
 - **Alertas no sino dos administradores:** "Backup do banco falhou", "Backup do banco atrasado" (mais de 26 horas sem backup bom) e "Banco restaurado".
 
 ::: tip Guarde uma cópia fora do servidor
@@ -33,7 +33,7 @@ A restauração executa o conteúdo do arquivo com o usuário do banco. A tela c
 
 **Passo a passo:**
 
-1. Em **Configuração → Backup do banco**, clique em **Restaurar** na linha do backup. Ou use **Enviar arquivo** (um `.dump` deste sistema, de até cerca de 100 MB).
+1. Em **Configuração → Backup**, clique em **Restaurar** na linha do backup. Ou, no painel **Restaurar de um arquivo do seu computador**, escolha um `.dump` deste sistema (até cerca de 100 MB; o painel só aparece se o envio estiver liberado, veja `BACKUP_RESTORE_UPLOAD`).
 2. A tela lê o arquivo e mostra a conferência: data, banco de origem, versões e tamanho. Arquivo que não for um backup deste sistema é recusado aqui.
 3. Leia "O que vai acontecer", digite `RESTAURAR` e confirme. Abre a página de andamento, que mostra cada passo.
 4. Com o sistema ainda no ar, o arquivo é restaurado num banco novo e verificado: tabelas esperadas, pelo menos um administrador ativo e nenhuma migração desconhecida. Backup de versão mais nova que o código é recusado.

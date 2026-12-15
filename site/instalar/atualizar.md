@@ -2,7 +2,7 @@
 
 Há dois jeitos de atualizar: pelo próprio app (o recomendado) ou à mão no Coolify.
 
-![Tela Configuração, Sistema, com a versão instalada e o botão de atualizar](/imagens/sistema-claro.webp)
+![Tela Sistema com a versão instalada e a consulta de novas versões](/imagens/sistema-claro.webp)
 
 ## Pelo app
 
@@ -47,7 +47,7 @@ Se a versão nova subir mas não confirmar em 60 minutos (por exemplo, por uma m
 
 ## À mão
 
-1. Faça um backup: **Configuração → Backup do banco → Fazer backup agora** (veja [Backup e restauração](/instalar/backup)).
+1. Faça um backup: **Configuração → Backup → Criar backup agora** (veja [Backup e restauração](/instalar/backup)).
 2. Leia as notas da nova Release.
 3. No editor do Service, cole o `docker-compose.yml` da Release nova e, nas variáveis, troque `FLUXIE_VERSION` para a versão nova (por exemplo `0.2.0`). Os dois juntos.
 
@@ -63,6 +63,6 @@ Quem **não ligou o Coolify ao app** precisa colar o compose da Release à mão 
 Quando a versão nova não sobe ou a atualização ficou como "falhou":
 
 1. No Coolify, volte o compose da versão anterior (o `docker-compose.yml` da Release dela) e `FLUXIE_VERSION` para a versão anterior, e reinicie.
-2. No painel, em **Configuração → Backup do banco**, restaure o backup feito logo antes de atualizar (o que traz a versão anterior no nome).
+2. No painel, em **Configuração → Backup**, restaure o backup feito logo antes de atualizar (o que traz a versão anterior no nome).
 
 Backup de versão mais velha restaura em versão mais nova, porque a restauração roda as migrações. O contrário é recusado, com a mensagem para atualizar o sistema antes de restaurar.

@@ -18,6 +18,10 @@ interface ReleaseGitHub {
   prerelease: boolean
 }
 
+// O h2 da página é o da versão: os títulos do corpo da Release descem para h3 ou mais, para não quebrar a hierarquia (h1 e h2 viram h3).
+const rebaixarTitulos = (html: string) =>
+  html.replace(/<(\/?)h([1-6])(?=[\s>])/gi, (_, barra: string, n: string) => `<${barra}h${Math.min(6, Math.max(3, Number(n) + 1))}`)
+
 const API = 'https://api.github.com/repos/fluxie-tech/fluxie-inbox/releases?per_page=50'
 
 export default defineLoader({
@@ -40,7 +44,7 @@ export default defineLoader({
           nome: r.name || r.tag_name,
           data: r.published_at,
           url: r.html_url,
-          html: r.body_html ?? '',
+          html: rebaixarTitulos(r.body_html ?? ''),
         }))
     } catch (erro) {
       // No CI a página não pode sair vazia em silêncio; localmente o build segue sem a lista.
