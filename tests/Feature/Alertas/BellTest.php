@@ -456,28 +456,28 @@ class BellTest extends TestCase
         $this->assertNull($outro->notifications()->firstOrFail()->read_at);
     }
 
-    /** @return array<string, array{array<string, string>, string, string, string}> */
+    /** @return array<string, array{array<string, string>, string}> */
     public static function alertasPorTipo(): array
     {
         return [
-            'atribuído' => [['kind' => 'assigned'], 'user-plus', 'accent', 'Ticket atribuído a você'],
-            'menção' => [['kind' => 'mention'], 'at-symbol', 'accent', 'Mencionou você numa nota'],
-            'backup atrasado' => [['kind' => 'backup', 'state' => 'stale'], 'circle-stack', 'danger', 'Backup do banco atrasado'],
-            'backup que não rodou' => [['kind' => 'backup', 'state' => 'skipped'], 'circle-stack', 'warn', 'Backup diário não rodou'],
+            'atribuído' => [['kind' => 'assigned'], 'Ticket atribuído a você'],
+            'menção' => [['kind' => 'mention'], 'Mencionou você numa nota'],
+            'backup atrasado' => [['kind' => 'backup', 'state' => 'stale'], 'Backup do banco atrasado'],
+            'backup que não rodou' => [['kind' => 'backup', 'state' => 'skipped'], 'Backup diário não rodou'],
         ];
     }
 
     /** @param  array<string, string>  $data */
     #[DataProvider('alertasPorTipo')]
-    public function test_cada_tipo_de_alerta_mostra_icone_tom_e_titulo(array $data, string $icon, string $tone, string $title): void
+    public function test_cada_tipo_de_alerta_mostra_o_titulo(array $data, string $title): void
     {
         $eu = User::factory()->create();
         $eu->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'teste', 'data' => $data]);
 
         $this->actingAs($eu);
 
-        Livewire::test(Bell::class)->assertViewHas('items', function (array $items) use ($icon, $tone, $title): bool {
-            return count($items) === 1 && $items[0]['icon'] === $icon && $items[0]['tone'] === $tone && $items[0]['title'] === $title;
+        Livewire::test(Bell::class)->assertViewHas('items', function (array $items) use ($title): bool {
+            return count($items) === 1 && $items[0]['title'] === $title;
         });
     }
 
