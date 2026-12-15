@@ -16,7 +16,9 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\SendFailure;
+use Illuminate\Database\Connection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -85,6 +87,25 @@ class OutboxResendTest extends TestCase
 
         $this->assertSame('none', $this->service()->kind($other, $this->me));
         $this->assertSame('safe', $this->service()->kind($other, User::factory()->create(['role' => UserRole::SUPERVISOR])));
+    }
+
+    public function test_toque_perdido_para_outro_nao_envia_de_novo(): void
+    {
+        $message = $this->failed(SendFailure::EXPIRED);
+        $raced = false;
+        // O outro toque ganha a corrida: mexe na linha entre a leitura e a trava.
+        DB::beforeExecuting(function (string $query, array $bindings, Connection $connection) use (&$raced, $message): void {
+            if (! $raced && str_starts_with($query, 'update "messages"')) {
+                $raced = true;
+                $connection->table('messages')->where('id', $message->id)->update(['updated_at' => now()->addSecond()]);
+            }
+        });
+
+        $this->assertSame(ResendTicketMessage::PENDING, ($this->service())($message, $this->me, false));
+
+        $this->assertTrue($raced);
+        $this->assertSame(DeliveryStatus::FAILED, $message->fresh()?->delivery_status);
+        Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
     public function test_falha_que_pede_confirmacao_nao_reenvia_sem_ela(): void

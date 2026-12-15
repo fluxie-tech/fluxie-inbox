@@ -268,6 +268,17 @@ class ImportHistoryTest extends TestCase
         $this->assertFalse($service->truncated);
     }
 
+    public function test_contato_do_lid_que_ja_tem_telefone_nao_consulta_o_waha(): void
+    {
+        Http::fake();
+        Contact::factory()->create(['lid' => '123@lid', 'wa_id' => '5516999990001@c.us']);
+
+        app(ResolveLidPhone::class)($this->channel, '123@lid');
+
+        Http::assertNothingSent();
+        $this->assertSame(1, Contact::query()->count());
+    }
+
     public function test_a_janela_e_limitada_a_30_dias(): void
     {
         $this->channel->update(['backfill_days' => 100]);

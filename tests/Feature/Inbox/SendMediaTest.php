@@ -240,6 +240,20 @@ class SendMediaTest extends TestCase
         $this->assertNull($this->sentTo('/api/sendFile'));
     }
 
+    public function test_anexo_sem_caminho_da_copia_falha_como_copia_sumida(): void
+    {
+        $this->fakeWaha();
+        $message = $this->send('orcamento.pdf', self::PDF);
+        $message->update(['media_path' => null]);
+
+        app(SendTicketMessage::class)->deliver($message);
+
+        $fresh = $message->fresh();
+        $this->assertSame(DeliveryStatus::FAILED, $fresh?->delivery_status);
+        $this->assertStringContainsString('não está mais disponível', (string) $fresh?->failure_reason);
+        $this->assertNull($this->sentTo('/api/sendFile'));
+    }
+
     public function test_eco_do_anexo_enviado_pelo_painel_e_adotado_e_nao_vira_fora_do_painel(): void
     {
         $this->fakeWaha();

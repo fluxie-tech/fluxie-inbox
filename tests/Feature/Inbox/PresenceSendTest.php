@@ -26,6 +26,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -171,6 +172,22 @@ class PresenceSendTest extends TestCase
         LastInboundMark::note($this->ticket->id, 5);
 
         $this->assertSame(6, (int) Cache::get('presence-last-in:'.$this->ticket->id));
+    }
+
+    public function test_marca_que_nao_passa_do_visto_nao_consulta_o_banco_e_a_maior_consulta(): void
+    {
+        $message = Message::factory()->for($this->ticket)->create(['wa_message_id' => 'IN1', 'direction' => 'in']);
+        LastInboundMark::note($this->ticket->id, $message->id);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $already = LastInboundMark::newerThan($this->ticket->id, $message->id, 10);
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertCount(0, $already);
+        $this->assertSame([], $queries);
+        $this->assertSame([$message->id], LastInboundMark::newerThan($this->ticket->id, $message->id - 1, 10)->modelKeys());
     }
 
     public function test_marca_do_cliente_so_grava_com_a_trava_do_ticket(): void
