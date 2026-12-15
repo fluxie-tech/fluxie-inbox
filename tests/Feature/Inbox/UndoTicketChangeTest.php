@@ -151,6 +151,7 @@ class UndoTicketChangeTest extends TestCase
             'dono anterior inativo' => ['reatribuir_por_outro', 'dono_inativo'],
             'evento sem ator' => ['encerrar_sem_ator', 'sem_ator'],
             'ticket reaberto depois do encerramento' => ['encerrar', 'reaberto'],
+            'ticket apagado' => ['transferir', 'ticket_apagado'],
         ];
     }
 
@@ -178,6 +179,7 @@ class UndoTicketChangeTest extends TestCase
             'outro_aberto' => Ticket::factory()->create(['contact_id' => $ticket->contact_id, 'channel_id' => $ticket->channel_id, 'status' => TicketStatus::AGUARDANDO]),
             'dono_inativo' => $this->owner->update(['active' => false]),
             'reaberto' => (new ReopenTicket)($ticket, $this->owner),
+            'ticket_apagado' => $ticket->delete(),
             'pendente', 'sem_ator' => null,
         };
         $state = $this->state($ticket);

@@ -4,12 +4,14 @@ namespace Tests\Feature\Domain;
 
 use App\Enums\TagColor;
 use App\Enums\TagScope;
+use App\Models\Setting;
 use App\Models\Tag;
 use App\Services\Setup\DefaultTags;
 use Database\Seeders\TagSeeder;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DefaultTagsTest extends TestCase
@@ -78,6 +80,23 @@ class DefaultTagsTest extends TestCase
         $this->seed(TagSeeder::class);
 
         $this->assertSame(15, Tag::query()->count());
+    }
+
+    /** Dois processos chegam juntos: o outro grava a marca entre a primeira leitura e a trava, e este não cria nada. */
+    public function test_marca_gravada_por_outro_processo_enquanto_espera_a_trava_nao_cria_nada(): void
+    {
+        $gravou = false;
+        DB::listen(function ($query) use (&$gravou): void {
+            if (! $gravou && str_contains($query->sql, 'pg_advisory_xact_lock')) {
+                $gravou = true;
+                Setting::put(DefaultTags::MARK, true);
+            }
+        });
+
+        $this->assertFalse(DefaultTags::install());
+
+        $this->assertTrue($gravou);
+        $this->assertSame(0, Tag::query()->count());
     }
 
     public function test_nao_ha_mais_tarefa_agendada_de_padroes(): void

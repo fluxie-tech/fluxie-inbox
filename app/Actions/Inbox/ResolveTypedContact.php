@@ -8,7 +8,6 @@ use App\Models\Contact;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\WhatsAppNumber;
 use App\Support\PhoneFormat;
-use Illuminate\Validation\ValidationException;
 
 /** Telefone digitado na "Nova conversa": confere no WhatsApp antes de cadastrar, para um número sem conta não virar contato. */
 final class ResolveTypedContact
@@ -36,10 +35,7 @@ final class ResolveTypedContact
 
         $this->number->assertExists($waId, $channel);
 
-        try {
-            return ['contact' => ($this->createContact)($phone, $name)['contact'], 'phoneError' => null];
-        } catch (ValidationException $e) {
-            return ['contact' => null, 'phoneError' => $e->validator->errors()->first('phone') ?: 'Telefone inválido.'];
-        }
+        // O `toWaId` acima já validou o telefone: o cadastro não recusa mais nada.
+        return ['contact' => ($this->createContact)($phone, $name)['contact'], 'phoneError' => null];
     }
 }

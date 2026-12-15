@@ -149,6 +149,15 @@ class QuickRepliesTest extends TestCase
             ->assertReturned(fn (array $list): bool => array_column($list, 'shortcut') === ['horario', 'prazo', 'preco']);
     }
 
+    public function test_supervisor_ve_as_respostas_de_todos_os_setores(): void
+    {
+        QuickReply::query()->create(['shortcut' => 'prem', 'body' => 'Do outro setor', 'sector_id' => Sector::factory()->create()->id]);
+        QuickReply::query()->create(['shortcut' => 'prazo', 'body' => 'De todos']);
+
+        $this->sendBox(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('quickReplyList')
+            ->assertReturned(fn (array $list): bool => array_column($list, 'shortcut') === ['prazo', 'prem']);
+    }
+
     public function test_enter_com_o_atalho_completo_troca_pelo_texto_sem_enviar(): void
     {
         QuickReply::query()->create(['shortcut' => 'ok', 'body' => 'Combinado, obrigado!']);

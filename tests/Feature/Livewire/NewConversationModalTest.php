@@ -220,6 +220,24 @@ class NewConversationModalTest extends TestCase
         $this->assertSame(1, Ticket::query()->count());
     }
 
+    public function test_telefone_de_contato_ja_cadastrado_inicia_sem_conferir_duas_vezes_nem_duplicar(): void
+    {
+        $before = Contact::query()->count();
+
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('phone', '(16) 99999-9999')
+            ->set('channelId', $this->channel->id)
+            ->set('sectorId', $this->sector->id)
+            ->set('text', 'Olá!')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        Http::assertSentCount(1); // só a conferência do início da conversa; o contato conhecido não é conferido de novo ao digitar
+        $this->assertSame($before, Contact::query()->count());
+        $this->assertSame($this->contact->id, Ticket::query()->sole()->contact_id);
+    }
+
     public function test_telefone_novo_sem_whatsapp_nao_cadastra_contato_nem_ticket(): void
     {
         $this->fakeCheck(false);

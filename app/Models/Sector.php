@@ -48,12 +48,7 @@ class Sector extends Model
         return $this->belongsToMany(User::class);
     }
 
-    /** Ticket ainda não encerrado neste setor (impede apagar e desativar). */
-    public function hasOpenTickets(): bool
-    {
-        return $this->openTicketsCount() > 0;
-    }
-
+    /** Tickets ainda não encerrados neste setor (impedem apagar e desativar). */
     public function openTicketsCount(): int
     {
         return Ticket::query()->where('sector_id', $this->id)->where('status', '<>', TicketStatus::ENCERRADO->value)->count();

@@ -17,8 +17,11 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\AutoClose\AutoCloseClock;
+use App\Services\AutoClose\AutoCloseDecision;
 use App\Services\Inbox\OutgoingMessages;
 use App\Settings\AutoCloseSettings;
+use App\Settings\AutoCloseSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -526,5 +529,16 @@ class CloseInactiveTicketsTest extends TestCase
         $ticket->refresh();
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->status);
         $this->assertSame(ClosedReason::INATIVIDADE, $ticket->closed_reason);
+    }
+
+    /** O chamado sumiu entre a lista de candidatos e a trava da linha: a rodada não faz nada e não falha. */
+    public function test_chamado_que_sumiu_antes_da_trava_nao_faz_nada(): void
+    {
+        $step = app(AutoCloseDecision::class)(
+            999_999, new AutoCloseClock, new AutoCloseSnapshot(true, 60, false, '', 60, false, '', false), CarbonImmutable::now(), true, true,
+        );
+
+        $this->assertNull($step);
+        $this->assertSame(0, Message::query()->count());
     }
 }
