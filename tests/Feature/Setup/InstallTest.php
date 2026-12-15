@@ -104,8 +104,8 @@ class InstallTest extends TestCase
         Livewire::test(Install::class)
             ->set('name', 'Dona')
             ->set('email', 'dona@exemplo.com')
-            ->set('password', 'senha-bem-longa-123')
-            ->set('password_confirmation', 'senha-bem-longa-123')
+            ->set('password', 'Nova-senha-123!')
+            ->set('password_confirmation', 'Nova-senha-123!')
             ->call('save')
             ->assertHasNoErrors()
             ->assertNoRedirect();

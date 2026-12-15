@@ -133,7 +133,7 @@ class UsersPageTest extends TestCase
             ->call('newUser')
             ->set('name', 'Fulano')
             ->set('email', 'fulano@exemplo.com')
-            ->set('password', 'senha-forte-123')
+            ->set('password', 'Nova-senha-123!')
             ->set('role', 'dono')
             ->call('save')
             ->assertHasErrors('role');
