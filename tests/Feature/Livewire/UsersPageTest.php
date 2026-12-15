@@ -112,6 +112,36 @@ class UsersPageTest extends TestCase
         $this->assertSame(UserRole::ATENDENTE, $target->fresh()?->role);
     }
 
+    public function test_cancelar_fecha_o_formulario_e_limpa_o_que_foi_digitado_e_os_erros(): void
+    {
+        Livewire::actingAs($this->as(UserRole::SUPERVISOR))->test(Users::class)
+            ->call('newUser')
+            ->set('name', 'Meio digitado')
+            ->set('email', 'nao-e-email')
+            ->call('save')
+            ->assertHasErrors('email')
+            ->call('cancel')
+            ->assertHasNoErrors()
+            ->assertSet('showForm', false)
+            ->assertSet('name', '')
+            ->assertSet('email', '');
+    }
+
+    public function test_papel_inexistente_e_recusado_com_erro_no_campo_e_nada_e_criado(): void
+    {
+        $page = Livewire::actingAs($this->as(UserRole::ADMIN))->test(Users::class)
+            ->call('newUser')
+            ->set('name', 'Fulano')
+            ->set('email', 'fulano@exemplo.com')
+            ->set('password', 'senha-forte-123')
+            ->set('role', 'dono')
+            ->call('save')
+            ->assertHasErrors('role');
+
+        $this->assertSame('Papel inválido.', $page->errors()->first('role'));
+        $this->assertNull(User::query()->where('email', 'fulano@exemplo.com')->first());
+    }
+
     public function test_email_duplicado_e_senha_curta_mostram_erro(): void
     {
         $existing = $this->as(UserRole::ATENDENTE);

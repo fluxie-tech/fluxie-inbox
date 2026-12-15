@@ -272,6 +272,19 @@ class HolidaysTest extends TestCase
         (new Holidays)->updatedPromptUf();
     }
 
+    public function test_importar_sem_arquivo_nao_grava_nem_avisa_e_tirar_o_arquivo_limpa_a_previa(): void
+    {
+        $component = Livewire::actingAs($this->admin())->test(Holidays::class)
+            ->call('import')
+            ->assertSet('imported', null)
+            ->assertSet('importError', null);
+        $this->assertSame(0, Holiday::query()->count());
+
+        $component->set('importFile', $this->arquivo())->assertCount('preview', 4);
+        $component->set('importFile', null)->assertSet('preview', [])->assertSet('importError', null);
+        $this->assertSame(0, Holiday::query()->count());
+    }
+
     public function test_cancelar_limpa_a_previa(): void
     {
         Livewire::actingAs($this->admin())->test(Holidays::class)

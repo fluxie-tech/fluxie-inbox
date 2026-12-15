@@ -64,6 +64,23 @@ class QuickRepliesTest extends TestCase
         $this->assertSame(0, QuickReply::query()->count());
     }
 
+    public function test_cancelar_fecha_o_formulario_e_limpa_o_que_foi_digitado_e_os_erros(): void
+    {
+        $reply = QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá!']);
+
+        $this->page()
+            ->call('edit', $reply->id)
+            ->set('body', '')
+            ->call('save')
+            ->assertHasErrors('body')
+            ->call('cancel')
+            ->assertHasNoErrors()
+            ->assertSet('showForm', false)
+            ->assertSet('editingId', null)
+            ->assertSet('body', '');
+        $this->assertSame('Olá!', $reply->fresh()?->body);
+    }
+
     public function test_salvar_e_apagar_avisam_as_telas(): void
     {
         Event::fake([QuickRepliesChanged::class]);

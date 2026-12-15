@@ -42,6 +42,23 @@ class TagsTest extends TestCase
             ->call('newTag', 'contato')->assertSet('scope', 'contato');
     }
 
+    public function test_cancelar_fecha_o_formulario_e_limpa_o_que_foi_digitado_e_os_erros(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'Urgente']);
+
+        Livewire::actingAs($this->supervisor())->test(Tags::class)
+            ->call('edit', $tag->id)
+            ->set('name', '')
+            ->call('save')
+            ->assertHasErrors('name')
+            ->call('cancel')
+            ->assertHasNoErrors()
+            ->assertSet('showForm', false)
+            ->assertSet('editingId', null)
+            ->assertSet('name', '');
+        $this->assertSame('Urgente', $tag->fresh()?->name);
+    }
+
     public function test_atendente_nao_abre_o_componente(): void
     {
         Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Tags::class)->assertForbidden();
