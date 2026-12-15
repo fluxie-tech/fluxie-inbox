@@ -1,4 +1,4 @@
-# Spec: cobertura de 100 % com portas nas bordas (V1)
+# Spec: cobertura de 100 % com portas nas bordas — V1
 
 Status: decisões respondidas em 15/12/2026; nenhuma etapa começa sem pedido do dono.
 Origem: pedido de 15/12/2026 ("levantar a cobertura a 100 % usando Clean Architecture e técnicas complementares"). Decisões tomadas
@@ -15,6 +15,44 @@ na mesma data, por pergunta com opções:
 3. Infection e cobertura de ramos rodam em CI semanal (segunda, junto do Lighthouse) e manual. Confirmado pelo dono.
 4. Limite de lentidão: o job `tests` não fica mais de 10 % mais lento. Confirmado pelo dono.
 5. Nada disto muda comportamento em produção. Bug achado por teste novo vira PR própria.
+
+## Comandos
+
+- Suíte com cobertura (CI; aqui não mede, sem pcov): `composer coverage` (`php artisan test --parallel --coverage --min=<catraca> --coverage-cobertura=storage/logs/cobertura.xml`)
+- Testes de um arquivo: `php vendor/bin/phpunit tests/Feature/Backup/RunBackupTest.php`
+- Fim de cada fatia: `composer check:task` (Pint, gitleaks, guarda do piso, PHPStan max, testes afetados)
+- Guarda do piso isolada: `node .github/scripts/floor-guard.mjs`
+- Linhas descobertas de um run do CI: log do job `tests` (`gh run view <id> --log --job <job>`), linhas com `..` e `%` abaixo de 100
+
+## Estrutura
+
+- Código: `app/` (o único diretório medido, `phpunit.xml` → `<source>`).
+- Testes: `tests/Unit` (regra pura, dataset) e `tests/Feature/<Área>` (tela, job, comando, com Postgres). Caso novo entra no teste que já
+  cobre o comportamento; arquivo novo só quando não há.
+- Regras de camada: `tests/Architecture/LayerRules.php` (PHPat, lido pelo PHPStan).
+- Spec e plano: `docs/specs/cobertura-100.md` e `docs/specs/cobertura-100-plano.md`.
+
+## Estilo de código
+
+O dos testes que já existem: nome em português no formato `test_<comportamento>`, cenários em dataset (`#[DataProvider]`) quando o
+comportamento é o mesmo, asserção sobre estado, banco, evento ou mensagem. Referência: `tests/Unit/QueueOverviewTest.php` (dataset nomeado por
+cenário) e `tests/Feature/Backup/RunBackupTest.php` (falha de disco com disco Mockery parcial).
+
+## Estratégia de testes
+
+- Unit para regra pura (Bot, SLA, versões, telefones); Feature para tela, job, comando e borda de IO.
+- Falha externa com o fake do Laravel ou o seam que já existe (ver "Portas nas bordas").
+- Cobertura: catraca no `--min` até 100; linhas alteradas 100 % no fim (diff-cover).
+- Qualidade além da linha: Infection (MSI) e cobertura de ramos, medidos e não impostos.
+
+## Limites
+
+- **Sempre:** seguir a ordem da seção "Como 100 % literal convive com a régua"; rodar `composer check:task` antes de cada commit; uma fatia por
+  commit; ler o `CONSTRAINTS.md` e o `REVIEW.md`.
+- **Perguntar antes:** apagar algo fora da lista das decisões; criar porta (interface) nova; nova dependência (Infection é a única prevista);
+  mudar workflow do CI além dos jobs semanais da fase 5; mexer no `REVIEW.md`; afrouxar qualquer número do `CONSTRAINTS.md`.
+- **Nunca:** `@codeCoverageIgnore` ou exclusão no `phpunit.xml`; teste pulado; asserção removida; teste que confere marcação HTML ou contagem
+  de render; mudar comportamento de produção sem PR própria.
 
 ## Ponto de partida (medido)
 
@@ -55,7 +93,14 @@ Candidatas, a confirmar uma a uma na fatia (o fake do Laravel tem prioridade):
 | Leitura binária de mídia | `Inbox/Mp4Size`, `Inbox/ProtoMedia`, `Media/AvatarImage` | dá para cobrir com arquivo de fixture; porta só se não der |
 | GHCR, Coolify, Google, WAHA | `Update/*`, `Google/*`, `Waha/*` | `Http::fake` com `ConnectionException` deve bastar |
 
-Regras novas no `tests/Architecture/LayerRules.php` (PHPat): para cada porta criada, só o adaptador real depende da fachada ou função que ele
+**Resultado da fatia 4.0 (desenho por Opus, 15/12/2026): nenhuma porta nova.** Em todas as bordas, o fake do Laravel ou um seam que já
+existe alcança as linhas descobertas: disco Mockery parcial (`Storage::set`, como em `RunBackupTest`), `Storage::build` com `root` num arquivo,
+`DB::extend('pgsql_admin')` ou mock de `AdminDatabase`, `Artisan down/up` reais com driver de cache, `Http::fake` com `ConnectionException`,
+`Process::fake`, `Sleep::fake`, `Exceptions::fake`, bytes com `pack()` para mídia. Risco anotado: em `RestoreSource` (linhas 59-61 e 71-74) o
+warning do `fopen` pode virar `ErrorException` antes do `=== false`; se for assim, reescrever (decisão 3), preservando a mensagem ao admin.
+A "Clean Architecture" deste trabalho fica, então, na regra de dependência que o PHPat já cobra; porta só se uma fatia provar que o fake não alcança.
+
+Se alguma porta for criada: regra nova no `tests/Architecture/LayerRules.php` (PHPat), para cada porta criada, só o adaptador real depende da fachada ou função que ele
 embrulha. Apertar regra é livre; não precisa de decisão de régua.
 
 ## Técnicas complementares
@@ -102,6 +147,11 @@ embrulha. Apertar regra é livre; não precisa de decisão de régua.
 - Cada porta nova tem regra PHPat e fake usado em pelo menos um teste de falha.
 - Infection e cobertura de ramos rodando em CI semanal, com os números na tabela "Medido, ainda não imposto".
 - Suíte não fica mais lenta que hoje em mais de 10 % (tempo do job `tests`).
+
+## Perguntas em aberto
+
+- Nenhuma bloqueando. A conferir na execução: o warning do `fopen` no `RestoreSource` (fatia 4.1) e o `LARAVEL_PARALLEL_TESTING` para o
+  Infection (fatia 5.1).
 
 ## Riscos
 

@@ -1,77 +1,472 @@
 # Plano: cobertura de 100 % com portas nas bordas
 
-Spec: `docs/specs/cobertura-100.md` (decisões de 15/12/2026). Execução por subagentes: Haiku em fatia mecânica, Sonnet (medium/high) no que
-pede julgamento, Opus na revisão de cada PR e no desenho das portas. Os subagentes não fazem commit; o orquestrador comita cada fatia.
-Cada PR sai da `origin/main` numa branch própria, passa pelo CI verde e é revisada contra a regra "teste confere comportamento".
+**Spec de origem:** `docs/specs/cobertura-100.md` (decisões do dono de 15/12/2026; resultado da 4.0).
+Mapa linha a linha de como provocar cada descoberta: run 49575895119 (job `tests`) e o desenho da fatia 4.0 resumido em cada tarefa da fase 4.
 
-Tamanho de fatia: até ~8 arquivos de `app/`, porque até a fase 0 terminar cada medição é um run de CI.
+## Visão geral
 
-## Catraca do gate
+Levar a cobertura de linhas de `app/` de 97,3 % a 100 % (gate `--min=100`, sem exclusão), apagando código morto, reescrevendo linhas sem
+comportamento e testando o resto pelo comportamento observável. Depois, medir qualidade além da linha (Infection e ramos), sem impor.
 
-Depois de cada PR com o CI verde, o `--min` do `composer coverage` sobe para o total medido arredondado para baixo (apertar é livre). Começa
-em 97 na fase 0 e termina em 100 na fase 4. Não há meta por fase: as linhas por fase não foram contadas.
+## Decisões de arquitetura
 
-Toda PR que mexe no `CONSTRAINTS.md` (0.2, fechamento da fase 4, 5.1, 5.2) roda a guarda do piso antes de abrir; se ela acusar número sem
-direção (o valor da tabela "Medido"), pedir o rótulo `regua-aprovada` ao dono.
+| Decisão | Por quê |
+|---|---|
+| Nenhuma porta nova (resultado da 4.0) | fake do Laravel ou seam existente alcança todas as bordas; porta só se uma tarefa provar o contrário (pede decisão) |
+| Fakes do Laravel: `Http`, `Process`, `Storage` (disco Mockery parcial, `Storage::build` com `root` num arquivo), `Sleep`, `Exceptions`, `DB::extend` | padrão já usado em `RunBackupTest`; sem camada nova |
+| Catraca do `--min` | após cada fase com CI verde, `--min` sobe para o total medido arredondado para baixo; apertar é livre |
+| Medição pelo CI | instalar pcov na máquina foi negado; cada medição é um run do job `tests` |
+| Uma branch `test/cobertura-100`, um commit por tarefa, PR em rascunho | o CI da PR mede a cobertura a cada push; merge pelo dono |
+| Quem executa | Sonnet codifica, Haiku pesquisa, Opus planeja e revisa; esforço mínimo que resolve. Subagentes não comitam |
 
-## Fase 0: medir (1 PR)
+## Regras fixas
 
-| # | Fatia | Quem | Verificação |
-|---|---|---|---|
-| 0.1 | pcov no laço local: extensão na máquina (Windows, PHP do projeto) ou alvo de teste no `compose.yaml` com pcov; escolher o que roda a suíte em paralelo contra o Postgres de teste | Sonnet high | `composer coverage` local dá o mesmo total do CI |
-| 0.15 | Três ramos descobertos são um `continue;` sozinho em arquivo quase todo coberto (`GoogleBatch:23`, `SlaClock:130`, `AttendanceReport:255`). Com o pcov local, escrever o caso que passa pelo `continue` e conferir que a linha fica verde. Se não ficar, é limite do medidor e cai na decisão 3 da spec (reescrever) | Sonnet medium | relatório antes e depois |
-| 0.2 | `--min=97` no `composer.json`; `CONSTRAINTS.md` com a catraca | Haiku | CI verde |
+- Ordem por linha: apagar/reescrever → teste de comportamento → fake do Laravel (spec, "Como 100 % literal convive com a régua").
+- Nunca `@codeCoverageIgnore`, exclusão no `phpunit.xml`, teste pulado ou asserção que confere marcação HTML/contagem de render.
+- **Guarda do piso:** commit que mexe no `CONSTRAINTS.md` roda `node .github/scripts/floor-guard.mjs` antes; número sem direção (o da tabela
+  "Medido") pede o rótulo `regua-aprovada` ao dono. **Asserção removida não tem rótulo que libere:** teste antigo só ganha asserção.
 
-## Fase 1: apagar e reestruturar (1 PR; decisões 1 a 4 da spec)
+## Status
 
-| # | Fatia | Quem | Verificação |
-|---|---|---|---|
-| 1.1 | Apagar o código morto aprovado (`ResetUserPassword` + registro, `Logout`, `label()` sem chamada) | Haiku | busca sem referência, PHPStan, suíte |
-| 1.2 | `default => null` em `match`: em `UpdateWatchCommand` o `match` é sobre `UpdateStatus` (enum), então os status restantes entram nomeados e o `default` sai; em `HandleWahaEvent` (evento WAHA desconhecido) e `ProtoMedia::tiffOrientation` (cabeçalho TIFF inválido) é entrada de fora: fica e ganha caso de teste | Sonnet medium | PHPStan max verde sem ignore |
-| 1.3 | Relações de model (decisão 2) e linhas sem comportamento reescritas (decisão 3: ouvintes vazios, `usleep`) | Sonnet medium | idem |
+| Tarefa | Status |
+|---|---|
+| 0.1 pcov local | **bloqueada** (instalação negada; medição fica no CI) |
+| 0.2 catraca 97 | **feita** (commit 61c02788, `--min=97`) |
+| 4.0 desenho das portas | **feita** (nenhuma porta) |
+| Fase 1 | **em andamento** |
+| Demais | pendentes |
 
-## Fase 2: regras puras e contratos (2 PRs)
+## Fase 0: medir
 
-| # | Fatia | Quem | Verificação |
-|---|---|---|---|
-| 2.1 | Contrato dos eventos de broadcast (um teste, dataset com os 7+ eventos; canal, nome e payload que o JS lê) | Sonnet medium | nomes batem com `resources/js` |
-| 2.2 | Regras de domínio sem caso: `CondicaoNode` (diferente, preenchida), `Version`, `GooglePhones`, `GoogleContactFinder`, `GoogleFieldMatch`, `FlowValidator` (ligação para bloco inexistente), `BusinessHours`, `SlaClock`, `AttendanceReport`, `TicketTimeline`, `WaitLabel`, `ContactFieldRules`, `AttachmentRules`, `Node::answer` | Sonnet medium | casos novos no dataset do teste que já existe, não teste novo |
-| 2.3 | Motor do Bot: `BotEngine`, `BotEntry`, `Effects/*` (ramos de erro e de saída) | Sonnet high | fluxo simulado (`BotSimulator`) quando der |
+### 0.1 pcov no laço local — bloqueada
 
-## Fase 3: telas e corridas (2 PRs)
+**Descrição:** Medir cobertura na máquina sem esperar o CI.
 
-| # | Fatia | Quem | Verificação |
-|---|---|---|---|
-| 3.1 | Guardas das telas Livewire (Inbox, Queue, Transcript, ComposesMessages, TakesNotes, NewConversation, TicketTags, Bell, Editor, ContactCard): limite de envio, autorização, ticket já encerrado, evento de outro ticket. Conferir estado e erro, nunca contagem de render | Sonnet high | revisão: nada de `assertSeeHtml` com marcação |
-| 3.2 | Telas de configuração (Settings/*, Setup/*, Team): erros de validação e ouvintes vazios (`refreshList`, `refresh`) testados pelo evento que os dispara | Sonnet medium | idem |
-| 3.3 | Corridas reais: `SaveCloseReason` (nome duplicado entre conferência e insert; motivo em uso), `StoreInbound` (mesma mensagem duas vezes), `CloseUpdate`, `PanelPresence`, release do `SendOnce` em `ComposesMessages` | Sonnet high | corrida provocada no banco, sem mock |
+**Critérios de aceite:**
+- [ ] `composer coverage` local dá o mesmo total do CI
 
-## Fase 4: portas nas bordas (3 a 4 PRs, uma por borda)
+**Verificação:** `composer coverage`
 
-Ordem pelo risco para o cliente: backup e restauração primeiro (área protegida no `REVIEW.md`). Teste antigo que usa mock de fachada e
-passa a usar o fake da porta: só acrescentar; a guarda do piso barra asserção removida e não há rótulo que libere.
+**Dependências:** nenhuma · **Arquivos prováveis:** `compose.yaml` ou extensão PHP · **Tamanho:** S · **Quem:** Sonnet
 
-| # | Fatia | Quem | Verificação |
-|---|---|---|---|
-| 4.0 | Desenho das portas: para cada borda da tabela da spec, decidir fake do Laravel ou porta; assinatura mínima; nome em português como o resto | Opus | lista curta aprovada pelo dono |
-| 4.1 | Restore: `RestoreSource`, `DumpInspector`, `BackupReview`, `AdminDatabase`, `RestoreGate`, `RestoreDatabase`, `Maintenance` (+ `Sleep::fake` no lugar do `usleep`); `Livewire/Settings/Backups`, `BackupStatus`, `CheckBackupHealthCommand` | Sonnet high + Opus revisa | regra PHPat por porta; teste de falha com a mensagem que o admin vê |
-| 4.2 | Backup e mídia no bucket: `RunBackup`, `SendTicketMedia`, `ResolveMessageMediaJob`, `AvatarStorage`, `ContactPhotoProxy`, `PrepareMediaCommand`; leitura binária (`Mp4Size`, `ProtoMedia`, `AvatarImage`) com fixtures | Sonnet high | arquivo órfão apagado na falha |
-| 4.3 | Rede: `Update/*` (GHCR, Coolify, Preflight), `Google/*`, `GoogleConnectionController`, `Waha/*`, `ChannelCard`, `SendsTestMessage` com `Http::fake` e `ConnectionException` | Sonnet medium | mensagem ao usuário e estado gravado |
-| 4.4 | Resto: jobs (`middleware()` de `ImportHistoryJob`/`RecoverMessagesJob`, retornos cedo), `PgStatStatementsCommand`, `ExpireBotSessionsCommand`, `FortifyServiceProvider` (limite do passkey), `DevCommandsServiceProvider`, `FluxAppearanceHash`, `SessionPurger`, `CspReports`, `Default*` | Sonnet medium | `--min=100` verde |
+### 0.2 Catraca em 97 — feita (61c02788)
 
-Fecha a fase: `--min=100`, `CONSTRAINTS.md` atualizado (cobertura do projeto 100 %; cobertura do que mudou 100 % a partir de 28/12/2026,
-quando sai do aviso).
+**Descrição:** `--min=97` no `composer.json` e catraca no `CONSTRAINTS.md`.
 
-## Fase 5: qualidade além da linha (1 PR, pode rodar em paralelo à fase 4)
+**Critérios de aceite:**
+- [ ] CI verde com `--min=97`
 
-| # | Fatia | Quem | Verificação |
-|---|---|---|---|
-| 5.1 | Antes de instalar: conferir que a versão atual do Infection aceita PHPUnit 12.5 e que o banco por worker sobe (o Laravel exige `LARAVEL_PARALLEL_TESTING` além do `TEST_TOKEN`). Depois: Infection em `require-dev`, `infection.json5` com `source` nos módulos protegidos, `threads`; workflow semanal + manual com pcov; relatório como artefato | Sonnet high | primeiro MSI gravado no `CONSTRAINTS.md` (medido, não imposto) |
-| 5.2 | Cobertura de ramos: job semanal com Xdebug e `--path-coverage` só no relatório (sem `--min`); conferir se roda com `--parallel`, senão serial | Sonnet medium | número gravado no `CONSTRAINTS.md` |
-| 5.3 | Mutantes sobreviventes do primeiro relatório nos módulos protegidos: virar casos de teste onde há regra | Sonnet high | MSI sobe; nenhum teste sem asserção de comportamento |
+**Verificação:** `node .github/scripts/floor-guard.mjs`; CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `composer.json`, `CONSTRAINTS.md` · **Tamanho:** XS · **Quem:** Haiku
+
+### Checkpoint fase 0
+- [x] CI verde, `--min=97`
+
+## Fase 1: apagar e reestruturar (decisões 1 a 4)
+
+### 1.1 Apagar código morto aprovado — em andamento
+
+**Descrição:** `ResetUserPassword` e registro no `FortifyServiceProvider`, `Livewire/Actions/Logout`, `QueueSort::label()` e `NodeType::label()` sem chamada (conferir antes).
+
+**Critérios de aceite:**
+- [ ] busca sem referência aos símbolos apagados
+- [ ] nenhum teste existente perde asserção
+
+**Verificação:** `php vendor/bin/phpunit tests/Unit tests/Feature/Auth`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `Actions/Fortify/ResetUserPassword.php`, `Providers/FortifyServiceProvider.php`, `Livewire/Actions/Logout.php`, `Enums/QueueSort.php`, `Services/Bot/Flow/NodeType.php` · **Tamanho:** M · **Quem:** Haiku
+
+### 1.2 `default => null` em `match` — em andamento
+
+**Descrição:** `UpdateWatchCommand`: status do enum nomeados, `default` sai. `HandleWahaEvent` e `ProtoMedia::tiffOrientation` (entrada de fora) ganham caso.
+
+**Critérios de aceite:**
+- [ ] PHPStan max verde sem ignore novo
+- [ ] casos do evento WAHA desconhecido e TIFF inválido
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Update tests/Feature/Waha tests/Unit`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `Console/Commands/UpdateWatchCommand.php`, `Jobs/HandleWahaEvent.php`, `Services/Inbox/ProtoMedia.php` · **Tamanho:** S · **Quem:** Sonnet
+
+### 1.3 Relações de model e linhas sem comportamento — em andamento
+
+**Descrição:** Decisão 2 (relações sem uso saem; usadas testadas pela tela) e decisão 3 (`refreshList`/`refresh` vazios viram `$refresh` do Livewire, conferido no Context7).
+
+**Critérios de aceite:**
+- [ ] relações sem uso apagadas
+- [ ] ouvintes vazios sumiram, evento continua recarregando a tela
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Settings tests/Feature/Team`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `Models/AuditLog.php`, `MessageEdit.php`, `MessageReaction.php`, `WorkflowVersion.php`, `Livewire/Settings/Channels.php`, `Livewire/Team/Index.php` · **Tamanho:** M (6 arquivos de uma linha) · **Quem:** Sonnet
+
+### 1.4 `usleep` vira `Sleep` e `DevCommandsServiceProvider` — pendente
+
+**Descrição:** Decisão 3 em `AdminDatabase` (`Sleep::fake` passa a valer) e decisão 4 (ambiente local registra `queue` com a fila `realtime`).
+
+**Critérios de aceite:**
+- [ ] nenhum `usleep` em `app/`
+- [ ] teste do provider confere a fila `realtime`
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Backup tests/Feature/Providers`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `Services/Backup/Restore/AdminDatabase.php`, `Providers/DevCommandsServiceProvider.php` · **Tamanho:** S · **Quem:** Sonnet
+
+### Checkpoint fase 1
+- [ ] Suíte verde no CI · total medido · `--min` subido · revisão Opus
+
+## Fase 2: regras puras e contratos
+
+### 2.1 Contrato dos eventos de broadcast — pendente
+
+**Descrição:** Um teste com dataset para todos os `App\Events\*` com broadcast: canal, `broadcastAs`, payload que o JS lê.
+
+**Critérios de aceite:**
+- [ ] nomes batem com `resources/js`
+- [ ] 7+ eventos no dataset
+
+**Verificação:** `php vendor/bin/phpunit tests/Unit/BroadcastContractTest.php`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `app/Events/*` (só leitura), teste novo · **Tamanho:** S · **Quem:** Sonnet
+
+### 2.2a Regras do Bot — pendente
+
+**Descrição:** `CondicaoNode` (diferente, preenchida), `Node::answer`, `FlowValidator` (ligação para bloco inexistente).
+
+**Critérios de aceite:**
+- [ ] casos novos no dataset do teste existente
+
+**Verificação:** `php vendor/bin/phpunit tests/Unit/Bot`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `Services/Bot/Nodes/CondicaoNode.php`, `Node.php`, `Flow/FlowValidator.php` · **Tamanho:** S · **Quem:** Sonnet
+
+### 2.2b Regras do Google — pendente
+
+**Descrição:** `GooglePhones`, `GoogleContactFinder`, `GoogleFieldMatch`, `GoogleBatch:23` (`continue`; se não ficar verde, reescrever, decisão 3), `ContactToPerson`.
+
+**Critérios de aceite:**
+- [ ] casos no dataset existente
+- [ ] `GoogleBatch:23` verde ou reescrito
+
+**Verificação:** `php vendor/bin/phpunit tests/Unit/Google`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `Services/Google/GooglePhones.php`, `GoogleContactFinder.php`, `GoogleFieldMatch.php`, `GoogleBatch.php`, `ContactToPerson.php` · **Tamanho:** M · **Quem:** Sonnet
+
+### 2.2c Tempo e relatório — pendente
+
+**Descrição:** `BusinessHours`, `SlaClock` (`continue` da 130), `AttendanceReport` (`continue` da 255), `WaitLabel`, `Version`.
+
+**Critérios de aceite:**
+- [ ] casos no dataset existente
+- [ ] os dois `continue` verdes ou reescritos
+
+**Verificação:** `php vendor/bin/phpunit tests/Unit`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `Services/Inbox/BusinessHours.php`, `SlaClock`, `AttendanceReport`, `WaitLabel`, `Version` · **Tamanho:** M · **Quem:** Sonnet
+
+### 2.2d Regras de inbox — pendente
+
+**Descrição:** `TicketTimeline`, `ContactFieldRules`, `AttachmentRules`, `Quote`, `QueueOverview`.
+
+**Critérios de aceite:**
+- [ ] casos no dataset existente
+
+**Verificação:** `php vendor/bin/phpunit tests/Unit`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** `Services/Inbox/*` citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 2.3 Motor do Bot — pendente
+
+**Descrição:** `BotEngine`, `BotEntry`, `Effects/LiveEffects`, `LiveMessages`, `LiveQueue`, `SimulatedEffects`: ramos de erro e saída.
+
+**Critérios de aceite:**
+- [ ] fluxo simulado (`BotSimulator`) quando der
+- [ ] log de falha conferido em `LiveMessages:57`
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Bot`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** 2.2a · **Arquivos prováveis:** `Services/Bot/BotEngine.php`, `BotEntry.php`, `Effects/*` (4) · **Tamanho:** M (6, dois de uma linha) · **Quem:** Sonnet
+
+### Checkpoint fase 2
+- [ ] Suíte verde no CI · total medido · `--min` subido · revisão Opus
+
+## Fase 3: telas e corridas
+
+### 3.1a Guardas da caixa de entrada — pendente
+
+**Descrição:** `Inbox` (transferência recusada, ticket já encerrado), `Queue`, `Transcript`, `SkipsUnseenTicketEvents`: evento de outro ticket, autorização.
+
+**Critérios de aceite:**
+- [ ] estado e erro conferidos, nunca contagem de render
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Inbox`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** fase 1 · **Arquivos prováveis:** `Livewire/Inbox/Inbox.php`, `Queue.php`, `Transcript.php`, `Concerns/SkipsUnseenTicketEvents.php` · **Tamanho:** M · **Quem:** Sonnet
+
+### 3.1b Guardas do compositor — pendente
+
+**Descrição:** `ComposesMessages` (limite de envio, anexo inválido), `TakesNotes` (rápido demais), `NewConversation`, `TicketTags`.
+
+**Critérios de aceite:**
+- [ ] mensagem de erro conferida
+- [ ] nada de `assertSeeHtml` com marcação
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Inbox`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** fase 1 · **Arquivos prováveis:** `Livewire/Inbox/Concerns/ComposesMessages.php`, `TakesNotes.php`, `NewConversation.php`, `TicketTags.php` · **Tamanho:** M · **Quem:** Sonnet
+
+### 3.1c Guardas de alertas, editor e contato — pendente
+
+**Descrição:** `Alerts/Bell`, `Automation/Editor`, `Contacts/ContactCard`, `Concerns/MovesRows`, `Hooks/RenderIfAnyCallRenders`.
+
+**Critérios de aceite:**
+- [ ] estado e erro conferidos
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** fase 1 · **Arquivos prováveis:** os 5 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 3.2a Telas de configuração — pendente
+
+**Descrição:** Erros de validação em `BusinessHoursPage`, `Holidays`, `QuickReplies`, `Tags`, `Users`.
+
+**Critérios de aceite:**
+- [ ] erro de validação conferido por campo
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Settings`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** fase 1 · **Arquivos prováveis:** `Livewire/Settings/*` (5) · **Tamanho:** M · **Quem:** Sonnet
+
+### 3.2b Sistema e primeiros passos — pendente
+
+**Descrição:** `Settings/System`, `Setup/FirstSteps` (logo, segmento inválido), `Setup/Install`, `Settings/Concerns/RecoversHistory`.
+
+**Critérios de aceite:**
+- [ ] estado gravado e erro conferidos
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Settings tests/Feature/Setup`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** fase 1 · **Arquivos prováveis:** os 4 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 3.3 Corridas reais — pendente
+
+**Descrição:** `SaveCloseReason`, `StoreInbound`, `CloseUpdate`, `PanelPresence`, release do `SendOnce` em `ComposesMessages`.
+
+**Critérios de aceite:**
+- [ ] corrida provocada no banco (linha inserida antes), sem mock
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** 3.1b · **Arquivos prováveis:** os 5 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### Checkpoint fase 3
+- [ ] Suíte verde no CI · total medido · `--min` subido · revisão Opus
+
+## Fase 4: bordas de IO com fakes do Laravel (área protegida primeiro)
+
+### 4.0 Desenho das portas — feita
+
+**Descrição:** Para cada borda: fake do Laravel ou porta.
+
+**Critérios de aceite:**
+- [ ] lista aprovada: nenhuma porta
+
+**Verificação:** spec atualizada
+
+**Dependências:** nenhuma · **Arquivos prováveis:** spec · **Tamanho:** XS · **Quem:** Opus
+
+### 4.1a Restore: origem do arquivo — pendente
+
+**Descrição:** `RestoreSource` (29, 50, 60, 72-74, 132, 145-146), `Livewire/Settings/Backups` (88-90, 94-95, 133-135), `BackupStatus:88-89`, `CheckBackupHealthCommand:54-55`. Risco: warning do `fopen` vira `ErrorException`; se virar, reescrever preservando a mensagem.
+
+**Critérios de aceite:**
+- [ ] mensagem que o admin vê conferida
+- [ ] temporário/órfão apagado conferido
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Backup`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** fase 1 · **Arquivos prováveis:** os 4 citados · **Tamanho:** M · **Quem:** Sonnet + Opus revisa
+
+### 4.1b Restore: inspeção e portão — pendente
+
+**Descrição:** `DumpInspector` (`Process::fake` com timeout e TOC lixo), `BackupReview:80-81`, `RestoreGate:62-65` (mock de `AdminDatabase`).
+
+**Critérios de aceite:**
+- [ ] mensagem dos 2 minutos e do banco `postgres` conferidas
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Backup`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** os 3 citados · **Tamanho:** S · **Quem:** Sonnet + Opus revisa
+
+### 4.1c Restore: troca de banco e manutenção — pendente
+
+**Descrição:** `AdminDatabase` (retry com `Sleep::assertSleptTimes`, undo dos renames, `report`), `RestoreDatabase:112-113`, `Maintenance` (down/up reais).
+
+**Critérios de aceite:**
+- [ ] `SwapFailed` e `assertReported` conferidos
+- [ ] lock liberado
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Backup`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** 1.4 · **Arquivos prováveis:** os 3 citados · **Tamanho:** S · **Quem:** Sonnet + Opus revisa
+
+### 4.2a Bucket — pendente
+
+**Descrição:** `RunBackup:78`, `SendTicketMedia` (órfão apagado), `ResolveMessageMediaJob` (59, 102, 118-119), `AvatarStorage`, `ContactPhotoProxy`.
+
+**Critérios de aceite:**
+- [ ] arquivo órfão apagado na falha
+- [ ] exceção com a mensagem do disco
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** os 5 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 4.2b Leitura binária de mídia — pendente
+
+**Descrição:** `Mp4Size`, `ProtoMedia`, `AvatarImage` com bytes de `pack()`; `PrepareMediaCommand` com bucket vazio.
+
+**Critérios de aceite:**
+- [ ] medida nula/0 conferida por caso
+- [ ] exit 1 e mensagem do comando
+
+**Verificação:** `php vendor/bin/phpunit tests/Unit tests/Feature/Media`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** 1.2 · **Arquivos prováveis:** os 4 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 4.3a Atualização — pendente
+
+**Descrição:** `ReleaseRegistry`, `ApplyUpdate` (Coolify 500), `Preflight` (YAML inválido), `UpdateSettings`, `UpdateWatchCommand` restante.
+
+**Critérios de aceite:**
+- [ ] mensagem ao usuário e estado gravado
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Update`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** 1.2 · **Arquivos prováveis:** os 5 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 4.3b WAHA — pendente
+
+**Descrição:** `ChannelCard` (catches), `SendsTestMessage`, `WahaClient`, `WahaQr`, `WahaWebhookController`.
+
+**Critérios de aceite:**
+- [ ] mensagem do `fail()` conferida; QR limpo em 278
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Waha tests/Feature/Settings`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** os 5 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 4.3c Google — pendente
+
+**Descrição:** `GoogleAccount` (sem refresh token, token URL falha), `GoogleConnectionController:41-42`, `SyncContactToGoogle`.
+
+**Critérios de aceite:**
+- [ ] `needs_reauth` gravado; mensagem de reconexão
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature/Google`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** 2.2b · **Arquivos prováveis:** os 3 citados · **Tamanho:** S · **Quem:** Sonnet
+
+### 4.4a Jobs e comandos — pendente
+
+**Descrição:** `ImportHistoryJob`/`RecoverMessagesJob` (`middleware()`), `DrainOutboxJob`, `FillContactNameJob`, `PgStatStatementsCommand`.
+
+**Critérios de aceite:**
+- [ ] chave `history:<id>` conferida
+- [ ] saída "não ativada"
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** nenhuma · **Arquivos prováveis:** os 5 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 4.4b Providers e serviços soltos — pendente
+
+**Descrição:** `FortifyServiceProvider` (11º POST do passkey = 429), `FluxAppearanceHash` (extrair `fromHtml`, decisão 3), `SessionPurger`, `CspReports`, `ExpireBotSessionsCommand`.
+
+**Critérios de aceite:**
+- [ ] 429 conferido
+- [ ] `RuntimeException` com HTML sem hash
+
+**Verificação:** `php vendor/bin/phpunit tests/Feature tests/Unit`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** 1.1 · **Arquivos prováveis:** os 5 citados · **Tamanho:** M · **Quem:** Sonnet
+
+### 4.4c Fechar em 100 % — pendente
+
+**Descrição:** Sobras (`DefaultSectors`, `DefaultTags`, o que o CI ainda listar); `--min=100`; `CONSTRAINTS.md` (projeto 100 %; o que mudou 100 % a partir de 28/12/2026).
+
+**Critérios de aceite:**
+- [ ] CI verde com `--min=100`
+- [ ] guarda do piso verde (ou `regua-aprovada` pedido)
+
+**Verificação:** `php vendor/bin/phpunit <arquivos tocados>`; `composer check:task`; total no log do job `tests` do CI; `node .github/scripts/floor-guard.mjs`
+
+**Dependências:** 4.1a–4.4b · **Arquivos prováveis:** `composer.json`, `CONSTRAINTS.md`, sobras · **Tamanho:** S · **Quem:** Sonnet; Haiku lista as sobras do log
+
+### Checkpoint fase 4
+- [ ] CI verde com `--min=100` · revisão Opus · dono aprova o `CONSTRAINTS.md`
+
+## Fase 5: qualidade além da linha (paralela à fase 4)
+
+### 5.1 Infection medido — pendente
+
+**Descrição:** Conferir PHPUnit 12.5 e `LARAVEL_PARALLEL_TESTING` por worker antes de instalar; `infection.json5` nos módulos protegidos; workflow semanal + manual com pcov.
+
+**Critérios de aceite:**
+- [ ] relatório como artefato
+- [ ] MSI na tabela "Medido" do `CONSTRAINTS.md`
+
+**Verificação:** workflow manual no CI; `node .github/scripts/floor-guard.mjs`
+
+**Dependências:** fase 1 · **Arquivos prováveis:** `composer.json`, `infection.json5`, workflow, `CONSTRAINTS.md` · **Tamanho:** M · **Quem:** Haiku confere versões; Sonnet instala
+
+### 5.2 Cobertura de ramos medida — pendente
+
+**Descrição:** Job semanal com Xdebug e `--path-coverage`, sem `--min`; serial se `--parallel` não funcionar.
+
+**Critérios de aceite:**
+- [ ] número na tabela "Medido"
+
+**Verificação:** workflow manual no CI; `node .github/scripts/floor-guard.mjs`
+
+**Dependências:** nenhuma · **Arquivos prováveis:** workflow, `CONSTRAINTS.md` · **Tamanho:** S · **Quem:** Sonnet
+
+### 5.3 Mutantes sobreviventes — pendente
+
+**Descrição:** Virar caso de teste onde há regra, nos módulos protegidos.
+
+**Critérios de aceite:**
+- [ ] MSI sobe
+- [ ] todo teste novo confere comportamento
+
+**Verificação:** `php vendor/bin/phpunit <testes tocados>`; `composer check:task`; total no log do job `tests` do CI
+
+**Dependências:** 5.1 · **Arquivos prováveis:** testes dos módulos protegidos · **Tamanho:** M · **Quem:** Sonnet
+
+### Checkpoint fase 5
+- [ ] MSI e ramos gravados · dono decide se viram gate
+
+## Riscos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Cada medição custa um run de CI (pcov local negado) | Médio | um commit por tarefa na PR em rascunho; Haiku lê as linhas descobertas do log |
+| Warning do `fopen` vira `ErrorException` em `RestoreSource` | Médio | reescrever (decisão 3) preservando a mensagem ao admin |
+| Linha `continue` não fica verde (limite do medidor) | Baixo | reescrever (decisão 3) |
+| Teste de falha frágil com mock de fachada | Médio | preferir fake do Laravel e disco Mockery parcial já usados na casa |
+| Guarda do piso acusa número sem direção no `CONSTRAINTS.md` | Baixo | rodar a guarda antes; pedir `regua-aprovada` |
+| Asserção removida ao reescrever teste antigo | Alto (sem rótulo que libere) | só acrescentar asserção |
+| Job `tests` mais de 10 % mais lento | Médio | conferir o tempo em cada checkpoint |
+| Gate de 100 % pesa em PR pequena | Médio | diff-cover aponta a linha no PR |
+
+## Perguntas em aberto
+
+- Tentar pcov de novo (imagem de teste no `compose.yaml`) ou seguir só com o CI?
+- Infection aceita o PHPUnit 12.5 e o banco por worker? (conferir na 5.1)
+- Merge: uma PR grande ao fim ou fatiar a branch por fase para o dono revisar?
 
 ## Revisão e entrega
 
-- Cada PR: `composer check:task`, revisão por Opus (`agent-skills:code-reviewer`) contra o `REVIEW.md`, CI verde, merge pelo dono.
-- Nada vai para a produção por este trabalho: só código de teste, portas e remoção de código morto. Mudança de comportamento real (ex.: um
-  bug achado por um teste novo) vira PR própria, citada aqui.
+- Cada commit: `composer check:task`; revisão Opus (`agent-skills:code-reviewer`) contra o `REVIEW.md` por fase; merge pelo dono.
+- Nada vai para a produção por este trabalho. Bug achado por teste novo vira PR própria, citada aqui.
