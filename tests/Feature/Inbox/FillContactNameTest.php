@@ -14,7 +14,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class FillContactNameTest extends TestCase
@@ -187,6 +189,26 @@ class FillContactNameTest extends TestCase
 
         (new FillContactNameJob($contact->id, $this->channel->id))->handle(app(FillContactName::class));
 
+        $this->assertSame('Maria', $contact->fresh()?->name);
+    }
+
+    /** @return array<string, array{bool, bool}> */
+    public static function ladoApagado(): array
+    {
+        return ['contato fundido antes do job' => [false, true], 'canal apagado antes do job' => [true, false]];
+    }
+
+    #[DataProvider('ladoApagado')]
+    public function test_contato_ou_canal_que_sumiu_nao_consulta_o_waha_nem_registra_falha(bool $contatoExiste, bool $canalExiste): void
+    {
+        Http::fake();
+        Log::spy();
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => 'Maria']);
+
+        (new FillContactNameJob($contatoExiste ? $contact->id : 0, $canalExiste ? $this->channel->id : 0))->handle(app(FillContactName::class));
+
+        Http::assertNothingSent();
+        Log::shouldNotHaveReceived('warning');
         $this->assertSame('Maria', $contact->fresh()?->name);
     }
 

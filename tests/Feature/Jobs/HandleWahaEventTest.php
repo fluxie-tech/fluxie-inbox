@@ -372,9 +372,30 @@ class HandleWahaEventTest extends TestCase
             'received_at' => now(),
         ]);
 
+        $newEvent = WahaEvent::create([
+            'waha_event_id' => 'evt_04',
+            'channel_id' => $channel->id,
+            'event' => 'evento.que.o.waha.inventou',
+            'session' => 'main',
+            'payload' => ['payload' => ['status' => 'STOPPED']],
+            'received_at' => now(),
+        ]);
+
         (new HandleWahaEvent($unknown->id))->handle();
         (new HandleWahaEvent($orphan->id))->handle();
+        (new HandleWahaEvent($newEvent->id))->handle();
 
         $this->assertSame(ChannelStatus::WORKING, $channel->fresh()->status);
+    }
+
+    /** O evento foi purgado entre o webhook e o job: nada a fazer, sem erro e sem aviso de canal. */
+    public function test_evento_que_nao_existe_mais_nao_faz_nada(): void
+    {
+        Log::spy();
+
+        (new HandleWahaEvent(999_999))->handle();
+
+        Log::shouldNotHaveReceived('warning');
+        $this->assertSame(0, Message::query()->count());
     }
 }

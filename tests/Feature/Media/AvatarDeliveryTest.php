@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Media\AvatarImage;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -60,9 +61,12 @@ class AvatarDeliveryTest extends TestCase
 
     public function test_logo_e_publico(): void
     {
-        CompanySettings::setLogo($this->webp());
+        $webp = $this->webp();
+        CompanySettings::setLogo($webp);
 
         $this->get(route('logo'))->assertOk()->assertHeader('Content-Type', 'image/webp');
+
+        $this->assertSame($webp, $this->get(route('logo'))->streamedContent());
     }
 
     public function test_logo_ausente_devolve_404(): void
@@ -168,6 +172,17 @@ class AvatarDeliveryTest extends TestCase
         Queue::assertPushed(SyncContactPhotoJob::class, fn (SyncContactPhotoJob $job): bool => $job->contactId === $contact->id && $job->channelId === $channel->id);
         // A URL vencida sai da tela de uma vez: nada de pedir a mesma imagem de novo a cada renderização.
         $this->assertNull($contact->fresh()?->avatar_url);
+    }
+
+    public function test_cdn_fora_do_ar_devolve_404_e_mantem_a_url_do_contato(): void
+    {
+        Http::fake(['https://pps.whatsapp.net/*' => fn () => throw new ConnectionException('tempo esgotado')]);
+        $contact = Contact::factory()->create(['avatar_url' => 'https://pps.whatsapp.net/v/t61/foto.jpg?sig=1']);
+
+        $this->actingAs(User::factory()->create())->get($contact->avatarUrl())->assertNotFound();
+
+        // Falha de rede não prova que a URL venceu: ela fica para a próxima tentativa.
+        $this->assertSame('https://pps.whatsapp.net/v/t61/foto.jpg?sig=1', $contact->fresh()?->avatar_url);
     }
 
     public function test_url_vencida_devolvida_de_novo_pelo_waha_nao_vira_laco_de_jobs(): void

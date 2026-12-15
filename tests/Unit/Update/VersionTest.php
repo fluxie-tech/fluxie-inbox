@@ -9,7 +9,7 @@ class VersionTest extends TestCase
 {
     public function test_ordem_semver(): void
     {
-        foreach ([['0.1.0', '0.2.0'], ['0.2.0', '0.10.0'], ['1.0.0-teste.1', '1.0.0'], ['0.0.0-teste.1', '0.0.0-teste.2'], ['0.0.0-teste.2', '0.0.0-teste.10']] as [$menor, $maior]) {
+        foreach ([['0.1.0', '0.2.0'], ['0.2.0', '0.10.0'], ['1.0.0-teste.1', '1.0.0'], ['0.0.0-teste.1', '0.0.0-teste.2'], ['0.0.0-teste.2', '0.0.0-teste.10'], ['1.0.0-rc', '1.0.0-rc.1']] as [$menor, $maior]) {
             $this->assertTrue(Version::parse($maior)->greaterThan(Version::parse($menor)), "$maior > $menor");
             $this->assertFalse(Version::parse($menor)->greaterThan(Version::parse($maior)), "$menor !> $maior");
         }

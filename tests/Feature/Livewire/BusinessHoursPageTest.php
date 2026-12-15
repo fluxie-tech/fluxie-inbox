@@ -208,6 +208,34 @@ class BusinessHoursPageTest extends TestCase
         $this->assertCount(3, $component->get('days')[2]);
     }
 
+    public function test_tirar_a_ultima_faixa_desliga_o_dia_e_dia_fora_da_semana_e_ignorado(): void
+    {
+        $component = Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
+            ->call('addWindow', 2)
+            ->assertSet('open.2', true);
+
+        $component->call('removeWindow', 2, 0)->assertSet('open.2', false);
+        $this->assertArrayNotHasKey(2, $component->get('days'), 'o dia sem faixa sai da lista');
+
+        $component->call('setDayOpen', 9, true)->call('addWindow', 9);
+        $this->assertArrayNotHasKey(9, $component->get('open'));
+        $this->assertArrayNotHasKey(9, $component->get('days'));
+    }
+
+    public function test_dia_da_semana_inventado_e_recusado_ao_salvar_e_nada_e_gravado(): void
+    {
+        BusinessHour::create(['weekday' => 1, 'opens_at' => '08:00', 'closes_at' => '12:00']);
+
+        $page = Livewire::actingAs($this->admin())->test(BusinessHoursPage::class)
+            ->set('days', [9 => [['opens' => '08:00', 'closes' => '12:00']]])
+            ->call('saveHours')
+            ->assertHasErrors('days.9');
+
+        $this->assertSame('Dia da semana inválido.', $page->errors()->first('days.9'));
+
+        $this->assertSame([1], BusinessHour::query()->pluck('weekday')->all());
+    }
+
     public function test_salva_liga_desliga_e_texto_e_mostra_a_previa_preenchida(): void
     {
         BusinessHour::create(['weekday' => 1, 'opens_at' => '08:00', 'closes_at' => '18:00']);

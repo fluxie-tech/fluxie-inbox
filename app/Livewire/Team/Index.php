@@ -13,7 +13,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use stdClass;
@@ -22,14 +21,17 @@ use stdClass;
 #[Title('Equipe')]
 class Index extends Component
 {
+    /**
+     * Recalcula as contagens e as conversas abertas; o `ticket.updated` chega pelo navegador (`teamBoard`, com freio), não por aqui.
+     *
+     * @var array<string, string>
+     */
+    protected $listeners = ['realtime-reconnected' => '$refresh'];
+
     public function mount(): void
     {
         $this->authorize('supervisor');
     }
-
-    /** Recalcula as contagens e as conversas abertas; o `ticket.updated` chega pelo navegador (`teamBoard`, com freio), não por aqui. */
-    #[On('realtime-reconnected')]
-    public function refresh(): void {}
 
     public function render(AttendanceReport $report): View
     {

@@ -214,6 +214,32 @@ class MessageChangesTest extends TestCase
         $this->assertSame(0, MessageReaction::query()->count());
     }
 
+    public function test_payload_sem_o_que_precisamos_e_dado_como_resolvido_e_nao_muda_nada(): void
+    {
+        $apply = app(ApplyMessageChange::class);
+
+        $this->assertTrue($apply->reaction($this->event('message.reaction', ['from' => self::PEER, 'reaction' => ['messageId' => 'true_'.self::PEER.'_TARGET1']])));
+        $this->assertTrue($apply->edited($this->event('message.edited', ['editedMessageId' => 'TARGET1'])));
+        $this->assertTrue($apply->revoked($this->event('message.revoked', ['from' => self::PEER])));
+
+        $this->target->refresh();
+        $this->assertSame(0, MessageReaction::query()->count());
+        $this->assertSame('Texto original', $this->target->body);
+        $this->assertNull($this->target->edited_at);
+        $this->assertNull($this->target->revoked_at);
+    }
+
+    public function test_edicao_de_evento_sem_canal_pede_nova_tentativa_e_nao_edita(): void
+    {
+        $event = $this->event('message.edited', ['editedMessageId' => 'TARGET1', 'body' => 'Novo']);
+        $event->update(['channel_id' => null]);
+
+        $this->assertFalse(app(ApplyMessageChange::class)->edited($event));
+
+        $this->assertSame('Texto original', $this->target->fresh()?->body);
+        $this->assertSame(0, MessageEdit::query()->count());
+    }
+
     public function test_job_reenfileira_a_reacao_sem_destino_e_descarta_na_sexta_tentativa(): void
     {
         $event = $this->reaction('👍', false, 'false_'.self::PEER.'_NOPE');

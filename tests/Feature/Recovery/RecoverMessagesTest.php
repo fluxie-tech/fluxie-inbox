@@ -74,6 +74,17 @@ class RecoverMessagesTest extends TestCase
         $this->assertSame(2, Ticket::query()->count());
     }
 
+    public function test_item_sem_id_na_listagem_e_ignorado_e_o_resto_entra(): void
+    {
+        $this->wahaReturns([...$this->window(), ['from' => self::A, 'fromMe' => false, 'body' => 'sem id', 'timestamp' => now()->timestamp], ['id' => '', 'body' => 'id vazio']]);
+
+        $result = $this->recover();
+
+        $this->assertSame(3, $result->messages);
+        $this->assertSame(3, Message::query()->count());
+        $this->assertSame(3, WahaEvent::query()->count());
+    }
+
     public function test_rodar_duas_vezes_nao_cria_nada_novo(): void
     {
         $this->wahaReturns($this->window());

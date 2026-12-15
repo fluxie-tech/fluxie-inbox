@@ -435,6 +435,23 @@ class InboxRoutingTest extends TestCase
             ->assertNotDispatched('toast-show');
     }
 
+    public function test_transferir_para_o_setor_em_que_o_ticket_ja_esta_vira_aviso(): void
+    {
+        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas, null);
+
+        Livewire::actingAs($supervisor)->test(Inbox::class)
+            ->call('select', $ticket->id)
+            ->call('openPanel', 'transfer')
+            ->set('transferSectorId', $this->vendas->id)
+            ->call('transfer')
+            ->assertHasNoErrors()
+            ->assertSet('notice', 'Não foi possível transferir: o ticket já está nesse setor ou foi encerrado.')
+            ->assertNotDispatched('toast-show');
+
+        $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
+    }
+
     public function test_ticket_em_setor_desativado_vai_para_pessoa_mantendo_o_setor(): void
     {
         $old = Sector::factory()->create(['name' => 'Antigo', 'status' => SectorStatus::DESATIVADO]);

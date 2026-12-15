@@ -84,11 +84,8 @@ class RenderIfAnyCallRenders extends ComponentHook
      */
     private function isRenderless(string $method, array $params, array $metadata): bool
     {
+        /** @var Component $component o Livewire só liga o gancho a um componente */
         $component = $this->component;
-
-        if (! $component instanceof Component) {
-            return false;
-        }
 
         $event = $params[0] ?? null;
 

@@ -85,6 +85,16 @@ class TranscriptSyncTest extends TestCase
         $this->assertSame([], $this->decide($state, $payload($this->old[0]))['notify']);
     }
 
+    public function test_status_de_mensagem_que_nao_e_do_ticket_nao_avisa_nem_marca_versao(): void
+    {
+        $other = Message::factory()->for(Ticket::factory()->create(['channel_id' => $this->ticket->channel_id]))->create();
+
+        $result = $this->decide($this->state(), ['type' => 'message.status', 'message_id' => $other->id]);
+
+        $this->assertSame([], $result['notify']);
+        $this->assertSame([], $result['state']['seenUpdates']);
+    }
+
     public function test_delta_vazio_mantem_newest_id_e_avanca_synced_at(): void
     {
         $state = $this->state();

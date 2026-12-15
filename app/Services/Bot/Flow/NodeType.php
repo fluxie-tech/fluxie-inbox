@@ -40,25 +40,6 @@ enum NodeType: string
         return $this === self::Transferir || $this === self::Encerrar;
     }
 
-    public function label(): string
-    {
-        return match ($this) {
-            self::Inicio => 'Início',
-            self::Mensagem => 'Mensagem',
-            self::MenuSetores => 'Menu de setores',
-            self::Menu => 'Menu',
-            self::Pergunta => 'Pergunta',
-            self::Condicao => 'Condição',
-            self::Esperar => 'Esperar',
-            self::Midia => 'Enviar mídia',
-            self::SalvarContato => 'Salvar no contato',
-            self::Etiquetar => 'Etiquetar',
-            self::Nota => 'Nota para a equipe',
-            self::Transferir => 'Transferir para setor',
-            self::Encerrar => 'Encerrar',
-        };
-    }
-
     /**
      * As portas de saída que precisam estar ligadas. `erro` é sempre opcional (sem ligação, o cliente vai à fila padrão).
      *

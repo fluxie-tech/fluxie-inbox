@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\Backup\BackupCatalog;
 use App\Services\Backup\Restore\AdminDatabase;
+use App\Services\Backup\Restore\BackupReview;
 use App\Services\Backup\Restore\DumpInfo;
 use App\Services\Backup\Restore\DumpInspector;
 use App\Services\Backup\Restore\InvalidDump;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Mockery;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -281,6 +283,34 @@ class BackupsRestoreTest extends TestCase
     public function test_aviso_de_origem_confiavel_no_envio_de_arquivo(): void
     {
         $this->page()->assertSee('origem confiável');
+    }
+
+    public function test_envio_que_o_php_nao_consegue_ler_avisa_o_admin(): void
+    {
+        $this->partialMock(BackupReview::class, fn (MockInterface $mock) => $mock->shouldReceive('fromUpload')->andReturn(null));
+
+        $this->page()->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10))
+            ->assertSet('problem', 'Não foi possível ler o arquivo enviado.')
+            ->assertSet('source', null);
+    }
+
+    public function test_bucket_que_recusa_o_envio_mostra_o_erro_e_nao_abre_a_conferencia(): void
+    {
+        $partial = Mockery::mock(Storage::disk('backups'))->makePartial();
+        $partial->shouldReceive('writeStream')->andReturn(false);
+        Storage::set('backups', $partial);
+
+        $this->page()->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10))
+            ->assertSet('problem', 'Não foi possível guardar o arquivo enviado.')
+            ->assertSet('source', null);
+    }
+
+    public function test_restaurar_sem_escolher_backup_pede_para_escolher(): void
+    {
+        $this->page()->call('restore')
+            ->assertSet('problem', 'Escolha um backup para restaurar.');
+
+        Queue::assertNothingPushed();
     }
 
     public function test_envio_pode_ser_desligado_por_configuracao(): void

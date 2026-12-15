@@ -7,6 +7,7 @@ use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\TicketQueued;
+use App\Events\TicketUpdated;
 use App\Jobs\AdvanceBotSessionJob;
 use App\Jobs\SendTicketMessageJob;
 use App\Models\BotSession;
@@ -336,6 +337,31 @@ class IngestIntegrationTest extends TestCase
 
         $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket()->status);
         $this->assertSame('sem_workflow', TicketEvent::query()->where('type', 'bot_handoff')->firstOrFail()->payload['reason']);
+    }
+
+    public function test_job_do_bot_ignora_ticket_que_saiu_da_triagem_e_mensagem_que_sumiu(): void
+    {
+        $this->activate();
+        $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO]);
+        $message = Message::factory()->create(['ticket_id' => $ticket->id]);
+
+        app(BotEntry::class)->advance($ticket->id, $message->id);
+        app(BotEntry::class)->advance($ticket->id, $message->id + 1000);
+
+        $this->assertSame(0, BotSession::query()->count());
+        $this->assertSame([], $this->botTexts());
+    }
+
+    public function test_celular_que_responde_ticket_fora_da_triagem_nao_mexe_em_nada(): void
+    {
+        $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO]);
+        Event::fake([TicketUpdated::class]);
+
+        app(BotEntry::class)->humanTookOver($ticket);
+
+        $this->assertSame(TicketStatus::AGUARDANDO, $ticket->fresh()?->status);
+        $this->assertNull(TicketEvent::query()->where('type', 'bot_abandoned')->first());
+        Event::assertNotDispatched(TicketUpdated::class);
     }
 
     public function test_bot_entry_ignora_ticket_que_nao_esta_pendente(): void

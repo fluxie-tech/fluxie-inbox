@@ -73,6 +73,19 @@ class ChannelsScreenTest extends TestCase
             ->assertSee('Numero 2');
     }
 
+    public function test_canal_apagado_em_outro_cartao_sai_da_lista(): void
+    {
+        $fica = Channel::factory()->create(['waha_session' => 'fica']);
+        $sai = Channel::factory()->create(['waha_session' => 'sai']);
+        $tela = Livewire::actingAs($this->admin())->test(Channels::class);
+        $this->assertCount(2, $tela->viewData('channels'));
+
+        $sai->delete();
+        $tela->dispatch('channel-deleted');
+
+        $this->assertSame([$fica->id], $tela->viewData('channels')->modelKeys());
+    }
+
     public function test_adiciona_segundo_canal_pelo_nome_da_sessao(): void
     {
         Channel::factory()->create(['waha_session' => 'um']);
@@ -188,6 +201,56 @@ class ChannelsScreenTest extends TestCase
 
         $this->connectComFalha()
             ->assertSet('errorMessage', 'O WAHA recusou a chave de acesso (WAHA_API_KEY).');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function acoesQueFalamComOWaha(): array
+    {
+        return [
+            'desconectar' => ['disconnect'],
+            'desativar' => ['deactivate'],
+            'excluir sessao' => ['deleteSession'],
+            'codigo de pareamento' => ['requestPairingCode'],
+            'mensagem de teste' => ['sendTest'],
+        ];
+    }
+
+    #[DataProvider('acoesQueFalamComOWaha')]
+    public function test_waha_em_500_mostra_o_erro_na_acao_do_cartao_e_nao_marca_sucesso(string $acao): void
+    {
+        Http::fake(['*' => Http::response(['message' => 'fora do ar'], 500)]);
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
+            ->set('pairingPhone', '5511999998888')->set('testPhone', '5511999998888')
+            ->call($acao)
+            ->assertSet('errorMessage', 'O WAHA respondeu com erro. Tente de novo em instantes.')
+            ->assertSet('sessionMissing', false)->assertSet('pairingCode', null)->assertSet('sentMessage', null);
+    }
+
+    public function test_cancelar_fecha_a_confirmacao_sem_chamar_o_waha(): void
+    {
+        Http::fake();
+        $channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
+            ->call('ask', 'deactivate')->assertSet('confirming', 'deactivate')
+            ->call('cancel')->assertSet('confirming', null);
+
+        Http::assertNothingSent();
+        $this->assertTrue($channel->fresh()?->active);
+    }
+
+    public function test_qr_que_nao_chega_limpa_o_qr_antigo_e_mostra_o_erro(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 7: Connection refused'));
+        $channel = Channel::factory()->create(['waha_session' => 'main', 'status' => ChannelStatus::SCAN_QR_CODE]);
+
+        Livewire::actingAs($this->admin())->test(ChannelCard::class, ['channel' => $channel])
+            ->set('qr', 'data:image/png;base64,AAA')->set('qrValue', 'abc,def')
+            ->call('qrFallback')
+            ->assertSet('qr', null)->assertSet('qrValue', null)
+            ->assertSet('errorMessage', 'O WAHA não respondeu. Confira se ele está no ar e tente de novo.');
     }
 
     private function connectComFalha(): Testable

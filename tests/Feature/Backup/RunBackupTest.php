@@ -175,6 +175,25 @@ class RunBackupTest extends TestCase
         Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'bucket cheio');
     }
 
+    public function test_bucket_que_recusa_o_arquivo_registra_a_falha_e_nao_deixa_dump_local(): void
+    {
+        $this->fakePgDump();
+        $partial = Mockery::mock(Storage::disk('backups'))->makePartial();
+        $partial->shouldReceive('writeStream')->andReturn(false);
+        Storage::set('backups', $partial);
+
+        try {
+            $this->run_();
+            $this->fail('o backup devia falhar');
+        } catch (DumpFailed $e) {
+            $this->assertSame('Não foi possível gravar o backup no bucket.', $e->getMessage());
+        }
+
+        $this->assertSame('Não foi possível gravar o backup no bucket.', BackupStatus::lastError());
+        $this->assertSame([], $this->names());
+        $this->assertSame([], $this->leftoverDumps());
+    }
+
     public function test_copia_semanal_que_falha_nao_derruba_o_diario(): void
     {
         $this->travelTo('2026-11-16 01:30:00'); // domingo em São Paulo

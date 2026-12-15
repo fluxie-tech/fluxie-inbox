@@ -183,14 +183,9 @@ class Transcript extends Component
     private function markSeenByAgent(): void
     {
         $user = auth()->user();
-
-        if (! $user instanceof User) {
-            return;
-        }
-
         $ticket = $this->readable();
 
-        if ($ticket !== null && app(MarkTicketSeenByAgent::class)($ticket, $user)) {
+        if ($user instanceof User && $ticket !== null && app(MarkTicketSeenByAgent::class)($ticket, $user)) {
             $this->dispatch('ticket-seen');
         }
     }

@@ -16,6 +16,7 @@ use App\Services\Backup\Restore\DumpInfo;
 use App\Services\Backup\Restore\DumpInspector;
 use App\Services\Backup\Restore\StoredDatabase;
 use App\Services\Backup\RunBackup;
+use App\Services\Update\CloseUpdate;
 use App\Support\AuditLogText;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,6 +45,20 @@ class SystemUpdateTest extends TestCase
 
         $this->assertNull(SystemUpdate::open());
         $this->assertNotNull(SystemUpdate::start(null, '0.2.0', '0.3.0'));
+    }
+
+    public function test_fechar_o_que_outro_processo_ja_fechou_nao_audita_de_novo(): void
+    {
+        $stale = SystemUpdate::start(null, '0.1.0', '0.2.0');
+        $this->assertNotNull($stale);
+        // Outro processo (o watcher) fecha a mesma atualização antes de este chegar: a cópia em memória ainda está aberta.
+        $other = SystemUpdate::query()->findOrFail($stale->id);
+
+        $this->assertTrue((new CloseUpdate)($other, UpdateStatus::Concluida, 'Pronto', AuditAction::UpdateSucceeded));
+        $this->assertFalse((new CloseUpdate)($stale, UpdateStatus::Falhou, 'Falhou depois', AuditAction::UpdateFailed));
+
+        $this->assertSame([AuditAction::UpdateSucceeded->value], AuditLog::query()->pluck('action')->map(fn ($a) => $a instanceof AuditAction ? $a->value : $a)->all());
+        $this->assertSame([UpdateStatus::Concluida, 'Pronto'], [$stale->status, $stale->message]);
     }
 
     public function test_mover_grava_o_passo_e_as_fechadas_gravam_o_fim(): void

@@ -48,5 +48,6 @@ yarn-error.log
 /.codegraph
 /.phpstan.cache
 /.pint.cache
+/.infection.cache
 /docs/ux-refactor-prompt.md
 /docs/prompt-revisao.md

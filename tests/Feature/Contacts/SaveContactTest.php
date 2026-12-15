@@ -102,6 +102,15 @@ class SaveContactTest extends TestCase
         $this->assertContains($campo, $this->errorsFor($override));
     }
 
+    public function test_url_que_nao_e_texto_recebe_so_o_erro_de_tipo(): void
+    {
+        $form = new ContactForm(new class extends Component {}, 'form');
+
+        $errors = Validator::make(['name' => 'Ana', 'birthday' => '', 'urls' => [123]], $form->rules(), $form->messages())->errors();
+
+        $this->assertCount(1, $errors->get('urls.0'));
+    }
+
     public function test_quebra_de_linha_vale_em_observacoes_e_endereco(): void
     {
         $this->assertSame([], $this->errorsFor(['notes' => "linha 1\nlinha 2", 'address' => "Rua A\nCentro", 'birthday' => '1990-02-28', 'urls' => ['https://a.com']]));

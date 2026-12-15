@@ -7,6 +7,7 @@ use App\Services\Backup\Restore\RestoreRejected;
 use Illuminate\Database\Console\Migrations\FreshCommand;
 use Illuminate\Database\Console\WipeCommand;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use ReflectionProperty;
 use RuntimeException;
@@ -116,6 +117,20 @@ class MaintenanceTest extends TestCase
         $this->assertStringContainsString('já está em manutenção', (string) (new Maintenance)->problem());
     }
 
+    public function test_entrar_e_sair_ligam_e_desligam_a_manutencao_de_verdade(): void
+    {
+        $maintenance = new Maintenance;
+        $this->assertFalse(app()->isDownForMaintenance());
+
+        $maintenance->enter();
+        $this->assertTrue(app()->isDownForMaintenance());
+        $this->assertSame(Maintenance::ALREADY_DOWN, $maintenance->problem());
+
+        $maintenance->leave();
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertNull($maintenance->problem());
+    }
+
     public function test_fresh_chama_migrate_fresh_com_force(): void
     {
         Artisan::shouldReceive('call')->once()->with('migrate:fresh', ['--force' => true])->andReturn(0);
@@ -131,6 +146,35 @@ class MaintenanceTest extends TestCase
         $this->expectExceptionMessage('Não foi possível recriar o banco.');
 
         (new Maintenance)->fresh();
+    }
+
+    public function test_migrate_reconecta_no_banco_ativo_e_roda_as_migracoes(): void
+    {
+        $before = DB::connection()->getPdo();
+
+        (new Maintenance)->migrate();
+
+        $this->assertNotSame($before, DB::connection()->getPdo(), 'a conexão do job apontava para o banco renomeado');
+        $this->assertTrue(DB::getSchemaBuilder()->hasTable('migrations'));
+    }
+
+    public function test_migrate_que_falha_lanca_restore_rejected(): void
+    {
+        Artisan::shouldReceive('call')->once()->with('migrate', ['--force' => true])->andReturn(1);
+
+        $this->expectException(RestoreRejected::class);
+        $this->expectExceptionMessage('As migrações do esquema falharam no banco restaurado.');
+
+        (new Maintenance)->migrate();
+    }
+
+    public function test_restart_workers_marca_o_reinicio_para_os_workers(): void
+    {
+        $this->assertNull(Cache::get('illuminate:queue:restart'));
+
+        (new Maintenance)->restartWorkers();
+
+        $this->assertNotNull(Cache::get('illuminate:queue:restart'));
     }
 
     public function test_clear_queues_limpa_todas_as_filas_do_worker(): void

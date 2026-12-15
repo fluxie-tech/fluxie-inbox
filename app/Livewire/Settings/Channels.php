@@ -12,13 +12,19 @@ use App\Services\Waha\WahaCalls;
 use App\Settings\CallSettings;
 use App\Settings\WahaSettings;
 use Illuminate\Contracts\View\View;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 #[Title('Canais')]
 class Channels extends Component
 {
+    /**
+     * Um cartão apagou o canal: só pede nova leitura da lista.
+     *
+     * @var array<string, string>
+     */
+    protected $listeners = ['channel-deleted' => '$refresh'];
+
     public string $sessionName = '';
 
     public bool $rejectCalls = true;
@@ -65,10 +71,6 @@ class Channels extends Component
 
         $this->reset('sessionName');
     }
-
-    /** Um cartão apagou o canal: só pede nova leitura da lista. */
-    #[On('channel-deleted')]
-    public function refreshList(): void {}
 
     public function render(): View
     {

@@ -132,6 +132,20 @@ class BusinessHoursTest extends TestCase
         $this->assertSame($expected, $this->hours()->nextOpeningLabel($this->sp('2026-12-14 20:00')));
     }
 
+    public function test_calendario_fechado_alem_da_busca_nao_tem_proxima_abertura_e_a_soma_nao_sai_do_lugar(): void
+    {
+        $this->schedule();
+        $from = $this->sp('2026-12-14 20:00');
+
+        for ($day = $from->startOfDay(), $i = 0; $i < 370; $day = $day->addDay(), $i++) {
+            Holiday::create(['date' => $day->toDateString(), 'name' => 'Recesso']);
+        }
+
+        $this->assertNull($this->hours()->nextOpening($from));
+        $this->assertSame('', $this->hours()->nextOpeningLabel($from));
+        $this->assertTrue($this->hours()->addBusinessSeconds($from, 3600)->equalTo($from), 'nenhuma faixa vista: a conta fica onde começou');
+    }
+
     public function test_resumo_agrupa_dias_iguais(): void
     {
         $this->schedule();

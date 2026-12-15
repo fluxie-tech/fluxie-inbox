@@ -12,6 +12,7 @@ use Illuminate\Filesystem\AwsS3V3Adapter as LaravelS3Adapter;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
 use League\Flysystem\Filesystem;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PrepareMediaCommandTest extends TestCase
@@ -91,6 +92,27 @@ class PrepareMediaCommandTest extends TestCase
         config(['media.disk' => 'media', 'backup.disk' => 'backups']);
 
         $this->artisan('app:prepare-media')->expectsOutputToContain('Disco de backup local: nada a preparar')->assertSuccessful();
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function discosSemBucket(): iterable
+    {
+        yield 'mídia' => ['media', 'AWS_BUCKET'];
+        yield 'backup' => ['backup', 'BACKUP_BUCKET'];
+    }
+
+    #[DataProvider('discosSemBucket')]
+    public function test_disco_s3_sem_bucket_configurado_falha_dizendo_qual_variavel_falta(string $which, string $variable): void
+    {
+        $client = new S3Client(['region' => 'us-east-1', 'version' => 'latest', 'credentials' => ['key' => 'k', 'secret' => 's'], 'handler' => new MockHandler]);
+        $adapter = new AwsS3V3Adapter($client, 'x');
+        Storage::set('s3-sem-bucket', new LaravelS3Adapter(new Filesystem($adapter), $adapter, ['bucket' => ''], $client));
+        Storage::fake('local-ok');
+        config($which === 'media'
+            ? ['media.disk' => 's3-sem-bucket', 'backup.disk' => 'local-ok']
+            : ['media.disk' => 'local-ok', 'backup.disk' => 's3-sem-bucket']);
+
+        $this->artisan('app:prepare-media')->expectsOutputToContain("({$variable})")->assertFailed();
     }
 
     public function test_disco_local_nao_tem_nada_a_preparar(): void

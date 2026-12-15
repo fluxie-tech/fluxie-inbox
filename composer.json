@@ -28,6 +28,7 @@
     "require-dev": {
         "brianium/paratest": "^7.20",
         "fakerphp/faker": "^1.24",
+        "infection/infection": "^0.35.16",
         "larastan/larastan": "^3.9",
         "laravel-lang/lang": "^15.37",
         "laravel-lang/publisher": "^16.8",
@@ -98,7 +99,7 @@
             "@php artisan test --parallel"
         ],
         "coverage": [
-            "@php artisan test --parallel --coverage --min=80 --coverage-cobertura=storage/logs/cobertura.xml"
+            "@php artisan test --parallel --coverage --min=100 --coverage-cobertura=storage/logs/cobertura.xml"
         ],
         "security:audit": [
             "composer audit --locked --no-interaction",
@@ -172,7 +173,8 @@
         },
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "php-http/discovery": true
+            "php-http/discovery": true,
+            "infection/extension-installer": false
         }
     },
     "minimum-stability": "stable",

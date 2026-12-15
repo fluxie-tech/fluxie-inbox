@@ -55,8 +55,9 @@ class SyncContactToGoogleTest extends TestCase
     private function fakeGoogle(array $options = []): void
     {
         $patch = $options['patch'] ?? [Http::response($this->person('people/c1', 'E2'), 200)];
+        $get = $options['get'] ?? null; // uma resposta fixa, ou uma fila (lista) para leituras seguidas diferentes
 
-        Http::fake(function (Request $request) use (&$patch, $options) {
+        Http::fake(function (Request $request) use (&$patch, &$get, $options) {
             $url = $request->url();
 
             if (str_contains($url, ':searchContacts')) {
@@ -74,7 +75,7 @@ class SyncContactToGoogleTest extends TestCase
                 return array_shift($patch) ?? Http::response('', 500);
             }
 
-            return $options['get'] ?? Http::response($this->person('people/c1', 'E1'), 200);
+            return is_array($get) ? (array_shift($get) ?? Http::response('', 500)) : ($get ?? Http::response($this->person('people/c1', 'E1'), 200));
         });
     }
 
@@ -521,6 +522,25 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame([['value' => 'u@x.com', 'type' => 'home'], ['value' => 'novo@x.com']], $this->patchBody()['emailAddresses']);
     }
 
+    public function test_contato_so_com_email_acha_pelo_email_sem_diferenciar_maiuscula_e_nao_mexe_nos_telefones_do_google(): void
+    {
+        $this->connect();
+        $google = $this->person('people/c1', 'E1', self::PHONE, 'MARIA@silva.com.br');
+        $this->fakeGoogle(['search' => ['maria@silva.com.br' => [$google]], 'get' => Http::response($google, 200)]);
+        $contact = $this->contact(['wa_id' => null, 'lid' => '1@lid', 'email' => ' Maria@Silva.com.br ']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertCount(0, $this->sent(':createContact'));
+        $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
+        $this->assertArrayNotHasKey('phoneNumbers', $this->patchBody());
+        $this->assertSame(['', 'maria@silva.com.br'], array_map(function (Request $r): string {
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+            return (string) $q['query'];
+        }, $this->sent(':searchContacts')), 'sem telefone do WhatsApp, só o e-mail é buscado');
+    }
+
     public function test_prefixo_nao_e_igualdade(): void
     {
         $this->connect();
@@ -704,6 +724,70 @@ class SyncContactToGoogleTest extends TestCase
 
         $this->assertCount(2, $this->sent(':updateContact'), 'uma nova tentativa só');
         $this->assertSame('conflict', $contact->fresh()?->google_error);
+    }
+
+    public function test_conflito_com_o_contato_sumido_na_releitura_falha_sem_nova_tentativa(): void
+    {
+        $this->connect();
+        $conflict = Http::response(['error' => ['code' => 400, 'status' => 'FAILED_PRECONDITION']], 400);
+        $this->fakeGoogle([
+            'patch' => [$conflict],
+            'get' => [Http::response($this->person('people/c1', 'E1'), 200), Http::response('', 404)],
+        ]);
+        $contact = $this->contact(['google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $this->assertCount(1, $this->sent(':updateContact'), 'sem contato para reler, não há segunda tentativa');
+        $this->assertSame('conflict', $contact->fresh()?->google_error);
+    }
+
+    public function test_contato_que_o_google_ja_tem_igual_nao_manda_patch_e_fica_em_dia(): void
+    {
+        $this->connect();
+        $igual = $this->person('people/c1', 'E1', '', 'maria@silva.com.br');
+        $igual['names'] = [['displayName' => 'Maria Silva', 'metadata' => ['source' => ['type' => 'CONTACT']]]];
+        $this->fakeGoogle(['get' => Http::response($igual, 200)]);
+        $contact = $this->contact(['wa_id' => '123@lid', 'email' => 'maria@silva.com.br', 'google_resource_name' => 'people/c1', 'google_payload_hash' => 'antigo']);
+
+        $this->assertSame('updated', $this->sync($contact));
+
+        $this->assertCount(0, $this->sent(':updateContact'));
+        $fresh = $contact->fresh();
+        $this->assertSame('E1', $fresh?->google_etag);
+        $this->assertNull($fresh?->google_error);
+        $this->assertNotNull($fresh?->google_synced_at);
+    }
+
+    public function test_etag_que_so_vem_na_segunda_leitura_e_usado_no_patch(): void
+    {
+        $this->connect();
+        $semEtag = ['resourceName' => 'people/c5', 'metadata' => ['sources' => [['type' => 'PROFILE']]], 'phoneNumbers' => [['value' => self::PHONE, 'canonicalForm' => self::PHONE]]];
+        $this->fakeGoogle([
+            'search' => [self::PHONE => [$semEtag]],
+            'get' => [Http::response($semEtag, 200), Http::response($this->person('people/c5', 'E5'), 200)],
+        ]);
+
+        $this->assertSame('updated', $this->sync($this->contact()));
+
+        $patch = $this->sent(':updateContact', 'PATCH')[0];
+        $this->assertSame('E5', $patch->data()['metadata']['sources'][0]['etag']);
+        $this->assertCount(2, $this->sent('/people/c5', 'GET'));
+    }
+
+    public function test_token_que_nao_renova_falha_com_o_motivo_da_conta_e_nao_chama_o_google(): void
+    {
+        $this->connect();
+        GoogleConnection::query()->update(['expires_at' => now()->subMinute()]);
+        Http::fake(['oauth2.googleapis.com/*' => Http::response('boom', 503)]);
+        $contact = $this->contact();
+
+        $this->assertSame('failed', $this->sync($contact));
+
+        $fresh = $contact->fresh();
+        $this->assertSame('token_refresh_failed', $fresh?->google_error);
+        $this->assertNotNull($fresh?->google_attempted_at);
+        Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), 'people'));
     }
 
     public function test_contato_apagado_no_google_e_recriado(): void
@@ -1070,6 +1154,17 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('updated', $this->sync($this->contact()));
 
         $this->assertSame([['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
+    }
+
+    public function test_telefone_curto_demais_para_ter_ddi_conta_pelos_digitos_digitados_e_nao_duplica(): void
+    {
+        $this->connect();
+        $google = $this->personWithPhones([['value' => '12345'], ['value' => self::PHONE]]);
+        $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
+
+        $this->assertSame('updated', $this->sync($this->contact(['phone2' => '12345'])));
+
+        $this->assertSame([['value' => '12345'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
     }
 
     public function test_retry_de_conflito_leva_os_telefones_da_leitura_nova(): void

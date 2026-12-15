@@ -11,6 +11,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Sector;
+use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
@@ -63,6 +64,28 @@ class NewConversationModalTest extends TestCase
             ->assertSet('contactId', $this->contact->id)
             ->assertSet('channelId', $this->channel->id)
             ->assertSet('sectorId', $this->sector->id);
+    }
+
+    public function test_trocar_o_contato_escolhido_volta_para_a_busca(): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation', contactId: $this->contact->id)
+            ->assertSet('contactId', $this->contact->id)
+            ->call('clearContact')
+            ->assertSet('contactId', null);
+    }
+
+    public function test_etiqueta_alterada_so_redesenha_a_janela_que_mostra_contatos(): void
+    {
+        Tag::factory()->create(['name' => 'Cliente VIP']);
+        $this->contact->tags()->attach(Tag::query()->where('name', 'Cliente VIP')->sole());
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class);
+
+        $screen->dispatch('echo-private:inbox,.tags.changed')->assertRenderSkipped();
+
+        $screen->set('search', 'Maria');
+        Tag::query()->where('name', 'Cliente VIP')->update(['name' => 'Cliente Ouro']);
+        $screen->dispatch('echo-private:inbox,.tags.changed')->assertSee('Cliente Ouro');
     }
 
     public function test_canal_do_ticket_mais_recente_do_contato_vem_preselecionado(): void
@@ -196,6 +219,24 @@ class NewConversationModalTest extends TestCase
 
         $this->assertTrue(Contact::query()->where('wa_id', '5516988887777@c.us')->exists());
         $this->assertSame(1, Ticket::query()->count());
+    }
+
+    public function test_telefone_de_contato_ja_cadastrado_inicia_sem_conferir_duas_vezes_nem_duplicar(): void
+    {
+        $before = Contact::query()->count();
+
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation')
+            ->set('phone', '(16) 99999-9999')
+            ->set('channelId', $this->channel->id)
+            ->set('sectorId', $this->sector->id)
+            ->set('text', 'Olá!')
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        Http::assertSentCount(1); // só a conferência do início da conversa; o contato conhecido não é conferido de novo ao digitar
+        $this->assertSame($before, Contact::query()->count());
+        $this->assertSame($this->contact->id, Ticket::query()->sole()->contact_id);
     }
 
     public function test_telefone_novo_sem_whatsapp_nao_cadastra_contato_nem_ticket(): void

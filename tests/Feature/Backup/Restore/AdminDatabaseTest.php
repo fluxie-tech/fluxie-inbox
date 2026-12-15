@@ -5,11 +5,14 @@ namespace Tests\Feature\Backup\Restore;
 use App\Services\Backup\Restore\AdminDatabase;
 use App\Services\Backup\Restore\SwapFailed;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Mockery;
 use PDO;
 use PDOException;
 use Tests\Concerns\LocksAdminDatabases;
@@ -211,6 +214,132 @@ class AdminDatabaseTest extends TestCase
         $this->assertSame($oidA, $this->oid($a), 'o ativo voltou a ser o ativo');
         $this->assertNull($this->oid($archive));
         $this->assertTrue((bool) $this->admin->connection()->selectOne('select datallowconn from pg_database where datname = ?', [$a])->datallowconn);
+    }
+
+    /**
+     * O AdminDatabase com a conexão administrativa trocada por uma que repassa tudo ao Postgres de verdade, menos os comandos
+     * que `$failing` manda falhar (cada um falha só nas vezes pedidas). `$sent` anota os comandos ALTER DATABASE enviados.
+     *
+     * @param  array<string, array{times: int, message: string}>  $failing  trecho do SQL → quantas vezes falha e com que mensagem
+     * @param  list<string>  $sent
+     */
+    private function adminWithFailures(array $failing, array &$sent): AdminDatabase
+    {
+        $real = $this->admin->connection();
+        $flaky = Mockery::mock($real);
+        $flaky->shouldReceive('statement')->andReturnUsing(function (string $sql, array $bindings = []) use ($real, &$failing, &$sent): bool {
+            $sent[] = $sql;
+
+            foreach ($failing as $part => $rule) {
+                if (str_contains($sql, $part) && $rule['times'] > 0) {
+                    $failing[$part]['times']--;
+
+                    throw new QueryException('pgsql_admin', $sql, $bindings, new PDOException($rule['message']));
+                }
+            }
+
+            return $real->statement($sql, $bindings);
+        });
+
+        return new class($flaky) extends AdminDatabase
+        {
+            public function __construct(private readonly Connection $flaky) {}
+
+            public function connection(): Connection
+            {
+                return $this->flaky;
+            }
+        };
+    }
+
+    public function test_renome_que_encontra_sessao_no_banco_espera_e_tenta_de_novo(): void
+    {
+        Sleep::fake();
+        $a = $this->make($this->admin->active().'_t'.$this->suffix());
+        $b = $this->make($this->admin->active().'_t'.$this->suffix());
+        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        $this->created[] = $archive;
+        $oidB = $this->oid($b);
+        $sent = [];
+        $admin = $this->adminWithFailures(['RENAME TO "'.$archive.'"' => ['times' => 1, 'message' => 'database is being accessed by other users']], $sent);
+
+        $admin->swap($a, $b, $archive);
+
+        Sleep::assertSleptTimes(1);
+        $this->assertSame($oidB, $this->oid($a), 'o novo assumiu o nome ativo apesar da primeira tentativa');
+        $this->assertCount(2, array_filter($sent, fn (string $sql): bool => str_contains($sql, 'RENAME TO "'.$archive.'"')));
+    }
+
+    public function test_renome_que_continua_ocupado_desiste_depois_das_tentativas_e_volta_atras(): void
+    {
+        Sleep::fake();
+        Exceptions::fake();
+        $a = $this->make($this->admin->active().'_t'.$this->suffix());
+        $b = $this->make($this->admin->active().'_t'.$this->suffix());
+        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        $oidA = $this->oid($a);
+        $sent = [];
+        $admin = $this->adminWithFailures(['RENAME TO "'.$archive.'"' => ['times' => 99, 'message' => 'database is being accessed by other users']], $sent);
+
+        try {
+            $admin->swap($a, $b, $archive);
+            $this->fail('devia lançar SwapFailed');
+        } catch (SwapFailed $e) {
+            $this->assertSame('Não foi possível trocar o banco; o banco anterior continua ativo.', $e->getMessage());
+        }
+
+        Sleep::assertSleptTimes(4); // 5 tentativas, 4 esperas
+        $this->assertSame($oidA, $this->oid($a));
+        $this->assertNull($this->oid($archive));
+    }
+
+    public function test_falha_no_ultimo_passo_desfaz_os_dois_renomes(): void
+    {
+        Exceptions::fake();
+        $a = $this->make($this->admin->active().'_t'.$this->suffix());
+        $b = $this->make($this->admin->active().'_t'.$this->suffix());
+        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        [$oidA, $oidB] = [$this->oid($a), $this->oid($b)];
+        $sent = [];
+        // Só a primeira vez falha: o desfazer envia o mesmo comando e precisa passar.
+        $admin = $this->adminWithFailures(['WITH ALLOW_CONNECTIONS true' => ['times' => 1, 'message' => 'sem permissão']], $sent);
+
+        try {
+            $admin->swap($a, $b, $archive);
+            $this->fail('devia lançar SwapFailed');
+        } catch (SwapFailed) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->assertSame($oidA, $this->oid($a), 'o ativo voltou a ser o ativo');
+        $this->assertSame($oidB, $this->oid($b), 'o novo voltou ao nome de antes');
+        $this->assertNull($this->oid($archive));
+        $this->assertTrue((bool) $this->admin->connection()->selectOne('select datallowconn from pg_database where datname = ?', [$a])->datallowconn);
+        Exceptions::assertReported(fn (QueryException $e): bool => str_contains($e->getMessage(), 'sem permissão'));
+    }
+
+    public function test_passo_do_desfazer_que_falha_e_registrado_e_os_outros_continuam(): void
+    {
+        Exceptions::fake();
+        $a = $this->make($this->admin->active().'_t'.$this->suffix());
+        $b = $this->make($this->admin->active().'_t'.$this->suffix());
+        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        $this->created[] = $archive;
+        $sent = [];
+        $admin = $this->adminWithFailures([
+            'WITH ALLOW_CONNECTIONS true' => ['times' => 1, 'message' => 'falha no último passo'],
+            'RENAME TO "'.$b.'"' => ['times' => 1, 'message' => 'falha no desfazer'],
+        ], $sent);
+
+        try {
+            $admin->swap($a, $b, $archive);
+            $this->fail('devia lançar SwapFailed');
+        } catch (SwapFailed) {
+            $this->addToAssertionCount(1);
+        }
+
+        Exceptions::assertReported(fn (QueryException $e): bool => str_contains($e->getMessage(), 'falha no desfazer'));
+        $this->assertStringContainsString('ALLOW_CONNECTIONS true', (string) end($sent), 'o último passo do desfazer ainda rodou');
     }
 
     public function test_stored_lista_so_os_antes_do_banco_ativo_com_data_e_tamanho(): void

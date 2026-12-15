@@ -44,10 +44,4 @@ class WorkflowVersion extends Model
     {
         return $this->belongsTo(User::class, 'published_by');
     }
-
-    /** @return BelongsTo<Workflow, $this> */
-    public function workflow(): BelongsTo
-    {
-        return $this->belongsTo(Workflow::class)->withTrashed();
-    }
 }

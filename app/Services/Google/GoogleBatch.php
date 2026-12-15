@@ -16,13 +16,10 @@ final class GoogleBatch
     {
         $found = [];
 
-        foreach (is_array($responses) ? $responses : [] as $item) {
-            $name = is_array($item) ? ($item['requestedResourceName'] ?? null) : null;
+        $named = array_filter(is_array($responses) ? $responses : [], fn (mixed $item): bool => is_array($item) && is_string($item['requestedResourceName'] ?? null));
 
-            if (! is_string($name)) {
-                continue;
-            }
-
+        foreach ($named as $item) {
+            $name = (string) $item['requestedResourceName'];
             $code = self::code($item);
 
             if ($code === 0 && is_array($item['person'] ?? null)) {

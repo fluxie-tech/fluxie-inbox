@@ -111,6 +111,17 @@ class OutboxDrainTest extends TestCase
         Queue::assertNotPushed(DrainOutboxJob::class);
     }
 
+    public function test_canal_apagado_antes_do_job_rodar_nao_faz_nada_nem_reagenda(): void
+    {
+        $id = $this->channel->id;
+        $this->channel->delete();
+
+        (new DrainOutboxJob($id))->handle(app(DrainOutbox::class));
+
+        Queue::assertNotPushed(DrainOutboxJob::class);
+        $this->assertNull(Cache::get('outbox:retries:'.$id));
+    }
+
     /** O worker solta o bloqueio de unicidade antes de rodar o job; chamando `handle` direto, soltamos à mão. */
     private function releaseUniqueLock(): void
     {

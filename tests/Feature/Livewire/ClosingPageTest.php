@@ -11,6 +11,7 @@ use App\Models\CloseReason;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -148,6 +149,30 @@ class ClosingPageTest extends TestCase
 
         $page->call('move', $this->reason('Cliente pediu')->id, 'down');
         $this->assertSame(['Sem resposta', 'Resolvido', 'Cliente pediu'], $names());
+
+        $page->call('move', 999999, 'up');
+        $this->assertSame(['Sem resposta', 'Resolvido', 'Cliente pediu'], $names(), 'id que não está na lista não muda nada');
+    }
+
+    public function test_nome_gravado_por_outro_admin_depois_da_conferencia_vira_nome_repetido(): void
+    {
+        $raced = false;
+        DB::listen(function (QueryExecuted $query) use (&$raced): void {
+            if (! $raced && str_contains($query->sql, 'lower(name)')) {
+                $raced = true;
+                DB::table('close_reasons')->insert(['name' => 'Orçamento', 'position' => 99, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+
+        try {
+            (new SaveCloseReason)->create('Orçamento');
+            $this->fail('o índice único devia barrar o segundo "Orçamento"');
+        } catch (CloseReasonRejected $e) {
+            $this->assertSame('Já existe um motivo com esse nome.', $e->getMessage());
+        }
+
+        $this->assertTrue($raced);
+        $this->assertSame(1, CloseReason::query()->whereRaw('lower(name) = ?', ['orçamento'])->count());
     }
 
     public function test_apagar_motivo_usado_e_recusado_e_o_sem_uso_some(): void

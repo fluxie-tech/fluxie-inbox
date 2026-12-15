@@ -109,6 +109,14 @@ class QueueRenderCountTest extends TestCase
         $queue->dispatch(self::UPDATED, ['ticket_id' => $new->id])->assertSee($new->contact->name);
     }
 
+    public function test_ticket_novo_que_casa_com_a_busca_aparece_mesmo_com_filtro_ligado(): void
+    {
+        $queue = $this->queue()->set('search', 'Zeta');
+        $new = $this->ticket(['contact_id' => Contact::factory()->create(['name' => 'Zeta Nova'])->id]);
+
+        $queue->dispatch(self::UPDATED, ['ticket_id' => $new->id])->assertSee('Zeta Nova');
+    }
+
     public function test_mensagem_do_cliente_na_conversa_aberta_nao_deixa_selo(): void
     {
         [$queue, $t] = $this->scene();
@@ -172,6 +180,9 @@ class QueueRenderCountTest extends TestCase
             'mensagem de entrada, que espera o ticket.updated' => ['entrada'],
             'ticket atualizado com os mesmos dados' => ['dados iguais'],
             'visto de ticket sem selo de não lida' => ['visto sem selo'],
+            'ticket de fora com a busca ligada' => ['fora com busca'],
+            'reconexão com os mesmos dados' => ['reconexão'],
+            'etiquetas sem mudança no que a Fila mostra' => ['etiquetas iguais'],
         ];
     }
 
@@ -186,9 +197,13 @@ class QueueRenderCountTest extends TestCase
             'entrada' => $this->created($queue, $u->id, $this->inbound($u)->id, 'in'),
             'dados iguais' => $queue->dispatch(self::UPDATED, ['ticket_id' => $u->id]),
             'visto sem selo' => $queue->dispatch(self::SEEN, ['ticket_id' => $u->id]),
+            'fora com busca' => $queue->set('search', 'ninguém com este nome')->dispatch(self::UPDATED, ['ticket_id' => $fora->id]),
+            'reconexão' => $queue->dispatch('realtime-reconnected'),
+            'etiquetas iguais' => $queue->dispatch('echo-private:inbox,.tags.changed'),
         };
 
         $this->assertArrayNotHasKey('html', $depois->effects);
+        $depois->assertRenderSkipped();
     }
 
     public function test_etiqueta_renomeada_aparece_na_fila(): void

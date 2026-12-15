@@ -7,12 +7,4 @@ enum QueueSort: string
 {
     case URGENTE = 'urgente';
     case RECENTE = 'recente';
-
-    public function label(): string
-    {
-        return match ($this) {
-            self::URGENTE => 'Mais urgente',
-            self::RECENTE => 'Mais recente',
-        };
-    }
 }

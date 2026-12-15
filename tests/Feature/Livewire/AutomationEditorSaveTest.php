@@ -33,4 +33,20 @@ class AutomationEditorSaveTest extends TestCase
         $editor->call($acao, ['nodes' => [['id' => 'x', 'type' => 'desconhecido']], 'edges' => []])->assertReturned(fn (mixed $r): bool => is_array($r) && ! ($r['saved'] ?? false));
         $editor->call($acao, DefaultWorkflow::graph())->assertReturned(fn (mixed $r): bool => is_array($r) && ($r['saved'] ?? false) === true);
     }
+
+    public function test_checar_recusa_grafo_malformado_sem_gravar_e_lista_os_erros_do_aceito(): void
+    {
+        $workflow = Workflow::factory()->create();
+        $draft = $workflow->draft;
+        $editor = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Editor::class, ['workflow' => $workflow]);
+
+        $editor->call('checkDraft', ['nodes' => [['id' => 'x', 'type' => 'desconhecido']], 'edges' => []])
+            ->assertHasErrors('graph')
+            ->assertReturned(fn (mixed $r): bool => is_array($r) && $r['ok'] === false && count($r['errors']) === 1);
+        $editor->call('checkDraft', DefaultWorkflow::graph())
+            ->assertHasNoErrors()
+            ->assertReturned(fn (mixed $r): bool => is_array($r) && $r['ok'] === true && is_array($r['errors']));
+
+        $this->assertEquals($draft, $workflow->refresh()->draft, 'checar não grava');
+    }
 }

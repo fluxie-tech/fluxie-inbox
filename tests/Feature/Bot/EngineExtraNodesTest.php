@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class EngineExtraNodesTest extends TestCase
@@ -167,9 +168,9 @@ class EngineExtraNodesTest extends TestCase
         $this->assertSame(['Fechado'], $this->botTexts());
     }
 
-    public function test_condicao_de_variavel_compara_sem_diferenciar_maiusculas(): void
+    private function condicaoPorVariavel(string $op, string $valor): WorkflowVersion
     {
-        $graph = fn (string $op, string $valor): WorkflowVersion => WorkflowVersion::factory()->create(['graph' => [
+        return WorkflowVersion::factory()->create(['graph' => [
             'nodes' => [
                 ['id' => 'i', 'type' => 'inicio', 'data' => []],
                 ['id' => 'p', 'type' => 'pergunta', 'data' => ['texto' => 'Cidade?', 'variavel' => 'cidade', 'validacao' => 'texto']],
@@ -184,6 +185,30 @@ class EngineExtraNodesTest extends TestCase
                 ['from' => 'y', 'port' => 'out', 'to' => 't'], ['from' => 'n', 'port' => 'out', 'to' => 't'],
             ],
         ]]);
+    }
+
+    /** @return array<string, array{string, string, string, string}> */
+    public static function comparacoes(): array
+    {
+        return [
+            'diferente de outro valor' => ['diferente', 'franca', 'Lyon', 'SIM'],
+            'diferente do mesmo valor' => ['diferente', 'franca', 'FRANCA', 'NAO'],
+            'preenchida com resposta' => ['preenchida', '', 'Lyon', 'SIM'],
+        ];
+    }
+
+    #[DataProvider('comparacoes')]
+    public function test_condicao_de_variavel_diferente_e_preenchida(string $op, string $valor, string $resposta, string $esperado): void
+    {
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->condicaoPorVariavel($op, $valor));
+        $this->answer($session, $resposta);
+
+        $this->assertSame($esperado, $this->botTexts()[1]);
+    }
+
+    public function test_condicao_de_variavel_compara_sem_diferenciar_maiusculas(): void
+    {
+        $graph = fn (string $op, string $valor): WorkflowVersion => $this->condicaoPorVariavel($op, $valor);
 
         $session = app(BotEngine::class)->startIfPending($this->ticket, $graph('igual', 'franca'));
         $this->answer($session, 'FRANCA');

@@ -60,7 +60,8 @@ class TranscriptTest extends TestCase
 
     public function test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio(): void
     {
-        $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        // O nome vai escapado para o HTML: o faker sorteia sobrenome com apóstrofo (D'Ávila) e a busca pelo texto cru falhava de vez em quando.
+        $user = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Ana Souza']);
         $this->actingAs($user);
         $ticket = Ticket::factory()->create();
         $evento = $this->ticketEvent($ticket, 'claimed', now(), $user)->load('actor');

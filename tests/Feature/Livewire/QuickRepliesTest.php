@@ -64,6 +64,23 @@ class QuickRepliesTest extends TestCase
         $this->assertSame(0, QuickReply::query()->count());
     }
 
+    public function test_cancelar_fecha_o_formulario_e_limpa_o_que_foi_digitado_e_os_erros(): void
+    {
+        $reply = QuickReply::query()->create(['shortcut' => 'ola', 'body' => 'Olá!']);
+
+        $this->page()
+            ->call('edit', $reply->id)
+            ->set('body', '')
+            ->call('save')
+            ->assertHasErrors('body')
+            ->call('cancel')
+            ->assertHasNoErrors()
+            ->assertSet('showForm', false)
+            ->assertSet('editingId', null)
+            ->assertSet('body', '');
+        $this->assertSame('Olá!', $reply->fresh()?->body);
+    }
+
     public function test_salvar_e_apagar_avisam_as_telas(): void
     {
         Event::fake([QuickRepliesChanged::class]);
@@ -130,6 +147,15 @@ class QuickRepliesTest extends TestCase
 
         $this->sendBox($user)->call('quickReplyList')
             ->assertReturned(fn (array $list): bool => array_column($list, 'shortcut') === ['horario', 'prazo', 'preco']);
+    }
+
+    public function test_supervisor_ve_as_respostas_de_todos_os_setores(): void
+    {
+        QuickReply::query()->create(['shortcut' => 'prem', 'body' => 'Do outro setor', 'sector_id' => Sector::factory()->create()->id]);
+        QuickReply::query()->create(['shortcut' => 'prazo', 'body' => 'De todos']);
+
+        $this->sendBox(User::factory()->create(['role' => UserRole::SUPERVISOR]))->call('quickReplyList')
+            ->assertReturned(fn (array $list): bool => array_column($list, 'shortcut') === ['prazo', 'prem']);
     }
 
     public function test_enter_com_o_atalho_completo_troca_pelo_texto_sem_enviar(): void

@@ -353,6 +353,43 @@ class EngineCoreTest extends TestCase
         $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
     }
 
+    public function test_resposta_a_sessao_que_ja_saiu_do_bot_e_ignorada(): void
+    {
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
+        $session?->update(['state' => BotSession::TRANSFERRED]);
+
+        $this->say($session, '2');
+
+        $this->assertCount(2, $this->botTexts());
+        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
+    }
+
+    public function test_resposta_com_a_sessao_num_bloco_que_nao_espera_e_ignorada(): void
+    {
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
+        $session?->update(['node_id' => 'g']);
+
+        $this->say($session, '2');
+
+        $this->assertCount(2, $this->botTexts());
+        $this->assertSame(BotSession::ACTIVE, $session?->fresh()?->state);
+        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
+    }
+
+    public function test_bloco_sem_ligacao_de_saida_encaminha_por_erros(): void
+    {
+        $version = $this->version(
+            [['i', 'inicio', []], ['a', 'mensagem', ['texto' => 'Sem saída']]],
+            [['i', 'out', 'a']],
+        );
+
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
+
+        $this->assertSame(['Sem saída'], array_slice($this->botTexts(), 0, 1));
+        $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
+        $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
+    }
+
     public function test_encerrar_fecha_o_ticket_como_bot(): void
     {
         $version = $this->version(

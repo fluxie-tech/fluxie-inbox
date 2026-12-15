@@ -13,7 +13,11 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\WahaEvent;
+use App\Services\Inbox\IncomingMessage;
 use App\Services\Inbox\IngestMessage;
+use App\Services\Inbox\IngestMode;
+use App\Services\Inbox\StoreInbound;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +93,21 @@ class IngestMessageTest extends TestCase
     private function ingest(WahaEvent $event): ?Message
     {
         return app(IngestMessage::class)($event);
+    }
+
+    public function test_corrida_com_outro_job_da_mesma_mensagem_devolve_a_linha_que_ja_existia(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PEER]);
+        $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'contact_id' => $contact->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
+        // O outro job gravou a mesma mensagem antes de este chegar ao insert: o índice único (canal, id do WhatsApp) barra o segundo.
+        $existing = Message::factory()->for($ticket)->create(['channel_id' => $this->channel->id, 'wa_message_id' => 'wamid-corrida', 'direction' => MessageDirection::IN, 'body' => 'do outro job']);
+        $incoming = new IncomingMessage('wamid-corrida', false, self::PEER, 'chat', 'do job que perdeu', CarbonImmutable::now(), null, null);
+
+        $stored = app(StoreInbound::class)($this->channel, $contact, $incoming, IngestMode::LIVE, now(), now());
+
+        $this->assertSame($existing->id, $stored->id);
+        $this->assertSame(['do outro job'], Message::query()->where('wa_message_id', 'wamid-corrida')->pluck('body')->all());
+        $this->assertSame(1, Ticket::query()->where('contact_id', $contact->id)->count());
     }
 
     public function test_mesmo_id_com_prefixo_de_chat_diferente_nao_duplica_a_mensagem(): void

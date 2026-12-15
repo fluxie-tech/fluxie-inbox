@@ -34,6 +34,7 @@ use App\Settings\BackupStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -341,6 +342,22 @@ class RestoreDatabaseTest extends TestCase
         $this->assertSame('failed', $this->state()['status']);
         $this->assertStringNotContainsString('S3nh@Secreta', $this->state()['message']);
         $this->assertStringContainsString('RuntimeException', $this->state()['message']);
+    }
+
+    public function test_falha_ao_sair_da_manutencao_e_registrada_e_o_lock_e_liberado(): void
+    {
+        Exceptions::fake();
+        $this->maintenance->shouldReceive('migrate')->andThrow(new RuntimeException('migração quebrou'));
+        $this->maintenance->shouldReceive('leave')->andThrow(new RuntimeException('não saiu da manutenção'));
+        $this->admin->shouldReceive('exists')->with(self::STAGING)->andReturn(true);
+
+        $this->run_();
+
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'não saiu da manutenção');
+        $this->assertSame('failed', $this->state()['status']);
+        $lock = Cache::lock('restore-database', 60);
+        $this->assertTrue($lock->get(), 'o lock foi liberado');
+        $lock->release();
     }
 
     public function test_segunda_restauracao_com_o_lock_ocupado_e_recusada(): void

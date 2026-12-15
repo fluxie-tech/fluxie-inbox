@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -27,7 +26,6 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        $this->configureActions();
         $this->configureAuthentication();
         $this->configureViews();
         $this->configureRateLimiting();
@@ -53,14 +51,6 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Hash::check(is_string($typedPassword) ? $typedPassword : '', $user->password) ? $user : null;
         });
-    }
-
-    /**
-     * Configure Fortify actions.
-     */
-    private function configureActions(): void
-    {
-        Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
     }
 
     /**

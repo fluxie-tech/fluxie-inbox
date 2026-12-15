@@ -133,6 +133,16 @@ class AttachmentRulesTest extends TestCase
         $this->assertStringContainsString('16 MB', (string) AttachmentRules::validate($big));
     }
 
+    public function test_upload_interrompido_diz_que_nao_foi_possivel_receber_o_arquivo(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'att');
+        $this->temporary[] = $path;
+
+        $partial = new UploadedFile($path, 'foto.jpg', null, UPLOAD_ERR_PARTIAL, true);
+
+        $this->assertSame('Não foi possível receber o arquivo foto.jpg.', AttachmentRules::validate($partial));
+    }
+
     public function test_gravacao_do_microfone_so_aceita_ogg_opus_mono(): void
     {
         $webm = "\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\xF7\x81\x01\x42\xF2\x81\x04\x42\xF3\x81\x08\x42\x82\x84webm\x42\x87\x81\x04\x42\x85\x81\x02".str_repeat("\x00", 64);

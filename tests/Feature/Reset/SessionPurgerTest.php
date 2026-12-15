@@ -18,7 +18,7 @@ class SessionPurgerTest extends TestCase
         [$a, $b] = [Str::random(40), Str::random(40)];
         $redis = Mockery::mock(PredisConnection::class);
         $redis->shouldReceive('scan')->once()->with(Mockery::on(fn ($cursor) => $cursor === '0'), Mockery::any())->andReturn(['17', ['dbp-cp-'.$a, 'dbp-cp-restore-database', 'dbp-queues:history', 'dbp-cp-'.Str::random(39)]]);
-        $redis->shouldReceive('scan')->once()->with('17', Mockery::any())->andReturn([0, ['cp-'.$b, 'dbp-cp-'.Str::random(41)]]);
+        $redis->shouldReceive('scan')->once()->with('17', Mockery::any())->andReturn([0, ['cp-'.$b, 'dbp-cp-'.Str::random(41), 12345, null]]);
         $redis->shouldReceive('del')->once()->with('cp-'.$a);
         $redis->shouldReceive('del')->once()->with('cp-'.$b);
 
@@ -58,6 +58,11 @@ class SessionPurgerTest extends TestCase
 
     public function test_driver_de_sessao_sem_redis_nao_apaga_nada(): void
     {
+        // Fixa o driver: numa suíte com SESSION_DRIVER=redis o store seria Redis e a rota "sem Redis" não passaria.
+        config(['session.driver' => 'array']);
+        app()->forgetInstance('session');
+        app()->forgetInstance('session.store');
+
         $this->assertSame(0, (new SessionPurger)->purge());
     }
 

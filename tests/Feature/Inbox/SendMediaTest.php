@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\WahaEvent;
 use App\Services\Inbox\DrainOutbox;
 use App\Services\Inbox\IngestMessage;
+use App\Services\Inbox\OutgoingMessages;
 use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\SendFailure;
 use App\Services\Inbox\SendTicketMedia;
@@ -28,6 +29,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use InvalidArgumentException;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 class SendMediaTest extends TestCase
@@ -237,6 +240,20 @@ class SendMediaTest extends TestCase
         $this->assertNull($this->sentTo('/api/sendFile'));
     }
 
+    public function test_anexo_sem_caminho_da_copia_falha_como_copia_sumida(): void
+    {
+        $this->fakeWaha();
+        $message = $this->send('orcamento.pdf', self::PDF);
+        $message->update(['media_path' => null]);
+
+        app(SendTicketMessage::class)->deliver($message);
+
+        $fresh = $message->fresh();
+        $this->assertSame(DeliveryStatus::FAILED, $fresh?->delivery_status);
+        $this->assertStringContainsString('não está mais disponível', (string) $fresh?->failure_reason);
+        $this->assertNull($this->sentTo('/api/sendFile'));
+    }
+
     public function test_eco_do_anexo_enviado_pelo_painel_e_adotado_e_nao_vira_fora_do_painel(): void
     {
         $this->fakeWaha();
@@ -280,6 +297,38 @@ class SendMediaTest extends TestCase
         $message->update(['media_path' => null]);
 
         $this->assertSame(ResendTicketMessage::NONE, $resend->kind($message->fresh() ?? $message, $this->author));
+    }
+
+    public function test_disco_que_recusa_a_copia_falha_sem_criar_mensagem(): void
+    {
+        $partial = Mockery::mock(Storage::disk('local'))->makePartial();
+        $partial->shouldReceive('putFileAs')->andReturn(false);
+        Storage::set('local', $partial);
+
+        try {
+            $this->send('orcamento.pdf', self::PDF);
+            $this->fail('o envio devia falhar');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Não foi possível guardar o arquivo no servidor.', $e->getMessage());
+        }
+
+        $this->assertSame(0, Message::query()->count());
+        Queue::assertNotPushed(SendTicketMessageJob::class);
+    }
+
+    public function test_falha_ao_gravar_a_linha_apaga_a_copia_que_ficaria_orfa(): void
+    {
+        $this->mock(OutgoingMessages::class)->shouldReceive('record')->once()->andThrow(new RuntimeException('banco fora do ar'));
+
+        try {
+            $this->send('orcamento.pdf', self::PDF);
+            $this->fail('o envio devia falhar');
+        } catch (RuntimeException $e) {
+            $this->assertSame('banco fora do ar', $e->getMessage());
+        }
+
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
     public function test_rota_de_midia_serve_a_copia_local_sem_chamar_o_waha(): void

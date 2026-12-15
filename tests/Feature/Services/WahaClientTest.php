@@ -157,4 +157,76 @@ class WahaClientTest extends TestCase
         $this->assertNull($qr->raw());
         $this->assertNull($qr->raw());
     }
+
+    public function test_qr_em_imagem_so_vale_com_content_type_de_imagem(): void
+    {
+        Http::fake(['*/auth/qr*' => Http::sequence()
+            ->push('<html>erro</html>', 200, ['Content-Type' => 'text/plain'])
+            ->push('PNGDATA', 500, ['Content-Type' => 'image/png'])]);
+        $qr = new WahaQr(new WahaClient(Channel::factory()->create(['waha_session' => 'main'])));
+
+        $this->assertNull($qr->dataUri());
+        $this->assertNull($qr->dataUri());
+    }
+
+    public function test_reiniciar_sessao_posta_no_restart_e_falha_com_a_mensagem_do_waha(): void
+    {
+        Http::fake(['*/api/sessions/main/restart' => Http::sequence()->push([], 201)->push(['message' => 'engine fora'], 500)]);
+        $client = new WahaClient(Channel::factory()->create(['waha_session' => 'main']));
+
+        $client->restart();
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && $request->url() === 'http://waha.test:3000/api/sessions/main/restart');
+
+        try {
+            $client->restart();
+            $this->fail('restart deveria lançar com o WAHA em 500');
+        } catch (WahaRequestException $exception) {
+            $this->assertSame(500, $exception->statusCode);
+            $this->assertSame('WAHA respondeu 500: engine fora', $exception->getMessage());
+        }
+    }
+
+    public function test_logout_posta_no_logout_da_sessao_e_aceita_404(): void
+    {
+        Http::fake(['*/api/sessions/main/logout' => Http::sequence()->push([], 201)->push(['message' => 'not found'], 404)->push(['message' => 'boom'], 500)]);
+        $client = new WahaClient(Channel::factory()->create(['waha_session' => 'main']));
+
+        $client->logout();
+        $client->logout();
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && $request->url() === 'http://waha.test:3000/api/sessions/main/logout');
+
+        $this->expectException(WahaRequestException::class);
+        $client->logout();
+    }
+
+    public function test_codigo_de_pareamento_com_sessao_parada_pede_para_iniciar(): void
+    {
+        Http::fake(['*/auth/request-code' => Http::response(['message' => 'Unprocessable'], 422)]);
+        $client = new WahaClient(Channel::factory()->create(['waha_session' => 'main']));
+
+        try {
+            $client->requestPairingCode('5516998124477');
+            $this->fail('deveria lançar com a sessão parada');
+        } catch (WahaRequestException $exception) {
+            $this->assertSame(422, $exception->statusCode);
+            $this->assertSame('Inicie a sessão antes de pedir o código', $exception->getMessage());
+        }
+    }
+
+    public function test_resposta_sem_codigo_de_pareamento_vira_erro(): void
+    {
+        Http::fake(['*/auth/request-code' => Http::sequence()->push(['outro' => 'x'], 200)->push(['code' => ''], 200)]);
+        $client = new WahaClient(Channel::factory()->create(['waha_session' => 'main']));
+
+        foreach ([1, 2] as $ignored) {
+            try {
+                $client->requestPairingCode('5516998124477');
+                $this->fail('deveria lançar sem código');
+            } catch (WahaRequestException $exception) {
+                $this->assertSame('O WAHA não devolveu um código de pareamento', $exception->getMessage());
+            }
+        }
+    }
 }

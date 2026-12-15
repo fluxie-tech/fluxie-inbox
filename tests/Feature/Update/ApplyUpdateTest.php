@@ -4,9 +4,12 @@ namespace Tests\Feature\Update;
 
 use App\Enums\AuditAction;
 use App\Enums\UpdateStatus;
+use App\Enums\UserRole;
 use App\Jobs\ApplyUpdateJob;
 use App\Models\AuditLog;
 use App\Models\SystemUpdate;
+use App\Models\User;
+use App\Notifications\NewVersionAvailable;
 use App\Services\Backup\BackupFile;
 use App\Services\Backup\BackupKind;
 use App\Services\Backup\DumpFailed;
@@ -21,6 +24,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -238,6 +242,50 @@ class ApplyUpdateTest extends TestCase
         $this->assertSame(UpdateStatus::Falhou, $update->status);
         $this->assertStringContainsString('Já há um backup em andamento', (string) $update->message);
         $this->assertNothingChangedBehaviourInCoolify();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function leiturasDoCoolifyDepoisDoBackup(): array
+    {
+        return ['variáveis' => ['envs_get'], 'compose' => ['service_get']];
+    }
+
+    /** O pré-voo leu o Coolify, mas ele cai durante o backup: ainda nada foi gravado, então só fecha como `falhou`. */
+    #[DataProvider('leiturasDoCoolifyDepoisDoBackup')]
+    public function test_coolify_que_cai_depois_do_backup_falha_sem_gravar_nada(string $key): void
+    {
+        $this->backupOk();
+        $reads = 0;
+        $this->world[$key] = function (Request $request) use ($key, &$reads) {
+            return ++$reads === 1 ? $this->defaultStub($key, $request) : [500, ['message' => 'Internal Server Error']];
+        };
+
+        $update = $this->apply();
+
+        $this->assertSame(UpdateStatus::Falhou, $update->status);
+        $this->assertSame('O Coolify respondeu com erro interno (HTTP 500).', $update->message);
+        $this->assertSame('dimetal-2026-11-17-1000-manual.dump', $update->backup_file);
+        $this->assertNull($update->previous_compose);
+        $this->assertNothingChangedBehaviourInCoolify();
+        $this->assertNotNull($this->audit(AuditAction::UpdateFailed));
+    }
+
+    public function test_concluir_uma_atualizacao_ja_fechada_nao_audita_de_novo_nem_marca_o_aviso(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $notice = $admin->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => NewVersionAvailable::class,
+            'data' => ['kind' => 'update', 'level' => 'info', 'state' => 'available', 'version' => '0.2.0'],
+        ]);
+        SystemUpdate::query()->whereKey($this->update->id)->update(['status' => UpdateStatus::Falhou->value, 'message' => 'Fechada por outro processo.']);
+
+        app(ApplyUpdate::class)->succeed($this->update);
+
+        $this->assertSame(UpdateStatus::Falhou, $this->update->refresh()->status);
+        $this->assertSame('Fechada por outro processo.', $this->update->message);
+        $this->assertNull(AuditLog::query()->where('action', AuditAction::UpdateSucceeded->value)->first());
+        $this->assertNull($notice->fresh()?->read_at);
     }
 
     public function test_se_a_atualizacao_foi_fechada_durante_o_backup_nada_e_aplicado(): void

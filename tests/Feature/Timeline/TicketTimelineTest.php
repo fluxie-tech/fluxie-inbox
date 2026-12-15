@@ -131,9 +131,11 @@ class TicketTimelineTest extends TestCase
         $opened = $this->event('opened');
         $inactive = $this->event('closed', null, ['reason' => 'inatividade']);
         $sla = $this->event('sla_breached', null, ['waiting_since' => '2026-10-30T13:00:00Z', 'due_at' => '2026-10-30T13:10:00Z']);
-        $timeline = $this->timeline([$opened, $inactive, $sla]);
+        $merged = $this->event('merged');
+        $timeline = $this->timeline([$opened, $inactive, $sla, $merged]);
 
         $this->assertSame('Ticket aberto', $timeline->sentence($opened));
+        $this->assertSame('em outro ticket do mesmo cliente', $timeline->detail($merged));
         $this->assertSame('Encerrado por inatividade', $timeline->sentence($inactive));
         $this->assertSame('SLA estourado (esperando desde 30/10 10:00, limite 30/10 10:10)', $timeline->sentence($sla));
     }

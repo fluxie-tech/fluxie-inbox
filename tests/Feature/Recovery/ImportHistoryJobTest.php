@@ -11,6 +11,7 @@ use App\Services\Inbox\ImportHistory;
 use App\Services\Inbox\RecoveryResult;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -220,6 +221,17 @@ class ImportHistoryJobTest extends TestCase
         $this->assertInstanceOf(ShouldBeUnique::class, $job);
         $this->assertSame('7', $job->uniqueId());
         $this->assertSame('history', $job->queue);
+    }
+
+    public function test_nao_roda_junto_de_outro_trabalho_de_historico_do_mesmo_canal(): void
+    {
+        $middleware = (new ImportHistoryJob(7))->middleware();
+
+        $this->assertCount(1, $middleware);
+        $this->assertInstanceOf(WithoutOverlapping::class, $middleware[0]);
+        $this->assertSame('history:7', $middleware[0]->key);
+        $this->assertSame(60, $middleware[0]->releaseAfter);
+        $this->assertSame(900, $middleware[0]->expiresAfter);
     }
 
     public function test_o_lock_de_unicidade_expira_para_nao_travar_o_canal_se_o_worker_morrer(): void

@@ -106,6 +106,13 @@ class ContactToPersonTest extends TestCase
         $this->assertCount(1, $this->map(['phone2' => '16997524950'])['phoneNumbers']);
     }
 
+    public function test_segundo_telefone_vai_sozinho_quando_o_contato_nao_tem_whatsapp(): void
+    {
+        $person = $this->map(['wa_id' => null, 'lid' => '1@lid', 'phone2' => '(16) 3333-4444']);
+
+        $this->assertSame([['value' => '(16) 3333-4444']], $person['phoneNumbers']);
+    }
+
     public function test_empresa_ou_cargo_sozinhos(): void
     {
         $this->assertSame([['name' => 'Silva']], $this->map(['company' => 'Silva'])['organizations']);

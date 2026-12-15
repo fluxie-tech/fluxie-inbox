@@ -78,6 +78,19 @@ class TranscriptShellTest extends TestCase
         $this->assertSame($antes, $t->get('pages'));
     }
 
+    public function test_sem_usuario_logado_a_conversa_nao_marca_visto_nem_redesenha(): void
+    {
+        $this->mensagens(3);
+        $t = Livewire::actingAs($this->me)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
+        $this->ticket->update(['agent_seen_at' => null]);
+
+        auth()->forgetUser();
+
+        $t->call('seen')->assertNotDispatched('ticket-seen');
+        $this->assertArrayNotHasKey('html', $t->call('refresh')->effects);
+        $this->assertNull($this->ticket->fresh()?->agent_seen_at);
+    }
+
     public function test_evento_do_ticket_sem_acesso_esvazia_a_conversa(): void
     {
         $this->mensagens(TranscriptQuery::PAGE * 2);
