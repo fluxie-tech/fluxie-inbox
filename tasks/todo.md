@@ -64,9 +64,9 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 
 ## Fase 6: 100 % real
 - [ ] 6.0 Testes intermitentes (LiveEffectsTest em ordem aleatória, TranscriptTest)
-- [ ] 6.A1 assertRenderSkipped() no lugar de effects['html']
-- [ ] 6.A2 Apagar "Encerrados sempre redesenha"; redesenho pelo que aparece
-- [ ] 6.A3 Regra de render na spec
+- [x] 6.A1 assertRenderSkipped() no lugar de effects['html'] (d6e2e5b1)
+- [x] 6.A2 Apagar "Encerrados sempre redesenha"; redesenho pelo que aparece (d6e2e5b1)
+- [x] 6.A3 Regra de render na spec (5de9cd6a)
 - [ ] 6.C1 As 4 linhas só do CI sem depender do ambiente
 - [ ] 6.B1 Infection: source app/, lista, dry-run
 - [ ] 6.B2 Rodada real em worktree congelada
