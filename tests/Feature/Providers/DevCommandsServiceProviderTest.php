@@ -9,6 +9,23 @@ use Tests\TestCase;
 /** O `php artisan dev` local sobe o worker com todas as filas, inclusive a `realtime`. */
 class DevCommandsServiceProviderTest extends TestCase
 {
+    private mixed $comandosAntes;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->comandosAntes = (new \ReflectionProperty(DevCommands::class, 'commands'))->getValue();
+    }
+
+    protected function tearDown(): void
+    {
+        // `DevCommands` guarda os comandos em estático: sem restaurar, o que o teste registra vaza para os seguintes.
+        (new \ReflectionProperty(DevCommands::class, 'commands'))->setValue(null, $this->comandosAntes);
+
+        parent::tearDown();
+    }
+
     private function comandoDaFila(): string
     {
         foreach (DevCommands::commands() as $comando) {
