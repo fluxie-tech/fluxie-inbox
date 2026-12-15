@@ -111,6 +111,17 @@ class ContactCardTagsTest extends TestCase
         }
     }
 
+    public function test_etiqueta_renomeada_nao_muda_a_ficha_com_o_formulario_aberto(): void
+    {
+        $tag = Tag::factory()->contato()->create(['name' => 'Antiga']);
+        $this->contact->tags()->attach($tag);
+        $card = $this->card()->set('editing', true);
+        $tag->update(['name' => 'Renomeada']);
+
+        $card->dispatch('echo-private:inbox,.tags.changed')->assertSee('Antiga')->assertDontSee('Renomeada');
+        $card->set('editing', false)->dispatch('echo-private:inbox,.tags.changed')->assertSee('Renomeada');
+    }
+
     public function test_etiqueta_apagada_no_meio_de_aplicar_nao_derruba_a_ficha(): void
     {
         $tag = Tag::factory()->contato()->create();

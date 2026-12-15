@@ -19,7 +19,9 @@ use App\Notifications\SlaWarning;
 use App\Notifications\UpdateFinished;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BellTest extends TestCase
@@ -452,6 +454,44 @@ class BellTest extends TestCase
         Livewire::test(Bell::class)->call('seenWhileOpen')->assertSet('held', []);
 
         $this->assertNull($outro->notifications()->firstOrFail()->read_at);
+    }
+
+    /** @return array<string, array{array<string, string>, string, string, string}> */
+    public static function alertasPorTipo(): array
+    {
+        return [
+            'atribuído' => [['kind' => 'assigned'], 'user-plus', 'accent', 'Ticket atribuído a você'],
+            'menção' => [['kind' => 'mention'], 'at-symbol', 'accent', 'Mencionou você numa nota'],
+            'backup atrasado' => [['kind' => 'backup', 'state' => 'stale'], 'circle-stack', 'danger', 'Backup do banco atrasado'],
+            'backup que não rodou' => [['kind' => 'backup', 'state' => 'skipped'], 'circle-stack', 'warn', 'Backup diário não rodou'],
+        ];
+    }
+
+    /** @param  array<string, string>  $data */
+    #[DataProvider('alertasPorTipo')]
+    public function test_cada_tipo_de_alerta_mostra_icone_tom_e_titulo(array $data, string $icon, string $tone, string $title): void
+    {
+        $eu = User::factory()->create();
+        $eu->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'teste', 'data' => $data]);
+
+        $this->actingAs($eu);
+
+        Livewire::test(Bell::class)->assertViewHas('items', function (array $items) use ($icon, $tone, $title): bool {
+            return count($items) === 1 && $items[0]['icon'] === $icon && $items[0]['tone'] === $tone && $items[0]['title'] === $title;
+        });
+    }
+
+    public function test_sem_usuario_o_sino_fica_vazio_e_nao_marca_nada(): void
+    {
+        Event::fake([AlertsRead::class]);
+
+        Livewire::test(Bell::class)
+            ->call('seenWhileOpen')
+            ->assertSet('held', [])
+            ->assertViewHas('items', [])
+            ->assertViewHas('unread', 0);
+
+        Event::assertNotDispatched(AlertsRead::class);
     }
 
     public function test_alerta_que_chega_com_o_sino_vigiado_avisa_o_navegador_e_entra_no_destaque(): void

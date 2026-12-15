@@ -346,6 +346,19 @@ class ContactCardTest extends TestCase
             ->assertDispatched('toast-show', fn (string $name, array $params) => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Este contato não está mais no Google.'));
     }
 
+    public function test_confirmar_do_google_com_o_contato_apagado_avisa_fecha_o_modal_e_nao_altera_nada(): void
+    {
+        $this->linkGoogle();
+        Http::fake(['people.googleapis.com/*' => Http::response(['error' => ['status' => 'NOT_FOUND']], 404)]);
+
+        $this->card()->set('editing', true)->set('form.name', 'Digitado')->call('confirmGoogle')
+            ->assertDispatched('toast-show', fn (string $name, array $params) => str_contains(json_encode($params, JSON_UNESCAPED_UNICODE), 'Este contato não está mais no Google.'))
+            ->assertDispatched('modal-close')
+            ->assertNotDispatched('contact-saved')
+            ->assertSet('form.name', 'Digitado');
+        $this->assertSame('Push Name', $this->contact->fresh()?->name);
+    }
+
     public function test_botao_atualizar_do_google_so_aparece_com_conta_e_ligacao_e_fora_do_historico(): void
     {
         $this->card()->assertDontSee('Atualizar do Google');
