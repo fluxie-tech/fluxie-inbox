@@ -1,5 +1,6 @@
 // npm audit pelo lockfile, reprovando em aviso alto ou crítico (o mesmo que --audit-level=high), menos os GHSAs de
-// ALLOWED. O npm audit não tem como ignorar um aviso, por isso este filtro. Uso: node .github/scripts/npm-audit.mjs
+// ALLOWED. O npm audit não tem como ignorar um aviso, por isso este filtro. Confere o lockfile da raiz e o do site/.
+// Uso: node .github/scripts/npm-audit.mjs
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 // O GHSA-fc5q-39xc-vjpf (picomatch) saiu daqui em 24/11/2026: o GitHub retirou o aviso em 18/11/2026.
 const ALLOWED = [];
 
+const LOCKFILE_DIRS = ['.', 'site'];
 const BLOCKING = new Set(['high', 'critical']);
 
 export function blockingAdvisories(report, allowed) {
@@ -28,9 +30,9 @@ export function blockingAdvisories(report, allowed) {
     return [...found.values()];
 }
 
-function audit() {
+function audit(cwd) {
     try {
-        return execFileSync('npm', ['audit', '--package-lock-only', '--json'], { encoding: 'utf8', shell: process.platform === 'win32' });
+        return execFileSync('npm', ['audit', '--package-lock-only', '--json'], { encoding: 'utf8', cwd, shell: process.platform === 'win32' });
     } catch (error) {
         // npm audit sai com 1 quando acha qualquer aviso; o JSON continua na saída e é ele que decide.
         if (typeof error.stdout === 'string' && error.stdout.trim() !== '') {
@@ -41,9 +43,9 @@ function audit() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const blocking = blockingAdvisories(JSON.parse(audit()), ALLOWED);
+    const blocking = LOCKFILE_DIRS.flatMap((dir) => blockingAdvisories(JSON.parse(audit(dir)), ALLOWED).map((a) => ({ ...a, dir })));
     for (const a of blocking) {
-        console.error(`${a.severity}: ${a.name} ${a.ghsa} ${a.title}`);
+        console.error(`${a.dir}: ${a.severity}: ${a.name} ${a.ghsa} ${a.title}`);
     }
     console.log(blocking.length === 0
         ? `npm audit: nenhum aviso alto ou crítico (liberados: ${ALLOWED.join(', ') || 'nenhum'})`
