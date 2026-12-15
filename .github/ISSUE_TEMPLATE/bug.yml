@@ -1,0 +1,73 @@
+name: Relatar um problema
+description: Algo no Fluxie Inbox não funciona como deveria.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar. Antes de abrir, procure nas issues se o problema já foi relatado.
+
+        **Falha de segurança não vai aqui.** Use o [aviso privado](https://github.com/fluxie-tech/fluxie-inbox/security/advisories/new).
+
+        Não cole dados de clientes, telefones, e-mails nem mensagens reais.
+  - type: checkboxes
+    id: busca
+    attributes:
+      label: Antes de abrir
+      options:
+        - label: Procurei nas issues abertas e fechadas e não encontrei o mesmo problema.
+          required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Fluxie Inbox
+      description: A versão que aparece em Configuração → Sistema, ou a tag da Release instalada.
+      placeholder: "v1.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: ambiente
+    attributes:
+      label: Onde roda
+      options:
+        - Coolify
+        - Docker Compose em outro servidor
+        - Ambiente de desenvolvimento local
+        - Outro
+    validations:
+      required: true
+  - type: input
+    id: navegador
+    attributes:
+      label: Navegador e dispositivo
+      description: Por exemplo, "Chrome 130 no Windows" ou "Safari no iPhone".
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      description: Do começo até o problema, numerados.
+      placeholder: |
+        1. Entrar como atendente
+        2. Abrir a conversa da Fila
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: esperava
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu
+      description: Mensagem de erro, comportamento e o que mudou.
+    validations:
+      required: true
+  - type: textarea
+    id: prints
+    attributes:
+      label: Prints
+      description: Anexe imagens sem dado de cliente. Borre nomes, telefones e mensagens antes de enviar.

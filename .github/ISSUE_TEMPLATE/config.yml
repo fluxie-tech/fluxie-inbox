@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Falha de segurança
+    url: https://github.com/fluxie-tech/fluxie-inbox/security/advisories/new
+    about: Reporte vulnerabilidades em privado. Não abra issue pública.
+  - name: Instalar o Fluxie Inbox
+    url: https://github.com/fluxie-tech/fluxie-inbox/blob/main/docs/deploy.md
+    about: Passo a passo da instalação no Coolify, atualização e backup.

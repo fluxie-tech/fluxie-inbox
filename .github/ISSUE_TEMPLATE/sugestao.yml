@@ -1,0 +1,44 @@
+name: Sugerir uma melhoria
+description: Uma ideia para o Fluxie Inbox.
+title: "[Sugestão]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Conte o problema antes da solução. Se a ideia mexe em algo que já existe, diga o que hoje atrapalha.
+  - type: dropdown
+    id: papel
+    attributes:
+      label: Quem usaria
+      options:
+        - Atendente
+        - Supervisor
+        - Administrador
+        - Desenvolvedor
+    validations:
+      required: true
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema
+      description: O que é difícil ou falta hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+      description: Como você imagina que funcione.
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
+      description: Outras formas de resolver, incluindo fazer nada.
+  - type: textarea
+    id: prints
+    attributes:
+      label: Prints ou exemplos
+      description: Sem dado de cliente.
