@@ -90,7 +90,7 @@ Os admins recebem um alerta no sino no fim, em qualquer resultado.
 
 ### À mão
 
-1. Faça um backup antes: no painel, **Configuração → Backup do banco → Fazer backup agora** (ver
+1. Faça um backup antes: no painel, **Configuração → Backup → Criar backup agora** (ver
    [`backup-e-restauracao.md`](backup-e-restauracao.md)).
 2. Leia as notas da nova Release.
 3. Cole no editor do Service o `docker-compose.yml` da Release nova e, nas variáveis do Service, troque `FLUXIE_VERSION` para
@@ -180,7 +180,7 @@ Quando a versão nova não sobe ou a atualização ficou como "falhou":
 
 1. No Coolify, volte o compose da versão anterior (o `docker-compose.yml` da Release dela) e `FLUXIE_VERSION` para a versão
    anterior, e reinicie.
-2. No painel, **Configuração → Backup do banco**, restaure o backup feito logo antes de atualizar: pelo botão, é o que traz a
+2. No painel, **Configuração → Backup**, restaure o backup feito logo antes de atualizar: pelo botão, é o que traz a
    versão anterior no nome.
 
 Backup de versão mais velha restaura em versão mais nova (a restauração roda as migrações). Backup de versão mais nova em

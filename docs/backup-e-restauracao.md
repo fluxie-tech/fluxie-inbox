@@ -15,8 +15,8 @@ Os anexos ficam fora: já estão no RustFS e a empresa os puxa por rclone. Desen
   restauração faz do estado atual antes de trocar o banco.
 - **Retenção:** 7 diários, 2 semanais (cópia do diário de domingo), 3 manuais e 2 "antes". Só depois de um backup novo gravado é que o
   excedente sai.
-- **Tela:** Configuração > Backup do banco (só admin): lista, **Baixar**, **Restaurar**, **Fazer backup agora** (a tela atualiza sozinha
-  enquanto ele roda), envio de arquivo do computador, bancos guardados e última restauração.
+- **Tela:** Configuração > Backup (só admin): lista, **Baixar**, **Restaurar**, **Criar backup agora** (a tela atualiza sozinha
+  enquanto ele roda), o painel **Restaurar de um arquivo do seu computador**, bancos guardados e última restauração.
 - **Alertas (sino dos admins):** "Backup do banco falhou" a cada falha; "Backup do banco atrasado" quando passa de 26 h sem backup bom
   (no máximo um aviso a cada 24 h; no primeiro deploy conta 26 h da primeira checagem); "Banco restaurado" ao fim de uma restauração.
 - **Tempo limite:** o dump é interrompido aos 10 minutos e a conferência aos 2; o `pg_restore` no banco novo também aos 10 (o job todo roda
@@ -41,7 +41,7 @@ confiável (os que o próprio sistema gerou, ou a cópia da empresa), e em produ
 do bucket) e um usuário de banco que não seja superusuário.
 
 **Passo a passo:**
-1. Configuração > Backup do banco. Na linha do backup, **Restaurar**; ou **Enviar arquivo** (um `.dump` deste sistema, até ~100 MB).
+1. Configuração > Backup. Na linha do backup, **Restaurar**; ou, no painel **Restaurar de um arquivo do seu computador**, escolha um `.dump` deste sistema (até ~100 MB).
 2. A tela lê o arquivo e mostra a conferência: data, banco de origem, versões, compressão e tamanho. Arquivo que não for um backup deste
    sistema (com função, gatilho ou outra extensão, por exemplo) é recusado aqui: o `pg_restore` executa o SQL do arquivo.
 3. Leia "O que vai acontecer", digite `RESTAURAR` e confirme. A página de **andamento** abre (`/restauracao`) e mostra cada passo:
@@ -77,7 +77,7 @@ o tamanho do banco: confira o disco da VPS.
 
 ## Primeiro backup no staging e teste de restauração (para o dono)
 
-1. **Fazer um backup.** Em Configuração > Backup do banco, **Fazer backup agora**. A tela mostra "Backup em andamento" e se atualiza sozinha
+1. **Fazer um backup.** Em Configuração > Backup, **Criar backup agora**. A tela mostra "Backup em andamento" e se atualiza sozinha
    até aparecer "Backup concluído: fluxie-...-manual.dump" (com tamanho e "Último backup bom" preenchido).
 2. **Baixar** o arquivo e conferir que veio.
 3. **Teste seguro, sem tocar no staging:** siga "Restaurar manualmente num PostgreSQL descartável" abaixo e anote tamanho e tempo.

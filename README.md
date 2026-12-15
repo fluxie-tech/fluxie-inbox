@@ -8,7 +8,8 @@
 <p align="center"><strong>Atendimento por WhatsApp no seu servidor, sem ninguém esquecido na fila.</strong></p>
 
 <p align="center">
-  <a href="docs/deploy.md">Instalação</a> ·
+  <a href="https://fluxie-tech.github.io/fluxie-inbox/">Documentação</a> ·
+  <a href="https://fluxie-tech.github.io/fluxie-inbox/instalar/">Instalação</a> ·
   <a href="https://github.com/fluxie-tech/fluxie-inbox/releases">Novidades</a> ·
   <a href="https://github.com/fluxie-tech/fluxie-inbox/issues/new/choose">Reportar problema</a>
 </p>
@@ -149,9 +150,9 @@ Você precisa de um servidor com Docker rodando o [Coolify](https://coolify.io/)
 > Use o `docker-compose.yml` da Release, nunca o da `main`: o da `main` aponta para uma versão de desenvolvimento.
 
 > [!WARNING]
-> Faça um backup antes de atualizar (**Configuração → Backup do banco → Fazer backup agora**). O botão **Atualizar** de **Configuração → Sistema** já faz um backup antes de aplicar a versão nova.
+> Faça um backup antes de atualizar (**Configuração → Backup → Criar backup agora**). O botão **Atualizar** de **Configuração → Sistema** já faz um backup antes de aplicar a versão nova.
 
-O passo a passo completo, com atualização, backup, Google Contatos e diagnóstico, está em [`docs/deploy.md`](docs/deploy.md).
+O passo a passo completo, com atualização, backup, Google Contatos e diagnóstico, está na [documentação](https://fluxie-tech.github.io/fluxie-inbox/instalar/).
 
 ## Para devs
 
