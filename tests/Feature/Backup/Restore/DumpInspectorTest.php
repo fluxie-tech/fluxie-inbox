@@ -2,12 +2,17 @@
 
 namespace Tests\Feature\Backup\Restore;
 
+use App\Services\Backup\Restore\DumpInfo;
 use App\Services\Backup\Restore\DumpInspector;
 use App\Services\Backup\Restore\InvalidDump;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Process\PendingProcess;
+use Illuminate\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimedOut;
+use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\TestCase;
 
 class DumpInspectorTest extends TestCase
@@ -39,7 +44,7 @@ class DumpInspectorTest extends TestCase
         Process::fake(fn (PendingProcess $process) => Process::result($toc, $stderr, $exit));
     }
 
-    private function inspect(): mixed
+    private function inspect(): DumpInfo
     {
         return (new DumpInspector)->inspect($this->path, 'dimetal-2026-11-12-1000-manual.dump');
     }
@@ -121,6 +126,30 @@ class DumpInspectorTest extends TestCase
 
         $this->expectException(InvalidDump::class);
         $this->expectExceptionMessage('vazio');
+
+        $this->inspect();
+    }
+
+    public function test_leitura_que_estoura_o_tempo_vira_invalid_dump_com_a_mensagem_dos_2_minutos(): void
+    {
+        $symfony = new SymfonyProcess(['pg_restore']);
+        Process::fake(fn () => throw new ProcessTimedOutException(
+            new SymfonyTimedOut($symfony, SymfonyTimedOut::TYPE_GENERAL),
+            new ProcessResult($symfony),
+        ));
+
+        $this->expectException(InvalidDump::class);
+        $this->expectExceptionMessage('A leitura do arquivo passou de 2 minutos e foi interrompida.');
+
+        $this->inspect();
+    }
+
+    public function test_data_de_criacao_ilegivel_recusa_o_cabecalho(): void
+    {
+        $this->fakeToc((string) preg_replace('/^; Archive created at.*$/m', '; Archive created at lixo', $this->fixture()));
+
+        $this->expectException(InvalidDump::class);
+        $this->expectExceptionMessage('Não foi possível ler o cabeçalho do backup.');
 
         $this->inspect();
     }
