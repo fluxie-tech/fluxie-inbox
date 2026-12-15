@@ -52,6 +52,7 @@ Cobertura do que mudou não roda no laço local: esta máquina não tem pcov nem
 | Cobertura do projeto | 97,3 % (CI do PR #244, 14/12/2026) | não pode cair mais de 0,5 ponto | log do job `tests` |
 | LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security-scan.yml` |
 | Mutação (MSI) dos módulos protegidos | `app/Services/Bot/Answers`: 100 % (232 mutantes, 15/12/2026, local); o conjunto inteiro, a gravar na primeira rodada do `qualidade-semanal.yml` | não pode cair | artefato `infection-*` e `summary.json` do job `mutacao` |
+| Cobertura de ramos e caminhos | a gravar na primeira rodada | não pode cair | artefato `ramos-*` do job `ramos` (`qualidade-semanal.yml`) |
 
 ## Onde cada checagem roda (orçamento)
 

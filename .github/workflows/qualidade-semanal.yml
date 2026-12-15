@@ -128,3 +128,89 @@ jobs:
           path: storage/logs/infection
           retention-days: 30
           if-no-files-found: warn
+
+  ramos:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: fluxie_test
+          POSTGRES_USER: fluxie
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fluxie -d fluxie_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read PHP and Node versions
+        id: versions
+        uses: ./.github/actions/versions
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ steps.versions.outputs.php }}
+          extensions: pdo_pgsql, pgsql, mbstring, intl, zip, gd
+          tools: composer:v2
+          coverage: xdebug
+
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+          cache: npm
+
+      - name: Setup Application
+        run: composer setup
+
+      # Serial de propósito: o paratest 7 (`artisan test --parallel`) não repassa --path-coverage ao PHPUnit, então a
+      # medição de caminhos só existe no PHPUnit direto. Sem --min: só mede.
+      - name: Branch and path coverage (sem gate)
+        env:
+          XDEBUG_MODE: coverage
+        run: >-
+          php -d memory_limit=2G vendor/bin/phpunit --path-coverage
+          --coverage-text=storage/logs/ramos/ramos.txt --coverage-cobertura=storage/logs/ramos/cobertura.xml
+
+      - name: Resumo no log do job
+        if: ${{ !cancelled() }}
+        run: sed -n 1,12p storage/logs/ramos/ramos.txt || true
+
+      - name: Upload branch coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ramos-${{ github.run_id }}
+          path: storage/logs/ramos
+          retention-days: 30
+          if-no-files-found: warn
