@@ -27,7 +27,8 @@ use Tests\TestCase;
  * @phpstan-type Evento AgentTyping|AlertsRead|ChannelStatusChanged|ClientPresenceChanged|ContactUpdated|MessageCreated|MessageStatusChanged|QuickRepliesChanged|TagsChanged|TicketQueued|TicketSeen|TicketUpdated
  *
  * Contrato dos eventos de broadcast com quem os ouve (`resources/js` e os `#[On('echo-...')]` dos componentes Livewire):
- * canal, nome e payload. Renomear um deles sem mexer no ouvinte deixa a tela muda, sem erro nenhum.
+ * nome, fila e, onde nenhum outro teste confere, canal e payload. Renomear um deles sem mexer no ouvinte deixa a tela muda, sem erro nenhum.
+ * `null` em canal/payload: já conferidos no teste do próprio evento (BroadcastTest, ContactUpdatedTest, AgentTypingTest, ClientPresenceTest).
  */
 class BroadcastContractTest extends TestCase
 {
@@ -43,48 +44,54 @@ class BroadcastContractTest extends TestCase
         return $message->setRelation('ticket', $this->ticket());
     }
 
-    /** @return array<string, array{Closure(self): Evento, list<string>, string, array<string, mixed>}> */
+    /** @return array<string, array{Closure(self): Evento, list<string>|null, string, array<string, mixed>|null}> */
     public static function eventos(): array
     {
         return [
-            'AgentTyping' => [fn () => new AgentTyping(5, 7, true, false), ['presence-ticket.5'], 'agent.typing', ['ticket_id' => 5, 'user_id' => 7, 'on' => true, 'recording' => false]],
+            'AgentTyping' => [fn () => new AgentTyping(5, 7, true, false), null, 'agent.typing', null],
             'AlertsRead' => [fn () => new AlertsRead(7), ['private-users.7'], 'alerts.read', []],
             'ChannelStatusChanged' => [fn () => new ChannelStatusChanged(3, 'connected'), ['private-inbox'], 'channel.status', ['channel_id' => 3, 'status' => 'connected']],
-            'ClientPresenceChanged' => [fn () => new ClientPresenceChanged(5, 'digitando'), ['private-inbox'], 'client.presence', ['ticket_id' => 5, 'state' => 'digitando']],
-            'ContactUpdated' => [fn () => new ContactUpdated(9), ['private-inbox'], 'contact.updated', ['contact_id' => 9]],
+            'ClientPresenceChanged' => [fn () => new ClientPresenceChanged(5, 'digitando'), null, 'client.presence', null],
+            'ContactUpdated' => [fn () => new ContactUpdated(9), null, 'contact.updated', null],
             'MessageCreated' => [fn (self $t) => new MessageCreated($t->message()), ['private-inbox', 'private-ticket.5', 'private-users.7'], 'message.created', ['ticket_id' => 5, 'message_id' => 11, 'type' => 'message.created', 'direction' => 'in']],
             'MessageStatusChanged' => [fn (self $t) => new MessageStatusChanged($t->message()), ['private-ticket.5'], 'message.status', ['ticket_id' => 5, 'message_id' => 11, 'type' => 'message.status']],
-            'QuickRepliesChanged' => [fn () => new QuickRepliesChanged, ['private-inbox'], 'quick-replies.changed', []],
+            'QuickRepliesChanged' => [fn () => new QuickRepliesChanged, null, 'quick-replies.changed', null],
             'TagsChanged' => [fn () => new TagsChanged, ['private-inbox'], 'tags.changed', []],
             'TicketQueued' => [fn () => new TicketQueued(5, [7, 8]), ['private-users.7', 'private-users.8'], 'alert.queue', ['kind' => 'queue', 'ticket_id' => 5]],
-            'TicketSeen' => [fn () => new TicketSeen(5), ['private-inbox'], 'ticket.seen', ['ticket_id' => 5, 'message_id' => null, 'type' => 'ticket.seen']],
+            'TicketSeen' => [fn () => new TicketSeen(5), null, 'ticket.seen', null],
             'TicketUpdated' => [fn (self $t) => new TicketUpdated($t->ticket()), ['private-inbox', 'private-ticket.5'], 'ticket.updated', ['ticket_id' => 5, 'message_id' => null, 'type' => 'ticket.updated', 'contact_id' => 9]],
         ];
     }
 
     /**
      * @param  Closure(self): Evento  $make
-     * @param  list<string>  $channels
-     * @param  array<string, mixed>  $payload
+     * @param  list<string>|null  $channels
+     * @param  array<string, mixed>|null  $payload
      */
     #[DataProvider('eventos')]
-    public function test_evento_transmite_canal_nome_e_payload_que_a_tela_le(Closure $make, array $channels, string $name, array $payload): void
+    public function test_evento_transmite_canal_nome_e_payload_que_a_tela_le(Closure $make, ?array $channels, string $name, ?array $payload): void
     {
         $event = $make($this);
 
-        $this->assertSame($channels, array_values(array_map(fn ($channel) => $channel->name, $event->broadcastOn())));
         $this->assertSame($name, $event->broadcastAs());
-        $this->assertSame($payload, $event->broadcastWith());
         $this->assertSame('realtime', $event->broadcastQueue());
+
+        if ($channels !== null) {
+            $this->assertSame($channels, array_values(array_map(fn ($channel) => $channel->name, $event->broadcastOn())));
+        }
+
+        if ($payload !== null) {
+            $this->assertSame($payload, $event->broadcastWith());
+        }
     }
 
     /**
      * @param  Closure(self): Evento  $make
-     * @param  list<string>  $channels
-     * @param  array<string, mixed>  $payload
+     * @param  list<string>|null  $channels
+     * @param  array<string, mixed>|null  $payload
      */
     #[DataProvider('eventos')]
-    public function test_nome_do_evento_tem_ouvinte_no_js_ou_no_livewire(Closure $make, array $channels, string $name, array $payload): void
+    public function test_nome_do_evento_tem_ouvinte_no_js_ou_no_livewire(Closure $make, ?array $channels, string $name, ?array $payload): void
     {
         $listeners = '';
 
@@ -94,7 +101,8 @@ class BroadcastContractTest extends TestCase
             }
         }
 
-        $this->assertStringContainsString('.'.$name.'\'', $listeners, "Nenhum ouvinte de .{$name} em resources/js ou app/Livewire.");
+        // `.listen('.nome'`, `.listen(".nome"` no JS e `echo-private:canal,.nome'` no Livewire.
+        $this->assertMatchesRegularExpression('/[,\'"]'.preg_quote('.'.$name, '/').'[\'"]/', $listeners, "Nenhum ouvinte de .{$name} em resources/js ou app/Livewire.");
     }
 
     public function test_todo_evento_de_broadcast_do_app_esta_no_dataset(): void
