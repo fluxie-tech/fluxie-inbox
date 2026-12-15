@@ -243,6 +243,61 @@ class ResolveMessageMediaJobTest extends TestCase
         $this->assertSame([], Storage::disk('media')->allFiles());
     }
 
+    public function test_mensagem_apagada_ou_sem_midia_nao_chama_o_waha(): void
+    {
+        Http::fake();
+        Event::fake([MessageStatusChanged::class]);
+        $text = Message::factory()->for($this->message->ticket)->create(['type' => 'text', 'body' => 'oi']);
+
+        (new ResolveMessageMediaJob($text->id))->handle();
+        (new ResolveMessageMediaJob($this->message->id + 1000))->handle();
+
+        Http::assertNothingSent();
+        Event::assertNotDispatched(MessageStatusChanged::class);
+    }
+
+    public function test_waha_que_acha_o_arquivo_mas_nao_o_entrega_relanca_sem_gravar_a_copia(): void
+    {
+        Http::fake(function (Request $request) {
+            $path = rawurldecode((string) parse_url($request->url(), PHP_URL_PATH));
+
+            if (str_contains($path, '/chats/')) {
+                return Http::response(['id' => 'x', 'media' => ['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg']]);
+            }
+
+            // A busca pede só o primeiro byte e acha; a leitura inteira não encontra o arquivo em nenhum dos dois caminhos.
+            return $request->hasHeader('Range') ? Http::response('C', 206) : Http::response('', 404);
+        });
+
+        try {
+            (new ResolveMessageMediaJob($this->message->id))->handle();
+            $this->fail('devia pedir nova tentativa');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('O WAHA não entregou o arquivo da mensagem '.$this->message->id, $e->getMessage());
+        }
+
+        $this->assertNull($this->message->fresh()?->media_path);
+        $this->assertSame([], Storage::disk('media')->allFiles());
+    }
+
+    public function test_disco_que_recusa_a_gravacao_relanca_com_o_motivo_do_disco(): void
+    {
+        $this->fakeWaha(['filename' => 'IMG1.jpeg', 'mimetype' => 'image/jpeg'], ['/api/files/main/IMG1.jpeg']);
+        $adapter = \Mockery::mock(FilesystemAdapter::class);
+        $adapter->shouldReceive('writeStream')->once()->andThrow(UnableToWriteFile::atLocation('inbound/x.jpeg', 'bucket cheio'));
+        Storage::set('media', new \Illuminate\Filesystem\FilesystemAdapter(new Filesystem($adapter), $adapter, ['throw' => false]));
+
+        try {
+            (new ResolveMessageMediaJob($this->message->id))->handle();
+            $this->fail('devia pedir nova tentativa');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Não foi possível guardar a mídia da mensagem '.$this->message->id.' no disco', $e->getMessage());
+            $this->assertStringContainsString('bucket cheio', $e->getMessage());
+        }
+
+        $this->assertNull($this->message->fresh()?->media_path);
+    }
+
     public function test_grava_com_stream_rebobinavel_mesmo_quando_o_corpo_do_waha_nao_e(): void
     {
         Http::fake(function (Request $request) {
