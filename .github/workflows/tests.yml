@@ -122,12 +122,12 @@ jobs:
         if: steps.tested.outputs.tested != 'true'
         run: composer ci:tests
 
-      # CONSTRAINTS.md: linhas alteradas no mínimo 80 % cobertas, lidas do Cobertura que a suíte acima já gerou. Só avisa até
+      # CONSTRAINTS.md: linhas alteradas no mínimo 100 % cobertas, lidas do Cobertura que a suíte acima já gerou. Só avisa até
       # 2026-12-28 (decisão do dono em 14/12); depois tirar o continue-on-error. HEAD^1 do merge commit é a base do PR.
       - name: Coverage of changed lines
         if: github.event_name == 'pull_request' && steps.tested.outputs.tested != 'true'
         continue-on-error: true
-        run: pipx run diff-cover==12.0.0 storage/logs/cobertura.xml --compare-branch=HEAD^1 --fail-under=80
+        run: pipx run diff-cover==12.0.0 storage/logs/cobertura.xml --compare-branch=HEAD^1 --fail-under=100
 
       # Registro para o push da main (passo already-tested). Só vale se o run inteiro terminar verde, o que o lookup confere.
       - name: Record tested tree

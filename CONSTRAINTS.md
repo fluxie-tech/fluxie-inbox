@@ -26,7 +26,7 @@ deste arquivo só avisa se a PR tiver o rótulo `regua-aprovada`, posto pelo don
 | Tipos PHP | PHPStan nível `max` com Larastan e as regras de camada (PHPat) em `app/`, `bootstrap/app.php`, `config/`, `database/`, `routes/`, `tests/Architecture/` | Erro de tipo e camada violada aparecem antes do teste | `composer types:check` | fim da tarefa, CI |
 | Complexidade | PHPMD em `app/` com o `phpmd.xml` | Método grande demais é onde o bug se esconde | `composer complexity` | CI |
 | Testes PHP | Suíte toda verde | Regra de negócio provada | `php artisan test --parallel`; no fim da tarefa só os testes ligados ao que mudou | fim da tarefa (afetados), CI (todos) |
-| Cobertura do projeto | No mínimo 97 % | Catraca rumo a 100 % (`docs/specs/cobertura-100.md`): sobe para o total medido após cada PR | `composer coverage` (`--min=97`) | CI |
+| Cobertura do projeto | No mínimo 100 % | Toda linha de `app/` testada pelo comportamento ou apagada (`docs/specs/cobertura-100.md`) | `composer coverage` (`--min=100`) | CI |
 | Testes JS | Verdes | Funções puras do front provadas | `node --test tests/js` | CI |
 | Segredos | Nenhum achado | Repositório público | `gitleaks git --redact` no histórico | edição (commits do branch e o não commitado), CI (histórico todo) |
 | Dependências | Nada com aviso conhecido; dependency-review barra alta ou crítica no PR | Fonte externa: banco de vulnerabilidades | `composer security:audit`, `actions/dependency-review-action` | CI |
@@ -40,10 +40,10 @@ mudar a data registra o motivo aqui.
 
 | Dimensão | Regra | Por quê | Conferido por | Roda em |
 |---|---|---|---|---|
-| Cobertura do que mudou | Linhas alteradas no mínimo 80 % cobertas | O número que a mudança consegue mover; os 80 % do projeto já estão garantidos | `diff-cover` sobre o Cobertura que a suíte do CI já gera (sem rodar duas vezes) | CI (PR) |
+| Cobertura do que mudou | Linhas alteradas no mínimo 100 % cobertas | O número que a mudança consegue mover; os 80 % do projeto já estão garantidos | `diff-cover` sobre o Cobertura que a suíte do CI já gera (sem rodar duas vezes) | CI (PR) |
 | Desempenho da página de login | LCP até 2500 ms, CLS até 0.1 | Limites "bom" do Core Web Vitals; o login é a única página sem sessão | Lighthouse contra `https://staging.inbox.fluxie.com.br/login` | CI semanal (segunda) e manual, contra o staging |
 
-Cobertura do que mudou não roda no laço local: esta máquina não tem pcov nem Xdebug.
+Cobertura do que mudou roda no laço local só com pcov (instalado na máquina do dono em 15/12/2026).
 
 ## Medido, ainda não imposto
 
