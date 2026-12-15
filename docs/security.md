@@ -75,6 +75,10 @@ vídeo, PDF); o resto baixa como `application/octet-stream` com `Content-Disposi
 
 - **2FA obrigatório** para admin e supervisor: o recurso (2FA e passkey) existe e está disponível, mas **não é exigido**
   (decisão do dono, 28/10/2026). Recomendação para antes de subir a produção: exigir de admin e supervisor.
+- **Senha vazada:** o app **não confere** se a senha já apareceu em vazamento. O `->uncompromised()` do Laravel consulta o
+  Have I Been Pwned, e o sistema não chama serviço de terceiros (decisão do dono; `AppServiceProvider`, `Password::defaults`).
+  Hoje vale só a regra de tamanho e composição em produção. A resolver no app: conferir contra uma lista local de senhas vazadas
+  (sem rede) ou rever a decisão. Anotado em 15/12/2026, quando o `SECURITY.md` público quase prometeu essa checagem.
 
 ## Auditoria do sistema
 
