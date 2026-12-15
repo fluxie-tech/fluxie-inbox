@@ -68,8 +68,9 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [x] 6.A2 Apagar "Encerrados sempre redesenha"; redesenho pelo que aparece (d6e2e5b1)
 - [x] 6.A3 Regra de render na spec (5de9cd6a)
 - [x] 6.C1 As 4 linhas só do CI sem depender do ambiente (c6d5eef)
-- [ ] 6.B1 Infection: source app/, lista, dry-run
-- [ ] 6.B2 Rodada real em worktree congelada
+- [ ] 6.A4 Queue.php:210 (aba Encerrados sempre relê a lista) descoberta depois da 6.A2: teste de estado visível (chamado encerrado por outro aparece após o evento) — depois da rodada 6.B2
+- [x] 6.B1 Infection: source app/, lista, dry-run (51e06f0; 8038 mutantes em 125 arquivos)
+- [x] 6.B2 Rodada real com o checkout congelado (1h51; 7961 mortos, 0 escapados, 62 timeouts, 8 erros, 7 pulados; MSI e Covered MSI 100 %)
 - [ ] 6.B3 Zero sobreviventes nas linhas cobertas pela branch; Covered MSI ≥ 95 %
 - [ ] 6.B4 Decisão do dono: Covered MSI medido ou gate
 - [ ] Checkpoint fase 6: CI verde em 100 %, revisão Opus, #253 fora do rascunho e mesclada

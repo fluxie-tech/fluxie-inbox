@@ -482,8 +482,8 @@ não dependem do ambiente.
 | 6.A2 | Apagar o caso "Encerrados sempre redesenha"; redesenho provado pelo que aparece (`assertSee`) | nenhum teste exige redesenho | Sonnet | feita (d6e2e5b1) |
 | 6.A3 | Regra na spec: pular render é desempenho declarado, conferido só com `assertRenderSkipped()`; nunca se confere que redesenhou nem quantas vezes | spec e regras fixas atualizadas | Sonnet | feita (5de9cd6a) |
 | 6.C1 | As 4 linhas só do CI sem depender do ambiente: `SendTicketMessageJob:30` (handle direto), `SessionPurger:24` (config forçada), `RestoreSource:72-73` (stream wrapper de teste) | passa com `QUEUE_CONNECTION=redis SESSION_DRIVER=redis`; CI em 100 % | Sonnet | feita (c6d5eef) |
-| 6.B1 | Infection: `source.directories: ["app"]` (o filtro só seleciona dentro do source), `logs.json`; lista dos arquivos de `descobertas.txt` que existem; `--dry-run` para contar | arquivos mutados = arquivos da lista | Sonnet | pendente |
-| 6.B2 | Uma rodada real numa worktree congelada, 8 threads, `--only-covering-test-cases` | JSON guardado; sobreviventes nas linhas que esta branch cobriu listados | Sonnet | pendente |
+| 6.B1 | Infection: `source.directories: ["app"]` (o filtro só seleciona dentro do source), `logs.json`; lista dos arquivos de `descobertas.txt` que existem; `--dry-run` para contar | arquivos mutados = arquivos da lista | Sonnet | feita (51e06f0): 8038 mutantes em 125 arquivos |
+| 6.B2 | Uma rodada real numa worktree congelada, 8 threads, `--only-covering-test-cases` | JSON guardado; sobreviventes nas linhas que esta branch cobriu listados | Sonnet | feita: 1h51, 7961 mortos, 0 escapados, 62 timeouts, 8 erros, 7 pulados; MSI e Covered MSI 100 % |
 | 6.B3 | Corrigir sobreviventes: código redundante sai; falta de verificação vira teste de comportamento; equivalente de verdade só com pergunta ao dono (é supressão) | zero sobreviventes nas linhas cobertas por esta branch; Covered MSI ≥ 95 % gravado em "Medido" | Sonnet (paralelo por área) | pendente |
 | 6.B4 | Covered MSI medido ou gate (recomendação: medido; gate só no job semanal) | decisão do dono | dono | pendente |
 
