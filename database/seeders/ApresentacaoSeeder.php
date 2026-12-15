@@ -17,6 +17,7 @@ use App\Models\BotSession;
 use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\QuickReply;
 use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
@@ -102,6 +103,41 @@ class ApresentacaoSeeder extends Seeder
         [40, 6], [24.5, 7], [19, 5], [5, 7],
     ];
 
+    /** A última mensagem de cada um da fila, na mesma ordem de FILA: o cliente insiste ou complementa o pedido, cada um do seu jeito. */
+    private const SEGUIMENTOS = [
+        'Consegue me passar também o valor do frete para Osasco?',
+        'Só confirmando: o branco neve é o mesmo da última compra?',
+        'Se puder entregar antes das 10h, melhor. Vamos concretar amanhã.',
+        'Se eu fechar acima de 300 sacos, tem desconto?',
+        'Preciso também de 4 rolos de lã e uma bandeja. Tem?',
+        'Pode ser só 100 sacos dessa vez, na verdade.',
+        'Preciso pagar hoje para não travar meu cadastro. Consegue ver?',
+        'Pode mandar em PDF? O e-mail daqui não está abrindo.',
+        'Se der, manda o boleto das duas notas juntas.',
+        'Posso pagar via PIX no lugar do boleto?',
+        'Já faz 4 dias e o cliente da obra está me cobrando.',
+        'Fechando até as 15h chega amanhã mesmo, certo?',
+        'Mandei as fotos também por e-mail, caso precise.',
+        'Dá para confirmar a entrega para sexta antes do meio-dia?',
+    ];
+
+    /**
+     * Os encerrados de hoje, por pessoa: chave, setor, quantos e quantos com a 1ª resposta acima do prazo. Com os atendimentos em
+     * andamento, o SLA de hoje da Equipe fica em Bruno 80 % (4 de 5), Fernanda 92 % (12 de 13) e os outros em 100 %.
+     *
+     * @var list<array{0: string, 1: string, 2: int, 3: int}>
+     */
+    private const HOJE = [['camila', 'Vendas', 8, 0], ['bruno', 'SAC', 4, 1], ['fernanda', 'Financeiro', 12, 1], ['diego', 'SAC', 7, 0]];
+
+    /** Atalho, setor (null = todos) e texto das respostas rápidas. */
+    private const RESPOSTAS_RAPIDAS = [
+        ['saudacao', null, 'Bom dia! Aqui é da Casa Norte Distribuidora. Em que posso ajudar?'],
+        ['prazo', 'Vendas', 'O prazo de entrega é de 1 a 2 dias úteis para a Grande São Paulo, contado a partir da confirmação do pagamento.'],
+        ['pix', 'Vendas', 'Para pagar no PIX, a chave é o CNPJ da Casa Norte Distribuidora. Me envie o comprovante por aqui que eu libero o pedido.'],
+        ['boleto', 'Financeiro', 'Vou gerar a segunda via do boleto agora. Pode confirmar o CNPJ da empresa?'],
+        ['encerrar', null, 'Obrigado pelo contato! Qualquer dúvida é só chamar por aqui.'],
+    ];
+
     /**
      * Em atendimento: contato, assunto, atendente, minutos desde a abertura e minutos que o cliente espera (0 = já respondido).
      *
@@ -185,6 +221,7 @@ class ApresentacaoSeeder extends Seeder
         $this->fila();
         $this->atendimentos();
         $this->naAutomacao($versao);
+        $this->respostasRapidas();
         $this->encerrados();
         $this->auditoria();
 
@@ -252,17 +289,17 @@ class ApresentacaoSeeder extends Seeder
             $aviso = $desde->addMinutes(self::SLA_MINUTOS * 0.8);
             $prazo = $desde->addMinutes(self::SLA_MINUTOS);
             $contato = $this->contatos[$i];
+            // O cliente volta a escrever depois do aviso do protocolo, sempre antes de agora (o card mostra essa última mensagem).
+            $volta = $desde->addSeconds(min((int) round($minutos * 60) - 10, 15 + (int) round($minutos * 30)));
             $id = $this->ticket($contato, $a['sector'], null, TicketStatus::AGUARDANDO, $desde, [
-                'waiting_since' => $this->grava($desde), 'last_inbound_at' => $this->grava($minutos >= 14 ? $desde->addSeconds((int) round($minutos * 36)) : $desde),
+                'waiting_since' => $this->grava($desde), 'last_inbound_at' => $this->grava($volta),
                 'sla_warn_at' => $this->grava($aviso), 'sla_due_at' => $this->grava($prazo),
                 'sla_warned_at' => $aviso->lte($this->agora) ? $this->grava($aviso) : null,
                 'sla_breached_at' => $prazo->lte($this->agora) ? $this->grava($prazo) : null,
             ]);
             $this->abertura($id, $contato, $a['sector'], $desde, $a['ask']);
 
-            if ($minutos >= 14) {
-                $this->mensagem($id, $contato, MessageDirection::IN, MessageOrigin::CONTATO, null, 'Oi, ainda estou aguardando atendimento.', $desde->addSeconds((int) round($minutos * 36)));
-            }
+            $this->mensagem($id, $contato, MessageDirection::IN, MessageOrigin::CONTATO, null, self::SEGUIMENTOS[$i], $volta);
 
             if ($prazo->lte($this->agora)) {
                 $this->evento($id, 'sla_breached', $prazo, null, ['waiting_since' => $desde->utc()->toIso8601String(), 'due_at' => $prazo->utc()->toIso8601String()]);
@@ -360,6 +397,13 @@ class ApresentacaoSeeder extends Seeder
         }
     }
 
+    private function respostasRapidas(): void
+    {
+        foreach (self::RESPOSTAS_RAPIDAS as [$atalho, $setor, $texto]) {
+            QuickReply::query()->create(['shortcut' => $atalho, 'body' => $texto, 'sector_id' => $setor === null ? null : $this->setores[$setor]->id]);
+        }
+    }
+
     /**
      * 30 dias de encerrados: por volta de 25 por dia útil, poucos no sábado e nenhum no domingo. De cada 10 respostas, 9 saem em
      * 2 a 7 min e 1 em 31 a 45 min: mediana de uns 4 min e 90% dentro do SLA de 30 min.
@@ -371,7 +415,7 @@ class ApresentacaoSeeder extends Seeder
         $tickets = $mensagens = [];
         $k = 0;
 
-        for ($i = self::DIAS_DE_RELATORIO - 1; $i >= 0; $i--) {
+        for ($i = self::DIAS_DE_RELATORIO - 1; $i >= 1; $i--) {
             $dia = $hoje->subDays($i);
             $sabado = $dia->dayOfWeek === 6;
             $quantos = match ($dia->dayOfWeek) {
@@ -403,6 +447,11 @@ class ApresentacaoSeeder extends Seeder
             }
         }
 
+        foreach ($this->hoje($hoje, $k) as [$ticket, $mensagem]) {
+            $tickets[] = $ticket;
+            $mensagens[] = $mensagem;
+        }
+
         foreach ($tickets as $n => [$contato, $setor, $atendente, $abre, $responde, $fecha]) {
             $id = DB::table('tickets')->insertGetId([
                 'protocol' => TicketProtocol::next($abre), 'contact_id' => $contato->id, 'channel_id' => $this->canal->id, 'sector_id' => $this->setores[$setor]->id,
@@ -417,6 +466,48 @@ class ApresentacaoSeeder extends Seeder
             $this->mensagem($id, $contato, MessageDirection::OUT, MessageOrigin::PAINEL, $atendente, $a['answer'], $responde);
             $this->mensagem($id, $contato, MessageDirection::IN, MessageOrigin::CONTATO, null, $a['thanks'], $agradece);
         }
+    }
+
+    /**
+     * Os encerrados de hoje (HOJE), abertos entre 8h e uma hora atrás, para a resposta e o fechamento caberem antes de agora. A atrasada
+     * de cada pessoa fica no meio da fila dela e leva de 33 a 45 min. Sem expediente suficiente (antes das 9h), nada é gerado.
+     *
+     * @return list<array{0: array{0: Contact, 1: string, 2: User, 3: CarbonImmutable, 4: CarbonImmutable, 5: CarbonImmutable}, 1: array{0: Contact, 1: User, 2: string, 3: array{sector: string, ask: string, answer: string, thanks: string, tag: string}, 4: CarbonImmutable, 5: CarbonImmutable, 6: CarbonImmutable}}>
+     */
+    private function hoje(CarbonImmutable $inicioDoDia, int $k): array
+    {
+        $inicio = $inicioDoDia->setTime(8, 0);
+        $fim = min($this->agora->subMinutes(55), $inicioDoDia->setTime(17, 0));
+
+        if ($fim->lte($inicio)) {
+            return [];
+        }
+
+        $respostas = [2, 3, 4, 3, 4, 5, 4, 6, 7];
+        $fila = [];
+
+        foreach (self::HOJE as [$chave, $setor, $quantos, $atrasados]) {
+            for ($j = 0; $j < $quantos; $j++) {
+                $fila[] = [$j / $quantos, $chave, $setor, $j === intdiv($quantos, 2) && $atrasados > 0, $j];
+            }
+        }
+
+        usort($fila, fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        $passo = $inicio->diffInSeconds($fim) / count($fila);
+        $itens = [];
+
+        foreach ($fila as $n => [, $chave, $setor, $atrasada, $j]) {
+            $abre = $inicio->addSeconds((int) round($n * $passo));
+            $responde = $abre->addMinutes($atrasada ? 33 + $n % 12 : $respostas[($k + $n) % 9])->addSeconds($n * 17 % 41);
+            $agradece = $responde->addMinutes(2);
+            $assuntos = self::ASSUNTOS_DO_SETOR[$setor];
+            $a = self::ASSUNTOS[$assuntos[$j % count($assuntos)]];
+            $contato = $this->contatos[($k + $n * 7) % count($this->contatos)];
+            $atendente = $this->equipe[$chave];
+            $itens[] = [[$contato, $setor, $atendente, $abre, $responde, $agradece->addMinute()], [$contato, $atendente, $setor, $a, $abre, $responde, $agradece]];
+        }
+
+        return $itens;
     }
 
     /** Uns 40 registros da última semana pelo Auditor (entradas de 3 pessoas por dia e as mudanças de configuração), com a data voltada no tempo. */
@@ -487,7 +578,8 @@ class ApresentacaoSeeder extends Seeder
         $this->mensagem($ticket, $contato, MessageDirection::IN, MessageOrigin::CONTATO, null, $pergunta, $abre);
         $this->mensagem($ticket, $contato, MessageDirection::OUT, MessageOrigin::BOT, null, sprintf('Certo! Seu protocolo é %s. Você entrou na fila de %s.', is_string($protocolo) ? $protocolo : '', $setor), $abre->addSeconds(8));
         $this->evento($ticket, 'opened', $abre);
-        $this->evento($ticket, 'transferred', $abre->addSeconds(8));
+        // Como a Automação grava ao entregar a um setor (TransferTicket): da fila geral (sem setor) para o setor.
+        $this->evento($ticket, 'transferred', $abre->addSeconds(8), null, ['from_sector' => null, 'to_sector' => $this->setores[$setor]->id]);
     }
 
     private function mensagem(int $ticket, Contact $contato, MessageDirection $direcao, MessageOrigin $origem, ?User $autor, string $texto, CarbonImmutable $quando): void

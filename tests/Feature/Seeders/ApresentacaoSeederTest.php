@@ -2,18 +2,23 @@
 
 namespace Tests\Feature\Seeders;
 
+use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\BotSession;
 use App\Models\Channel;
 use App\Models\Contact;
+use App\Models\Message;
+use App\Models\QuickReply;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Reports\AttendanceReport;
 use App\Services\Setup\SetupState;
 use App\Settings\CompanySettings;
+use Carbon\CarbonImmutable;
 use Database\Seeders\ApresentacaoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -70,6 +75,51 @@ class ApresentacaoSeederTest extends TestCase
         $this->assertSame(1, TicketNote::query()->whereNotNull('user_id')->count());
         $this->assertGreaterThan(0, Ticket::query()->whereHas('tags')->count());
         $this->assertSame(0, User::query()->where('email', 'like', '%@teste.local')->count());
+    }
+
+    public function test_cada_card_da_fila_e_dos_atendimentos_tem_ultima_mensagem_propria_e_natural(): void
+    {
+        $this->seed(ApresentacaoSeeder::class);
+
+        $abertos = Ticket::query()->whereIn('status', [TicketStatus::AGUARDANDO, TicketStatus::EM_ATENDIMENTO])->pluck('id');
+        $ultimas = $abertos->map(fn (int $id): Message => Message::query()->where('ticket_id', $id)->orderByDesc('sent_at')->orderByDesc('id')->firstOrFail());
+
+        $this->assertCount(20, $ultimas);
+        $this->assertCount(20, $ultimas->pluck('body')->unique(), 'A prévia de cada card é diferente das outras.');
+        $this->assertSame(0, $ultimas->filter(fn (Message $m): bool => str_contains($m->body, 'Seu protocolo') || str_contains($m->body, 'ainda estou aguardando'))->count());
+        $esperando = Ticket::query()->where('status', TicketStatus::AGUARDANDO)->pluck('id');
+        $this->assertSame(14, $ultimas->filter(fn (Message $m): bool => $esperando->contains($m->ticket_id) && $m->direction === MessageDirection::IN)->count(), 'Quem espera tem a mensagem do cliente por último.');
+    }
+
+    public function test_a_entrada_na_fila_grava_a_transferencia_com_o_setor_de_destino(): void
+    {
+        $this->seed(ApresentacaoSeeder::class);
+
+        $eventos = TicketEvent::query()->where('type', 'transferred')->get();
+
+        $this->assertGreaterThanOrEqual(20, $eventos->count());
+        $this->assertSame(0, $eventos->filter(fn (TicketEvent $e): bool => ! is_int($e->payload['to_sector'] ?? null) || ($e->payload['from_sector'] ?? null) === $e->payload['to_sector'])->count());
+    }
+
+    public function test_cria_as_cinco_respostas_rapidas(): void
+    {
+        $this->seed(ApresentacaoSeeder::class);
+
+        $this->assertSame(['boleto', 'encerrar', 'pix', 'prazo', 'saudacao'], QuickReply::query()->orderBy('shortcut')->pluck('shortcut')->all());
+    }
+
+    public function test_a_equipe_tem_sla_de_hoje_variado_e_alguem_atrasado(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 14:00', config()->string('app.display_timezone')));
+        $this->seed(ApresentacaoSeeder::class);
+
+        // A mesma janela da tela Equipe: o dia de Brasília, com os limites no fuso do banco.
+        $agora = CarbonImmutable::now(config()->string('app.display_timezone'));
+        $porNome = collect(app(AttendanceReport::class)->for($agora->startOfDay()->setTimezone(config()->string('app.timezone')), $agora->setTimezone(config()->string('app.timezone')), CompanySettings::slaMinutes())['by_agent'])->keyBy('name');
+
+        $this->assertEqualsWithDelta(80, $porNome['Bruno Lima']['sla_percent'], 4);
+        $this->assertEqualsWithDelta(92, $porNome['Fernanda Costa']['sla_percent'], 4);
+        $this->assertEquals(100, $porNome['Camila Ferreira']['sla_percent']);
     }
 
     public function test_gera_30_dias_de_encerrados_com_sla_perto_da_meta_e_sem_domingo(): void
