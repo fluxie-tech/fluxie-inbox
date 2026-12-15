@@ -75,6 +75,17 @@ class InboxClosedTabTest extends TestCase
             ->assertDontSee('Outro Setor');
     }
 
+    public function test_evento_de_atualizacao_na_aba_mostra_o_chamado_encerrado_depois(): void
+    {
+        $this->closed('Ja Encerrado');
+
+        $queue = $this->queue()->set('tab', 'encerrados')->dispatch('contact-saved')->assertSee('Ja Encerrado')->assertDontSee('Encerrado Agora');
+
+        $this->closed('Encerrado Agora');
+
+        $queue->dispatch('contact-saved')->assertSee('Encerrado Agora');
+    }
+
     public function test_ticket_importado_nao_aparece_na_aba(): void
     {
         $this->closed('Atendido Hoje');
