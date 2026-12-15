@@ -26,7 +26,7 @@ deste arquivo só avisa se a PR tiver o rótulo `regua-aprovada`, posto pelo don
 | Tipos PHP | PHPStan nível `max` com Larastan e as regras de camada (PHPat) em `app/`, `bootstrap/app.php`, `config/`, `database/`, `routes/`, `tests/Architecture/` | Erro de tipo e camada violada aparecem antes do teste | `composer types:check` | fim da tarefa, CI |
 | Complexidade | PHPMD em `app/` com o `phpmd.xml` | Método grande demais é onde o bug se esconde | `composer complexity` | CI |
 | Testes PHP | Suíte toda verde | Regra de negócio provada | `php artisan test --parallel`; no fim da tarefa só os testes ligados ao que mudou | fim da tarefa (afetados), CI (todos) |
-| Cobertura do projeto | No mínimo 80 % | Piso histórico; o valor real (abaixo) é muito maior | `composer coverage` (`--min=80`) | CI |
+| Cobertura do projeto | No mínimo 97 % | Catraca rumo a 100 % (`docs/specs/cobertura-100.md`): sobe para o total medido após cada PR | `composer coverage` (`--min=97`) | CI |
 | Testes JS | Verdes | Funções puras do front provadas | `node --test tests/js` | CI |
 | Segredos | Nenhum achado | Repositório público | `gitleaks git --redact` no histórico | edição (commits do branch e o não commitado), CI (histórico todo) |
 | Dependências | Nada com aviso conhecido; dependency-review barra alta ou crítica no PR | Fonte externa: banco de vulnerabilidades | `composer security:audit`, `actions/dependency-review-action` | CI |
