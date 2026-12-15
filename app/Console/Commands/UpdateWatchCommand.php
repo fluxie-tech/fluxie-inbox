@@ -13,6 +13,7 @@ use App\Services\Update\Version;
 use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\Notification;
+use LogicException;
 use Throwable;
 
 /**
@@ -45,7 +46,9 @@ class UpdateWatchCommand extends Command
         match ($update->status) {
             UpdateStatus::Conferindo, UpdateStatus::Backup => $minutes > 20 && $apply->fail($update, 'A atualização parou no meio e foi encerrada. Nada mudou no Coolify.'),
             UpdateStatus::Aplicando => $minutes > 5 && $apply->revert($update, 'A gravação no Coolify não terminou a tempo.'),
-            default => $this->watchRestart($update, $apply, $running, $pending, $minutes), // `open()` só devolve estados abertos: o que sobra é `reiniciando`
+            UpdateStatus::Reiniciando => $this->watchRestart($update, $apply, $running, $pending, $minutes),
+            // `open()` só devolve estados abertos; um estado novo sem braço aqui falha alto (UnhandledMatchError) em vez de cair no reinício.
+            UpdateStatus::Concluida, UpdateStatus::Falhou, UpdateStatus::Revertida => throw new LogicException('Estado fechado não é vigiado.'),
         };
     }
 

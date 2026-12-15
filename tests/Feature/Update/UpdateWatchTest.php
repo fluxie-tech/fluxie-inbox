@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -218,6 +219,24 @@ class UpdateWatchTest extends TestCase
         $this->watch();
 
         Http::assertNotSent(fn (Request $r): bool => str_contains($r->url(), '/restart') || $r->method() === 'DELETE');
+    }
+
+    public function test_estado_fechado_entregue_ao_vigia_falha_alto_e_nao_mexe_na_atualizacao(): void
+    {
+        $this->at(UpdateStatus::Reiniciando, 1);
+        // Simula uma regressão de `open()`: a linha chega ao vigia já fechada.
+        SystemUpdate::retrieved(fn (SystemUpdate $u) => $u->status = UpdateStatus::Concluida);
+        $this->fakeWorld();
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Estado fechado não é vigiado.');
+
+        try {
+            $this->artisan('app:update-watch');
+        } finally {
+            SystemUpdate::flushEventListeners();
+            $this->assertSame(UpdateStatus::Reiniciando, $this->update->refresh()->status);
+        }
     }
 
     public function test_sem_atualizacao_aberta_nao_faz_nada(): void
