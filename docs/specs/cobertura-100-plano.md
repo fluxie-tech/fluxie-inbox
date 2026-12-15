@@ -15,9 +15,9 @@ comportamento e testando o resto pelo comportamento observável. Depois, medir q
 | Nenhuma porta nova (resultado da 4.0) | fake do Laravel ou seam existente alcança todas as bordas; porta só se uma tarefa provar o contrário (pede decisão) |
 | Fakes do Laravel: `Http`, `Process`, `Storage` (disco Mockery parcial, `Storage::build` com `root` num arquivo), `Sleep`, `Exceptions`, `DB::extend` | padrão já usado em `RunBackupTest`; sem camada nova |
 | Catraca do `--min` | após cada fase com CI verde, `--min` sobe para o total medido arredondado para baixo; apertar é livre |
-| Medição pelo CI | instalar pcov na máquina foi negado; cada medição é um run do job `tests` |
+| Medição local com pcov, confirmada pelo CI | pcov instalado na máquina em 15/12 (liberado pelo dono); o CI continua sendo o número oficial |
 | Uma branch `test/cobertura-100`, um commit por tarefa, PR em rascunho | o CI da PR mede a cobertura a cada push; merge pelo dono |
-| Quem executa | Sonnet codifica, Haiku pesquisa, Opus planeja e revisa; esforço mínimo que resolve. Subagentes não comitam |
+| Quem executa | Sonnet codifica, Haiku pesquisa, Opus planeja e revisa; esforço mínimo que resolve. Até três Sonnet em paralelo, cada um com banco de teste próprio (`fluxie_test_a/b/c`) e arquivos disjuntos, comitando só os próprios arquivos (`git commit -- <arquivos>`), sem push |
 
 ## Regras fixas
 
@@ -30,15 +30,16 @@ comportamento e testando o resto pelo comportamento observável. Depois, medir q
 
 | Tarefa | Status |
 |---|---|
-| 0.1 pcov local | **bloqueada** (instalação negada; medição fica no CI) |
+| 0.1 pcov local | **feita** (pcov 1.0.12 no PHP 8.5 da máquina, liberado pelo dono em 15/12) |
 | 0.2 catraca 97 | **feita** (commit 61c02788, `--min=97`) |
 | 4.0 desenho das portas | **feita** (nenhuma porta) |
-| Fase 1 | **em andamento** |
+| 1.1, 1.2, 1.3 | **feitas** (commit da fase 1; `usleep` ficou para a 4.1c) |
+| 1.4 | DevCommands em andamento |
 | Demais | pendentes |
 
 ## Fase 0: medir
 
-### 0.1 pcov no laço local — bloqueada
+### 0.1 pcov no laço local — feita
 
 **Descrição:** Medir cobertura na máquina sem esperar o CI.
 
@@ -447,6 +448,14 @@ comportamento e testando o resto pelo comportamento observável. Depois, medir q
 ### Checkpoint fase 5
 - [ ] MSI e ramos gravados · dono decide se viram gate
 
+## Bugs achados (viram PR própria, fora desta)
+
+- `Mp4Size::boxHeader`: MP4 que termina num cabeçalho de caixa com tamanho 1 e menos de 8 bytes depois faz `unpack('J', ...)` lançar `ErrorException` não capturada (achado na 4.2b).
+- `RestoreSource`: antes, falha de `fopen`/cópia subia como `ErrorException` (500, temporário no disco); a 4.1a passou a dar a mensagem ao admin e limpar. Mudança prevista pela decisão 3; citada na PR #253.
+
+- `SaveCloseReason::delete`: na corrida (motivo usado entre a conferência e o delete) o Postgres devolve `23001` (restrict_violation), não `23503`; vira `QueryException` em vez de "já foi usado". A linha 69 só fica coberta com a correção (aceitar `23001`) — achado na 3.3.
+- `AttachmentRules::inspect`: temporário do Livewire sumido faz o `finfo` lançar `ErrorException` (só visto em teste, não confirmado em uso real).
+
 ## Riscos
 
 | Risco | Impacto | Mitigação |
@@ -462,9 +471,8 @@ comportamento e testando o resto pelo comportamento observável. Depois, medir q
 
 ## Perguntas em aberto
 
-- Tentar pcov de novo (imagem de teste no `compose.yaml`) ou seguir só com o CI?
 - Infection aceita o PHPUnit 12.5 e o banco por worker? (conferir na 5.1)
-- Merge: uma PR grande ao fim ou fatiar a branch por fase para o dono revisar?
+- Merge: uma PR grande ao fim (#253, em rascunho) ou fatiar a branch por fase para o dono revisar?
 
 ## Revisão e entrega
 
