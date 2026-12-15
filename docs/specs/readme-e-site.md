@@ -1,6 +1,6 @@
 # Spec: README de vitrine e site de documentação (V1)
 
-Status: proposta, aguardando aprovação do dono.
+Status: implementada (PR #248 e #250, 15/12/2026). Pendências no fim.
 Origem: pedido de 15/12/2026 (`docs/prompt-readme-e-site.md`, não versionado). A intenção confirmada lá não se reabre aqui.
 
 ## Objetivo
@@ -257,3 +257,17 @@ Links das duas PRs, lista das imagens geradas, passo manual da imagem social e o
 4. **Ferramentas liberadas:** ffmpeg e gifski pelo winget; opentype.js por `npx`, só na máquina.
 
 Nenhuma pergunta em aberto.
+
+## Pendências (15/12/2026)
+
+Decisão do dono: ficam anotadas aqui, sem nova rodada agora.
+
+- **Capturas:** `auditoria-*` mostra ações da própria sessão de captura (IP 127.0.0.1, três backups seguidos); `automacao-*` está
+  cortada à direita (com o fluxo inteiro o texto dos blocos fica ilegível); `sistema-claro` mostra uma versão de desenvolvimento, sem o
+  botão Atualizar. Refazer na próxima leva.
+- **Captura automatizada:** comando ou workflow que refaça a leva (fora do escopo da V1; hoje o método está no `CONTRIBUTING.md`).
+- **Seeder:** o limite de sábado (último atendimento até 12h) do `ApresentacaoSeeder` não tem teste.
+- **Site:** a publicação disparada por Release (`disparar-na-main` no `docs.yml`) só roda na próxima Release estável; conferir que a página
+  Novidades atualiza. O `docs:dev` com o vite 6.4.6 forçado por `overrides` não foi testado (só o build).
+- **Imagem social:** envio manual pelo dono em Settings → General → Social preview (`site/public/imagens/social.png`).
+- **Senha vazada:** registrada em `docs/security.md`, Decisões em aberto.
