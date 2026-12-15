@@ -237,6 +237,19 @@ class AttendanceReportTest extends TestCase
         $this->assertSame(1, $report['overdue'], 'só o ticket que estourou o vencimento do SLA conta');
     }
 
+    public function test_quem_espera_traz_o_inicio_da_espera_e_o_vencimento_de_cada_ticket(): void
+    {
+        $this->seedTickets();
+
+        $prazos = [];
+
+        foreach ($this->report()['waiting'] as $row) {
+            $prazos[$row['since']->format('H:i')] = $row['due']->format('H:i');
+        }
+
+        $this->assertSame('11:40', $prazos['11:30']);
+    }
+
     public function test_ticket_importado_nao_entra_no_relatorio_de_atendimento(): void
     {
         $this->seedTickets();

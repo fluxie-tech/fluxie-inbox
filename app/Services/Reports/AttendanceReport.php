@@ -248,19 +248,18 @@ class AttendanceReport
             $tickets = $tickets->concat($near->with(['contact', 'sector', 'assignee'])->orderBy('sla_due_at')->orderBy('id')->limit(self::WAITING_LIMIT - $tickets->count())->get());
         }
 
+        // As duas colunas vêm preenchidas pelos escopos (`scopeAwaiting` e o filtro por `sla_due_at`); o filter só estreita o tipo.
+        $since = $tickets->mapWithKeys(fn (Ticket $ticket): array => [$ticket->id => $ticket->waiting_since])->filter();
+        $due = $tickets->mapWithKeys(fn (Ticket $ticket): array => [$ticket->id => $ticket->sla_due_at])->filter();
         $rows = [];
 
         foreach ($tickets as $ticket) {
-            if ($ticket->waiting_since === null || $ticket->sla_due_at === null) {
-                continue;
-            }
-
             $rows[] = [
                 'contact' => $ticket->contact?->label() ?? '—',
                 'sector' => $ticket->sector?->name,
                 'agent' => $ticket->assignee?->name,
-                'since' => $ticket->waiting_since,
-                'due' => $ticket->sla_due_at,
+                'since' => $since[$ticket->id],
+                'due' => $due[$ticket->id],
                 'state' => $ticket->slaState($now) ?? 'perto',
             ];
         }

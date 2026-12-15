@@ -123,15 +123,9 @@ final class SlaClock
 
         $warn = self::warnSeconds(intdiv($seconds, 60));
 
-        foreach ($tickets as $ticket) {
-            $since = $ticket->waiting_since;
-
-            if ($since === null) {
-                continue;
-            }
-
+        foreach ($tickets->mapWithKeys(fn (Ticket $ticket): array => [$ticket->id => $ticket->waiting_since])->filter() as $id => $since) {
             // A espera tem de ser a mesma de quando o vencimento foi calculado: se acabou ou recomeçou no meio, não grava.
-            $scheduled += $this->open()->whereKey($ticket->id)->where('waiting_since', $since)->whereNull('sla_due_at')->update([
+            $scheduled += $this->open()->whereKey($id)->where('waiting_since', $since)->whereNull('sla_due_at')->update([
                 'sla_warn_at' => $hours->addBusinessSeconds($since, $warn),
                 'sla_due_at' => $hours->addBusinessSeconds($since, $seconds),
             ]);

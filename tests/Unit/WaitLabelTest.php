@@ -26,6 +26,15 @@ class WaitLabelTest extends TestCase
         $this->assertSame($text, WaitLabel::narrow($now->subSeconds($seconds), $now));
     }
 
+    public function test_duracao_vai_da_abertura_ao_encerramento_e_fica_vazia_enquanto_aberto(): void
+    {
+        $opened = CarbonImmutable::parse('2026-11-07 12:00:00');
+
+        $this->assertSame('', WaitLabel::duration($opened, null));
+        $this->assertSame('< 1 min', WaitLabel::duration($opened, $opened->addSeconds(30)));
+        $this->assertSame('5 h', WaitLabel::duration($opened, $opened->addHours(5)));
+    }
+
     public function test_o_cabecalho_da_conversa_diz_a_espera_e_o_prazo_do_sla(): void
     {
         $now = CarbonImmutable::parse('2026-11-07 12:00:00');
