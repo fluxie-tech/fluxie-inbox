@@ -477,7 +477,7 @@ não dependem do ambiente.
 
 | # | Tarefa | Critérios | Quem | Status |
 |---|---|---|---|---|
-| 6.0 | Investigar os dois testes intermitentes (`LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot` em ordem aleatória; `TranscriptTest::test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio`) | causa achada e corrigida; passa em `--order-by=random` repetido | Sonnet | pendente |
+| 6.0 | Investigar os dois testes intermitentes (`LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot` em ordem aleatória; `TranscriptTest::test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio`) | causa achada e corrigida; passa em `--order-by=random` repetido | Sonnet | feita (a76cc683); causas: handle de stream preso pelo Mockery no Windows (LiveEffectsTest) e nome do faker com apóstrofo (TranscriptTest); nenhum bug de produção |
 | 6.A1 | "Não redesenha" pela API pública `assertRenderSkipped()` no lugar de `effects['html']` | tirar um `skipRender()` derruba o caso; nenhum teste lê `effects['html']` | Sonnet | feita (d6e2e5b1); o assertArrayNotHasKey do caso que já existia na main ficou, com assertRenderSkipped ao lado (asserção da main não sai) |
 | 6.A2 | Apagar o caso "Encerrados sempre redesenha"; redesenho provado pelo que aparece (`assertSee`) | nenhum teste exige redesenho | Sonnet | feita (d6e2e5b1) |
 | 6.A3 | Regra na spec: pular render é desempenho declarado, conferido só com `assertRenderSkipped()`; nunca se confere que redesenhou nem quantas vezes | spec e regras fixas atualizadas | Sonnet | feita (5de9cd6a) |

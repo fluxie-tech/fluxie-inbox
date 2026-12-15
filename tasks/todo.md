@@ -63,7 +63,7 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [ ] Investigar os dois testes intermitentes (`LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot` e `TranscriptTest::test_modo_leitura_so_com_evento_de_sistema_mostra_o_estado_vazio`)
 
 ## Fase 6: 100 % real
-- [ ] 6.0 Testes intermitentes (LiveEffectsTest em ordem aleatória, TranscriptTest)
+- [x] 6.0 Testes intermitentes (LiveEffectsTest em ordem aleatória, TranscriptTest) (a76cc683)
 - [x] 6.A1 assertRenderSkipped() no lugar de effects['html'] (d6e2e5b1)
 - [x] 6.A2 Apagar "Encerrados sempre redesenha"; redesenho pelo que aparece (d6e2e5b1)
 - [x] 6.A3 Regra de render na spec (5de9cd6a)
