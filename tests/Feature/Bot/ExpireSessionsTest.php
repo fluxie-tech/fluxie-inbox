@@ -17,6 +17,7 @@ use App\Models\WorkflowVersion;
 use App\Services\Bot\BotEngine;
 use App\Services\Bot\LiveSessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -87,6 +88,24 @@ class ExpireSessionsTest extends TestCase
         });
 
         $this->artisan('app:expire-bot-sessions')->assertSuccessful();
+    }
+
+    /** O job do bot está processando uma resposta do cliente agora: a varredura não passa por cima, e pega a sessão na próxima rodada. */
+    public function test_sessao_com_o_ticket_travado_pelo_bot_fica_para_a_proxima_rodada(): void
+    {
+        $session = $this->botSession('-1 minute');
+        $lock = Cache::lock('bot-ticket-'.$session->ticket_id, 120);
+        $this->assertTrue($lock->get());
+
+        $this->artisan('app:expire-bot-sessions')->expectsOutput('Sessões encaminhadas por silêncio: 0')->assertSuccessful();
+
+        $this->assertSame(BotSession::ACTIVE, $session->fresh()?->state);
+        $this->assertSame(0, TicketEvent::query()->where('ticket_id', $session->ticket_id)->where('type', 'bot_handoff')->count());
+
+        $lock->release();
+        $this->artisan('app:expire-bot-sessions')->assertSuccessful();
+
+        $this->assertSame(BotSession::TRANSFERRED, $session->fresh()?->state);
     }
 
     /** Ticket 31: assumido pelo painel antes de o cliente escolher o setor; o prazo do menu não pode tirá-lo de quem assumiu. */

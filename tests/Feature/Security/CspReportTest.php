@@ -143,6 +143,18 @@ class CspReportTest extends TestCase
         $this->assertSame(10, AuditLog::query()->count());
     }
 
+    public function test_relatorio_sem_diretiva_nao_grava_nada(): void
+    {
+        $semDiretiva = json_encode(['csp-report' => ['blocked-uri' => 'https://evil.test/p.png', 'document-uri' => 'https://app.test/inbox']], JSON_THROW_ON_ERROR);
+        $diretivaVazia = json_encode(['csp-report' => ['effective-directive' => '', 'blocked-uri' => 'https://evil.test/p.png']], JSON_THROW_ON_ERROR);
+
+        $this->report($semDiretiva)->assertNoContent();
+        $this->report($diretivaVazia)->assertNoContent();
+        $this->report(json_encode([['type' => 'csp-violation', 'body' => ['blockedURL' => 'https://evil.test/p.png']]], JSON_THROW_ON_ERROR), 'application/reports+json')->assertNoContent();
+
+        $this->assertSame(0, AuditLog::query()->count());
+    }
+
     public function test_texto_de_mais_de_255_caracteres_sai_cortado(): void
     {
         $this->report($this->classic('https://evil.test/'.str_repeat('x', 400)))->assertNoContent();

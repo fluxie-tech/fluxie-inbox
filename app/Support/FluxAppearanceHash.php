@@ -21,8 +21,13 @@ final class FluxAppearanceHash
 
     private static function compute(): string
     {
-        $html = AssetManager::fluxAppearance(); // a mesma string que `@fluxAppearance` imprime; sem Blade::render (grava arquivo a cada chamada)
+        // a mesma string que `@fluxAppearance` imprime; sem Blade::render (grava arquivo a cada chamada)
+        return self::fromHtml(AssetManager::fluxAppearance());
+    }
 
+    /** O hash CSP do conteúdo do primeiro `<script>` do HTML; sem script, recusa em vez de liberar nada. */
+    public static function fromHtml(mixed $html): string
+    {
         if (! is_string($html) || preg_match('/<script[^>]*>(.*?)<\/script>/s', $html, $m) !== 1) {
             throw new RuntimeException('O Flux não imprime mais um script inline em @fluxAppearance; revisar a CSP.');
         }

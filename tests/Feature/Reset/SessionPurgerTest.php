@@ -18,7 +18,7 @@ class SessionPurgerTest extends TestCase
         [$a, $b] = [Str::random(40), Str::random(40)];
         $redis = Mockery::mock(PredisConnection::class);
         $redis->shouldReceive('scan')->once()->with(Mockery::on(fn ($cursor) => $cursor === '0'), Mockery::any())->andReturn(['17', ['dbp-cp-'.$a, 'dbp-cp-restore-database', 'dbp-queues:history', 'dbp-cp-'.Str::random(39)]]);
-        $redis->shouldReceive('scan')->once()->with('17', Mockery::any())->andReturn([0, ['cp-'.$b, 'dbp-cp-'.Str::random(41)]]);
+        $redis->shouldReceive('scan')->once()->with('17', Mockery::any())->andReturn([0, ['cp-'.$b, 'dbp-cp-'.Str::random(41), 12345, null]]);
         $redis->shouldReceive('del')->once()->with('cp-'.$a);
         $redis->shouldReceive('del')->once()->with('cp-'.$b);
 
