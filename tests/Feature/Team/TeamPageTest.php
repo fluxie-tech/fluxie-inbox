@@ -42,6 +42,17 @@ class TeamPageTest extends TestCase
         Livewire::actingAs($atendente)->test(Index::class)->assertForbidden();
     }
 
+    public function test_reconexao_do_websocket_traz_quem_entrou_enquanto_estava_fora(): void
+    {
+        $tela = Livewire::actingAs($this->user(UserRole::SUPERVISOR))->test(Index::class);
+        $nova = User::factory()->create(['name' => 'Nova Atendente']);
+        $this->assertNull($tela->viewData('members')->firstWhere('id', $nova->id));
+
+        $tela->dispatch('realtime-reconnected');
+
+        $this->assertNotNull($tela->viewData('members')->firstWhere('id', $nova->id));
+    }
+
     public function test_supervisor_e_admin_veem_todos_os_ativos(): void
     {
         $admin = $this->user(UserRole::ADMIN);

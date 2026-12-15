@@ -73,6 +73,19 @@ class ChannelsScreenTest extends TestCase
             ->assertSee('Numero 2');
     }
 
+    public function test_canal_apagado_em_outro_cartao_sai_da_lista(): void
+    {
+        $fica = Channel::factory()->create(['waha_session' => 'fica']);
+        $sai = Channel::factory()->create(['waha_session' => 'sai']);
+        $tela = Livewire::actingAs($this->admin())->test(Channels::class);
+        $this->assertCount(2, $tela->viewData('channels'));
+
+        $sai->delete();
+        $tela->dispatch('channel-deleted');
+
+        $this->assertSame([$fica->id], $tela->viewData('channels')->modelKeys());
+    }
+
     public function test_adiciona_segundo_canal_pelo_nome_da_sessao(): void
     {
         Channel::factory()->create(['waha_session' => 'um']);
