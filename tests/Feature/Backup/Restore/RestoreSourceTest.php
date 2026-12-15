@@ -14,19 +14,7 @@ use Tests\TestCase;
 
 class RestoreSourceTest extends TestCase
 {
-    /** No S3 o SDK fecha o stream de origem ao terminar o envio: guardar o arquivo enviado não pode quebrar por isso. */
-    public function test_guardar_o_envio_aceita_disco_que_fecha_o_stream(): void
-    {
-        $local = tempnam(sys_get_temp_dir(), 'dump');
-        file_put_contents($local, 'PGDMP');
-        $disk = Mockery::mock(Filesystem::class);
-        $disk->shouldReceive('writeStream')->once()->andReturnUsing(fn (string $path, $stream): bool => fclose($stream));
-        Storage::set(config()->string('backup.disk'), $disk);
-
-        $this->assertStringStartsWith('upload:', app(RestoreSource::class)->storeUpload($local));
-
-        unlink($local);
-    }
+    private const UPLOAD = 'upload:01arz3ndektsv4rrffq69g5fav';
 
     private string $tmp;
 
@@ -47,7 +35,19 @@ class RestoreSourceTest extends TestCase
         parent::tearDown();
     }
 
-    private const UPLOAD = 'upload:01arz3ndektsv4rrffq69g5fav';
+    /** No S3 o SDK fecha o stream de origem ao terminar o envio: guardar o arquivo enviado não pode quebrar por isso. */
+    public function test_guardar_o_envio_aceita_disco_que_fecha_o_stream(): void
+    {
+        $local = tempnam(sys_get_temp_dir(), 'dump');
+        file_put_contents($local, 'PGDMP');
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('writeStream')->once()->andReturnUsing(fn (string $path, $stream): bool => fclose($stream));
+        Storage::set(config()->string('backup.disk'), $disk);
+
+        $this->assertStringStartsWith('upload:', app(RestoreSource::class)->storeUpload($local));
+
+        unlink($local);
+    }
 
     /** O disco do bucket real, com o que o teste precisa trocar (o arquivo enviado já está lá). */
     private function bucketWith(callable $configure): void
@@ -105,12 +105,12 @@ class RestoreSourceTest extends TestCase
     public function test_leitura_interrompida_apaga_o_temporario_e_diz_que_nao_leu(): void
     {
         File::ensureDirectoryExists($this->tmp);
-        $this->bucketWith(function ($disk): void {
-            $write = fopen($this->tmp.'/so-escrita.bin', 'wb'); // ler dele falha
-            $disk->shouldReceive('readStream')->andReturn($write);
-        });
+        $write = fopen($this->tmp.'/so-escrita.bin', 'wb'); // ler dele falha
+        $this->bucketWith(fn ($disk) => $disk->shouldReceive('readStream')->andReturn($write));
 
         $this->assertInvalid(fn () => app(RestoreSource::class)->fetch(self::UPLOAD), 'Não foi possível ler o arquivo no bucket.');
+        // O código já fecha o stream que não conseguiu ler; só fecha aqui se ele ficou aberto.
+        is_resource($write) && fclose($write);
         $this->assertSame([], glob($this->tmp.'/restore-*.dump'));
     }
 
