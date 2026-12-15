@@ -20,7 +20,6 @@
     // O Infection força executionOrder=random e a suíte tem dependência de ordem (LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot
     // falhou na rodada inicial, passando sozinho). A ordem padrão reproduz o phpunit.xml do projeto.
     "testFrameworkExtraArgs": "--order-by=default",
-    "threads": 4,
     "timeout": 30,
     "logs": {
         "text": "storage/logs/infection/infection.log",
