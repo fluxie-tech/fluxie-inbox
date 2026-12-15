@@ -22,7 +22,7 @@ Resumo público dos controles do sistema. A segurança de uma instalação tamb�
 - **Webhook do WhatsApp.** Recusa qualquer requisição sem assinatura válida (HMAC SHA-512, comparação em tempo constante) e descarta eventos repetidos.
 - **Autorização.** Toda ação do painel verifica a permissão do usuário, e cada atendente vê só o que o seu perfil e o seu setor permitem.
 - **Login.** Limite de tentativas por e-mail e por IP, só para usuário ativo. Não há cadastro público.
-- **Senhas.** Mínimo de 12 caracteres, com maiúscula, número e símbolo, e checagem de senha vazada em produção.
+- **Senhas.** Mínimo de 12 caracteres, com maiúscula e minúscula, número e símbolo, em produção.
 - **Tempo real.** Os canais privados do painel só atendem usuário ativo.
 - **Segredos.** Arquivos `.env` ficam fora do git, e o repositório não guarda segredo.
 - **Dependências.** `composer audit` e `npm audit` rodam no CI, e o Dependabot abre as atualizações.

@@ -1,11 +1,11 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/public/imagens/banner-escuro.svg">
     <img src="site/public/imagens/banner-claro.svg" alt="Fluxie Inbox">
   </picture>
-</p>
+</h1>
 
-<h3 align="center">Atendimento por WhatsApp no seu servidor, sem ninguém esquecido na fila.</h3>
+<p align="center"><strong>Atendimento por WhatsApp no seu servidor, sem ninguém esquecido na fila.</strong></p>
 
 <p align="center">
   <a href="docs/deploy.md">Instalação</a> ·
@@ -68,7 +68,7 @@ O painel é o mesmo para todos; o que cada pessoa vê depende do papel.
 - **Canais:** conecta o número lendo o QR no WhatsApp.
 - **Setores, horário de atendimento, empresa e usuários.**
 - **Backup e restauração** pela tela, com download dos arquivos.
-- **Atualização pelo app:** o botão **Atualizar** aparece quando há versão nova.
+- **Atualização pelo app:** depois de ligar o Coolify ao app (um token de API em **Configuração → Sistema**), o botão **Atualizar** aparece quando há versão nova.
 
 ## Galeria
 
@@ -142,7 +142,7 @@ Você precisa de um servidor com Docker rodando o [Coolify](https://coolify.io/)
 2. Baixe o `docker-compose.yml` anexado à [Release mais recente](https://github.com/fluxie-tech/fluxie-inbox/releases) e cole o conteúdo no editor do Service.
 3. No serviço `app`, informe o domínio (`https://seu.dominio`). Só o `app` recebe domínio. Deixe **Connect to Predefined Network** desligado.
 4. Faça o deploy e espere todos os serviços ficarem saudáveis.
-5. Abra `https://seu.dominio` e digite o código de instalação (Coolify → Service → Environment → `SERVICE_PASSWORD_SETUP`). Crie o administrador e siga os primeiros passos: empresa, segmento e canal.
+5. Abra `https://seu.dominio` e digite o código de instalação (Coolify → Service → Environment → `SERVICE_PASSWORD_SETUP`). Crie o administrador (senha de no mínimo 12 caracteres) e siga os primeiros passos: empresa, segmento e canal.
 6. No canal, leia o QR no WhatsApp e confirme que ele fica **Conectado**.
 
 > [!IMPORTANT]
@@ -239,7 +239,7 @@ Reporte vulnerabilidade em privado, pelo [aviso privado do GitHub](https://githu
 
 ## Histórico de estrelas
 
-<a href="https://github.com/fluxie-tech/fluxie-inbox/stargazers">
+<a href="https://star-history.com/#fluxie-tech/fluxie-inbox&amp;Date">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=fluxie-tech/fluxie-inbox&amp;type=Date&amp;theme=dark">
     <img src="https://api.star-history.com/svg?repos=fluxie-tech/fluxie-inbox&amp;type=Date" alt="Gráfico do histórico de estrelas do Fluxie Inbox" width="600">
