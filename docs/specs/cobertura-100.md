@@ -51,8 +51,9 @@ cenário) e `tests/Feature/Backup/RunBackupTest.php` (falha de disco com disco M
   commit; ler o `CONSTRAINTS.md` e o `REVIEW.md`.
 - **Perguntar antes:** apagar algo fora da lista das decisões; criar porta (interface) nova; nova dependência (Infection é a única prevista);
   mudar workflow do CI além dos jobs semanais da fase 5; mexer no `REVIEW.md`; afrouxar qualquer número do `CONSTRAINTS.md`.
-- **Nunca:** `@codeCoverageIgnore` ou exclusão no `phpunit.xml`; teste pulado; asserção removida; teste que confere marcação HTML ou contagem
-  de render; mudar comportamento de produção sem PR própria.
+- **Nunca:** `@codeCoverageIgnore` ou exclusão no `phpunit.xml`; teste pulado; asserção removida; teste que confere marcação HTML; mudar comportamento de produção sem PR própria.
+  Pular o render é comportamento de desempenho declarado: evento que não muda o que a tela mostra pode ser conferido só com
+  `assertRenderSkipped()`. Nunca se confere que a tela redesenhou nem quantas vezes: isso se prova pelo estado visível.
 
 ## Ponto de partida (medido)
 
