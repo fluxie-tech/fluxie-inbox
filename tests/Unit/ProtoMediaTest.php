@@ -15,4 +15,9 @@ class ProtoMediaTest extends TestCase
         $this->assertSame([null, null], ProtoMedia::dimensions('x'));
         $this->assertSame([null, null], ProtoMedia::dimensions([]));
     }
+
+    public function test_video_inexistente_fica_sem_medida(): void
+    {
+        $this->assertSame([null, null], ProtoMedia::videoFile(sys_get_temp_dir().'/nao-existe-'.uniqid().'.mp4'));
+    }
 }

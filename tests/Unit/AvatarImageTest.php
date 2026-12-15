@@ -68,6 +68,19 @@ class AvatarImageTest extends TestCase
         (new AvatarImage)->fromBinary($content, 256);
     }
 
+    public function test_cabecalho_valido_com_corpo_corrompido_pede_outro_arquivo(): void
+    {
+        // Assinatura PNG e IHDR 40x40 válidos (o tipo e o tamanho passam), mas sem dados de imagem.
+        $png = "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.pack('NN', 40, 40)."\x08\x02\x00\x00\x00".pack('N', 0).'lixo';
+
+        try {
+            (new AvatarImage)->fromBinary($png, 256);
+            $this->fail('devia recusar a imagem');
+        } catch (InvalidImage $e) {
+            $this->assertSame('Não foi possível ler a imagem. Tente outro arquivo.', $e->getMessage());
+        }
+    }
+
     public function test_arquivo_acima_do_limite_e_recusado(): void
     {
         $this->expectException(InvalidImage::class);
