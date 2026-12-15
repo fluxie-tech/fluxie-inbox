@@ -100,7 +100,10 @@ class LiveEffectsTest extends TestCase
         config(['media.disk' => 'media']);
         Storage::disk('local')->put('bot/catalogo.pdf', 'pdf');
         $media = Mockery::mock(Storage::disk('media'))->makePartial();
-        $media->shouldReceive('writeStream')->andReturn(false);
+        // O Mockery guarda os argumentos da chamada: sem fechar aqui, o stream aberto trava o arquivo (Windows) e o `Storage::fake` do teste seguinte não recria `bot/catalogo.pdf`.
+        $media->shouldReceive('writeStream')->andReturnUsing(function (string $key, $stream): bool {
+            return is_resource($stream) && fclose($stream) && false;
+        });
         Storage::set('media', $media);
         Log::spy();
 
