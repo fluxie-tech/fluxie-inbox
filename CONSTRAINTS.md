@@ -40,7 +40,7 @@ mudar a data registra o motivo aqui.
 
 | Dimensão | Regra | Por quê | Conferido por | Roda em |
 |---|---|---|---|---|
-| Cobertura do que mudou | Linhas alteradas no mínimo 100 % cobertas | O número que a mudança consegue mover; os 80 % do projeto já estão garantidos | `diff-cover` sobre o Cobertura que a suíte do CI já gera (sem rodar duas vezes) | CI (PR) |
+| Cobertura do que mudou | Linhas alteradas no mínimo 100 % cobertas | O número que a mudança consegue mover; o projeto inteiro já está em 100 % | `diff-cover` sobre o Cobertura que a suíte do CI já gera (sem rodar duas vezes) | CI (PR) |
 | Desempenho da página de login | LCP até 2500 ms, CLS até 0.1 | Limites "bom" do Core Web Vitals; o login é a única página sem sessão | Lighthouse contra `https://staging.inbox.fluxie.com.br/login` | CI semanal (segunda) e manual, contra o staging |
 
 Cobertura do que mudou roda no laço local só com pcov (instalado na máquina do dono em 15/12/2026).
@@ -49,7 +49,7 @@ Cobertura do que mudou roda no laço local só com pcov (instalado na máquina d
 
 | Métrica | Hoje | Direção | Fonte |
 |---|---|---|---|
-| Cobertura do projeto | 97,3 % (CI do PR #244, 14/12/2026) | não pode cair mais de 0,5 ponto | log do job `tests` |
+| Cobertura do projeto | 100 % (CI da PR #253, 15/12/2026; mutação nos 125 arquivos cobertos por ela: 0 escapados, Covered MSI 100 %) | não pode cair | log do job `tests` |
 | LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security-scan.yml` |
 | Mutação (MSI) dos módulos protegidos | `app/Services/Bot/Answers`: 100 % (232 mutantes, 15/12/2026, local); o conjunto inteiro, a gravar na primeira rodada do `qualidade-semanal.yml` | não pode cair | artefato `infection-*` e `summary.json` do job `mutacao` |
 | Cobertura de ramos e caminhos | a gravar na primeira rodada | não pode cair | artefato `ramos-*` do job `ramos` (`qualidade-semanal.yml`) |
