@@ -22,6 +22,14 @@ interface ReleaseGitHub {
 const rebaixarTitulos = (html: string) =>
   html.replace(/<(\/?)h([1-6])(?=[\s>])/gi, (_, barra: string, n: string) => `<${barra}h${Math.min(6, Math.max(3, Number(n) + 1))}`)
 
+// Títulos fixos que o GitHub escreve nas notas geradas: em português no site, sem mexer nas Releases.
+const TRADUCOES: [RegExp, string][] = [
+  [/>What(?:'|&#39;|’)s Changed</g, '>O que mudou<'],
+  [/>New Contributors</g, '>Novos contribuidores<'],
+  [/<strong>Full Changelog<\/strong>/g, '<strong>Todas as mudanças</strong>'],
+]
+const traduzir = (html: string) => TRADUCOES.reduce((h, [de, para]) => h.replace(de, para), html)
+
 const API = 'https://api.github.com/repos/fluxie-tech/fluxie-inbox/releases?per_page=50'
 
 export default defineLoader({
@@ -44,7 +52,7 @@ export default defineLoader({
           nome: r.name || r.tag_name,
           data: r.published_at,
           url: r.html_url,
-          html: rebaixarTitulos(r.body_html ?? ''),
+          html: traduzir(rebaixarTitulos(r.body_html ?? '')),
         }))
     } catch (erro) {
       // No CI a página não pode sair vazia em silêncio; localmente o build segue sem a lista.
