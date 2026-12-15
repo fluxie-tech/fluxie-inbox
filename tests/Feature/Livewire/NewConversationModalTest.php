@@ -11,6 +11,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Sector;
+use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Settings\CompanySettings;
@@ -63,6 +64,27 @@ class NewConversationModalTest extends TestCase
             ->assertSet('contactId', $this->contact->id)
             ->assertSet('channelId', $this->channel->id)
             ->assertSet('sectorId', $this->sector->id);
+    }
+
+    public function test_trocar_o_contato_escolhido_volta_para_a_busca(): void
+    {
+        Livewire::actingAs($this->agent)->test(NewConversation::class)
+            ->dispatch('start-conversation', contactId: $this->contact->id)
+            ->assertSet('contactId', $this->contact->id)
+            ->call('clearContact')
+            ->assertSet('contactId', null);
+    }
+
+    public function test_etiqueta_alterada_so_redesenha_a_janela_que_mostra_contatos(): void
+    {
+        Tag::factory()->create(['name' => 'Cliente VIP']);
+        $this->contact->tags()->attach(Tag::query()->where('name', 'Cliente VIP')->sole());
+        $screen = Livewire::actingAs($this->agent)->test(NewConversation::class);
+
+        $this->assertArrayNotHasKey('html', $screen->dispatch('echo-private:inbox,.tags.changed')->effects);
+
+        $screen->set('search', 'Maria');
+        $this->assertArrayHasKey('html', $screen->dispatch('echo-private:inbox,.tags.changed')->effects);
     }
 
     public function test_canal_do_ticket_mais_recente_do_contato_vem_preselecionado(): void

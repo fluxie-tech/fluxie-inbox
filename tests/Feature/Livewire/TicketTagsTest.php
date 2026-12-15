@@ -75,6 +75,17 @@ class TicketTagsTest extends TestCase
         $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['outra' => 1])->assertSee('Chave errada');
     }
 
+    public function test_ticket_updated_que_nao_mudou_as_etiquetas_nao_redesenha(): void
+    {
+        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Sempre igual']));
+        $screen = $this->block();
+
+        $result = $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+
+        $this->assertArrayNotHasKey('html', $result->effects);
+        $result->assertSee('Sempre igual');
+    }
+
     public function test_ticket_id_em_string_do_proprio_ticket_redesenha(): void
     {
         $screen = $this->block();

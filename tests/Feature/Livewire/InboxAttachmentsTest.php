@@ -143,6 +143,26 @@ class InboxAttachmentsTest extends TestCase
         $this->assertTrue($files[1]->exists());
     }
 
+    public function test_subir_sem_arquivo_nao_mexe_na_bandeja_nem_da_erro(): void
+    {
+        $this->inbox()->call('commitUpload', $this->ticket->id)->assertCount('attachments', 0)->assertHasNoErrors();
+    }
+
+    public function test_arquivo_que_mudou_na_bandeja_e_recusado_no_envio_e_o_texto_sai(): void
+    {
+        $component = $this->inbox();
+        $this->attach($component, ['foto.jpg' => self::JPEG]);
+        // O servidor confere o arquivo de novo ao enviar: o conteúdo trocado depois de aceito não passa.
+        file_put_contents($component->get('attachments')[0]->getRealPath(), "MZ\x90\x00\x03\x00\x00\x00");
+
+        $component->set('draft', 'Segue a foto')->call('send')
+            ->assertHasErrors(['attachments' => 'O arquivo foto.jpg não é de um tipo aceito (fotos, PDF, Word, Excel, áudio e vídeo MP4).'])
+            ->assertSet('draft', '');
+
+        $this->assertSame(['Segue a foto'], $this->sent()->pluck('body')->all());
+        $this->assertSame(['text'], $this->sent()->pluck('type')->all());
+    }
+
     public function test_no_maximo_dez_arquivos_por_envio(): void
     {
         $component = $this->inbox();

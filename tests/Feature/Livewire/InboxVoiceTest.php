@@ -3,6 +3,7 @@
 namespace Tests\Feature\Livewire;
 
 use App\Actions\Inbox\ClaimTicket;
+use App\Actions\Inbox\SendComposedMessage;
 use App\Enums\ChannelStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
@@ -16,17 +17,23 @@ use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\AgentRateLimits;
 use App\Services\Inbox\SendOnce;
 use App\Services\Inbox\SendTicketMessage;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Livewire\Livewire;
+use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 use Tests\Unit\OggOpusTest;
 
@@ -331,6 +338,77 @@ class InboxVoiceTest extends TestCase
 
         $this->assertSame(0, $this->sentVoices());
         $this->assertTrue(app(SendOnce::class)->first($this->me, 'k4'));
+    }
+
+    /** Teto de envios estourado: a gravação fica à espera com o erro, nada sai e a chave volta; quem só podia assumir também não assume. */
+    #[DataProvider('quemEnviaVoz')]
+    public function test_voz_acima_do_teto_de_envios_nao_sai_nao_assume_e_avisa(bool $soPodiaAssumir): void
+    {
+        if ($soPodiaAssumir) {
+            $sector = Sector::factory()->create();
+            $this->me->sectors()->attach($sector);
+            $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
+        }
+        config(['security.send_message_per_minute' => 1]);
+        $this->assertTrue(app(AgentRateLimits::class)->reserveSends($this->me, 1));
+
+        $this->inbox()->set('voice', $this->ogg())->call('sendVoice', $this->ticket->id, null, false, 'k5')
+            ->assertReturned(fn ($retorno) => $retorno === false)
+            ->assertHasErrors(['voice' => SendComposedMessage::RATE_ERROR]);
+
+        $this->assertSame($soPodiaAssumir ? null : $this->me->id, $this->ticket->fresh()?->assigned_user_id);
+        $this->assertSame(0, $this->sentVoices());
+        $this->assertTrue(app(SendOnce::class)->first($this->me, 'k5'));
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function quemEnviaVoz(): array
+    {
+        return ['dono do ticket' => [false], 'quem só podia assumir' => [true]];
+    }
+
+    /** O servidor confere o arquivo de novo na hora de gravar: o que mudou depois da primeira conferência vira erro na gravação. */
+    public function test_voz_cujo_arquivo_muda_no_meio_do_envio_mostra_o_erro_da_gravacao(): void
+    {
+        $sector = Sector::factory()->create();
+        $this->me->sectors()->attach($sector);
+        $this->ticket->update(['assigned_user_id' => null, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $sector->id]);
+        $component = $this->inbox()->set('voice', $this->ogg());
+        $path = $component->get('voice')->getRealPath();
+
+        // Corrida real: o arquivo é trocado no banco do assumir, que roda entre a conferência do arquivo e a gravação.
+        $swapped = false;
+        DB::listen(function (QueryExecuted $query) use (&$swapped, $path): void {
+            if (! $swapped && str_starts_with($query->sql, 'update "tickets"')) {
+                $swapped = file_put_contents($path, self::WEBM) !== false;
+            }
+        });
+
+        $component->call('sendVoice', $this->ticket->id, null, false, 'k6')
+            ->assertReturned(fn ($retorno) => $retorno === false)
+            ->assertHasErrors(['voice' => 'A gravação audio.ogg não é OGG/Opus mono. Grave de novo no Chrome, Edge ou Firefox.']);
+
+        $this->assertTrue($swapped);
+        $this->assertSame(0, $this->sentVoices());
+        $this->assertTrue(app(SendOnce::class)->first($this->me, 'k6'));
+    }
+
+    public function test_disco_que_recusa_a_gravacao_libera_a_chave_e_deixa_o_erro_chegar(): void
+    {
+        $partial = Mockery::mock(Storage::disk('local'))->makePartial();
+        $partial->shouldReceive('putFileAs')->andReturn(false);
+        Storage::set('local', $partial);
+        $component = $this->inbox()->set('voice', $this->ogg());
+
+        try {
+            $component->call('sendVoice', $this->ticket->id, null, false, 'k7');
+            $this->fail('o disco recusou: a chamada devia lançar');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Não foi possível guardar o arquivo no servidor.', $e->getMessage());
+        }
+
+        $this->assertSame(0, $this->sentVoices());
+        $this->assertTrue(app(SendOnce::class)->first($this->me, 'k7'));
     }
 
     public function test_pergunta_concorrente_nao_gasta_a_chave(): void

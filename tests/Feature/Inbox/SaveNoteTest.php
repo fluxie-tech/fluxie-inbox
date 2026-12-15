@@ -55,6 +55,21 @@ class SaveNoteTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_nota_acima_do_teto_de_envios_e_recusada_com_aviso(): void
+    {
+        config(['security.send_message_per_minute' => 1]);
+        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->ticket($me);
+        $screen = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
+
+        $screen->set('draft', 'primeira')->call('saveNote')->assertHasNoErrors();
+        $screen->set('draft', 'segunda')->call('saveNote')
+            ->assertHasErrors(['draft' => 'Você está enviando mensagens rápido demais. Aguarde alguns segundos.'])
+            ->assertSet('draft', 'segunda');
+
+        $this->assertSame(['primeira'], TicketNote::query()->where('ticket_id', $ticket->id)->pluck('body')->all());
+    }
+
     public function test_nota_vazia_ou_longa_demais_e_recusada(): void
     {
         $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
