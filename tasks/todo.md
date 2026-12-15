@@ -67,7 +67,7 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [x] 6.A1 assertRenderSkipped() no lugar de effects['html'] (d6e2e5b1)
 - [x] 6.A2 Apagar "Encerrados sempre redesenha"; redesenho pelo que aparece (d6e2e5b1)
 - [x] 6.A3 Regra de render na spec (5de9cd6a)
-- [ ] 6.C1 As 4 linhas só do CI sem depender do ambiente
+- [x] 6.C1 As 4 linhas só do CI sem depender do ambiente (c6d5eef)
 - [ ] 6.B1 Infection: source app/, lista, dry-run
 - [ ] 6.B2 Rodada real em worktree congelada
 - [ ] 6.B3 Zero sobreviventes nas linhas cobertas pela branch; Covered MSI ≥ 95 %
