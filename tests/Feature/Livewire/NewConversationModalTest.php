@@ -81,10 +81,11 @@ class NewConversationModalTest extends TestCase
         $this->contact->tags()->attach(Tag::query()->where('name', 'Cliente VIP')->sole());
         $screen = Livewire::actingAs($this->agent)->test(NewConversation::class);
 
-        $this->assertArrayNotHasKey('html', $screen->dispatch('echo-private:inbox,.tags.changed')->effects);
+        $screen->dispatch('echo-private:inbox,.tags.changed')->assertRenderSkipped();
 
         $screen->set('search', 'Maria');
-        $this->assertArrayHasKey('html', $screen->dispatch('echo-private:inbox,.tags.changed')->effects);
+        Tag::query()->where('name', 'Cliente VIP')->update(['name' => 'Cliente Ouro']);
+        $screen->dispatch('echo-private:inbox,.tags.changed')->assertSee('Cliente Ouro');
     }
 
     public function test_canal_do_ticket_mais_recente_do_contato_vem_preselecionado(): void

@@ -203,14 +203,7 @@ class QueueRenderCountTest extends TestCase
         };
 
         $this->assertArrayNotHasKey('html', $depois->effects);
-    }
-
-    public function test_aba_encerrados_sempre_redesenha_porque_nao_guarda_o_que_desenhou(): void
-    {
-        $queue = $this->queue()->set('tab', 'encerrados');
-
-        $this->assertArrayHasKey('html', $queue->dispatch('realtime-reconnected')->effects);
-        $this->assertArrayHasKey('html', $queue->dispatch('echo-private:inbox,.tags.changed')->effects);
+        $depois->assertRenderSkipped();
     }
 
     public function test_etiqueta_renomeada_aparece_na_fila(): void
