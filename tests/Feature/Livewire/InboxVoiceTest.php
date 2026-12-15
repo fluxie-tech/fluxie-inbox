@@ -16,15 +16,14 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\User;
 use App\Services\Inbox\AgentRateLimits;
 use App\Services\Inbox\SendOnce;
 use App\Services\Inbox\SendTicketMessage;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -375,10 +374,10 @@ class InboxVoiceTest extends TestCase
         $component = $this->inbox()->set('voice', $this->ogg());
         $path = $component->get('voice')->getRealPath();
 
-        // Corrida real: o arquivo é trocado no banco do assumir, que roda entre a conferência do arquivo e a gravação.
+        // Corrida real: o arquivo é trocado na gravação do evento do assumir, que roda entre a conferência do arquivo e a gravação.
         $swapped = false;
-        DB::listen(function (QueryExecuted $query) use (&$swapped, $path): void {
-            if (! $swapped && str_starts_with($query->sql, 'update "tickets"')) {
+        TicketEvent::creating(function () use (&$swapped, $path): void {
+            if (! $swapped) {
                 $swapped = file_put_contents($path, self::WEBM) !== false;
             }
         });
@@ -404,9 +403,10 @@ class InboxVoiceTest extends TestCase
             $this->fail('o disco recusou: a chamada devia lançar');
         } catch (RuntimeException $e) {
             $this->assertStringContainsString($root, $e->getMessage());
+        } finally {
+            unlink($root);
         }
 
-        unlink($root);
         $this->assertSame(0, $this->sentVoices());
         $this->assertTrue(app(SendOnce::class)->first($this->me, 'k7'));
     }
