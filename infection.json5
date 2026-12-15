@@ -5,12 +5,9 @@
     // as threads dividirem o mesmo (ParallelTesting::inParallel).
     "$schema": "vendor/infection/infection/resources/schema.json",
     "source": {
-        // Inbox entra inteiro aqui e o workflow restringe, por caminhos posicionais, aos arquivos de SLA e de envio/edição/apagamento.
+        // app inteiro: o filtro (caminhos posicionais no workflow semanal, --filter nas rodadas avulsas) só seleciona dentro do source.
         "directories": [
-            "app/Services/Bot",
-            "app/Services/Backup",
-            "app/Services/Inbox",
-            "app/Policies"
+            "app"
         ]
     },
     "phpUnit": {
@@ -24,7 +21,8 @@
     "logs": {
         "text": "storage/logs/infection/infection.log",
         "summaryJson": "storage/logs/infection/summary.json",
-        "html": "storage/logs/infection/infection.html"
+        "html": "storage/logs/infection/infection.html",
+        "json": "storage/logs/infection/infection.json"
     },
     "mutators": {
         "@default": true
