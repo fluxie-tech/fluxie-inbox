@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inbox;
 
+use App\Enums\DeliveryStatus;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
@@ -90,6 +91,17 @@ class SendQuotedMessageTest extends TestCase
 
         $this->assertSame('false_'.self::PEER.'_ORIG1', $this->sentTo('/api/sendImage')['reply_to']);
         $this->assertSame('ORIG1', $message->refresh()->quoted_wa_message_id);
+    }
+
+    public function test_citada_que_sumiu_nao_impede_o_envio_e_vai_sem_reply_to(): void
+    {
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'R$ 120', MessageOrigin::PAINEL, $this->original);
+        Message::query()->whereKey($this->original->id)->delete();
+
+        app(SendTicketMessage::class)->deliver($message);
+
+        $this->assertArrayNotHasKey('reply_to', $this->sentTo('/api/sendText')->data());
+        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
     }
 
     public function test_sem_citacao_o_envio_continua_igual(): void
