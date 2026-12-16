@@ -17,7 +17,10 @@
     // O Infection força executionOrder=random e a suíte tem dependência de ordem (LiveEffectsTest::test_midia_so_envia_arquivo_da_pasta_bot
     // falhou na rodada inicial, passando sozinho). A ordem padrão reproduz o phpunit.xml do projeto.
     "testFrameworkExtraArgs": "--order-by=default",
-    "timeout": 30,
+    // Folga sobre o tempo dos testes que cobrem cada mutante (telas Livewire passam de 20 s). Com 30 s, numa rodada mais lenta, o
+    // Infection marcava mutante equivalente como timeout (conta como morto) e pulava os de teste lento (saem do denominador):
+    // o índice subia sem teste novo (rodada 49818356125: 55 pulados, 14 escapados virando timeout).
+    "timeout": 120,
     "logs": {
         "text": "storage/logs/infection/infection.log",
         "summaryJson": "storage/logs/infection/summary.json",
