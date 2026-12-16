@@ -12,6 +12,7 @@ use App\Services\Backup\RunBackup;
 use App\Settings\BackupStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
@@ -147,6 +148,7 @@ class RunBackupTest extends TestCase
         // Banco fora do ar: o estado e o aviso também não gravam, mas quem chama precisa ver o motivo do dump.
         $this->fakePgDump(dumpExit: 1, dumpStderr: 'pg_dump: erro: conexão recusada');
         Notification::shouldReceive('send')->andThrow(new RuntimeException('banco fora do ar'));
+        Exceptions::fake();
 
         try {
             $this->run_();
@@ -154,6 +156,8 @@ class RunBackupTest extends TestCase
         } catch (DumpFailed $e) {
             $this->assertStringContainsString('conexão recusada', $e->getMessage());
         }
+
+        Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'banco fora do ar');
     }
 
     /** A tela mostra só "não foi possível gravar"; a causa (bucket cheio, 5xx) tem de chegar ao log. */
@@ -162,25 +166,41 @@ class RunBackupTest extends TestCase
         $this->travelTo('2026-11-12 05:15:00');
         $this->fakePgDump();
         $partial = Mockery::mock(Storage::disk('backups'))->makePartial();
-        $partial->shouldReceive('writeStream')->andThrow(new RuntimeException('bucket cheio'));
+        $cause = new RuntimeException('bucket cheio');
+        $stream = null;
+        $partial->shouldReceive('writeStream')->andReturnUsing(function (string $name, mixed $given) use (&$stream, $cause): never {
+            $stream = $given;
+
+            throw $cause;
+        });
         Storage::set('backups', $partial);
         Exceptions::fake();
 
         try {
             $this->run_();
             $this->fail('o backup devia falhar');
-        } catch (DumpFailed) {
+        } catch (DumpFailed $e) {
+            $this->assertSame('Falha ao gravar o backup no bucket (RuntimeException).', $e->getMessage());
+            $this->assertSame(0, $e->getCode());
+            $this->assertSame($cause, $e->getPrevious());
         }
 
         Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'bucket cheio');
+        $this->assertFalse(is_resource($stream), 'o dump aberto para o envio devia ser fechado');
     }
 
     public function test_bucket_que_recusa_o_arquivo_registra_a_falha_e_nao_deixa_dump_local(): void
     {
         $this->fakePgDump();
         $partial = Mockery::mock(Storage::disk('backups'))->makePartial();
-        $partial->shouldReceive('writeStream')->andReturn(false);
+        $stream = null;
+        $partial->shouldReceive('writeStream')->andReturnUsing(function (string $name, mixed $given) use (&$stream): bool {
+            $stream = $given;
+
+            return false;
+        });
         Storage::set('backups', $partial);
+        Exceptions::fake();
 
         try {
             $this->run_();
@@ -190,6 +210,8 @@ class RunBackupTest extends TestCase
         }
 
         $this->assertSame('Não foi possível gravar o backup no bucket.', BackupStatus::lastError());
+        $this->assertFalse(is_resource($stream), 'o dump aberto para o envio devia ser fechado');
+        Exceptions::assertNotReported(DumpFailed::class);
         $this->assertSame([], $this->names());
         $this->assertSame([], $this->leftoverDumps());
     }
@@ -245,6 +267,31 @@ class RunBackupTest extends TestCase
         $this->assertSame([], $this->names());
         Process::assertNothingRan();
         $lock->release();
+    }
+
+    public function test_o_lock_dura_30_minutos_se_o_processo_morrer_no_meio(): void
+    {
+        $this->travelTo('2026-11-12 05:15:00');
+        $held = [];
+        Process::fake(function (PendingProcess $process) use (&$held) {
+            $command = (array) $process->command;
+
+            if ($command[0] === 'pg_dump') {
+                file_put_contents($command[array_search('-f', $command, true) + 1], 'dump-bytes');
+                $this->travelTo(CarbonImmutable::now()->addSeconds(1799));
+                $held[1799] = ! Cache::lock('backup-database', 60)->get();
+                $this->travelTo(CarbonImmutable::now()->addSecond());
+                $free = Cache::lock('backup-database', 60);
+                $held[1800] = ! $free->get();
+                $free->release();
+            }
+
+            return Process::result('', '', 0);
+        });
+
+        $this->run_();
+
+        $this->assertSame([1799 => true, 1800 => false], $held);
     }
 
     public function test_o_lock_e_liberado_ao_terminar(): void
