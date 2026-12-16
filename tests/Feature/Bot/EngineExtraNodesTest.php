@@ -212,11 +212,18 @@ class EngineExtraNodesTest extends TestCase
             'diferente de outro valor' => ['diferente', 'franca', 'Lyon', 'SIM'],
             'diferente do mesmo valor' => ['diferente', 'franca', 'FRANCA', 'NAO'],
             'preenchida com resposta' => ['preenchida', '', 'Lyon', 'SIM'],
+            'contem acha o pedaço' => ['contem', 'rib', 'Ribeirão Preto', 'SIM'],
+            'contem sem o pedaço' => ['contem', 'rib', 'Franca', 'NAO'],
+            'contem com valor vazio nunca vale' => ['contem', '', 'Lyon', 'NAO'],
+            'igual ignora espaços da resposta' => ['igual', 'franca', '  FRANCA  ', 'SIM'],
+            'igual ignora espaços do valor' => ['igual', '  franca  ', 'franca', 'SIM'],
+            'igual ignora maiúscula acentuada da resposta' => ['igual', 'évora', 'ÉVORA', 'SIM'],
+            'igual ignora maiúscula acentuada do valor' => ['igual', 'ÉVORA', 'évora', 'SIM'],
         ];
     }
 
     #[DataProvider('comparacoes')]
-    public function test_condicao_de_variavel_diferente_e_preenchida(string $op, string $valor, string $resposta, string $esperado): void
+    public function test_condicao_de_variavel_compara_pelo_operador(string $op, string $valor, string $resposta, string $esperado): void
     {
         $session = app(BotEngine::class)->startIfPending($this->ticket, $this->condicaoPorVariavel($op, $valor));
         $this->answer($session, $resposta);
@@ -236,6 +243,33 @@ class EngineExtraNodesTest extends TestCase
         $second = app(BotEngine::class)->startIfPending($this->ticket, $graph('contem', 'rib'));
         $this->answer($second, 'Franca');
         $this->assertSame('NAO', $this->botTexts()[1]);
+    }
+
+    public function test_menu_e_pergunta_esperam_dez_minutos_quando_o_bloco_nao_diz_o_prazo(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $menu = app(BotEngine::class)->startIfPending($this->ticket, $this->line([['m', 'menu', ['texto' => 'Escolha', 'opcoes' => ['A']]]]));
+        $this->assertTrue(now()->addMinutes(10)->equalTo($menu?->fresh()?->expires_at));
+
+        $this->travel(1)->minutes();
+        $this->answer($menu, '9');
+        $this->assertTrue(now()->addMinutes(10)->equalTo($menu->fresh()?->expires_at), 'resposta inválida renova o prazo padrão');
+
+        $this->ticket = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'status' => TicketStatus::PENDENTE]);
+        $ask = app(BotEngine::class)->startIfPending($this->ticket, $this->line([['p', 'pergunta', ['texto' => 'Pedido?', 'variavel' => 'pedido', 'validacao' => 'numero']]]));
+        $this->assertTrue(now()->addMinutes(10)->equalTo($ask?->fresh()?->expires_at));
+
+        $this->travel(1)->minutes();
+        $this->answer($ask, 'abc');
+        $this->assertTrue(now()->addMinutes(10)->equalTo($ask->fresh()?->expires_at), 'resposta inválida renova o prazo padrão');
+    }
+
+    public function test_menu_aparta_o_texto_e_guarda_as_opcoes_numeradas_na_sessao(): void
+    {
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->line([['m', 'menu', ['texto' => "  Como ajudar?  \n", 'opcoes' => ['Orçamento', 'Segunda via']]]]));
+
+        $this->assertSame("Como ajudar?\n\n1 - Orçamento\n2 - Segunda via\n\nPara falar com um atendente digite #sair", $this->botTexts()[0]);
+        $this->assertSame([1, 2], $session?->fresh()?->vars['_choices']);
     }
 
     public function test_esperar_mostra_digitando_limita_os_segundos_e_nao_quebra_se_o_waha_falhar(): void

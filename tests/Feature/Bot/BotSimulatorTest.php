@@ -329,6 +329,30 @@ class BotSimulatorTest extends TestCase
         $this->assertContains('Obrigado, Ana', $this->texts($state, 'bot'), 'o nome salvo no contato vale nas mensagens seguintes');
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function gravacoesQueNaoAcontecem(): array
+    {
+        return [
+            'campo fora da lista' => ['wa_id', 'x'],
+            'valor só com espaços' => ['name', '   '],
+        ];
+    }
+
+    #[DataProvider('gravacoesQueNaoAcontecem')]
+    public function test_salvar_no_contato_nao_grava_campo_fora_da_lista_nem_valor_em_branco(string $campo, string $resposta): void
+    {
+        $g = $this->graph(
+            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Algo?', 'variavel' => 'x']], ['sc', 'salvar_contato', ['campo' => $campo, 'variavel' => 'x']], ['m', 'mensagem', ['texto' => 'Fim']]],
+            [['i', 'out', 'p'], ['p', 'out', 'sc'], ['sc', 'out', 'm']],
+        );
+
+        $state = $this->sim()->start($g, 'Maria', 'real');
+        $this->sim()->reply($g, $state, $resposta);
+
+        $this->assertSame(['entraria na fila de Vendas'], $this->texts($state, 'efeito'), 'só a fila; nada gravado no contato');
+        $this->assertContains('Fim', $this->texts($state, 'bot'));
+    }
+
     public function test_pessoa_ausente_nao_recebe_no_simulador_como_na_entrega(): void
     {
         $agent = User::factory()->create(['name' => 'Fulano', 'active' => true]);
