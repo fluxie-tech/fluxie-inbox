@@ -85,3 +85,13 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [ ] Perguntas ao dono (texto de log, equivalentes)
 - [ ] Dispatch final: Covered MSI ≥ 98 %, zero escapado fora da lista; CONSTRAINTS "Medido" atualizado
 - [ ] PR mesclada
+
+### Fase 7.CI — jobs semanais em fatias (16/12)
+- [x] Pesquisa (GitHub runners, PHPUnit 12.5, paratest, Infection 0.35): matrix de runners padrão + junção
+- [x] `mutacao` em 12 fatias + `merge-infection.php` (reproduz 98,19 %); rodada: 26 min, Covered MSI 98,34 %
+- [x] `ramos`: `<source>` restrito aos módulos protegidos (o `--coverage-filter` não restringia); fatias + `merge-coverage.php`
+- [x] Testes presos ao relógio real corrigidos (InboxTypingTest, NoteHighlightTest), com prova por pausa real
+- [x] Mutante SendTicketMessage:139 (escapou ao sair do timeout) com teste
+- [ ] Rodada 49818356125 (ramos com a suíte inteira em 24 fatias de 90 min) verde de ponta a ponta
+- [ ] Conferir escapados fora da lista e timeouts contra a rodada anterior; só então registrar no CONSTRAINTS "Medido"
+- [ ] Corpo da PR #257, rótulo `regua-aprovada` (decisão do dono), pronta para revisão e merge

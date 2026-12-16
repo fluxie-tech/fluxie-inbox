@@ -527,6 +527,24 @@ Resultado das fatias (16/12): os 489 viraram teste, código simplificado ou item
 Ondas: H sozinha; onda 1 = B1, B2, K2, K1, B4; onda 2 = K3, I1, B5, B3, B6; onda 3 = B8, K4, B7, I2 + lista de equivalentes. Revisão Opus ao
 fim de cada onda. Perguntas ao dono numa leva só no fim (política de texto de log, equivalentes).
 
+### 7.CI — Jobs semanais em fatias (16/12)
+
+O `ramos` em série passava de 4 h e a mutação levava ~67 min num runner de 4 núcleos. Pesquisa (docs do GitHub, Context7 do
+PHPUnit, paratest e Infection): runners maiores são pagos mesmo em repositório público; o paratest não repassa `--path-coverage`;
+o Infection não tem fatia nativa. Saída: matrix de runners padrão (grátis), divisão por `.github/scripts/fatia.sh` (maior arquivo
+para a fatia mais leve) e um job de junção que falha se faltar fatia.
+
+- `mutacao`: 12 fatias por arquivo de origem, cada uma com a própria rodada inicial; `merge-infection.php` soma os contadores e
+  calcula os índices com a `Calculator` do próprio Infection (reproduz os 98,19 % da rodada 49789116239). Primeira rodada em
+  fatias: 26 min de parede, Covered MSI 98,34 %, 55 escapados, 77 timeouts.
+- `ramos`: o `--coverage-filter` só somava ao `<source>` (media o `app/` inteiro); a fatia usa uma cópia do `phpunit.xml` com o
+  `<source>` dos módulos protegidos. Com só os testes dos módulos: 3,5 min (ramos 92,19 %, caminhos 25,34 %, linhas 96,43 %);
+  como outros testes também passam pelo código protegido, a medição usa a suíte inteira, em 24 fatias de até 90 min.
+- A rodada lenta (Xdebug) expôs testes presos ao relógio real: a janela do limite de digitação (Redis) e o destaque de nota.
+  Corrigidos com relógio parado e prova com pausa real (o antigo falha, o novo passa).
+- Ruído de timeout: `Vars.php:47` e `:56` (equivalentes da lista) viraram timeout numa rodada e escapado na outra; o timeout
+  conta como morto e infla o índice em ~0,06 ponto. `SendTicketMessage.php:139` fez o contrário e ganhou teste (3a743783).
+
 ## Riscos
 
 | Risco | Impacto | Mitigação |
