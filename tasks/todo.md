@@ -76,12 +76,12 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [ ] Checkpoint fase 6: CI verde em 100 %, revisão Opus, #253 fora do rascunho e mesclada
 
 ## Fase 7: mutantes sobreviventes (CI: Covered MSI 85,55 %, 489 escapados)
-- [ ] H Higiene do storage/framework/down
-- [ ] Onda 1: B1 (80), B2 (58), K2 (52), K1 (44), B4 (39)
-- [ ] Revisão Opus da onda 1 + dispatch intermediário do qualidade-semanal na branch
-- [ ] Onda 2: K3 (35), I1 (34), B5 (30), B3 (27), B6 (27)
-- [ ] Revisão Opus da onda 2
-- [ ] Onda 3: B8 (20), K4 (19), B7 (14), I2 (10) + lista de equivalentes
+- [x] H Higiene do storage/framework/down (4efb5c6 + 217d69df: limpeza só no setUp)
+- [x] Onda 1: B1 (80), B2 (58), K2 (52), K1 (44), B4 (39) — 211 testes, 19 código redundante, 43 equivalentes; sem bug de produção
+- [x] Revisão Opus da onda 1 (trim do BotEngine voltou com teste; ajustes 53d1a567, 2d36f70f, 564d89ab); dispatch intermediário falhou na suíte inicial (trava do backup com Redis) — corrigido
+- [x] Onda 2: K3 (35), I1 (34), B5 (30), B3 (27), B6 (27)
+- [ ] Revisão Opus das ondas 2 e 3
+- [x] Onda 3: B8 (20), K4 (19), B7 (14), I2 (10) + lista de equivalentes (lista: docs/specs/mutacao-equivalentes.md)
 - [ ] Perguntas ao dono (texto de log, equivalentes)
 - [ ] Dispatch final: Covered MSI ≥ 98 %, zero escapado fora da lista; CONSTRAINTS "Medido" atualizado
 - [ ] PR mesclada

@@ -506,21 +506,23 @@ lista do dono; `timeOutCount` (76) não pode crescer.
 
 | Fatia | Arquivos (`app/Services/` salvo Policies) | Escapados | Status |
 |---|---|---|---|
-| H | higiene: `storage/framework/down` deixado por teste de manutenção (`tests/TestCase.php`) | — | pendente |
-| B1 | `Bot/EditorConfig`, `Bot/Flow/FlowValidator`, `Bot/FlowGraphShape`, `Bot/Flow/WaitBudget`, `Bot/Flow/NodeData` | 80 | pendente |
-| B2 | `Bot/Effects/LiveMessages`, `Bot/Effects/LiveQueue`, `Bot/Effects/LiveTyping`, `Bot/Effects/LiveEffects`, `Bot/Effects/LiveRecords` | 58 | pendente |
-| K2 | `Backup/Restore/RestoreSource`, `Backup/Restore/BackupReview`, `Backup/Restore/DumpInspector`, `Backup/Restore/PrepareRestore`, `Backup/Restore/StoredDatabase` | 52 | pendente |
-| K1 | `Backup/RunBackup`, `Backup/DatabaseDumper`, `Backup/BackupCatalog`, `Backup/BackupOverview`, `Backup/BackupKind` | 44 | pendente |
-| B4 | `Bot/BotEntry`, `Bot/BotEngine`, `Bot/LiveSessions`, `Bot/Step`, `Bot/BotRun` | 39 | pendente |
-| K3 | `Backup/Restore/AdminDatabase`, `Backup/Restore/RestoreDatabase`, `Backup/Restore/RestoreGate`, `Backup/Restore/Cutover`, `Backup/Restore/Maintenance` | 35 | pendente |
-| I1 | `Inbox/EditTicketMessage`, `Inbox/ApplyMessageChange`, `Inbox/SendTicketMessage`, `Inbox/RevokeTicketMessage`, `Inbox/ResendTicketMessage` | 34 | pendente |
-| B5 | `Bot/Answers/Data`, `Bot/Answers/Cnpj`, `Bot/Answers/Cpf`, `Bot/Answers/Answers`, `Bot/Vars` | 30 | pendente |
-| B3 | `Bot/Effects/SimulatedEffects`, `Bot/Simulation/BotSimulator`, `Bot/Simulation/SimulationState`, `Bot/Effects/LiveTags`, `Bot/InvalidFlowException` | 27 | pendente |
-| B6 | `Bot/Nodes/CondicaoNode`, `Bot/Nodes/ChoiceNode`, `Bot/Nodes/SalvarContatoNode`, `Bot/Nodes/MenuNode`, `Bot/Nodes/PerguntaNode` | 27 | pendente |
-| B8 | `Bot/WorkflowPublisher`, `Bot/WorkflowTemplates`, `Bot/DefaultWorkflow`, `Bot/Templates/FlowBuilder`, `Bot/Templates/Segments/Distribuidora` | 20 | pendente |
-| K4 | `Backup/Restore/RestoreReport`, `Backup/Restore/RestoreProgress`, `Backup/Restore/RestoreRun` | 19 | pendente |
-| B7 | `Bot/ChoiceReply`, `Bot/Nodes/MenuSetoresNode`, `Bot/Nodes/NotaNode`, `Bot/Nodes/TransferirNode`, `Bot/Flow/NodeType` | 14 | pendente |
-| I2 | `Inbox/SlaClock`, `Policies/MessagePolicy`, `Policies/TicketNotePolicy` | 10 | pendente |
+| H | higiene: `storage/framework/down` deixado por teste de manutenção (`tests/TestCase.php`) | — | feita (4efb5c6, 217d69df) |
+| B1 | `Bot/EditorConfig`, `Bot/Flow/FlowValidator`, `Bot/FlowGraphShape`, `Bot/Flow/WaitBudget`, `Bot/Flow/NodeData` | 80 | feita |
+| B2 | `Bot/Effects/LiveMessages`, `Bot/Effects/LiveQueue`, `Bot/Effects/LiveTyping`, `Bot/Effects/LiveEffects`, `Bot/Effects/LiveRecords` | 58 | feita |
+| K2 | `Backup/Restore/RestoreSource`, `Backup/Restore/BackupReview`, `Backup/Restore/DumpInspector`, `Backup/Restore/PrepareRestore`, `Backup/Restore/StoredDatabase` | 52 | feita |
+| K1 | `Backup/RunBackup`, `Backup/DatabaseDumper`, `Backup/BackupCatalog`, `Backup/BackupOverview`, `Backup/BackupKind` | 44 | feita |
+| B4 | `Bot/BotEntry`, `Bot/BotEngine`, `Bot/LiveSessions`, `Bot/Step`, `Bot/BotRun` | 39 | feita |
+| K3 | `Backup/Restore/AdminDatabase`, `Backup/Restore/RestoreDatabase`, `Backup/Restore/RestoreGate`, `Backup/Restore/Cutover`, `Backup/Restore/Maintenance` | 35 | feita |
+| I1 | `Inbox/EditTicketMessage`, `Inbox/ApplyMessageChange`, `Inbox/SendTicketMessage`, `Inbox/RevokeTicketMessage`, `Inbox/ResendTicketMessage` | 34 | feita |
+| B5 | `Bot/Answers/Data`, `Bot/Answers/Cnpj`, `Bot/Answers/Cpf`, `Bot/Answers/Answers`, `Bot/Vars` | 30 | feita |
+| B3 | `Bot/Effects/SimulatedEffects`, `Bot/Simulation/BotSimulator`, `Bot/Simulation/SimulationState`, `Bot/Effects/LiveTags`, `Bot/InvalidFlowException` | 27 | feita |
+| B6 | `Bot/Nodes/CondicaoNode`, `Bot/Nodes/ChoiceNode`, `Bot/Nodes/SalvarContatoNode`, `Bot/Nodes/MenuNode`, `Bot/Nodes/PerguntaNode` | 27 | feita |
+| B8 | `Bot/WorkflowPublisher`, `Bot/WorkflowTemplates`, `Bot/DefaultWorkflow`, `Bot/Templates/FlowBuilder`, `Bot/Templates/Segments/Distribuidora` | 20 | feita |
+| K4 | `Backup/Restore/RestoreReport`, `Backup/Restore/RestoreProgress`, `Backup/Restore/RestoreRun` | 19 | feita |
+| B7 | `Bot/ChoiceReply`, `Bot/Nodes/MenuSetoresNode`, `Bot/Nodes/NotaNode`, `Bot/Nodes/TransferirNode`, `Bot/Flow/NodeType` | 14 | feita |
+| I2 | `Inbox/SlaClock`, `Policies/MessagePolicy`, `Policies/TicketNotePolicy` | 10 | feita |
+
+Resultado das fatias (16/12): os 489 viraram teste, código simplificado ou item da lista `docs/specs/mutacao-equivalentes.md`; nenhum bug de produção. A revisão da onda 1 pegou uma simplificação errada (o `trim` da resposta do cliente no `BotEngine`), que voltou com teste; a regra "simplificar exige prova para toda entrada" foi reforçada nas ondas 2 e 3. Dois testes novos dependiam do cache em memória (trava do backup e da restauração) e falhavam com o Redis do CI; agora forçam o cache em memória, e a suíte passa com e sem Redis (5106 testes).
 
 Ondas: H sozinha; onda 1 = B1, B2, K2, K1, B4; onda 2 = K3, I1, B5, B3, B6; onda 3 = B8, K4, B7, I2 + lista de equivalentes. Revisão Opus ao
 fim de cada onda. Perguntas ao dono numa leva só no fim (política de texto de log, equivalentes).
