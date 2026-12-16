@@ -73,7 +73,7 @@ final class SendFailure
      */
     public static function forScreen(?string $code, ?string $reason): ?string
     {
-        if ($reason === null || $code !== self::REFUSED || ! str_starts_with($reason, 'WAHA respondeu')) {
+        if ($reason === null || ! str_starts_with($reason, 'WAHA respondeu')) {
             return $reason;
         }
 
