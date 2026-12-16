@@ -64,6 +64,18 @@ class AnswersTest extends TestCase
             'numero com letra' => ['numero', '4a', null],
             // Número solto numa frase é ambíguo ("são 2 notas, a 123"): o bot pergunta de novo em vez de guardar o primeiro.
             'numero dentro de uma frase' => ['numero', 'são 2 notas, a 123', null],
+            'cnpj com resto 2 no 1º dígito' => ['cnpj', '00000000000191', '00.000.000/0001-91'],
+            'cnpj com resto 0 no 1º dígito' => ['cnpj', '00000007000103', '00.000.007/0001-03'],
+            'cnpj com resto 1 no 1º dígito' => ['cnpj', '00000009000100', '00.000.009/0001-00'],
+            'cnpj com resto 3 no 1º e 0 no 2º' => ['cnpj', '00000002000180', '00.000.002/0001-80'],
+            'cnpj com resto 4 no 1º e 1 no 2º' => ['cnpj', '00000004000170', '00.000.004/0001-70'],
+            'cnpj com resto 5 no 1º e 2 no 2º' => ['cnpj', '00000006000169', '00.000.006/0001-69'],
+            'cnpj quebrado em duas linhas vale como um só' => ['cnpj', "11.222.333/\n0001-81", '11.222.333/0001-81'],
+            'cpf com 1º dígito calculado 10' => ['cpf', '00000000604', '000.000.006-04'],
+            'cpf com 2º dígito calculado 10' => ['cpf', '00000001830', '000.000.018-30'],
+            'data com 5 dígitos no ano' => ['data', '05/11/20267', null],
+            'data com 3 dígitos no dia' => ['data', '105/11/2026', null],
+            'numero com quebra de linha no fim' => ['numero', "42\n", '42'],
             'tipo desconhecido devolve o texto' => ['qualquer', '  oi  ', 'oi'],
         ];
     }

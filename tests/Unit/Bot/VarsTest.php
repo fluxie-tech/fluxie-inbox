@@ -35,4 +35,11 @@ class VarsTest extends TestCase
     {
         $this->assertSame($expected, Vars::wait($seconds, $open, $nextOpening));
     }
+
+    public function test_render_troca_a_chave_sem_diferenciar_maiusculas_e_deixa_a_desconhecida(): void
+    {
+        $vars = ['nome' => 'Ana', 'fila' => 3, 'hora' => fn (): string => '10h'];
+
+        $this->assertSame('Oi Ana, Ana, 3 na fila, 10h, {{outra}}', Vars::render('Oi {{NOME}}, {{ nome }}, {{fila}} na fila, {{hora}}, {{outra}}', $vars));
+    }
 }
