@@ -271,6 +271,8 @@ class RunBackupTest extends TestCase
 
     public function test_o_lock_dura_30_minutos_se_o_processo_morrer_no_meio(): void
     {
+        // O prazo da trava no Redis corre em tempo real e ignora o travelTo: o cache em memória segue o relógio do teste.
+        config(['cache.default' => 'array']);
         $this->travelTo('2026-11-12 05:15:00');
         $held = [];
         Process::fake(function (PendingProcess $process) use (&$held) {
