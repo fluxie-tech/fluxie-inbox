@@ -87,12 +87,12 @@ Spec: docs/specs/contato-lid-e-numero.md · Plano: tasks/plan.md
   - Aceite: caso do ticket 226 (digitado com o 9; WAHA devolve pn sem o 9 e chatId @lid) cria contato com wa_id = pn e lid, e o sendText vai para o pn; contato existente pela variante é reaproveitado e ganha o lid; registro só-com-LID é fundido.
   - Verificar: `php artisan test tests/Feature/Inbox/StartConversationTest.php tests/Feature/Livewire/NewConversationModalTest.php` e os testes de ResolveContact.
   - Arquivos: app/Actions/Inbox/ResolveTypedContact.php, app/Actions/Contacts/CreateContact.php, app/Services/Inbox/ResolveContact.php (regra de identidade reaproveitada), testes
-- [ ] **T3 Falha de envio em português** (S)
+- [x] **T3 Falha de envio em português** (S) — tradução na exibição (`SendFailure::forScreen`); o texto cru fica gravado e vai para o log
   - Aceite: "recipient is not on WhatsApp", "no LID found" e a recusa 422 do strict viram "Este número não tem WhatsApp ou mudou. Corrija o número na ficha do contato e reenvie."; demais recusas viram "O WhatsApp recusou o envio. Tente reenviar; se continuar, avise o administrador."; texto cru no log.
   - Verificar: testes de SendFailure/OutboundStatus e do envio.
   - Arquivos: app/Services/Inbox/SendFailure.php, app/Services/Inbox/OutboundStatus.php, testes
-- [ ] Checkpoint 1: testes de Inbox/Contacts/Services e `composer check:task` verdes
-- [ ] **T4 App "Brazilian Phone Numbers" em cada canal** (M)
+- [x] Checkpoint 1: testes de Inbox/Contacts/Services e `composer check:task` verdes
+- [x] **T4 App "Brazilian Phone Numbers" em cada canal** (M) — no início do canal e no comando diário; fora do salvar da política de ligações
   - Aceite: ao iniciar o canal e no lote da tela de Canais, o app fica ligado com strict, lookup e cache (24 h / 31 dias), id próprio, sem tocar no app de chamadas; não grava quando já está igual.
   - Verificar: testes novos com Http::fake; testes de ChannelLink e Channels.
   - Arquivos: app/Services/Waha/WahaPhoneNumbers.php (novo), app/Services/Waha/ChannelLink.php, app/Livewire/Settings/Channels.php, testes
