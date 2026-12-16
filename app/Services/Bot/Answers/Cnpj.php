@@ -9,7 +9,8 @@ final class Cnpj implements Answer
     {
         $cnpj = strtoupper((string) preg_replace('/[^0-9A-Za-z]/', '', $text));
 
-        if (preg_match('/^[0-9A-Z]{12}\d{2}$/', $cnpj) !== 1 || count(array_unique(str_split($cnpj))) === 1) {
+        // Só 12 posições + 2 dígitos passam na conferência abaixo (o tamanho e os dois últimos dígitos saem dela).
+        if (count(array_unique(str_split($cnpj))) === 1) {
             return null;
         }
 
@@ -20,7 +21,7 @@ final class Cnpj implements Answer
             return null;
         }
 
-        return sprintf('%s.%s.%s/%s-%s', substr($cnpj, 0, 2), substr($cnpj, 2, 3), substr($cnpj, 5, 3), substr($cnpj, 8, 4), substr($cnpj, 12, 2));
+        return sprintf('%s.%s.%s/%s-%s', substr($cnpj, 0, 2), substr($cnpj, 2, 3), substr($cnpj, 5, 3), substr($cnpj, 8, 4), substr($cnpj, 12));
     }
 
     private function digit(string $base): int

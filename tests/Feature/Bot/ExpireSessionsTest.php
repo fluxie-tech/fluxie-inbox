@@ -58,6 +58,7 @@ class ExpireSessionsTest extends TestCase
 
         $this->assertSame(BotSession::TRANSFERRED, $expired->fresh()?->state);
         $this->assertSame(TicketStatus::AGUARDANDO, $expired->ticket()->first()?->status);
+        $this->assertSame(Sector::query()->where('name', 'Vendas')->value('id'), $expired->ticket()->first()?->sector_id, 'o silêncio leva ao setor padrão, não à fila geral');
         $this->assertSame(1, TicketEvent::query()->where('ticket_id', $expired->ticket_id)->where('type', 'bot_handoff')->count());
         $this->assertSame('timeout', TicketEvent::query()->where('ticket_id', $expired->ticket_id)->where('type', 'bot_handoff')->firstOrFail()->payload['reason']);
         $this->assertSame(BotSession::ACTIVE, $fresh->fresh()?->state);

@@ -70,7 +70,43 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [x] 6.C1 As 4 linhas só do CI sem depender do ambiente (c6d5eef)
 - [x] 6.A4 Queue.php:210 coberta pelo estado visível da aba Encerrados (4af84407)
 - [x] 6.B1 Infection: source app/, lista, dry-run (51e06f0; 8038 mutantes em 125 arquivos)
-- [x] 6.B2 Rodada real com o checkout congelado (1h51; 7961 mortos, 0 escapados, 62 timeouts, 8 erros, 7 pulados; MSI e Covered MSI 100 %)
-- [x] 6.B3 Zero sobreviventes nas linhas cobertas pela branch (0 escapados; os 3 timeouts e os 8 erros revisados são kills legítimos)
-- [ ] 6.B4 Decisão do dono: Covered MSI medido ou gate (sem resposta em 15/12; fica "medido", o padrão já configurado)
+- [ ] 6.B2 INVÁLIDA (16/12): rodada local no Windows teve kills falsos (modo agente + errno=13). Vale o CI: Covered MSI 85,55 %, 489 escapados
+- [ ] 6.B3 Refazer com os 489 escapados do CI (vira a 5.3)
+- [x] 6.B4 Covered MSI só medido (decisão do dono, 16/12)
 - [ ] Checkpoint fase 6: CI verde em 100 %, revisão Opus, #253 fora do rascunho e mesclada
+
+## Fase 7: mutantes sobreviventes (CI: Covered MSI 85,55 %, 489 escapados)
+- [x] H Higiene do storage/framework/down (4efb5c6 + 217d69df: limpeza só no setUp)
+- [x] Onda 1: B1 (80), B2 (58), K2 (52), K1 (44), B4 (39) — 211 testes, 19 código redundante, 43 equivalentes; sem bug de produção
+- [x] Revisão Opus da onda 1 (trim do BotEngine voltou com teste; ajustes 53d1a567, 2d36f70f, 564d89ab); dispatch intermediário falhou na suíte inicial (trava do backup com Redis) — corrigido
+- [x] Onda 2: K3 (35), I1 (34), B5 (30), B3 (27), B6 (27)
+- [ ] Revisão Opus das ondas 2 e 3
+- [x] Onda 3: B8 (20), K4 (19), B7 (14), I2 (10) + lista de equivalentes (lista: docs/specs/mutacao-equivalentes.md)
+- [ ] Perguntas ao dono (texto de log, equivalentes)
+- [ ] Dispatch final: Covered MSI ≥ 98 %, zero escapado fora da lista; CONSTRAINTS "Medido" atualizado
+- [ ] PR mesclada
+
+### Fase 7.CI — jobs semanais em fatias (16/12)
+- [x] Pesquisa (GitHub runners, PHPUnit 12.5, paratest, Infection 0.35): matrix de runners padrão + junção
+- [x] `mutacao` em 12 fatias + `merge-infection.php` (reproduz 98,19 %); rodada: 26 min, Covered MSI 98,34 %
+- [x] `ramos`: `<source>` restrito aos módulos protegidos (o `--coverage-filter` não restringia); fatias + `merge-coverage.php`
+- [x] Testes presos ao relógio real corrigidos (InboxTypingTest, NoteHighlightTest), com prova por pausa real
+- [x] Mutante SendTicketMessage:139 (escapou ao sair do timeout) com teste
+- [ ] Rodada 49818356125 (ramos com a suíte inteira em 24 fatias de 90 min) verde de ponta a ponta
+- [ ] Conferir escapados fora da lista e timeouts contra a rodada anterior; só então registrar no CONSTRAINTS "Medido"
+- [ ] Depois do semanal completo: triar um a um os mutantes em timeout (morte legítima — laço infinito ou lentidão causada pelo mutante — ou teste lento escondendo escapado → teste ou lista)
+- [ ] Achar os testes que travam as fatias lentas do ramos pelo log de eventos (ramos-tempo-N) — DEPOIS da PR do LID
+  - Rodada 49842339025 (24 fatias, suíte inteira): fatias 3, 10 e 19 passaram de 60–73 min (resto 4–37 min); ler ramos-tempo-3/10/19
+  - Comportamento parecido (mais de 30 min): fatias 4 (36), 11 (31)
+  - Testes mais lentos sob Xdebug já vistos: AmbienteDeTesteSeederTest (9 min; um teste 284 s), OutboxRecoveryTest "mais de mil presas" (131 s),
+    PurgeMediaTest "mais de mil anexos" (92 s e 65 s), ApresentacaoSeederTest (69 s), NewConversationInLayoutTest#Fila (69 s), QuickRepliesTest (66 s),
+    InstallTest sexta tentativa (56 s, perto da janela de 60 s do limite), ProductionDependenciesTest (52 s); classes: InboxRoutingTest (5 min), ClaimOnReplyTest, SendOnceTest, QuickRepliesTest (4 min)
+  - Caminhos: pesar a divisão pelo tempo medido (ramos-tempo), tirar do ramos os testes de semeadura/volume que não passam por código protegido, ou fatia própria para eles
+- [ ] Corpo da PR #257, rótulo `regua-aprovada` (decisão do dono), pronta para revisão e merge
+
+### Incidente 16/12 — ticket 226 (número sem o 9 / LID) — PR própria a partir da main
+- [x] Diagnóstico: número antigo registrado sem o 9º dígito; o WAHA (check-exists) devolve o LID e o pn certo, o app descarta; `Contact::chatId()` prefere o wa_id ao lid
+- [x] Produção: contato 151 com wa_id 553498688259@c.us (pedido do dono, update direto no banco)
+- [ ] Fix: nova conversa grava o `pn` e o LID que o `check-exists` devolve; envio prefere o LID quando houver; testes (número sem o 9, conta gerenciada pela Meta)
+- [ ] Edição do número de WhatsApp do contato por administrador e supervisor (com auditoria e conferência no WAHA)
+- [ ] Pré-release no staging; produção só com pedido do dono

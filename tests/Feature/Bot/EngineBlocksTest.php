@@ -150,6 +150,29 @@ class EngineBlocksTest extends TestCase
         $this->assertSame('CNPJ 11.222.333/0001-81 e []', $note->body);
     }
 
+    public function test_nota_aparada_e_sem_nada_quando_so_tem_variavel_desconhecida(): void
+    {
+        $this->start(
+            [['i', 'inicio', []], ['a', 'nota', ['texto' => "  {{x}} Pedido {{y}}\n "]], ['b', 'nota', ['texto' => ' {{z}} ']], ['e', 'encerrar', []]],
+            [['i', 'out', 'a'], ['a', 'out', 'b'], ['b', 'out', 'e']],
+        );
+
+        $this->assertSame(['Pedido'], TicketNote::query()->where('ticket_id', $this->ticket->id)->pluck('body')->all());
+    }
+
+    public function test_transferir_com_setor_da_variavel_em_texto_numerico_nao_inteiro(): void
+    {
+        $suporte = Sector::factory()->create(['name' => 'Suporte', 'menu_order' => 2]);
+        $session = $this->start(
+            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Setor?', 'variavel' => 'setor_id']], ['t', 'transferir', []]],
+            [['i', 'out', 'p'], ['p', 'out', 't']],
+        );
+
+        $this->say($session, $suporte->id.'.0');
+
+        $this->assertSame($suporte->id, $this->ticket->fresh()?->sector_id);
+    }
+
     /** @param  array<string, mixed>  $data */
     private function transfer(array $data): BotSession
     {

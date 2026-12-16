@@ -25,6 +25,8 @@ class ChoiceReplyTest extends TestCase
             'com exclamacao' => ['3!', 3],
             'opcao com acento' => ['opção 2', 2],
             'opcao sem acento e maiuscula' => ['Opcao 3!', 3],
+            'zero a esquerda' => ['01', 1],
+            'mesmo numero com e sem zero a esquerda' => ["1\n01", 1],
             'numero por extenso' => ["*#Jessé:*\nNúmero 1", 1],
         ];
     }

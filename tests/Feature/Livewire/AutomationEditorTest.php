@@ -5,9 +5,12 @@ namespace Tests\Feature\Livewire;
 use App\Enums\UserRole;
 use App\Livewire\Automation\Editor;
 use App\Models\Channel;
+use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Models\WorkflowVersion;
+use App\Services\Bot\BotMessages;
 use App\Services\Bot\DefaultWorkflow;
 use App\Services\Bot\EditorConfig;
 use App\Services\Bot\Vars;
@@ -131,6 +134,36 @@ class AutomationEditorTest extends TestCase
 
         $this->assertSame('contato', $tags['Revenda']);
         $this->assertSame('conversa', $tags['Orçamento']);
+    }
+
+    public function test_editor_entrega_a_configuracao_completa(): void
+    {
+        $suporte = Sector::factory()->create(['name' => 'Suporte', 'menu_order' => 1]);
+        $vendas = Sector::factory()->create(['name' => 'Vendas', 'menu_order' => 2]);
+        $this->user->update(['name' => 'Bia']);
+        $ana = User::factory()->create(['name' => 'Ana', 'active' => true]);
+        $revenda = Tag::factory()->contato()->create(['name' => 'Revenda']);
+        $orcamento = Tag::factory()->create(['name' => 'Orçamento']);
+        $autor = User::factory()->create(['name' => 'Carla']);
+        $v1 = WorkflowVersion::factory()->create(['workflow_id' => $this->workflow->id, 'number' => 1, 'published_by' => $autor->id, 'published_at' => '2026-03-05 15:30:00']);
+        $v2 = WorkflowVersion::factory()->create(['workflow_id' => $this->workflow->id, 'number' => 2, 'published_by' => null, 'published_at' => '2026-03-06 12:00:00']);
+
+        $config = app(EditorConfig::class)->for($this->workflow);
+
+        $this->assertSame($this->workflow->draft, $config['graph']);
+        $this->assertSame([['id' => $suporte->id, 'name' => 'Suporte'], ['id' => $vendas->id, 'name' => 'Vendas']], $config['sectors']);
+        $this->assertSame([['id' => $ana->id, 'name' => 'Ana'], ['id' => $this->user->id, 'name' => 'Bia'], ['id' => $autor->id, 'name' => 'Carla']], $config['users']);
+        $this->assertSame([
+            $orcamento->id => ['name' => 'Orçamento', 'scope' => 'conversa', 'label' => 'Orçamento (da conversa)'],
+            $revenda->id => ['name' => 'Revenda', 'scope' => 'contato', 'label' => 'Revenda (do contato)'],
+        ], collect($config['tags'])->mapWithKeys(fn (array $t): array => [$t['id'] => ['name' => $t['name'], 'scope' => $t['scope'], 'label' => $t['label']]])->all());
+        $this->assertSame([
+            ['id' => $v2->id, 'number' => 2, 'at' => '06/03/2026 09:00', 'by' => 'usuário removido'],
+            ['id' => $v1->id, 'number' => 1, 'at' => '05/03/2026 12:30', 'by' => 'Carla'],
+        ], $config['versions']);
+        $this->assertSame(BotMessages::KEYS, array_column($config['messages'], 'key'));
+        $this->assertSame(BotMessages::DEFAULTS['rodape_sair'], collect($config['messages'])->firstWhere('key', 'rodape_sair')['default']);
+        $this->assertSame('Aviso ao entregar à fila (com setor)', collect($config['messages'])->firstWhere('key', 'encaminhamento_setor')['label']);
     }
 
     public function test_publicar_recusa_atribuir_a_pessoa_inativa(): void

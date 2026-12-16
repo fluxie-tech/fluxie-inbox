@@ -27,7 +27,7 @@ final class Step
     }
 
     /** `$kind`: `menu` ou `input`. */
-    public static function wait(string $kind, int $minutes = 10): self
+    public static function wait(string $kind, int $minutes): self
     {
         return new self(self::WAIT, waiting: $kind, minutes: max(1, $minutes));
     }

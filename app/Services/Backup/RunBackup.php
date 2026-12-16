@@ -44,13 +44,19 @@ class RunBackup
             return $file;
         } catch (Throwable $e) {
             // A tela mostra só o resumo; a causa (bucket cheio, 5xx, banco fora) fica no log.
-            $e instanceof DumpFailed || report($e);
+            if (! $e instanceof DumpFailed) {
+                report($e);
+            }
+
             $failure = $e instanceof DumpFailed ? $e : new DumpFailed('Falha ao gravar o backup no bucket ('.class_basename($e).').', 0, $e);
             $this->reportFailure($failure);
 
             throw $failure;
         } finally {
-            $temporary === null || File::delete($temporary);
+            if ($temporary !== null) {
+                File::delete($temporary);
+            }
+
             $lock->release();
         }
     }
@@ -78,7 +84,9 @@ class RunBackup
                 throw new DumpFailed('Não foi possível gravar o backup no bucket.');
             }
         } finally {
-            is_resource($stream) && fclose($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
 
         $local = $at->setTimezone(config()->string('app.display_timezone'));

@@ -81,7 +81,7 @@ class Cutover
      */
     private function closeOpenUpdates(): void
     {
-        SystemUpdate::query()->whereIn('status', array_column(UpdateStatus::openCases(), 'value'))->update([
+        SystemUpdate::query()->whereIn('status', UpdateStatus::openCases())->update([
             'status' => UpdateStatus::Falhou->value,
             'message' => 'Fechada pela restauração do banco.',
             'step_at' => now(),

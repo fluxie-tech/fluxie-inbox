@@ -43,6 +43,18 @@ class ManualBackupStateTest extends TestCase
             && $until >= now()->addMinutes(9) && $until <= now()->addMinutes(11))->once();
     }
 
+    public function test_estado_sem_status_em_texto_volta_a_idle(): void
+    {
+        $state = new ManualBackupState;
+
+        foreach ([['file' => 'x.dump'], ['status' => 1], 'running', null] as $stored) {
+            Cache::put('backup:manual', $stored);
+
+            $this->assertSame(['status' => 'idle', 'file' => null, 'error' => null], $state->get());
+            $this->assertFalse($state->isRunning());
+        }
+    }
+
     public function test_um_estado_que_expirou_no_cache_volta_a_idle(): void
     {
         $state = new ManualBackupState;

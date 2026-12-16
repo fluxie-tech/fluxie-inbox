@@ -79,7 +79,7 @@ class AdminDatabase
     {
         $row = $this->first('select (rolcreatedb or rolsuper) as ok from pg_roles where rolname = current_user');
 
-        return $row !== null && (bool) $row['ok'];
+        return $row !== null && $row['ok'];
     }
 
     public function exists(string $name): bool

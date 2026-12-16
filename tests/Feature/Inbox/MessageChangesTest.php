@@ -103,6 +103,44 @@ class MessageChangesTest extends TestCase
         $this->assertSame($before, [$this->ticket->fresh()?->getAttributes(), Message::query()->count(), TicketEvent::query()->count()]);
     }
 
+    public function test_reacao_posta_e_retirada_avisam_a_tela_da_mensagem(): void
+    {
+        Event::fake([MessageStatusChanged::class]);
+        $apply = app(ApplyMessageChange::class);
+
+        $apply->reaction($this->reaction('👍'));
+        Event::assertDispatchedTimes(MessageStatusChanged::class, 1);
+
+        $apply->reaction($this->reaction(''));
+        Event::assertDispatchedTimes(MessageStatusChanged::class, 2);
+        Event::assertDispatched(MessageStatusChanged::class, fn (MessageStatusChanged $e): bool => $e->messageId === $this->target->id);
+    }
+
+    public function test_emoji_da_reacao_e_cortado_em_32_caracteres(): void
+    {
+        app(ApplyMessageChange::class)->reaction($this->reaction(str_repeat('a', 40)));
+
+        $this->assertSame(str_repeat('a', 32), MessageReaction::query()->sole()->emoji);
+    }
+
+    public function test_instante_da_reacao_vem_do_timestamp_so_quando_e_numero_positivo(): void
+    {
+        $apply = app(ApplyMessageChange::class);
+        $at = function (mixed $timestamp) use ($apply): int {
+            $payload = ['id' => 'false_'.self::PEER.'_RX'.uniqid(), 'from' => self::PEER, 'fromMe' => false, 'timestamp' => $timestamp, 'reaction' => ['text' => '👍', 'messageId' => 'true_'.self::PEER.'_TARGET1']];
+            $apply->reaction($this->event('message.reaction', $payload));
+
+            return MessageReaction::query()->sole()->reacted_at->getTimestamp();
+        };
+
+        $this->assertSame(1700000000, $at(1700000000));
+        $this->assertSame(1700000000, $at(1700000000.7));
+        $this->assertSame(1700000000, $at('1.7e9'));
+        foreach ([0, '0.5', 0.5, '5abc', 'abc'] as $invalid) {
+            $this->assertEqualsWithDelta(now()->getTimestamp(), $at($invalid), 5, 'timestamp '.var_export($invalid, true));
+        }
+    }
+
     public function test_edicao_atualiza_corpo_e_edited_at(): void
     {
         $event = $this->event('message.edited', ['id' => 'false_'.self::PEER.'_ED1', 'from' => self::PEER, 'fromMe' => false, 'body' => 'Texto corrigido', 'editedMessageId' => 'TARGET1', 'timestamp' => now()->timestamp]);
@@ -191,6 +229,22 @@ class MessageChangesTest extends TestCase
             ->test(Transcript::class, ['ticketId' => $this->ticket->id])
             ->assertSee('Texto corrigido')
             ->assertSee('Texto original');
+    }
+
+    public function test_apagada_avisa_a_tela_e_guarda_o_primeiro_instante(): void
+    {
+        Event::fake([MessageStatusChanged::class]);
+        $apply = app(ApplyMessageChange::class);
+        $this->freezeSecond();
+
+        $apply->revoked($this->event('message.revoked', ['revokedMessageId' => 'TARGET1']));
+        $first = $this->target->fresh()->revoked_at;
+        $this->travel(1)->hour();
+        $apply->revoked($this->event('message.revoked', ['revokedMessageId' => 'TARGET1']));
+
+        $this->assertTrue($first->equalTo($this->target->fresh()->revoked_at));
+        Event::assertDispatchedTimes(MessageStatusChanged::class, 2);
+        Event::assertDispatched(MessageStatusChanged::class, fn (MessageStatusChanged $e): bool => $e->messageId === $this->target->id);
     }
 
     public function test_apagada_grava_revoked_at_e_mantem_o_corpo(): void

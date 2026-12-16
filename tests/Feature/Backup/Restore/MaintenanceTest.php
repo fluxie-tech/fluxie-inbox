@@ -110,6 +110,24 @@ class MaintenanceTest extends TestCase
         $this->assertStringContainsString('CACHE_STORE=redis', (string) (new Maintenance)->problem());
     }
 
+    public function test_manutencao_sem_store_proprio_usa_o_cache_padrao(): void
+    {
+        config(['cache.default' => 'database']);
+
+        foreach ([null, ''] as $store) {
+            config(['app.maintenance.store' => $store]);
+
+            $this->assertStringContainsString('APP_MAINTENANCE_STORE=redis', (string) (new Maintenance)->problem());
+        }
+    }
+
+    public function test_enter_derruba_o_sistema_pedindo_nova_tentativa_em_30_segundos(): void
+    {
+        Artisan::shouldReceive('call')->once()->with('down', ['--retry' => 30]);
+
+        (new Maintenance)->enter();
+    }
+
     public function test_sistema_ja_em_manutencao_e_recusado(): void
     {
         $this->artisan('down')->assertSuccessful();

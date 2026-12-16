@@ -11,6 +11,6 @@ final class Data implements Answer
             return null;
         }
 
-        return sprintf('%02d/%02d/%04d', (int) $m[1], (int) $m[2], (int) $m[3]);
+        return sprintf('%02d/%02d/%04d', $m[1], $m[2], $m[3]);
     }
 }

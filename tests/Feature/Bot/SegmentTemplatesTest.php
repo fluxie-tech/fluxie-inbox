@@ -120,6 +120,20 @@ class SegmentTemplatesTest extends TestCase
         }
     }
 
+    public function test_distribuidora_pergunta_tem_id_pela_variavel_e_texto_proprio(): void
+    {
+        $nodes = array_column(WorkflowTemplates::graph('distribuidora')['nodes'], null, 'id');
+
+        $this->assertSame(
+            ['texto' => 'Quais produtos e quantidades você precisa?', 'variavel' => 'itens'],
+            $nodes['pedido_itens']['data'],
+        );
+        $this->assertSame(
+            ['texto' => 'Para localizar seu cadastro, informe o CNPJ da empresa:', 'variavel' => 'cnpj', 'validacao' => 'cnpj'],
+            $nodes['pedido_cnpj']['data'],
+        );
+    }
+
     /** @return array<string, array{list<string>, string, list<string>}> */
     public static function distribuidoraRoutes(): array
     {

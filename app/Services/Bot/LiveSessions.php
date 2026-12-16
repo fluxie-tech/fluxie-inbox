@@ -27,7 +27,7 @@ final class LiveSessions
         $session = DB::transaction(function () use ($ticket, $version, $flow): ?BotSession {
             Contact::query()->whereKey($ticket->contact_id)->lock('for no key update')->first();
 
-            if (Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['id', 'status'])?->status !== TicketStatus::PENDENTE) {
+            if (Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first(['status'])?->status !== TicketStatus::PENDENTE) {
                 return null;
             }
 
