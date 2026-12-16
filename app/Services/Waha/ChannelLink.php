@@ -15,7 +15,7 @@ final class ChannelLink
     /** Status e QR são lidos pelo poll de 5 s da tela de Canais: um WAHA lento não prende um worker do FPM por 15 s. */
     private const READ_TIMEOUT_SECONDS = 5;
 
-    public function __construct(private readonly WahaCalls $calls, private readonly ChannelPhone $phone) {}
+    public function __construct(private readonly WahaCalls $calls, private readonly WahaPhoneNumbers $phoneNumbers, private readonly ChannelPhone $phone) {}
 
     public function start(Channel $channel): void
     {
@@ -25,6 +25,7 @@ final class ChannelLink
         (new ChannelSession($channel))->start();
 
         $this->calls->applyQuietly($channel);
+        $this->phoneNumbers->applyQuietly($channel);
 
         // Um `session.status` que chegou durante o início é mais novo que este STARTING: não o sobrescreve. A coluna tem precisão de
         // segundo, então o status entra na comparação: um webhook no mesmo segundo que muda o status também é detectado.
