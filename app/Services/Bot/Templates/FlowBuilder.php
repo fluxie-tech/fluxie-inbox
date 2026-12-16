@@ -34,7 +34,7 @@ final class FlowBuilder
         return $this;
     }
 
-    public function link(string $from, string $to, string $port = 'out'): self
+    private function link(string $from, string $to, string $port = 'out'): self
     {
         $this->edges[] = ['from' => $from, 'port' => $port, 'to' => $to];
 

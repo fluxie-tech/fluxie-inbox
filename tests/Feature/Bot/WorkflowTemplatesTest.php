@@ -70,6 +70,24 @@ class WorkflowTemplatesTest extends TestCase
         $this->assertArrayNotHasKey('setor', $result['graph']['nodes'][0]['data']);
     }
 
+    public function test_resolve_compara_nome_com_acento_e_espaco_nas_pontas_do_setor_cadastrado(): void
+    {
+        $otica = Sector::factory()->create(['name' => ' Ótica ']);
+
+        $result = WorkflowTemplates::resolveGraph($this->graphWithSectors('ÓTICA'));
+
+        $this->assertSame([], $result['missing']);
+        $this->assertSame($otica->id, $result['graph']['nodes'][0]['data']['setor_id']);
+    }
+
+    public function test_em_branco_e_so_o_inicio_na_origem(): void
+    {
+        $this->assertSame(
+            ['nodes' => [['id' => 'inicio', 'type' => 'inicio', 'x' => 0, 'y' => 0, 'data' => []]], 'edges' => []],
+            WorkflowTemplates::graph(WorkflowTemplates::BLANK),
+        );
+    }
+
     public function test_resolve_trata_setor_que_nao_recebe_tickets_como_ausente(): void
     {
         Sector::factory()->create(['name' => 'SAC', 'status' => SectorStatus::DESATIVADO]);
