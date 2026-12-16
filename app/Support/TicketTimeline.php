@@ -112,7 +112,7 @@ final class TicketTimeline
             'taken_over' => 'de '.$this->user($payload['from_user'] ?? null),
             'merged' => 'em outro ticket do mesmo cliente',
             'closed' => $this->closedDetail($payload),
-            'sla_breached' => TicketEventText::detail($event),
+            'sla_breached', 'contact_phone_changed' => TicketEventText::detail($event),
             'tag_added', 'tag_removed' => is_string($payload['tag'] ?? null) ? $payload['tag'] : '',
             'message_reacted' => is_string($payload['emoji'] ?? null) ? 'com '.$payload['emoji'] : '(reação removida)',
             // Sem formato próprio: o payload é dado interno e nunca vira texto na tela.

@@ -42,6 +42,7 @@ final class TicketEventText
         'transfer_undone' => 'Transferência desfeita',
         'close_undone' => 'Encerramento desfeito',
         'reopened' => 'Reaberto',
+        'contact_phone_changed' => 'Número do contato corrigido',
     ];
 
     /** A ação como verbo no passado, para ler depois do nome de quem fez ("Ana transferiu"); uma entrada por tipo de `TYPES`. */
@@ -78,6 +79,7 @@ final class TicketEventText
         'transfer_undone' => 'desfez a transferência',
         'close_undone' => 'desfez o encerramento',
         'reopened' => 'reabriu o ticket',
+        'contact_phone_changed' => 'corrigiu o número do contato',
     ];
 
     public static function verb(string $type): string
@@ -97,6 +99,10 @@ final class TicketEventText
 
         if ($event->type === 'sla_breached') {
             return self::slaDetail($payload);
+        }
+
+        if ($event->type === 'contact_phone_changed') {
+            return 'de '.PhoneFormat::display(is_string($payload['from'] ?? null) ? $payload['from'] : null).' para '.PhoneFormat::display(is_string($payload['to'] ?? null) ? $payload['to'] : null);
         }
 
         // O payload dos demais tipos é dado interno: nunca vira texto na tela.

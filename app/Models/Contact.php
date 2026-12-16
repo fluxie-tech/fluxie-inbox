@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Events\ContactUpdated;
+use App\Policies\ContactPolicy;
 use App\Settings\GoogleSettings;
 use App\Support\PhoneFormat;
 use Carbon\CarbonImmutable;
 use Database\Factories\ContactFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -48,6 +50,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'wa_id', 'lid', 'name', 'name_source', 'nickname', 'phone2', 'email', 'company', 'job_title', 'address', 'notes', 'birthday', 'urls', 'edited_at',
     'google_resource_name', 'google_etag', 'google_payload_hash', 'google_synced_at', 'google_attempted_at', 'google_error',
 ])]
+#[UsePolicy(ContactPolicy::class)]
 class Contact extends Model
 {
     /** @use HasFactory<ContactFactory> */

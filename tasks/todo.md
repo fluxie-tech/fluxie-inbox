@@ -97,7 +97,7 @@ Spec: docs/specs/contato-lid-e-numero.md · Plano: tasks/plan.md
   - Verificar: testes novos com Http::fake; testes de ChannelLink e Channels.
   - Arquivos: app/Services/Waha/WahaPhoneNumbers.php (novo), app/Services/Waha/ChannelLink.php, app/Livewire/Settings/Channels.php, testes
 - [ ] Checkpoint 2: suíte inteira verde; revisão Opus da fase 1
-- [ ] **T5 Ação e policy de corrigir o número** (M) — depende de T2
+- [x] **T5 Ação e policy de corrigir o número** (M) — depende de T2
   - Aceite: `ContactPolicy::updatePhone` (admin e supervisor sim, atendente não); `ChangeContactPhone` valida, consulta, recusa com os textos do N2, grava pn e lid, envia ao Google, audita `contact.phone_changed` e cria o evento `contact_phone_changed` nos tickets abertos.
   - Verificar: testes novos da ação e da policy.
   - Arquivos: app/Policies/ContactPolicy.php (novo), app/Actions/Contacts/ChangeContactPhone.php (novo), app/Enums/AuditAction.php, app/Support/TicketEventText.php, testes
