@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\UserRole;
 use App\Livewire\Contacts\ContactCard;
+use App\Livewire\Contacts\ContactPhone;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\User;
@@ -35,7 +36,7 @@ class ContactCardPhoneTest extends TestCase
     private function card(UserRole $role, bool $compact = false, bool $readonly = false): Testable
     {
         return Livewire::actingAs(User::factory()->create(['role' => $role]))
-            ->test(ContactCard::class, ['contactId' => $this->contact->id, 'compact' => $compact, 'readonly' => $readonly]);
+            ->test(ContactPhone::class, ['contactId' => $this->contact->id, 'readonly' => $readonly]);
     }
 
     /** @param  array<string, mixed>  $body */
@@ -69,6 +70,14 @@ class ContactCardPhoneTest extends TestCase
             ->assertSee('(16) 92222-2222');
 
         $this->assertSame('5516922222222@c.us', $this->contact->fresh()?->wa_id);
+    }
+
+    #[DataProvider('quemCorrige')]
+    public function test_as_duas_fichas_montam_o_componente_do_numero(UserRole $role, bool $compact): void
+    {
+        Livewire::actingAs(User::factory()->create(['role' => $role]))
+            ->test(ContactCard::class, ['contactId' => $this->contact->id, 'compact' => $compact])
+            ->assertSeeLivewire(ContactPhone::class);
     }
 
     public function test_atendente_nao_ve_e_leva_403_chamando_direto(): void

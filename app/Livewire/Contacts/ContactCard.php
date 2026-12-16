@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Contacts;
 
-use App\Actions\Contacts\ChangeContactPhone;
 use App\Actions\Contacts\ContactTags;
 use App\Actions\Contacts\PullContactFromGoogle;
 use App\Actions\Contacts\ResyncContact;
@@ -11,7 +10,6 @@ use App\Livewire\Forms\ContactForm;
 use App\Models\Contact;
 use App\Models\User;
 use App\Services\Contacts\ContactCardData;
-use App\Support\PhoneFormat;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
@@ -40,11 +38,6 @@ class ContactCard extends Component
 
     public bool $editing = false;
 
-    /** Correção do número de WhatsApp (só administrador e supervisor): campo aberto e o texto digitado. */
-    public bool $changingPhone = false;
-
-    public string $phone = '';
-
     /** O ticket em que a ficha está aberta: não entra na lista de atendimentos anteriores. */
     #[Locked]
     public ?int $currentTicketId = null;
@@ -72,37 +65,6 @@ class ContactCard extends Component
         $this->editing = ! $this->editing;
         $this->form->fillFrom($this->contact());
         $this->resetErrorBag();
-    }
-
-    public function startPhone(): void
-    {
-        abort_if($this->readonly, 403);
-        $this->authorize('updatePhone', $this->contact());
-
-        $this->phone = PhoneFormat::display($this->contact()->wa_id);
-        $this->changingPhone = true;
-        $this->resetErrorBag('phone');
-    }
-
-    public function cancelPhone(): void
-    {
-        $this->changingPhone = false;
-        $this->resetErrorBag('phone');
-    }
-
-    /** A recusa da ação (ValidationException no campo `phone`) o Livewire põe no campo; o sucesso fecha a edição. */
-    public function changePhone(ChangeContactPhone $change): void
-    {
-        abort_if($this->readonly, 403);
-        $contact = $this->contact();
-        $this->authorize('updatePhone', $contact);
-
-        $user = auth()->user();
-        assert($user instanceof User);
-        $change($user, $contact, $this->phone);
-
-        $this->changingPhone = false;
-        $this->dispatch('contact-saved', contactId: $this->contactId);
     }
 
     public function save(SaveContact $saveContact): void
@@ -264,7 +226,7 @@ class ContactCard extends Component
      */
     public function getListeners(): array
     {
-        return ['echo-private:inbox,.ticket.updated' => 'refresh'];
+        return ['echo-private:inbox,.ticket.updated' => 'refresh', 'contact-phone-saved' => '$refresh'];
     }
 
     /**

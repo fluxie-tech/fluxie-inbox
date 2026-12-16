@@ -1,4 +1,5 @@
 {{-- Número do WhatsApp com a correção (só administrador e supervisor; a ficha de histórico não corrige). A policy decide aqui e de novo no método. --}}
+<div>
 @if (! $readonly)
     @can('updatePhone', $contact)
         <div class="space-y-1" data-testid="contact-phone">
@@ -20,3 +21,4 @@
         </div>
     @endcan
 @endif
+</div>

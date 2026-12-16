@@ -2,14 +2,10 @@
 
 namespace App\Actions\Contacts;
 
-use App\Enums\AuditAction;
-use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
-use App\Models\TicketEvent;
 use App\Models\User;
-use App\Services\Audit\Auditor;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\ResolveContact;
 use App\Services\Inbox\WhatsAppNumber;
@@ -24,7 +20,7 @@ final class ChangeContactPhone
 {
     private const UNAVAILABLE = 'Não foi possível confirmar o número agora. Tente de novo em instantes.';
 
-    public function __construct(private readonly WhatsAppNumber $number, private readonly ResolveContact $identities) {}
+    public function __construct(private readonly WhatsAppNumber $number, private readonly ResolveContact $identities, private readonly RecordContactPhoneChange $record) {}
 
     /**
      * @throws ValidationException campo `phone`, com o texto pronto para a tela
@@ -75,14 +71,7 @@ final class ChangeContactPhone
                 return;
             }
 
-            $detail = ['from' => $from, 'to' => $waId];
-            Auditor::record(AuditAction::ContactPhoneChanged, $actor, $contact->label(), $detail);
-
-            foreach (Ticket::query()->open()->where('contact_id', $contact->id)->get(['id']) as $ticket) {
-                TicketEvent::create(['ticket_id' => $ticket->id, 'type' => 'contact_phone_changed', 'actor_user_id' => $actor->id, 'payload' => $detail]);
-            }
-
-            SyncContactToGoogleJob::dispatchWhenConnected($contact);
+            ($this->record)($actor, $contact, $from, $waId);
         });
 
         return $contact;

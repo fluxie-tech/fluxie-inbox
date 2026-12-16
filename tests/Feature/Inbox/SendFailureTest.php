@@ -69,7 +69,7 @@ class SendFailureTest extends TestCase
     #[DataProvider('screenCases')]
     public function test_motivo_na_tela_em_portugues(?string $code, ?string $reason, ?string $expected): void
     {
-        $this->assertSame($expected, SendFailure::forScreen($code, $reason));
+        $this->assertSame($expected, SendFailure::forScreen($reason));
     }
 
     public function test_so_nao_confirma_antes_de_reenviar_o_que_certamente_nao_saiu_ou_expirou(): void

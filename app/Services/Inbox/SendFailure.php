@@ -71,7 +71,7 @@ final class SendFailure
      * O motivo para o atendente: o texto cru do WAHA (guardado para diagnóstico) vira português, e o que já é português passa.
      * Traduz na exibição para valer também para as mensagens que já falharam.
      */
-    public static function forScreen(?string $code, ?string $reason): ?string
+    public static function forScreen(?string $reason): ?string
     {
         if ($reason === null || ! str_starts_with($reason, 'WAHA respondeu')) {
             return $reason;
