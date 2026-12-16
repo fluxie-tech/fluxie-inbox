@@ -52,7 +52,8 @@ entrada), mas o destino do envio é sempre o telefone. A conversão do número f
   do mesmo jeito que o app de chamadas (`WahaCalls`): `strict: true`, `lookup: true`, cache em memória de 24 h e persistente de 31 dias.
   Em todo envio para número brasileiro o WAHA resolve a forma registrada (com ou sem o 9) antes de mandar, inclusive para contatos antigos.
   Com `strict`, número confirmado sem WhatsApp é recusado (422) em vez de ir para um palpite.
-- **E5** Erro de envio na tela sempre em português. O texto cru do WAHA vai só para o log.
+- **E5** Erro de envio na tela sempre em português. A tradução é feita na exibição: o `failure_reason` continua guardando o texto do WAHA
+  (diagnóstico) e vai também para o log; assim as mensagens que já falharam antes da correção também aparecem em português.
   - Número sem conta ou sem LID ("recipient is not on WhatsApp", "no LID found", recusa do modo `strict`): "Este número não tem WhatsApp ou mudou.
     Corrija o número na ficha do contato e reenvie."
   - Demais recusas do WAHA: "O WhatsApp recusou o envio. Tente reenviar; se continuar, avise o administrador."
