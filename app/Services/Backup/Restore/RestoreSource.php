@@ -31,7 +31,9 @@ class RestoreSource
             }
         } finally {
             // No S3 o SDK já fecha o stream ao terminar o envio.
-            is_resource($stream) && fclose($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
 
         return 'upload:'.$id;
@@ -73,7 +75,10 @@ class RestoreSource
             $copied = false;
         } finally {
             fclose($target);
-            is_resource($stream) && fclose($stream);
+
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
 
         // Cópia interrompida viraria "não parece um backup" na conferência: o erro certo é a leitura.
@@ -112,7 +117,9 @@ class RestoreSource
     /** Apaga a cópia temporária e, se for um envio, o arquivo no bucket. Nunca falha: é limpeza. */
     public function discard(string $source, ?string $path = null): void
     {
-        $path === null || $this->discardTemporary($path);
+        if ($path !== null) {
+            $this->discardTemporary($path);
+        }
 
         if (str_starts_with($source, 'upload:') && preg_match(self::UPLOAD_ID, substr($source, 7)) === 1) {
             $this->catalog->disk()->delete($this->uploadKey(substr($source, 7)));
