@@ -56,6 +56,8 @@ class ResolveContact
     {
         DB::transaction(function () use ($contact, $lid): void {
             $this->lockIdentities($lid, $contact->wa_id);
+            // Sob a trava o estado é o do banco: outro processo pode ter dado este lid ao próprio contato.
+            $contact->refresh();
 
             if ($contact->lid !== $lid) {
                 $this->claimLid($contact, $lid);

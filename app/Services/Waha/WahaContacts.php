@@ -32,10 +32,11 @@ class WahaContacts
 
         $chatId = $response->json('chatId');
         $pn = $response->json('pn');
+        $pnDigits = is_string($pn) ? (string) preg_replace('/\D/', '', explode('@', $pn)[0]) : '';
 
         return [
             'chatId' => is_string($chatId) && $chatId !== '' ? $chatId : $phone.'@c.us',
-            'pn' => is_string($pn) && $pn !== '' ? $pn : null,
+            'pn' => $pnDigits === '' ? null : $pnDigits.'@c.us',
         ];
     }
 

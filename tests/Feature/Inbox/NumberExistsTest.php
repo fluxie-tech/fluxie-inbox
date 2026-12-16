@@ -54,6 +54,15 @@ class NumberExistsTest extends TestCase
         $this->assertSame(['chatId' => '20903723315233@lid', 'pn' => '553498688259@c.us'], $lookup);
     }
 
+    public function test_pn_em_s_whatsapp_net_vira_c_us(): void
+    {
+        Http::fake(['*/api/contacts/check-exists*' => Http::response(['numberExists' => true, 'chatId' => '20903723315233@lid', 'pn' => '553498688259@s.whatsapp.net'])]);
+
+        $lookup = (new WahaContacts(new WahaClient(Channel::factory()->create())))->lookup('5534998688259@c.us');
+
+        $this->assertSame('553498688259@c.us', $lookup['pn'] ?? null);
+    }
+
     public function test_consulta_sem_pn_devolve_pn_nulo_e_sem_conta_devolve_nulo(): void
     {
         $contacts = new WahaContacts(new WahaClient(Channel::factory()->create()));

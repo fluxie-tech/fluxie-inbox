@@ -12,11 +12,13 @@ use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ResolveContact;
 use App\Services\Inbox\SendTicketMessage;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -158,6 +160,45 @@ class NewConversationLidTest extends TestCase
 
         $this->assertSame('5534998688259@c.us', $contact->wa_id);
         $this->assertSame(self::LID, $contact->lid);
+    }
+
+    public function test_numero_estrangeiro_nao_ganha_o_55_na_frente(): void
+    {
+        $this->fakeLookup(['numberExists' => true, 'chatId' => '14155552671@c.us', 'pn' => '14155552671@c.us']);
+
+        $this->assertSame('14155552671@c.us', $this->typed('+1 415 555 2671')->wa_id);
+    }
+
+    public function test_numero_estrangeiro_com_pn_nulo_grava_o_digitado(): void
+    {
+        $this->fakeLookup(['numberExists' => true, 'chatId' => '14155552671@c.us', 'pn' => null]);
+
+        $this->assertSame('14155552671@c.us', $this->typed('+1 415 555 2671')->wa_id);
+    }
+
+    public function test_adotar_o_lid_que_o_proprio_contato_ja_tem_nao_registra_dono_diferente(): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PN, 'lid' => null]);
+        Contact::query()->whereKey($contact->id)->update(['lid' => self::LID]);
+        Log::spy();
+
+        app(ResolveContact::class)->adoptLid($contact, self::LID);
+
+        Log::shouldNotHaveReceived('info');
+    }
+
+    public function test_fusao_com_ticket_aberto_do_registro_so_de_lid_nao_cria_nem_envia(): void
+    {
+        $existing = Contact::factory()->create(['wa_id' => self::PN, 'lid' => null]);
+        $lidOnly = Contact::factory()->create(['wa_id' => null, 'lid' => self::LID]);
+        $ticket = Ticket::factory()->for($lidOnly)->for($this->channel)->create();
+        $this->fakeLookup(['numberExists' => true, 'chatId' => self::LID, 'pn' => self::PN]);
+
+        $result = app(StartConversation::class)($this->agent, $existing, $this->channel, $this->sector, 'Olá');
+
+        $this->assertFalse($result['created']);
+        $this->assertSame($ticket->id, $result['ticket']->id);
+        Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/api/sendText'));
     }
 
     public function test_iniciar_com_contato_existente_sem_lid_grava_o_lid_da_consulta(): void

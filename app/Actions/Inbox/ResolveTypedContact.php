@@ -41,16 +41,18 @@ final class ResolveTypedContact
         $pn = $found['pn'] ?? $waId;
         $lid = str_ends_with($found['chatId'], '@lid') ? $found['chatId'] : null;
 
-        $contact = DB::transaction(function () use ($pn, $lid, $waId, $name): Contact {
+        // Com "+", o cadastro não reinterpreta número estrangeiro como nacional (sem ele, 14155552671 ganharia o 55).
+        $phone = '+'.explode('@', $pn)[0];
+
+        $contact = DB::transaction(function () use ($pn, $phone, $lid, $name): Contact {
             $this->identities->lockIdentities($lid ?? $pn, $pn);
             // O dono do lid só serve se ainda não tem telefone: com outro telefone, é outra pessoa.
             $contact = $this->identities->findExisting($pn, null)
-                ?? $this->identities->findExisting($waId, null)
                 ?? ($lid === null ? null : Contact::query()->where('lid', $lid)->whereNull('wa_id')->first());
 
             if ($contact === null) {
                 // O `toWaId` acima já validou o telefone: o cadastro não recusa mais nada.
-                $contact = ($this->createContact)($pn, $name)['contact'];
+                $contact = ($this->createContact)($phone, $name)['contact'];
             } elseif ($contact->wa_id === null) {
                 $contact->update(['wa_id' => $pn]);
             }
