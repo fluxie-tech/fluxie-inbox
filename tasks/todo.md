@@ -74,3 +74,36 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [x] 6.B3 Zero sobreviventes nas linhas cobertas pela branch (0 escapados; os 3 timeouts e os 8 erros revisados são kills legítimos)
 - [ ] 6.B4 Decisão do dono: Covered MSI medido ou gate (sem resposta em 15/12; fica "medido", o padrão já configurado)
 - [ ] Checkpoint fase 6: CI verde em 100 %, revisão Opus, #253 fora do rascunho e mesclada
+
+## Incidente 16/12 — contato com LID e número do WhatsApp (branch fix/contato-lid)
+
+Spec: docs/specs/contato-lid-e-numero.md · Plano: docs/specs/contato-lid-e-numero-plano.md
+
+- [ ] **T1 Consulta do número devolve pn e LID** (S)
+  - Aceite: `WahaContacts::lookup()` devolve `{chatId, pn}` ou `null` sem conta; `numberExists` continua com o mesmo contrato; `WhatsAppNumber` devolve o resultado da consulta.
+  - Verificar: `php artisan test tests/Feature/Inbox/NumberExistsTest.php`; PHPStan.
+  - Arquivos: app/Services/Waha/WahaContacts.php, app/Services/Inbox/WhatsAppNumber.php, tests/Feature/Inbox/NumberExistsTest.php
+- [ ] **T2 Nova conversa grava o número registrado e o LID** (M) — depende de T1
+  - Aceite: caso do ticket 226 (digitado com o 9; WAHA devolve pn sem o 9 e chatId @lid) cria contato com wa_id = pn e lid, e o sendText vai para o pn; contato existente pela variante é reaproveitado e ganha o lid; registro só-com-LID é fundido.
+  - Verificar: `php artisan test tests/Feature/Inbox/StartConversationTest.php tests/Feature/Livewire/NewConversationModalTest.php` e os testes de ResolveContact.
+  - Arquivos: app/Actions/Inbox/ResolveTypedContact.php, app/Actions/Contacts/CreateContact.php, app/Services/Inbox/ResolveContact.php (regra de identidade reaproveitada), testes
+- [ ] **T3 Falha de envio em português** (S)
+  - Aceite: "recipient is not on WhatsApp", "no LID found" e a recusa 422 do strict viram "Este número não tem WhatsApp ou mudou. Corrija o número na ficha do contato e reenvie."; demais recusas viram "O WhatsApp recusou o envio. Tente reenviar; se continuar, avise o administrador."; texto cru no log.
+  - Verificar: testes de SendFailure/OutboundStatus e do envio.
+  - Arquivos: app/Services/Inbox/SendFailure.php, app/Services/Inbox/OutboundStatus.php, testes
+- [ ] Checkpoint 1: testes de Inbox/Contacts/Services e `composer check:task` verdes
+- [ ] **T4 App "Brazilian Phone Numbers" em cada canal** (M)
+  - Aceite: ao iniciar o canal e no lote da tela de Canais, o app fica ligado com strict, lookup e cache (24 h / 31 dias), id próprio, sem tocar no app de chamadas; não grava quando já está igual.
+  - Verificar: testes novos com Http::fake; testes de ChannelLink e Channels.
+  - Arquivos: app/Services/Waha/WahaPhoneNumbers.php (novo), app/Services/Waha/ChannelLink.php, app/Livewire/Settings/Channels.php, testes
+- [ ] Checkpoint 2: suíte inteira verde; revisão Opus da fase 1
+- [ ] **T5 Ação e policy de corrigir o número** (M) — depende de T2
+  - Aceite: `ContactPolicy::updatePhone` (admin e supervisor sim, atendente não); `ChangeContactPhone` valida, consulta, recusa com os textos do N2, grava pn e lid, envia ao Google, audita `contact.phone_changed` e cria o evento `contact_phone_changed` nos tickets abertos.
+  - Verificar: testes novos da ação e da policy.
+  - Arquivos: app/Policies/ContactPolicy.php (novo), app/Actions/Contacts/ChangeContactPhone.php (novo), app/Enums/AuditAction.php, app/Support/TicketEventText.php, testes
+- [ ] **T6 Ficha do contato: corrigir o número** (S/M) — depende de T5
+  - Aceite: admin e supervisor veem e usam a correção na ficha; atendente não vê e é barrado chamando o método direto; recusas aparecem no campo.
+  - Verificar: testes de Livewire da ficha; tela no navegador local.
+  - Arquivos: app/Livewire/Contacts/ContactCard.php, resources/views/livewire/contacts/contact-card-full.blade.php (e a compacta, se couber), testes
+- [ ] Checkpoint 3: suíte inteira, cobertura 100 %, `composer check:task`; revisão Opus; PR com CI verde e merge
+- [ ] **T7 Pré-release e staging** — nova conversa com número antigo digitado com o 9 envia; contato antigo com o 9 errado volta a receber; correção do número pela ficha. Produção só com pedido do dono.
