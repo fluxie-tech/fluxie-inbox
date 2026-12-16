@@ -79,7 +79,7 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 
 Spec: docs/specs/contato-lid-e-numero.md · Plano: tasks/plan.md
 
-- [ ] **T1 Consulta do número devolve pn e LID** (S)
+- [x] **T1 Consulta do número devolve pn e LID** (S)
   - Aceite: `WahaContacts::lookup()` devolve `{chatId, pn}` ou `null` sem conta; `numberExists` continua com o mesmo contrato; `WhatsAppNumber` devolve o resultado da consulta.
   - Verificar: `php artisan test tests/Feature/Inbox/NumberExistsTest.php`; PHPStan.
   - Arquivos: app/Services/Waha/WahaContacts.php, app/Services/Inbox/WhatsAppNumber.php, tests/Feature/Inbox/NumberExistsTest.php

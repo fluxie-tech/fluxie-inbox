@@ -10,12 +10,33 @@ class WahaContacts
     /** O número tem conta no WhatsApp? `$waId` como `5516999999999@c.us`; só os dígitos vão ao WAHA. */
     public function numberExists(string $waId): bool
     {
+        return $this->lookup($waId) !== null;
+    }
+
+    /**
+     * A consulta completa: `chatId` é como o WhatsApp endereça o número (pode ser `…@lid`) e `pn` o telefone registrado
+     * (`…@c.us`), que pode diferir do digitado (nono dígito) e pode faltar. `null` quando o número não tem conta.
+     *
+     * @return array{chatId: string, pn: ?string}|null
+     */
+    public function lookup(string $waId): ?array
+    {
         $phone = (string) preg_replace('/\D/', '', explode('@', $waId)[0]);
 
         $response = $this->client->http()->get('/api/contacts/check-exists', ['phone' => $phone, 'session' => $this->client->sessionName()]);
         $this->client->check($response);
 
-        return $response->json('numberExists') === true;
+        if ($response->json('numberExists') !== true) {
+            return null;
+        }
+
+        $chatId = $response->json('chatId');
+        $pn = $response->json('pn');
+
+        return [
+            'chatId' => is_string($chatId) && $chatId !== '' ? $chatId : $phone.'@c.us',
+            'pn' => is_string($pn) && $pn !== '' ? $pn : null,
+        ];
     }
 
     /** O telefone (`5516999999999@c.us`) por trás de um `@lid`; `null` quando o WAHA não o conhece. */
