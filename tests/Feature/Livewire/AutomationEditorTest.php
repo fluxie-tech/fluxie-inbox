@@ -162,8 +162,8 @@ class AutomationEditorTest extends TestCase
             ['id' => $v1->id, 'number' => 1, 'at' => '05/03/2026 12:30', 'by' => 'Carla'],
         ], $config['versions']);
         $this->assertSame(BotMessages::KEYS, array_column($config['messages'], 'key'));
-        $this->assertSame(BotMessages::DEFAULTS['rodape_sair'], $config['messages'][4]['default']);
-        $this->assertSame('Aviso ao entregar à fila (com setor)', $config['messages'][0]['label']);
+        $this->assertSame(BotMessages::DEFAULTS['rodape_sair'], collect($config['messages'])->firstWhere('key', 'rodape_sair')['default']);
+        $this->assertSame('Aviso ao entregar à fila (com setor)', collect($config['messages'])->firstWhere('key', 'encaminhamento_setor')['label']);
     }
 
     public function test_publicar_recusa_atribuir_a_pessoa_inativa(): void

@@ -90,6 +90,24 @@ class EngineExtraNodesTest extends TestCase
         return Message::query()->where('ticket_id', $this->ticket->id)->where('origin', MessageOrigin::BOT->value)->orderBy('id')->pluck('body')->all();
     }
 
+    public function test_pergunta_de_texto_apara_a_resposta_e_so_espacos_conta_tentativa_errada(): void
+    {
+        $version = $this->line([
+            ['p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => 'apelido', 'validacao' => 'texto']],
+            ['f', 'mensagem', ['texto' => '[{{apelido}}]']],
+        ]);
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
+
+        $this->answer($session, "   \n ");
+
+        $this->assertSame(1, $session->fresh()?->attempts);
+        $this->assertSame(['Seu nome?', 'Resposta inválida. Tente de novo.', 'Seu nome?'], $this->botTexts());
+
+        $this->answer($session, " João \n");
+
+        $this->assertSame('[João]', $this->botTexts()[3]);
+    }
+
     public function test_pergunta_de_email_repete_e_depois_guarda_a_resposta_na_variavel(): void
     {
         $version = $this->line([

@@ -40,7 +40,7 @@ class BotEngine
     /** A resposta do cliente ao bloco em que a sessão está esperando. */
     public function receive(BotSession $session, Message $message): void
     {
-        $this->reply($this->sessions->resume($this, $session), $message->type === 'text' ? $message->body : '');
+        $this->reply($this->sessions->resume($this, $session), $message->type === 'text' ? trim($message->body) : '');
     }
 
     /** Roda a conversa a partir do Início. */

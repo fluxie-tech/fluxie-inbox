@@ -383,11 +383,14 @@ class IngestIntegrationTest extends TestCase
         $this->activate();
         $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::PENDENTE]);
         $message = Message::factory()->create(['ticket_id' => $ticket->id]);
-        $this->mock(BotEngine::class)->shouldReceive('startIfPending')->once()->andReturn(null);
+        // A leitura do canal fica entre a leitura do ticket e o início da sessão: é quando a fusão encerra o ticket.
+        Channel::retrieved(fn () => Ticket::query()->whereKey($ticket->id)->update(['status' => TicketStatus::AGUARDANDO]));
 
         app(BotEntry::class)->advance($ticket->id, $message->id);
 
         $this->assertSame(0, BotSession::query()->count());
+        $this->assertSame([], $this->botTexts());
+        $this->assertSame(TicketStatus::AGUARDANDO, $ticket->fresh()?->status);
     }
 
     public function test_sessao_guarda_a_ultima_mensagem_tratada_e_nao_trata_a_mesma_duas_vezes(): void
