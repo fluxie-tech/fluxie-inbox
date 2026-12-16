@@ -126,6 +126,66 @@ class AdminDatabaseTest extends TestCase
         $this->assertTrue($this->admin->exists($active));
     }
 
+    public function test_drop_recusa_nome_invalido_e_nome_de_fora_com_a_mensagem_certa(): void
+    {
+        $active = $this->admin->active();
+        $invalid = [$active.'_a"b_antes_202611121000', $active.'_'.str_repeat('a', 60).'_antes_202611121000'];
+        $foreign = [$active, 'outro_antes_202611121000', $active.'x_antes_202611121000', $active.'_antes_202611121000_x', $active.'_depois_202611121000'];
+
+        foreach ([['Nome de banco inválido.', $invalid], ['Só é permitido apagar bancos guardados ou em restauração deste sistema.', $foreign]] as [$message, $names]) {
+            foreach ($names as $name) {
+                try {
+                    $this->admin->drop($name);
+                    $this->fail('devia recusar '.$name);
+                } catch (InvalidArgumentException $e) {
+                    $this->assertSame($message, $e->getMessage(), $name);
+                }
+            }
+        }
+    }
+
+    public function test_create_copia_codificacao_e_localidade_do_banco_ativo(): void
+    {
+        $cases = [
+            'codificação e localidade' => [[['enc' => 'LATIN1', 'datcollate' => 'pt_BR.ISO-8859-1', 'datctype' => 'pt_BR.ISO-8859-1']], " TEMPLATE template0 ENCODING 'LATIN1' LC_COLLATE 'pt_BR.ISO-8859-1' LC_CTYPE 'pt_BR.ISO-8859-1'"],
+            'só a codificação' => [[['enc' => 'LATIN1', 'datcollate' => 'pt_BR', 'datctype' => null]], " TEMPLATE template0 ENCODING 'LATIN1'"],
+            'banco ativo não achado' => [[], " TEMPLATE template0 ENCODING 'UTF8'"],
+        ];
+
+        foreach ($cases as $label => [$found, $options]) {
+            $sent = [];
+            $this->adminWithRows(['pg_encoding_to_char' => $found], $sent)->create('fluxie_t_novo');
+
+            $this->assertSame(['CREATE DATABASE "fluxie_t_novo"'.$options], $sent, $label);
+        }
+    }
+
+    public function test_can_create_so_com_a_permissao_de_criar_banco(): void
+    {
+        foreach ([[[], false], [[['ok' => false]], false], [[['ok' => true]], true]] as [$found, $expected]) {
+            $sent = [];
+
+            $this->assertSame($expected, $this->adminWithRows(['pg_roles' => $found], $sent)->canCreate());
+        }
+    }
+
+    public function test_conexao_com_apelido_ja_aberto_e_refeita_no_banco_pedido_e_reaproveitada(): void
+    {
+        // Uma conexão antiga com o mesmo apelido (apontando para outro banco) não pode ser a devolvida.
+        config(['database.connections.pgsql_extra' => [...DB::connection()->getConfig(), 'database' => $this->admin->active()]]);
+        DB::connection('pgsql_extra')->getPdo();
+
+        try {
+            $connection = $this->admin->connectionTo('postgres', 'pgsql_extra');
+
+            $this->assertSame('postgres', $connection->getDatabaseName());
+            $this->assertSame('postgres', $connection->selectOne('select current_database() as db')->db);
+            $this->assertSame($connection, $this->admin->connectionTo('postgres', 'pgsql_extra'));
+        } finally {
+            $this->admin->forget('pgsql_extra');
+        }
+    }
+
     public function test_swap_troca_os_bancos_pelo_oid_e_guarda_o_antigo(): void
     {
         $a = $this->make($this->admin->active().'_t'.$this->suffix());
@@ -241,15 +301,48 @@ class AdminDatabaseTest extends TestCase
             return $real->statement($sql, $bindings);
         });
 
-        return new class($flaky) extends AdminDatabase
+        return $this->adminOn($flaky);
+    }
+
+    private function adminOn(Connection $connection): AdminDatabase
+    {
+        return new class($connection) extends AdminDatabase
         {
-            public function __construct(private readonly Connection $flaky) {}
+            public function __construct(private readonly Connection $fixed) {}
 
             public function connection(): Connection
             {
-                return $this->flaky;
+                return $this->fixed;
             }
         };
+    }
+
+    /**
+     * O AdminDatabase com a conexão administrativa respondendo aos `select` só com as linhas combinadas (trecho do SQL → linhas; o que
+     * não casa volta vazio) e anotando em `$sent` os comandos enviados, sem executá-los.
+     *
+     * @param  array<string, list<array<string, mixed>>>  $rows
+     * @param  list<string>  $sent
+     */
+    private function adminWithRows(array $rows, array &$sent): AdminDatabase
+    {
+        $stub = Mockery::mock($this->admin->connection());
+        $stub->shouldReceive('select')->andReturnUsing(function (string $sql) use ($rows): array {
+            foreach ($rows as $part => $found) {
+                if (str_contains($sql, $part)) {
+                    return array_map(fn (array $row): object => (object) $row, $found);
+                }
+            }
+
+            return [];
+        });
+        $stub->shouldReceive('statement')->andReturnUsing(function (string $sql) use (&$sent): bool {
+            $sent[] = $sql;
+
+            return true;
+        });
+
+        return $this->adminOn($stub);
     }
 
     public function test_renome_que_encontra_sessao_no_banco_espera_e_tenta_de_novo(): void
