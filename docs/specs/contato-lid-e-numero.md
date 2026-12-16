@@ -70,7 +70,7 @@ entrada), mas o destino do envio é sempre o telefone. A conversão do número f
   - "Outro contato já usa este número: {nome}." (o mesmo vale para o LID)
 - **N3** Aceito: grava `wa_id = pn` e o `lid` devolvidos pelo WhatsApp, dispara o aviso de contato atualizado e o envio ao Google
   (o telefone principal muda lá também) e grava na auditoria `contact.phone_changed` com o ator, o contato e o número antigo e o novo.
-- **N4** Cada ticket aberto do contato ganha um evento na linha do tempo: "Número do contato corrigido por {nome}: de {antigo} para {novo}". As próximas mensagens
+- **N4** Cada ticket aberto do contato ganha um evento na linha do tempo: "{nome} corrigiu o número do contato · de {antigo} para {novo}" (padrão da linha do tempo). As próximas mensagens
   vão para o número novo; as que falharam podem ser reenviadas pela tela.
 
 ## Comandos

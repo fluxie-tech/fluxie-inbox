@@ -106,4 +106,5 @@ Spec: docs/specs/contato-lid-e-numero.md · Plano: tasks/plan.md
   - Verificar: testes de Livewire da ficha; tela no navegador local.
   - Arquivos: app/Livewire/Contacts/ContactCard.php, resources/views/livewire/contacts/contact-card-full.blade.php (e a compacta, se couber), testes
 - [ ] Checkpoint 3: suíte inteira, cobertura 100 %, `composer check:task`; revisão Opus; PR com CI verde e merge
+- [ ] Depois do merge: remover a exceção W1 do CONSTRAINTS.md (PR própria, rótulo regua-aprovada)
 - [ ] **T7 Pré-release e staging** — nova conversa com número antigo digitado com o 9 envia; contato antigo com o 9 errado volta a receber; correção do número pela ficha. Produção só com pedido do dono.
