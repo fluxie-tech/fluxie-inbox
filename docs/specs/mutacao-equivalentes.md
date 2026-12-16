@@ -52,7 +52,7 @@ Mutantes que escaparam na rodada do CI e que nenhuma entrada distingue do códig
 ## B8
 
 - WorkflowPublisher.php:58,59,60 UnwrapArrayValues: get()->map()->all() de Eloquent já tem chaves 0..n-1, então o array_values não muda o valor; porém o PHPStan max exige list<int> (sem o array_values: argument.type), então não dá para simplificar.
-- WorkflowPublisher.php:80 CastInt: max('number') vem de coluna integer (int ou null); int+1 e (int)int+1 são iguais para toda entrada possível; mantido o cast por não haver teste que distinga.
+- WorkflowPublisher.php:80 (CastInt): `max('number')` vem de coluna inteira, então hoje nenhuma entrada distingue; o PHPStan aceita sem o cast, mas tirá-lo faria o resultado depender do tipo da coluna (um texto como "5.5" daria 6,5). Fica como defesa; o dono decide.
 - WorkflowTemplates.php:33 SpreadOneItem: SEGMENTS (const privada) tem um só elemento; [...lista de 1][0] e o spread da lista de 1 dão o mesmo array final; muda só com 2+ segmentos, inalcançável por teste; equivalente só enquanto houver um segmento: ao entrar o segundo, vira teste.
 - WorkflowTemplates.php:74 LogicalOr: só difere quando $node não é array ou data não é array, mas aí $node['data']['setor'] ?? null é null e o terceiro termo já retorna; o grafo vem de JSON (arrays), então nenhuma entrada distingue.
 
