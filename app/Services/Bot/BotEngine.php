@@ -141,9 +141,11 @@ class BotEngine
         if ($step->kind === Step::NEXT) {
             $run->session->attempts = 0;
             $this->run($run, $run->flow->next($from, $step->port));
-        } else {
-            $this->settle($run, $from, $step);
+
+            return;
         }
+
+        $this->settle($run, $from, $step);
     }
 
     private function settle(BotRun $run, string $id, Step $step): void

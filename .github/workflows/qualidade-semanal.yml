@@ -274,6 +274,7 @@ jobs:
           sed 's#<directory>app</directory>#<directory>app/Services/Bot</directory><directory>app/Services/Backup</directory><directory>app/Policies</directory><file>app/Services/Inbox/SlaClock.php</file><file>app/Services/Inbox/SendTicketMessage.php</file><file>app/Services/Inbox/SendTicketMedia.php</file><file>app/Services/Inbox/SendOnce.php</file><file>app/Services/Inbox/ResendTicketMessage.php</file><file>app/Services/Inbox/EditTicketMessage.php</file><file>app/Services/Inbox/RevokeTicketMessage.php</file><file>app/Services/Inbox/ApplyMessageChange.php</file><file>app/Services/Inbox/ReactToMessage.php</file>#' phpunit.xml > phpunit.ramos.xml
           mapfile -t files < <(find tests -name '*Test.php' | bash .github/scripts/fatia.sh 24 "$SHARD")
           echo "Fatia $SHARD: ${#files[@]} arquivos"
+          mkdir -p storage/logs/ramos-tempo
           php -d memory_limit=2G vendor/bin/phpunit -c phpunit.ramos.xml --path-coverage \
             --log-events-verbose-text "storage/logs/ramos-tempo/$SHARD.txt" \
             --coverage-php "storage/logs/ramos-cov/$SHARD.cov" "${files[@]}"

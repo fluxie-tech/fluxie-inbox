@@ -90,3 +90,7 @@ Nota: `BackupReview.php:39` e `RestoreSource.php:34, 76, 115` deixaram de ser eq
 - PrepareRestore.php:50 CastString: `$run->path` é `?string` e sempre preenchido pelo passo anterior; sem o cast o PHPStan max acusa string|null (verificado), e em runtime o valor é o mesmo.
 - StoredDatabase.php:31 CastInt: sem o cast, o PHP converte a string numérica para o parâmetro int (sem strict_types; verificado com '1234' e '1234.5'); `$row` é mixed e sem o cast o PHPStan max acusa.
 
+## Retornos antecipados (PHPMD proíbe `else`)
+
+- BotEngine.php:144 (ReturnRemoval do `return;` em `advance`): sem ele, `settle` recebe o passo NEXT e o `match` cai no `default => null`; nada muda. A forma com `else` mataria o mutante, mas o PHPMD (ElseExpression) a recusa.
+- BotSimulator.php:47 (ReturnRemoval do `return $this->finish(...)` depois de `deliver`): `deliver` tira a sessão de ACTIVE e `BotEngine::reply` devolve logo no começo nesse caso; o `finish` final dá o mesmo estado. Mesma razão para não usar `else`.
