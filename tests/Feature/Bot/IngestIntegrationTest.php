@@ -364,6 +364,85 @@ class IngestIntegrationTest extends TestCase
         Event::assertNotDispatched(TicketUpdated::class);
     }
 
+    public function test_job_ignora_ticket_que_sumiu_e_mensagem_que_sumiu_com_ticket_pendente(): void
+    {
+        $this->activate();
+        $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::PENDENTE]);
+        $message = Message::factory()->create(['ticket_id' => $ticket->id]);
+
+        app(BotEntry::class)->advance($ticket->id + 1000, $message->id);
+        app(BotEntry::class)->advance($ticket->id, $message->id + 1000);
+
+        $this->assertSame(0, BotSession::query()->count());
+        $this->assertSame([], $this->botTexts());
+        $this->assertSame(TicketStatus::PENDENTE, $ticket->fresh()?->status);
+    }
+
+    public function test_ticket_que_saiu_da_triagem_entre_a_leitura_e_o_inicio_nao_abre_sessao(): void
+    {
+        $this->activate();
+        $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::PENDENTE]);
+        $message = Message::factory()->create(['ticket_id' => $ticket->id]);
+        $this->mock(BotEngine::class)->shouldReceive('startIfPending')->once()->andReturn(null);
+
+        app(BotEntry::class)->advance($ticket->id, $message->id);
+
+        $this->assertSame(0, BotSession::query()->count());
+    }
+
+    public function test_sessao_guarda_a_ultima_mensagem_tratada_e_nao_trata_a_mesma_duas_vezes(): void
+    {
+        $this->activate();
+        $first = $this->ingest('false_A1');
+        $this->runBotJobs();
+        $session = BotSession::query()->firstOrFail();
+        $this->assertSame($first?->id, $session->last_message_id);
+
+        $this->travel(5)->seconds();
+        $second = $this->ingest('false_A2', '9', ['timestamp' => now()->timestamp]);
+        $this->runBotJobs();
+
+        $this->assertSame($second?->id, $session->fresh()?->last_message_id);
+        $this->assertSame(1, $session->fresh()?->attempts);
+        $texts = $this->botTexts();
+
+        foreach ([$second, $first] as $replayed) {
+            app(BotEntry::class)->advance($this->ticket()->id, (int) $replayed?->id);
+        }
+
+        $this->assertSame(1, $session->fresh()?->attempts);
+        $this->assertSame($texts, $this->botTexts());
+        $this->assertSame($second?->id, $session->fresh()?->last_message_id);
+    }
+
+    public function test_primeira_resposta_a_sessao_sem_ultima_mensagem_conta_e_sessao_encerrada_nao(): void
+    {
+        $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::PENDENTE]);
+        $session = app(BotEngine::class)->startIfPending($ticket, $this->activate());
+        $this->assertNull($session?->fresh()?->last_message_id);
+        $message = Message::factory()->create(['ticket_id' => $ticket->id, 'body' => '9', 'sent_at' => now()->addMinute()]);
+
+        app(BotEntry::class)->advance($ticket->id, $message->id);
+
+        $this->assertSame($message->id, $session?->fresh()?->last_message_id);
+        $this->assertSame(1, $session?->fresh()?->attempts);
+
+        $session?->update(['state' => BotSession::TRANSFERRED, 'last_message_id' => null]);
+        app(BotEntry::class)->advance($ticket->id, $message->id);
+
+        $this->assertNull($session?->fresh()?->last_message_id);
+    }
+
+    public function test_celular_que_responde_ticket_pendente_avisa_a_tela(): void
+    {
+        $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::PENDENTE]);
+        Event::fake([TicketUpdated::class]);
+
+        app(BotEntry::class)->humanTookOver($ticket);
+
+        Event::assertDispatched(TicketUpdated::class, fn (TicketUpdated $event): bool => $event->ticketId === $ticket->id);
+    }
+
     public function test_bot_entry_ignora_ticket_que_nao_esta_pendente(): void
     {
         $ticket = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO]);
