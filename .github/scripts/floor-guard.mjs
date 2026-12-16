@@ -2,6 +2,7 @@
 // floor-guard.mjs — guarda do piso do CONSTRAINTS.md, só no diff (adaptado da skill constraint-driven-development do agent-skills, para PHP).
 // Usage: node floor-guard.mjs [--base <ref>]   (default base: origin/main)
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 
 const approved = process.argv.includes('--constraints-approved'); // rótulo regua-aprovada na PR, posto pelo dono
 const base = (() => {
@@ -158,6 +159,28 @@ for (const r of removedRules) {
     });
   }
   if (verdict) flag(verdict, `${atBase(r)} -> ${at(a)}`);
+}
+
+// Exceção rastreada: uma asserção alterada (o guard a vê como removida) passa quando a tabela "Exceções" do CONSTRAINTS.md tem
+// `| Wn | assertion-removed | arquivo:linha | motivo | dono | validade |`, com a linha numerada como na base e validade
+// (DD/MM/AAAA) ainda não vencida. Linha nova nessa tabela é `new-exception` acima: exige o rótulo regua-aprovada do dono.
+const today = new Date().toISOString().slice(0, 10);
+const trackedExceptions = new Set(
+  (existsSync('CONSTRAINTS.md') ? readFileSync('CONSTRAINTS.md', 'utf8') : '').split('\n')
+    .filter((t) => /^\| *W\d+ *\|/.test(t.trim()))
+    .map((t) => t.split('|').map((c) => c.trim()))
+    .filter((c) => c[2] === 'assertion-removed' && (() => {
+      const d = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(c[6] ?? '');
+      return d !== null && `${d[3]}-${d[2]}-${d[1]}` >= today;
+    })())
+    .map((c) => c[3]),
+);
+for (let i = findings.length - 1; i >= 0; i--) {
+  const f = findings[i];
+  if (f.rule === 'assertion-removed' && trackedExceptions.has(f.where.replace(/ \(removed\)$/, ''))) {
+    console.log('floor-guard: aviso (exceção rastreada no CONSTRAINTS.md): [assertion-removed] ' + f.where);
+    findings.splice(i, 1);
+  }
 }
 
 const CONSTRAINT_RULES = ['rule-removed', 'threshold-removed', 'threshold-loosened', 'threshold-changed', 'new-exception'];
