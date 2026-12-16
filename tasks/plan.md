@@ -1,6 +1,8 @@
+Source spec: docs/specs/contato-lid-e-numero.md
+
 # Plano: Contato com LID e número do WhatsApp
 
-Spec: `docs/specs/contato-lid-e-numero.md` (aprovada pelo dono em 16/12/2026). Tarefas em `tasks/todo.md` (seção "Incidente 16/12").
+Spec aprovada pelo dono em 16/12/2026. Tarefas em `tasks/todo.md` (seção "Incidente 16/12").
 Branch `fix/contato-lid`, a partir da `main`; uma PR, um commit por tarefa.
 
 ## Visão geral

@@ -77,7 +77,7 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 
 ## Incidente 16/12 — contato com LID e número do WhatsApp (branch fix/contato-lid)
 
-Spec: docs/specs/contato-lid-e-numero.md · Plano: docs/specs/contato-lid-e-numero-plano.md
+Spec: docs/specs/contato-lid-e-numero.md · Plano: tasks/plan.md
 
 - [ ] **T1 Consulta do número devolve pn e LID** (S)
   - Aceite: `WahaContacts::lookup()` devolve `{chatId, pn}` ou `null` sem conta; `numberExists` continua com o mesmo contrato; `WhatsAppNumber` devolve o resultado da consulta.
