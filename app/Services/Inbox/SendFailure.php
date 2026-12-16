@@ -68,6 +68,21 @@ final class SendFailure
     }
 
     /**
+     * O motivo para o atendente: o texto cru do WAHA (guardado para diagnóstico) vira português, e o que já é português passa.
+     * Traduz na exibição para valer também para as mensagens que já falharam.
+     */
+    public static function forScreen(?string $code, ?string $reason): ?string
+    {
+        if ($reason === null || $code !== self::REFUSED || ! str_starts_with($reason, 'WAHA respondeu')) {
+            return $reason;
+        }
+
+        return preg_match('/not on WhatsApp|no LID found|does(n\'t| not) exist/i', $reason) === 1
+            ? 'Este número não tem WhatsApp ou mudou. Corrija o número na ficha do contato e reenvie.'
+            : 'O WhatsApp recusou o envio. Tente reenviar; se continuar, avise o administrador.';
+    }
+
+    /**
      * O que o botão "Reenviar" faz com uma falha: `safe` envia direto, `confirm` pede confirmação, `none` não aparece.
      * Uma regra só, usada pela tela e pelo servidor, para a tela nunca oferecer o que o servidor recusa.
      */

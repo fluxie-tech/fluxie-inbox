@@ -105,6 +105,9 @@ class OutboundStatus
 
         if ($kind === SendFailure::RATE_LIMIT) {
             Log::warning('WhatsApp limitou o envio (463/475): pausar, sem reiniciar nem repareiar a sessão', ['erro' => $e->getMessage()]);
+        } else {
+            // O texto cru do WAHA fica no log; a tela mostra só o motivo em português.
+            Log::warning('Falha no envio da mensagem', ['message_id' => $message->id, 'erro' => $e->getMessage()]);
         }
 
         $this->fail($message, $kind, SendFailure::reason($kind, $e));

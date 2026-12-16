@@ -48,6 +48,28 @@ class SendFailureTest extends TestCase
         );
     }
 
+    /** @return array<string, array{?string, ?string, ?string}> */
+    public static function screenCases(): array
+    {
+        $semWhatsapp = 'Este número não tem WhatsApp ou mudou. Corrija o número na ficha do contato e reenvie.';
+
+        return [
+            'incidente 226' => [SendFailure::REFUSED, 'WAHA respondeu 500: 2 UNKNOWN: recipient is not on WhatsApp: no LID found for 5534998688259@s.whatsapp.net from server', $semWhatsapp],
+            'sem LID' => [SendFailure::REFUSED, 'WAHA respondeu 500: no LID found for 1@s.whatsapp.net', $semWhatsapp],
+            '422 inexistente no strict' => [SendFailure::REFUSED, 'WAHA respondeu 422: The number 5534998688259 does not exist on WhatsApp', $semWhatsapp],
+            'recusa generica' => [SendFailure::REFUSED, 'WAHA respondeu 422: chatId must be a string', 'O WhatsApp recusou o envio. Tente reenviar; se continuar, avise o administrador.'],
+            'arquivo sumido (ja em portugues)' => [SendFailure::REFUSED, 'O arquivo deste anexo não está mais disponível no servidor. Envie-o de novo.', 'O arquivo deste anexo não está mais disponível no servidor. Envie-o de novo.'],
+            'limite (ja em portugues)' => [SendFailure::RATE_LIMIT, 'Limite do WhatsApp (463/475): x', 'Limite do WhatsApp (463/475): x'],
+            'sem motivo' => [SendFailure::REFUSED, null, null],
+        ];
+    }
+
+    #[DataProvider('screenCases')]
+    public function test_motivo_na_tela_em_portugues(?string $code, ?string $reason, ?string $expected): void
+    {
+        $this->assertSame($expected, SendFailure::forScreen($code, $reason));
+    }
+
     public function test_so_nao_confirma_antes_de_reenviar_o_que_certamente_nao_saiu_ou_expirou(): void
     {
         $this->assertSame('safe', SendFailure::resend(SendFailure::EXPIRED));
