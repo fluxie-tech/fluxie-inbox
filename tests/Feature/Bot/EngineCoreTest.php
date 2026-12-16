@@ -340,6 +340,18 @@ class EngineCoreTest extends TestCase
         $this->assertSame($this->vendas->id, $this->ticket->fresh()?->sector_id);
     }
 
+    public function test_setor_apagado_depois_de_publicar_cai_na_fila_padrao_sem_erro(): void
+    {
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
+        $this->suporte->delete();
+
+        $this->say($session, '2');
+
+        $this->assertSame($this->vendas->id, $this->ticket->fresh()?->sector_id);
+        $this->assertSame('fluxo', $this->event('bot_handoff')?->payload['reason'] ?? null);
+        $this->assertSame(BotSession::TRANSFERRED, $session->fresh()?->state);
+    }
+
     public function test_teto_de_passos_encerra_laco_e_encaminha(): void
     {
         $version = $this->version(

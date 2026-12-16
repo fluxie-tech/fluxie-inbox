@@ -38,9 +38,9 @@ final class ChoiceReply
         return false;
     }
 
-    /** @return list<string> as linhas aparadas, sem as vazias */
+    /** @return list<string> as linhas aparadas (as vazias não casam com nada que se procura) */
     private static function lines(string $text): array
     {
-        return array_values(array_filter(array_map(trim(...), preg_split('/\R/u', $text) ?: []), fn (string $line): bool => $line !== ''));
+        return array_map(trim(...), preg_split('/\R/u', $text) ?: []);
     }
 }

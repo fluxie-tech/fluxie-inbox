@@ -4,6 +4,7 @@ namespace Tests\Unit\Bot;
 
 use App\Services\Bot\Flow\FlowGraph;
 use App\Services\Bot\Flow\FlowValidator;
+use App\Services\Bot\Flow\NodeData;
 use App\Services\Bot\Flow\NodeType;
 use App\Services\Bot\Flow\WaitBudget;
 use App\Services\Bot\Vars;
@@ -41,6 +42,27 @@ class FlowValidatorTest extends TestCase
             collect($errors)->contains(fn (string $e): bool => str_contains($e, $needle)),
             "Esperava um erro com '{$needle}', veio: ".json_encode($errors, JSON_UNESCAPED_UNICODE),
         );
+    }
+
+    /** @return array<string, array{string, array<string, mixed>, list<string>}> */
+    public static function ports(): array
+    {
+        return [
+            'transferir nao tem saida' => ['transferir', [], []],
+            'encerrar nao tem saida' => ['encerrar', [], []],
+            'menu de setores' => ['menu_setores', [], ['setor']],
+            'condicao' => ['condicao', [], ['true', 'false']],
+            'menu sem opcoes tem a primeira' => ['menu', [], ['opt:1']],
+            'menu com tres opcoes' => ['menu', ['opcoes' => ['a', 'b', 'c']], ['opt:1', 'opt:2', 'opt:3']],
+            'mensagem' => ['mensagem', [], ['out']],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $data */
+    #[DataProvider('ports')]
+    public function test_portas_que_precisam_estar_ligadas(string $type, array $data, array $expected): void
+    {
+        $this->assertSame($expected, NodeType::from($type)->ports(new NodeData($data)));
     }
 
     public function test_grafo_minimo_e_valido(): void
