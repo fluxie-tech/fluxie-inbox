@@ -1,6 +1,6 @@
 # Spec: Contato com LID e número do WhatsApp — V1
 
-Status: proposta (16/12/2026)
+Status: proposta, com as decisões do dono (16/12/2026)
 
 Origem: incidente de produção no ticket 226 (16/12). O atendente começou uma conversa pelo painel com `(34) 9 9868-8259`; as três
 mensagens do painel falharam com `WAHA 500: recipient is not on WhatsApp: no LID found for 5534998688259@s.whatsapp.net`, e as
@@ -11,7 +11,7 @@ identifica a conversa pelo **LID** (`20903723315233@lid`). Contorno aplicado em 
 
 | Módulo | Responsabilidade | Depende de |
 |---|---|---|
-| `envio-lid` | O número certo e o LID entram no contato ao começar conversa; o envio usa o LID quando o contato tem | — |
+| `envio-lid` | O telefone é a base do contato (entrada e saída): nova conversa grava o número como o WhatsApp registra; o WAHA corrige o 9º dígito em todo envio; erros de envio aparecem em português | — |
 | `edicao-numero` | Administrador e supervisor corrigem o número de WhatsApp do contato pela ficha | `envio-lid` (a mesma conferência no WhatsApp) |
 
 Ordem: `envio-lid` → `edicao-numero`. Uma PR a partir da `main`, um commit por módulo.
@@ -39,16 +39,28 @@ Ordem: `envio-lid` → `edicao-numero`. Uma PR a partir da `main`, um commit por
 ## Comportamento novo
 
 ### envio-lid
-- **E1** A conferência do número na nova conversa passa a devolver `{chatId, pn}` além de "existe".
-- **E2** Contato novo da nova conversa nasce com `wa_id = pn` (o número como o WhatsApp registra) e `lid = chatId` quando o `chatId` é `@lid`.
-  Se já houver contato com esse `pn` (variantes com e sem o 9) ou com esse LID, a conversa usa esse contato em vez de criar outro.
-- **E3** Contato já existente sem LID: na nova conversa, se o WhatsApp devolver um LID que nenhum outro contato tem, ele é gravado no contato.
-  Se outro registro (só-com-LID) tiver esse LID, os dois são fundidos com o `MergeLidContact` existente.
-- **E4** `Contact::chatId()` prefere o `lid`; sem ele, o `wa_id`. Vale para envio de texto e mídia, presença, editar, apagar e reagir.
-- **E5** Número sem WhatsApp, consulta indisponível e demais recusas continuam com as mensagens de hoje.
+
+Decisão do dono (16/12): **o telefone é a base do cadastro, na entrada e na saída.** O LID fica guardado como dado (já é assim na
+entrada), mas o destino do envio é sempre o telefone. A conversão do número fica com o WAHA.
+
+- **E1** A conferência do número na nova conversa (`check-exists`) passa a devolver também o `pn`: o número como está registrado no WhatsApp.
+- **E2** Contato novo da nova conversa nasce com `wa_id = pn` (pode vir sem o 9) e com o `lid` devolvido, quando o `chatId` é `@lid`.
+  Se já houver contato com esse `pn` (variantes com e sem o 9) ou com esse LID, a conversa usa esse contato em vez de criar outro;
+  um registro só-com-LID é fundido com o `MergeLidContact` existente.
+- **E3** Contato antigo sem LID que entra numa nova conversa: o `lid` devolvido é gravado nele, se nenhum outro contato o tiver.
+- **E4** **App "Brazilian Phone Numbers" do WAHA** (gratuito desde o WAHA 2026.6; usamos o 2026.11) ligado em cada canal pelo nosso código,
+  do mesmo jeito que o app de chamadas (`WahaCalls`): `strict: true`, `lookup: true`, cache em memória de 24 h e persistente de 31 dias.
+  Em todo envio para número brasileiro o WAHA resolve a forma registrada (com ou sem o 9) antes de mandar, inclusive para contatos antigos.
+  Com `strict`, número confirmado sem WhatsApp é recusado (422) em vez de ir para um palpite.
+- **E5** Erro de envio na tela sempre em português. O texto cru do WAHA vai só para o log.
+  - Número sem conta ou sem LID ("recipient is not on WhatsApp", "no LID found", recusa do modo `strict`): "Este número não tem WhatsApp ou mudou.
+    Corrija o número na ficha do contato e reenvie."
+  - Demais recusas do WAHA: "O WhatsApp recusou o envio. Tente reenviar; se continuar, avise o administrador."
+  - Os motivos que já são em português (sessão fora, limite da conta, expirada, cancelada) continuam como estão.
+- **E6** Número sem WhatsApp na nova conversa, consulta indisponível e demais recusas antes de criar o contato continuam com as mensagens de hoje.
 
 ### edicao-numero
-- **N1** Na ficha do contato, administrador e supervisor veem "Número do WhatsApp" com a ação de corrigir; atendente não vê a ação.
+- **N1** Na ficha do contato, administrador e supervisor (de qualquer contato: contato não pertence a setor) veem "Número do WhatsApp" com a ação de corrigir; atendente não vê a ação.
   A permissão fica numa Policy (`ContactPolicy::updatePhone`), não só na tela.
 - **N2** Ao salvar, o número digitado passa pelo `PhoneFormat::toWaId` e pela mesma conferência do E1. Recusas, em português:
   - "Telefone inválido: informe o DDD e o número."
@@ -57,7 +69,8 @@ Ordem: `envio-lid` → `edicao-numero`. Uma PR a partir da `main`, um commit por
   - "Outro contato já usa este número: {nome}." (o mesmo vale para o LID)
 - **N3** Aceito: grava `wa_id = pn` e o `lid` devolvidos pelo WhatsApp, dispara o aviso de contato atualizado e o envio ao Google
   (o telefone principal muda lá também) e grava na auditoria `contact.phone_changed` com o ator, o contato e o número antigo e o novo.
-- **N4** Os tickets abertos do contato passam a enviar para o número novo a partir da próxima mensagem; mensagens que falharam podem ser reenviadas pela tela.
+- **N4** Cada ticket aberto do contato ganha um evento na linha do tempo: "Número do contato corrigido por {nome}: de {antigo} para {novo}". As próximas mensagens
+  vão para o número novo; as que falharam podem ser reenviadas pela tela.
 
 ## Comandos
 
@@ -72,7 +85,8 @@ Cobertura:       composer coverage     (100 % de linhas, gate do CI)
 
 - `app/Services/Waha/WahaContacts.php`: consulta `check-exists` com `chatId` e `pn`.
 - `app/Services/Inbox/WhatsAppNumber.php`, `app/Actions/Inbox/ResolveTypedContact.php`, `app/Actions/Contacts/CreateContact.php`: E1–E3.
-- `app/Models/Contact.php`: E4.
+- `app/Services/Waha/WahaPhoneNumbers.php` (novo, no molde do `WahaCalls`) e o ponto em que o canal liga o app de chamadas: E4.
+- `app/Services/Inbox/SendFailure.php` e onde o motivo da falha é gravado e mostrado: E5.
 - `app/Actions/Contacts/ChangeContactPhone.php` (novo), `app/Policies/ContactPolicy.php` (novo), `app/Livewire/Contacts/ContactCard.php`
   e a view da ficha, `app/Enums/AuditAction.php`: N1–N4.
 - Testes em `tests/Feature/Inbox`, `tests/Feature/Contacts`, `tests/Feature/Services` (HTTP do WAHA com `Http::fake`).
@@ -90,7 +104,9 @@ public function lookup(string $waId): ?array // array{chatId: string, pn: ?strin
 
 - TDD: o teste do caso do incidente primeiro (digitado com o 9, WhatsApp devolve `pn` sem o 9 e `chatId` `@lid`), falhando.
 - E2/E3: contato novo com `pn`/`lid`; contato existente pela variante do número; LID de registro só-com-LID funde.
-- E4: envio, presença, editar, apagar e reagir usam o LID quando há; sem LID, o `wa_id` (como hoje).
+- E4: o canal liga o app com a configuração certa, sem apagar o app de chamadas; religar não duplica.
+- E5: cada tipo de recusa vira o texto em português exato; o texto cru vai para o log.
+- O destino do envio continua o `wa_id` (testes de hoje verdes).
 - N1–N4: policy (admin e supervisor sim, atendente não, inclusive chamando a ação direto), cada recusa com o texto exato, gravação com
   auditoria e envio ao Google, tela da ficha.
 - Cobertura de linhas 100 % mantida; mutação dos arquivos novos e mexidos medida no semanal.
@@ -104,28 +120,33 @@ public function lookup(string $waId): ?array // array{chatId: string, pn: ?strin
 ## Critérios de sucesso
 
 1. Teste do incidente: nova conversa com `(34) 9 9868-8259` e o WAHA devolvendo `pn 553498688259@c.us` + `chatId 20903723315233@lid` cria o
-   contato com esses dois valores e o `sendText` vai para `20903723315233@lid`.
-2. Contato com `lid` envia, mostra presença, edita, apaga e reage pelo LID; contato sem `lid` continua pelo `wa_id` (testes de hoje verdes).
+   contato com `wa_id = 553498688259@c.us` e `lid = 20903723315233@lid`, e o `sendText` vai para `553498688259@c.us`.
+2. Cada canal tem o app "Brazilian Phone Numbers" ligado (strict) ao lado do app de chamadas; falha de envio aparece em português, nunca o texto cru do WAHA.
 3. Atendente não consegue corrigir o número nem pela tela nem chamando a ação; administrador e supervisor conseguem, com auditoria.
 4. Cada recusa do N2 aparece com o texto exato e nada é gravado.
 5. `composer check:task` e a suíte verdes; cobertura de linhas 100 %.
-6. No staging (pré-release): conversa nova com um número que use LID envia; mandar, editar, apagar e reagir funcionam para um contato com LID.
+6. No staging (pré-release): nova conversa digitando um número antigo **com** o 9 a mais envia; um contato antigo com o 9 errado volta a receber pelo app do WAHA.
 
 ## Riscos
 
-- **E4 muda o destino de todo envio de contato com LID.** A documentação do WAHA diz que o LID é o identificador principal e que se responde
-  para o `from` recebido, mas editar/apagar/reagir montam `true_<chat>_<id>`: conferir no staging antes da produção (critério 6).
-- A fusão (E3) mexe em tickets e mensagens: reaproveita o `MergeLidContact` e sua ordem de travas, sem código de fusão novo.
+- O app do WAHA consulta o WhatsApp para números que ainda não conhece: o cache persistente de 31 dias evita repetir a consulta. Conferir no staging
+  que o app e o de chamadas convivem na mesma sessão (cada app com id próprio; o de chamadas usa `app_{sessão}`).
+- `strict: true` recusa número confirmado sem WhatsApp: o motivo em português (E5) diz ao atendente o que fazer.
+- A fusão (E2) mexe em tickets e mensagens: reaproveita o `MergeLidContact` e sua ordem de travas, sem código de fusão novo.
 
 ## Fora do escopo (adiado)
 
-- Reenvio automático quando o WAHA responder "no LID found" para contato antigo sem LID (consultar e tentar de novo): ver se ainda acontece
-  depois do E3/E4; hoje só o contato 151 teve o erro.
+- Usar o LID como destino do envio (o WAHA recomenda para conversas de entrada): o dono decidiu pelo telefone como base; rever se o app do WAHA não bastar.
 - Apagar contato pela tela: pedido à parte, mexe em histórico e retenção.
 - Corrigir em massa contatos antigos com o 9 a mais: medir antes quantos são.
 
+## Decisões do dono (16/12)
+
+1. Telefone como base do cadastro, na entrada e na saída; conversão do número com o WAHA (check-exists na nova conversa + app "Brazilian Phone Numbers").
+2. Supervisor corrige o número de qualquer contato.
+3. Correção do número vira evento na linha do tempo dos tickets abertos, além da auditoria.
+4. Número confirmado sem WhatsApp: recusar o envio (`strict`), com o motivo em português na tela.
+
 ## Perguntas em aberto
 
-1. **Supervisor** pode corrigir o número de qualquer contato, ou só de contatos com ticket no setor dele? Proposta: qualquer contato (contato não é de setor).
-2. **E4 em todos os envios** (proposta) ou só quando o envio pelo número falhar? Proposta: em todos, conferido no staging.
-3. Ao corrigir o número de um contato com **ticket aberto**, registrar evento na linha do tempo ("Número do contato corrigido por …")? Proposta: sim.
+Nenhuma.
