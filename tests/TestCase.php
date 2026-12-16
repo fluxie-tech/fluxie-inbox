@@ -37,6 +37,10 @@ abstract class TestCase extends BaseTestCase
 
         parent::setUp();
 
+        // Um teste que caiu em manutenção antes do `up` deixa o storage/framework/down real: as rodadas seguintes receberiam 503.
+        app()->maintenanceMode()->deactivate();
+        $this->beforeApplicationDestroyed(fn () => app()->maintenanceMode()->deactivate());
+
         // O zerar apaga o disco `local` e a pasta tmp dos dumps: nenhum teste pode chegar ao `storage/app` do desenvolvedor.
         Storage::fake('local');
         $tmp = sys_get_temp_dir().'/fluxie-test-'.Str::uuid();
