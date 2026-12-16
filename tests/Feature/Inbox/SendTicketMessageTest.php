@@ -20,6 +20,7 @@ use App\Services\Inbox\SendTicketMessage;
 use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
@@ -235,6 +236,25 @@ class SendTicketMessageTest extends TestCase
             $this->fail('Deveria lançar WahaRequestException');
         } catch (WahaRequestException) {
             $this->assertStringContainsString('recipient is not on WhatsApp', (string) Message::query()->sole()->failure_reason);
+        }
+    }
+
+    public function test_recusa_manda_o_texto_cru_do_waha_para_o_log(): void
+    {
+        Log::spy();
+        Http::fake(['*/api/sendText' => Http::response([
+            'statusCode' => 500,
+            'exception' => ['message' => '2 UNKNOWN: recipient is not on WhatsApp'],
+        ], 500)]);
+
+        try {
+            $this->send('oi');
+            $this->fail('Deveria lançar WahaRequestException');
+        } catch (WahaRequestException) {
+            $id = Message::query()->sole()->id;
+            Log::shouldHaveReceived('warning')->withArgs(fn (string $texto, array $contexto = []) => $texto === 'Falha no envio da mensagem'
+                && ($contexto['message_id'] ?? null) === $id
+                && str_contains((string) ($contexto['erro'] ?? ''), 'recipient is not on WhatsApp'))->atLeast()->once();
         }
     }
 

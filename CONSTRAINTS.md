@@ -68,4 +68,4 @@ As regras de teste novo (um por comportamento, conferir estado e não marcação
 
 | ID | Regra | Caminho | Motivo | Dono | Validade |
 |---|---|---|---|---|---|
-| (nenhuma) | | | | | |
+| W1 | assertion-removed | tests/Feature/Audit/AuditActionTest.php:15 | Novo tipo de auditoria `contact.phone_changed` (spec do contato com LID): a contagem de `AuditAction` passa de 30 para 31 | dono | 31/12/2026 |

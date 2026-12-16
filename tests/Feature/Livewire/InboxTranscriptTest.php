@@ -248,6 +248,22 @@ class InboxTranscriptTest extends TestCase
         return Livewire::actingAs($user)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
     }
 
+    public function test_falha_com_texto_cru_do_waha_aparece_em_portugues(): void
+    {
+        $ticket = $this->ticket();
+        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        Message::factory()->for($ticket)->create([
+            'direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $user->id, 'wa_message_id' => null,
+            'delivery_status' => DeliveryStatus::FAILED, 'failure_code' => SendFailure::REFUSED,
+            'failure_reason' => 'WAHA respondeu 500: 2 UNKNOWN: recipient is not on WhatsApp: no LID found for 5534998688259@s.whatsapp.net from server',
+        ]);
+
+        $html = Livewire::actingAs($user)->test(Transcript::class, ['ticketId' => $ticket->id])->html();
+
+        $this->assertStringContainsString('Este número não tem WhatsApp ou mudou.', $html);
+        $this->assertStringNotContainsString('no LID found', $html);
+    }
+
     public function test_bloco_citado_de_foto_mostra_a_miniatura_e_o_rotulo(): void
     {
         $ticket = $this->ticket();

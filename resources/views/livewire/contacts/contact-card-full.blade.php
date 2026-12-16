@@ -11,6 +11,8 @@
         </div>
     </div>
 
+    <livewire:contacts.contact-phone :contact-id="$contact->id" :readonly="$readonly" :key="'phone-'.$contact->id" />
+
     @php($rows = array_filter([
         'Apelido' => $contact->nickname,
         'E-mail' => $contact->email,
