@@ -66,6 +66,32 @@ class BotStartLockOrderTest extends TestCase
         $this->assertSame(0, BotSession::query()->count());
     }
 
+    /** O início trava o contato antes do ticket: com o contato preso pela fusão, ele espera nele. */
+    public function test_inicio_do_bot_espera_o_contato(): void
+    {
+        $ticket = Ticket::factory()->for(Channel::factory())->create(['status' => TicketStatus::PENDENTE]);
+        $version = WorkflowVersion::factory()->create();
+
+        config(['database.connections.pgsql_b' => config('database.connections.pgsql')]);
+        $merge = DB::connection('pgsql_b');
+        $merge->beginTransaction();
+        $merge->table('contacts')->where('id', $ticket->contact_id)->lock('for update')->first();
+
+        try {
+            DB::transaction(function () use ($ticket, $version): void {
+                DB::statement("set local lock_timeout = '300ms'");
+                app(LiveSessions::class)->start(app(BotEngine::class), $ticket, $version);
+            });
+            $this->fail('O início devia esperar o contato.');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('"contacts"', $e->getMessage());
+        } finally {
+            $merge->rollBack();
+        }
+
+        $this->assertSame(0, BotSession::query()->count());
+    }
+
     private function assertWaitsOnBotSessions(BotSession $session, Ticket $ticket, Closure $action): void
     {
         config(['database.connections.pgsql_b' => config('database.connections.pgsql')]);

@@ -40,7 +40,7 @@ class BotEngine
     /** A resposta do cliente ao bloco em que a sessão está esperando. */
     public function receive(BotSession $session, Message $message): void
     {
-        $this->reply($this->sessions->resume($this, $session), $message->type === 'text' ? trim($message->body) : '');
+        $this->reply($this->sessions->resume($this, $session), $message->type === 'text' ? $message->body : '');
     }
 
     /** Roda a conversa a partir do Início. */
@@ -104,7 +104,7 @@ class BotEngine
     }
 
     /** O primeiro setor, na ordem do menu, que recebe tickets. */
-    public function defaultSector(): ?Sector
+    private function defaultSector(): ?Sector
     {
         return Sector::query()->receivingTickets()->orderBy('menu_order')->orderBy('id')->first();
     }
@@ -141,11 +141,9 @@ class BotEngine
         if ($step->kind === Step::NEXT) {
             $run->session->attempts = 0;
             $this->run($run, $run->flow->next($from, $step->port));
-
-            return;
+        } else {
+            $this->settle($run, $from, $step);
         }
-
-        $this->settle($run, $from, $step);
     }
 
     private function settle(BotRun $run, string $id, Step $step): void
