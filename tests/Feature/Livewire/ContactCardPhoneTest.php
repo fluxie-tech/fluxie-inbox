@@ -121,4 +121,23 @@ class ContactCardPhoneTest extends TestCase
     {
         $this->card(UserRole::ADMIN, readonly: true)->assertDontSee('Corrigir')->call('startPhone')->assertForbidden();
     }
+
+    public function test_numero_se_rele_quando_o_proprio_contato_muda_por_fora_e_nao_com_o_campo_aberto_ou_outro_contato(): void
+    {
+        $card = $this->card(UserRole::SUPERVISOR)->assertSee('(16) 91111-1111');
+        $this->contact->update(['wa_id' => '5516933333333@c.us']);
+
+        $card->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id + 1])
+            ->assertSee('(16) 91111-1111')
+            ->assertDontSee('(16) 93333-3333');
+
+        $card->call('startPhone')->set('phone', '16 94444-4444')
+            ->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])
+            ->assertSet('changingPhone', true)
+            ->assertSet('phone', '16 94444-4444');
+
+        $card->call('cancelPhone')
+            ->dispatch('echo-private:inbox,.contact.updated', ['contact_id' => $this->contact->id])
+            ->assertSee('(16) 93333-3333');
+    }
 }
