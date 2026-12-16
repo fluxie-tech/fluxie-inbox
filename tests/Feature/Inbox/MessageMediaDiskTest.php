@@ -72,7 +72,7 @@ class MessageMediaDiskTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_range_do_disco_devolve_206_e_fora_do_arquivo_serve_inteiro(): void
+    public function test_range_do_disco_devolve_206_invalido_serve_inteiro_e_fora_do_arquivo_416(): void
     {
         $this->localDisk();
         $message = $this->media();
@@ -82,10 +82,15 @@ class MessageMediaDiskTest extends TestCase
         $partial->assertHeader('Content-Range', 'bytes 0-3/10');
         $this->assertSame('0123', $partial->streamedContent());
 
-        // O Symfony ignora um Range que não cabe no arquivo (a RFC 9110 permite) e serve tudo; o 416 do bucket passa direto (S3).
-        $whole = $this->actingAs($this->me)->get(route('midia', $message), ['Range' => 'bytes=100-']);
+        // Range malformado é ignorado (RFC 9110) e o arquivo vai inteiro.
+        $whole = $this->actingAs($this->me)->get(route('midia', $message), ['Range' => 'bytes=abc']);
         $whole->assertOk();
         $this->assertSame('0123456789', $whole->streamedContent());
+
+        // Range que começa depois do fim: 416 com o tamanho (RFC 9110, Symfony 8.2.2+), como o bucket (S3) já responde.
+        $outside = $this->actingAs($this->me)->get(route('midia', $message), ['Range' => 'bytes=100-']);
+        $outside->assertStatus(416);
+        $outside->assertHeader('Content-Range', 'bytes */10');
     }
 
     public function test_arquivo_purgado_da_404_mesmo_com_referencia_no_waha(): void
