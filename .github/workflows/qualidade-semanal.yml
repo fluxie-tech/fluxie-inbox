@@ -190,15 +190,16 @@ jobs:
           if-no-files-found: error
 
   # Cobertura de ramos e caminhos dos módulos protegidos, só medida (sem gate).
-  # Em série a medição passava de 4 h (1 núcleo: o Xdebug com --path-coverage não roda no paratest). Agora são 16 fatias
+  # Em série a medição passava de 4 h (1 núcleo: o Xdebug com --path-coverage não roda no paratest). Agora são 24 fatias
   # em runners padrão (grátis em repositório público), cada uma com o PHPUnit direto, e um job que junta os .cov.
   ramos:
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    # 16 fatias de 45 min estouraram (16/12): com Xdebug a suíte inteira leva 5–6 s por teste de tela. 24 fatias, folga 2x.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
 
     services:
       postgres:
@@ -269,7 +270,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           sed 's#<directory>app</directory>#<directory>app/Services/Bot</directory><directory>app/Services/Backup</directory><directory>app/Policies</directory><file>app/Services/Inbox/SlaClock.php</file><file>app/Services/Inbox/SendTicketMessage.php</file><file>app/Services/Inbox/SendTicketMedia.php</file><file>app/Services/Inbox/SendOnce.php</file><file>app/Services/Inbox/ResendTicketMessage.php</file><file>app/Services/Inbox/EditTicketMessage.php</file><file>app/Services/Inbox/RevokeTicketMessage.php</file><file>app/Services/Inbox/ApplyMessageChange.php</file><file>app/Services/Inbox/ReactToMessage.php</file>#' phpunit.xml > phpunit.ramos.xml
-          mapfile -t files < <(find tests -name '*Test.php' | bash .github/scripts/fatia.sh 16 "$SHARD")
+          mapfile -t files < <(find tests -name '*Test.php' | bash .github/scripts/fatia.sh 24 "$SHARD")
           echo "Fatia $SHARD: ${#files[@]} arquivos"
           php -d memory_limit=2G vendor/bin/phpunit -c phpunit.ramos.xml --path-coverage \
             --coverage-php "storage/logs/ramos-cov/$SHARD.cov" "${files[@]}"
@@ -327,7 +328,7 @@ jobs:
 
       # Falha se faltar fatia: número de medição parcial seria falso.
       - name: Junta as fatias
-        run: php -d memory_limit=2G .github/scripts/merge-coverage.php storage/logs/ramos-cov 16 storage/logs/ramos
+        run: php -d memory_limit=2G .github/scripts/merge-coverage.php storage/logs/ramos-cov 24 storage/logs/ramos
 
       - name: Resumo no log do job
         run: sed -n 1,12p storage/logs/ramos/ramos.txt
