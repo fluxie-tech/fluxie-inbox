@@ -24,6 +24,7 @@
                 </div>
             @endforeach
         </dl>
+        <div class="mt-3">@include('livewire.contacts.contact-phone')</div>
         @if ($canPullGoogle && ! $readonly)
             <div class="mt-2 flex justify-end">
                 <flux:button size="xs" variant="subtle" icon="arrow-down-tray" wire:click="previewGoogle">Atualizar do Google</flux:button>

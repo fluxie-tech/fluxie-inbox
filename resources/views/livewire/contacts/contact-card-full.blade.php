@@ -11,6 +11,8 @@
         </div>
     </div>
 
+    @include('livewire.contacts.contact-phone')
+
     @php($rows = array_filter([
         'Apelido' => $contact->nickname,
         'E-mail' => $contact->email,

@@ -101,7 +101,7 @@ Spec: docs/specs/contato-lid-e-numero.md · Plano: tasks/plan.md
   - Aceite: `ContactPolicy::updatePhone` (admin e supervisor sim, atendente não); `ChangeContactPhone` valida, consulta, recusa com os textos do N2, grava pn e lid, envia ao Google, audita `contact.phone_changed` e cria o evento `contact_phone_changed` nos tickets abertos.
   - Verificar: testes novos da ação e da policy.
   - Arquivos: app/Policies/ContactPolicy.php (novo), app/Actions/Contacts/ChangeContactPhone.php (novo), app/Enums/AuditAction.php, app/Support/TicketEventText.php, testes
-- [ ] **T6 Ficha do contato: corrigir o número** (S/M) — depende de T5
+- [x] **T6 Ficha do contato: corrigir o número** (S/M) — depende de T5
   - Aceite: admin e supervisor veem e usam a correção na ficha; atendente não vê e é barrado chamando o método direto; recusas aparecem no campo.
   - Verificar: testes de Livewire da ficha; tela no navegador local.
   - Arquivos: app/Livewire/Contacts/ContactCard.php, resources/views/livewire/contacts/contact-card-full.blade.php (e a compacta, se couber), testes
