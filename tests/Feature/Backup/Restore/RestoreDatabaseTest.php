@@ -594,4 +594,49 @@ class RestoreDatabaseTest extends TestCase
         $lock->release();
         Mockery::close();
     }
+
+    public function test_nome_guardado_ocupado_a_vida_toda_para_de_avancar_em_60_minutos(): void
+    {
+        $this->admin->shouldReceive('exists')->andReturn(true);
+
+        $this->run_();
+
+        $this->assertContains('swap:fluxie,'.self::STAGING.',fluxie_antes_202611121600', $this->calls);
+    }
+
+    public function test_nome_ativo_longo_demais_para_o_banco_de_restauracao_e_recusado_antes_de_tudo(): void
+    {
+        // 40 letras: o banco de restauração passa de 63 caracteres, o guardado ainda cabe.
+        $this->admin->shouldReceive('active')->andReturn(str_repeat('a', 40));
+
+        $this->run_();
+
+        $this->assertSame(['discard'], $this->calls);
+        $this->assertSame('failed', $this->state()['status']);
+        $this->assertStringContainsString('O nome do banco ativo não permite criar o banco de restauração', $this->state()['message']);
+    }
+
+    public function test_voltar_com_nome_ativo_longo_demais_para_o_banco_guardado_e_recusado(): void
+    {
+        // 45 letras: o nome do banco guardado novo passa de 63 caracteres; o que volta tem nome válido.
+        $this->admin->shouldReceive('active')->andReturn(str_repeat('a', 45));
+        $this->admin->shouldReceive('stored')->andReturn([new StoredDatabase('fluxie_antes_202611110900', CarbonImmutable::now(), 1)]);
+
+        $this->run_($this->request('switch', 'fluxie_antes_202611110900'));
+
+        $this->assertSame([], $this->calls);
+        $this->assertSame('failed', $this->state()['status']);
+        $this->assertStringContainsString('O nome do banco ativo não permite criar o banco de restauração', $this->state()['message']);
+    }
+
+    public function test_voltar_a_banco_guardado_com_nome_invalido_e_recusado(): void
+    {
+        $this->admin->shouldReceive('stored')->andReturn([new StoredDatabase('Fluxie-Antes', CarbonImmutable::now(), 1)]);
+
+        $this->run_($this->request('switch', 'Fluxie-Antes'));
+
+        $this->assertSame([], $this->calls);
+        $this->assertSame('failed', $this->state()['status']);
+        $this->assertStringContainsString('O nome do banco ativo não permite criar o banco de restauração', $this->state()['message']);
+    }
 }
