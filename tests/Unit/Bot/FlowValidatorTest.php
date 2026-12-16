@@ -408,6 +408,29 @@ class FlowValidatorTest extends TestCase
         );
     }
 
+    public function test_soma_das_esperas_memoriza_bifurcacoes_que_reconvergem(): void
+    {
+        // 26 esperas de 3 s, cada uma com duas saídas para a seguinte: sem memória seriam 2^26 caminhos percorridos.
+        $nodes = [['i', 'inicio', []]];
+        $edges = [['i', 'out', 'e0']];
+
+        for ($k = 0; $k < 26; $k++) {
+            $nodes[] = ["e{$k}", 'esperar', ['segundos' => 3]];
+            $next = $k === 25 ? 't' : 'e'.($k + 1);
+            $edges[] = ["e{$k}", 'a', $next];
+            $edges[] = ["e{$k}", 'b', $next];
+        }
+
+        $nodes[] = ['t', 'transferir', []];
+        $flow = FlowGraph::fromArray($this->graph($nodes, $edges));
+
+        $start = microtime(true);
+        $errors = WaitBudget::check($flow, $flow->ids());
+
+        $this->assertLessThan(1.0, microtime(true) - $start);
+        $this->assertSame(['Os blocos Esperar somam 78 s sem uma pergunta ao cliente no meio; o máximo é 60 s.'], $errors);
+    }
+
     public function test_espera_conta_a_partir_de_qualquer_bloco_da_lista(): void
     {
         $flow = FlowGraph::fromArray($this->graph(
