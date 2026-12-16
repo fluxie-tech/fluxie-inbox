@@ -70,6 +70,28 @@ class WahaPhoneNumbersTest extends TestCase
             && $r['enabled'] === true && $r['config'] === self::CONFIG);
     }
 
+    public function test_sem_enabled_e_com_chave_extra_na_config_nao_grava(): void
+    {
+        $app = $this->app('main', true, self::CONFIG + ['extra' => 'x']);
+        unset($app['enabled']);
+        Http::fake(['*/api/apps*' => Http::response([$app], 200)]);
+
+        $this->assertFalse((new WahaPhoneNumbers)->apply($this->channel()));
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_app_do_tipo_com_outro_id_recebe_o_put_nesse_id(): void
+    {
+        $app = ['id' => 'meu_app', 'session' => 'main', 'app' => 'brazilian-phone-numbers', 'config' => ['strict' => false], 'enabled' => true];
+        Http::fake(['*/api/apps*' => Http::sequence()->push([$app], 200)->push([], 200)]);
+
+        $this->assertTrue((new WahaPhoneNumbers)->apply($this->channel()));
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r->url() === 'http://waha.test:3000/api/apps/meu_app' && $r['id'] === 'meu_app');
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'POST');
+    }
+
     public function test_nao_toca_no_app_de_chamadas(): void
     {
         $calls = ['id' => 'app_main', 'session' => 'main', 'app' => 'calls', 'config' => [], 'enabled' => true];

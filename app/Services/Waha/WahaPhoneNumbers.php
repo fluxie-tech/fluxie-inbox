@@ -26,18 +26,20 @@ class WahaPhoneNumbers
     {
         $client = new WahaClient($channel);
         $session = $client->sessionName();
-        $id = 'brphone_'.$session;
 
         $response = $client->http()->get('/api/apps', ['session' => $session]);
         $client->check($response);
 
+        // O WAHA aceita um só app deste tipo por sessão: acha pelo tipo, qualquer que seja o id.
         $existing = null;
 
         foreach ((array) $response->json() as $app) {
-            if (is_array($app) && ($app['id'] ?? null) === $id) {
+            if (is_array($app) && ($app['app'] ?? null) === 'brazilian-phone-numbers') {
                 $existing = $app;
             }
         }
+
+        $id = is_string($existing['id'] ?? null) ? $existing['id'] : 'brphone_'.$session;
 
         $body = ['app' => 'brazilian-phone-numbers', 'id' => $id, 'session' => $session, 'config' => self::CONFIG, 'enabled' => true];
 
@@ -47,7 +49,8 @@ class WahaPhoneNumbers
             return true;
         }
 
-        if (($existing['enabled'] ?? false) === true && ($existing['config'] ?? null) == self::CONFIG) {
+        // Igual = nossas chaves iguais (chaves extras do WAHA não contam) e não desligado: gravar reinicia a sessão.
+        if (($existing['enabled'] ?? true) !== false && array_intersect_key((array) ($existing['config'] ?? []), self::CONFIG) == self::CONFIG) {
             return false;
         }
 
