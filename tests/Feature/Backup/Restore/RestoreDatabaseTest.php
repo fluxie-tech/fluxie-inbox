@@ -476,7 +476,8 @@ class RestoreDatabaseTest extends TestCase
 
     public function test_o_lock_dura_30_minutos_se_o_processo_morrer_no_meio(): void
     {
-        config(['backup.restore.cutover_deadline' => 7200]);
+        // O prazo da trava no Redis corre em tempo real e ignora o travelTo: o cache em memória segue o relógio do teste.
+        config(['cache.default' => 'array', 'backup.restore.cutover_deadline' => 7200]);
         $held = [];
         $this->inspector->shouldReceive('inspect')->andReturnUsing(function (string $path, string $name) use (&$held) {
             $this->travel(1799)->seconds();
