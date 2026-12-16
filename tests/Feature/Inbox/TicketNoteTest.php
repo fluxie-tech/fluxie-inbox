@@ -35,6 +35,15 @@ class TicketNoteTest extends TestCase
         $this->assertFalse($admin->can('delete', $note));
     }
 
+    public function test_autor_desativado_nao_apaga_a_propria_nota(): void
+    {
+        $autor = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => false]);
+        $note = TicketNote::factory()->for($this->ticket(TicketStatus::EM_ATENDIMENTO, $autor))->create(['user_id' => $autor->id]);
+
+        $this->assertSame(NoteOrigin::EQUIPE, $note->fresh()?->origin);
+        $this->assertFalse($autor->can('delete', $note));
+    }
+
     public function test_nota_do_bot_nao_tem_autor_e_ninguem_apaga(): void
     {
         $admin = User::factory()->create(['role' => UserRole::ADMIN]);

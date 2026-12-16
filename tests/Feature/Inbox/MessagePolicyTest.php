@@ -117,6 +117,7 @@ class MessagePolicyTest extends TestCase
         $this->assertSame('1 dia', MessagePolicy::windowLabel(24));
         $this->assertSame('36 horas', MessagePolicy::windowLabel(36));
         $this->assertSame('1 hora', MessagePolicy::windowLabel(1));
+        $this->assertSame('30 dias', MessagePolicy::windowLabel(720), 'o divisor é 24, não 23: só aparece a partir de 23 dias');
     }
 
     public function test_so_texto_se_edita_mas_anexo_se_apaga(): void
