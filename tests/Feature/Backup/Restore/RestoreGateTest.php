@@ -24,6 +24,11 @@ class RestoreGateTest extends TestCase
         Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'conexão recusada');
     }
 
+    public function test_confirmacao_errada_pede_a_palavra_certa(): void
+    {
+        $this->assertSame('Digite RESTAURAR para confirmar.', app(RestoreGate::class)->restoreBlocker('restaurar'));
+    }
+
     public function test_usuario_sem_permissao_de_criar_banco_e_recusado(): void
     {
         $this->mock(Maintenance::class, fn (MockInterface $mock) => $mock->shouldReceive('problem')->andReturn(null));

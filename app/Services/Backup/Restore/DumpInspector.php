@@ -36,14 +36,16 @@ class DumpInspector
         $created = $this->header($toc, 'Archive created at');
         $at = $created === null ? null : $this->parseDate($created);
 
-        if ($at === null || $this->header($toc, 'dbname') === null) {
+        $database = $this->header($toc, 'dbname');
+
+        if ($at === null || $database === null) {
             throw new InvalidDump('Não foi possível ler o cabeçalho do backup.');
         }
 
         return new DumpInfo(
             name: $name,
             createdAt: $at,
-            database: (string) $this->header($toc, 'dbname'),
+            database: $database,
             serverVersion: (string) $this->header($toc, 'Dumped from database version'),
             dumpVersion: (string) $this->header($toc, 'Dumped by pg_dump version'),
             compression: (string) $this->header($toc, 'Compression'),

@@ -10,10 +10,13 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Models\User;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter as Limiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -86,6 +89,9 @@ class InboxTypingTest extends TestCase
 
     public function test_limite_de_20_por_minuto_nao_devolve_erro(): void
     {
+        // A janela de um minuto no Redis corre em tempo real: numa rodada lenta (cobertura com Xdebug) ela vira no meio do laço.
+        Limiter::swap(new RateLimiter(Cache::store('array')));
+        $this->freezeTime();
         $screen = $this->screen();
 
         for ($i = 0; $i < 25; $i++) {

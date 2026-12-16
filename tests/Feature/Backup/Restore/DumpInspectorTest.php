@@ -162,4 +162,34 @@ class DumpInspectorTest extends TestCase
 
         $this->inspect();
     }
+
+    public function test_cabecalho_so_com_data_e_banco_deixa_o_resto_vazio(): void
+    {
+        $this->fakeToc("; Archive created at 2026-11-12 19:07:11 UTC\n;     dbname: dimetal_test\n");
+
+        $info = $this->inspect();
+
+        $this->assertSame('dimetal_test', $info->database);
+        $this->assertSame('', $info->serverVersion);
+        $this->assertSame('', $info->dumpVersion);
+        $this->assertSame('', $info->compression);
+        $this->assertSame(0, $info->entries);
+    }
+
+    public function test_caminho_que_nao_e_arquivo_conta_como_vazio(): void
+    {
+        $this->fakeToc($this->fixture());
+
+        $this->expectException(InvalidDump::class);
+        $this->expectExceptionMessage('O arquivo está vazio.');
+
+        (new DumpInspector)->inspect($this->path.'-inexistente', 'x.dump');
+    }
+
+    public function test_linha_so_com_espacos_na_lista_nao_e_objeto_estranho(): void
+    {
+        DumpInspector::assertSafe("   \n\t\n");
+
+        $this->addToAssertionCount(1);
+    }
 }

@@ -101,7 +101,7 @@ class SendTicketMessage
             AttachmentRules::kindOfStored((string) $message->media_mime),
             $chatId,
             (string) $message->media_mime,
-            (string) ($message->media_name ?? 'arquivo'),
+            $message->media_name ?? 'arquivo',
             base64_encode($file),
             $message->body,
             $replyTo,

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Bot;
 
 use App\Enums\TicketStatus;
+use App\Models\BotSession;
 use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -10,6 +11,7 @@ use App\Models\Tag;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Bot\DefaultWorkflow;
+use App\Services\Bot\Effects\SimulatedEffects;
 use App\Services\Bot\Simulation\BotSimulator;
 use App\Services\Bot\Simulation\SimulationState;
 use App\Services\Inbox\BusinessHours;
@@ -327,6 +329,30 @@ class BotSimulatorTest extends TestCase
         $this->assertContains('Obrigado, Ana', $this->texts($state, 'bot'), 'o nome salvo no contato vale nas mensagens seguintes');
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function gravacoesQueNaoAcontecem(): array
+    {
+        return [
+            'campo fora da lista' => ['wa_id', 'x'],
+            'valor só com espaços' => ['name', '   '],
+        ];
+    }
+
+    #[DataProvider('gravacoesQueNaoAcontecem')]
+    public function test_salvar_no_contato_nao_grava_campo_fora_da_lista_nem_valor_em_branco(string $campo, string $resposta): void
+    {
+        $g = $this->graph(
+            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Algo?', 'variavel' => 'x']], ['sc', 'salvar_contato', ['campo' => $campo, 'variavel' => 'x']], ['m', 'mensagem', ['texto' => 'Fim']]],
+            [['i', 'out', 'p'], ['p', 'out', 'sc'], ['sc', 'out', 'm']],
+        );
+
+        $state = $this->sim()->start($g, 'Maria', 'real');
+        $this->sim()->reply($g, $state, $resposta);
+
+        $this->assertSame(['entraria na fila de Vendas'], $this->texts($state, 'efeito'), 'só a fila; nada gravado no contato');
+        $this->assertContains('Fim', $this->texts($state, 'bot'));
+    }
+
     public function test_pessoa_ausente_nao_recebe_no_simulador_como_na_entrega(): void
     {
         $agent = User::factory()->create(['name' => 'Fulano', 'active' => true]);
@@ -377,6 +403,7 @@ class BotSimulatorTest extends TestCase
         $state = $this->sim()->start($g, 'Maria', 'real');
 
         $this->assertSame('encerrada', $state->outcome);
+        $this->assertSame(BotSession::CLOSED, $state->session['state']);
         $this->assertContains('encerraria a conversa', $this->texts($state, 'efeito'));
     }
 
@@ -398,5 +425,130 @@ class BotSimulatorTest extends TestCase
         $state = $this->sim()->start($this->menuGraph(), 'Maria', 'real');
 
         $this->assertEquals($state, SimulationState::fromArray($state->toArray()));
+    }
+
+    public function test_efeitos_ignoram_fala_em_branco_e_guardam_a_etiqueta_aplicada(): void
+    {
+        $tag = Tag::factory()->create(['name' => 'VIP']);
+        $state = new SimulationState('Maria', 'real');
+        $fx = new SimulatedEffects($state);
+
+        $fx->say("  \n");
+        $fx->say('Oi');
+        $fx->tag($tag);
+
+        $this->assertSame([['kind' => 'bot', 'text' => 'Oi'], ['kind' => 'efeito', 'text' => 'etiquetaria "VIP"']], $state->log);
+        $this->assertSame([$tag->id => true], $state->tags);
+    }
+
+    public function test_salvar_a_sessao_copia_o_estado_dela_para_o_teste(): void
+    {
+        $state = new SimulationState('Maria', 'real');
+        $session = new BotSession(['node_id' => 'mn', 'vars' => ['a' => 'b'], 'attempts' => 2, 'waiting' => 'menu', 'state' => BotSession::ACTIVE]);
+
+        (new SimulatedEffects($state))->save($session);
+
+        $this->assertSame(['node_id' => 'mn', 'vars' => ['a' => 'b'], 'attempts' => 2, 'waiting' => 'menu', 'state' => BotSession::ACTIVE], $state->session);
+    }
+
+    /** @return array<string, array{string, string|null}> */
+    public static function motivosDeEncaminhamento(): array
+    {
+        return [
+            'sair' => ['sair', 'Encaminhado à fila: o cliente pediu um atendente (#sair).'],
+            'timeout' => ['timeout', 'Encaminhado à fila: o cliente ficou em silêncio.'],
+            'erros' => ['erros', 'Encaminhado à fila: o cliente errou as respostas ou o fluxo não tem saída.'],
+            'fluxo (sem aviso)' => ['fluxo', null],
+        ];
+    }
+
+    #[DataProvider('motivosDeEncaminhamento')]
+    public function test_aviso_de_encaminhamento_do_sistema_diz_o_motivo(string $reason, ?string $expected): void
+    {
+        $state = new SimulationState('Maria', 'real');
+
+        (new SimulatedEffects($state))->logHandoff($reason, null, null);
+
+        $this->assertSame($expected === null ? [] : [['kind' => 'sistema', 'text' => $expected]], $state->log);
+    }
+
+    public function test_relogio_aberto_ignora_o_horario_cadastrado_e_o_fechado_nunca_abre(): void
+    {
+        // Segunda-feira 03:00 (hora local), fora do único horário cadastrado.
+        $this->travelTo(Carbon::parse('2026-12-14 03:00', config()->string('app.display_timezone')));
+        foreach (range(0, 6) as $weekday) {
+            BusinessHour::create(['weekday' => $weekday, 'opens_at' => '08:00', 'closes_at' => '18:00']);
+        }
+
+        $this->assertTrue((new SimulatedEffects(new SimulationState('M', 'aberto')))->isOpen());
+        $this->assertFalse((new SimulatedEffects(new SimulationState('M', 'fechado')))->isOpen());
+        $this->assertFalse((new SimulatedEffects(new SimulationState('M', 'real')))->isOpen());
+    }
+
+    public function test_espera_do_teste_olha_so_as_respostas_das_ultimas_duas_horas(): void
+    {
+        $channel = Channel::factory()->create();
+        // Três respostas de 3 min há 90 min (dentro da janela) e três de 50 min há 150 min (fora dela).
+        foreach ([[90, 180], [150, 3000]] as [$ago, $wait]) {
+            for ($i = 0; $i < 3; $i++) {
+                $replied = now()->subMinutes($ago);
+                Ticket::factory()->create([
+                    'channel_id' => $channel->id,
+                    'sector_id' => $this->vendas->id,
+                    'status' => TicketStatus::ENCERRADO,
+                    'first_wait_started_at' => $replied->copy()->subSeconds($wait),
+                    'first_human_reply_at' => $replied,
+                ]);
+            }
+        }
+
+        $this->assertSame(180, (new SimulatedEffects(new SimulationState('M', 'aberto')))->firstResponseMedian($this->vendas));
+    }
+
+    public function test_silencio_so_vale_com_conversa_ativa_esperando(): void
+    {
+        $g = $this->menuGraph();
+        $esperando = ['node_id' => 'mn', 'vars' => [], 'attempts' => 0, 'waiting' => 'menu', 'state' => BotSession::ACTIVE];
+
+        // Ativa mas sem nada esperando: o silêncio não muda nada.
+        $semEspera = new SimulationState('Maria', 'real', [...$esperando, 'waiting' => null]);
+        $this->assertSame([...$semEspera->toArray()], $this->sim()->silence($g, $semEspera)->toArray());
+
+        // Esperando, mas a conversa de teste já terminou (desfecho, ou sessão já encerrada): também não.
+        foreach ([new SimulationState('Maria', 'real', $esperando, outcome: 'fila'), new SimulationState('Maria', 'real', [...$esperando, 'state' => BotSession::CLOSED])] as $terminada) {
+            $antes = $terminada->toArray();
+            $this->assertSame($antes, $this->sim()->silence($g, $terminada)->toArray());
+        }
+    }
+
+    public function test_resposta_so_vale_com_conversa_ativa_sem_desfecho(): void
+    {
+        $g = $this->menuGraph();
+        $esperando = ['node_id' => 'mn', 'vars' => [], 'attempts' => 0, 'waiting' => 'menu', 'state' => BotSession::ACTIVE];
+
+        foreach ([new SimulationState('Maria', 'real', $esperando, outcome: 'fila'), new SimulationState('Maria', 'real', [...$esperando, 'state' => BotSession::CLOSED])] as $terminada) {
+            $antes = $terminada->toArray();
+            $this->assertSame($antes, $this->sim()->reply($g, $terminada, '1')->toArray());
+        }
+    }
+
+    public function test_estado_novo_comeca_ativo_sem_bloco_e_sem_tentativas(): void
+    {
+        $state = new SimulationState('Maria', 'real');
+
+        $this->assertSame(['node_id' => null, 'vars' => [], 'attempts' => 0, 'waiting' => null, 'state' => BotSession::ACTIVE], $state->session);
+        $this->assertSame(['node_id' => null, 'vars' => [], 'attempts' => 0, 'waiting' => null, 'state' => BotSession::ACTIVE], $state->toSession()->only(['node_id', 'vars', 'attempts', 'waiting', 'state']));
+    }
+
+    public function test_etiquetas_aplicadas_vao_e_voltam_no_array(): void
+    {
+        $state = new SimulationState('Maria', 'real', tags: [7 => true]);
+
+        $this->assertSame([7 => true], $state->toArray()['tags']);
+        $this->assertSame([7 => true], SimulationState::fromArray($state->toArray())->tags);
+
+        $semTags = $state->toArray();
+        unset($semTags['tags']);
+        $this->assertSame([], SimulationState::fromArray($semTags)->tags);
     }
 }

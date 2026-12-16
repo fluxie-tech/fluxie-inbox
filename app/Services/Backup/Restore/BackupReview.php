@@ -36,7 +36,9 @@ class BackupReview
 
             throw $e;
         } finally {
-            $path === null || $this->sources->discardTemporary($path);
+            if ($path !== null) {
+                $this->sources->discardTemporary($path);
+            }
         }
     }
 

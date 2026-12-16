@@ -26,7 +26,7 @@ final class Answers
      * O texto inteiro, senão cada linha (cliente cujo sistema acrescenta assinatura), senão cada palavra ("meu cnpj é ..."):
      * vale o primeiro pedaço que é um valor válido.
      */
-    private static function find(Answer $answer, string $text, bool $words = true): ?string
+    private static function find(Answer $answer, string $text, bool $words): ?string
     {
         foreach ([[$text], preg_split('/\R/u', $text) ?: [], $words ? (preg_split('/\s+/u', $text) ?: []) : []] as $pieces) {
             foreach ($pieces as $piece) {

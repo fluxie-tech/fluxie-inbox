@@ -15,6 +15,7 @@ use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\WorkflowVersion;
 use App\Services\Bot\BotEngine;
+use App\Services\Bot\LiveSessions;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -339,6 +340,18 @@ class EngineCoreTest extends TestCase
         $this->assertSame($this->vendas->id, $this->ticket->fresh()?->sector_id);
     }
 
+    public function test_setor_apagado_depois_de_publicar_cai_na_fila_padrao_sem_erro(): void
+    {
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
+        $this->suporte->delete();
+
+        $this->say($session, '2');
+
+        $this->assertSame($this->vendas->id, $this->ticket->fresh()?->sector_id);
+        $this->assertSame('fluxo', $this->event('bot_handoff')?->payload['reason'] ?? null);
+        $this->assertSame(BotSession::TRANSFERRED, $session->fresh()?->state);
+    }
+
     public function test_teto_de_passos_encerra_laco_e_encaminha(): void
     {
         $version = $this->version(
@@ -349,6 +362,7 @@ class EngineCoreTest extends TestCase
         app(BotEngine::class)->startIfPending($this->ticket, $version);
 
         $this->assertLessThanOrEqual(50, count($this->botTexts()) - 1);
+        $this->assertCount(49, array_slice($this->botTexts(), 0, -1), 'o Início e 49 mensagens esgotam os 50 passos; a última fala é o encaminhamento');
         $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
         $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
     }
@@ -388,6 +402,78 @@ class EngineCoreTest extends TestCase
         $this->assertSame(['Sem saída'], array_slice($this->botTexts(), 0, 1));
         $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
         $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
+    }
+
+    public function test_resposta_com_a_sessao_num_bloco_que_sumiu_do_fluxo_e_ignorada(): void
+    {
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
+        $session?->update(['node_id' => 'sumiu']);
+
+        $this->say($session, '2');
+
+        $this->assertCount(2, $this->botTexts());
+        $this->assertSame(BotSession::ACTIVE, $session?->fresh()?->state);
+        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
+    }
+
+    public function test_ligacao_para_bloco_que_nao_existe_encaminha_por_erros(): void
+    {
+        $version = $this->version(
+            [['i', 'inicio', []], ['a', 'mensagem', ['texto' => 'Indo']]],
+            [['i', 'out', 'a'], ['a', 'out', 'sumiu']],
+        );
+
+        app(BotEngine::class)->startIfPending($this->ticket, $version);
+
+        $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
+        $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
+    }
+
+    public function test_resposta_valida_sem_ligacao_de_saida_encaminha_por_erros_com_tentativas_zeradas(): void
+    {
+        $version = $this->version(
+            [['i', 'inicio', []], ['m', 'menu_setores', ['texto' => 'Escolha']]],
+            [['i', 'out', 'm']],
+        );
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
+
+        $this->say($session, '9');
+        $this->assertSame(1, $session->fresh()?->attempts);
+        $this->say($session, '1');
+
+        $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
+        $this->assertSame(0, $session->fresh()?->attempts);
+    }
+
+    public function test_sessao_que_espera_vence_no_prazo_do_bloco(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $version = $this->version([['i', 'inicio', []], ['m', 'menu_setores', ['texto' => 'Escolha', 'timeout_min' => 3]]], [['i', 'out', 'm']]);
+
+        $session = app(BotEngine::class)->startIfPending($this->ticket, $version);
+
+        $this->assertTrue(now()->addMinutes(3)->equalTo($session?->fresh()?->expires_at));
+    }
+
+    public function test_sessao_nasce_no_inicio_com_o_evento_da_versao(): void
+    {
+        $version = $this->simple();
+
+        $session = app(LiveSessions::class)->start(app(BotEngine::class), $this->ticket, $version)?->session;
+
+        $this->assertSame('i', $session?->fresh()?->node_id);
+        $this->assertSame(['workflow_version_id' => $version->id], $this->event('bot_started')?->payload);
+    }
+
+    public function test_ticket_que_sumiu_antes_do_inicio_nao_abre_sessao(): void
+    {
+        $version = $this->simple();
+        Ticket::query()->whereKey($this->ticket->id)->delete();
+
+        $run = app(LiveSessions::class)->start(app(BotEngine::class), $this->ticket, $version);
+
+        $this->assertNull($run);
+        $this->assertSame(0, BotSession::query()->count());
     }
 
     public function test_encerrar_fecha_o_ticket_como_bot(): void

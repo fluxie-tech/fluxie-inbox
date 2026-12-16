@@ -31,6 +31,8 @@ class NoteHighlightTest extends TestCase
 
     public function test_nota_nova_de_colega_chega_com_destaque_e_a_propria_nao(): void
     {
+        // A janela do destaque conta pelo relógio: parado, um render lento (cobertura com Xdebug) não a perde.
+        $this->freezeTime();
         [$me, $ticket] = $this->mine();
         $old = TicketNote::factory()->for($ticket)->create(['user_id' => User::factory()->create()->id]);
 

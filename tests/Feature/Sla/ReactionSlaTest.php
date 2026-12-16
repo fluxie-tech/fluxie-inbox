@@ -12,6 +12,7 @@ use App\Models\WahaEvent;
 use App\Services\Inbox\ApplyMessageChange;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** A reação do atendente a uma mensagem do cliente é resposta: zera a espera e o SLA. */
@@ -126,6 +127,22 @@ class ReactionSlaTest extends TestCase
         // `recordOutbound` marca `first_human_reply_at` mesmo em resposta antiga (como o eco tardio); a espera é que não fecha.
         $this->assertNotNull($this->ticket->fresh()?->waiting_since);
         $this->assertNotNull($this->ticket->fresh()?->sla_due_at);
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function timestampsQueNaoSaoInstante(): array
+    {
+        return ['zero' => [0], 'negativo' => [-5], 'fração' => [0.5], 'fração em texto' => ['0.5'], 'texto com número' => ['5abc'], 'texto' => ['abc']];
+    }
+
+    #[DataProvider('timestampsQueNaoSaoInstante')]
+    public function test_timestamp_que_nao_e_um_instante_positivo_nao_responde(mixed $timestamp): void
+    {
+        $this->target();
+
+        $this->react('👍', true, ['timestamp' => $timestamp]);
+
+        $this->assertStillWaiting();
     }
 
     public function test_reacao_sem_timestamp_nao_responde(): void

@@ -108,13 +108,18 @@ class RestoreDatabase
     private function release(RestoreRun $run, Lock $lock): void
     {
         try {
-            $run->inMaintenance && ! $run->keepDown && $this->maintenance->leave();
+            if ($run->inMaintenance && ! $run->keepDown) {
+                $this->maintenance->leave();
+            }
         } catch (Throwable $e) {
             report($e);
         }
 
         // No `switch` a origem é o nome de um banco, não um arquivo: não há o que descartar.
-        $run->request->mode === 'switch' || $this->sources->discard($run->request->source, $run->path);
+        if ($run->request->mode !== 'switch') {
+            $this->sources->discard($run->request->source, $run->path);
+        }
+
         $lock->release();
     }
 }

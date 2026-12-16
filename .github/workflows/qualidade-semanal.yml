@@ -31,9 +31,16 @@ env:
   APP_ENV: testing
 
 jobs:
+  # Mutação dos módulos protegidos, só medida (sem gate). Em um job levava ~67 min (7,5 de rodada inicial e 52 de mutantes
+  # com 4 threads). O Infection não tem fatia nativa: cada fatia recebe parte dos arquivos de origem (fatia.sh), roda a
+  # própria rodada inicial (confere a suíte verde) e os mutantes dos seus arquivos; o job seguinte soma os infection.json.
   mutacao:
     runs-on: ubuntu-26.04
-    timeout-minutes: 180
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
     services:
       postgres:
@@ -98,40 +105,101 @@ jobs:
       # Módulos protegidos do REVIEW.md: Bot, Backup, Policies (inteiros) e, no Inbox, o relógio de SLA e envio, edição,
       # apagamento e reação de mensagem. LARAVEL_PARALLEL_TESTING + o TEST_TOKEN que o Infection põe em cada thread fazem o
       # Laravel usar um banco por thread (fluxie_test_test_<token>); sem isso as threads se atropelam no mesmo banco.
-      - name: Mutation testing (sem gate)
+      - name: Mutation testing da fatia (sem gate)
         env:
           LARAVEL_PARALLEL_TESTING: '1'
-        run: >-
-          php -d memory_limit=2G vendor/bin/infection --threads=4 --no-interaction --no-progress --show-mutations=0
-          app/Services/Bot
-          app/Services/Backup
-          app/Policies
-          app/Services/Inbox/SlaClock.php
-          app/Services/Inbox/SendTicketMessage.php
-          app/Services/Inbox/SendTicketMedia.php
-          app/Services/Inbox/SendOnce.php
-          app/Services/Inbox/ResendTicketMessage.php
-          app/Services/Inbox/EditTicketMessage.php
-          app/Services/Inbox/RevokeTicketMessage.php
-          app/Services/Inbox/ApplyMessageChange.php
-          app/Services/Inbox/ReactToMessage.php
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mapfile -t files < <({ find app/Services/Bot app/Services/Backup app/Policies -name '*.php'; printf '%s\n' app/Services/Inbox/SlaClock.php \
+              app/Services/Inbox/SendTicketMessage.php \
+              app/Services/Inbox/SendTicketMedia.php \
+              app/Services/Inbox/SendOnce.php \
+              app/Services/Inbox/ResendTicketMessage.php \
+              app/Services/Inbox/EditTicketMessage.php \
+              app/Services/Inbox/RevokeTicketMessage.php \
+              app/Services/Inbox/ApplyMessageChange.php \
+              app/Services/Inbox/ReactToMessage.php; } | bash .github/scripts/fatia.sh 12 "$SHARD")
+          echo "Fatia $SHARD: ${#files[@]} arquivos"
+          php -d memory_limit=2G vendor/bin/infection --threads=4 --no-interaction --no-progress --show-mutations=0 "${files[@]}"
 
-      - name: Resumo no log do job
+      - name: Resumo da fatia no log do job
         if: ${{ !cancelled() }}
         run: cat storage/logs/infection/summary.json || true
 
-      - name: Upload mutation report
+      - name: Upload da fatia
         if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutacao-fatia-${{ matrix.shard }}
+          path: storage/logs/infection
+          retention-days: 7
+          if-no-files-found: error
+
+  mutacao-relatorio:
+    needs: mutacao
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read PHP and Node versions
+        id: versions
+        uses: ./.github/actions/versions
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ steps.versions.outputs.php }}
+          extensions: mbstring, intl
+          tools: composer:v2
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install Composer packages
+        run: composer install --no-interaction --no-progress --no-scripts
+
+      # Uma pasta por fatia (sem merge-multiple): todas têm infection.json com o mesmo nome.
+      - name: Download das fatias
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutacao-fatia-*
+          path: storage/logs/infection-fatias
+
+      # Falha se faltar fatia: número de medição parcial seria falso. Os relatórios html e texto ficam nos artefatos das fatias.
+      - name: Junta as fatias
+        run: php .github/scripts/merge-infection.php storage/logs/infection-fatias 12 storage/logs/infection
+
+      - name: Upload mutation report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: infection-${{ github.run_id }}
           path: storage/logs/infection
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
 
+  # Cobertura de ramos e caminhos dos módulos protegidos, só medida (sem gate).
+  # Em série a medição passava de 4 h (1 núcleo: o Xdebug com --path-coverage não roda no paratest). Agora são 24 fatias
+  # em runners padrão (grátis em repositório público), cada uma com o PHPUnit direto, e um job que junta os .cov.
   ramos:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    # 16 fatias de 45 min estouraram (16/12): com Xdebug a suíte inteira leva 5–6 s por teste de tela. 24 fatias, folga 2x.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
 
     services:
       postgres:
@@ -193,24 +261,96 @@ jobs:
       - name: Setup Application
         run: composer setup
 
-      # Serial de propósito: o paratest 7 (`artisan test --parallel`) não repassa --path-coverage ao PHPUnit, então a
-      # medição de caminhos só existe no PHPUnit direto. Sem --min: só mede.
-      - name: Branch and path coverage (sem gate)
+      # A suíte inteira dividida em fatia.sh (maior arquivo para a fatia mais leve); só o código protegido é medido.
+      # O --coverage-filter só soma ao <source> do phpunit.xml (app inteiro); a cópia troca o <source> pelos mesmos
+      # arquivos do job mutacao, o que também corta o custo do Xdebug nos arquivos fora da medição.
+      - name: Branch and path coverage da fatia
+        # Abaixo do limite do job: se a fatia passar do tempo, o log de eventos ainda sobe e mostra o teste lento.
+        timeout-minutes: 80
         env:
           XDEBUG_MODE: coverage
-        run: >-
-          php -d memory_limit=2G vendor/bin/phpunit --path-coverage
-          --coverage-text=storage/logs/ramos/ramos.txt --coverage-cobertura=storage/logs/ramos/cobertura.xml
+          SHARD: ${{ matrix.shard }}
+        run: |
+          sed 's#<directory>app</directory>#<directory>app/Services/Bot</directory><directory>app/Services/Backup</directory><directory>app/Policies</directory><file>app/Services/Inbox/SlaClock.php</file><file>app/Services/Inbox/SendTicketMessage.php</file><file>app/Services/Inbox/SendTicketMedia.php</file><file>app/Services/Inbox/SendOnce.php</file><file>app/Services/Inbox/ResendTicketMessage.php</file><file>app/Services/Inbox/EditTicketMessage.php</file><file>app/Services/Inbox/RevokeTicketMessage.php</file><file>app/Services/Inbox/ApplyMessageChange.php</file><file>app/Services/Inbox/ReactToMessage.php</file>#' phpunit.xml > phpunit.ramos.xml
+          mapfile -t files < <(find tests -name '*Test.php' | bash .github/scripts/fatia.sh 24 "$SHARD")
+          echo "Fatia $SHARD: ${#files[@]} arquivos"
+          mkdir -p storage/logs/ramos-tempo
+          php -d memory_limit=2G vendor/bin/phpunit -c phpunit.ramos.xml --path-coverage \
+            --log-events-verbose-text "storage/logs/ramos-tempo/$SHARD.txt" \
+            --coverage-php "storage/logs/ramos-cov/$SHARD.cov" "${files[@]}"
+
+      - name: Upload da fatia
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ramos-cov-${{ matrix.shard }}
+          path: storage/logs/ramos-cov
+          retention-days: 1
+          if-no-files-found: error
+
+      # Tempo de cada teste sob Xdebug, para achar o que pesa na fatia.
+      - name: Upload do log de eventos da fatia
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ramos-tempo-${{ matrix.shard }}
+          path: storage/logs/ramos-tempo
+          retention-days: 7
+          if-no-files-found: warn
+
+  ramos-relatorio:
+    needs: ramos
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read PHP and Node versions
+        id: versions
+        uses: ./.github/actions/versions
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ steps.versions.outputs.php }}
+          extensions: mbstring, intl
+          tools: composer:v2
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install Composer packages
+        run: composer install --no-interaction --no-progress --no-scripts
+
+      - name: Download das fatias
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ramos-cov-*
+          path: storage/logs/ramos-cov
+          merge-multiple: true
+
+      # Falha se faltar fatia: número de medição parcial seria falso.
+      - name: Junta as fatias
+        run: php -d memory_limit=2G .github/scripts/merge-coverage.php storage/logs/ramos-cov 24 storage/logs/ramos
 
       - name: Resumo no log do job
-        if: ${{ !cancelled() }}
-        run: sed -n 1,12p storage/logs/ramos/ramos.txt || true
+        run: sed -n 1,12p storage/logs/ramos/ramos.txt
 
       - name: Upload branch coverage report
-        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ramos-${{ github.run_id }}
           path: storage/logs/ramos
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error

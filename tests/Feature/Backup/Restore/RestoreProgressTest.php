@@ -4,6 +4,7 @@ namespace Tests\Feature\Backup\Restore;
 
 use App\Services\Backup\Restore\RestoreProgress;
 use Illuminate\Support\Facades\Cache;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class RestoreProgressTest extends TestCase
@@ -145,6 +146,48 @@ class RestoreProgressTest extends TestCase
         Cache::shouldHaveReceived('put')->withArgs(fn (string $key, array $state, \DateTimeInterface $until): bool => $key === 'restore:state'
             && $state['status'] === 'done'
             && $until >= now()->addHours(23) && $until <= now()->addHours(25))->once();
+    }
+
+    public function test_a_falha_guarda_o_estado_por_1_dia(): void
+    {
+        Cache::spy();
+        $progress = new RestoreProgress;
+        $progress->begin('Restaurando o banco', ['inspect']);
+
+        $progress->fail('Deu ruim.');
+
+        Cache::shouldHaveReceived('put')->withArgs(fn (string $key, array $state, \DateTimeInterface $until): bool => $state['status'] === 'failed'
+            && $until >= now()->addHours(23) && $until <= now()->addHours(25))->once();
+    }
+
+    /** @return array<string, array{string, list<string>, ?array{current: int, total: int, done: int, label: string}}> */
+    public static function stages(): array
+    {
+        return [
+            'sem passos' => ['running', [], null],
+            'falhou antes de qualquer etapa' => ['failed', ['pending', 'pending'], null],
+            'andamento sem nada feito nem rodando' => ['running', ['pending', 'pending'], ['current' => 1, 'total' => 2, 'done' => 0, 'label' => 'Passo 1']],
+            'o passo em andamento' => ['running', ['done', 'running', 'pending'], ['current' => 2, 'total' => 3, 'done' => 1, 'label' => 'Passo 2']],
+            'o passo que falhou' => ['failed', ['done', 'done', 'failed'], ['current' => 3, 'total' => 3, 'done' => 2, 'label' => 'Passo 3']],
+            'a seguinte à última feita' => ['running', ['done', 'pending', 'pending'], ['current' => 2, 'total' => 3, 'done' => 1, 'label' => 'Passo 2']],
+            'tudo feito mas ainda andando fica na última' => ['running', ['done', 'done'], ['current' => 2, 'total' => 2, 'done' => 2, 'label' => 'Passo 2']],
+            'concluída vai para a última' => ['done', ['done', 'done', 'done'], ['current' => 3, 'total' => 3, 'done' => 3, 'label' => 'Passo 3']],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $states
+     * @param  ?array{current: int, total: int, done: int, label: string}  $expected
+     */
+    #[DataProvider('stages')]
+    public function test_a_etapa_de_agora(string $status, array $states, ?array $expected): void
+    {
+        $steps = [];
+        foreach ($states as $i => $state) {
+            $steps[] = ['key' => 'k'.$i, 'label' => 'Passo '.($i + 1), 'state' => $state];
+        }
+
+        $this->assertSame($expected, (new RestoreProgress)->stage(['status' => $status, 'steps' => $steps]));
     }
 
     public function test_um_estado_que_expirou_no_cache_volta_a_idle(): void
