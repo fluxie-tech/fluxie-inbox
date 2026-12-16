@@ -489,6 +489,42 @@ não dependem do ambiente.
 
 Ordem: 6.0 primeiro (teste instável infla o MSI); depois 6.C1 e 6.A em paralelo; depois 6.B1/B2; por fim 6.B3 e 6.B4.
 
+
+## Fase 7: mutantes sobreviventes nos módulos protegidos (5.3, 16/12)
+
+Origem: primeira rodada do `qualidade-semanal` no CI (run 49676237862): Covered MSI 85,55 %, 489 escapados. A rodada local da 6.B2 foi
+descartada (kills falsos do ambiente Windows). Plano do Opus (16/12); execução por Sonnet, uma worktree por agente (cada um aplica mutante
+em `app/` à mão), bancos `fluxie_test_a..e`, uma PR (`test/mutacao-sobreviventes`) mesclada pelo orquestrador.
+
+**Triagem de cada escapado:** falta de asserção → caso no teste que já cobre (valor exato); código redundante → aplicar o mutante como
+correção (decisão 3, PHPStan max verde); equivalente de verdade → lista para o dono (nada suprimido sem resposta). Texto: o que alguém vê
+(tela, relatório da restauração, mensagem do Bot) confere o texto exato; texto só de log confere os dados que identificam o caso.
+
+**Verificação:** por mutante, aplicar o diff, rodar os testes que cobrem (exit code ≠ 0), desfazer. Oficial: `gh workflow run
+qualidade-semanal.yml --ref test/mutacao-sobreviventes` depois da onda 1 e no fim. **Meta:** Covered MSI ≥ 98 % e zero escapado fora da
+lista do dono; `timeOutCount` (76) não pode crescer.
+
+| Fatia | Arquivos (`app/Services/` salvo Policies) | Escapados | Status |
+|---|---|---|---|
+| H | higiene: `storage/framework/down` deixado por teste de manutenção (`tests/TestCase.php`) | — | pendente |
+| B1 | `Bot/EditorConfig`, `Bot/Flow/FlowValidator`, `Bot/FlowGraphShape`, `Bot/Flow/WaitBudget`, `Bot/Flow/NodeData` | 80 | pendente |
+| B2 | `Bot/Effects/LiveMessages`, `Bot/Effects/LiveQueue`, `Bot/Effects/LiveTyping`, `Bot/Effects/LiveEffects`, `Bot/Effects/LiveRecords` | 58 | pendente |
+| K2 | `Backup/Restore/RestoreSource`, `Backup/Restore/BackupReview`, `Backup/Restore/DumpInspector`, `Backup/Restore/PrepareRestore`, `Backup/Restore/StoredDatabase` | 52 | pendente |
+| K1 | `Backup/RunBackup`, `Backup/DatabaseDumper`, `Backup/BackupCatalog`, `Backup/BackupOverview`, `Backup/BackupKind` | 44 | pendente |
+| B4 | `Bot/BotEntry`, `Bot/BotEngine`, `Bot/LiveSessions`, `Bot/Step`, `Bot/BotRun` | 39 | pendente |
+| K3 | `Backup/Restore/AdminDatabase`, `Backup/Restore/RestoreDatabase`, `Backup/Restore/RestoreGate`, `Backup/Restore/Cutover`, `Backup/Restore/Maintenance` | 35 | pendente |
+| I1 | `Inbox/EditTicketMessage`, `Inbox/ApplyMessageChange`, `Inbox/SendTicketMessage`, `Inbox/RevokeTicketMessage`, `Inbox/ResendTicketMessage` | 34 | pendente |
+| B5 | `Bot/Answers/Data`, `Bot/Answers/Cnpj`, `Bot/Answers/Cpf`, `Bot/Answers/Answers`, `Bot/Vars` | 30 | pendente |
+| B3 | `Bot/Effects/SimulatedEffects`, `Bot/Simulation/BotSimulator`, `Bot/Simulation/SimulationState`, `Bot/Effects/LiveTags`, `Bot/InvalidFlowException` | 27 | pendente |
+| B6 | `Bot/Nodes/CondicaoNode`, `Bot/Nodes/ChoiceNode`, `Bot/Nodes/SalvarContatoNode`, `Bot/Nodes/MenuNode`, `Bot/Nodes/PerguntaNode` | 27 | pendente |
+| B8 | `Bot/WorkflowPublisher`, `Bot/WorkflowTemplates`, `Bot/DefaultWorkflow`, `Bot/Templates/FlowBuilder`, `Bot/Templates/Segments/Distribuidora` | 20 | pendente |
+| K4 | `Backup/Restore/RestoreReport`, `Backup/Restore/RestoreProgress`, `Backup/Restore/RestoreRun` | 19 | pendente |
+| B7 | `Bot/ChoiceReply`, `Bot/Nodes/MenuSetoresNode`, `Bot/Nodes/NotaNode`, `Bot/Nodes/TransferirNode`, `Bot/Flow/NodeType` | 14 | pendente |
+| I2 | `Inbox/SlaClock`, `Policies/MessagePolicy`, `Policies/TicketNotePolicy` | 10 | pendente |
+
+Ondas: H sozinha; onda 1 = B1, B2, K2, K1, B4; onda 2 = K3, I1, B5, B3, B6; onda 3 = B8, K4, B7, I2 + lista de equivalentes. Revisão Opus ao
+fim de cada onda. Perguntas ao dono numa leva só no fim (política de texto de log, equivalentes).
+
 ## Riscos
 
 | Risco | Impacto | Mitigação |

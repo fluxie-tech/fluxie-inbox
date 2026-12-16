@@ -74,3 +74,14 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [ ] 6.B3 Refazer com os 489 escapados do CI (vira a 5.3)
 - [x] 6.B4 Covered MSI só medido (decisão do dono, 16/12)
 - [ ] Checkpoint fase 6: CI verde em 100 %, revisão Opus, #253 fora do rascunho e mesclada
+
+## Fase 7: mutantes sobreviventes (CI: Covered MSI 85,55 %, 489 escapados)
+- [ ] H Higiene do storage/framework/down
+- [ ] Onda 1: B1 (80), B2 (58), K2 (52), K1 (44), B4 (39)
+- [ ] Revisão Opus da onda 1 + dispatch intermediário do qualidade-semanal na branch
+- [ ] Onda 2: K3 (35), I1 (34), B5 (30), B3 (27), B6 (27)
+- [ ] Revisão Opus da onda 2
+- [ ] Onda 3: B8 (20), K4 (19), B7 (14), I2 (10) + lista de equivalentes
+- [ ] Perguntas ao dono (texto de log, equivalentes)
+- [ ] Dispatch final: Covered MSI ≥ 98 %, zero escapado fora da lista; CONSTRAINTS "Medido" atualizado
+- [ ] PR mesclada
