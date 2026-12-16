@@ -6,8 +6,11 @@ use App\Actions\Contacts\ContactTags;
 use App\Enums\ClosedReason;
 use App\Enums\MessageOrigin;
 use App\Enums\NoteOrigin;
+use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
+use App\Enums\UserRole;
 use App\Events\TicketQueued;
+use App\Events\TicketUpdated;
 use App\Jobs\SendTicketMessageJob;
 use App\Models\BotSession;
 use App\Models\BusinessHour;
@@ -17,11 +20,14 @@ use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use App\Models\TicketNote;
 use App\Models\User;
 use App\Services\Bot\Effects\LiveEffects;
+use App\Services\Inbox\AttachmentRules;
 use App\Services\Team\UserActivity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -403,5 +409,273 @@ class LiveEffectsTest extends TestCase
         $this->assertSame(120, $this->fx->firstResponseMedian($a));
         $this->assertSame(600, $this->fx->firstResponseMedian($b));
         $this->assertNotContains($this->fx->firstResponseMedian(null), [120, 600], 'todos os setores juntos têm a sua própria conta');
+    }
+
+    public function test_exclusive_larga_a_conversa_do_ticket_que_saiu_da_triagem_por_outro_caminho(): void
+    {
+        $session = BotSession::factory()->create(['ticket_id' => $this->ticket->id, 'state' => BotSession::ACTIVE]);
+        // O modelo do bot ficou velho: só o banco sabe que o painel assumiu o ticket.
+        Ticket::query()->whereKey($this->ticket->id)->update(['status' => TicketStatus::EM_ATENDIMENTO->value]);
+        $ran = false;
+
+        $this->fx->exclusive($session, function () use (&$ran): void {
+            $ran = true;
+        });
+
+        $this->assertFalse($ran);
+        $this->assertSame(BotSession::ABANDONED, $session->state);
+        $this->assertSame(BotSession::ABANDONED, $session->fresh()?->state);
+    }
+
+    public function test_exclusive_devolve_a_sessao_como_o_trabalho_a_deixou_no_banco(): void
+    {
+        $session = BotSession::factory()->create(['ticket_id' => $this->ticket->id, 'state' => BotSession::ACTIVE]);
+
+        $this->fx->exclusive($session, function () use ($session): void {
+            BotSession::query()->whereKey($session->id)->update(['state' => BotSession::TRANSFERRED]);
+        });
+
+        $this->assertSame(BotSession::TRANSFERRED, $session->state);
+    }
+
+    public function test_contact_name_apara_espacos_e_e_vazio_sem_contato(): void
+    {
+        $this->contact->update(['name' => '  Maria da Silva ']);
+        $this->assertSame('Maria da Silva', $this->fx->contactName());
+
+        $ticket = $this->ticket;
+        $ticket->contact_id = 999999;
+        $this->assertSame('', (new LiveEffects($ticket))->contactName());
+    }
+
+    /** @return array<string, array{mixed, string}> */
+    public static function mimeDoDisco(): array
+    {
+        return [
+            'tipo conhecido' => ['application/pdf', 'application/pdf'],
+            'vazio' => ['', 'application/octet-stream'],
+            'desconhecido (falso)' => [false, 'application/octet-stream'],
+        ];
+    }
+
+    #[DataProvider('mimeDoDisco')]
+    public function test_midia_grava_a_mensagem_com_o_anexo_copiado_e_despacha_o_envio(mixed $diskMime, string $expectedMime): void
+    {
+        Storage::fake('local');
+        Storage::fake('media');
+        config(['media.disk' => 'media']);
+        Storage::disk('local')->put('bot/pasta/Catálogo 2026.pdf', 'conteudo-pdf');
+        $local = Mockery::mock(Storage::disk('local'))->makePartial();
+        $local->shouldReceive('mimeType')->andReturn($diskMime);
+        Storage::set('local', $local);
+
+        $this->fx->media('bot/pasta/Catálogo 2026.pdf', 'Segue');
+
+        $message = Message::query()->where('ticket_id', $this->ticket->id)->sole();
+        $this->assertSame('media', $message->type);
+        $this->assertSame('Segue', $message->body);
+        $this->assertSame(MessageOrigin::BOT, $message->origin);
+        $this->assertSame($expectedMime, $message->media_mime);
+        $this->assertSame(AttachmentRules::safeName('Catálogo 2026.pdf'), $message->media_name);
+        $this->assertSame(12, $message->media_size);
+        $this->assertMatchesRegularExpression('#^outbound/'.now()->format('Y/m').'/[0-9a-f-]{36}\.pdf$#', (string) $message->media_path);
+        $this->assertSame('conteudo-pdf', Storage::disk('media')->get((string) $message->media_path));
+        Queue::assertPushed(SendTicketMessageJob::class, fn (SendTicketMessageJob $job): bool => $job->messageId === $message->id);
+    }
+
+    public function test_midia_fora_da_pasta_bot_e_arquivo_que_sumiu_vao_ao_log_com_ticket_e_caminho(): void
+    {
+        Storage::fake('local');
+        Storage::fake('media');
+        Log::spy();
+
+        $this->fx->media('segredo.txt', '');
+        $this->fx->media('bot/sumiu.pdf', '');
+
+        Log::shouldHaveReceived('warning')->with('Bot: o arquivo do bloco Enviar mídia está fora da pasta bot/', ['ticket' => $this->ticket->id, 'path' => 'segredo.txt'])->once();
+        Log::shouldHaveReceived('warning')->with('Bot: arquivo do bloco Enviar mídia não encontrado', ['ticket' => $this->ticket->id, 'path' => 'bot/sumiu.pdf'])->once();
+        // O arquivo que sumiu para na checagem: não chega a tentar a cópia.
+        Log::shouldNotHaveReceived('warning', ['Bot: não foi possível copiar o arquivo do bloco Enviar mídia', ['ticket' => $this->ticket->id, 'path' => 'bot/sumiu.pdf']]);
+        $this->assertSame(0, Message::query()->count());
+    }
+
+    public function test_enter_queue_com_setor_nao_encerra_a_sessao_do_bot(): void
+    {
+        Event::fake([TicketQueued::class]);
+        $session = BotSession::factory()->create(['ticket_id' => $this->ticket->id, 'state' => BotSession::ACTIVE]);
+
+        $this->fx->enterQueue(Sector::factory()->create(), null);
+
+        $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->refresh()->status);
+        $this->assertSame(BotSession::ACTIVE, $session->fresh()?->state);
+    }
+
+    public function test_enter_queue_com_setor_que_nao_recebe_deixa_o_ticket_onde_esta(): void
+    {
+        Event::fake([TicketQueued::class]);
+        $sector = Sector::factory()->create(['status' => SectorStatus::DESATIVADO]);
+
+        $this->fx->enterQueue($sector, null);
+
+        $this->ticket->refresh();
+        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->status);
+        $this->assertSame(0, TicketEvent::query()->count());
+    }
+
+    public function test_enter_queue_sem_setor_poe_na_fila_geral_zera_o_sla_e_avisa(): void
+    {
+        Event::fake([TicketQueued::class, TicketUpdated::class]);
+        User::factory()->create(['role' => UserRole::SUPERVISOR, 'active' => true]);
+        $this->ticket->update(['sla_warn_at' => now()->addMinute(), 'sla_due_at' => now()->addMinutes(5), 'sla_warned_at' => now(), 'sla_breached_at' => now()]);
+        // O modelo do bot está velho: o evento tem de sair com o ticket já na fila.
+        $stale = Ticket::query()->findOrFail($this->ticket->id);
+        $fx = new LiveEffects($stale);
+
+        $this->assertNull($fx->enterQueue(null, null));
+
+        $ticket = $this->ticket->refresh();
+        $this->assertSame(TicketStatus::AGUARDANDO, $ticket->status);
+        $this->assertNotNull($ticket->waiting_since);
+        $this->assertNull($ticket->sla_warn_at);
+        $this->assertNull($ticket->sla_due_at);
+        $this->assertNull($ticket->sla_warned_at);
+        $this->assertNull($ticket->sla_breached_at);
+        $this->assertSame(TicketStatus::AGUARDANDO, $stale->status);
+        $event = TicketEvent::query()->where('ticket_id', $ticket->id)->sole();
+        $this->assertSame('transferred', $event->type);
+        $this->assertSame([], $event->payload);
+        Event::assertDispatched(TicketUpdated::class, 1);
+        Event::assertDispatched(TicketQueued::class, 1);
+    }
+
+    public function test_enter_queue_sem_setor_nao_toca_o_som_quando_a_pessoa_assume(): void
+    {
+        Event::fake([TicketQueued::class, TicketUpdated::class]);
+        $agent = User::factory()->create(['active' => true]);
+        app(UserActivity::class)->touch($agent);
+
+        $this->assertSame($agent->id, $this->fx->enterQueue(null, $agent));
+
+        Event::assertNotDispatched(TicketQueued::class);
+    }
+
+    public function test_enter_queue_sem_setor_nao_mexe_em_ticket_que_ja_saiu_da_triagem(): void
+    {
+        Event::fake([TicketQueued::class, TicketUpdated::class]);
+        $this->ticket->update(['status' => TicketStatus::EM_ATENDIMENTO]);
+
+        $this->fx->enterQueue(null, null);
+
+        $this->assertSame(TicketStatus::EM_ATENDIMENTO, $this->ticket->refresh()->status);
+        $this->assertSame(0, TicketEvent::query()->count());
+        Event::assertNotDispatched(TicketUpdated::class);
+        Event::assertNotDispatched(TicketQueued::class);
+    }
+
+    public function test_handoff_registra_motivo_setor_e_quem_assumiu(): void
+    {
+        $sector = Sector::factory()->create();
+
+        $this->fx->logHandoff('fila', $sector, 7);
+        $this->fx->logHandoff('geral', null, null);
+
+        $payloads = TicketEvent::query()->where('ticket_id', $this->ticket->id)->where('type', 'bot_handoff')->orderBy('id')->get()->map(fn (TicketEvent $e): array => $e->payload)->all();
+        $this->assertSame([
+            ['reason' => 'fila', 'sector_id' => $sector->id, 'assigned_user_id' => 7],
+            ['reason' => 'geral', 'sector_id' => null],
+        ], $payloads);
+    }
+
+    public function test_wait_digita_para_o_wa_id_ou_para_o_lid(): void
+    {
+        $chatIds = [];
+        Http::fake(function ($request) use (&$chatIds) {
+            $chatIds[] = $request['chatId'];
+
+            return Http::response([], 200);
+        });
+
+        $this->fx->wait(1);
+        $this->contact->update(['wa_id' => null, 'lid' => '123@lid']);
+        $this->fx->wait(1);
+
+        $this->assertSame(['5516997524950@c.us', '5516997524950@c.us', '123@lid', '123@lid'], $chatIds);
+    }
+
+    public function test_wait_registra_no_log_cada_falha_do_waha_com_o_erro(): void
+    {
+        // O setUp já registrou um fake que responde 200 a tudo e vence os seguintes: recomeça do zero.
+        $this->app->forgetInstance(HttpFactory::class);
+        Http::clearResolvedInstance(HttpFactory::class);
+        Http::fake(['*' => Http::response('erro', 500)]);
+        $warnings = [];
+        Log::shouldReceive('warning')->andReturnUsing(function (string $message, array $context) use (&$warnings): void {
+            $warnings[] = [$message, $context];
+        });
+
+        $this->fx->wait(1);
+
+        $this->assertSame([
+            ['Bot: "digitando" falhou e foi ignorado', ['erro' => 'WAHA respondeu 500: erro']],
+            ['Bot: parar "digitando" falhou e foi ignorado', ['erro' => 'WAHA respondeu 500: erro']],
+        ], $warnings);
+    }
+
+    public function test_mediana_da_espera_expira_aos_60_segundos_e_guarda_a_chave_do_setor(): void
+    {
+        $sector = Sector::factory()->create();
+        $this->replied($sector, 120);
+        $this->fx->firstResponseMedian($sector);
+        $this->fx->firstResponseMedian(null);
+
+        $this->assertTrue(Cache::has('espera:'.$sector->id));
+        $this->assertTrue(Cache::has('espera:todos'));
+
+        $this->replied($sector, 600, 5);
+        $this->travel(60)->seconds();
+        $this->assertSame(600, $this->fx->firstResponseMedian($sector), 'aos 60 s o valor guardado já venceu');
+    }
+
+    public function test_mediana_da_espera_conta_as_ultimas_2_horas(): void
+    {
+        $sector = Sector::factory()->create();
+        foreach ([90, 150] as $minutesAgo) {
+            foreach (range(1, 3) as $i) {
+                $replied = now()->subMinutes($minutesAgo);
+                Ticket::factory()->create([
+                    'channel_id' => $this->ticket->channel_id,
+                    'contact_id' => $this->contact->id,
+                    'sector_id' => $sector->id,
+                    'status' => TicketStatus::ENCERRADO,
+                    'first_wait_started_at' => $replied->copy()->subSeconds($minutesAgo === 90 ? 120 : 900),
+                    'first_human_reply_at' => $replied,
+                ]);
+            }
+        }
+
+        $this->assertSame(120, $this->fx->firstResponseMedian($sector));
+    }
+
+    public function test_protocol_sem_numero_e_texto_vazio(): void
+    {
+        $ticket = $this->ticket;
+        $ticket->protocol = null;
+
+        $this->assertSame('', (new LiveEffects($ticket))->protocol());
+    }
+
+    public function test_wait_sem_wa_id_nem_lid_digita_para_o_chat_vazio(): void
+    {
+        $chatIds = [];
+        Http::fake(function ($request) use (&$chatIds) {
+            $chatIds[] = $request['chatId'];
+
+            return Http::response([], 200);
+        });
+        $this->contact->forceFill(['wa_id' => null, 'lid' => null])->save();
+
+        $this->fx->wait(1);
+
+        $this->assertSame(['', ''], $chatIds);
     }
 }
