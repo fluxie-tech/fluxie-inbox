@@ -129,9 +129,16 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  # Cobertura de ramos e caminhos dos módulos protegidos, só medida (sem gate).
+  # Em série a medição passava de 4 h (1 núcleo: o Xdebug com --path-coverage não roda no paratest). Agora são 16 fatias
+  # em runners padrão (grátis em repositório público), cada uma com o PHPUnit direto, e um job que junta os .cov.
   ramos:
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
     services:
       postgres:
@@ -193,40 +200,82 @@ jobs:
       - name: Setup Application
         run: composer setup
 
-      # Serial de propósito: o paratest 7 (`artisan test --parallel`) não repassa --path-coverage ao PHPUnit, então a
-      # medição de caminhos só existe no PHPUnit direto. Sem --min: só mede.
-      # Escopo (decisão do dono, 16/12): a suíte inteira estourou 120 min. O PHPUnit 12 aceita um só caminho, então --filter
-      # (regex no nome da classe) escolhe os testes dos módulos protegidos: Bot, Backup/Restore, Sla, Security (policies) e, em
-      # Inbox, os de envio, edição, apagamento, reação e outbox de mensagem. --coverage-filter mede só os mesmos arquivos do job mutacao.
-      - name: Branch and path coverage (sem gate)
+      # Os testes dos módulos protegidos (lista em ramos-shard.sh), maior arquivo para a fatia mais leve.
+      # O --coverage-filter só soma ao <source> do phpunit.xml (app inteiro); a cópia troca o <source> pelos mesmos
+      # arquivos do job mutacao, o que também corta o custo do Xdebug nos arquivos fora da medição.
+      - name: Branch and path coverage da fatia
         env:
           XDEBUG_MODE: coverage
-        run: >-
-          php -d memory_limit=2G vendor/bin/phpunit --path-coverage
-          --filter 'Tests\\(Feature|Unit)\\(Bot|Backup|Restore|Sla|Security)\\|Tests\\Feature\\Inbox\\.*(Message|Send|Edit|Revoke|React|Outbox|Resend|Sla|Policy)'
-          --coverage-filter app/Services/Bot
-          --coverage-filter app/Services/Backup
-          --coverage-filter app/Policies
-          --coverage-filter app/Services/Inbox/SlaClock.php
-          --coverage-filter app/Services/Inbox/SendTicketMessage.php
-          --coverage-filter app/Services/Inbox/SendTicketMedia.php
-          --coverage-filter app/Services/Inbox/SendOnce.php
-          --coverage-filter app/Services/Inbox/ResendTicketMessage.php
-          --coverage-filter app/Services/Inbox/EditTicketMessage.php
-          --coverage-filter app/Services/Inbox/RevokeTicketMessage.php
-          --coverage-filter app/Services/Inbox/ApplyMessageChange.php
-          --coverage-filter app/Services/Inbox/ReactToMessage.php
-          --coverage-text=storage/logs/ramos/ramos.txt --coverage-cobertura=storage/logs/ramos/cobertura.xml
+          SHARD: ${{ matrix.shard }}
+        run: |
+          sed 's#<directory>app</directory>#<directory>app/Services/Bot</directory><directory>app/Services/Backup</directory><directory>app/Policies</directory><file>app/Services/Inbox/SlaClock.php</file><file>app/Services/Inbox/SendTicketMessage.php</file><file>app/Services/Inbox/SendTicketMedia.php</file><file>app/Services/Inbox/SendOnce.php</file><file>app/Services/Inbox/ResendTicketMessage.php</file><file>app/Services/Inbox/EditTicketMessage.php</file><file>app/Services/Inbox/RevokeTicketMessage.php</file><file>app/Services/Inbox/ApplyMessageChange.php</file><file>app/Services/Inbox/ReactToMessage.php</file>#' phpunit.xml > phpunit.ramos.xml
+          mapfile -t files < <(bash .github/scripts/ramos-shard.sh 16 "$SHARD")
+          echo "Fatia $SHARD: ${#files[@]} arquivos"
+          php -d memory_limit=2G vendor/bin/phpunit -c phpunit.ramos.xml --path-coverage \
+            --coverage-php "storage/logs/ramos-cov/$SHARD.cov" "${files[@]}"
+
+      - name: Upload da fatia
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ramos-cov-${{ matrix.shard }}
+          path: storage/logs/ramos-cov
+          retention-days: 1
+          if-no-files-found: error
+
+  ramos-relatorio:
+    needs: ramos
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read PHP and Node versions
+        id: versions
+        uses: ./.github/actions/versions
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ steps.versions.outputs.php }}
+          extensions: mbstring, intl
+          tools: composer:v2
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install Composer packages
+        run: composer install --no-interaction --no-progress --no-scripts
+
+      - name: Download das fatias
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ramos-cov-*
+          path: storage/logs/ramos-cov
+          merge-multiple: true
+
+      # Falha se faltar fatia: número de medição parcial seria falso.
+      - name: Junta as fatias
+        run: php -d memory_limit=2G .github/scripts/merge-coverage.php storage/logs/ramos-cov 16 storage/logs/ramos
 
       - name: Resumo no log do job
-        if: ${{ !cancelled() }}
-        run: sed -n 1,12p storage/logs/ramos/ramos.txt || true
+        run: sed -n 1,12p storage/logs/ramos/ramos.txt
 
       - name: Upload branch coverage report
-        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ramos-${{ github.run_id }}
           path: storage/logs/ramos
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
