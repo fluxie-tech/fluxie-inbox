@@ -92,6 +92,17 @@ class ContactCardPhoneTest extends TestCase
         $this->assertSame('5516911111111@c.us', $this->contact->fresh()?->wa_id);
     }
 
+    public function test_campo_tem_rotulo_do_flux_e_foco_ao_abrir(): void
+    {
+        $this->fakeCheck(['numberExists' => false]);
+
+        $this->card(UserRole::ADMIN)->call('startPhone')
+            ->assertSeeHtml('autofocus')
+            ->assertSee('Número do WhatsApp')
+            ->set('phone', '16 92222-2222')->call('changePhone')
+            ->assertSeeHtml('data-flux-error');
+    }
+
     public function test_cancelar_fecha_o_campo(): void
     {
         $this->card(UserRole::ADMIN)->call('startPhone')->call('cancelPhone')->assertSet('changingPhone', false);

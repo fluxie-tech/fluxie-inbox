@@ -47,12 +47,14 @@ final class ChangeContactPhone
         $waId = $found['pn'] ?? $typed;
         $lid = str_ends_with($found['chatId'], '@lid') ? $found['chatId'] : null;
 
-        DB::transaction(function () use ($actor, $contact, $waId, $lid): void {
+        DB::transaction(function () use ($actor, &$contact, $waId, $lid): void {
             $this->identities->lockIdentities($lid ?? $waId, $waId);
-            $contact->refresh();
+            // Relê com trava: duas correções simultâneas não gravam por cima com o mesmo "de" na auditoria.
+            $contact = Contact::query()->lockForUpdate()->findOrFail($contact->id);
             $from = $contact->wa_id;
+            $numberChanged = $from !== $waId;
 
-            if ($from === $waId) {
+            if (! $numberChanged && ($lid === null || $lid === $contact->lid)) {
                 return;
             }
 
@@ -65,8 +67,13 @@ final class ChangeContactPhone
             }
 
             $contact->wa_id = $waId;
+            // Sem LID na consulta, fica o atual: o LID identifica a conta e a entrada de mensagens depende dele.
             $contact->lid = $lid ?? $contact->lid;
             $contact->save();
+
+            if (! $numberChanged) {
+                return;
+            }
 
             $detail = ['from' => $from, 'to' => $waId];
             Auditor::record(AuditAction::ContactPhoneChanged, $actor, $contact->label(), $detail);

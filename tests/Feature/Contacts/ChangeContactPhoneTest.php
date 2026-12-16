@@ -194,6 +194,31 @@ class ChangeContactPhoneTest extends TestCase
         Http::assertSent(fn ($request) => $request['session'] === 'segundo');
     }
 
+    public function test_mesmo_numero_com_lid_novo_grava_so_o_lid_sem_auditar(): void
+    {
+        $this->contact->update(['lid' => '111@lid']);
+        Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id]);
+        $this->fakeCheck(['numberExists' => true, 'chatId' => '222@lid', 'pn' => '5516911111111@c.us']);
+
+        $this->change('16 91111-1111');
+
+        $this->assertSame('222@lid', $this->contact->fresh()?->lid);
+        $this->assertSame(0, AuditLog::query()->count());
+        $this->assertSame(0, TicketEvent::query()->count());
+        Queue::assertNotPushed(SyncContactToGoogleJob::class);
+    }
+
+    public function test_consulta_sem_lid_mantem_o_lid_atual(): void
+    {
+        $this->contact->update(['lid' => '111@lid']);
+        $this->fakeCheck(['numberExists' => true, 'chatId' => '5516922222222@c.us']);
+
+        $this->change('16 92222-2222');
+
+        $this->assertSame('5516922222222@c.us', $this->contact->fresh()?->wa_id);
+        $this->assertSame('111@lid', $this->contact->fresh()?->lid);
+    }
+
     public function test_mesmo_numero_nao_grava_nem_audita(): void
     {
         $this->fakeCheck(['numberExists' => true, 'chatId' => '5516911111111@c.us']);
