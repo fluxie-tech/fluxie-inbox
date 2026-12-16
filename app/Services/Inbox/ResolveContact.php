@@ -5,6 +5,7 @@ namespace App\Services\Inbox;
 use App\Models\Contact;
 use App\Support\PhoneFormat;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Acha ou cria o contato de um remetente do WhatsApp.
@@ -47,7 +48,24 @@ class ResolveContact
         });
     }
 
-    private function findExisting(?string $waId, ?string $lid): ?Contact
+    /**
+     * O lid que o WAHA devolve ao consultar um número (nova conversa) segue a mesma regra da entrada: o contato ganha o lid;
+     * um registro só de lid dele é fundido; o lid de outro contato com telefone fica onde está.
+     */
+    public function adoptLid(Contact $contact, string $lid): void
+    {
+        DB::transaction(function () use ($contact, $lid): void {
+            $this->lockIdentities($lid, $contact->wa_id);
+
+            if ($contact->lid !== $lid) {
+                $this->claimLid($contact, $lid);
+                $contact->save();
+            }
+        });
+    }
+
+    /** O contato já cadastrado do telefone (com ou sem o nono dígito) ou, na falta dele, o dono do lid. */
+    public function findExisting(?string $waId, ?string $lid): ?Contact
     {
         // Com e sem o nono dígito é o mesmo celular (ver `PhoneFormat::variants`); o id exato tem preferência.
         $byPhone = $waId === null ? null : Contact::query()->whereIn('wa_id', PhoneFormat::variants($waId))->orderByRaw('wa_id = ? desc', [$waId])->first();
@@ -87,14 +105,18 @@ class ResolveContact
         if ($owner->wa_id === null) {
             app(MergeLidContact::class)($contact, $owner);
             $contact->lid = $lid;
+
+            return;
         }
+
+        Log::info('Lid pertence a outro contato com telefone; mantido onde está.', ['contact_id' => $contact->id, 'owner_id' => $owner->id, 'lid' => $lid]);
     }
 
     /**
      * Trava o remetente e, quando o lid revela o telefone, o telefone também (em ordem fixa, para duas ingestões não se
      * travarem uma à outra): a mensagem do lid e a do telefone do mesmo cliente não correm juntas.
      */
-    private function lockIdentities(string $from, ?string $waId): void
+    public function lockIdentities(string $from, ?string $waId): void
     {
         $phones = $waId === null ? [] : array_map(fn (string $id): string => 'contact:'.$id, PhoneFormat::variants($waId));
         $keys = array_unique(['contact:'.$from, ...$phones]);

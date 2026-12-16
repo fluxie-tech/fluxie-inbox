@@ -83,7 +83,7 @@ Spec: docs/specs/contato-lid-e-numero.md · Plano: tasks/plan.md
   - Aceite: `WahaContacts::lookup()` devolve `{chatId, pn}` ou `null` sem conta; `numberExists` continua com o mesmo contrato; `WhatsAppNumber` devolve o resultado da consulta.
   - Verificar: `php artisan test tests/Feature/Inbox/NumberExistsTest.php`; PHPStan.
   - Arquivos: app/Services/Waha/WahaContacts.php, app/Services/Inbox/WhatsAppNumber.php, tests/Feature/Inbox/NumberExistsTest.php
-- [ ] **T2 Nova conversa grava o número registrado e o LID** (M) — depende de T1
+- [x] **T2 Nova conversa grava o número registrado e o LID** (M) — depende de T1
   - Aceite: caso do ticket 226 (digitado com o 9; WAHA devolve pn sem o 9 e chatId @lid) cria contato com wa_id = pn e lid, e o sendText vai para o pn; contato existente pela variante é reaproveitado e ganha o lid; registro só-com-LID é fundido.
   - Verificar: `php artisan test tests/Feature/Inbox/StartConversationTest.php tests/Feature/Livewire/NewConversationModalTest.php` e os testes de ResolveContact.
   - Arquivos: app/Actions/Inbox/ResolveTypedContact.php, app/Actions/Contacts/CreateContact.php, app/Services/Inbox/ResolveContact.php (regra de identidade reaproveitada), testes
