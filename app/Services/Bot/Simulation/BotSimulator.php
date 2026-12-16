@@ -43,11 +43,9 @@ final class BotSimulator
         // quando o fluxo não tem saída.
         if ($id === null || $run->flow->type($id)?->waits() !== true) {
             $this->engine->deliver($run, 'erros');
-
-            return $this->finish($state, $run);
+        } else {
+            $this->engine->reply($run, $text);
         }
-
-        $this->engine->reply($run, $text);
 
         return $this->finish($state, $run);
     }

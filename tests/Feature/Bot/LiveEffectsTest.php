@@ -255,6 +255,17 @@ class LiveEffectsTest extends TestCase
         $this->assertEquals($before?->updated_at, $this->contact->fresh()?->updated_at);
     }
 
+    public function test_etiqueta_do_ticket_nem_passa_pelo_contato(): void
+    {
+        $this->mock(ContactTags::class)->shouldNotReceive('add');
+
+        $tag = Tag::factory()->create();
+
+        $this->fx->tag($tag);
+
+        $this->assertSame([$tag->id], $this->ticket->tags()->pluck('tags.id')->all());
+    }
+
     public function test_bot_nao_aplica_a_vigesima_primeira_etiqueta_do_contato(): void
     {
         $this->contact->tags()->attach(Tag::factory()->contato()->count(ContactTags::MAX_TAGS)->create()->pluck('id')->all());
