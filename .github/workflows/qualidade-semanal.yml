@@ -200,7 +200,7 @@ jobs:
       - name: Setup Application
         run: composer setup
 
-      # Os testes dos módulos protegidos (lista em ramos-shard.sh), maior arquivo para a fatia mais leve.
+      # A suíte inteira dividida em ramos-shard.sh (maior arquivo para a fatia mais leve); só o código protegido é medido.
       # O --coverage-filter só soma ao <source> do phpunit.xml (app inteiro); a cópia troca o <source> pelos mesmos
       # arquivos do job mutacao, o que também corta o custo do Xdebug nos arquivos fora da medição.
       - name: Branch and path coverage da fatia
