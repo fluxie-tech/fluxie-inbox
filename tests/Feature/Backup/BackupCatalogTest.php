@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\Filesystem as Flysystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use Mockery;
 use Tests\TestCase;
 
 class BackupCatalogTest extends TestCase
@@ -63,7 +64,15 @@ class BackupCatalogTest extends TestCase
     public function test_lista_com_o_tamanho_da_propria_listagem_sem_size_por_arquivo(): void
     {
         $root = storage_path('framework/testing/disks/backups-sem-size-'.uniqid());
-        $adapter = new LocalFilesystemAdapter($root);
+        $adapter = new class($root) extends LocalFilesystemAdapter
+        {
+            public function listContents(string $path, bool $deep): iterable
+            {
+                $deep && throw new \LogicException('a listagem desce nas pastas do bucket');
+
+                return parent::listContents($path, $deep);
+            }
+        };
         $disk = new class(new Flysystem($adapter), $adapter, ['root' => $root]) extends FilesystemAdapter
         {
             public function size($path): int
@@ -80,6 +89,38 @@ class BackupCatalogTest extends TestCase
         } finally {
             File::deleteDirectory($root);
         }
+    }
+
+    public function test_prune_so_conta_o_que_o_disco_apagou_de_fato(): void
+    {
+        config(['backup.keep.diario' => 1]);
+        $this->stored(BackupKind::Diario, 0);
+        $old = $this->stored(BackupKind::Diario, 1);
+        $partial = Mockery::mock(Storage::disk('backups'))->makePartial();
+        $partial->shouldReceive('delete')->andReturn(false);
+        Storage::set('backups', $partial);
+
+        $this->assertSame(0, $this->catalog()->prune());
+        Storage::disk('backups')->assertExists($old);
+    }
+
+    public function test_prune_sem_retencao_configurada_para_o_tipo_apaga_todos_do_tipo(): void
+    {
+        config(['backup.keep' => ['diario' => 1]]);
+        $daily = $this->stored(BackupKind::Diario, 0);
+        $manual = $this->stored(BackupKind::Manual, 0);
+
+        $this->assertSame(1, $this->catalog()->prune());
+        Storage::disk('backups')->assertExists($daily);
+        Storage::disk('backups')->assertMissing($manual);
+    }
+
+    public function test_rotulo_de_cada_tipo(): void
+    {
+        $this->assertSame(
+            ['Diário', 'Semanal', 'Manual', 'Antes de restaurar'],
+            array_map(fn (BackupKind $kind): string => $kind->label(), [BackupKind::Diario, BackupKind::Semanal, BackupKind::Manual, BackupKind::Antes]),
+        );
     }
 
     public function test_find_so_acha_nome_da_lista(): void

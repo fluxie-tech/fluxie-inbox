@@ -39,7 +39,7 @@ class DatabaseDumper
         $directory = config()->string('backup.tmp_path');
         File::ensureDirectoryExists($directory);
         $this->sweepOrphans($directory);
-        $path = $directory.'/backup-'.Str::lower((string) Str::ulid()).'.dump';
+        $path = $directory.'/backup-'.Str::lower(Str::ulid()).'.dump';
 
         try {
             $result = $this->run([
@@ -127,6 +127,6 @@ class DatabaseDumper
         $error = trim($result->errorOutput());
         $error = $password === '' ? $error : str_replace($password, '***', $error);
 
-        return sprintf('%s (código %d)%s', $what, (int) $result->exitCode(), $error === '' ? '.' : ': '.Str::limit($error, self::ERROR_LIMIT));
+        return sprintf('%s (código %d)%s', $what, $result->exitCode(), $error === '' ? '.' : ': '.Str::limit($error, self::ERROR_LIMIT));
     }
 }
