@@ -265,6 +265,8 @@ jobs:
       # O --coverage-filter só soma ao <source> do phpunit.xml (app inteiro); a cópia troca o <source> pelos mesmos
       # arquivos do job mutacao, o que também corta o custo do Xdebug nos arquivos fora da medição.
       - name: Branch and path coverage da fatia
+        # Abaixo do limite do job: se a fatia passar do tempo, o log de eventos ainda sobe e mostra o teste lento.
+        timeout-minutes: 80
         env:
           XDEBUG_MODE: coverage
           SHARD: ${{ matrix.shard }}
@@ -273,6 +275,7 @@ jobs:
           mapfile -t files < <(find tests -name '*Test.php' | bash .github/scripts/fatia.sh 24 "$SHARD")
           echo "Fatia $SHARD: ${#files[@]} arquivos"
           php -d memory_limit=2G vendor/bin/phpunit -c phpunit.ramos.xml --path-coverage \
+            --log-events-verbose-text "storage/logs/ramos-tempo/$SHARD.txt" \
             --coverage-php "storage/logs/ramos-cov/$SHARD.cov" "${files[@]}"
 
       - name: Upload da fatia
@@ -283,6 +286,16 @@ jobs:
           path: storage/logs/ramos-cov
           retention-days: 1
           if-no-files-found: error
+
+      # Tempo de cada teste sob Xdebug, para achar o que pesa na fatia.
+      - name: Upload do log de eventos da fatia
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ramos-tempo-${{ matrix.shard }}
+          path: storage/logs/ramos-tempo
+          retention-days: 7
+          if-no-files-found: warn
 
   ramos-relatorio:
     needs: ramos
