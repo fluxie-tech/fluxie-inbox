@@ -94,4 +94,19 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [x] Mutante SendTicketMessage:139 (escapou ao sair do timeout) com teste
 - [ ] Rodada 49818356125 (ramos com a suíte inteira em 24 fatias de 90 min) verde de ponta a ponta
 - [ ] Conferir escapados fora da lista e timeouts contra a rodada anterior; só então registrar no CONSTRAINTS "Medido"
+- [ ] Depois do semanal completo: triar um a um os mutantes em timeout (morte legítima — laço infinito ou lentidão causada pelo mutante — ou teste lento escondendo escapado → teste ou lista)
+- [ ] Achar os testes que travam as fatias lentas do ramos pelo log de eventos (ramos-tempo-N) — DEPOIS da PR do LID
+  - Rodada 49842339025 (24 fatias, suíte inteira): fatias 3, 10 e 19 passaram de 60–73 min (resto 4–37 min); ler ramos-tempo-3/10/19
+  - Comportamento parecido (mais de 30 min): fatias 4 (36), 11 (31)
+  - Testes mais lentos sob Xdebug já vistos: AmbienteDeTesteSeederTest (9 min; um teste 284 s), OutboxRecoveryTest "mais de mil presas" (131 s),
+    PurgeMediaTest "mais de mil anexos" (92 s e 65 s), ApresentacaoSeederTest (69 s), NewConversationInLayoutTest#Fila (69 s), QuickRepliesTest (66 s),
+    InstallTest sexta tentativa (56 s, perto da janela de 60 s do limite), ProductionDependenciesTest (52 s); classes: InboxRoutingTest (5 min), ClaimOnReplyTest, SendOnceTest, QuickRepliesTest (4 min)
+  - Caminhos: pesar a divisão pelo tempo medido (ramos-tempo), tirar do ramos os testes de semeadura/volume que não passam por código protegido, ou fatia própria para eles
 - [ ] Corpo da PR #257, rótulo `regua-aprovada` (decisão do dono), pronta para revisão e merge
+
+### Incidente 16/12 — ticket 226 (número sem o 9 / LID) — PR própria a partir da main
+- [x] Diagnóstico: número antigo registrado sem o 9º dígito; o WAHA (check-exists) devolve o LID e o pn certo, o app descarta; `Contact::chatId()` prefere o wa_id ao lid
+- [x] Produção: contato 151 com wa_id 553498688259@c.us (pedido do dono, update direto no banco)
+- [ ] Fix: nova conversa grava o `pn` e o LID que o `check-exists` devolve; envio prefere o LID quando houver; testes (número sem o 9, conta gerenciada pela Meta)
+- [ ] Edição do número de WhatsApp do contato por administrador e supervisor (com auditoria e conferência no WAHA)
+- [ ] Pré-release no staging; produção só com pedido do dono
