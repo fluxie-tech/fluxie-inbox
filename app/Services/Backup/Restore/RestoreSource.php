@@ -22,7 +22,7 @@ class RestoreSource
     /** Guarda no bucket um arquivo enviado (por stream) e devolve a origem `upload:<ulid>`. */
     public function storeUpload(string $localPath): string
     {
-        $id = Str::lower((string) Str::ulid());
+        $id = Str::lower(Str::ulid());
         $stream = fopen($localPath, 'rb');
 
         try {
@@ -54,7 +54,7 @@ class RestoreSource
         $directory = config()->string('backup.tmp_path');
         File::ensureDirectoryExists($directory);
         $this->sweepOrphans($directory);
-        $path = $directory.'/restore-'.Str::lower((string) Str::ulid()).'.dump';
+        $path = $directory.'/restore-'.Str::lower(Str::ulid()).'.dump';
 
         try {
             $target = fopen($path, 'wb');

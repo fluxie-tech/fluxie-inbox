@@ -15,6 +15,9 @@ use Tests\TestCase;
 /** Stream de teste: toda leitura dispara E_USER_WARNING, que o Laravel converte em ErrorException. */
 class ReadWarningStream
 {
+    /** Quando ligado, a leitura lança uma exceção que o código não captura, em vez do aviso. */
+    public static bool $throws = false;
+
     /** @var resource|null */
     public $context;
 
@@ -25,6 +28,10 @@ class ReadWarningStream
 
     public function stream_read(int $count): string|false
     {
+        if (self::$throws) {
+            throw new \RuntimeException('leitura quebrada');
+        }
+
         trigger_error('leitura interrompida', E_USER_WARNING);
 
         return false;
@@ -160,5 +167,145 @@ class RestoreSourceTest extends TestCase
         $this->assertFileDoesNotExist($velho);
         $this->assertFileExists($novo);
         $this->assertSame('PGDMP', file_get_contents($fetched['path']));
+    }
+
+    private const ID = '01arz3ndektsv4rrffq69g5fav';
+
+    public function test_gravacao_recusada_fecha_o_stream_do_arquivo_enviado(): void
+    {
+        $local = tempnam(sys_get_temp_dir(), 'dump');
+        file_put_contents($local, 'PGDMP');
+        $captured = null;
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('writeStream')->once()->andReturnUsing(function (string $path, $stream) use (&$captured): bool {
+            $captured = $stream;
+
+            return false;
+        });
+        Storage::set(config()->string('backup.disk'), $disk);
+
+        $this->assertInvalid(fn () => app(RestoreSource::class)->storeUpload($local), 'Não foi possível guardar o arquivo enviado.');
+
+        $this->assertNotNull($captured);
+        $this->assertFalse(is_resource($captured));
+        unlink($local);
+    }
+
+    public function test_leitura_concluida_fecha_o_stream_do_bucket(): void
+    {
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, 'PGDMP');
+        rewind($stream);
+        $this->bucketWith(fn ($disk) => $disk->shouldReceive('readStream')->andReturn($stream));
+
+        $fetched = app(RestoreSource::class)->fetch(self::UPLOAD);
+
+        $this->assertFalse(is_resource($stream));
+        $this->assertSame('PGDMP', file_get_contents($fetched['path']));
+    }
+
+    public function test_erro_inesperado_na_leitura_fecha_o_stream_do_bucket_e_segue_adiante(): void
+    {
+        stream_wrapper_register('quebra-leitura', ReadWarningStream::class);
+        ReadWarningStream::$throws = true;
+        $stream = fopen('quebra-leitura://x', 'rb');
+        $this->bucketWith(fn ($disk) => $disk->shouldReceive('readStream')->andReturn($stream));
+
+        try {
+            app(RestoreSource::class)->fetch(self::UPLOAD);
+            $this->fail('devia lançar RuntimeException');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('leitura quebrada', $e->getMessage());
+        } finally {
+            ReadWarningStream::$throws = false;
+            stream_wrapper_unregister('quebra-leitura');
+        }
+
+        $this->assertFalse(is_resource($stream));
+    }
+
+    public function test_limpeza_de_envios_apaga_so_os_de_mais_de_um_dia(): void
+    {
+        $this->travelTo('2026-11-12 18:00:00');
+        $limit = now()->subHours(24)->getTimestamp();
+        $deleted = [];
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('files')->with('restauracao')->andReturn(['restauracao/velho.dump', 'restauracao/no-limite.dump', 'restauracao/novo.dump']);
+        $disk->shouldReceive('lastModified')->andReturnUsing(fn (string $path): int => match ($path) {
+            'restauracao/velho.dump' => $limit - 1,
+            'restauracao/no-limite.dump' => $limit,
+            default => $limit + 1,
+        });
+        $disk->shouldReceive('delete')->andReturnUsing(function (string $path) use (&$deleted): bool {
+            $deleted[] = $path;
+
+            return true;
+        });
+        Storage::set(config()->string('backup.disk'), $disk);
+
+        $count = app(RestoreSource::class)->sweepUploads();
+
+        $this->assertSame(1, $count);
+        $this->assertSame(['restauracao/velho.dump'], $deleted);
+    }
+
+    public function test_copia_temporaria_com_exatamente_um_dia_nao_e_apagada(): void
+    {
+        $this->travelTo('2026-11-12 18:00:00');
+        $this->bucketWith(fn ($disk) => null);
+        File::ensureDirectoryExists($this->tmp);
+        $limite = $this->tmp.'/restore-limite.dump';
+        touch($limite, now()->subHours(24)->getTimestamp());
+
+        app(RestoreSource::class)->fetch(self::UPLOAD);
+
+        $this->assertFileExists($limite);
+    }
+
+    public function test_descartar_a_copia_temporaria_apaga_o_arquivo_e_deixa_o_envio_no_bucket(): void
+    {
+        $this->bucketWith(fn ($disk) => null);
+        $path = $this->tmp.'/restore-x.dump';
+        File::ensureDirectoryExists($this->tmp);
+        file_put_contents($path, 'x');
+
+        app(RestoreSource::class)->discardTemporary($path);
+
+        $this->assertFileDoesNotExist($path);
+        Storage::disk(config()->string('backup.disk'))->assertExists('restauracao/'.self::ID.'.dump');
+    }
+
+    public function test_descartar_apaga_a_copia_e_o_envio_mas_so_de_origem_bem_formada(): void
+    {
+        $this->bucketWith(fn ($disk) => null);
+        $bucket = Storage::disk(config()->string('backup.disk'));
+        $bucket->put('restauracao/ABC.dump', 'x');
+        $path = $this->tmp.'/restore-x.dump';
+        File::ensureDirectoryExists($this->tmp);
+        file_put_contents($path, 'x');
+        $sources = app(RestoreSource::class);
+
+        $sources->discard('upload:ABC');
+        $sources->discard('zzzzzzz'.self::ID);
+        $bucket->assertExists('restauracao/ABC.dump');
+        $bucket->assertExists('restauracao/'.self::ID.'.dump');
+
+        $sources->discard(self::UPLOAD, $path);
+
+        $this->assertFileDoesNotExist($path);
+        $bucket->assertMissing('restauracao/'.self::ID.'.dump');
+    }
+
+    public function test_origem_de_envio_mal_formada_e_recusada_como_invalida(): void
+    {
+        $this->bucketWith(fn ($disk) => null);
+
+        $this->assertInvalid(fn () => app(RestoreSource::class)->fetch('upload:ABC'), 'Origem do arquivo inválida.');
+        $this->assertInvalid(fn () => app(RestoreSource::class)->fetch('zzzzzzz'.self::ID), 'Origem do arquivo inválida.');
+    }
+
+    public function test_envio_que_sumiu_do_bucket_pede_para_enviar_de_novo(): void
+    {
+        $this->assertInvalid(fn () => app(RestoreSource::class)->fetch(self::UPLOAD), 'O arquivo enviado não está mais disponível. Envie de novo.');
     }
 }
