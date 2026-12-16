@@ -49,9 +49,9 @@ Cobertura do que mudou roda no laço local só com pcov (instalado na máquina d
 
 | Métrica | Hoje | Direção | Fonte |
 |---|---|---|---|
-| Cobertura do projeto | 100 % (CI da PR #253, 15/12/2026; mutação nos 125 arquivos cobertos por ela: 0 escapados, Covered MSI 100 %) | não pode cair | log do job `tests` |
+| Cobertura do projeto | 100 % de linhas (CI da PR #253, 15/12/2026) | não pode cair | log do job `tests` |
 | LCP e CLS do login no staging | a gravar na primeira rodada do Lighthouse no CI | não podem crescer | job `dynamic` do `security-scan.yml` |
-| Mutação (MSI) dos módulos protegidos | `app/Services/Bot/Answers`: 100 % (232 mutantes, 15/12/2026, local); o conjunto inteiro, a gravar na primeira rodada do `qualidade-semanal.yml` | não pode cair | artefato `infection-*` e `summary.json` do job `mutacao` |
+| Mutação (MSI) dos módulos protegidos | Covered MSI 85,55 % (3393 mutantes, 489 escapados; `qualidade-semanal`, run 49676237862, 16/12/2026). Rodada local no Windows não vale: o modo agente e o `errno=13` do Infection dão kills falsos | não pode cair | artefato `infection-*` e `summary.json` do job `mutacao` |
 | Cobertura de ramos e caminhos | a gravar na primeira rodada | não pode cair | artefato `ramos-*` do job `ramos` (`qualidade-semanal.yml`) |
 
 ## Onde cada checagem roda (orçamento)

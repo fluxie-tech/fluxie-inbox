@@ -70,7 +70,7 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [x] 6.C1 As 4 linhas só do CI sem depender do ambiente (c6d5eef)
 - [x] 6.A4 Queue.php:210 coberta pelo estado visível da aba Encerrados (4af84407)
 - [x] 6.B1 Infection: source app/, lista, dry-run (51e06f0; 8038 mutantes em 125 arquivos)
-- [x] 6.B2 Rodada real com o checkout congelado (1h51; 7961 mortos, 0 escapados, 62 timeouts, 8 erros, 7 pulados; MSI e Covered MSI 100 %)
-- [x] 6.B3 Zero sobreviventes nas linhas cobertas pela branch (0 escapados; os 3 timeouts e os 8 erros revisados são kills legítimos)
-- [ ] 6.B4 Decisão do dono: Covered MSI medido ou gate (sem resposta em 15/12; fica "medido", o padrão já configurado)
+- [ ] 6.B2 INVÁLIDA (16/12): rodada local no Windows teve kills falsos (modo agente + errno=13). Vale o CI: Covered MSI 85,55 %, 489 escapados
+- [ ] 6.B3 Refazer com os 489 escapados do CI (vira a 5.3)
+- [x] 6.B4 Covered MSI só medido (decisão do dono, 16/12)
 - [ ] Checkpoint fase 6: CI verde em 100 %, revisão Opus, #253 fora do rascunho e mesclada
