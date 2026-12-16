@@ -72,10 +72,10 @@ Tipos: `Message::chatId()` e `fullWaId()` devolvem `?string` e `WahaMessageActio
 
 ## K1
 
-- app/Services/Backup/BackupCatalog.php:97 DecrementInteger (`: 0` vira `: -1`): `$seen` já vale pelo menos 1 quando `keep()` é comparado, então `1 > 0` e `1 > -1` são sempre verdadeiros; nenhuma configuração distingue.
+- app/Services/Backup/BackupCatalog.php:99 DecrementInteger (`: 0` vira `: -1`, `keep()` sem o tipo na config): `$seen` já vale pelo menos 1 quando `keep()` é comparado, então `1 > 0` e `1 > -1` são sempre verdadeiros; nenhuma configuração distingue.
 - app/Services/Backup/DatabaseDumper.php:71 CastString (`(string) $raw[$key]`): sem `strict_types` o retorno `string` do closure converte o escalar sozinho, então a saída é idêntica; mas o PHPStan max reprova sem o cast (`bool|float|int|string` não é `string`), então não dá para simplificar.
 - app/Services/Backup/DatabaseDumper.php:90 DecrementInteger (`intdiv($timeout, 59)`): os únicos timeouts são 600 e 120 s (constantes privadas) e `intdiv(600,59)=10=intdiv(600,60)` e `intdiv(120,59)=2=intdiv(120,60)`.
-- app/Services/Backup/RunBackup.php:91 CastInt (`(int) filesize($temporary)`): sem `strict_types` o `false` de `filesize` vira 0 no parâmetro `int` do `BackupFile`, saída idêntica; o PHPStan max reprova sem o cast (`int|false`), e o `false` não ocorre depois de um `fopen` bem-sucedido do mesmo arquivo.
+- app/Services/Backup/RunBackup.php:99 CastInt (`(int) filesize($temporary)`): sem `strict_types` o `false` de `filesize` vira 0 no parâmetro `int` do `BackupFile`, saída idêntica; o PHPStan max reprova sem o cast (`int|false`), e o `false` não ocorre depois de um `fopen` bem-sucedido do mesmo arquivo.
 
 ## K2
 
@@ -86,7 +86,7 @@ Nota: `BackupReview.php:39` e `RestoreSource.php:34, 76, 115` deixaram de ser eq
 - RestoreSource.php:76 LogicalAndNegation e LogicalAndSingleSubExprNegation (`is_resource && !fclose`): idem.
 - RestoreSource.php:115 LogicalOrNegation e LogicalOrSingleSubExprNegation: idem (`discardTemporary` é void, resultado descartado).
 - DumpInspector.php:27 CastInt: `filesize` após `is_file` só devolve false numa corrida de remoção do arquivo; nenhuma entrada de teste distingue, e tirar o cast quebra o PHPStan max (int|false para int).
-- DumpInspector.php:89 PregQuote: as chaves passadas a `header()` são constantes sem metacaracter de regex, então `preg_quote` devolve a mesma string.
+- DumpInspector.php:91 PregQuote: as chaves passadas a `header()` são constantes sem metacaracter de regex, então `preg_quote` devolve a mesma string.
 - PrepareRestore.php:50 CastString: `$run->path` é `?string` e sempre preenchido pelo passo anterior; sem o cast o PHPStan max acusa string|null (verificado), e em runtime o valor é o mesmo.
 - StoredDatabase.php:31 CastInt: sem o cast, o PHP converte a string numérica para o parâmetro int (sem strict_types; verificado com '1234' e '1234.5'); `$row` é mixed e sem o cast o PHPStan max acusa.
 

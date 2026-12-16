@@ -132,6 +132,16 @@ class FlowValidatorTest extends TestCase
         $this->assertHasError((new FlowValidator)->validate($graph), 'm: saída "out" sem ligação');
     }
 
+    public function test_bloco_com_varios_problemas_devolve_todos(): void
+    {
+        $graph = $this->graph([['i', 'inicio', []], ['m', 'mensagem', []], ['t', 'transferir', []]], [['i', 'out', 'm'], ['m', 'extra', 'fantasma']]);
+        $errors = (new FlowValidator)->validate($graph);
+
+        $this->assertHasError($errors, 'm: escreva o texto.');
+        $this->assertHasError($errors, 'm: saída "out" sem ligação');
+        $this->assertHasError($errors, 'm: ligação para um bloco que não existe (fantasma).');
+    }
+
     public function test_ligacao_para_bloco_que_nao_existe(): void
     {
         $graph = $this->minimal();

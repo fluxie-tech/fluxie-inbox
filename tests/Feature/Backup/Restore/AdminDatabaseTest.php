@@ -89,6 +89,21 @@ class AdminDatabaseTest extends TestCase
         }
     }
 
+    public function test_create_recusa_nome_invalido_sem_criar_nada(): void
+    {
+        $name = 'Fluxie_Invalido_'.Str::lower(Str::random(6));
+        $this->created[] = $name; // se a validação faltar, o banco nasce (entre aspas) e o tearDown o apaga
+
+        try {
+            $this->admin->create($name);
+            $this->fail('devia recusar '.$name);
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Nome de banco inválido.', $e->getMessage());
+        }
+
+        $this->assertFalse($this->admin->exists($name));
+    }
+
     public function test_nome_de_arquivo_e_de_staging_usam_o_fuso_de_exibicao(): void
     {
         $at = CarbonImmutable::parse('2026-11-13 05:15:00', 'UTC');
