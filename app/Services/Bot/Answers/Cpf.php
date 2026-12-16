@@ -19,7 +19,7 @@ final class Cpf implements Answer
             return null;
         }
 
-        return sprintf('%s.%s.%s-%s', substr($cpf, 0, 3), substr($cpf, 3, 3), substr($cpf, 6, 3), substr($cpf, 9, 2));
+        return sprintf('%s.%s.%s-%s', substr($cpf, 0, 3), substr($cpf, 3, 3), substr($cpf, 6, 3), substr($cpf, 9));
     }
 
     private function digit(string $base): int

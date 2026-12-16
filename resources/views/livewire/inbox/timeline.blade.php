@@ -121,7 +121,7 @@
 
             @if ($message->failure_reason)
                 <div class="px-1.5 py-[3px]">
-                    <p class="text-xs text-danger">{{ $message->failure_reason }}</p>
+                    <p class="text-xs text-danger">{{ \App\Services\Inbox\SendFailure::forScreen($message->failure_reason) }}</p>
                 </div>
             @endif
 

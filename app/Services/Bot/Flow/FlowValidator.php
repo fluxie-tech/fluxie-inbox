@@ -185,7 +185,7 @@ final class FlowValidator
     private function hasLoopWithoutWaiting(FlowGraph $flow, array $ids): bool
     {
         $free = array_filter($ids, fn (string $id): bool => $flow->type($id)?->waits() === false);
-        $state = [];
+        $state = array_fill_keys($free, 0);
 
         $visit = function (string $id) use (&$visit, &$state, $flow, $free): bool {
             $state[$id] = 1;
@@ -195,7 +195,7 @@ final class FlowValidator
                     continue;
                 }
 
-                if (($state[$next] ?? 0) === 1 || (($state[$next] ?? 0) === 0 && $visit($next))) {
+                if ($state[$next] === 1 || ($state[$next] === 0 && $visit($next))) {
                     return true;
                 }
             }
@@ -206,7 +206,7 @@ final class FlowValidator
         };
 
         foreach ($free as $id) {
-            if (($state[$id] ?? 0) === 0 && $visit($id)) {
+            if ($state[$id] === 0 && $visit($id)) {
                 return true;
             }
         }

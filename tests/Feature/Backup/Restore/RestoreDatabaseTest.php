@@ -462,6 +462,57 @@ class RestoreDatabaseTest extends TestCase
         $this->assertStringContainsString('APP_MAINTENANCE_DRIVER=cache', $this->state()['message']);
     }
 
+    public function test_voltar_ao_banco_guardado_tambem_exige_o_ambiente_pronto(): void
+    {
+        $this->maintenance->shouldReceive('problem')->andReturn('O cache está no banco.');
+        $this->admin->shouldReceive('stored')->andReturn([new StoredDatabase('fluxie_antes_202611110900', CarbonImmutable::now(), 1)]);
+
+        $this->run_($this->request('switch', 'fluxie_antes_202611110900'));
+
+        $this->assertSame([], $this->calls);
+        $this->assertSame('failed', $this->state()['status']);
+        $this->assertSame('O cache está no banco.', $this->state()['message']);
+    }
+
+    public function test_o_lock_dura_30_minutos_se_o_processo_morrer_no_meio(): void
+    {
+        // O prazo da trava no Redis corre em tempo real e ignora o travelTo: o cache em memória segue o relógio do teste.
+        config(['cache.default' => 'array', 'backup.restore.cutover_deadline' => 7200]);
+        $held = [];
+        $this->inspector->shouldReceive('inspect')->andReturnUsing(function (string $path, string $name) use (&$held) {
+            $this->travel(1799)->seconds();
+            $held[1799] = ! Cache::lock('restore-database', 60)->get();
+            $this->travel(1)->second();
+            $free = Cache::lock('restore-database', 60);
+            $held[1800] = ! $free->get();
+            $free->release();
+
+            return new DumpInfo($name, CarbonImmutable::parse('2026-11-12 16:00:00', 'UTC'), 'fluxie', '18.6', '18.6', 'zstd', 269, 1000);
+        });
+
+        $this->run_();
+
+        $this->assertSame([1799 => true, 1800 => false], $held);
+    }
+
+    public function test_falha_ao_registrar_o_fim_ainda_sai_da_manutencao_e_libera_o_lock(): void
+    {
+        Exceptions::fake();
+        Log::shouldReceive('notice')->andThrow(new RuntimeException('log fora do ar'));
+
+        try {
+            $this->run_();
+            $this->fail('devia propagar a falha do log');
+        } catch (RuntimeException $e) {
+            $this->assertSame('log fora do ar', $e->getMessage());
+        }
+
+        $this->assertContains('leave', $this->calls);
+        $lock = Cache::lock('restore-database', 60);
+        $this->assertTrue($lock->get(), 'o lock foi liberado');
+        $lock->release();
+    }
+
     public function test_nome_de_banco_que_nao_cabe_nas_regras_aborta_antes_das_etapas_caras(): void
     {
         $this->admin->shouldReceive('active')->andReturn('Fluxie-Prod');
@@ -531,6 +582,7 @@ class RestoreDatabaseTest extends TestCase
 
     public function test_se_nao_da_para_desfazer_a_troca_o_sistema_fica_em_manutencao(): void
     {
+        Exceptions::fake();
         $this->maintenance->shouldReceive('migrate')->andThrow(new RestoreRejected('As migrações do esquema falharam.'));
         $calls = 0;
         $this->admin->shouldReceive('swap')->andReturnUsing(function (string $active, string $incoming, string $archive) use (&$calls) {
@@ -545,7 +597,9 @@ class RestoreDatabaseTest extends TestCase
 
         $this->assertNotContains('leave', $this->calls, 'preso em manutenção de propósito: o banco pode estar meio migrado');
         $this->assertSame('failed', $this->state()['status']);
+        $this->assertSame('As migrações do esquema falharam. Atenção: não foi possível desfazer a troca; o sistema foi deixado em manutenção. Confira o banco ativo e rode `php artisan up` quando estiver certo.', $this->state()['message']);
         $this->assertStringContainsString('manutenção', $this->state()['message']);
+        Exceptions::assertReported(fn (SwapFailed $e): bool => $e->getMessage() === 'não foi possível voltar');
     }
 
     public function test_log_e_aviso_aos_admins_no_fim(): void
@@ -593,5 +647,50 @@ class RestoreDatabaseTest extends TestCase
         $this->assertTrue($lock->get());
         $lock->release();
         Mockery::close();
+    }
+
+    public function test_nome_guardado_ocupado_a_vida_toda_para_de_avancar_em_60_minutos(): void
+    {
+        $this->admin->shouldReceive('exists')->andReturn(true);
+
+        $this->run_();
+
+        $this->assertContains('swap:fluxie,'.self::STAGING.',fluxie_antes_202611121600', $this->calls);
+    }
+
+    public function test_nome_ativo_longo_demais_para_o_banco_de_restauracao_e_recusado_antes_de_tudo(): void
+    {
+        // 40 letras: o banco de restauração passa de 63 caracteres, o guardado ainda cabe.
+        $this->admin->shouldReceive('active')->andReturn(str_repeat('a', 40));
+
+        $this->run_();
+
+        $this->assertSame(['discard'], $this->calls);
+        $this->assertSame('failed', $this->state()['status']);
+        $this->assertStringContainsString('O nome do banco ativo não permite criar o banco de restauração', $this->state()['message']);
+    }
+
+    public function test_voltar_com_nome_ativo_longo_demais_para_o_banco_guardado_e_recusado(): void
+    {
+        // 45 letras: o nome do banco guardado novo passa de 63 caracteres; o que volta tem nome válido.
+        $this->admin->shouldReceive('active')->andReturn(str_repeat('a', 45));
+        $this->admin->shouldReceive('stored')->andReturn([new StoredDatabase('fluxie_antes_202611110900', CarbonImmutable::now(), 1)]);
+
+        $this->run_($this->request('switch', 'fluxie_antes_202611110900'));
+
+        $this->assertSame([], $this->calls);
+        $this->assertSame('failed', $this->state()['status']);
+        $this->assertStringContainsString('O nome do banco ativo não permite criar o banco de restauração', $this->state()['message']);
+    }
+
+    public function test_voltar_a_banco_guardado_com_nome_invalido_e_recusado(): void
+    {
+        $this->admin->shouldReceive('stored')->andReturn([new StoredDatabase('Fluxie-Antes', CarbonImmutable::now(), 1)]);
+
+        $this->run_($this->request('switch', 'Fluxie-Antes'));
+
+        $this->assertSame([], $this->calls);
+        $this->assertSame('failed', $this->state()['status']);
+        $this->assertStringContainsString('O nome do banco ativo não permite criar o banco de restauração', $this->state()['message']);
     }
 }

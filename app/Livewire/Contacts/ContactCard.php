@@ -226,7 +226,7 @@ class ContactCard extends Component
      */
     public function getListeners(): array
     {
-        return ['echo-private:inbox,.ticket.updated' => 'refresh'];
+        return ['echo-private:inbox,.ticket.updated' => 'refresh', 'contact-phone-saved' => '$refresh'];
     }
 
     /**

@@ -70,7 +70,82 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 - [x] 6.C1 As 4 linhas só do CI sem depender do ambiente (c6d5eef)
 - [x] 6.A4 Queue.php:210 coberta pelo estado visível da aba Encerrados (4af84407)
 - [x] 6.B1 Infection: source app/, lista, dry-run (51e06f0; 8038 mutantes em 125 arquivos)
-- [x] 6.B2 Rodada real com o checkout congelado (1h51; 7961 mortos, 0 escapados, 62 timeouts, 8 erros, 7 pulados; MSI e Covered MSI 100 %)
-- [x] 6.B3 Zero sobreviventes nas linhas cobertas pela branch (0 escapados; os 3 timeouts e os 8 erros revisados são kills legítimos)
-- [ ] 6.B4 Decisão do dono: Covered MSI medido ou gate (sem resposta em 15/12; fica "medido", o padrão já configurado)
+- [ ] 6.B2 INVÁLIDA (16/12): rodada local no Windows teve kills falsos (modo agente + errno=13). Vale o CI: Covered MSI 85,55 %, 489 escapados
+- [ ] 6.B3 Refazer com os 489 escapados do CI (vira a 5.3)
+- [x] 6.B4 Covered MSI só medido (decisão do dono, 16/12)
 - [ ] Checkpoint fase 6: CI verde em 100 %, revisão Opus, #253 fora do rascunho e mesclada
+
+## Fase 7: mutantes sobreviventes (CI: Covered MSI 85,55 %, 489 escapados)
+- [x] H Higiene do storage/framework/down (4efb5c6 + 217d69df: limpeza só no setUp)
+- [x] Onda 1: B1 (80), B2 (58), K2 (52), K1 (44), B4 (39) — 211 testes, 19 código redundante, 43 equivalentes; sem bug de produção
+- [x] Revisão Opus da onda 1 (trim do BotEngine voltou com teste; ajustes 53d1a567, 2d36f70f, 564d89ab); dispatch intermediário falhou na suíte inicial (trava do backup com Redis) — corrigido
+- [x] Onda 2: K3 (35), I1 (34), B5 (30), B3 (27), B6 (27)
+- [ ] Revisão Opus das ondas 2 e 3
+- [x] Onda 3: B8 (20), K4 (19), B7 (14), I2 (10) + lista de equivalentes (lista: docs/specs/mutacao-equivalentes.md)
+- [ ] Perguntas ao dono (texto de log, equivalentes)
+- [ ] Dispatch final: Covered MSI ≥ 98 %, zero escapado fora da lista; CONSTRAINTS "Medido" atualizado
+- [x] PR mesclada (#257, 16/12; dispatch final e CONSTRAINTS "Medido" seguem abaixo)
+
+### Fase 7.CI — jobs semanais em fatias (16/12)
+- [x] Pesquisa (GitHub runners, PHPUnit 12.5, paratest, Infection 0.35): matrix de runners padrão + junção
+- [x] `mutacao` em 12 fatias + `merge-infection.php` (reproduz 98,19 %); rodada: 26 min, Covered MSI 98,34 %
+- [x] `ramos`: `<source>` restrito aos módulos protegidos (o `--coverage-filter` não restringia); fatias + `merge-coverage.php`
+- [x] Testes presos ao relógio real corrigidos (InboxTypingTest, NoteHighlightTest), com prova por pausa real
+- [x] Mutante SendTicketMessage:139 (escapou ao sair do timeout) com teste
+- [ ] Rodada 49818356125 (ramos com a suíte inteira em 24 fatias de 90 min) verde de ponta a ponta
+- [ ] Conferir escapados fora da lista e timeouts contra a rodada anterior; só então registrar no CONSTRAINTS "Medido"
+- [ ] Depois do semanal completo: triar um a um os mutantes em timeout (morte legítima — laço infinito ou lentidão causada pelo mutante — ou teste lento escondendo escapado → teste ou lista)
+- [ ] Achar os testes que travam as fatias lentas do ramos pelo log de eventos (ramos-tempo-N) — DEPOIS da PR do LID
+  - Rodada 49842339025 (24 fatias, suíte inteira): fatias 3, 10 e 19 passaram de 60–73 min (resto 4–37 min); ler ramos-tempo-3/10/19
+  - Comportamento parecido (mais de 30 min): fatias 4 (36), 11 (31)
+  - Testes mais lentos sob Xdebug já vistos: AmbienteDeTesteSeederTest (9 min; um teste 284 s), OutboxRecoveryTest "mais de mil presas" (131 s),
+    PurgeMediaTest "mais de mil anexos" (92 s e 65 s), ApresentacaoSeederTest (69 s), NewConversationInLayoutTest#Fila (69 s), QuickRepliesTest (66 s),
+    InstallTest sexta tentativa (56 s, perto da janela de 60 s do limite), ProductionDependenciesTest (52 s); classes: InboxRoutingTest (5 min), ClaimOnReplyTest, SendOnceTest, QuickRepliesTest (4 min)
+  - Caminhos: pesar a divisão pelo tempo medido (ramos-tempo), tirar do ramos os testes de semeadura/volume que não passam por código protegido, ou fatia própria para eles
+- [x] PR #257 com rótulo `regua-aprovada` (decisão do dono) mesclada em 16/12
+
+
+### Próxima etapa — mutação e ramos (depois da PR #259 e da limpeza da main) — decisão do dono 16/12
+Ordem: os mais lentos primeiro; depois revisar os outros com tempo alto de teste.
+1. [ ] Ramos — fatias lentas: baixar `ramos-tempo-3/10/19` (rodada 49842339025, ou a próxima) e achar os testes que somam o tempo; depois as fatias 4 e 11
+2. [ ] Ramos — testes lentos sob Xdebug (lista acima): para cada um, decidir entre deixar mais leve (volume menor que prove o mesmo), tirar do `ramos` quando não passa por código protegido, ou fatia própria
+3. [ ] Ramos — divisão das fatias pesada pelo tempo medido (`fatia.sh` lendo os tempos do log de eventos) em vez de tamanho do arquivo; meta: nenhuma fatia acima de ~30 min
+4. [ ] Revisar os demais testes com tempo alto na suíte normal (mesmo log de eventos), não só sob Xdebug
+5. [ ] Mutação — resultado da rodada 49842339025: escapados fora da lista e timeouts contra a rodada anterior
+6. [ ] Mutação — triar um a um os mutantes em timeout (laço infinito/lentidão causada pelo mutante = morte legítima; teste lento escondendo escapado → teste ou lista de equivalentes)
+7. [ ] Rodada semanal completa verde; registrar Covered MSI e ramos no CONSTRAINTS "Medido" (PR com `regua-aprovada`)
+8. [ ] Limpeza: worktrees chatbot-I1/K4/B7, branches `wt/*` e bancos de teste extras
+
+## Incidente 16/12 — contato com LID e número do WhatsApp (branch fix/contato-lid)
+
+Spec: docs/specs/contato-lid-e-numero.md · Plano: tasks/plan.md
+
+- [x] **T1 Consulta do número devolve pn e LID** (S)
+  - Aceite: `WahaContacts::lookup()` devolve `{chatId, pn}` ou `null` sem conta; `numberExists` continua com o mesmo contrato; `WhatsAppNumber` devolve o resultado da consulta.
+  - Verificar: `php artisan test tests/Feature/Inbox/NumberExistsTest.php`; PHPStan.
+  - Arquivos: app/Services/Waha/WahaContacts.php, app/Services/Inbox/WhatsAppNumber.php, tests/Feature/Inbox/NumberExistsTest.php
+- [x] **T2 Nova conversa grava o número registrado e o LID** (M) — depende de T1
+  - Aceite: caso do ticket 226 (digitado com o 9; WAHA devolve pn sem o 9 e chatId @lid) cria contato com wa_id = pn e lid, e o sendText vai para o pn; contato existente pela variante é reaproveitado e ganha o lid; registro só-com-LID é fundido.
+  - Verificar: `php artisan test tests/Feature/Inbox/StartConversationTest.php tests/Feature/Livewire/NewConversationModalTest.php` e os testes de ResolveContact.
+  - Arquivos: app/Actions/Inbox/ResolveTypedContact.php, app/Actions/Contacts/CreateContact.php, app/Services/Inbox/ResolveContact.php (regra de identidade reaproveitada), testes
+- [x] **T3 Falha de envio em português** (S) — tradução na exibição (`SendFailure::forScreen`); o texto cru fica gravado e vai para o log
+  - Aceite: "recipient is not on WhatsApp", "no LID found" e a recusa 422 do strict viram "Este número não tem WhatsApp ou mudou. Corrija o número na ficha do contato e reenvie."; demais recusas viram "O WhatsApp recusou o envio. Tente reenviar; se continuar, avise o administrador."; texto cru no log.
+  - Verificar: testes de SendFailure/OutboundStatus e do envio.
+  - Arquivos: app/Services/Inbox/SendFailure.php, app/Services/Inbox/OutboundStatus.php, testes
+- [x] Checkpoint 1: testes de Inbox/Contacts/Services e `composer check:task` verdes
+- [x] **T4 App "Brazilian Phone Numbers" em cada canal** (M) — no início do canal e no comando diário; fora do salvar da política de ligações
+  - Aceite: ao iniciar o canal e no lote da tela de Canais, o app fica ligado com strict, lookup e cache (24 h / 31 dias), id próprio, sem tocar no app de chamadas; não grava quando já está igual.
+  - Verificar: testes novos com Http::fake; testes de ChannelLink e Channels.
+  - Arquivos: app/Services/Waha/WahaPhoneNumbers.php (novo), app/Services/Waha/ChannelLink.php, app/Livewire/Settings/Channels.php, testes
+- [ ] Checkpoint 2: suíte inteira verde; revisão Opus da fase 1
+- [x] **T5 Ação e policy de corrigir o número** (M) — depende de T2
+  - Aceite: `ContactPolicy::updatePhone` (admin e supervisor sim, atendente não); `ChangeContactPhone` valida, consulta, recusa com os textos do N2, grava pn e lid, envia ao Google, audita `contact.phone_changed` e cria o evento `contact_phone_changed` nos tickets abertos.
+  - Verificar: testes novos da ação e da policy.
+  - Arquivos: app/Policies/ContactPolicy.php (novo), app/Actions/Contacts/ChangeContactPhone.php (novo), app/Enums/AuditAction.php, app/Support/TicketEventText.php, testes
+- [x] **T6 Ficha do contato: corrigir o número** (S/M) — depende de T5
+  - Aceite: admin e supervisor veem e usam a correção na ficha; atendente não vê e é barrado chamando o método direto; recusas aparecem no campo.
+  - Verificar: testes de Livewire da ficha; tela no navegador local.
+  - Arquivos: app/Livewire/Contacts/ContactCard.php, resources/views/livewire/contacts/contact-card-full.blade.php (e a compacta, se couber), testes
+- [ ] Checkpoint 3: suíte inteira, cobertura 100 %, `composer check:task`; revisão Opus; PR com CI verde e merge
+- [ ] Depois do merge: remover a exceção W1 do CONSTRAINTS.md (PR própria, rótulo regua-aprovada)
+- [ ] **T7 Pré-release e staging** — nova conversa com número antigo digitado com o 9 envia; contato antigo com o 9 errado volta a receber; correção do número pela ficha. Produção só com pedido do dono.

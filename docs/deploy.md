@@ -107,7 +107,11 @@ lançamentos (primeiro o código novo que não usa mais o campo, depois a migra�
 parâmetros do `postgres`, ver [PostgreSQL](#postgresql-parâmetros-e-medição)) é gravado no Service e o reinício aplica tudo.
 Só quem **não ligou o Coolify ao app** precisa colar o compose da Release à mão (passo 3 acima); o Coolify não aplica sozinho
 ao compose já instalado as variáveis novas, como `WHATSAPP_FILES_LIFETIME` (`1209600`), `WAHA_SESSION_CONFIG_IGNORE_STATUS`,
-`_GROUPS`, `_CHANNELS`, `_BROADCAST` (`true`), `WAHA_APPS_ENABLED` (`True`) e `WAHA_APPS_ON` (`calls`).
+`_GROUPS`, `_CHANNELS`, `_BROADCAST` (`true`), `WAHA_APPS_ENABLED` (`True`) e `WAHA_APPS_ON` (`calls,brazilian-phone-numbers`).
+
+**App de números brasileiros do WAHA.** A versão liga o app `brazilian-phone-numbers` em cada canal no próximo início do canal ou
+no comando diário (`php artisan app:apply-call-policy`). Rode o comando depois de atualizar para aplicar na hora; cada canal
+reinicia a sessão por alguns segundos, uma vez. O compose da Release já traz `WAHA_APPS_ON` com o app.
 
 ### PostgreSQL: parâmetros e medição
 

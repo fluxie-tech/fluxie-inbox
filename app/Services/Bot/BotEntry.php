@@ -25,7 +25,7 @@ class BotEntry
     public function __construct(private readonly BotEngine $engine, private readonly LiveSessions $sessions) {}
 
     /** A versão publicada do workflow ativo do canal, ou nulo quando o canal não usa bot. */
-    public function versionFor(Channel $channel): ?WorkflowVersion
+    private function versionFor(Channel $channel): ?WorkflowVersion
     {
         return $channel->workflow()->first()?->latestVersion();
     }

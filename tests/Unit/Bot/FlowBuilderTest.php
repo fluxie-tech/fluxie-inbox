@@ -35,6 +35,7 @@ class FlowBuilderTest extends TestCase
         $byId = array_column($graph['nodes'], null, 'id');
         $this->assertSame(['Um', 'Dois'], $byId['menu']['data']['opcoes']);
         $this->assertSame('horario', $byId['horario']['data']['kind']);
+        $this->assertSame(5, $byId['menu']['data']['timeout_min']);
         $this->assertTrue($byId['transferir_fora']['data']['fila_geral']);
         $this->assertContains(['from' => 'inicio', 'port' => 'out', 'to' => 'horario'], $graph['edges']);
         $this->assertContains(['from' => 'horario', 'port' => 'true', 'to' => 'saudacao'], $graph['edges']);

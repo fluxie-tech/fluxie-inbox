@@ -35,6 +35,7 @@ enum AuditAction: string
     case AccessContactUpdated = 'access_contact.updated';
     case AccentPaletteUpdated = 'accent_palette.updated';
     case CspViolation = 'csp.violation';
+    case ContactPhoneChanged = 'contact.phone_changed';
 
     public function label(): string
     {
@@ -69,6 +70,7 @@ enum AuditAction: string
             self::AccessContactUpdated => 'Contato para acesso alterado',
             self::AccentPaletteUpdated => 'Cor do sistema alterada',
             self::CspViolation => 'Violação da CSP',
+            self::ContactPhoneChanged => 'Número do contato corrigido',
         };
     }
 
@@ -78,7 +80,7 @@ enum AuditAction: string
             self::Login, self::LoginFailed, self::Logout => 'Acesso',
             self::UserCreated, self::UserUpdated, self::UserRoleChanged, self::UserPasswordSet, self::UserDeactivated, self::UserActivated => 'Usuários',
             self::BackupDownloaded, self::BackupManualRequested, self::RestoreRequested, self::RestoreSucceeded, self::RestoreFailed, self::RestoreSwitched => 'Backup',
-            self::GoogleConnected, self::GoogleDisconnected, self::GoogleAutoCreateChanged, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested, self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated, self::SlaUpdated, self::AccessContactUpdated, self::AccentPaletteUpdated => 'Configurações',
+            self::GoogleConnected, self::GoogleDisconnected, self::GoogleAutoCreateChanged, self::ChannelCreated, self::ChannelDeleted, self::RetentionPurgeRequested, self::UpdateRequested, self::UpdateSucceeded, self::UpdateReverted, self::UpdateFailed, self::CallSettingsUpdated, self::SlaUpdated, self::AccessContactUpdated, self::AccentPaletteUpdated, self::ContactPhoneChanged => 'Configurações',
             self::CspViolation => 'Segurança',
         };
     }

@@ -264,10 +264,12 @@ class StartConversationTest extends TestCase
     public function test_corrida_que_acha_ticket_aberto_devolve_o_ritmo(): void
     {
         // Outra aba abre o ticket entre a leitura de fora da transação e a trava.
-        $this->mock(WhatsAppNumber::class)->shouldReceive('assertExists')->andReturnUsing(function (string $waId): void {
+        $this->mock(WhatsAppNumber::class)->shouldReceive('assertExists')->andReturnUsing(function (string $waId): array {
             if ($waId === self::PEER) {
                 Ticket::factory()->create(['contact_id' => $this->contact->id, 'channel_id' => $this->channel->id, 'status' => TicketStatus::EM_ATENDIMENTO]);
             }
+
+            return ['chatId' => $waId, 'pn' => null];
         });
 
         $result = $this->start();

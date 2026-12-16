@@ -240,6 +240,19 @@ class SendMediaTest extends TestCase
         $this->assertNull($this->sentTo('/api/sendFile'));
     }
 
+    public function test_anexo_sem_tipo_nem_nome_guardados_vai_como_arquivo(): void
+    {
+        $this->fakeWaha();
+        $message = $this->send('orcamento.pdf', self::PDF);
+        $message->update(['media_mime' => null, 'media_name' => null]);
+
+        app(SendTicketMessage::class)->deliver($message);
+
+        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
+        $request = $this->sentTo('/api/sendFile');
+        $this->assertSame(['', 'arquivo'], [$request['file']['mimetype'], $request['file']['filename']]);
+    }
+
     public function test_anexo_sem_caminho_da_copia_falha_como_copia_sumida(): void
     {
         $this->fakeWaha();

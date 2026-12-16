@@ -48,6 +48,7 @@ final class AuditLogText
             AuditAction::SlaUpdated => self::sla($who, $log),
             AuditAction::AccessContactUpdated => "{$who} alterou o contato para acesso: {$subject}",
             AuditAction::AccentPaletteUpdated => "{$who} trocou a cor do sistema para {$subject}",
+            AuditAction::ContactPhoneChanged => "{$who} corrigiu o número de {$subject}: ".PhoneFormat::display(self::detailText($log, 'from')).' → '.PhoneFormat::display(self::detailText($log, 'to')),
             AuditAction::UpdateRequested => "{$who} pediu a atualização para {$subject}",
             AuditAction::UpdateSucceeded => "Atualização para {$subject} concluída, pedida por {$who}.",
             AuditAction::UpdateReverted => trim("Atualização para {$subject} desfeita, pedida por {$who}. ".self::message($log)),

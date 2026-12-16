@@ -45,6 +45,44 @@ class NumberExistsTest extends TestCase
         $this->assertFalse((new WahaContacts(new WahaClient(Channel::factory()->create())))->numberExists('5516999999999@c.us'));
     }
 
+    public function test_consulta_devolve_o_chat_id_e_o_pn_do_incidente(): void
+    {
+        Http::fake(['*/api/contacts/check-exists*' => Http::response(['numberExists' => true, 'chatId' => '20903723315233@lid', 'pn' => '553498688259@c.us'])]);
+
+        $lookup = (new WahaContacts(new WahaClient(Channel::factory()->create())))->lookup('5534998688259@c.us');
+
+        $this->assertSame(['chatId' => '20903723315233@lid', 'pn' => '553498688259@c.us'], $lookup);
+    }
+
+    public function test_pn_em_s_whatsapp_net_vira_c_us(): void
+    {
+        Http::fake(['*/api/contacts/check-exists*' => Http::response(['numberExists' => true, 'chatId' => '20903723315233@lid', 'pn' => '553498688259@s.whatsapp.net'])]);
+
+        $lookup = (new WahaContacts(new WahaClient(Channel::factory()->create())))->lookup('5534998688259@c.us');
+
+        $this->assertSame('553498688259@c.us', $lookup['pn'] ?? null);
+    }
+
+    public function test_consulta_sem_pn_devolve_pn_nulo_e_sem_conta_devolve_nulo(): void
+    {
+        $contacts = new WahaContacts(new WahaClient(Channel::factory()->create()));
+
+        Http::fake(['*/api/contacts/check-exists*' => Http::sequence()
+            ->push(['numberExists' => true, 'chatId' => '5516999999999@c.us', 'pn' => null])
+            ->push(['numberExists' => false])]);
+        $this->assertSame(['chatId' => '5516999999999@c.us', 'pn' => null], $contacts->lookup('5516999999999@c.us'));
+        $this->assertNull($contacts->lookup('5516999999999@c.us'));
+    }
+
+    public function test_assert_exists_devolve_o_resultado_da_consulta(): void
+    {
+        Http::fake(['*/api/contacts/check-exists*' => Http::response(['numberExists' => true, 'chatId' => '20903723315233@lid', 'pn' => '553498688259@c.us'])]);
+
+        $lookup = app(WhatsAppNumber::class)->assertExists('5534998688259@c.us', Channel::factory()->create());
+
+        $this->assertSame(['chatId' => '20903723315233@lid', 'pn' => '553498688259@c.us'], $lookup);
+    }
+
     public function test_erro_do_waha_vira_excecao(): void
     {
         Http::fake(['*/api/contacts/check-exists*' => Http::response(['message' => 'Session not found'], 500)]);

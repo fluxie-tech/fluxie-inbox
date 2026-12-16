@@ -104,7 +104,7 @@ class BotEngine
     }
 
     /** O primeiro setor, na ordem do menu, que recebe tickets. */
-    public function defaultSector(): ?Sector
+    private function defaultSector(): ?Sector
     {
         return Sector::query()->receivingTickets()->orderBy('menu_order')->orderBy('id')->first();
     }

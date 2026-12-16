@@ -83,7 +83,9 @@ class BackupCatalog
 
             if ($seen[$file->kind->value] > $this->keep($file->kind)) {
                 // O disco não lança (throw=false): só conta o que de fato saiu.
-                $this->disk()->delete($file->name) && $deleted++;
+                if ($this->disk()->delete($file->name)) {
+                    $deleted++;
+                }
             }
         }
 
@@ -103,7 +105,7 @@ class BackupCatalog
             return null;
         }
 
-        $createdAt = CarbonImmutable::createFromFormat('Y-m-d Hi', $m[1].' '.$m[2], config()->string('app.display_timezone'));
+        $createdAt = CarbonImmutable::createFromFormat('Y-m-dHi', $m[1].$m[2], config()->string('app.display_timezone'));
 
         return $createdAt === null ? null : new BackupFile($path, BackupKind::from($m[3]), $createdAt, $size ?? $this->disk()->size($path), self::versionIn($path));
     }

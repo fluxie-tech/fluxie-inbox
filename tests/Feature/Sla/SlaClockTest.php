@@ -9,6 +9,7 @@ use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Ticket;
 use App\Services\Inbox\SlaClock;
+use App\Settings\CompanySettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +98,19 @@ class SlaClockTest extends TestCase
         $this->assertSame('2026-10-30 10:10:00', $this->localTime($fresh->sla_due_at));
     }
 
+    public function test_aviso_a_80_por_cento_vale_para_prazo_de_uma_hora(): void
+    {
+        CompanySettings::save(['slaMinutes' => 60]);
+        $this->at('2026-10-30 08:30');
+        $ticket = $this->ticket(['waiting_since' => $this->sp('2026-10-30 08:30')]);
+
+        $this->tick();
+
+        $fresh = $ticket->fresh();
+        $this->assertSame('2026-10-30 09:18:00', $this->localTime($fresh?->sla_warn_at), '80% de 60 min');
+        $this->assertSame('2026-10-30 09:30:00', $this->localTime($fresh->sla_due_at));
+    }
+
     public function test_esperas_ja_agendadas_nao_sao_recalculadas(): void
     {
         $this->at('2026-10-30 10:00');
@@ -150,6 +164,24 @@ class SlaClockTest extends TestCase
         $event = $afterBreach->events()->where('type', 'sla_breached')->sole();
         $this->assertSame('2026-10-30T13:00:00+00:00', $event->payload['waiting_since'] ?? null);
         $this->assertSame('2026-10-30T13:10:00+00:00', $event->payload['due_at'] ?? null);
+    }
+
+    public function test_varios_tickets_vencidos_na_mesma_rodada_sao_todos_marcados_com_o_proprio_evento(): void
+    {
+        $this->at('2026-10-30 10:00');
+        $first = $this->ticket(['waiting_since' => $this->sp('2026-10-30 10:00')]);
+        $second = $this->ticket(['waiting_since' => $this->sp('2026-10-30 10:01')]);
+        $this->tick();
+        $this->at('2026-10-30 10:12');
+
+        $this->assertSame(2, $this->tick()['breached']);
+
+        foreach ([[$first, '2026-10-30T13:00:00+00:00', '2026-10-30T13:10:00+00:00'], [$second, '2026-10-30T13:01:00+00:00', '2026-10-30T13:11:00+00:00']] as [$ticket, $since, $due]) {
+            $this->assertNotNull($ticket->fresh()?->sla_breached_at);
+            $event = $ticket->events()->where('type', 'sla_breached')->sole();
+            $this->assertSame($since, $event->payload['waiting_since'] ?? null);
+            $this->assertSame($due, $event->payload['due_at'] ?? null);
+        }
     }
 
     public function test_duas_rodadas_gravam_um_unico_sla_breached(): void

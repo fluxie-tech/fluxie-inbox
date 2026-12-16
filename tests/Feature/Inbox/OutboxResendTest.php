@@ -108,6 +108,17 @@ class OutboxResendTest extends TestCase
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 
+    public function test_mensagem_lida_antes_de_um_toque_que_nao_a_tirou_da_falha_ainda_reenvia(): void
+    {
+        $message = $this->failed(SendFailure::EXPIRED);
+        // Outro processo mexeu na linha (mesmo status) depois de a tela a ler: sem reler, a trava por updated_at falharia.
+        DB::table('messages')->where('id', $message->id)->update(['updated_at' => now()->addSecond()]);
+
+        $this->assertSame(ResendTicketMessage::SENT, ($this->service())($message, $this->me, false));
+
+        Queue::assertPushed(SendTicketMessageJob::class);
+    }
+
     public function test_falha_que_pede_confirmacao_nao_reenvia_sem_ela(): void
     {
         $message = $this->failed(SendFailure::UNKNOWN);

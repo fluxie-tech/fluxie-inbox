@@ -10,6 +10,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Inbox\ConversationNotStarted;
 use App\Services\Inbox\ConversationPace;
+use App\Services\Inbox\ResolveContact;
 use App\Services\Inbox\WhatsAppNumber;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -28,6 +29,7 @@ class StartConversation
         private readonly OpenTicketByAgent $open,
         private readonly ConversationPace $pace,
         private readonly WhatsAppNumber $number,
+        private readonly ResolveContact $identities,
     ) {}
 
     /**
@@ -46,7 +48,12 @@ class StartConversation
             return ['ticket' => $open, 'created' => false];
         }
 
-        $this->number->assertExists((string) $contact->wa_id, $channel);
+        $found = $this->number->assertExists((string) $contact->wa_id, $channel);
+
+        if (str_ends_with($found['chatId'], '@lid')) {
+            $this->identities->adoptLid($contact, $found['chatId']);
+        }
+
         $this->pace->reserve($contact, $channel);
 
         try {

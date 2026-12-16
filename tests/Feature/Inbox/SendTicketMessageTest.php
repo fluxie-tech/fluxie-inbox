@@ -20,6 +20,7 @@ use App\Services\Inbox\SendTicketMessage;
 use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
@@ -87,6 +88,18 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame(DeliveryStatus::FAILED, $fresh?->delivery_status);
         $this->assertSame(SendFailure::CANCELLED, $fresh->failure_code);
         $this->assertSame('none', SendFailure::resend($fresh->failure_code));
+    }
+
+    public function test_mensagem_de_atendente_parada_na_fila_sai_mesmo_com_o_chamado_encerrado_depois(): void
+    {
+        Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'Segue o orcamento');
+        Message::query()->whereKey($message->id)->update(['created_at' => now()->subHours(2), 'delivery_status' => DeliveryStatus::QUEUED->value]);
+
+        app(SendTicketMessage::class)->deliver($message->refresh());
+
+        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
     }
 
     public function test_despedida_do_encerramento_automatico_sai_depois_de_encerrar(): void
@@ -223,6 +236,25 @@ class SendTicketMessageTest extends TestCase
             $this->fail('Deveria lançar WahaRequestException');
         } catch (WahaRequestException) {
             $this->assertStringContainsString('recipient is not on WhatsApp', (string) Message::query()->sole()->failure_reason);
+        }
+    }
+
+    public function test_recusa_manda_o_texto_cru_do_waha_para_o_log(): void
+    {
+        Log::spy();
+        Http::fake(['*/api/sendText' => Http::response([
+            'statusCode' => 500,
+            'exception' => ['message' => '2 UNKNOWN: recipient is not on WhatsApp'],
+        ], 500)]);
+
+        try {
+            $this->send('oi');
+            $this->fail('Deveria lançar WahaRequestException');
+        } catch (WahaRequestException) {
+            $id = Message::query()->sole()->id;
+            Log::shouldHaveReceived('warning')->withArgs(fn (string $texto, array $contexto = []) => $texto === 'Falha no envio da mensagem'
+                && ($contexto['message_id'] ?? null) === $id
+                && str_contains((string) ($contexto['erro'] ?? ''), 'recipient is not on WhatsApp'))->atLeast()->once();
         }
     }
 

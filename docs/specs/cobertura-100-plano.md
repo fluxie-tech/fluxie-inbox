@@ -483,11 +483,67 @@ não dependem do ambiente.
 | 6.A3 | Regra na spec: pular render é desempenho declarado, conferido só com `assertRenderSkipped()`; nunca se confere que redesenhou nem quantas vezes | spec e regras fixas atualizadas | Sonnet | feita (5de9cd6a) |
 | 6.C1 | As 4 linhas só do CI sem depender do ambiente: `SendTicketMessageJob:30` (handle direto), `SessionPurger:24` (config forçada), `RestoreSource:72-73` (stream wrapper de teste) | passa com `QUEUE_CONNECTION=redis SESSION_DRIVER=redis`; CI em 100 % | Sonnet | feita (c6d5eef) |
 | 6.B1 | Infection: `source.directories: ["app"]` (o filtro só seleciona dentro do source), `logs.json`; lista dos arquivos de `descobertas.txt` que existem; `--dry-run` para contar | arquivos mutados = arquivos da lista | Sonnet | feita (51e06f0): 8038 mutantes em 125 arquivos |
-| 6.B2 | Uma rodada real numa worktree congelada, 8 threads, `--only-covering-test-cases` | JSON guardado; sobreviventes nas linhas que esta branch cobriu listados | Sonnet | feita: 1h51, 7961 mortos, 0 escapados, 62 timeouts, 8 erros, 7 pulados; MSI e Covered MSI 100 % |
-| 6.B3 | Corrigir sobreviventes: código redundante sai; falta de verificação vira teste de comportamento; equivalente de verdade só com pergunta ao dono (é supressão) | zero sobreviventes nas linhas cobertas por esta branch; Covered MSI ≥ 95 % gravado em "Medido" | Sonnet (paralelo por área) | feita: 0 escapados; 3 timeouts e 8 erros revisados, todos kills legítimos |
+| 6.B2 | Uma rodada real numa worktree congelada, 8 threads, `--only-covering-test-cases` | JSON guardado; sobreviventes nas linhas que esta branch cobriu listados | Sonnet | **inválida** (16/12): kills falsos do ambiente local (modo agente faz o PHPUnit sair em JSON; `errno=13` do Infection no Windows). O número válido é o do CI: Covered MSI 85,55 % nos protegidos, 489 escapados |
+| 6.B3 | Corrigir sobreviventes: código redundante sai; falta de verificação vira teste de comportamento; equivalente de verdade só com pergunta ao dono (é supressão) | zero sobreviventes nas linhas cobertas por esta branch; Covered MSI ≥ 95 % gravado em "Medido" | Sonnet (paralelo por área) | refeita na 5.3 com o resultado do CI |
 | 6.B4 | Covered MSI medido ou gate (recomendação: medido; gate só no job semanal) | decisão do dono | dono | aguardando o dono; fica medido (job semanal) até a decisão |
 
 Ordem: 6.0 primeiro (teste instável infla o MSI); depois 6.C1 e 6.A em paralelo; depois 6.B1/B2; por fim 6.B3 e 6.B4.
+
+
+## Fase 7: mutantes sobreviventes nos módulos protegidos (5.3, 16/12)
+
+Origem: primeira rodada do `qualidade-semanal` no CI (run 49676237862): Covered MSI 85,55 %, 489 escapados. A rodada local da 6.B2 foi
+descartada (kills falsos do ambiente Windows). Plano do Opus (16/12); execução por Sonnet, uma worktree por agente (cada um aplica mutante
+em `app/` à mão), bancos `fluxie_test_a..e`, uma PR (`test/mutacao-sobreviventes`) mesclada pelo orquestrador.
+
+**Triagem de cada escapado:** falta de asserção → caso no teste que já cobre (valor exato); código redundante → aplicar o mutante como
+correção (decisão 3, PHPStan max verde); equivalente de verdade → lista para o dono (nada suprimido sem resposta). Texto: o que alguém vê
+(tela, relatório da restauração, mensagem do Bot) confere o texto exato; texto só de log confere os dados que identificam o caso.
+
+**Verificação:** por mutante, aplicar o diff, rodar os testes que cobrem (exit code ≠ 0), desfazer. Oficial: `gh workflow run
+qualidade-semanal.yml --ref test/mutacao-sobreviventes` depois da onda 1 e no fim. **Meta:** Covered MSI ≥ 98 % e zero escapado fora da
+lista do dono; `timeOutCount` (76) não pode crescer.
+
+| Fatia | Arquivos (`app/Services/` salvo Policies) | Escapados | Status |
+|---|---|---|---|
+| H | higiene: `storage/framework/down` deixado por teste de manutenção (`tests/TestCase.php`) | — | feita (4efb5c6, 217d69df) |
+| B1 | `Bot/EditorConfig`, `Bot/Flow/FlowValidator`, `Bot/FlowGraphShape`, `Bot/Flow/WaitBudget`, `Bot/Flow/NodeData` | 80 | feita |
+| B2 | `Bot/Effects/LiveMessages`, `Bot/Effects/LiveQueue`, `Bot/Effects/LiveTyping`, `Bot/Effects/LiveEffects`, `Bot/Effects/LiveRecords` | 58 | feita |
+| K2 | `Backup/Restore/RestoreSource`, `Backup/Restore/BackupReview`, `Backup/Restore/DumpInspector`, `Backup/Restore/PrepareRestore`, `Backup/Restore/StoredDatabase` | 52 | feita |
+| K1 | `Backup/RunBackup`, `Backup/DatabaseDumper`, `Backup/BackupCatalog`, `Backup/BackupOverview`, `Backup/BackupKind` | 44 | feita |
+| B4 | `Bot/BotEntry`, `Bot/BotEngine`, `Bot/LiveSessions`, `Bot/Step`, `Bot/BotRun` | 39 | feita |
+| K3 | `Backup/Restore/AdminDatabase`, `Backup/Restore/RestoreDatabase`, `Backup/Restore/RestoreGate`, `Backup/Restore/Cutover`, `Backup/Restore/Maintenance` | 35 | feita |
+| I1 | `Inbox/EditTicketMessage`, `Inbox/ApplyMessageChange`, `Inbox/SendTicketMessage`, `Inbox/RevokeTicketMessage`, `Inbox/ResendTicketMessage` | 34 | feita |
+| B5 | `Bot/Answers/Data`, `Bot/Answers/Cnpj`, `Bot/Answers/Cpf`, `Bot/Answers/Answers`, `Bot/Vars` | 30 | feita |
+| B3 | `Bot/Effects/SimulatedEffects`, `Bot/Simulation/BotSimulator`, `Bot/Simulation/SimulationState`, `Bot/Effects/LiveTags`, `Bot/InvalidFlowException` | 27 | feita |
+| B6 | `Bot/Nodes/CondicaoNode`, `Bot/Nodes/ChoiceNode`, `Bot/Nodes/SalvarContatoNode`, `Bot/Nodes/MenuNode`, `Bot/Nodes/PerguntaNode` | 27 | feita |
+| B8 | `Bot/WorkflowPublisher`, `Bot/WorkflowTemplates`, `Bot/DefaultWorkflow`, `Bot/Templates/FlowBuilder`, `Bot/Templates/Segments/Distribuidora` | 20 | feita |
+| K4 | `Backup/Restore/RestoreReport`, `Backup/Restore/RestoreProgress`, `Backup/Restore/RestoreRun` | 19 | feita |
+| B7 | `Bot/ChoiceReply`, `Bot/Nodes/MenuSetoresNode`, `Bot/Nodes/NotaNode`, `Bot/Nodes/TransferirNode`, `Bot/Flow/NodeType` | 14 | feita |
+| I2 | `Inbox/SlaClock`, `Policies/MessagePolicy`, `Policies/TicketNotePolicy` | 10 | feita |
+
+Resultado das fatias (16/12): os 489 viraram teste, código simplificado ou item da lista `docs/specs/mutacao-equivalentes.md`; nenhum bug de produção. A revisão da onda 1 pegou uma simplificação errada (o `trim` da resposta do cliente no `BotEngine`), que voltou com teste; a regra "simplificar exige prova para toda entrada" foi reforçada nas ondas 2 e 3. Dois testes novos dependiam do cache em memória (trava do backup e da restauração) e falhavam com o Redis do CI; agora forçam o cache em memória, e a suíte passa com e sem Redis (5106 testes).
+
+Ondas: H sozinha; onda 1 = B1, B2, K2, K1, B4; onda 2 = K3, I1, B5, B3, B6; onda 3 = B8, K4, B7, I2 + lista de equivalentes. Revisão Opus ao
+fim de cada onda. Perguntas ao dono numa leva só no fim (política de texto de log, equivalentes).
+
+### 7.CI — Jobs semanais em fatias (16/12)
+
+O `ramos` em série passava de 4 h e a mutação levava ~67 min num runner de 4 núcleos. Pesquisa (docs do GitHub, Context7 do
+PHPUnit, paratest e Infection): runners maiores são pagos mesmo em repositório público; o paratest não repassa `--path-coverage`;
+o Infection não tem fatia nativa. Saída: matrix de runners padrão (grátis), divisão por `.github/scripts/fatia.sh` (maior arquivo
+para a fatia mais leve) e um job de junção que falha se faltar fatia.
+
+- `mutacao`: 12 fatias por arquivo de origem, cada uma com a própria rodada inicial; `merge-infection.php` soma os contadores e
+  calcula os índices com a `Calculator` do próprio Infection (reproduz os 98,19 % da rodada 49789116239). Primeira rodada em
+  fatias: 26 min de parede, Covered MSI 98,34 %, 55 escapados, 77 timeouts.
+- `ramos`: o `--coverage-filter` só somava ao `<source>` (media o `app/` inteiro); a fatia usa uma cópia do `phpunit.xml` com o
+  `<source>` dos módulos protegidos. Com só os testes dos módulos: 3,5 min (ramos 92,19 %, caminhos 25,34 %, linhas 96,43 %);
+  como outros testes também passam pelo código protegido, a medição usa a suíte inteira, em 24 fatias de até 90 min.
+- A rodada lenta (Xdebug) expôs testes presos ao relógio real: a janela do limite de digitação (Redis) e o destaque de nota.
+  Corrigidos com relógio parado e prova com pausa real (o antigo falha, o novo passa).
+- Ruído de timeout: `Vars.php:47` e `:56` (equivalentes da lista) viraram timeout numa rodada e escapado na outra; o timeout
+  conta como morto e infla o índice em ~0,06 ponto. `SendTicketMessage.php:139` fez o contrário e ganhou teste (3a743783).
 
 ## Riscos
 

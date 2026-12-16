@@ -131,6 +131,33 @@ class EditRevokeMessageTest extends TestCase
         }
     }
 
+    public function test_cada_recusa_da_edicao_diz_o_motivo(): void
+    {
+        $late = $this->own(['wa_message_id' => 'LATE1', 'sent_at' => now()->subSeconds(901)]);
+        $reason = function (callable $action): string {
+            try {
+                $action();
+            } catch (MessageActionFailed $e) {
+                return $e->getMessage();
+            }
+            $this->fail('devia recusar');
+        };
+
+        $this->assertSame('Esta mensagem não pode mais ser editada (só a sua, até 15 minutos depois do envio).', $reason(fn () => $this->edit('x', $late)));
+        $this->assertSame('Escreva o novo texto.', $reason(fn () => $this->edit('   ')));
+        $this->assertSame('O texto não mudou.', $reason(fn () => $this->edit('Texto original')));
+        $this->assertSame('A mensagem passa de 4096 caracteres.', $reason(fn () => $this->edit(str_repeat('a', 4097))));
+    }
+
+    public function test_texto_no_limite_de_4096_caracteres_e_aceito_mesmo_com_acento(): void
+    {
+        $this->edit(str_repeat('a', 4096));
+        $this->edit(str_repeat('ã', 4096));
+
+        Http::assertSentCount(2);
+        $this->assertSame(2, TicketEvent::query()->where('type', 'message_edited')->count());
+    }
+
     public function test_editar_mensagem_de_outro_atendente_ou_do_cliente_e_recusado(): void
     {
         $other = User::factory()->create(['role' => UserRole::ADMIN]);

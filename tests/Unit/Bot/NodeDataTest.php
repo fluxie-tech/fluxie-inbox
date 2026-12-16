@@ -1,0 +1,35 @@
+<?php
+
+namespace Tests\Unit\Bot;
+
+use App\Services\Bot\Flow\NodeData;
+use PHPUnit\Framework\TestCase;
+
+class NodeDataTest extends TestCase
+{
+    public function test_bool_so_aceita_true_um_e_texto_um(): void
+    {
+        foreach ([true, 1, '1'] as $value) {
+            $this->assertTrue((new NodeData(['k' => $value]))->bool('k'), var_export($value, true));
+        }
+
+        foreach ([false, 0, 2, '0', 'true', null] as $value) {
+            $this->assertFalse((new NodeData(['k' => $value]))->bool('k'), var_export($value, true));
+        }
+
+        $this->assertFalse((new NodeData)->bool('k'));
+    }
+
+    public function test_string_converte_numero_e_usa_o_padrao_no_resto(): void
+    {
+        $this->assertSame('5', (new NodeData(['k' => 5]))->string('k'));
+        $this->assertSame('1.5', (new NodeData(['k' => 1.5]))->string('k'));
+        $this->assertSame('x', (new NodeData(['k' => ['a']]))->string('k', 'x'));
+    }
+
+    public function test_list_devolve_lista_reindexada(): void
+    {
+        $this->assertSame([1, 2], (new NodeData(['k' => ['a' => 1, 'b' => 2]]))->list('k'));
+        $this->assertSame([], (new NodeData(['k' => 'texto']))->list('k'));
+    }
+}
