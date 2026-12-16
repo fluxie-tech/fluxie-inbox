@@ -89,6 +89,18 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame('none', SendFailure::resend($fresh->failure_code));
     }
 
+    public function test_mensagem_de_atendente_parada_na_fila_sai_mesmo_com_o_chamado_encerrado_depois(): void
+    {
+        Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'Segue o orcamento');
+        Message::query()->whereKey($message->id)->update(['created_at' => now()->subHours(2), 'delivery_status' => DeliveryStatus::QUEUED->value]);
+
+        app(SendTicketMessage::class)->deliver($message->refresh());
+
+        $this->assertSame(DeliveryStatus::SENT, $message->fresh()?->delivery_status);
+    }
+
     public function test_despedida_do_encerramento_automatico_sai_depois_de_encerrar(): void
     {
         Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);
