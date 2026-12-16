@@ -131,7 +131,7 @@ jobs:
 
   ramos:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 90
 
     services:
       postgres:
@@ -195,11 +195,27 @@ jobs:
 
       # Serial de propósito: o paratest 7 (`artisan test --parallel`) não repassa --path-coverage ao PHPUnit, então a
       # medição de caminhos só existe no PHPUnit direto. Sem --min: só mede.
+      # Escopo (decisão do dono, 16/12): a suíte inteira estourou 120 min. O PHPUnit 12 aceita um só caminho, então --filter
+      # (regex no nome da classe) escolhe os testes dos módulos protegidos: Bot, Backup/Restore, Sla, Security (policies) e, em
+      # Inbox, os de envio, edição, apagamento, reação e outbox de mensagem. --coverage-filter mede só os mesmos arquivos do job mutacao.
       - name: Branch and path coverage (sem gate)
         env:
           XDEBUG_MODE: coverage
         run: >-
           php -d memory_limit=2G vendor/bin/phpunit --path-coverage
+          --filter 'Tests\\(Feature|Unit)\\(Bot|Backup|Restore|Sla|Security)\\|Tests\\Feature\\Inbox\\.*(Message|Send|Edit|Revoke|React|Outbox|Resend|Sla|Policy)'
+          --coverage-filter app/Services/Bot
+          --coverage-filter app/Services/Backup
+          --coverage-filter app/Policies
+          --coverage-filter app/Services/Inbox/SlaClock.php
+          --coverage-filter app/Services/Inbox/SendTicketMessage.php
+          --coverage-filter app/Services/Inbox/SendTicketMedia.php
+          --coverage-filter app/Services/Inbox/SendOnce.php
+          --coverage-filter app/Services/Inbox/ResendTicketMessage.php
+          --coverage-filter app/Services/Inbox/EditTicketMessage.php
+          --coverage-filter app/Services/Inbox/RevokeTicketMessage.php
+          --coverage-filter app/Services/Inbox/ApplyMessageChange.php
+          --coverage-filter app/Services/Inbox/ReactToMessage.php
           --coverage-text=storage/logs/ramos/ramos.txt --coverage-cobertura=storage/logs/ramos/cobertura.xml
 
       - name: Resumo no log do job
