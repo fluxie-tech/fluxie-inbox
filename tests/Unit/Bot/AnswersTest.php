@@ -15,6 +15,7 @@ class AnswersTest extends TestCase
             'cnpj com máscara' => ['cnpj', '11.222.333/0001-81', '11.222.333/0001-81'],
             'cnpj só números' => ['cnpj', '11222333000181', '11.222.333/0001-81'],
             'cnpj alfanumérico em minúsculas' => ['cnpj', '12abc34501de35', '12.ABC.345/01DE-35'],
+            'cnpj com letra no dígito verificador' => ['cnpj', '12abc34501deAB', null],
             'cnpj dígito errado' => ['cnpj', '11222333000180', null],
             'cnpj só zeros' => ['cnpj', '00000000000000', null],
             'cnpj 13 posições' => ['cnpj', '1122233300018', null],

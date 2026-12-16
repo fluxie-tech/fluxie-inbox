@@ -264,7 +264,7 @@ class EngineExtraNodesTest extends TestCase
         $this->assertTrue(now()->addMinutes(10)->equalTo($ask->fresh()?->expires_at), 'resposta inválida renova o prazo padrão');
     }
 
-    public function test_menu_aparta_o_texto_e_guarda_as_opcoes_numeradas_na_sessao(): void
+    public function test_menu_apara_o_texto_e_guarda_as_opcoes_numeradas_na_sessao(): void
     {
         $session = app(BotEngine::class)->startIfPending($this->ticket, $this->line([['m', 'menu', ['texto' => "  Como ajudar?  \n", 'opcoes' => ['Orçamento', 'Segunda via']]]]));
 

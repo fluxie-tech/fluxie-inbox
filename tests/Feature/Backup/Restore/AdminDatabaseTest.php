@@ -319,7 +319,7 @@ class AdminDatabaseTest extends TestCase
 
     /**
      * O AdminDatabase com a conexão administrativa respondendo aos `select` só com as linhas combinadas (trecho do SQL → linhas; o que
-     * não casa volta vazio) e anotando em `$sent` os comandos enviados, sem executá-los.
+     * não casa volta vazio) e anotando em `$sent` os comandos enviados, sem executá-los. O stub escolhe as linhas pelo trecho do SQL e quebra se o SQL for reescrito.
      *
      * @param  array<string, list<array<string, mixed>>>  $rows
      * @param  list<string>  $sent
