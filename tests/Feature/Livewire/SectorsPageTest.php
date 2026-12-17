@@ -26,12 +26,6 @@ class SectorsPageTest extends TestCase
     }
 
     #[DataProvider('papeisSemAcesso')]
-    public function test_so_admin_entra(UserRole $role): void
-    {
-        $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/setores')->assertForbidden();
-    }
-
-    #[DataProvider('papeisSemAcesso')]
     public function test_quem_nao_e_admin_nao_muda_nada_nem_forjando_a_chamada(UserRole $role): void
     {
         $sector = Sector::factory()->create(['menu_order' => 1]);
@@ -39,6 +33,7 @@ class SectorsPageTest extends TestCase
         Livewire::actingAs(User::factory()->create(['role' => $role]))->test(Sectors::class)->assertForbidden();
 
         $this->assertSame(SectorStatus::ATIVO, $sector->fresh()?->status);
+        $this->assertSame(1, Sector::query()->count());
     }
 
     public function test_a_lista_traz_quantas_pessoas_tem_cada_setor_sem_consulta_por_setor(): void

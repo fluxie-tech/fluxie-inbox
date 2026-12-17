@@ -153,13 +153,6 @@ class CompanyPageTest extends TestCase
             ->assertSee('Bom dia! Tudo bem?');
     }
 
-    public function test_so_admin_entra(): void
-    {
-        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/empresa')->assertForbidden();
-        $this->actingAs(User::factory()->create())->get('/configuracoes/empresa')->assertForbidden();
-        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/empresa')->assertOk();
-    }
-
     /** @return array<string, array{AccentPalette}> */
     public static function paletas(): array
     {

@@ -48,30 +48,30 @@ class TicketTagsTest extends TestCase
         return Livewire::actingAs($as ?? $this->user)->test(TicketTags::class, ['ticketId' => $this->ticket->id, ...$props]);
     }
 
-    public function test_ticket_updated_com_etiqueta_nova_redesenha(): void
+    /** @return array<string, array{\Closure(int): array{string, list<mixed>}}> */
+    public static function eventosQueReleemAsEtiquetas(): array
+    {
+        $canal = fn (int $id): string => 'echo-private:ticket.'.$id.',.ticket.updated';
+
+        return [
+            'ticket.updated com etiqueta nova' => [fn (int $id) => [$canal($id), [['ticket_id' => $id]]]],
+            'reconexão sem payload' => [fn (int $id) => ['realtime-reconnected', []]],
+            'payload sem ticket_id' => [fn (int $id) => [$canal($id), [['outra' => 1]]]],
+            'ticket_id em string do próprio ticket' => [fn (int $id) => [$canal($id), [['ticket_id' => (string) $id]]]],
+        ];
+    }
+
+    /** @param  \Closure(int): array{string, list<mixed>}  $evento */
+    #[DataProvider('eventosQueReleemAsEtiquetas')]
+    public function test_evento_que_pode_ter_mudado_as_etiquetas_redesenha(\Closure $evento): void
     {
         $screen = $this->block();
         $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chegou agora']));
 
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => $this->ticket->id]);
+        [$nome, $params] = $evento($this->ticket->id);
+        $screen->dispatch($nome, ...$params);
 
         $screen->assertSee('Chegou agora');
-    }
-
-    public function test_reconexao_sem_payload_relê_as_etiquetas(): void
-    {
-        $screen = $this->block();
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Depois da queda']));
-
-        $screen->dispatch('realtime-reconnected')->assertSee('Depois da queda');
-    }
-
-    public function test_payload_sem_ticket_id_relê_sem_erro(): void
-    {
-        $screen = $this->block();
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Chave errada']));
-
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['outra' => 1])->assertSee('Chave errada');
     }
 
     public function test_ticket_updated_que_nao_mudou_as_etiquetas_nao_redesenha(): void
@@ -83,14 +83,6 @@ class TicketTagsTest extends TestCase
 
         $this->assertArrayNotHasKey('html', $result->effects);
         $result->assertSee('Sempre igual');
-    }
-
-    public function test_ticket_id_em_string_do_proprio_ticket_redesenha(): void
-    {
-        $screen = $this->block();
-        $this->ticket->tags()->attach(Tag::factory()->create(['name' => 'Id em texto']));
-
-        $screen->dispatch('echo-private:ticket.'.$this->ticket->id.',.ticket.updated', ['ticket_id' => (string) $this->ticket->id])->assertSee('Id em texto');
     }
 
     public function test_etiqueta_renomeada_por_fora_aparece_com_o_evento(): void

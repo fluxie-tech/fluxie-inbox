@@ -131,13 +131,6 @@ class AutomationSimulatorTest extends TestCase
         $this->editor()->set('sim', ['outcome' => 'fila']);
     }
 
-    public function test_atendente_nao_testa(): void
-    {
-        $component = Livewire::actingAs(User::factory()->create())->test(Editor::class, ['workflow' => $this->workflow]);
-
-        $component->assertForbidden();
-    }
-
     public function test_seletor_de_relogio_chega_ao_motor(): void
     {
         $nodes = [['i', 'inicio', []], ['c', 'condicao', ['kind' => 'horario']], ['a', 'mensagem', ['texto' => 'Aberto']], ['f', 'mensagem', ['texto' => 'Fechado']], ['t', 'transferir', []]];

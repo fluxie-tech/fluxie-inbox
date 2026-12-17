@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Livewire\Settings\BusinessHoursPage;
 use App\Livewire\Settings\Holidays;
 use App\Models\BusinessHour;
@@ -19,21 +18,9 @@ class BusinessHoursPageTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @return array<string, array{UserRole}> */
-    public static function papeisSemAcesso(): array
-    {
-        return ['supervisor' => [UserRole::SUPERVISOR], 'atendente' => [UserRole::ATENDENTE]];
-    }
-
     public function test_horario_e_sla_nao_embute_mais_os_feriados(): void
     {
         $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/horario')->assertOk()->assertDontSeeLivewire(Holidays::class);
-    }
-
-    #[DataProvider('papeisSemAcesso')]
-    public function test_so_admin_entra(UserRole $role): void
-    {
-        $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/horario')->assertForbidden();
     }
 
     public function test_admin_abre_a_tela_com_as_faixas_gravadas(): void

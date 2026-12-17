@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Support\AccessContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AccessContactTest extends TestCase
@@ -35,22 +36,23 @@ class AccessContactTest extends TestCase
         $this->assertSame($escolhido->id, AccessContact::user()?->id);
     }
 
-    public function test_escolhido_que_virou_supervisor_cai_no_admin_ativo_mais_antigo(): void
+    /** @return array<string, array{\Closure(User): void}> */
+    public static function escolhidoQueDeixouDeServir(): array
     {
-        $antigo = $this->admin('Antigo Admin');
-        $escolhido = $this->admin('Novo Admin', '2026-06-01 10:00:00');
-        $this->choose($escolhido->id);
-        $escolhido->update(['role' => UserRole::SUPERVISOR]);
-
-        $this->assertSame($antigo->id, AccessContact::user()?->id);
+        return [
+            'virou supervisor' => [fn (User $escolhido) => $escolhido->update(['role' => UserRole::SUPERVISOR])],
+            'ficou inativo' => [fn (User $escolhido) => $escolhido->update(['active' => false])],
+        ];
     }
 
-    public function test_escolhido_inativo_cai_no_admin_ativo_mais_antigo(): void
+    /** @param  \Closure(User): void  $desqualifica */
+    #[DataProvider('escolhidoQueDeixouDeServir')]
+    public function test_escolhido_que_deixou_de_servir_cai_no_admin_ativo_mais_antigo(\Closure $desqualifica): void
     {
         $antigo = $this->admin('Antigo Admin');
         $escolhido = $this->admin('Novo Admin', '2026-06-01 10:00:00');
         $this->choose($escolhido->id);
-        $escolhido->update(['active' => false]);
+        $desqualifica($escolhido);
 
         $this->assertSame($antigo->id, AccessContact::user()?->id);
     }

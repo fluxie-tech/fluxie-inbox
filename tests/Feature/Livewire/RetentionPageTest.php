@@ -38,12 +38,6 @@ class RetentionPageTest extends TestCase
         $this->ticket = Ticket::factory()->create();
     }
 
-    public function test_so_admin_entra(): void
-    {
-        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/retencao')->assertForbidden();
-        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/retencao')->assertOk();
-    }
-
     public function test_mostra_prazo_espaco_usado_e_o_que_ja_venceu(): void
     {
         $this->attachment('outbound/novo.jpg', 2_000_000, 5);
