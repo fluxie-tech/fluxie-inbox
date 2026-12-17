@@ -251,7 +251,7 @@ class AdminDatabase
     }
 
     /** Renomeia, repetindo se o Postgres ainda achar uma sessão no banco (por exemplo uma tarefa do autovacuum). */
-    private function rename(string $from, string $to, bool $terminate = false): void
+    private function rename(string $from, string $to, bool $terminate): void
     {
         for ($attempt = 1; ; $attempt++) {
             if ($terminate) {

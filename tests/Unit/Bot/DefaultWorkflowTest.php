@@ -26,4 +26,12 @@ class DefaultWorkflowTest extends TestCase
             ['transferir_fora', 'transferir', 780, 240],
         ], $layout);
     }
+
+    /** O menu espera 5 minutos pela resposta do cliente antes de o fluxo seguir sem ela. */
+    public function test_o_menu_do_fluxo_padrao_espera_cinco_minutos(): void
+    {
+        $menu = array_values(array_filter(DefaultWorkflow::graph()['nodes'], fn (array $node): bool => $node['id'] === 'menu'));
+
+        $this->assertSame(5, $menu[0]['data']['timeout_min']);
+    }
 }

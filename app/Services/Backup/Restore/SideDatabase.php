@@ -47,7 +47,7 @@ class SideDatabase
             // fica só no log, a mensagem mostrada leva o código.
             Log::warning('pg_restore falhou na restauração do banco', ['exit' => (int) $result->exitCode(), 'stderr' => Str::limit($error, self::ERROR_LIMIT)]);
 
-            throw new RestoreRejected(sprintf('O pg_restore falhou (código %d). O detalhe está no log do app.', (int) $result->exitCode()));
+            throw new RestoreRejected(sprintf('O pg_restore falhou (código %d). O detalhe está no log do app.', $result->exitCode()));
         }
     }
 
@@ -105,7 +105,7 @@ class SideDatabase
         $db = $this->admin->connectionTo($database, 'pgsql_side');
 
         $tables = array_column($this->admin->query($db, "select table_name from information_schema.tables where table_schema = 'public'"), 'table_name');
-        $missing = array_values(array_diff(self::REQUIRED_TABLES, array_map(fn (mixed $name): string => is_scalar($name) ? (string) $name : '', $tables)));
+        $missing = array_diff(self::REQUIRED_TABLES, array_map(fn (mixed $name): string => is_scalar($name) ? (string) $name : '', $tables));
 
         if ($missing !== []) {
             throw new RestoreRejected('O banco restaurado não tem as tabelas esperadas: '.implode(', ', $missing).'.');
@@ -126,8 +126,8 @@ class SideDatabase
     private function assertKnownMigrations(Connection $db, ?string $version): void
     {
         $known = array_map(fn (string $file): string => basename($file, '.php'), glob(database_path('migrations/*.php')) ?: []);
-        $stored = array_column($this->admin->query($db, 'select migration from migrations'), 'migration');
-        $unknown = array_values(array_diff(array_map(fn (mixed $name): string => is_scalar($name) ? (string) $name : '', $stored), $known));
+        $stored = array_column($this->admin->query($db, 'select migration from migrations order by migration'), 'migration');
+        $unknown = array_diff(array_map(fn (mixed $name): string => is_scalar($name) ? (string) $name : '', $stored), $known);
 
         if ($unknown !== [] && $version !== null) {
             throw new RestoreRejected("Este backup foi feito numa versão mais nova ($version). Atualize o sistema para essa versão antes de restaurar.");
