@@ -114,11 +114,15 @@ Ordem: os mais lentos primeiro; depois revisar os outros com tempo alto de teste
    e isolado por bissecção. Correção: `tests/xdebug-filtro.php` (bootstrap do job ramos) liga o mesmo filtro do `<source>` antes de
    montar a suíte; cobertura idêntica (638 linhas, 919 caminhos, mesmas contagens) e o `setUp` volta a ~0,7 s. Branch fix/ramos-filtro-xdebug.
    As tabelas de "classes mais lentas" por fatia daquela rodada não valem: o tempo dependia da posição.
+   Rodada 50025840965 (branch com a correção, 17/12): semanal inteira verde em 35 min; fatias de ramos de 4 a 25 min (a 3 caiu de
+   80+ para 11 min). Ramos dos protegidos: linhas 100 %, ramos 93,35 % (2048/2194), caminhos 26,48 % (888/3353). Mutação: 3330
+   mutantes, Covered MSI 96,19 %, 127 escapados, 7 timeouts, 22 erros, 1 erro de sintaxe.
+   Resta um acúmulo menor: o `setUp` ainda sobe de ~0,4 s para 3–4 s ao longo de cada fatia (sob Xdebug); investigar antes do item 2.
 2. [ ] (remedir depois da correção do item 1; os tempos antigos dependiam da posição) Ramos — testes lentos sob Xdebug (lista acima): para cada um, decidir entre deixar mais leve (volume menor que prove o mesmo), tirar do `ramos` quando não passa por código protegido, ou fatia própria
-3. [ ] Ramos — divisão das fatias pesada pelo tempo medido (`fatia.sh` lendo os tempos do log de eventos) em vez de tamanho do arquivo; meta: nenhuma fatia acima de ~30 min
+3. [ ] (meta já atendida pela correção do item 1: nenhuma fatia acima de 26 min; reavaliar só se o acúmulo residual piorar) Ramos — divisão das fatias pesada pelo tempo medido (`fatia.sh` lendo os tempos do log de eventos) em vez de tamanho do arquivo; meta: nenhuma fatia acima de ~30 min
 4. [ ] Revisar os demais testes com tempo alto na suíte normal (mesmo log de eventos), não só sob Xdebug
 5. [ ] Mutação — resultado da rodada 49842339025 (3325 mutantes, MSI coberto 96,12 %): 129 escapados, 7 timeouts, 22 erros e 1 erro de sintaxe; escapados fora da lista e timeouts contra a rodada anterior; erros e erro de sintaxe também entram na triagem
-6. [ ] Mutação — triar um a um os mutantes em timeout (laço infinito/lentidão causada pelo mutante = morte legítima; teste lento escondendo escapado → teste ou lista de equivalentes)
+6. [ ] (rodada 49842339025: 3 timeouts legítimos — laço infinito no FlowValidator:169 e no PrepareRestore:82, memo removido no WaitBudget:28; 4 do TicketPolicy :31/:46/:118 eram escapados escondidos, mortos por 4 testes novos na branch test/mutacao-timeouts; os 22 erros são recursão infinita no FlowValidator/WaitBudget e o erro de sintaxe é do próprio Infection: mortes legítimas) Mutação — triar um a um os mutantes em timeout (laço infinito/lentidão causada pelo mutante = morte legítima; teste lento escondendo escapado → teste ou lista de equivalentes)
 7. [ ] Rodada semanal completa verde; registrar Covered MSI e ramos no CONSTRAINTS "Medido" (PR com `regua-aprovada`)
 8. [ ] Limpeza: worktrees chatbot-I1/K4/B7, branches `wt/*` e bancos de teste extras
 
