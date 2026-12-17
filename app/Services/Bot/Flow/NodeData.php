@@ -23,7 +23,14 @@ final class NodeData
     {
         $value = $this->raw[$key] ?? null;
 
-        return is_numeric($value) ? (int) $value : $default;
+        if (! is_numeric($value)) {
+            return $default;
+        }
+
+        $number = +$value; // int quando o texto cabe num int; float quando tem fração ou não cabe
+
+        // Fora do intervalo do int o cast dá aviso no PHP 8.5, e o Laravel transforma aviso em exceção: vale o padrão.
+        return is_int($number) || abs($number) < PHP_INT_MAX ? (int) $number : $default;
     }
 
     /** Verdadeiro só para `true` (ou `1`/`"1"`); qualquer outra coisa, inclusive ausente, é falso. */

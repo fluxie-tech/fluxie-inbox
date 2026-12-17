@@ -35,6 +35,17 @@ class NodeDataTest extends TestCase
         $this->assertIsInt((new NodeData(['k' => 1.0E+25]))->int('k'));
     }
 
+    /** Número fora do intervalo do int: o cast daria aviso no PHP 8.5 (o Laravel o transforma em exceção); vale o padrão. */
+    public function test_int_fora_do_intervalo_volta_ao_padrao_sem_aviso(): void
+    {
+        $this->assertSame(3, (new NodeData(['k' => '1e30']))->int('k', 3));
+        $this->assertSame(3, (new NodeData(['k' => -1.0E+25]))->int('k', 3));
+        $this->assertSame(PHP_INT_MAX >> 1, (new NodeData(['k' => (string) (PHP_INT_MAX >> 1)]))->int('k'));
+        $this->assertSame(PHP_INT_MAX, (new NodeData(['k' => (string) PHP_INT_MAX]))->int('k'));
+        $this->assertSame(3, (new NodeData(['k' => '9223372036854775808']))->int('k', 3)); // um acima do máximo
+
+    }
+
     public function test_list_devolve_lista_reindexada(): void
     {
         $this->assertSame([1, 2], (new NodeData(['k' => ['a' => 1, 'b' => 2]]))->list('k'));
