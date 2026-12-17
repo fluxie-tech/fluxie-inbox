@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class IngestMessageTest extends TestCase
@@ -243,50 +244,52 @@ class IngestMessageTest extends TestCase
         $this->assertSame(2, Message::query()->count());
     }
 
-    public function test_mensagem_de_grupo_e_broadcast_sao_ignoradas(): void
+    /** @return array<string, array{string, array<string, mixed>, list<string>}> */
+    public static function payloadsIgnorados(): array
     {
-        $group = $this->inbound('false_1203630@g.us_A', ['from' => '1203630@g.us']);
-        $status = $this->inbound('false_status@broadcast_B', ['from' => 'status@broadcast']);
+        return [
+            'grupo' => ['false_1203630@g.us_A', ['from' => '1203630@g.us'], []],
+            'broadcast de status' => ['false_status@broadcast_B', ['from' => 'status@broadcast'], []],
+            'sem id' => ['false_5516997524950@c.us_ABC', [], ['id']],
+            'sem body e sem mídia' => ['false_5516997524950@c.us_ABC', [], ['body']],
+        ];
+    }
 
-        $this->assertNull($this->ingest($this->event($group)));
-        $this->assertNull($this->ingest($this->event($status)));
+    /**
+     * @param  array<string, mixed>  $extra
+     * @param  list<string>  $remove
+     */
+    #[DataProvider('payloadsIgnorados')]
+    public function test_payload_de_grupo_broadcast_ou_incompleto_e_ignorado_sem_abrir_ticket(string $id, array $extra, array $remove): void
+    {
+        $payload = $this->inbound($id, $extra);
+        foreach ($remove as $key) {
+            unset($payload[$key]);
+        }
+
+        $this->assertNull($this->ingest($this->event($payload)));
         $this->assertSame(0, Message::query()->count());
         $this->assertSame(0, Ticket::query()->count());
     }
 
-    public function test_payload_sem_id_e_ignorado(): void
+    /** @return array<string, array{array<string, mixed>, list<string>}> */
+    public static function timestampsInvalidos(): array
     {
-        $payload = $this->inbound();
-        unset($payload['id']);
-
-        $this->assertNull($this->ingest($this->event($payload)));
-        $this->assertSame(0, Message::query()->count());
+        return ['ausente' => [[], ['timestamp']], 'zero (não vira 1970)' => [['timestamp' => 0], []]];
     }
 
-    public function test_payload_sem_body_e_sem_midia_e_ignorado_sem_abrir_ticket(): void
+    /**
+     * @param  array<string, mixed>  $extra
+     * @param  list<string>  $remove
+     */
+    #[DataProvider('timestampsInvalidos')]
+    public function test_timestamp_ausente_ou_zero_usa_o_horario_de_recebimento(array $extra, array $remove): void
     {
-        $payload = $this->inbound();
-        unset($payload['body']);
-
-        $this->assertNull($this->ingest($this->event($payload)));
-        $this->assertSame(0, Message::query()->count());
-        $this->assertSame(0, Ticket::query()->count());
-    }
-
-    public function test_payload_sem_timestamp_usa_o_horario_de_recebimento(): void
-    {
-        $payload = $this->inbound();
-        unset($payload['timestamp']);
+        $payload = $this->inbound('false_5516997524950@c.us_ZERO', $extra);
+        foreach ($remove as $key) {
+            unset($payload[$key]);
+        }
         $event = $this->event($payload);
-
-        $message = $this->ingest($event);
-
-        $this->assertSame($event->received_at->getTimestamp(), $message?->sent_at->getTimestamp());
-    }
-
-    public function test_timestamp_zero_nao_vira_1970(): void
-    {
-        $event = $this->event($this->inbound('false_5516997524950@c.us_ZERO', ['timestamp' => 0]));
 
         $message = $this->ingest($event);
 
@@ -404,12 +407,24 @@ class IngestMessageTest extends TestCase
         $this->assertNull($message?->media_ref);
     }
 
-    public function test_mensagem_indisponivel_de_visualizacao_unica_pelo_tipo_do_payload_vira_marcada(): void
+    /** @return array<string, array{string, ?string, array<string, mixed>}> */
+    public static function visualizacoesUnicas(): array
     {
-        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_UNAV', [
-            'body' => '',
-            '_data' => ['Info' => ['PushName' => 'Maria Souza'], 'IsUnavailable' => true, 'UnavailableType' => 'view_once'],
-        ])));
+        return [
+            'indisponível pelo tipo do payload' => ['message', '', ['IsUnavailable' => true, 'UnavailableType' => 'view_once']],
+            'evento message.waiting' => ['message.waiting', null, ['IsViewOnceV2' => true]],
+            'viewOnceMessageV2 no proto' => ['message', '', ['Message' => ['viewOnceMessageV2' => ['message' => []]]]],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $data */
+    #[DataProvider('visualizacoesUnicas')]
+    public function test_visualizacao_unica_vira_mensagem_marcada(string $event, ?string $body, array $data): void
+    {
+        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_ONCE', [
+            'body' => $body,
+            '_data' => ['Info' => ['PushName' => 'Maria Souza']] + $data,
+        ]), $event));
 
         $this->assertSame('view_once', $message?->type);
     }
@@ -523,22 +538,26 @@ class IngestMessageTest extends TestCase
         ])));
     }
 
-    public function test_documento_sem_tamanho_no_evento_usa_o_file_length_do_proto_do_gows(): void
+    /** @return array<string, array{array<string, mixed>, mixed, ?int}> */
+    public static function tamanhosDeDocumento(): array
     {
-        $this->assertSame(22528, $this->documentWith(['size' => null], '22528', 'SZ1')?->media_size, 'o proto manda o número como texto');
-        $this->assertSame(22528, $this->documentWith([], 22528, 'SZ2')?->media_size);
+        return [
+            'sem tamanho no evento, proto em texto' => [['size' => null], '22528', 22528],
+            'sem chave de tamanho, proto numérico' => [[], 22528, 22528],
+            'o do evento vale mais que o do proto' => [['size' => 1000], '22528', 1000],
+            'proto com texto não numérico' => [['size' => null], 'abc', null],
+            'proto negativo' => [['size' => null], '-5', null],
+            'proto zero' => [['size' => null], '0', null],
+            'proto nulo' => [['size' => null], null, null],
+            'proto em lista' => [['size' => null], [1], null],
+        ];
     }
 
-    public function test_tamanho_do_evento_vale_mais_que_o_do_proto(): void
+    /** @param  array<string, mixed>  $media */
+    #[DataProvider('tamanhosDeDocumento')]
+    public function test_tamanho_do_documento_vem_do_evento_ou_do_proto_do_gows(array $media, mixed $fileLength, ?int $expected): void
     {
-        $this->assertSame(1000, $this->documentWith(['size' => 1000], '22528', 'SZ3')?->media_size);
-    }
-
-    public function test_tamanho_invalido_no_proto_fica_nulo(): void
-    {
-        foreach (['abc', '-5', '0', null, [1]] as $i => $invalid) {
-            $this->assertNull($this->documentWith(['size' => null], $invalid, 'SZB'.$i)?->media_size, json_encode($invalid));
-        }
+        $this->assertSame($expected, $this->documentWith($media, $fileLength, 'SZ')?->media_size);
     }
 
     public function test_tamanho_da_mensagem_citada_nao_vira_o_da_midia(): void
@@ -560,16 +579,6 @@ class IngestMessageTest extends TestCase
         ])));
 
         $this->assertNull($message);
-    }
-
-    public function test_evento_message_waiting_de_visualizacao_unica_vira_aviso(): void
-    {
-        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_WAIT', [
-            'body' => null,
-            '_data' => ['Info' => ['PushName' => 'Maria Souza'], 'IsViewOnceV2' => true],
-        ]), 'message.waiting'));
-
-        $this->assertSame('view_once', $message?->type);
     }
 
     public function test_contato_vcard_vira_mensagem_com_nome_e_telefone(): void
@@ -604,16 +613,6 @@ END:VCARD',
 
         $this->assertStringContainsString('Ana', (string) $message?->body);
         $this->assertStringContainsString('Beto', (string) $message->body);
-    }
-
-    public function test_visualizacao_unica_vira_mensagem_marcada(): void
-    {
-        $message = $this->ingest($this->event($this->inbound('false_5516997524950@c.us_ONCE', [
-            'body' => '',
-            '_data' => ['Info' => ['PushName' => 'Maria Souza'], 'Message' => ['viewOnceMessageV2' => ['message' => []]]],
-        ])));
-
-        $this->assertSame('view_once', $message?->type);
     }
 
     public function test_apos_encerrar_mensagem_nova_abre_ticket_novo(): void

@@ -16,6 +16,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PurgeMediaTest extends TestCase
@@ -131,24 +132,22 @@ class PurgeMediaTest extends TestCase
         $this->assertSame('orcamento.pdf', $message->fresh()?->media_name);
     }
 
-    public function test_midia_sem_copia_com_mais_de_14_dias_expira(): void
+    /** @return array<string, array{int, bool}> */
+    public static function idadesDaMidiaSemCopia(): array
     {
-        $message = $this->waiting(15);
-
-        $this->artisan('app:purge-media')->assertSuccessful();
-
-        $this->assertNotNull($message->fresh()?->media_purged_at);
-        $this->assertSame($message->id, TicketEvent::query()->where('type', 'media_purged')->sole()->payload['message_id'] ?? null);
+        return ['15 dias expira' => [15, true], '13 dias fica' => [13, false]];
     }
 
-    public function test_midia_sem_copia_com_menos_de_14_dias_fica(): void
+    #[DataProvider('idadesDaMidiaSemCopia')]
+    public function test_midia_sem_copia_expira_depois_de_14_dias(int $dias, bool $expira): void
     {
-        $message = $this->waiting(13);
+        $message = $this->waiting($dias);
 
         $this->artisan('app:purge-media')->assertSuccessful();
 
-        $this->assertNull($message->fresh()?->media_purged_at);
-        $this->assertSame(0, TicketEvent::query()->where('type', 'media_purged')->count());
+        $this->assertSame($expira, $message->fresh()?->media_purged_at !== null);
+        $this->assertSame($expira ? $message->id : null, TicketEvent::query()->where('type', 'media_purged')->first()?->payload['message_id'] ?? null);
+        $this->assertSame($expira ? 1 : 0, TicketEvent::query()->where('type', 'media_purged')->count());
     }
 
     public function test_midia_com_copia_de_20_dias_segue_os_90(): void

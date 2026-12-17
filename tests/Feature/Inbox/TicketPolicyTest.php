@@ -182,37 +182,30 @@ class TicketPolicyTest extends TestCase
         $this->assertFalse(User::factory()->create()->can('close', $t));
     }
 
-    /** Inativo não assume conversa da fila, mesmo podendo atender o setor. */
-    public function test_claim_nega_usuario_inativo(): void
+    /** @return array<string, array{string, UserRole, bool, TicketStatus, string, bool}> ação, papel, ativo, status, dono ('nenhum', 'o proprio' ou 'outro'), apaga o canal antes */
+    public static function acoesNegadas(): array
     {
-        $inativo = User::factory()->create(['active' => false]);
-
-        $this->assertFalse($inativo->can('claim', $this->ticket(TicketStatus::AGUARDANDO)));
+        return [
+            'inativo não assume conversa da fila, mesmo podendo atender o setor' => ['claim', UserRole::ATENDENTE, false, TicketStatus::AGUARDANDO, 'nenhum', false],
+            'canal apagado com a conversa aberta nega a resposta, sem erro' => ['reply', UserRole::ATENDENTE, true, TicketStatus::EM_ATENDIMENTO, 'o proprio', true],
+            'supervisor inativo não toma conversa de ninguém' => ['takeover', UserRole::SUPERVISOR, false, TicketStatus::EM_ATENDIMENTO, 'outro', false],
+            'conversa encerrada continua com o responsável, nem supervisor a toma' => ['takeover', UserRole::SUPERVISOR, true, TicketStatus::ENCERRADO, 'outro', false],
+        ];
     }
 
-    /** Canal apagado com a conversa aberta: o ticket em memória fica sem canal e a resposta é negada, sem erro. */
-    public function test_reply_nega_quando_o_canal_foi_apagado(): void
+    #[DataProvider('acoesNegadas')]
+    public function test_acao_negada_em_casos_de_borda(string $ability, UserRole $role, bool $active, TicketStatus $status, string $dono, bool $apagaCanal): void
     {
-        $dono = User::factory()->create();
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $dono);
-        Channel::query()->whereKey($ticket->channel_id)->delete();
+        $user = User::factory()->create(['role' => $role, 'active' => $active]);
+        $ticket = $this->ticket($status, match ($dono) {
+            'o proprio' => $user,
+            'outro' => User::factory()->create(),
+            default => null,
+        });
+        if ($apagaCanal) {
+            Channel::query()->whereKey($ticket->channel_id)->delete();
+        }
 
-        $this->assertFalse($dono->can('reply', $ticket));
-    }
-
-    /** Supervisor inativo não toma conversa de ninguém. */
-    public function test_takeover_nega_supervisor_inativo(): void
-    {
-        $inativo = User::factory()->supervisor()->create(['active' => false]);
-
-        $this->assertFalse($inativo->can('takeover', $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create())));
-    }
-
-    /** Só se toma conversa em atendimento: encerrada continua com o responsável, e nem supervisor a toma. */
-    public function test_takeover_nega_conversa_encerrada_mesmo_com_responsavel(): void
-    {
-        $sup = User::factory()->supervisor()->create();
-
-        $this->assertFalse($sup->can('takeover', $this->ticket(TicketStatus::ENCERRADO, User::factory()->create())));
+        $this->assertFalse($user->can($ability, $ticket));
     }
 }

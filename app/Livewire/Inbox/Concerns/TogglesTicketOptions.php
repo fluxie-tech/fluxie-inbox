@@ -2,11 +2,13 @@
 
 namespace App\Livewire\Inbox\Concerns;
 
+use App\Actions\Inbox\MuteSlaAlarm;
+use App\Actions\Inbox\PauseAutoClose;
 use App\Models\Ticket;
 
 /**
  * As opções do ticket aberto que só quem pode encerrar muda ("Não fecha sozinho" e o alarme do SLA). O componente que usa precisa de
- * `selected()`, `user()`, `ticketPanel()`, `closedNotice()` e `notice`.
+ * `selected()`, `user()`, `closedNotice()` e `notice`.
  */
 trait TogglesTicketOptions
 {
@@ -19,7 +21,7 @@ trait TogglesTicketOptions
         $ticket = $this->optionTicket();
 
         if ($ticket !== null) {
-            $this->notice = $this->ticketPanel()->setAutoClosePause($ticket, $this->user(), $paused) ? null : 'Outra pessoa já tinha mudado esta opção.';
+            $this->notice = (new PauseAutoClose)($ticket, $this->user(), $paused) ? null : 'Outra pessoa já tinha mudado esta opção.';
         }
     }
 
@@ -29,7 +31,7 @@ trait TogglesTicketOptions
         $ticket = $this->optionTicket();
 
         if ($ticket !== null) {
-            $this->notice = $this->ticketPanel()->setSlaAlarmMuted($ticket, $this->user(), $muted) ? null : 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.';
+            $this->notice = (new MuteSlaAlarm)($ticket, $this->user(), $muted) ? null : 'O alarme deste ticket já mudou: alguém respondeu ou mexeu nele agora.';
         }
     }
 

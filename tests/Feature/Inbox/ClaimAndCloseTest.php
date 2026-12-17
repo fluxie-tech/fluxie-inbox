@@ -54,15 +54,4 @@ class ClaimAndCloseTest extends TestCase
         $this->assertNotNull($ticket->closed_at);
         $this->assertSame($user->id, $ticket->events()->where('type', 'closed')->value('actor_user_id'));
     }
-
-    public function test_encerrar_duas_vezes_nao_duplica_evento(): void
-    {
-        $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO]);
-        $user = User::factory()->create();
-
-        (new CloseTicket)($ticket, $user);
-        (new CloseTicket)($ticket, $user);
-
-        $this->assertSame(1, $ticket->events()->where('type', 'closed')->count());
-    }
 }

@@ -12,6 +12,7 @@ use App\Support\TicketEventText;
 use App\Support\TicketTimeline;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TicketTimelineTest extends TestCase
@@ -218,34 +219,31 @@ class TicketTimelineTest extends TestCase
         $this->assertSame('Equipe respondeu pelo celular; a triagem da Automação acabou', $timeline->sentence($abandoned));
     }
 
-    public function test_bot_encaminhou_diz_o_setor_e_o_motivo(): void
+    /** @return array<string, array{array<string, mixed>, string}> o texto @-setor vira o id do setor Comercial criado no teste */
+    public static function encaminhamentosDoBot(): array
     {
-        $sector = Sector::factory()->create(['name' => 'Comercial']);
-        $flow = $this->event('bot_handoff', null, ['reason' => 'fluxo', 'sector_id' => $sector->id]);
-        $leave = $this->event('bot_handoff', null, ['reason' => 'sair', 'sector_id' => $sector->id]);
-        $errors = $this->event('bot_handoff', null, ['reason' => 'erros', 'sector_id' => $sector->id]);
-        $timeout = $this->event('bot_handoff', null, ['reason' => 'timeout', 'sector_id' => $sector->id]);
-        $noFlow = $this->event('bot_handoff', null, ['reason' => 'sem_workflow']);
-        $unknown = $this->event('bot_handoff', null, ['reason' => 'motivo-novo', 'sector_id' => $sector->id]);
-        $removed = $this->event('bot_handoff', null, ['reason' => 'fluxo', 'sector_id' => 999_999]);
-        $bare = $this->event('bot_handoff');
-        $timeline = $this->timeline([$flow, $leave, $errors, $timeout, $noFlow, $unknown, $removed, $bare]);
-
-        $this->assertSame('Automação encaminhou para Comercial', $timeline->sentence($flow));
-        $this->assertSame('Automação encaminhou para Comercial (cliente pediu atendente)', $timeline->sentence($leave));
-        $this->assertSame('Automação encaminhou para Comercial (respostas inválidas)', $timeline->sentence($errors));
-        $this->assertSame('Automação encaminhou para Comercial (sem resposta do cliente)', $timeline->sentence($timeout));
-        $this->assertSame('Automação encaminhou para Fila geral (sem automação ativa)', $timeline->sentence($noFlow));
-        $this->assertSame('Automação encaminhou para Comercial', $timeline->sentence($unknown));
-        $this->assertSame('Automação encaminhou para setor removido', $timeline->sentence($removed));
-        $this->assertSame('Automação encaminhou para Fila geral', $timeline->sentence($bare));
+        return [
+            'fluxo' => [['reason' => 'fluxo', 'sector_id' => '@setor'], 'Automação encaminhou para Comercial'],
+            'cliente pediu atendente' => [['reason' => 'sair', 'sector_id' => '@setor'], 'Automação encaminhou para Comercial (cliente pediu atendente)'],
+            'respostas inválidas' => [['reason' => 'erros', 'sector_id' => '@setor'], 'Automação encaminhou para Comercial (respostas inválidas)'],
+            'sem resposta do cliente' => [['reason' => 'timeout', 'sector_id' => '@setor'], 'Automação encaminhou para Comercial (sem resposta do cliente)'],
+            'sem automação ativa' => [['reason' => 'sem_workflow'], 'Automação encaminhou para Fila geral (sem automação ativa)'],
+            'motivo desconhecido' => [['reason' => 'motivo-novo', 'sector_id' => '@setor'], 'Automação encaminhou para Comercial'],
+            'setor apagado' => [['reason' => 'fluxo', 'sector_id' => 999_999], 'Automação encaminhou para setor removido'],
+            'sem payload' => [[], 'Automação encaminhou para Fila geral'],
+            'motivo e setor que não são texto' => [['reason' => ['x'], 'sector_id' => 'abc'], 'Automação encaminhou para Fila geral'],
+        ];
     }
 
-    public function test_bot_encaminhou_com_motivo_que_nao_e_texto_nao_quebra(): void
+    /** @param  array<string, mixed>  $payload */
+    #[DataProvider('encaminhamentosDoBot')]
+    public function test_bot_encaminhou_diz_o_setor_e_o_motivo(array $payload, string $sentence): void
     {
-        $event = $this->event('bot_handoff', null, ['reason' => ['x'], 'sector_id' => 'abc']);
+        $sector = Sector::factory()->create(['name' => 'Comercial']);
+        $payload = array_map(fn ($value) => $value === '@setor' ? $sector->id : $value, $payload);
+        $event = $this->event('bot_handoff', null, $payload === [] ? null : $payload);
 
-        $this->assertSame('Automação encaminhou para Fila geral', $this->timeline([$event])->sentence($event));
+        $this->assertSame($sentence, $this->timeline([$event])->sentence($event));
     }
 
     public function test_changes_descarta_so_os_eventos_de_conversa(): void

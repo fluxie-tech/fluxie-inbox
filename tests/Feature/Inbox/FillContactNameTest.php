@@ -97,31 +97,34 @@ class FillContactNameTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_push_name_novo_nao_apaga_o_nome_da_agenda(): void
+    /** @return array<string, array{string, string}> */
+    public static function nomesComOrigemFirme(): array
     {
-        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => 'Maria da Loja', 'name_source' => 'agenda']);
+        return ['agenda' => ['Maria da Loja', 'agenda'], 'google' => ['Ana Souza', 'google']];
+    }
+
+    #[DataProvider('nomesComOrigemFirme')]
+    public function test_push_name_novo_nao_apaga_o_nome_da_agenda_nem_do_google(string $name, string $source): void
+    {
+        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => $name, 'name_source' => $source]);
 
         app(ResolveContact::class)(self::PHONE, null, 'Mari 😎');
 
-        $this->assertSame('Maria da Loja', $contact->fresh()?->name);
+        $this->assertSame($name, $contact->fresh()?->name);
     }
 
-    public function test_nome_do_google_gravado_durante_a_consulta_nao_e_sobrescrito(): void
+    /** @return array<string, array{?string, ?string}> */
+    public static function respostasDoWaha(): array
+    {
+        return ['agenda e push' => ['Maria da Loja', 'Maria'], 'só push' => [null, 'Maria']];
+    }
+
+    #[DataProvider('respostasDoWaha')]
+    public function test_nome_do_google_gravado_durante_a_consulta_nao_e_sobrescrito(?string $agenda, ?string $push): void
     {
         $stale = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => null]);
         Contact::query()->whereKey($stale->id)->update(['name' => 'Ana Souza', 'name_source' => 'google']);
-        $this->waha('Maria da Loja', 'Maria');
-
-        $this->fill($stale);
-
-        $this->assertSame(['Ana Souza', 'google'], [$stale->fresh()?->name, $stale->fresh()?->name_source]);
-    }
-
-    public function test_push_name_nao_sobrescreve_nome_do_google_gravado_durante_a_consulta(): void
-    {
-        $stale = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => null]);
-        Contact::query()->whereKey($stale->id)->update(['name' => 'Ana Souza', 'name_source' => 'google']);
-        $this->waha(null, 'Maria');
+        $this->waha($agenda, $push);
 
         $this->fill($stale);
 
@@ -137,15 +140,6 @@ class FillContactNameTest extends TestCase
 
         $this->assertSame('Ana Souza', $contact->fresh()?->name);
         Http::assertNothingSent();
-    }
-
-    public function test_push_name_novo_nao_apaga_o_nome_do_google(): void
-    {
-        $contact = Contact::factory()->create(['wa_id' => self::PHONE, 'name' => 'Ana Souza', 'name_source' => 'google']);
-
-        app(ResolveContact::class)(self::PHONE, null, 'Mari 😎');
-
-        $this->assertSame('Ana Souza', $contact->fresh()?->name);
     }
 
     public function test_nome_do_google_nao_enfileira_a_consulta(): void

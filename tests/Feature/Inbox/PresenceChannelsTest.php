@@ -8,6 +8,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PresenceChannelsTest extends TestCase
@@ -70,17 +71,16 @@ class PresenceChannelsTest extends TestCase
         $this->assertSame($this->membro($user), json_decode($response->json('channel_data'), true)['user_info']);
     }
 
-    public function test_ticket_inexistente_nega(): void
+    /** @return array<string, array{string}> */
+    public static function canaisDeTicketInvalidos(): array
     {
-        $this->entrar(User::factory()->create(), 'presence-ticket.999999')->assertForbidden();
+        return ['inexistente' => ['999999'], 'não numérico' => ['abc'], 'grande demais para inteiro' => ['99999999999999999999']];
     }
 
-    public function test_id_que_nao_e_numero_de_ticket_nega_sem_erro(): void
+    #[DataProvider('canaisDeTicketInvalidos')]
+    public function test_ticket_inexistente_ou_id_invalido_nega_sem_erro(string $id): void
     {
-        $user = User::factory()->create();
-
-        $this->entrar($user, 'presence-ticket.abc')->assertForbidden();
-        $this->entrar($user, 'presence-ticket.99999999999999999999')->assertForbidden();
+        $this->entrar(User::factory()->create(), 'presence-ticket.'.$id)->assertForbidden();
     }
 
     public function test_supervisor_entra_em_ticket_de_outro_atendente(): void

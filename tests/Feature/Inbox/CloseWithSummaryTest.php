@@ -18,6 +18,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CloseWithSummaryTest extends TestCase
@@ -78,25 +79,26 @@ class CloseWithSummaryTest extends TestCase
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $this->ticket->fresh()?->status);
     }
 
-    public function test_motivo_que_pede_resumo_recusa_resumo_em_branco(): void
+    /** @return array<string, array{string, ?string, bool}> resumo digitado, regra que recusa (nula: qualquer), o motivo pede resumo */
+    public static function resumosRecusados(): array
     {
-        $motivo = $this->reasonWithSummary();
+        return [
+            'em branco, com motivo que pede resumo' => ['   ', 'required', true],
+            'curto demais, mesmo quando opcional' => ['ok', 'min', false],
+            'acima de 500 caracteres' => [str_repeat('a', 501), null, false],
+            'só espaços na frente não contam como texto' => ['  ab', null, false],
+        ];
+    }
 
-        $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $motivo->id)->set('closeSummary', '   ')->call('close')
-            ->assertHasErrors(['closeSummary' => 'required']);
+    #[DataProvider('resumosRecusados')]
+    public function test_resumo_invalido_e_recusado_e_o_ticket_segue_aberto(string $resumo, ?string $regra, bool $motivoPedeResumo): void
+    {
+        $motivo = $motivoPedeResumo ? $this->reasonWithSummary() : $this->reason('Resolvido');
+
+        $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $motivo->id)->set('closeSummary', $resumo)->call('close')
+            ->assertHasErrors($regra === null ? ['closeSummary'] : ['closeSummary' => $regra]);
 
         $this->assertSame(TicketStatus::EM_ATENDIMENTO, $this->ticket->fresh()?->status);
-    }
-
-    public function test_resumo_preenchido_curto_demais_e_recusado_mesmo_quando_opcional(): void
-    {
-        $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id)->set('closeSummary', 'ok')->call('close')
-            ->assertHasErrors(['closeSummary' => 'min']);
-    }
-
-    public function test_resumo_acima_de_500_caracteres_e_recusado(): void
-    {
-        $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id)->set('closeSummary', str_repeat('a', 501))->call('close')->assertHasErrors(['closeSummary']);
     }
 
     public function test_motivo_desativado_com_o_painel_aberto_e_recusado(): void
@@ -146,11 +148,6 @@ class CloseWithSummaryTest extends TestCase
             ->call('close');
 
         $component->assertSet('ticketId', null)->assertCount('attachments', 0);
-    }
-
-    public function test_resumo_so_com_espacos_nao_conta_como_texto(): void
-    {
-        $this->inbox()->call('openPanel', 'close')->set('closeReasonId', (string) $this->reason('Resolvido')->id)->set('closeSummary', '  ab')->call('close')->assertHasErrors(['closeSummary']);
     }
 
     public function test_quem_encerra_depois_de_outro_recebe_o_aviso_em_vez_de_erro(): void
