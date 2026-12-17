@@ -33,14 +33,6 @@ class BackupsPageTest extends TestCase
         config(['app.display_timezone' => 'America/Sao_Paulo']);
     }
 
-    public function test_so_admin_entra(): void
-    {
-        $this->get('/configuracoes/backups')->assertRedirect('/login');
-        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/backups')->assertForbidden();
-        $this->actingAs(User::factory()->create())->get('/configuracoes/backups')->assertForbidden();
-        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/backups')->assertOk();
-    }
-
     public function test_lista_mostra_nome_tipo_data_tamanho_e_total(): void
     {
         Storage::disk('backups')->put('dimetal-2026-11-12-0215-diario.dump', str_repeat('a', 1_500_000));

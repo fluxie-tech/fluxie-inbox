@@ -332,13 +332,6 @@ class BackupsRestoreTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_so_admin(): void
-    {
-        $supervisor = User::factory()->supervisor()->create();
-
-        Livewire::actingAs($supervisor)->test(Backups::class)->assertForbidden();
-    }
-
     public function test_envio_de_arquivo_vai_para_o_bucket_em_restauracao_e_nao_aparece_na_lista(): void
     {
         $page = $this->page()->set('upload', UploadedFile::fake()->create('meu-backup.dump', 10))

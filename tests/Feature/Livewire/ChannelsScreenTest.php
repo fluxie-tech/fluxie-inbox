@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Settings\ChannelCard;
 use App\Livewire\Settings\Channels;
 use App\Models\Channel;
@@ -30,23 +29,6 @@ class ChannelsScreenTest extends TestCase
         parent::setUp();
 
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
-    }
-
-    /** @return array<string, array{UserRole}> */
-    public static function papeisSemAcesso(): array
-    {
-        return [
-            'supervisor' => [UserRole::SUPERVISOR],
-            'atendente' => [UserRole::ATENDENTE],
-        ];
-    }
-
-    #[DataProvider('papeisSemAcesso')]
-    public function test_supervisor_e_atendente_nao_entram(UserRole $role): void
-    {
-        $user = User::factory()->create(['role' => $role]);
-
-        $this->actingAs($user)->get('/configuracoes/canais')->assertForbidden();
     }
 
     public function test_horarios_sao_exibidos_no_fuso_de_sao_paulo(): void

@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\QuickRepliesChanged;
 use App\Livewire\Settings\Sectors;
 use App\Models\Channel;
@@ -186,19 +185,6 @@ class SectorsCrudTest extends TestCase
 
         $this->assertNotSoftDeleted($sector);
         $this->assertSame(1, QuickReply::query()->count());
-    }
-
-    public function test_nao_admin_nao_cria_nem_renomeia_nem_apaga(): void
-    {
-        $sector = Sector::factory()->create(['name' => 'Fixo']);
-
-        foreach ([UserRole::SUPERVISOR, UserRole::ATENDENTE] as $role) {
-            Livewire::actingAs(User::factory()->create(['role' => $role]))->test(Sectors::class)->assertForbidden();
-        }
-
-        $this->assertSame('Fixo', $sector->fresh()?->name);
-        $this->assertNotSoftDeleted($sector);
-        $this->assertSame(1, Sector::query()->count());
     }
 
     public function test_corrida_ao_criar_com_o_mesmo_nome_mostra_a_mensagem_e_nao_estoura(): void

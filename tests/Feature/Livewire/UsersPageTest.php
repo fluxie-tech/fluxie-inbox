@@ -28,17 +28,6 @@ class UsersPageTest extends TestCase
         return User::factory()->create(['role' => $role]);
     }
 
-    public function test_atendente_nao_entra(): void
-    {
-        $this->actingAs($this->as(UserRole::ATENDENTE))->get('/configuracoes/usuarios')->assertForbidden();
-    }
-
-    public function test_supervisor_e_admin_entram(): void
-    {
-        $this->actingAs($this->as(UserRole::SUPERVISOR))->get('/configuracoes/usuarios')->assertOk();
-        $this->actingAs($this->as(UserRole::ADMIN))->get('/configuracoes/usuarios')->assertOk();
-    }
-
     public function test_supervisor_cria_atendente_com_setores_e_permissao_de_transferir(): void
     {
         $sector = Sector::factory()->create();

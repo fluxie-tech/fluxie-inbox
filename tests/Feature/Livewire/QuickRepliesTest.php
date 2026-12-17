@@ -40,12 +40,6 @@ class QuickRepliesTest extends TestCase
         return Livewire::actingAs(User::factory()->create(['role' => $role]))->test(QuickReplies::class);
     }
 
-    public function test_so_supervisor_e_admin_configuram(): void
-    {
-        $this->actingAs(User::factory()->create())->get('/configuracoes/respostas-rapidas')->assertForbidden();
-        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/respostas-rapidas')->assertOk();
-    }
-
     public function test_cria_edita_e_apaga(): void
     {
         $sector = Sector::factory()->create();

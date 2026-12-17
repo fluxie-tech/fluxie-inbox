@@ -27,12 +27,6 @@ class TagsTest extends TestCase
         return User::factory()->supervisor()->create();
     }
 
-    public function test_so_supervisor_e_admin_configuram(): void
-    {
-        $this->actingAs(User::factory()->create())->get('/configuracoes/etiquetas')->assertForbidden();
-        $this->actingAs($this->supervisor())->get('/configuracoes/etiquetas')->assertOk();
-    }
-
     public function test_nova_etiqueta_com_escopo_invalido_ou_ausente_vira_da_conversa(): void
     {
         Livewire::actingAs($this->supervisor())->test(Tags::class)

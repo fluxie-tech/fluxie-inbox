@@ -5,7 +5,6 @@ namespace App\Livewire\Settings;
 use App\Enums\AuditAction;
 use App\Enums\TicketStatus;
 use App\Livewire\Settings\Concerns\RecoversHistory;
-use App\Livewire\Settings\Concerns\SendsTestMessage;
 use App\Models\Channel;
 use App\Services\Audit\Auditor;
 use App\Services\Waha\ChannelLink;
@@ -28,7 +27,6 @@ use Throwable;
 class ChannelCard extends Component
 {
     use RecoversHistory;
-    use SendsTestMessage;
 
     public Channel $channel;
 
@@ -63,6 +61,12 @@ class ChannelCard extends Component
     public bool $backfill = false;
 
     public int $backfillDays = 5;
+
+    public string $testPhone = '';
+
+    public string $testText = 'Teste do painel de atendimento';
+
+    public ?string $sentMessage = null;
 
     public function mount(Channel $channel): void
     {
@@ -253,6 +257,32 @@ class ChannelCard extends Component
         if (($payload['channel_id'] ?? null) !== $this->channel->id) {
             $this->skipRender();
         }
+    }
+
+    public function sendTest(): void
+    {
+        $this->reset('errorMessage', 'sentMessage');
+
+        $this->validate([
+            'testPhone' => ['required', 'string'],
+            'testText' => ['required', 'string', 'max:4096'],
+        ]);
+
+        $phone = $this->validPhone('testPhone', $this->testPhone);
+
+        if ($phone === null) {
+            return;
+        }
+
+        try {
+            $id = (new ChannelSession($this->channel))->sendTestMessage($phone, $this->testText);
+        } catch (Throwable $exception) {
+            $this->fail($exception);
+
+            return;
+        }
+
+        $this->sentMessage = 'Enviado: '.($id ?? 'sem id');
     }
 
     public function render(): View

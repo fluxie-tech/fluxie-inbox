@@ -9,6 +9,7 @@ use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Notifications\BackupRestored;
 use App\Notifications\ChannelDown;
 use App\Notifications\ChannelNumberChanged;
 use App\Notifications\MessagesRecovered;
@@ -47,26 +48,43 @@ class BellTest extends TestCase
         $this->assertSame(0, $xpath->query('ancestor::button', $status)->length);
     }
 
-    public function test_versao_nova_mostra_o_numero_e_nao_o_alerta_generico(): void
+    /** @return array<string, array{bool, \Closure(User): void, list<string>}> */
+    public static function textosDosAlertas(): array
     {
-        $admin = User::factory()->admin()->create();
-        $admin->notify(new NewVersionAvailable('0.2.0'));
-
-        $this->actingAs($admin);
-
-        Livewire::test(Bell::class)->assertSee('Versão 0.2.0 disponível')->assertSee('Configuração > Sistema');
+        return [
+            'versão nova mostra o número e não o alerta genérico' => [true, fn (User $u) => $u->notify(new NewVersionAvailable('0.2.0')), ['Versão 0.2.0 disponível', 'Configuração > Sistema']],
+            'fim da atualização mostra os três estados' => [true, function (User $u): void {
+                foreach (['concluida', 'revertida', 'falhou'] as $state) {
+                    $u->notify(new UpdateFinished($state, '0.2.0', 1));
+                }
+            }, ['Sistema atualizado para 0.2.0', 'Atualização para 0.2.0 desfeita', 'Atualização para 0.2.0 falhou', 'Configuração > Sistema']],
+            'recuperação de mensagens e importação' => [false, function (User $u): void {
+                $canal = Channel::factory()->create(['name' => 'Comercial']);
+                $u->notify(new MessagesRecovered($canal, 3, 1));
+                $u->notify(new MessagesRecovered($canal, 12, 4, 'imported'));
+            }, ['Mensagens recuperadas', 'Comercial: 3 mensagens em 1 conversa', 'Histórico importado', 'Comercial: 12 mensagens em 4 conversas']],
+            'importação limitada' => [false, fn (User $u) => $u->notify(new MessagesRecovered(Channel::factory()->create(['name' => 'Comercial']), 15000, 900, 'imported', 2, 15000)), ['limitada a 15.000 mensagens']],
+            'troca de número do canal' => [false, fn (User $u) => $u->notify(new ChannelNumberChanged(Channel::factory()->create(['name' => 'Número 2']))), ['Número do WhatsApp mudou', 'Número 2']],
+            'banco restaurado' => [true, fn (User $u) => $u->notify(new BackupRestored), ['Banco restaurado', 'Configuração > Backup']],
+        ];
     }
 
-    public function test_fim_da_atualizacao_mostra_os_tres_estados(): void
+    /**
+     * @param  \Closure(User): void  $notify
+     * @param  list<string>  $textos
+     */
+    #[DataProvider('textosDosAlertas')]
+    public function test_o_sino_mostra_o_texto_de_cada_alerta(bool $admin, \Closure $notify, array $textos): void
     {
-        $admin = User::factory()->admin()->create();
-        foreach (['concluida', 'revertida', 'falhou'] as $state) {
-            $admin->notify(new UpdateFinished($state, '0.2.0', 1));
-        }
-        $this->actingAs($admin);
+        $eu = $admin ? User::factory()->admin()->create() : User::factory()->create();
+        $notify($eu);
 
-        Livewire::test(Bell::class)->assertSee('Sistema atualizado para 0.2.0')->assertSee('Atualização para 0.2.0 desfeita')
-            ->assertSee('Atualização para 0.2.0 falhou')->assertSee('Configuração > Sistema');
+        $this->actingAs($eu);
+
+        $tela = Livewire::test(Bell::class);
+        foreach ($textos as $texto) {
+            $tela->assertSee($texto);
+        }
     }
 
     public function test_lista_so_as_do_usuario_logado_e_conta_as_nao_lidas(): void
@@ -85,33 +103,6 @@ class BellTest extends TestCase
             ->assertSee('2026-000142')
             ->assertSee('WhatsApp desconectado')
             ->assertViewHas('unread', 2);
-    }
-
-    public function test_mostra_a_recuperacao_de_mensagens_e_a_importacao(): void
-    {
-        $eu = User::factory()->create();
-        $canal = Channel::factory()->create(['name' => 'Comercial']);
-        $eu->notify(new MessagesRecovered($canal, 3, 1));
-        $eu->notify(new MessagesRecovered($canal, 12, 4, 'imported'));
-
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)
-            ->assertSee('Mensagens recuperadas')
-            ->assertSee('Comercial: 3 mensagens em 1 conversa')
-            ->assertSee('Histórico importado')
-            ->assertSee('Comercial: 12 mensagens em 4 conversas');
-    }
-
-    public function test_importacao_limitada_avisa_no_sino(): void
-    {
-        $eu = User::factory()->create();
-        $canal = Channel::factory()->create(['name' => 'Comercial']);
-        $eu->notify(new MessagesRecovered($canal, 15000, 900, 'imported', 2, 15000));
-
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)->assertSee('limitada a 15.000 mensagens');
     }
 
     public function test_marcar_como_lida_so_vale_para_a_propria(): void
@@ -263,17 +254,6 @@ class BellTest extends TestCase
         $this->actingAs($eu);
 
         Livewire::test(Bell::class)->assertDontSee('SLA estourado');
-    }
-
-    public function test_alerta_de_troca_de_numero_aparece_no_sino(): void
-    {
-        $eu = User::factory()->create();
-        $channel = Channel::factory()->create(['name' => 'Número 2']);
-        $eu->notify(new ChannelNumberChanged($channel));
-
-        $this->actingAs($eu);
-
-        Livewire::test(Bell::class)->assertSee('Número do WhatsApp mudou')->assertSee('Número 2');
     }
 
     public function test_o_menu_mostra_o_sino(): void

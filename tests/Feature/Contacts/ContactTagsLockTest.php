@@ -8,25 +8,14 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Tag;
 use App\Models\Ticket;
-use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\WaitsOnPostgresLocks;
 use Tests\TestCase;
 
 /** Duas conexões ao Postgres: a trava de quem etiqueta (dentro da transação do bot) não pode segurar mensagem nem ticket do contato. */
 class ContactTagsLockTest extends TestCase
 {
-    use DatabaseTruncation;
-
-    /** @var list<string> */
-    protected $exceptTables = ['close_reasons'];
-
-    protected function tearDown(): void
-    {
-        $this->truncateTablesForAllConnections();
-        DB::purge('pgsql_b');
-
-        parent::tearDown();
-    }
+    use WaitsOnPostgresLocks;
 
     public function test_a_trava_da_etiqueta_nao_segura_mensagem_nem_ticket_do_contato(): void
     {
