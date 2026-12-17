@@ -15,7 +15,8 @@ num commit próprio. Afrouxar é barulhento (a guarda do piso aponta); apertar �
 - Este arquivo não é enfraquecido para uma mudança passar.
 
 Conferido por `node .github/scripts/floor-guard.mjs` (diff contra `origin/main`; sai 1 com violação, 2 se não conseguiu rodar; no CI, a mudança
-deste arquivo só avisa se a PR tiver o rótulo `regua-aprovada`, posto pelo dono) e pelo
+deste arquivo só avisa se a PR tiver o rótulo `regua-aprovada`, e teste ou asserção que sai só avisa com `testes-aprovados`, os dois
+postos pelo dono) e pelo
 `gitleaks` (sempre com `--redact`, para o valor do segredo não aparecer no log).
 
 ## Regras com número
