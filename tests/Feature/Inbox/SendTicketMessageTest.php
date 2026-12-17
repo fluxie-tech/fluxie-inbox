@@ -113,6 +113,35 @@ class SendTicketMessageTest extends TestCase
         $this->assertSame(DeliveryStatus::SENT, $farewell->fresh()?->delivery_status);
     }
 
+    public function test_aviso_criado_no_mesmo_instante_do_encerramento_sai(): void
+    {
+        Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);
+        $closedAt = now()->subMinute()->startOfSecond();
+        $this->ticket->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => $closedAt]);
+        $warning = app(OutgoingMessages::class)->create($this->ticket, null, 'Encerramos o atendimento.', MessageOrigin::BOT, autoReply: true);
+        Message::query()->whereKey($warning->id)->update(['created_at' => $closedAt]);
+
+        app(SendTicketMessage::class)->deliver($warning->refresh());
+
+        $this->assertSame(DeliveryStatus::SENT, $warning->fresh()?->delivery_status);
+    }
+
+    public function test_a_linha_entra_na_janela_do_eco_antes_da_chamada_ao_waha(): void
+    {
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'Segue o orcamento');
+        $this->travel(5)->minutes();
+        $touchedAt = null;
+        Http::fake(function ($request) use ($message, &$touchedAt) {
+            $touchedAt ??= Message::query()->whereKey($message->id)->value('updated_at');
+
+            return Http::response(['id' => self::SENT_ID], 201);
+        });
+
+        app(SendTicketMessage::class)->deliver($message);
+
+        $this->assertEqualsWithDelta(now()->timestamp, strtotime((string) $touchedAt), 2);
+    }
+
     public function test_aviso_do_encerramento_automatico_sai_se_o_chamado_segue_aberto(): void
     {
         Http::fake(['*/api/sendText' => Http::response(['id' => self::SENT_ID], 201)]);

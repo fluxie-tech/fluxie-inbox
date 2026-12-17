@@ -190,6 +190,20 @@ class RestoreProgressTest extends TestCase
         $this->assertSame($expected, (new RestoreProgress)->stage(['status' => $status, 'steps' => $steps]));
     }
 
+    public function test_estado_torto_no_cache_volta_a_idle_e_passo_torto_e_descartado(): void
+    {
+        $whole = ['status' => 'running', 'title' => 'T', 'steps' => [], 'message' => ''];
+
+        foreach (['lixo', array_diff_key($whole, ['message' => 1]), [...$whole, 'steps' => 'lixo']] as $broken) {
+            Cache::put('restore:state', $broken);
+            $this->assertSame('idle', (new RestoreProgress)->get()['status']);
+        }
+
+        $good = ['key' => 'a', 'label' => 'A', 'state' => 'done'];
+        Cache::put('restore:state', [...$whole, 'steps' => [$good, 'texto', ['label' => 'B', 'state' => 'done'], ['key' => 'c', 'state' => 'done'], ['key' => 'd', 'label' => 'D'], [...$good, 'key' => 5]]]);
+        $this->assertSame([$good], (new RestoreProgress)->get()['steps']);
+    }
+
     public function test_um_estado_que_expirou_no_cache_volta_a_idle(): void
     {
         (new RestoreProgress)->begin('Restaurando o banco', ['inspect']);

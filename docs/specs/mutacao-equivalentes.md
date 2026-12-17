@@ -94,3 +94,10 @@ Nota: `BackupReview.php:39` e `RestoreSource.php:34, 76, 115` deixaram de ser eq
 
 - BotEngine.php:144 (ReturnRemoval do `return;` em `advance`): sem ele, `settle` recebe o passo NEXT e o `match` cai no `default => null`; nada muda. A forma com `else` mataria o mutante, mas o PHPMD (ElseExpression) a recusa.
 - BotSimulator.php:47 (ReturnRemoval do `return $this->finish(...)` depois de `deliver`): `deliver` tira a sessão de ACTIVE e `BotEngine::reply` devolve logo no começo nesse caso; o `finish` final dá o mesmo estado. Mesma razão para não usar `else`.
+
+## Onda 4 (rodada 50025840965, 17/12)
+
+- FlowGraph.php:44 IncrementInteger/DecrementInteger/Coalesce em `'x' => $node['x'] ?? 0, 'y' => $node['y'] ?? 0` (mutantes 5 a 10): layout cosmético, só a posição do bloco no editor; nada no motor lê `x` nem `y` (o único leitor de `node()` é o FlowValidator, que só compara com nulo). Fixar coordenada seria teste frágil (decisão do dono pendente).
+- FlowGraph.php:44 ArrayItemRemoval do `'id'`: o id já é a chave de `$nodes` e `ids()` usa `array_keys`; `node()` só é lido pelo FlowValidator para comparar com nulo, e `type()` e `data()` leem `type` e `data`; ninguém lê `['id']` dentro do bloco.
+- SendTicketMessage.php:43 MethodCallRemoval (`$ticket->setRelation('channel', $channel)`): só evita uma segunda consulta do canal em `Presence::before`, que sem a relação carregada faz `$ticket->channel()->firstOrFail()` e obtém a mesma linha; estado e chamadas ao WAHA idênticos (muda só a contagem de consultas; testar isso seria teste frágil).
+- SendTicketMessage.php:75 MethodCallRemoval (`$ticket->unsetRelation('channel')`): só evita que o `refresh()` de `recordOutbound` recarregue o canal junto; o chamado e o canal gravados e os eventos disparados são os mesmos (muda só a contagem de consultas).

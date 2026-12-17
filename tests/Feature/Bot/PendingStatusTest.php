@@ -11,6 +11,7 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Services\Bot\BotEntry;
 use App\Services\Inbox\SlaClock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -32,6 +33,16 @@ class PendingStatusTest extends TestCase
         $this->channel = Channel::factory()->create();
         $this->vendas = Sector::factory()->create(['name' => 'Vendas']);
         $this->financeiro = Sector::factory()->create(['name' => 'Financeiro']);
+    }
+
+    public function test_mensagem_de_ate_5_minutos_ainda_e_recente(): void
+    {
+        $entry = app(BotEntry::class);
+
+        $now = now();
+
+        $this->assertTrue($entry->isFresh($now->copy()->subSeconds(300), $now));
+        $this->assertFalse($entry->isFresh($now->copy()->subSeconds(301), $now));
     }
 
     private function attendant(?Sector $sector = null, bool $canTransfer = false): User
