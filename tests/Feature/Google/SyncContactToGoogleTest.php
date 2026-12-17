@@ -8,12 +8,14 @@ use App\Models\GoogleConnection;
 use App\Services\Google\ContactToPerson;
 use App\Services\Google\SyncContactToGoogle;
 use App\Settings\GoogleSettings;
+use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SyncContactToGoogleTest extends TestCase
@@ -32,10 +34,7 @@ class SyncContactToGoogleTest extends TestCase
 
     private function connect(GoogleConnectionStatus $status = GoogleConnectionStatus::CONNECTED): void
     {
-        GoogleConnection::query()->create([
-            'account_email' => 'fluxie@gmail.com', 'access_token' => 'tok', 'refresh_token' => 'ref',
-            'expires_at' => now()->addHour(), 'status' => $status, 'connected_at' => now(),
-        ]);
+        GoogleConnectionFactory::new()->create(['status' => $status]);
     }
 
     /** @return array<string, mixed> */
@@ -96,6 +95,16 @@ class SyncContactToGoogleTest extends TestCase
             ->map(fn (array $pair): Request => $pair[0])->values()->all();
     }
 
+    /** @return list<string> o texto de cada busca de contato enviada ao Google, em ordem ('' é o aquecimento) */
+    private function searchQueries(): array
+    {
+        return array_map(function (Request $r): string {
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+            return (string) $q['query'];
+        }, $this->sent(':searchContacts'));
+    }
+
     public function test_inelegivel_conectado_registra_a_tentativa_mas_a_chave_desligada_nao(): void
     {
         $this->connect();
@@ -111,6 +120,7 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertNotNull($stuck->fresh()?->google_attempted_at);
         $this->assertEquals($stuckUpdatedAt, $stuck->fresh()?->updated_at, 'registrar a tentativa não mexe no updated_at');
         $this->assertNull($off->fresh()?->google_attempted_at);
+        Http::assertNothingSent();
     }
 
     public function test_pula_sem_conexao_sem_edicao_ou_sem_como_ser_achado(): void
@@ -135,12 +145,7 @@ class SyncContactToGoogleTest extends TestCase
 
         $this->assertSame('created', $this->sync($contact));
 
-        $queries = array_map(function (Request $r): string {
-            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
-
-            return (string) $q['query'];
-        }, $this->sent(':searchContacts'));
-        $this->assertSame(['', self::PHONE, '16997524950', '97524950', 'maria@silva.com.br'], $queries);
+        $this->assertSame(['', self::PHONE, '16997524950', '97524950', 'maria@silva.com.br'], $this->searchQueries());
         $this->assertCount(1, $this->sent(':createContact'));
         $fresh = $contact->fresh();
         $this->assertSame('people/c9', $fresh?->google_resource_name);
@@ -149,6 +154,8 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertNotNull($fresh?->google_attempted_at);
         $this->assertNull($fresh?->google_error);
         $this->assertSame(64, strlen((string) $fresh?->google_payload_hash));
+        $this->assertNotNull($fresh?->google_pulled_at);
+        $this->assertSame('Maria Silva', $fresh->name);
     }
 
     /** @param array<string, mixed> $attributes */
@@ -195,16 +202,6 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertNull($fresh?->google_payload_hash);
     }
 
-    public function test_chave_desligada_pula_o_automatico_e_nao_chama_o_google(): void
-    {
-        $this->connect();
-        Http::fake();
-
-        $this->assertSame('skipped', $this->sync($this->auto()));
-
-        Http::assertNothingSent();
-    }
-
     public function test_depois_de_ligado_a_edicao_manual_do_automatico_ligado_e_enviada(): void
     {
         $this->connect();
@@ -220,8 +217,7 @@ class SyncContactToGoogleTest extends TestCase
 
         $patch = $this->sent(':updateContact', 'PATCH');
         $this->assertCount(1, $patch);
-        parse_str((string) parse_url($patch[0]->url(), PHP_URL_QUERY), $query);
-        $this->assertSame('names,phoneNumbers', $query['updatePersonFields'], 'só ligado, sem PATCH antes: o que o app não tem o Google mantém');
+        $this->assertSame(['names', 'phoneNumbers'], $this->mask($patch[0]), 'só ligado, sem PATCH antes: o que o app não tem o Google mantém');
     }
 
     public function test_automatico_que_foi_editado_antes_do_primeiro_envio_segue_o_caminho_editado(): void
@@ -323,19 +319,6 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('created', $this->sync($contact->fresh() ?? $contact));
     }
 
-    public function test_criado_grava_google_pulled_at_e_mantem_o_nome(): void
-    {
-        $this->connect();
-        $this->fakeGoogle();
-        $contact = $this->contact();
-
-        $this->assertSame('created', $this->sync($contact));
-
-        $fresh = $contact->fresh();
-        $this->assertNotNull($fresh?->google_pulled_at);
-        $this->assertSame('Maria Silva', $fresh?->name);
-    }
-
     public function test_adocao_de_editado_traz_antes_do_patch_e_grava_o_hash_do_enviado(): void
     {
         $this->connect();
@@ -351,9 +334,7 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('Acme Google', $fresh->company);
         $this->assertSame('maria@google.com', $fresh->email);
         $this->assertSame(app(ContactToPerson::class)->hash(app(ContactToPerson::class)->map($fresh)), $fresh->google_payload_hash);
-        $patch = $this->sent(':updateContact', 'PATCH')[0];
-        parse_str((string) parse_url($patch->url(), PHP_URL_QUERY), $query);
-        $this->assertSame('names,phoneNumbers', $query['updatePersonFields'], 'o que veio do Google já é igual lá');
+        $this->assertSame(['names', 'phoneNumbers'], $this->mask($this->sent(':updateContact', 'PATCH')[0]), 'o que veio do Google já é igual lá');
     }
 
     public function test_adocao_com_a_chave_desligada_nao_aplica_nada(): void
@@ -385,8 +366,7 @@ class SyncContactToGoogleTest extends TestCase
 
         $patch = $this->sent(':updateContact', 'PATCH');
         $this->assertCount(1, $patch);
-        parse_str((string) parse_url($patch[0]->url(), PHP_URL_QUERY), $query);
-        $this->assertSame('names,phoneNumbers', $query['updatePersonFields']);
+        $this->assertSame(['names', 'phoneNumbers'], $this->mask($patch[0]));
         foreach (['emailAddresses', 'addresses', 'birthdays', 'urls', 'organizations', 'biographies'] as $field) {
             $this->assertArrayNotHasKey($field, $patch[0]->data());
         }
@@ -534,11 +514,7 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertCount(0, $this->sent(':createContact'));
         $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
         $this->assertArrayNotHasKey('phoneNumbers', $this->patchBody());
-        $this->assertSame(['', 'maria@silva.com.br'], array_map(function (Request $r): string {
-            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
-
-            return (string) $q['query'];
-        }, $this->sent(':searchContacts')), 'sem telefone do WhatsApp, só o e-mail é buscado');
+        $this->assertSame(['', 'maria@silva.com.br'], $this->searchQueries(), 'sem telefone do WhatsApp, só o e-mail é buscado');
     }
 
     public function test_prefixo_nao_e_igualdade(): void
@@ -556,12 +532,7 @@ class SyncContactToGoogleTest extends TestCase
         $this->fakeGoogle();
         $this->sync($this->contact(['wa_id' => '14155551234@c.us']));
 
-        $queries = array_map(function (Request $r): string {
-            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
-
-            return (string) $q['query'];
-        }, $this->sent(':searchContacts'));
-        $this->assertSame(['', '+14155551234', '55551234'], $queries);
+        $this->assertSame(['', '+14155551234', '55551234'], $this->searchQueries());
     }
 
     public function test_acha_o_telefone_salvo_sem_55_e_sem_o_nono_digito(): void
@@ -596,12 +567,7 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('created', $this->sync($this->contact()));
         $this->assertSame('updated', $this->sync($this->contact(['wa_id' => '5516991112222@c.us'])));
 
-        $warmups = array_filter($this->sent(':searchContacts'), function (Request $r): bool {
-            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
-
-            return $q['query'] === '';
-        });
-        $this->assertCount(1, $warmups);
+        $this->assertCount(1, array_filter($this->searchQueries(), fn (string $query): bool => $query === ''));
         Sleep::assertSequence([Sleep::for(3)->seconds()]);
     }
 
@@ -614,9 +580,7 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('updated', $this->sync($contact));
 
         $this->assertCount(0, $this->sent(':createContact'));
-        $patch = $this->sent(':updateContact', 'PATCH')[0];
-        parse_str((string) parse_url($patch->url(), PHP_URL_QUERY), $query);
-        $this->assertSame('names,phoneNumbers', $query['updatePersonFields'], 'sem organizations, e-mail etc.: o app não tem, o Google mantém');
+        $this->assertSame(['names', 'phoneNumbers'], $this->mask($this->sent(':updateContact', 'PATCH')[0]), 'sem organizations, e-mail etc.: o app não tem, o Google mantém');
         $this->assertSame('people/c1', $contact->fresh()?->google_resource_name);
     }
 
@@ -679,9 +643,7 @@ class SyncContactToGoogleTest extends TestCase
 
         $this->assertSame('updated', $this->sync($contact));
 
-        $patch = $this->sent(':updateContact', 'PATCH')[0];
-        parse_str((string) parse_url($patch->url(), PHP_URL_QUERY), $query);
-        $this->assertSame('names,phoneNumbers', $query['updatePersonFields']);
+        $this->assertSame(['names', 'phoneNumbers'], $this->mask($this->sent(':updateContact', 'PATCH')[0]));
         $this->assertSame('E2', $contact->fresh()?->google_etag);
     }
 
@@ -928,12 +890,19 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('novo', GoogleConnection::query()->firstOrFail()->access_token);
     }
 
-    public function test_401_com_falha_passageira_do_refresh_nao_pede_nova_autorizacao(): void
+    /**
+     * O Google recusa o token (401) e a renovação não resolve: só a revogação ou um 401 depois de renovar pedem nova autorização;
+     * uma falha passageira do refresh não.
+     *
+     * @param  array<string, mixed>  $refresh
+     */
+    #[DataProvider('renovacoesQueNaoResolvem')]
+    public function test_401_sem_renovacao_que_resolva(int $refreshStatus, array $refresh, ?string $error, GoogleConnectionStatus $connection): void
     {
         $this->connect();
-        Http::fake(function (Request $request) {
+        Http::fake(function (Request $request) use ($refreshStatus, $refresh) {
             if (str_contains($request->url(), 'oauth2.googleapis.com')) {
-                return Http::response([], 500);
+                return Http::response($refresh, $refreshStatus);
             }
 
             return str_contains($request->url(), ':createContact') ? Http::response(['error' => ['code' => 401]], 401) : Http::response([], 200);
@@ -943,91 +912,47 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertSame('failed', $this->sync($contact));
 
         $fresh = $contact->fresh();
-        $this->assertSame('unavailable', $fresh?->google_error);
+        if ($error !== null) {
+            $this->assertSame($error, $fresh?->google_error);
+        }
         $this->assertNotNull($fresh?->google_attempted_at);
-        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->firstOrFail()->status);
+        $this->assertSame($connection, GoogleConnection::query()->firstOrFail()->status);
     }
 
-    public function test_401_que_persiste_depois_de_renovar_pede_nova_autorizacao(): void
+    /** @return array<string, array{int, array<string, mixed>, ?string, GoogleConnectionStatus}> */
+    public static function renovacoesQueNaoResolvem(): array
+    {
+        return [
+            'falha passageira do refresh não pede nova autorização' => [500, [], 'unavailable', GoogleConnectionStatus::CONNECTED],
+            '401 que persiste depois de renovar pede nova autorização' => [200, ['access_token' => 'novo', 'expires_in' => 3600], 'unauthorized', GoogleConnectionStatus::NEEDS_REAUTH],
+            'autorização revogada pede nova autorização' => [400, ['error' => 'invalid_grant'], null, GoogleConnectionStatus::NEEDS_REAUTH],
+        ];
+    }
+
+    /** @param  array<string, mixed>|string  $body */
+    #[DataProvider('errosDoGoogle')]
+    public function test_erro_do_google_na_criacao_vira_o_motivo_e_so_pede_autorizacao_quando_deve(int $status, array|string $body, string $error, GoogleConnectionStatus $connection): void
     {
         $this->connect();
-        Http::fake(function (Request $request) {
-            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
-                return Http::response(['access_token' => 'novo', 'expires_in' => 3600], 200);
-            }
-
-            return str_contains($request->url(), ':createContact') ? Http::response(['error' => ['code' => 401]], 401) : Http::response([], 200);
-        });
+        $this->fakeGoogle(['create' => Http::response($body, $status)]);
         $contact = $this->contact();
 
         $this->assertSame('failed', $this->sync($contact));
 
-        $this->assertSame('unauthorized', $contact->fresh()?->google_error);
-        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, GoogleConnection::query()->firstOrFail()->status);
-    }
-
-    public function test_401_com_a_autorizacao_revogada_pede_nova_autorizacao(): void
-    {
-        $this->connect();
-        Http::fake(function (Request $request) {
-            if (str_contains($request->url(), 'oauth2.googleapis.com')) {
-                return Http::response(['error' => 'invalid_grant'], 400);
-            }
-
-            return str_contains($request->url(), ':createContact') ? Http::response(['error' => ['code' => 401]], 401) : Http::response([], 200);
-        });
-
-        $this->assertSame('failed', $this->sync($this->contact()));
-
-        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, GoogleConnection::query()->firstOrFail()->status);
-    }
-
-    public function test_403_comum_de_um_contato_nao_desconecta_a_conta(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['create' => Http::response(['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED']], 403)]);
-        $contact = $this->contact();
-
-        $this->assertSame('failed', $this->sync($contact));
-
-        $this->assertSame('forbidden', $contact->fresh()?->google_error);
+        $this->assertSame($error, $contact->fresh()?->google_error);
         $this->assertNotNull($contact->fresh()?->google_attempted_at);
-        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->firstOrFail()->status);
+        $this->assertSame($connection, GoogleConnection::query()->firstOrFail()->status);
     }
 
-    public function test_403_por_escopo_insuficiente_pede_nova_autorizacao(): void
+    /** @return array<string, array{int, array<string, mixed>|string, string, GoogleConnectionStatus}> */
+    public static function errosDoGoogle(): array
     {
-        $this->connect();
-        $this->fakeGoogle(['create' => Http::response(['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]]], 403)]);
-        $contact = $this->contact();
-
-        $this->assertSame('failed', $this->sync($contact));
-
-        $this->assertSame('insufficient_scope', $contact->fresh()?->google_error);
-        $this->assertSame(GoogleConnectionStatus::NEEDS_REAUTH, GoogleConnection::query()->firstOrFail()->status);
-    }
-
-    public function test_api_desligada_nao_derruba_a_conexao(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['create' => Http::response(['error' => ['code' => 403, 'details' => [['reason' => 'SERVICE_DISABLED']]]], 403)]);
-        $contact = $this->contact();
-
-        $this->assertSame('failed', $this->sync($contact));
-
-        $this->assertSame('api_disabled', $contact->fresh()?->google_error);
-        $this->assertSame(GoogleConnectionStatus::CONNECTED, GoogleConnection::query()->firstOrFail()->status);
-    }
-
-    public function test_429_persistente_vira_falha_rate_limited(): void
-    {
-        $this->connect();
-        $this->fakeGoogle(['create' => Http::response('', 429)]);
-        $contact = $this->contact();
-
-        $this->assertSame('failed', $this->sync($contact));
-
-        $this->assertSame('rate_limited', $contact->fresh()?->google_error);
+        return [
+            '403 comum de um contato não desconecta a conta' => [403, ['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED']], 'forbidden', GoogleConnectionStatus::CONNECTED],
+            '403 por escopo insuficiente pede nova autorização' => [403, ['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]]], 'insufficient_scope', GoogleConnectionStatus::NEEDS_REAUTH],
+            'API desligada não derruba a conexão' => [403, ['error' => ['code' => 403, 'details' => [['reason' => 'SERVICE_DISABLED']]]], 'api_disabled', GoogleConnectionStatus::CONNECTED],
+            '429 persistente vira rate_limited' => [429, '', 'rate_limited', GoogleConnectionStatus::CONNECTED],
+        ];
     }
 
     public function test_falha_do_google_vai_para_o_log_com_o_motivo_que_ele_devolveu(): void
@@ -1076,17 +1001,6 @@ class SyncContactToGoogleTest extends TestCase
         $this->assertNull($contact->fresh()?->google_error);
     }
 
-    public function test_sem_token_utilizavel_falha_sem_chamar_o_google(): void
-    {
-        $this->connect(GoogleConnectionStatus::NEEDS_REAUTH);
-        Http::fake();
-        $contact = $this->contact();
-
-        $this->assertSame('skipped', $this->sync($contact));
-
-        Http::assertNothingSent();
-    }
-
     /**
      * @param  list<array<string, string>>  $phones
      * @return array<string, mixed>
@@ -1105,30 +1019,50 @@ class SyncContactToGoogleTest extends TestCase
         return $patch[0]->data();
     }
 
-    public function test_adocao_soma_os_telefones_do_google_aos_do_app_sem_apagar_nenhum(): void
+    /**
+     * @param  list<array<string, string>>  $googlePhones
+     * @param  array<string, mixed>  $contact
+     * @param  list<array<string, string>>  $expected
+     */
+    #[DataProvider('somaDeTelefones')]
+    public function test_adocao_soma_os_telefones_do_google_aos_do_app_sem_apagar_nenhum(array $googlePhones, array $contact, array $expected): void
     {
         $this->connect();
-        $google = $this->personWithPhones([['value' => '+551130001111', 'type' => 'work'], ['value' => self::PHONE]]);
+        $google = $this->personWithPhones($googlePhones);
         $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
 
-        $this->assertSame('updated', $this->sync($this->contact(['phone2' => '11 97777-6666'])));
+        $this->assertSame('updated', $this->sync($this->contact($contact)));
 
-        $this->assertSame(
-            [['value' => '+551130001111', 'type' => 'work'], ['value' => self::PHONE], ['value' => '11 97777-6666']],
-            $this->patchBody()['phoneNumbers'],
-        );
-        $this->assertSame('Maria Silva', $this->patchBody()['names'][0]['unstructuredName']);
+        $body = $this->patchBody();
+        $this->assertSame($expected, $body['phoneNumbers']);
+        $this->assertSame('Maria Silva', $body['names'][0]['unstructuredName']);
     }
 
-    public function test_telefone_do_app_que_o_google_ja_tem_nao_duplica_com_ou_sem_55_e_nono_digito(): void
+    /** @return array<string, array{list<array<string, string>>, array<string, mixed>, list<array<string, string>>}> */
+    public static function somaDeTelefones(): array
     {
-        $this->connect();
-        $google = $this->personWithPhones([['value' => '+551177776666'], ['value' => self::PHONE]]);
-        $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
-
-        $this->assertSame('updated', $this->sync($this->contact(['phone2' => '(11) 97777-6666'])));
-
-        $this->assertSame([['value' => '+551177776666'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
+        return [
+            'soma o do app sem apagar nenhum' => [
+                [['value' => '+551130001111', 'type' => 'work'], ['value' => self::PHONE]],
+                ['phone2' => '11 97777-6666'],
+                [['value' => '+551130001111', 'type' => 'work'], ['value' => self::PHONE], ['value' => '11 97777-6666']],
+            ],
+            'o do app que o Google já tem não duplica, com ou sem 55 e nono dígito' => [
+                [['value' => '+551177776666'], ['value' => self::PHONE]],
+                ['phone2' => '(11) 97777-6666'],
+                [['value' => '+551177776666'], ['value' => self::PHONE]],
+            ],
+            'estrangeiro e fixo de dez dígitos do Google ficam junto com o do app' => [
+                [['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]],
+                [],
+                [['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]],
+            ],
+            'curto demais para ter DDI conta pelos dígitos digitados e não duplica' => [
+                [['value' => '12345'], ['value' => self::PHONE]],
+                ['phone2' => '12345'],
+                [['value' => '12345'], ['value' => self::PHONE]],
+            ],
+        ];
     }
 
     public function test_contato_ja_espelhado_editado_no_app_tambem_soma_os_telefones(): void
@@ -1143,28 +1077,6 @@ class SyncContactToGoogleTest extends TestCase
         $body = $this->patchBody();
         $this->assertSame([['value' => '+551130001111', 'type' => 'home'], ['value' => self::PHONE]], $body['phoneNumbers']);
         $this->assertSame('Maria Souza', $body['names'][0]['unstructuredName']);
-    }
-
-    public function test_telefone_estrangeiro_e_fixo_de_dez_digitos_do_google_ficam_junto_com_o_do_app(): void
-    {
-        $this->connect();
-        $google = $this->personWithPhones([['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]]);
-        $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
-
-        $this->assertSame('updated', $this->sync($this->contact()));
-
-        $this->assertSame([['value' => '+1 415 555 1234'], ['value' => '(16) 3322-1100'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
-    }
-
-    public function test_telefone_curto_demais_para_ter_ddi_conta_pelos_digitos_digitados_e_nao_duplica(): void
-    {
-        $this->connect();
-        $google = $this->personWithPhones([['value' => '12345'], ['value' => self::PHONE]]);
-        $this->fakeGoogle(['search' => [self::PHONE => [$google]], 'get' => Http::response($google, 200)]);
-
-        $this->assertSame('updated', $this->sync($this->contact(['phone2' => '12345'])));
-
-        $this->assertSame([['value' => '12345'], ['value' => self::PHONE]], $this->patchBody()['phoneNumbers']);
     }
 
     public function test_retry_de_conflito_leva_os_telefones_da_leitura_nova(): void

@@ -8,6 +8,7 @@ use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Settings\GoogleSettings;
 use Carbon\Carbon;
+use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -28,10 +29,7 @@ class PullFromGoogleJobTest extends TestCase
 
         Sleep::fake();
         GoogleSettings::setAutoCreate(true);
-        GoogleConnection::query()->create([
-            'account_email' => 'fluxie@gmail.com', 'access_token' => 'tok', 'refresh_token' => 'ref',
-            'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now(),
-        ]);
+        GoogleConnectionFactory::new()->create();
     }
 
     /** @param array<string, mixed> $attributes */

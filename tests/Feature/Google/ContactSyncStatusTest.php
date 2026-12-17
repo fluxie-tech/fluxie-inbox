@@ -2,11 +2,10 @@
 
 namespace Tests\Feature\Google;
 
-use App\Enums\GoogleConnectionStatus;
 use App\Models\Contact;
-use App\Models\GoogleConnection;
 use App\Services\Google\ContactSyncStatus;
 use App\Settings\GoogleSettings;
+use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,10 +17,7 @@ class ContactSyncStatusTest extends TestCase
     {
         parent::setUp();
 
-        GoogleConnection::query()->create([
-            'account_email' => 'fluxie@gmail.com', 'access_token' => 'tok', 'refresh_token' => 'ref',
-            'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now(),
-        ]);
+        GoogleConnectionFactory::new()->create();
     }
 
     /** @param array<string, mixed> $attributes */

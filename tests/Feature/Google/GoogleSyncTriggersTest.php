@@ -10,12 +10,12 @@ use App\Jobs\PullFromGoogleJob;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Channel;
 use App\Models\Contact;
-use App\Models\GoogleConnection;
 use App\Models\User;
 use App\Models\WahaEvent;
 use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\ResolveContact;
 use App\Settings\GoogleSettings;
+use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,10 +34,7 @@ class GoogleSyncTriggersTest extends TestCase
 
     private function connect(GoogleConnectionStatus $status = GoogleConnectionStatus::CONNECTED): void
     {
-        GoogleConnection::query()->create([
-            'account_email' => 'fluxie@gmail.com', 'access_token' => 'tok', 'refresh_token' => 'ref',
-            'expires_at' => now()->addHour(), 'status' => $status, 'connected_at' => now(),
-        ]);
+        GoogleConnectionFactory::new()->create(['status' => $status]);
     }
 
     /** @param array<string, mixed> $attributes */

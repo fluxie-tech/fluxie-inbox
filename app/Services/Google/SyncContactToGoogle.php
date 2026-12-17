@@ -20,9 +20,6 @@ class SyncContactToGoogle
     /** Um envio nunca passa disto, contando desde antes do refresh do token (15 s), as chamadas, as esperas e a renovação; o job tem 110 s. */
     private const DEADLINE_SECONDS = 90;
 
-    /** O tempo limite do refresh em `GoogleAccount`: só se renova com este tempo de sobra. */
-    private const RENEW_SECONDS = 15;
-
     public function __construct(private readonly GoogleAccount $account, private readonly ContactToPerson $mapper, private readonly GoogleToContact $puller, private readonly GoogleContactFinder $finder) {}
 
     public function __invoke(Contact $contact): string
@@ -106,21 +103,7 @@ class SyncContactToGoogle
      */
     private function pushRenewingOnce(string $token, Contact $contact, array $person, bool $auto, CarbonInterface $deadline): array
     {
-        try {
-            return $this->push(new PeopleClient($token, $this->accountEmail(), $deadline), $contact, $person, $auto);
-        } catch (GooglePeopleException $e) {
-            if ($e->reason !== 'unauthorized') {
-                throw $e;
-            }
-
-            if (now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
-                throw new GooglePeopleException('unavailable');
-            }
-
-            $renewed = $this->account->renew() ?? throw new GooglePeopleException('unavailable');
-
-            return $this->push(new PeopleClient($renewed, $this->accountEmail(), $deadline), $contact, $person, $auto);
-        }
+        return $this->account->withRenewal($token, $deadline, fn (string $t): array => $this->push(new PeopleClient($t, $this->accountEmail(), $deadline), $contact, $person, $auto));
     }
 
     /**

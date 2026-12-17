@@ -30,9 +30,6 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
     // Prazo único das chamadas e esperas: cabe no `timeout` do job, como no envio.
     private const DEADLINE_SECONDS = 90;
 
-    // O tempo limite do refresh em `GoogleAccount`: só se renova com este tempo de sobra.
-    private const RENEW_SECONDS = 15;
-
     public int $tries = 1;
 
     public int $timeout = 110;
@@ -108,23 +105,8 @@ class PullFromGoogleJob implements ShouldBeUnique, ShouldQueue
         $deadline = now()->addSeconds(self::DEADLINE_SECONDS);
 
         try {
-            try {
-                return (new PeopleClient($token, $email, $deadline))->batchGet($names);
-            } catch (GooglePeopleException $e) {
-                // O token pareceu válido e o Google recusou: renova uma vez.
-                if ($e->reason !== 'unauthorized') {
-                    throw $e;
-                }
-
-                // Sem tempo ou sem token novo (falha passageira do refresh) não é revogação: só tenta de novo na próxima rodada.
-                if (now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
-                    throw new GooglePeopleException('unavailable');
-                }
-
-                $renewed = $account->renew() ?? throw new GooglePeopleException('unavailable');
-
-                return (new PeopleClient($renewed, $email, $deadline))->batchGet($names);
-            }
+            // Sem tempo ou sem token novo é só tentar de novo na próxima rodada.
+            return $account->withRenewal($token, $deadline, fn (string $t): array => (new PeopleClient($t, $email, $deadline))->batchGet($names));
         } catch (GooglePeopleException $e) {
             Log::warning('Google: passada de leitura falhou', ['reason' => $e->reason]);
 
