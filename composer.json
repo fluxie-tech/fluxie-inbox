@@ -30,8 +30,8 @@
         "fakerphp/faker": "^1.24",
         "infection/infection": "^0.35.16",
         "larastan/larastan": "^3.9",
-        "laravel-lang/lang": "^15.37",
-        "laravel-lang/publisher": "^16.8",
+        "laravel-lang/lang": "^20.5",
+        "laravel-lang/publisher": "^20.5",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
         "laravel/pint": "^1.27",
@@ -161,16 +161,6 @@
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true,
-        "audit": {
-            "ignore-abandoned": [
-                "dragon-code/contracts",
-                "dragon-code/pretty-array",
-                "dragon-code/support",
-                "laravel-lang/native-country-names",
-                "laravel-lang/native-currency-names",
-                "laravel-lang/native-locale-names"
-            ]
-        },
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true,

@@ -30,6 +30,8 @@
 @fluxAppearance
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
+{{-- shortcut: fora do app.css porque o lightningcss 1.33 (minificação do build) não conhece o pseudo-elemento e avisa a cada build; volta para o app.css, ao lado do .vt-talk-list, quando ele conhecer. Corta a bolha que anima dentro da conversa (view-transition-group: contain, só no Chromium). --}}
+<style>::view-transition-group-children(talk-list) { overflow: clip; }</style>
 @stack('head')
 
 @if (auth()->check() && ! ($semFila ?? false))
