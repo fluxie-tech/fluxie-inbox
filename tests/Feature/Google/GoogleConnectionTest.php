@@ -9,6 +9,7 @@ use App\Models\GoogleConnection;
 use App\Models\User;
 use App\Services\Google\GoogleAccount;
 use Closure;
+use Database\Factories\GoogleConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
@@ -38,14 +39,7 @@ class GoogleConnectionTest extends TestCase
 
     private function connection(array $override = []): GoogleConnection
     {
-        return GoogleConnection::query()->create(array_replace([
-            'account_email' => 'fluxie@gmail.com',
-            'access_token' => 'access-1',
-            'refresh_token' => 'refresh-1',
-            'expires_at' => now()->addHour(),
-            'status' => GoogleConnectionStatus::CONNECTED,
-            'connected_at' => now(),
-        ], $override));
+        return GoogleConnectionFactory::new()->create($override + ['access_token' => 'access-1', 'refresh_token' => 'refresh-1']);
     }
 
     public function test_quem_nao_e_admin_recebe_403_nas_tres_rotas(): void
@@ -299,10 +293,7 @@ class GoogleConnectionTest extends TestCase
     /** Conexão que já existia antes do deploy: a conta atual está salva, mas o último e-mail lembrado ainda não. */
     private function legacyConnection(): void
     {
-        GoogleConnection::query()->create([
-            'account_email' => 'antiga@gmail.com', 'access_token' => 'a', 'refresh_token' => 'r',
-            'expires_at' => now()->addHour(), 'status' => GoogleConnectionStatus::CONNECTED, 'connected_at' => now(),
-        ]);
+        GoogleConnectionFactory::new()->create(['account_email' => 'antiga@gmail.com', 'access_token' => 'a', 'refresh_token' => 'r']);
     }
 
     public function test_conexao_antiga_sem_ultimo_email_reconectar_a_mesma_conta_nao_zera(): void

@@ -2,10 +2,7 @@
 
 namespace App\Services\Waha;
 
-use App\Enums\ChannelStatus;
 use App\Models\Channel;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * Liga em cada sessão o app `brazilian-phone-numbers` do WAHA: ele normaliza o nono dígito e consulta o número no WhatsApp
@@ -15,6 +12,8 @@ use Throwable;
  */
 class WahaPhoneNumbers
 {
+    use AppliesToWorkingChannels;
+
     private const CONFIG = [
         'strict' => true,
         'lookup' => true,
@@ -59,31 +58,8 @@ class WahaPhoneNumbers
         return true;
     }
 
-    public function applyQuietly(Channel $channel): void
+    protected function failureMessage(): string
     {
-        try {
-            $this->apply($channel);
-        } catch (Throwable $e) {
-            Log::warning('Não foi possível aplicar o app de números brasileiros no WAHA.', ['channel' => $channel->id, 'error' => $e->getMessage()]);
-        }
-    }
-
-    /** @return array{applied: int, unchanged: int, failed: int} */
-    public function applyAll(): array
-    {
-        $result = ['applied' => 0, 'unchanged' => 0, 'failed' => 0];
-
-        $channels = Channel::query()->where('active', true)->where('status', ChannelStatus::WORKING)->get();
-
-        foreach ($channels as $channel) {
-            try {
-                $result[$this->apply($channel) ? 'applied' : 'unchanged']++;
-            } catch (Throwable $e) {
-                $result['failed']++;
-                Log::warning('Não foi possível aplicar o app de números brasileiros no WAHA.', ['channel' => $channel->id, 'error' => $e->getMessage()]);
-            }
-        }
-
-        return $result;
+        return 'Não foi possível aplicar o app de números brasileiros no WAHA.';
     }
 }

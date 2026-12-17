@@ -10,6 +10,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PeopleClientTest extends TestCase
@@ -244,18 +245,28 @@ class PeopleClientTest extends TestCase
         $this->assertSame([], $this->client()->searchContacts('x'));
     }
 
-    public function test_etag_velho_vira_conflict(): void
+    /** @param  array<string, mixed>  $error */
+    #[DataProvider('erros')]
+    public function test_erro_do_google_vira_o_motivo_da_excecao(int $status, array $error, string $reason, bool $update = false): void
     {
-        Http::fake(['*' => Http::response(['error' => ['code' => 400, 'status' => 'FAILED_PRECONDITION', 'message' => 'etag']], 400)]);
+        Http::fake(['*' => Http::response(['error' => ['code' => $status] + $error], $status)]);
 
-        $this->failsWith('conflict', fn () => $this->client()->updateContact(new GooglePerson('people/c1', 'E1', [], []), [], ['names']));
+        $this->failsWith($reason, fn () => $update
+            ? $this->client()->updateContact(new GooglePerson('people/c1', 'E1', [], []), [], ['names'])
+            : $this->client()->createContact([]));
     }
 
-    public function test_outros_400_viram_bad_request(): void
+    /** @return array<string, array{int, array<string, mixed>, string, 3?: bool}> */
+    public static function erros(): array
     {
-        Http::fake(['*' => Http::response(['error' => ['code' => 400, 'status' => 'INVALID_ARGUMENT']], 400)]);
-
-        $this->failsWith('bad_request', fn () => $this->client()->createContact([]));
+        return [
+            'etag velho vira conflict' => [400, ['status' => 'FAILED_PRECONDITION', 'message' => 'etag'], 'conflict', true],
+            'outros 400 viram bad_request' => [400, ['status' => 'INVALID_ARGUMENT'], 'bad_request'],
+            '401 vira unauthorized' => [401, ['status' => 'UNAUTHENTICATED'], 'unauthorized'],
+            '403 com serviço desligado vira api_disabled' => [403, ['status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'SERVICE_DISABLED']]], 'api_disabled'],
+            '403 por escopo insuficiente vira insufficient_scope' => [403, ['status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]], 'insufficient_scope'],
+            '403 comum vira forbidden' => [403, ['status' => 'PERMISSION_DENIED'], 'forbidden'],
+        ];
     }
 
     public function test_a_excecao_guarda_o_motivo_do_google_so_em_detail_e_nunca_na_mensagem(): void
@@ -301,34 +312,6 @@ class PeopleClientTest extends TestCase
         } catch (GooglePeopleException $e) {
             $this->assertLessThanOrEqual(500, mb_strlen((string) $e->detail));
         }
-    }
-
-    public function test_401_vira_unauthorized(): void
-    {
-        Http::fake(['*' => Http::response(['error' => ['code' => 401, 'status' => 'UNAUTHENTICATED']], 401)]);
-
-        $this->failsWith('unauthorized', fn () => $this->client()->createContact([]));
-    }
-
-    public function test_403_com_servico_desligado_vira_api_disabled(): void
-    {
-        Http::fake(['*' => Http::response(['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'SERVICE_DISABLED']]]], 403)]);
-
-        $this->failsWith('api_disabled', fn () => $this->client()->createContact([]));
-    }
-
-    public function test_403_por_escopo_insuficiente_vira_insufficient_scope(): void
-    {
-        Http::fake(['*' => Http::response(['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED', 'details' => [['reason' => 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']]]], 403)]);
-
-        $this->failsWith('insufficient_scope', fn () => $this->client()->createContact([]));
-    }
-
-    public function test_403_comum_vira_forbidden(): void
-    {
-        Http::fake(['*' => Http::response(['error' => ['code' => 403, 'status' => 'PERMISSION_DENIED']], 403)]);
-
-        $this->failsWith('forbidden', fn () => $this->client()->createContact([]));
     }
 
     public function test_429_com_retry_after_espera_e_repete(): void

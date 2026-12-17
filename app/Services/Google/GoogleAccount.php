@@ -6,6 +6,8 @@ use App\Enums\GoogleConnectionStatus;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
 use App\Settings\GoogleSettings;
+use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -17,6 +19,9 @@ class GoogleAccount
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
     private const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+
+    /** O tempo limite do refresh: só se renova depois de um 401 com este tempo de sobra. */
+    private const RENEW_SECONDS = 15;
 
     /** Renova com folga: um token que vence no meio de uma chamada falharia. */
     private const REFRESH_MARGIN_SECONDS = 60;
@@ -106,6 +111,32 @@ class GoogleAccount
         $connection = $this->current();
 
         return $connection?->status === GoogleConnectionStatus::CONNECTED ? $this->refresh($connection) : null;
+    }
+
+    /**
+     * 401 com um token que parecia válido (revogado, relógio, rotação): renova uma vez e repete `$call` com o token novo.
+     * Sem tempo ou sem token novo (falha passageira do refresh) não é revogação: vira `unavailable`.
+     *
+     * @template T
+     *
+     * @param  Closure(string): T  $call
+     * @return T
+     */
+    public function withRenewal(string $token, CarbonInterface $deadline, Closure $call): mixed
+    {
+        try {
+            return $call($token);
+        } catch (GooglePeopleException $e) {
+            if ($e->reason !== 'unauthorized') {
+                throw $e;
+            }
+
+            if (now()->addSeconds(self::RENEW_SECONDS)->greaterThan($deadline)) {
+                throw new GooglePeopleException('unavailable');
+            }
+
+            return $call($this->renew() ?? throw new GooglePeopleException('unavailable'));
+        }
     }
 
     /** O acesso foi recusado pelo Google: só uma nova autorização resolve. */

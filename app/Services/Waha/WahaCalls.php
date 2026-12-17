@@ -2,11 +2,8 @@
 
 namespace App\Services\Waha;
 
-use App\Enums\ChannelStatus;
 use App\Models\Channel;
 use App\Settings\CallSettings;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * Aplica a recusa de ligações em cada sessão pelo app `calls` do WAHA. Gravar (POST/PUT) reinicia a sessão por alguns
@@ -15,6 +12,8 @@ use Throwable;
  */
 class WahaCalls
 {
+    use AppliesToWorkingChannels;
+
     /** @return bool `true` quando escreveu no WAHA, `false` quando já estava como deveria */
     public function apply(Channel $channel): bool
     {
@@ -68,31 +67,8 @@ class WahaCalls
         return true;
     }
 
-    public function applyQuietly(Channel $channel): void
+    protected function failureMessage(): string
     {
-        try {
-            $this->apply($channel);
-        } catch (Throwable $e) {
-            Log::warning('Não foi possível aplicar a recusa de ligações no WAHA.', ['channel' => $channel->id, 'error' => $e->getMessage()]);
-        }
-    }
-
-    /** @return array{applied: int, unchanged: int, failed: int} */
-    public function applyAll(): array
-    {
-        $result = ['applied' => 0, 'unchanged' => 0, 'failed' => 0];
-
-        $channels = Channel::query()->where('active', true)->where('status', ChannelStatus::WORKING)->get();
-
-        foreach ($channels as $channel) {
-            try {
-                $result[$this->apply($channel) ? 'applied' : 'unchanged']++;
-            } catch (Throwable $e) {
-                $result['failed']++;
-                Log::warning('Não foi possível aplicar a recusa de ligações no WAHA.', ['channel' => $channel->id, 'error' => $e->getMessage()]);
-            }
-        }
-
-        return $result;
+        return 'Não foi possível aplicar a recusa de ligações no WAHA.';
     }
 }
