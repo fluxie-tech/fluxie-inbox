@@ -46,6 +46,26 @@ class NodeDataTest extends TestCase
 
     }
 
+    /** Sem o cast o retorno int receberia 2.9, e o PHP avisa da perda de precisão (a mutação reprova aviso). */
+    public function test_int_de_fracao_devolve_int_sem_depreciacao(): void
+    {
+        $avisos = [];
+        set_error_handler(function (int $level, string $message) use (&$avisos): bool {
+            $avisos[] = $message;
+
+            return true;
+        });
+
+        try {
+            $int = (new NodeData(['k' => 2.9]))->int('k');
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame(2, $int);
+        $this->assertSame([], $avisos);
+    }
+
     public function test_list_devolve_lista_reindexada(): void
     {
         $this->assertSame([1, 2], (new NodeData(['k' => ['a' => 1, 'b' => 2]]))->list('k'));
