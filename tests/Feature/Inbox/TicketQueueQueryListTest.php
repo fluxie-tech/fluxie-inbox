@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -34,7 +33,7 @@ class TicketQueueQueryListTest extends TestCase
 
         $this->mine = Sector::factory()->create();
         $this->other = Sector::factory()->create();
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->me->sectors()->attach($this->mine);
 
         $this->make('pendente', TicketStatus::PENDENTE, $this->other, 'Zeferino Pendente');

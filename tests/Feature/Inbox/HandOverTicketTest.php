@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Actions\Inbox\HandOverTicket;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TicketQueued;
 use App\Events\TicketUpdated;
 use App\Models\BotSession;
@@ -40,12 +39,12 @@ class HandOverTicketTest extends TestCase
         $this->channel = Channel::factory()->create();
         $this->vendas = Sector::factory()->create(['name' => 'Vendas']);
         $this->financeiro = Sector::factory()->create(['name' => 'Financeiro']);
-        $this->supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->supervisor = User::factory()->supervisor()->create();
     }
 
     private function attendant(Sector ...$sectors): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $user->sectors()->attach(array_map(fn (Sector $s): int => $s->id, $sectors));
 
         return $user;

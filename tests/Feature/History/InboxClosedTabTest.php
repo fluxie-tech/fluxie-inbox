@@ -5,7 +5,6 @@ namespace Tests\Feature\History;
 use App\Enums\ClosedReason;
 use App\Enums\TagScope;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
@@ -38,7 +37,7 @@ class InboxClosedTabTest extends TestCase
 
         $this->channel = Channel::factory()->create();
         $this->mine = Sector::factory()->create();
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
         $this->agent->sectors()->attach($this->mine);
     }
 

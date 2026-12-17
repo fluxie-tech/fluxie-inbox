@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Actions\Backup\RunManualBackup;
-use App\Enums\UserRole;
 use App\Livewire\Settings\Backups;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -34,17 +33,12 @@ class BackupsPageTest extends TestCase
         config(['app.display_timezone' => 'America/Sao_Paulo']);
     }
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     public function test_so_admin_entra(): void
     {
         $this->get('/configuracoes/backups')->assertRedirect('/login');
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/configuracoes/backups')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/configuracoes/backups')->assertForbidden();
-        $this->actingAs($this->admin())->get('/configuracoes/backups')->assertOk();
+        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/backups')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/configuracoes/backups')->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/backups')->assertOk();
     }
 
     public function test_lista_mostra_nome_tipo_data_tamanho_e_total(): void
@@ -52,7 +46,7 @@ class BackupsPageTest extends TestCase
         Storage::disk('backups')->put('dimetal-2026-11-12-0215-diario.dump', str_repeat('a', 1_500_000));
         Storage::disk('backups')->put('dimetal-2026-11-12-1000-manual.dump', str_repeat('b', 500_000));
 
-        Livewire::actingAs($this->admin())->test(Backups::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)
             ->assertSee('dimetal-2026-11-12-0215-diario.dump')
             ->assertSee('dimetal-2026-11-12-1000-manual.dump')
             ->assertSee('Diário')
@@ -68,7 +62,7 @@ class BackupsPageTest extends TestCase
         Storage::disk('backups')->put('fluxie-2026-11-16-0300-antes-v0.3.0.dump', 'x');
         Storage::disk('backups')->put('fluxie-2026-11-15-0300-diario.dump', 'x');
 
-        $html = Livewire::actingAs($this->admin())->test(Backups::class)
+        $html = Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)
             ->assertSee('fluxie-2026-11-16-0300-antes-v0.3.0.dump')
             ->assertSee('feito na 0.3.0')
             ->assertSee('fluxie-2026-11-15-0300-diario.dump')
@@ -79,7 +73,7 @@ class BackupsPageTest extends TestCase
 
     public function test_estado_vazio_sem_backups(): void
     {
-        Livewire::actingAs($this->admin())->test(Backups::class)->assertSee('Nenhum backup ainda');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->assertSee('Nenhum backup ainda');
     }
 
     public function test_mostra_ultimo_sucesso_e_ultimo_erro_sem_senha(): void
@@ -88,21 +82,21 @@ class BackupsPageTest extends TestCase
         BackupStatus::recordSuccess();
         BackupStatus::recordFailure('pg_dump falhou (código 1): conexão recusada');
 
-        Livewire::actingAs($this->admin())->test(Backups::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)
             ->assertSee('12/11/2026 02:15')
             ->assertSee('pg_dump falhou (código 1): conexão recusada');
     }
 
     public function test_sem_backup_bom_mostra_nunca(): void
     {
-        Livewire::actingAs($this->admin())->test(Backups::class)->assertSee('Nunca');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->assertSee('Nunca');
     }
 
     public function test_fazer_agora_enfileira_o_comando_manual_sem_rodar_no_request(): void
     {
         Queue::fake();
 
-        Livewire::actingAs($this->admin())->test(Backups::class)->call('runNow')->assertSee('Backup em andamento');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->call('runNow')->assertSee('Backup em andamento');
 
         // Fila `history`: o worker dela tem timeout de 900 s; na `default` (120 s) um dump longo mataria o worker inteiro.
         Queue::assertPushed(QueuedCommand::class, fn (QueuedCommand $job): bool => $job->queue === 'history');
@@ -115,7 +109,7 @@ class BackupsPageTest extends TestCase
         $disk->shouldReceive('files')->andThrow(new RuntimeException('credencial recusada'));
         Storage::set('backups', $disk);
 
-        Livewire::actingAs($this->admin())->test(Backups::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)
             ->assertOk()
             ->assertSee('Não foi possível ler o bucket de backups')
             ->assertDontSee('credencial recusada')
@@ -126,7 +120,7 @@ class BackupsPageTest extends TestCase
     public function test_quem_nao_e_admin_nao_executa(): void
     {
         Queue::fake();
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
 
         Livewire::actingAs($supervisor)->test(Backups::class)->assertForbidden();
 
@@ -137,7 +131,7 @@ class BackupsPageTest extends TestCase
     {
         Queue::fake();
 
-        Livewire::actingAs($this->admin())->test(Backups::class)->call('runNow')
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->call('runNow')
             ->assertSee('Backup em andamento');
 
         $this->assertTrue((new ManualBackupState)->isRunning());
@@ -148,7 +142,7 @@ class BackupsPageTest extends TestCase
         Queue::fake();
         (new ManualBackupState)->markStarted();
 
-        Livewire::actingAs($this->admin())->test(Backups::class)->call('runNow')->assertSee('Já há um backup em andamento');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->call('runNow')->assertSee('Já há um backup em andamento');
 
         Queue::assertNothingPushed();
     }
@@ -157,7 +151,7 @@ class BackupsPageTest extends TestCase
     {
         (new ManualBackupState)->markFinished('dimetal-2026-11-12-1000-manual.dump', null);
 
-        Livewire::actingAs($this->admin())->test(Backups::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)
             ->assertSee('Backup concluído: dimetal-2026-11-12-1000-manual.dump');
         // É o que desliga o polling da tela.
         $this->assertFalse((new ManualBackupState)->isRunning());
@@ -167,7 +161,7 @@ class BackupsPageTest extends TestCase
     {
         (new ManualBackupState)->markFinished(null, 'pg_dump falhou (código 1).');
 
-        Livewire::actingAs($this->admin())->test(Backups::class)->assertSee('O backup manual falhou')->assertSee('pg_dump falhou (código 1).');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->assertSee('O backup manual falhou')->assertSee('pg_dump falhou (código 1).');
     }
 
     public function test_fazer_agora_e_recusado_durante_uma_restauracao(): void
@@ -175,7 +169,7 @@ class BackupsPageTest extends TestCase
         Queue::fake();
         app(RestoreProgress::class)->begin('Restaurando o banco', ['inspect']);
 
-        Livewire::actingAs($this->admin())->test(Backups::class)->call('runNow')->assertSee('restauração em andamento');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)->call('runNow')->assertSee('restauração em andamento');
 
         Queue::assertNothingPushed();
         $this->assertFalse((new ManualBackupState)->isRunning());
@@ -187,7 +181,7 @@ class BackupsPageTest extends TestCase
         Queue::fake();
         app(RestoreProgress::class)->begin('Zerando o sistema', ['reset-down'], 'reset');
 
-        Livewire::actingAs($this->admin())->test(Backups::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Backups::class)
             ->call('runNow')
             ->assertSet('problem', 'Há um zerar do sistema em andamento; espere ele terminar para fazer um backup.');
 
@@ -203,7 +197,7 @@ class BackupsPageTest extends TestCase
         Event::listen(CacheHit::class, function (CacheHit $event) use (&$reads): void {
             $reads += $event->key === 'restore:state' ? 1 : 0;
         });
-        $this->actingAs($this->admin());
+        $this->actingAs(User::factory()->admin()->create());
 
         (new Backups)->runNow(app(RunManualBackup::class));
 
@@ -213,7 +207,7 @@ class BackupsPageTest extends TestCase
     public function test_fazer_agora_grava_a_auditoria_so_quando_enfileira(): void
     {
         Queue::fake();
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
 
         $page = Livewire::actingAs($admin)->test(Backups::class)->call('runNow');
         $page->call('runNow')->assertSee('Já há um backup em andamento');

@@ -28,7 +28,7 @@ class SectorsCrudTest extends TestCase
 
     private function page(): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Sectors::class);
+        return Livewire::actingAs(User::factory()->admin()->create())->test(Sectors::class);
     }
 
     /** @return array<string, mixed> */

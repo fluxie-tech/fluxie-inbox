@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use App\Notifications\BackupFailed;
 use App\Services\Backup\BackupCatalog;
@@ -121,8 +120,8 @@ class RunBackupTest extends TestCase
         $this->travelTo('2026-11-12 05:15:00');
         $this->fakePgDump(dumpExit: 1, dumpStderr: 'pg_dump: erro: conexão recusada');
         $catalog = new BackupCatalog;
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $admin = User::factory()->admin()->create();
+        $supervisor = User::factory()->supervisor()->create();
 
         foreach (range(1, 8) as $daysAgo) {
             Storage::disk('backups')->put($catalog->name(BackupKind::Diario, CarbonImmutable::now()->subDays($daysAgo)), 'x');

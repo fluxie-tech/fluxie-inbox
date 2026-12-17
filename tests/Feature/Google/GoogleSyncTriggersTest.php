@@ -6,7 +6,6 @@ use App\Actions\Contacts\CreateContact;
 use App\Actions\Contacts\SaveContact;
 use App\Actions\Contacts\SyncPendingContacts;
 use App\Enums\GoogleConnectionStatus;
-use App\Enums\UserRole;
 use App\Jobs\PullFromGoogleJob;
 use App\Jobs\SyncContactToGoogleJob;
 use App\Models\Channel;
@@ -244,7 +243,7 @@ class GoogleSyncTriggersTest extends TestCase
         $provider->shouldReceive('user')->andReturn($user);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
 
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/configuracoes/google/callback?code=abc');
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc');
 
         $this->assertQueuedFor($waiting);
     }

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Contacts;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -36,7 +35,7 @@ class ContactCardDataTest extends TestCase
     private function scene(): array
     {
         $sector = Sector::factory()->create();
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent = User::factory()->create();
         $agent->sectors()->attach($sector);
 
         return [Contact::factory()->create(), Channel::factory()->create(), $sector, $agent];

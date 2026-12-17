@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TicketUpdated;
 use App\Livewire\Alerts\Bell;
 use App\Livewire\Inbox\Inbox;
@@ -34,7 +33,7 @@ class NoteMentionTest extends TestCase
 
     private function attendant(Sector $sector): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $user->sectors()->attach($sector);
 
         return $user;
@@ -42,7 +41,7 @@ class NoteMentionTest extends TestCase
 
     private function writer(): User
     {
-        return User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        return User::factory()->supervisor()->create();
     }
 
     /** @param  list<int>  $ids */
@@ -55,7 +54,7 @@ class NoteMentionTest extends TestCase
     {
         Notification::fake();
         $me = $this->writer();
-        $maria = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Maria']);
+        $maria = User::factory()->supervisor()->create(['name' => 'Maria']);
         $ticket = $this->ticket($me);
 
         $this->save($me, $ticket, 'Oi @Maria, vê isso', [$maria->id]);
@@ -76,11 +75,11 @@ class NoteMentionTest extends TestCase
         $other = Sector::factory()->create();
         $me = $this->writer();
         $ticket = $this->ticket($me, TicketStatus::EM_ATENDIMENTO, $sector);
-        $valid = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $valid = User::factory()->create();
         $valid->sectors()->attach($sector);
-        $blind = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $blind = User::factory()->create();
         $blind->sectors()->attach($other);
-        $inactive = User::factory()->create(['role' => UserRole::SUPERVISOR, 'active' => false]);
+        $inactive = User::factory()->supervisor()->create(['active' => false]);
 
         $this->save($me, $ticket, 'nota', [$me->id, $blind->id, $inactive->id, 999999, $valid->id, $valid->id]);
 
@@ -94,8 +93,8 @@ class NoteMentionTest extends TestCase
     {
         Notification::fake();
         $me = $this->writer();
-        $zeca = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Zeca']);
-        $ana = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Ana']);
+        $zeca = User::factory()->supervisor()->create(['name' => 'Zeca']);
+        $ana = User::factory()->supervisor()->create(['name' => 'Ana']);
 
         $this->save($me, $this->ticket($me), 'nota', [$zeca->id, $ana->id]);
 
@@ -127,14 +126,14 @@ class NoteMentionTest extends TestCase
         $b = Sector::factory()->create();
         $me = $this->writer();
         $users = [
-            'admin' => User::factory()->create(['role' => UserRole::ADMIN]),
-            'supervisor' => User::factory()->create(['role' => UserRole::SUPERVISOR]),
-            'inativo' => User::factory()->create(['role' => UserRole::SUPERVISOR, 'active' => false]),
+            'admin' => User::factory()->admin()->create(),
+            'supervisor' => User::factory()->supervisor()->create(),
+            'inativo' => User::factory()->supervisor()->create(['active' => false]),
             'do setor' => $this->attendant($a),
             'de outro setor' => $this->attendant($b),
-            'sem setor' => User::factory()->create(['role' => UserRole::ATENDENTE]),
+            'sem setor' => User::factory()->create(),
         ];
-        $users['responsavel'] = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $users['responsavel'] = User::factory()->create();
 
         $channel = Channel::factory()->create();
 
@@ -154,7 +153,7 @@ class NoteMentionTest extends TestCase
     {
         $me = $this->writer();
         $ticket = $this->ticket($me);
-        User::factory()->count(6)->create(['role' => UserRole::SUPERVISOR]);
+        User::factory()->count(6)->supervisor()->create();
 
         $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id);
         $list = $component->instance()->mentionable();
@@ -192,7 +191,7 @@ class NoteMentionTest extends TestCase
     {
         Notification::fake();
         $me = $this->writer();
-        $maria = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Maria']);
+        $maria = User::factory()->supervisor()->create(['name' => 'Maria']);
         $ticket = $this->ticket($me);
         $note = TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id, 'mentions' => [$maria->id]]);
         $service = app(TicketNoteTrash::class);
@@ -224,7 +223,7 @@ class NoteMentionTest extends TestCase
         Event::fake([TicketUpdated::class]);
         Notification::shouldReceive('send')->andThrow(new RuntimeException('falhou'));
         $me = $this->writer();
-        $maria = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Maria']);
+        $maria = User::factory()->supervisor()->create(['name' => 'Maria']);
         $ticket = $this->ticket($me);
 
         $component = Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)->set('draft', 'Oi @Maria')->call('saveNote', [$maria->id]);
@@ -259,7 +258,7 @@ class NoteMentionTest extends TestCase
     public function test_sino_mostra_a_mencao_com_texto_e_link_para_a_conversa(): void
     {
         $me = $this->writer();
-        $maria = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $maria = User::factory()->supervisor()->create();
         $ticket = $this->ticket($me);
         $note = TicketNote::factory()->create(['ticket_id' => $ticket->id, 'user_id' => $me->id]);
         $maria->notify(new NoteMention($note));

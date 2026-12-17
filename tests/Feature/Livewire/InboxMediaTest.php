@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Message;
@@ -27,7 +26,7 @@ class InboxMediaTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->create()->id,
             'status' => TicketStatus::EM_ATENDIMENTO,

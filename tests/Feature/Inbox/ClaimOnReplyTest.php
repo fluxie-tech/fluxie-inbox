@@ -50,7 +50,7 @@ class ClaimOnReplyTest extends TestCase
 
         $this->channel = Channel::factory()->connected()->create();
         $this->sector = Sector::factory()->create();
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->me->sectors()->attach($this->sector);
         $this->ticket = $this->waiting(['sector_id' => $this->sector->id]);
     }
@@ -79,7 +79,7 @@ class ClaimOnReplyTest extends TestCase
 
     private function maria(Ticket $ticket): User
     {
-        $maria = User::factory()->create(['name' => 'Maria Souza', 'role' => UserRole::ATENDENTE]);
+        $maria = User::factory()->create(['name' => 'Maria Souza']);
         // assert() some com zend.assertions=-1 (CI): a corrida precisa acontecer de fato.
         $this->assertTrue((new ClaimTicket)($ticket, $maria));
 
@@ -146,7 +146,7 @@ class ClaimOnReplyTest extends TestCase
     public function test_supervisor_e_admin_so_escrevem_em_ticket_alheio_depois_de_assumir(UserRole $role): void
     {
         $boss = User::factory()->create(['role' => $role]);
-        $paula = User::factory()->create(['name' => 'Paula Lima', 'role' => UserRole::ATENDENTE]);
+        $paula = User::factory()->create(['name' => 'Paula Lima']);
         $this->assertTrue((new ClaimTicket)($this->ticket, $paula));
 
         $component = $this->inbox($boss)->set('draft', 'oi')->call('send')
@@ -205,7 +205,7 @@ class ClaimOnReplyTest extends TestCase
 
     public function test_quem_nao_pode_assumir_nao_responde(): void
     {
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $other->sectors()->attach(Sector::factory()->create());
 
         $ticket = $this->waiting(['sector_id' => null]);
@@ -336,7 +336,7 @@ class ClaimOnReplyTest extends TestCase
     #[DataProvider('foreignSectorActions')]
     public function test_setor_alheio_em_aguardando_nao_usa_o_campo(string $action, int $status): void
     {
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $other->sectors()->attach(Sector::factory()->create());
         $ticket = $this->waiting(['sector_id' => null]);
         $component = Livewire::actingAs($other)->test(Inbox::class)->call('select', $ticket->id);

@@ -17,14 +17,9 @@ class GoogleAutoCreateSettingTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     public function test_admin_liga_e_desliga_e_a_auditoria_registra(): void
     {
-        $page = Livewire::actingAs($this->admin())->test(GoogleContacts::class)->assertSet('autoCreate', false);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class)->assertSet('autoCreate', false);
 
         $page->set('autoCreate', true);
         $this->assertTrue(GoogleSettings::autoCreate());
@@ -38,14 +33,14 @@ class GoogleAutoCreateSettingTest extends TestCase
 
     public function test_nao_admin_nao_altera_a_chave(): void
     {
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(GoogleContacts::class)->assertForbidden();
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(GoogleContacts::class)->assertForbidden();
 
         $this->assertFalse(GoogleSettings::autoCreate());
     }
 
     public function test_cada_atualizacao_da_chave_autoriza_de_novo(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         $page = Livewire::actingAs($admin)->test(GoogleContacts::class);
 
         $admin->update(['role' => UserRole::SUPERVISOR]);
@@ -71,7 +66,7 @@ class GoogleAutoCreateSettingTest extends TestCase
         Contact::factory()->create(['google_pulled_at' => now(), 'name_source' => 'whatsapp']);
         Contact::factory()->create(['name_source' => 'google']);
 
-        $page = Livewire::actingAs($this->admin())->test(GoogleContacts::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class);
 
         $this->assertSame(1, $page->viewData('autoCreated'));
         $this->assertSame(1, $page->viewData('pulled'));

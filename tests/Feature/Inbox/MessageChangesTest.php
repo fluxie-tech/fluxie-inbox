@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\MessageDirection;
-use App\Enums\UserRole;
 use App\Events\MessageStatusChanged;
 use App\Jobs\HandleWahaEvent;
 use App\Livewire\Inbox\Transcript;
@@ -225,7 +224,7 @@ class MessageChangesTest extends TestCase
     {
         app(ApplyMessageChange::class)->edited($this->edit('Texto corrigido'));
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+        Livewire::actingAs(User::factory()->admin()->create())
             ->test(Transcript::class, ['ticketId' => $this->ticket->id])
             ->assertSee('Texto corrigido')
             ->assertSee('Texto original');
@@ -400,7 +399,7 @@ class MessageChangesTest extends TestCase
     {
         $this->target->update(['revoked_at' => now(), 'direction' => MessageDirection::OUT]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+        Livewire::actingAs(User::factory()->admin()->create())
             ->test(Transcript::class, ['ticketId' => $this->ticket->id])
             ->assertSee('Mensagem apagada no celular')
             ->assertDontSee('apagada pelo cliente')
@@ -412,7 +411,7 @@ class MessageChangesTest extends TestCase
         $this->target->update(['revoked_at' => now(), 'edited_at' => now()]);
         MessageReaction::create(['message_id' => $this->target->id, 'by' => 'contact', 'emoji' => '👍', 'reacted_at' => now()]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+        Livewire::actingAs(User::factory()->admin()->create())
             ->test(Transcript::class, ['ticketId' => $this->ticket->id])
             ->assertSee('Texto original')
             ->assertSee('editada')

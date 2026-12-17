@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Alertas;
 
-use App\Enums\UserRole;
 use App\Livewire\Alerts\Bell;
 use App\Models\User;
 use App\Notifications\BackupRestored;
@@ -21,7 +20,7 @@ class BackupRestoredBellTest extends TestCase
 
     public function test_bell_mostra_banco_restaurado(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $admin->notify(new BackupRestored);
 
         $this->actingAs($admin);

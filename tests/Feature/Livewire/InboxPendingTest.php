@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -35,7 +34,7 @@ class InboxPendingTest extends TestCase
 
     private function attendant(Sector $sector): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => false]);
+        $user = User::factory()->create(['can_transfer' => false]);
         $user->sectors()->attach($sector);
 
         return $user;

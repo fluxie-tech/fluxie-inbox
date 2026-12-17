@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TicketQueued;
 use App\Models\BotSession;
 use App\Models\Channel;
@@ -70,7 +69,7 @@ class TransferDeadlockRetryTest extends TestCase
         Event::fake([TicketQueued::class]);
         $sector = Sector::factory()->create();
         $target = Sector::factory()->create();
-        User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        User::factory()->supervisor()->create();
         $ticket = $this->pendingTicket($sector);
         $this->deadlockOnFirstBotSessionUpdate();
 
@@ -87,7 +86,7 @@ class TransferDeadlockRetryTest extends TestCase
         Event::fake([TicketQueued::class]);
         $sector = Sector::factory()->create();
         $target = Sector::factory()->create();
-        User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        User::factory()->supervisor()->create();
         $ticket = $this->pendingTicket($sector);
         $thrown = false;
         $locks = 0;
@@ -116,7 +115,7 @@ class TransferDeadlockRetryTest extends TestCase
     {
         Notification::fake();
         $sector = Sector::factory()->create();
-        $actor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $actor = User::factory()->supervisor()->create();
         $person = User::factory()->create();
         $person->sectors()->attach($sector);
         $ticket = $this->pendingTicket($sector);
@@ -133,7 +132,7 @@ class TransferDeadlockRetryTest extends TestCase
     public function test_entregar_trava_a_sessao_do_bot_de_novo_quando_o_deadlock_vem_depois_do_refresh(): void
     {
         $sector = Sector::factory()->create();
-        $actor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $actor = User::factory()->supervisor()->create();
         $person = User::factory()->create();
         $person->sectors()->attach($sector);
         $ticket = $this->pendingTicket($sector);

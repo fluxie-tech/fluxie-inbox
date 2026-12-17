@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\SectorStatus;
-use App\Enums\UserRole;
 use App\Livewire\Automation\Index;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -27,7 +26,7 @@ class AutomationIndexTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->user = User::factory()->supervisor()->create();
     }
 
     private function page(): Testable
@@ -46,7 +45,7 @@ class AutomationIndexTest extends TestCase
 
     public function test_so_supervisor_e_admin_entram(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/automacao')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/automacao')->assertForbidden();
         $this->actingAs($this->user)->get('/automacao')->assertOk()->assertSee('Automação');
     }
 

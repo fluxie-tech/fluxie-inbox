@@ -28,8 +28,8 @@ class TicketPolicyTest extends TestCase
 
     public function test_atendente_ve_aguardando_e_os_proprios_mas_nao_os_de_outro(): void
     {
-        $a = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $b = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $a = User::factory()->create();
+        $b = User::factory()->create();
         $fila = $this->ticket(TicketStatus::AGUARDANDO);
         $meu = $this->ticket(TicketStatus::EM_ATENDIMENTO, $a);
         $dele = $this->ticket(TicketStatus::EM_ATENDIMENTO, $b);
@@ -42,8 +42,8 @@ class TicketPolicyTest extends TestCase
 
     public function test_supervisor_ve_tudo_e_inativo_nada(): void
     {
-        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $inativo = User::factory()->create(['role' => UserRole::ADMIN, 'active' => false]);
+        $sup = User::factory()->supervisor()->create();
+        $inativo = User::factory()->admin()->create(['active' => false]);
         $t = $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create());
 
         $this->assertTrue($sup->can('view', $t));
@@ -82,12 +82,12 @@ class TicketPolicyTest extends TestCase
 
     public function test_reply_nao_vale_para_ticket_sem_dono(): void
     {
-        $this->assertFalse(User::factory()->create(['role' => UserRole::ATENDENTE])->can('reply', $this->ticket(TicketStatus::AGUARDANDO)));
+        $this->assertFalse(User::factory()->create()->can('reply', $this->ticket(TicketStatus::AGUARDANDO)));
     }
 
     public function test_claim_so_sem_responsavel_e_nao_encerrado(): void
     {
-        $u = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $u = User::factory()->create();
 
         $this->assertTrue($u->can('claim', $this->ticket(TicketStatus::AGUARDANDO)));
         $this->assertFalse($u->can('claim', $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create())));
@@ -107,7 +107,7 @@ class TicketPolicyTest extends TestCase
     #[DataProvider('desfazedores')]
     public function test_undo_so_para_quem_fez_a_acao(bool $isActor, bool $active, bool $expected): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => $active]);
+        $user = User::factory()->create(['active' => $active]);
         $actor = $isActor ? $user : User::factory()->create();
         $event = TicketEvent::create(['ticket_id' => $this->ticket(TicketStatus::AGUARDANDO)->id, 'type' => 'closed', 'actor_user_id' => $actor->id]);
 
@@ -118,7 +118,7 @@ class TicketPolicyTest extends TestCase
     {
         $event = TicketEvent::create(['ticket_id' => $this->ticket(TicketStatus::AGUARDANDO)->id, 'type' => 'closed']);
 
-        $this->assertFalse(User::factory()->create(['role' => UserRole::ADMIN])->can('undo', $event));
+        $this->assertFalse(User::factory()->admin()->create()->can('undo', $event));
     }
 
     /** @return array<string, array{string, bool}> */
@@ -140,7 +140,7 @@ class TicketPolicyTest extends TestCase
     public function test_reopen_segue_a_regra_da_janela_do_par_e_do_setor(string $cenario, bool $expected): void
     {
         $vendas = $cenario === 'setor_desativado' ? Sector::factory()->desativado()->create() : Sector::factory()->create();
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => $cenario !== 'inativo']);
+        $user = User::factory()->create(['active' => $cenario !== 'inativo']);
 
         if ($cenario !== 'outro_setor') {
             $user->sectors()->attach($vendas->id);
@@ -164,7 +164,7 @@ class TicketPolicyTest extends TestCase
     {
         $this->freezeSecond(); // sem isto o instante do encerramento já ficou para trás e a janela 0 negaria por outro motivo
         AutoCloseSettings::save(['reopen_hours' => 0]);
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $ticket = $this->ticket(TicketStatus::ENCERRADO);
         $ticket->forceFill(['closed_at' => now(), 'closed_reason' => ClosedReason::MANUAL])->save();
 
@@ -173,19 +173,19 @@ class TicketPolicyTest extends TestCase
 
     public function test_close_pelo_responsavel_ou_supervisor(): void
     {
-        $dono = User::factory()->create(['role' => UserRole::ATENDENTE]);
-        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $dono = User::factory()->create();
+        $sup = User::factory()->supervisor()->create();
         $t = $this->ticket(TicketStatus::EM_ATENDIMENTO, $dono);
 
         $this->assertTrue($dono->can('close', $t));
         $this->assertTrue($sup->can('close', $t));
-        $this->assertFalse(User::factory()->create(['role' => UserRole::ATENDENTE])->can('close', $t));
+        $this->assertFalse(User::factory()->create()->can('close', $t));
     }
 
     /** Inativo não assume conversa da fila, mesmo podendo atender o setor. */
     public function test_claim_nega_usuario_inativo(): void
     {
-        $inativo = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => false]);
+        $inativo = User::factory()->create(['active' => false]);
 
         $this->assertFalse($inativo->can('claim', $this->ticket(TicketStatus::AGUARDANDO)));
     }
@@ -193,7 +193,7 @@ class TicketPolicyTest extends TestCase
     /** Canal apagado com a conversa aberta: o ticket em memória fica sem canal e a resposta é negada, sem erro. */
     public function test_reply_nega_quando_o_canal_foi_apagado(): void
     {
-        $dono = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $dono = User::factory()->create();
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $dono);
         Channel::query()->whereKey($ticket->channel_id)->delete();
 
@@ -203,7 +203,7 @@ class TicketPolicyTest extends TestCase
     /** Supervisor inativo não toma conversa de ninguém. */
     public function test_takeover_nega_supervisor_inativo(): void
     {
-        $inativo = User::factory()->create(['role' => UserRole::SUPERVISOR, 'active' => false]);
+        $inativo = User::factory()->supervisor()->create(['active' => false]);
 
         $this->assertFalse($inativo->can('takeover', $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create())));
     }
@@ -211,7 +211,7 @@ class TicketPolicyTest extends TestCase
     /** Só se toma conversa em atendimento: encerrada continua com o responsável, e nem supervisor a toma. */
     public function test_takeover_nega_conversa_encerrada_mesmo_com_responsavel(): void
     {
-        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $sup = User::factory()->supervisor()->create();
 
         $this->assertFalse($sup->can('takeover', $this->ticket(TicketStatus::ENCERRADO, User::factory()->create())));
     }

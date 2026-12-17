@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -35,12 +34,12 @@ class QueueSummaryTest extends TestCase
 
     private function page(?User $as = null): Testable
     {
-        return Livewire::actingAs($as ?? User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class);
+        return Livewire::actingAs($as ?? User::factory()->admin()->create())->test(Inbox::class);
     }
 
     public function test_resumo_mostra_aguardando_meus_e_o_ticket_com_o_sla_mais_perto(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $near = $this->ticket('2026-000001', ['sla_due_at' => now()->addMinutes(5)]);
         $this->ticket('2026-000002', ['sla_due_at' => now()->addMinutes(40)]);
         $this->ticket('2026-000003', ['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $admin->id, 'sla_due_at' => null, 'waiting_since' => null]);
@@ -62,7 +61,7 @@ class QueueSummaryTest extends TestCase
     {
         $vendas = Sector::factory()->create();
         $financeiro = Sector::factory()->create();
-        $attendant = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $attendant = User::factory()->create();
         $attendant->sectors()->attach($vendas);
 
         $visible = $this->ticket('2026-000001', ['sector_id' => $vendas->id, 'sla_due_at' => now()->addMinutes(40)]);

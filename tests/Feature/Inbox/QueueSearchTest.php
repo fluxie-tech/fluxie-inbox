@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -35,7 +34,7 @@ class QueueSearchTest extends TestCase
 
     private function page(?User $as = null): Testable
     {
-        return Livewire::actingAs($as ?? User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class);
+        return Livewire::actingAs($as ?? User::factory()->admin()->create())->test(Queue::class);
     }
 
     private function pair(): void
@@ -120,7 +119,7 @@ class QueueSearchTest extends TestCase
     {
         $vendas = Sector::factory()->create(['name' => 'Vendas']);
         $financeiro = Sector::factory()->create(['name' => 'Financeiro']);
-        $attendant = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $attendant = User::factory()->create();
         $attendant->sectors()->attach($vendas);
 
         $this->ticket('Maria Souza', '5516997524950@c.us', '2026-000029', sector: $vendas);

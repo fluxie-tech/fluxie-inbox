@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Message;
@@ -23,7 +22,7 @@ class InboxNotesTranscriptTest extends TestCase
     /** @return array{0: User, 1: Ticket} */
     private function mine(): array
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Ana Atendente']);
+        $me = User::factory()->create(['name' => 'Ana Atendente']);
         $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $me->id]);
 
         return [$me, $ticket];

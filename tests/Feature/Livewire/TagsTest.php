@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\TagColor;
 use App\Enums\TagScope;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TagsChanged;
 use App\Livewire\Inbox\Queue;
 use App\Livewire\Settings\Tags;
@@ -25,12 +24,12 @@ class TagsTest extends TestCase
 
     private function supervisor(): User
     {
-        return User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        return User::factory()->supervisor()->create();
     }
 
     public function test_so_supervisor_e_admin_configuram(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/configuracoes/etiquetas')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/configuracoes/etiquetas')->assertForbidden();
         $this->actingAs($this->supervisor())->get('/configuracoes/etiquetas')->assertOk();
     }
 
@@ -61,7 +60,7 @@ class TagsTest extends TestCase
 
     public function test_atendente_nao_abre_o_componente(): void
     {
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Tags::class)->assertForbidden();
+        Livewire::actingAs(User::factory()->create())->test(Tags::class)->assertForbidden();
     }
 
     public function test_cria_edita_e_apaga_removendo_os_dois_vinculos(): void

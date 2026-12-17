@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
@@ -33,7 +32,7 @@ class ContactLiveTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->user = User::factory()->admin()->create();
         $this->contact = Contact::factory()->create(['name' => 'Antigo']);
     }
 
@@ -145,7 +144,7 @@ class ContactLiveTest extends TestCase
     private function atendenteComEncerrado(int $closedDaysAgo): array
     {
         $sector = Sector::factory()->create();
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $user->sectors()->attach($sector);
         $ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create()->id,
@@ -176,7 +175,7 @@ class ContactLiveTest extends TestCase
 
     public function test_fila_ignora_contact_updated_de_ticket_de_setor_que_o_usuario_nao_ve(): void
     {
-        $inbox = Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Queue::class);
+        $inbox = Livewire::actingAs(User::factory()->create())->test(Queue::class);
         Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create()->id,
             'contact_id' => $this->contact->id,

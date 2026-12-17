@@ -6,7 +6,6 @@ use App\Actions\Inbox\CloseTicket;
 use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Sector;
@@ -39,9 +38,9 @@ class TicketEventBeforeTest extends TestCase
         $channel = Channel::factory()->create();
         $vendas = Sector::factory()->create();
         $financeiro = Sector::factory()->create();
-        $owner = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $owner = User::factory()->create();
         $owner->sectors()->attach([$vendas->id, $financeiro->id]);
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
         $other->sectors()->attach([$vendas->id, $financeiro->id]);
         $pausedAt = now()->subHour();
         $ticket = Ticket::factory()->create([

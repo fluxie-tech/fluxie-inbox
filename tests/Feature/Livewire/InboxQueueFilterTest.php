@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -31,7 +30,7 @@ class InboxQueueFilterTest extends TestCase
 
     private function page(): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Queue::class);
+        return Livewire::actingAs(User::factory()->admin()->create())->test(Queue::class);
     }
 
     public function test_filtro_por_etiqueta_do_contato_casa_pelo_contato_do_ticket(): void

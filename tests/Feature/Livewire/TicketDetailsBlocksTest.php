@@ -32,20 +32,15 @@ class TicketDetailsBlocksTest extends TestCase
         ]);
     }
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     private function inboxHtml(): string
     {
-        return Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $this->ticket(TicketStatus::AGUARDANDO)->id)->html();
+        return Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $this->ticket(TicketStatus::AGUARDANDO)->id)->html();
     }
 
     /** A linha do tempo só existe no painel do Histórico. */
     private function historyHtml(): string
     {
-        return Livewire::actingAs($this->admin())->test(History::class)->call('select', $this->ticket(TicketStatus::ENCERRADO)->id)->html();
+        return Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $this->ticket(TicketStatus::ENCERRADO)->id)->html();
     }
 
     /** @return array<string, string> rótulo => valor das linhas de um bloco do painel */
@@ -75,7 +70,7 @@ class TicketDetailsBlocksTest extends TestCase
             'sector_id' => $assigned ? Sector::factory()->create(['name' => 'Vendas'])->id : null,
             'assigned_user_id' => $assigned ? User::factory()->create(['name' => 'Paula Souza Lima'])->id : null,
         ])->save();
-        $html = Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)->html();
+        $html = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
 
         $this->assertSame([
             'Protocolo' => $ticket->protocol,
@@ -136,7 +131,7 @@ class TicketDetailsBlocksTest extends TestCase
         $ticket = $this->ticket($status);
         $ticket->forceFill([
             'sector_id' => $sector->id,
-            'assigned_user_id' => $isOwner ? $viewer->id : User::factory()->create(['role' => UserRole::ATENDENTE])->id,
+            'assigned_user_id' => $isOwner ? $viewer->id : User::factory()->create()->id,
         ])->save();
 
         // O estado que o componente entrega às duas telas (folha e menu ⋮ do cabeçalho).
@@ -159,7 +154,7 @@ class TicketDetailsBlocksTest extends TestCase
             $ticket = $this->ticket(TicketStatus::AGUARDANDO);
             $ticket->forceFill($attributes)->save();
 
-            return Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)->html();
+            return Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html();
         };
         $this->assertStringContainsString('Responder até', $sla(['waiting_since' => now()->subMinute(), 'sla_warn_at' => now()->addMinutes(30), 'sla_due_at' => now()->addHour()]));
         $this->assertStringContainsString('Responder até', $sla(['waiting_since' => now()->subMinutes(40), 'sla_warn_at' => now()->subMinute(), 'sla_due_at' => now()->addHour()]));
@@ -174,7 +169,7 @@ class TicketDetailsBlocksTest extends TestCase
     {
         $ticket = $this->ticket(TicketStatus::ENCERRADO);
         $ticket->forceFill(['waiting_since' => now()->subHours(2), 'sla_due_at' => now()->subHour()])->save();
-        $html = Livewire::actingAs($this->admin())->test(History::class)->call('select', $ticket->id)->html();
+        $html = Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $ticket->id)->html();
 
         $this->assertStringContainsString('Encerrado em', $html);
         $this->assertStringContainsString('Motivo', $html);
@@ -201,14 +196,14 @@ class TicketDetailsBlocksTest extends TestCase
     {
         $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'contact_id' => $contact->id, 'status' => TicketStatus::AGUARDANDO]);
 
-        return $this->panelRows(Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)->html(), 'details-contact');
+        return $this->panelRows(Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)->html(), 'details-contact');
     }
 
     public function test_painel_do_historico_mantem_o_bloco_ticket_com_encerrado_em_e_motivo(): void
     {
         $ticket = $this->ticket(TicketStatus::ENCERRADO);
         $ticket->forceFill(['close_summary' => 'Cliente atendido.'])->save();
-        $html = Livewire::actingAs($this->admin())->test(History::class)->call('select', $ticket->id)->html();
+        $html = Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $ticket->id)->html();
 
         $this->assertStringContainsString('Encerrado em', $html);
         $this->assertStringContainsString('Resumo do atendimento', $html);
@@ -227,8 +222,8 @@ class TicketDetailsBlocksTest extends TestCase
 
         $panel = fn (string $html): string => (string) preg_replace('/^.*?<aside[^>]*id="ticket-details".*?>/s', '', $html);
 
-        $inbox = Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $open->id)->html();
-        $history = Livewire::actingAs($this->admin())->test(History::class)->call('select', $closed->id)->html();
+        $inbox = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $open->id)->html();
+        $history = Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $closed->id)->html();
 
         $this->assertStringContainsString($contact->phoneLabel(), $panel($inbox));
         $this->assertStringContainsString($contact->phoneLabel(), $panel($history));
@@ -239,7 +234,7 @@ class TicketDetailsBlocksTest extends TestCase
         $ticket = $this->ticket(TicketStatus::AGUARDANDO);
         $ticket->tags()->attach(Tag::factory()->count(3)->sequence(['name' => 'Gama'], ['name' => 'Alfa'], ['name' => 'Beta'])->create());
 
-        Livewire::actingAs($this->admin())->test(Inbox::class)->call('select', $ticket->id)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)->call('select', $ticket->id)
             ->assertSee('Etiquetas')
             ->assertSeeInOrder(['Alfa', 'Beta', 'Gama']);
     }
@@ -249,7 +244,7 @@ class TicketDetailsBlocksTest extends TestCase
         $ticket = $this->ticket(TicketStatus::ENCERRADO);
         $ticket->tags()->attach(Tag::factory()->create(['name' => 'Alfa']));
 
-        Livewire::actingAs($this->admin())->test(History::class)->call('select', $ticket->id)->assertSee('Etiquetas')->assertSee('Alfa');
+        Livewire::actingAs(User::factory()->admin()->create())->test(History::class)->call('select', $ticket->id)->assertSee('Etiquetas')->assertSee('Alfa');
     }
 
     public function test_etiquetas_do_painel_ordenam_sem_diferenciar_maiuscula_nem_acento(): void
@@ -257,6 +252,6 @@ class TicketDetailsBlocksTest extends TestCase
         $ticket = $this->ticket(TicketStatus::AGUARDANDO);
         $ticket->tags()->attach(Tag::factory()->count(3)->sequence(['name' => 'Zeta'], ['name' => 'alfa'], ['name' => 'Árvore'])->create());
 
-        Livewire::actingAs($this->admin())->test(TicketTags::class, ['ticketId' => $ticket->id])->assertSeeInOrder(['alfa', 'Árvore', 'Zeta']);
+        Livewire::actingAs(User::factory()->admin()->create())->test(TicketTags::class, ['ticketId' => $ticket->id])->assertSeeInOrder(['alfa', 'Árvore', 'Zeta']);
     }
 }

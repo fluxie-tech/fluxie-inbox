@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Console;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use App\Notifications\BackupSkipped;
 use App\Services\Backup\BackupFile;
@@ -48,7 +47,7 @@ class BackupDatabaseCommandTest extends TestCase
     public function test_diario_com_lock_ocupado_alerta_os_admins(): void
     {
         Notification::fake();
-        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'active' => true]);
+        $admin = User::factory()->admin()->create(['active' => true]);
         $this->mock(RunBackup::class)->shouldReceive('__invoke')->once()->andReturn(null);
 
         $this->artisan('app:backup-database')->assertSuccessful();
@@ -59,7 +58,7 @@ class BackupDatabaseCommandTest extends TestCase
     public function test_manual_com_lock_ocupado_nao_alerta(): void
     {
         Notification::fake();
-        User::factory()->create(['role' => UserRole::ADMIN, 'active' => true]);
+        User::factory()->admin()->create(['active' => true]);
         $this->mock(RunBackup::class)->shouldReceive('__invoke')->once()->andReturn(null);
 
         $this->artisan('app:backup-database --manual')->assertSuccessful();

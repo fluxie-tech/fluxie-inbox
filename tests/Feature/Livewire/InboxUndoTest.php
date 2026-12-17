@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\CloseReason;
@@ -39,7 +38,7 @@ class InboxUndoTest extends TestCase
         $this->channel = Channel::factory()->connected()->create();
         $this->vendas = Sector::factory()->create(['name' => 'Vendas']);
         $this->financeiro = Sector::factory()->create(['name' => 'Financeiro']);
-        $this->me = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->me = User::factory()->supervisor()->create();
         $this->ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO);
     }
 

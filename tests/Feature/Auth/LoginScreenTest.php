@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,7 +41,7 @@ class LoginScreenTest extends TestCase
 
     public function test_login_cita_o_primeiro_nome_do_administrador(): void
     {
-        User::factory()->create(['name' => ' Jessé Pasqualin', 'role' => UserRole::ADMIN, 'active' => true]);
+        User::factory()->admin()->create(['name' => ' Jessé Pasqualin', 'active' => true]);
 
         $this->get('/login')
             ->assertOk()

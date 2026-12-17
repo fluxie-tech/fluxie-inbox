@@ -43,7 +43,7 @@ class HistoryPageTest extends TestCase
 
         $this->channel = Channel::factory()->create();
         $this->mine = Sector::factory()->create();
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
         $this->agent->sectors()->attach($this->mine);
     }
 
@@ -137,7 +137,7 @@ class HistoryPageTest extends TestCase
     public function test_o_cabecalho_do_historico_sem_setor_e_sem_responsavel_mostra_fila_geral_e_nao_atribuido(): void
     {
         $ticket = $this->closed('Joana', ['sector_id' => null, 'assigned_user_id' => null]);
-        $html = $this->headerHtml($ticket, User::factory()->create(['role' => UserRole::ADMIN]));
+        $html = $this->headerHtml($ticket, User::factory()->admin()->create());
 
         $this->assertStringContainsString('Fila geral', $this->node($html, 'header-sector')?->textContent ?? '');
         $this->assertStringContainsString('Não atribuído', $this->node($html, 'header-assignee')?->textContent ?? '');
@@ -266,12 +266,12 @@ class HistoryPageTest extends TestCase
     public function test_filtro_de_atendente_so_aparece_para_supervisor_e_admin(): void
     {
         $this->page()->assertDontSee('Atendente');
-        $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]))->assertSee('Atendente');
+        $this->page(User::factory()->supervisor()->create())->assertSee('Atendente');
     }
 
     public function test_selecionar_mostra_transcricao_eventos_e_resumo_sem_tentar_de_novo(): void
     {
-        $closer = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Marina Alves']);
+        $closer = User::factory()->create(['name' => 'Marina Alves']);
         $ticket = $this->closed('Joaquim', ['assigned_user_id' => $closer->id, 'close_reason_id' => $this->reasonId('Resolvido'), 'close_summary' => 'Cotacao aprovada pelo socio']);
         Message::factory()->for($ticket)->create(['body' => 'Pode fechar o pedido']);
         Message::factory()->for($ticket)->create([
@@ -335,7 +335,7 @@ class HistoryPageTest extends TestCase
 
             DB::flushQueryLog();
             DB::enableQueryLog();
-            $this->page(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+            $this->page(User::factory()->supervisor()->create());
             $total = count(DB::getQueryLog());
             DB::disableQueryLog();
 

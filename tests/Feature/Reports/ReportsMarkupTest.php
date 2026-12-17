@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Reports;
 
-use App\Enums\UserRole;
 use App\Livewire\Reports\Index;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -21,12 +20,12 @@ class ReportsMarkupTest extends TestCase
     {
         CompanySettings::save(['slaTargetPercent' => 85]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->assertViewHas('target', 85);
+        Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)->assertViewHas('target', 85);
     }
 
     private function page(): \DOMXPath
     {
-        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)->html();
+        $html = Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)->html();
 
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -41,7 +40,7 @@ class ReportsMarkupTest extends TestCase
 
     public function test_os_quatro_cartoes_e_os_paineis_aparecem_com_os_rotulos_novos(): void
     {
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)
             ->assertSee(['Atendimentos', 'Primeira resposta (mediana)', 'SLA cumprido', 'Sem resposta além do SLA', 'Aguardando resposta além do SLA', 'Volume por setor', 'Desempenho por atendente'])
             ->assertDontSee('Tickets abertos');
     }
@@ -65,7 +64,7 @@ class ReportsMarkupTest extends TestCase
 
     public function test_paineis_vazios_dizem_o_que_falta(): void
     {
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
             ->assertSeeText('Ninguém perto nem além do SLA agora.')
             ->assertSeeText('Nenhum ticket no período.')
             ->assertSeeText('Nenhum atendimento no período.');
@@ -76,7 +75,7 @@ class ReportsMarkupTest extends TestCase
         $sector = Sector::factory()->create(['name' => 'Comercial']);
         Ticket::factory()->for(Channel::factory()->connected()->create())->create(['sector_id' => $sector->id, 'opened_at' => now()]);
 
-        $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Index::class);
+        $screen = Livewire::actingAs(User::factory()->admin()->create())->test(Index::class);
 
         $screen->assertSeeText('Comercial: 1 · 100% do total');
     }

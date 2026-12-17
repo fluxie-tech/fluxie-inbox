@@ -7,7 +7,6 @@ use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
@@ -38,7 +37,7 @@ class OutboxResendTest extends TestCase
 
         Queue::fake();
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create()->id,
             'status' => TicketStatus::EM_ATENDIMENTO,
@@ -86,7 +85,7 @@ class OutboxResendTest extends TestCase
         $other = $this->failed(SendFailure::EXPIRED, ['author_user_id' => User::factory()->create()->id]);
 
         $this->assertSame('none', $this->service()->kind($other, $this->me));
-        $this->assertSame('safe', $this->service()->kind($other, User::factory()->create(['role' => UserRole::SUPERVISOR])));
+        $this->assertSame('safe', $this->service()->kind($other, User::factory()->supervisor()->create()));
     }
 
     public function test_toque_perdido_para_outro_nao_envia_de_novo(): void

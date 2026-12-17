@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -25,7 +24,7 @@ class InboxRenderRulesTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     /** @param  array<string, mixed>  $override */

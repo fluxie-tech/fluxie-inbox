@@ -44,16 +44,16 @@ class AuditPageTest extends TestCase
 
     public function test_supervisor_e_admin_entram_atendente_nao(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/auditoria')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/auditoria')->assertOk();
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/auditoria')->assertOk();
+        $this->actingAs(User::factory()->create())->get('/auditoria')->assertForbidden();
+        $this->actingAs(User::factory()->supervisor()->create())->get('/auditoria')->assertOk();
+        $this->actingAs(User::factory()->admin()->create())->get('/auditoria')->assertOk();
     }
 
     public function test_supervisor_nao_ve_a_aba_sistema_e_admin_ve(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/auditoria')
+        $this->actingAs(User::factory()->supervisor()->create())->get('/auditoria')
             ->assertDontSee('aria-label="Tipo de auditoria"', false)->assertDontSee(route('auditoria.sistema'));
-        $admin = $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/auditoria')
+        $admin = $this->actingAs(User::factory()->admin()->create())->get('/auditoria')
             ->assertSee(route('auditoria.sistema'));
         $this->assertMatchesRegularExpression(
             '#aria-label="Tipo de auditoria".*?href="'.preg_quote(route('auditoria'), '#').'"#s',
@@ -63,7 +63,7 @@ class AuditPageTest extends TestCase
 
     public function test_supervisor_ve_o_item_auditoria_no_menu(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $this->assertContains('auditoria', array_map(fn ($item) => $item->route, (new Navigation)->visible($supervisor)));
     }
 

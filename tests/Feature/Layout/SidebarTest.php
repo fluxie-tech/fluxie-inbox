@@ -42,7 +42,7 @@ class SidebarTest extends TestCase
     /** A Fila do menu é `lazy`: o que ela mostra (selos, ponto, nome) sai do componente carregado, não do HTML inicial da página. */
     private function queue(): \DOMXPath
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $this->actingAs(User::factory()->admin()->create());
 
         return $this->xpath(Livewire::test(QueueItem::class)->html());
     }
@@ -132,7 +132,7 @@ class SidebarTest extends TestCase
     /** No topo do menu, a empresa e quem está logado com o papel ("Pessoa · Papel"). */
     public function test_topo_do_menu_mostra_pessoa_e_papel(): void
     {
-        $user = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Marina Souza']);
+        $user = User::factory()->supervisor()->create(['name' => 'Marina Souza']);
         $html = (string) $this->actingAs($user)->get('/inbox')->assertOk()->getContent();
 
         $this->assertSame('Marina Souza · Supervisor', trim((string) $this->xpath($html)->query('//ui-sidebar//*[@data-test="sidebar-identity"]')->item(0)?->textContent));
@@ -141,7 +141,7 @@ class SidebarTest extends TestCase
     /** Recolhido o botão da conta só mostra o avatar: o nome acessível vem do `aria-label`, e o tooltip repete o nome para quem usa o mouse. */
     public function test_botao_da_conta_tem_nome_acessivel_e_tooltip(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'name' => 'Ana Lima']);
+        $user = User::factory()->create(['name' => 'Ana Lima']);
         $html = (string) $this->actingAs($user)->get('/inbox')->assertOk()->getContent();
         $xpath = $this->xpath($html);
 

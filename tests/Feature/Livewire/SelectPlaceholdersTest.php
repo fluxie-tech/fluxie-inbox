@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\NewConversation;
 use App\Livewire\Settings\QuickReplies;
@@ -30,7 +29,7 @@ class SelectPlaceholdersTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
         $sector = Sector::factory()->create(['name' => 'Vendas']);
         $this->admin->sectors()->attach($sector);
         $this->ticket = Ticket::factory()->create([

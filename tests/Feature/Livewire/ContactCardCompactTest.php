@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Contacts\ContactCard;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -29,7 +28,7 @@ class ContactCardCompactTest extends TestCase
         parent::setUp();
 
         $this->contact = Contact::factory()->create(['name' => 'Joaquim Silva', 'company' => 'Metalúrgica Norte', 'notes' => 'Prefere falar de manhã']);
-        $this->user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->user = User::factory()->admin()->create();
     }
 
     /** @param  array<string, mixed>  $props */
@@ -178,7 +177,7 @@ class ContactCardCompactTest extends TestCase
         $visible = $make($mine, TicketStatus::ENCERRADO);
         $hidden = $make($other, TicketStatus::ENCERRADO);
         $current = $make($mine, TicketStatus::EM_ATENDIMENTO);
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent = User::factory()->create();
         $agent->sectors()->attach($mine);
 
         $html = Livewire::actingAs($agent)->test(ContactCard::class, ['contactId' => $this->contact->id, 'compact' => true, 'currentTicketId' => $current->id])->html();
@@ -238,7 +237,7 @@ class ContactCardCompactTest extends TestCase
         $current = $this->ticketOn($this->channelWith('a', '5516999990001'), TicketStatus::AGUARDANDO);
         $hidden = $this->ticketOn($this->channelWith('b', '5516988887777'), TicketStatus::EM_ATENDIMENTO, Sector::factory()->create(['name' => 'Setor Reservado']), User::factory()->create(['name' => 'Beatriz Reservada']));
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))
+        Livewire::actingAs(User::factory()->create())
             ->test(ContactCard::class, ['contactId' => $this->contact->id, 'compact' => true, 'currentTicketId' => $current->id])
             ->assertSee((string) $hidden->protocol)
             ->assertDontSee('Setor Reservado')

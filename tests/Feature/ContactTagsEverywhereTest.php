@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\NewConversation;
@@ -27,7 +26,7 @@ class ContactTagsEverywhereTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     public function test_contatos_filtra_pela_etiqueta_do_contato_e_mostra_os_chips_na_linha(): void

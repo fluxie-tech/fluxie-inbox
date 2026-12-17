@@ -36,7 +36,7 @@ class TicketQueueUrgencyTest extends TestCase
         parent::setUp();
 
         $this->freezeTime();
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->mine = Sector::factory()->create();
         $this->other = Sector::factory()->create();
         $this->me->sectors()->attach($this->mine);
@@ -106,7 +106,7 @@ class TicketQueueUrgencyTest extends TestCase
     {
         $user = User::factory()->create(['role' => $role]);
         $user->sectors()->attach($this->mine);
-        $colega = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $colega = User::factory()->create();
         $due = now()->subMinute();
         $this->ticket(['sla_due_at' => $due]);
         $this->ticket(['sla_due_at' => $due, 'assigned_user_id' => $user->id, 'status' => TicketStatus::EM_ATENDIMENTO]);

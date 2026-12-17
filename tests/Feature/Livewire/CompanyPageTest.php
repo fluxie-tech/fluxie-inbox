@@ -63,9 +63,9 @@ class CompanyPageTest extends TestCase
 
     public function test_o_select_do_contato_lista_so_admins_ativos(): void
     {
-        User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Admin Ativo Um']);
-        User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Admin Inativo', 'active' => false]);
-        User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Supervisora Lia']);
+        User::factory()->admin()->create(['name' => 'Admin Ativo Um']);
+        User::factory()->admin()->create(['name' => 'Admin Inativo', 'active' => false]);
+        User::factory()->supervisor()->create(['name' => 'Supervisora Lia']);
 
         $this->page()->assertSee('Contato para acesso')
             ->assertSee('Automático (o administrador mais antigo)')
@@ -76,7 +76,7 @@ class CompanyPageTest extends TestCase
 
     public function test_salvar_o_contato_grava_o_admin_e_o_login_mostra_o_primeiro_nome(): void
     {
-        $escolhido = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Marina Costa']);
+        $escolhido = User::factory()->admin()->create(['name' => 'Marina Costa']);
 
         $this->page()->set('accessContactUserId', (string) $escolhido->id)->call('save')->assertHasNoErrors();
 
@@ -87,7 +87,7 @@ class CompanyPageTest extends TestCase
 
     public function test_contato_vazio_volta_ao_automatico(): void
     {
-        $escolhido = User::factory()->create(['role' => UserRole::ADMIN]);
+        $escolhido = User::factory()->admin()->create();
         CompanySettings::save(['accessContactUserId' => $escolhido->id]);
 
         $this->page()->assertSet('accessContactUserId', (string) $escolhido->id)
@@ -98,8 +98,8 @@ class CompanyPageTest extends TestCase
 
     public function test_contato_de_supervisor_ou_inativo_e_recusado(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $inativo = User::factory()->create(['role' => UserRole::ADMIN, 'active' => false]);
+        $supervisor = User::factory()->supervisor()->create();
+        $inativo = User::factory()->admin()->create(['active' => false]);
 
         foreach ([(string) $supervisor->id, (string) $inativo->id, 'lixo'] as $value) {
             $this->page()->set('accessContactUserId', $value)->call('save')
@@ -113,7 +113,7 @@ class CompanyPageTest extends TestCase
 
     public function test_contato_salvo_que_deixou_de_ser_admin_ativo_abre_em_automatico_e_nao_trava_o_salvar(): void
     {
-        $escolhido = User::factory()->create(['role' => UserRole::ADMIN]);
+        $escolhido = User::factory()->admin()->create();
         CompanySettings::save(['accessContactUserId' => $escolhido->id]);
         $escolhido->update(['active' => false]);
 
@@ -132,7 +132,7 @@ class CompanyPageTest extends TestCase
 
     public function test_a_previa_acompanha_a_posicao_da_assinatura(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Jessé']);
+        $admin = User::factory()->admin()->create(['name' => 'Jessé']);
         $signature = 'Jessé @ Fluxie Distribuidora:';
 
         $screen = Livewire::actingAs($admin)->test(Company::class)->set('name', 'Fluxie Distribuidora');
@@ -144,7 +144,7 @@ class CompanyPageTest extends TestCase
 
     public function test_a_previa_nao_mostra_a_assinatura_com_ela_desligada(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Jessé']);
+        $admin = User::factory()->admin()->create(['name' => 'Jessé']);
 
         Livewire::actingAs($admin)->test(Company::class)
             ->assertSee('Jessé @ ')
@@ -155,9 +155,9 @@ class CompanyPageTest extends TestCase
 
     public function test_so_admin_entra(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/configuracoes/empresa')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/configuracoes/empresa')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/configuracoes/empresa')->assertOk();
+        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/empresa')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/configuracoes/empresa')->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/empresa')->assertOk();
     }
 
     /** @return array<string, array{AccentPalette}> */
@@ -187,7 +187,7 @@ class CompanyPageTest extends TestCase
     #[DataProvider('papeisSemAcesso')]
     public function test_quem_deixou_de_ser_admin_com_a_tela_aberta_nao_troca_a_cor(UserRole $role): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         $page = Livewire::actingAs($user)->test(Company::class);
 
         $user->update(['role' => $role]);

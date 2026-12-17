@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Message;
@@ -30,7 +29,7 @@ class TranscriptShellTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->me = User::factory()->admin()->create();
         $this->ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
     }
 
@@ -67,7 +66,7 @@ class TranscriptShellTest extends TestCase
     public function test_ver_anteriores_sem_acesso_ao_ticket_nao_muda_as_paginas(): void
     {
         $this->mensagens(TranscriptQuery::PAGE * 2);
-        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agente = User::factory()->create();
         $this->ticket->update(['assigned_user_id' => $agente->id]);
         $t = Livewire::actingAs($agente)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
         $antes = $t->get('pages');
@@ -94,7 +93,7 @@ class TranscriptShellTest extends TestCase
     public function test_evento_do_ticket_sem_acesso_esvazia_a_conversa(): void
     {
         $this->mensagens(TranscriptQuery::PAGE * 2);
-        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agente = User::factory()->create();
         $this->ticket->update(['assigned_user_id' => $agente->id]);
         $t = Livewire::actingAs($agente)->test(Transcript::class, ['ticketId' => $this->ticket->id]);
         $antes = $t->get('pages');

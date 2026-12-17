@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Ticket;
@@ -26,7 +25,7 @@ class MessageMediaRouteTest extends TestCase
 
         config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
 
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->create(['waha_session' => 'main'])->id,
             'status' => TicketStatus::EM_ATENDIMENTO,
@@ -63,7 +62,7 @@ class MessageMediaRouteTest extends TestCase
     public function test_quem_nao_ve_o_ticket_leva_403(): void
     {
         Http::fake();
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
 
         $this->actingAs($other)->get(route('midia', $this->media()))->assertForbidden();
 

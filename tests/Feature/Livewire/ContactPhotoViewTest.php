@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Livewire\Inbox\Inbox;
@@ -34,7 +33,7 @@ class ContactPhotoViewTest extends TestCase
 
     public function test_fila_e_cabecalho_do_ticket_mostram_a_foto_do_contato_pela_rota_propria(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $contact = Contact::factory()->create(['avatar_url' => self::CDN]);
         $ticket = $this->ticketFor($contact, $me);
         $route = '/avatares/contacts/'.$contact->id;
@@ -49,7 +48,7 @@ class ContactPhotoViewTest extends TestCase
 
     public function test_contato_sem_foto_fica_com_monograma(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $contact = Contact::factory()->create(['avatar_url' => null, 'name' => 'Maria Souza']);
         $this->ticketFor($contact, $me);
 
@@ -60,7 +59,7 @@ class ContactPhotoViewTest extends TestCase
 
     public function test_contatos_e_historico_mostram_a_foto(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $contact = Contact::factory()->create(['avatar_url' => self::CDN]);
         $this->ticketFor($contact, $admin, TicketStatus::ENCERRADO)->forceFill(['closed_at' => now()])->save();
         $route = '/avatares/contacts/'.$contact->id;

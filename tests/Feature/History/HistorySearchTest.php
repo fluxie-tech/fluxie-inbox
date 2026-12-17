@@ -3,7 +3,6 @@
 namespace Tests\Feature\History;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\CloseReason;
 use App\Models\Contact;
@@ -30,7 +29,7 @@ class HistorySearchTest extends TestCase
         parent::setUp();
 
         $this->channel = Channel::factory()->create();
-        $this->supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->supervisor = User::factory()->supervisor()->create();
     }
 
     private function reasonId(string $name): int
@@ -139,7 +138,7 @@ class HistorySearchTest extends TestCase
     public function test_filtros_de_setor_atendente_e_motivo(): void
     {
         $sector = Sector::factory()->create();
-        $agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agent = User::factory()->create();
         $match = $this->closed(['sector_id' => $sector->id, 'assigned_user_id' => $agent->id, 'close_reason_id' => $this->reasonId('Resolvido')]);
         $this->closed(['close_reason_id' => $this->reasonId('Sem resposta')]);
 
@@ -159,9 +158,9 @@ class HistorySearchTest extends TestCase
     public function test_filtro_de_atendente_e_ignorado_para_atendente(): void
     {
         $sector = Sector::factory()->create();
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $me->sectors()->attach($sector);
-        $colleague = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $colleague = User::factory()->create();
         $mine = $this->closed(['sector_id' => $sector->id, 'assigned_user_id' => $me->id]);
         $theirs = $this->closed(['sector_id' => $sector->id, 'assigned_user_id' => $colleague->id]);
 

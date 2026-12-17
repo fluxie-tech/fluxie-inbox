@@ -20,8 +20,6 @@ class SecurityTest extends TestCase
     {
         parent::setUp();
 
-        $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

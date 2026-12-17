@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Livewire\Automation\Editor;
 use App\Models\Message;
 use App\Models\Sector;
@@ -33,7 +32,7 @@ class AutomationSimulatorTest extends TestCase
         parent::setUp();
 
         $this->vendas = Sector::factory()->create(['name' => 'Vendas', 'menu_order' => 1]);
-        $this->user = User::factory()->create(['role' => UserRole::SUPERVISOR, 'name' => 'Sílvia Supervisora']);
+        $this->user = User::factory()->supervisor()->create(['name' => 'Sílvia Supervisora']);
         $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: WorkflowTemplates::STANDARD);
     }
 
@@ -134,7 +133,7 @@ class AutomationSimulatorTest extends TestCase
 
     public function test_atendente_nao_testa(): void
     {
-        $component = Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Editor::class, ['workflow' => $this->workflow]);
+        $component = Livewire::actingAs(User::factory()->create())->test(Editor::class, ['workflow' => $this->workflow]);
 
         $component->assertForbidden();
     }

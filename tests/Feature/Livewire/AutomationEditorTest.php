@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Livewire\Automation\Editor;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -33,7 +32,7 @@ class AutomationEditorTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->user = User::factory()->supervisor()->create();
         $this->workflow = app(WorkflowPublisher::class)->create('Triagem', $this->user, template: WorkflowTemplates::STANDARD);
     }
 
@@ -41,7 +40,7 @@ class AutomationEditorTest extends TestCase
     {
         $url = '/automacao/'.$this->workflow->id;
 
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
         $this->actingAs($this->user)->get($url)->assertOk()->assertSee('Triagem');
     }
 
@@ -312,7 +311,7 @@ class AutomationEditorTest extends TestCase
 
     public function test_atendente_nao_abre_o_editor(): void
     {
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))
+        Livewire::actingAs(User::factory()->create())
             ->test(Editor::class, ['workflow' => $this->workflow])
             ->assertForbidden();
     }

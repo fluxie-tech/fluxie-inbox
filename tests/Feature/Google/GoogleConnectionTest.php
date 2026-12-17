@@ -3,7 +3,6 @@
 namespace Tests\Feature\Google;
 
 use App\Enums\GoogleConnectionStatus;
-use App\Enums\UserRole;
 use App\Livewire\Settings\GoogleContacts;
 use App\Models\Contact;
 use App\Models\GoogleConnection;
@@ -37,11 +36,6 @@ class GoogleConnectionTest extends TestCase
         config(['services.google' => ['client_id' => 'cid', 'client_secret' => 'secret', 'redirect' => 'http://localhost/configuracoes/google/callback']]);
     }
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     private function connection(array $override = []): GoogleConnection
     {
         return GoogleConnection::query()->create(array_replace([
@@ -56,17 +50,17 @@ class GoogleConnectionTest extends TestCase
 
     public function test_quem_nao_e_admin_recebe_403_nas_tres_rotas(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
 
         $this->get('/configuracoes/google')->assertForbidden();
         $this->get('/configuracoes/google/redirect')->assertForbidden();
         $this->get('/configuracoes/google/callback')->assertForbidden();
-        $this->actingAs($this->admin())->get('/configuracoes/google')->assertOk();
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google')->assertOk();
     }
 
     public function test_redirect_pede_acesso_offline_consentimento_e_os_escopos(): void
     {
-        $response = $this->actingAs($this->admin())->get('/configuracoes/google/redirect');
+        $response = $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/redirect');
 
         $response->assertRedirect();
         $location = (string) $response->headers->get('Location');
@@ -97,7 +91,7 @@ class GoogleConnectionTest extends TestCase
     {
         $this->fakeGoogleUser();
 
-        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc')->assertRedirect('/configuracoes/google');
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc')->assertRedirect('/configuracoes/google');
 
         $connection = GoogleConnection::query()->firstOrFail();
         $this->assertSame('fluxie@gmail.com', $connection->account_email);
@@ -114,7 +108,7 @@ class GoogleConnectionTest extends TestCase
         $this->connection(['status' => GoogleConnectionStatus::NEEDS_REAUTH]);
         $this->fakeGoogleUser('outra@gmail.com');
 
-        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc');
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc');
 
         $this->assertSame(1, GoogleConnection::query()->count());
         $this->assertSame('outra@gmail.com', GoogleConnection::query()->firstOrFail()->account_email);
@@ -123,7 +117,7 @@ class GoogleConnectionTest extends TestCase
 
     public function test_usuario_que_nega_o_acesso_volta_com_aviso_e_nada_e_gravado(): void
     {
-        $this->actingAs($this->admin())->get('/configuracoes/google/callback?error=access_denied')
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?error=access_denied')
             ->assertRedirect('/configuracoes/google')
             ->assertSessionHas('google_error');
 
@@ -146,7 +140,7 @@ class GoogleConnectionTest extends TestCase
         $provider->shouldReceive('user')->andReturnUsing($answer);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
 
-        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc')
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc')
             ->assertRedirect('/configuracoes/google')
             ->assertSessionHas('google_error', 'Não foi possível concluir a conexão com o Google. Tente de novo.');
 
@@ -267,11 +261,11 @@ class GoogleConnectionTest extends TestCase
     {
         $contact = Contact::factory()->create($this->mirrored());
         $this->fakeGoogleUser();
-        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc');
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc');
         $this->assertSame('people/c1', $contact->refresh()->google_resource_name);
 
         $this->fakeGoogleUser();
-        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc');
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc');
 
         $this->assertSame('people/c1', $contact->refresh()->google_resource_name);
     }
@@ -359,7 +353,7 @@ class GoogleConnectionTest extends TestCase
     {
         $this->fakeGoogleUser(scopes: ['email']);
 
-        $this->actingAs($this->admin())->get('/configuracoes/google/callback?code=abc')
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/google/callback?code=abc')
             ->assertRedirect('/configuracoes/google')
             ->assertSessionHas('google_error', 'Autorize o acesso aos Contatos do Google para conectar.');
 
@@ -384,7 +378,7 @@ class GoogleConnectionTest extends TestCase
         Contact::factory()->edited()->create();
         Contact::factory()->create();
 
-        Livewire::actingAs($this->admin())->test(GoogleContacts::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class)
             ->assertSee('fluxie@gmail.com')
             ->assertSee('Conectado')
             ->assertSee('1 sincronizado')
@@ -395,14 +389,14 @@ class GoogleConnectionTest extends TestCase
     {
         $this->connection(['status' => GoogleConnectionStatus::NEEDS_REAUTH, 'last_error' => 'invalid_grant']);
 
-        Livewire::actingAs($this->admin())->test(GoogleContacts::class)->assertSee('Reconectar')->assertSee('invalid_grant');
+        Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class)->assertSee('Reconectar')->assertSee('invalid_grant');
     }
 
     public function test_pagina_desconecta(): void
     {
         $this->connection();
 
-        Livewire::actingAs($this->admin())->test(GoogleContacts::class)->call('disconnect');
+        Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class)->call('disconnect');
 
         $this->assertSame(0, GoogleConnection::query()->count());
     }
@@ -411,14 +405,14 @@ class GoogleConnectionTest extends TestCase
     {
         $this->connection();
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(GoogleContacts::class)->assertForbidden();
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(GoogleContacts::class)->assertForbidden();
 
         $this->assertSame(1, GoogleConnection::query()->count());
     }
 
     public function test_google_mostra_estado_conta_acoes_e_ultima_sincronizacao(): void
     {
-        $tela = fn () => Livewire::actingAs($this->admin())->test(GoogleContacts::class);
+        $tela = fn () => Livewire::actingAs(User::factory()->admin()->create())->test(GoogleContacts::class);
 
         $tela()->assertSee('Nenhuma conta conectada.')->assertSee('Conectar conta Google')->assertDontSee('Última sincronização');
 

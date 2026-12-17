@@ -15,7 +15,7 @@ class AccessContactTest extends TestCase
 
     private function admin(string $name, string $createdAt = '2026-01-01 10:00:00', bool $active = true): User
     {
-        $user = User::factory()->create(['name' => $name, 'role' => UserRole::ADMIN, 'active' => $active]);
+        $user = User::factory()->admin()->create(['name' => $name, 'active' => $active]);
         $user->forceFill(['created_at' => $createdAt])->save();
 
         return $user;

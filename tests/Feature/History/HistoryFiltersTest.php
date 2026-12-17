@@ -170,9 +170,9 @@ class HistoryFiltersTest extends TestCase
     {
         $sector = Sector::factory()->create();
         $channel = Channel::factory()->create();
-        $mine = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $mine = User::factory()->create();
         $mine->sectors()->attach($sector);
-        $other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $other = User::factory()->create();
 
         foreach ([['Do Outro', $other], ['Do Meu', $mine]] as [$name, $assignee]) {
             Ticket::factory()->create([
@@ -183,6 +183,6 @@ class HistoryFiltersTest extends TestCase
         }
 
         Livewire::actingAs($mine)->test(Index::class)->set('userId', $other->id)->assertSee('Do Outro')->assertSee('Do Meu');
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('userId', $other->id)->assertSee('Do Outro')->assertDontSee('Do Meu');
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('userId', $other->id)->assertSee('Do Outro')->assertDontSee('Do Meu');
     }
 }

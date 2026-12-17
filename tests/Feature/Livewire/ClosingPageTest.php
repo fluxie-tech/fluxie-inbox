@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Actions\CloseReasons\CloseReasonRejected;
 use App\Actions\CloseReasons\SaveCloseReason;
-use App\Enums\UserRole;
 use App\Livewire\Settings\AutoClose;
 use App\Livewire\Settings\Closing;
 use App\Models\CloseReason;
@@ -21,11 +20,6 @@ class ClosingPageTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     private function reason(string $name): CloseReason
     {
         return CloseReason::query()->where('name', $name)->firstOrFail();
@@ -33,23 +27,23 @@ class ClosingPageTest extends TestCase
 
     public function test_so_admin_abre_e_mexe(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
 
         $this->actingAs($supervisor)->get('/configuracoes/motivos-de-encerramento')->assertForbidden();
         Livewire::actingAs($supervisor)->test(Closing::class)->assertForbidden();
         $this->assertSame(3, CloseReason::query()->count());
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/configuracoes/motivos-de-encerramento')->assertOk()->assertDontSeeLivewire(AutoClose::class);
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/motivos-de-encerramento')->assertOk()->assertDontSeeLivewire(AutoClose::class);
     }
 
     public function test_endereco_antigo_do_encerramento_leva_aos_motivos(): void
     {
-        $this->actingAs($this->admin())->get('/configuracoes/encerramento')->assertRedirect('/configuracoes/motivos-de-encerramento')->assertStatus(301);
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/encerramento')->assertRedirect('/configuracoes/motivos-de-encerramento')->assertStatus(301);
     }
 
     public function test_supervisor_nao_muda_nada_nem_forjando_a_chamada(): void
     {
         $id = $this->reason('Resolvido')->id;
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
         $save = new SaveCloseReason;
 
         foreach ([
@@ -74,7 +68,7 @@ class ClosingPageTest extends TestCase
 
     public function test_cria_no_fim_da_lista(): void
     {
-        Livewire::actingAs($this->admin())->test(Closing::class)->call('create', ' Orçamento enviado ')->assertHasNoErrors();
+        Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class)->call('create', ' Orçamento enviado ')->assertHasNoErrors();
 
         $new = $this->reason('Orçamento enviado');
         $this->assertSame(4, $new->position);
@@ -84,7 +78,7 @@ class ClosingPageTest extends TestCase
 
     public function test_nome_repetido_sem_diferenciar_maiusculas_e_recusado(): void
     {
-        Livewire::actingAs($this->admin())->test(Closing::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class)
             ->call('create', 'resolvido')
             ->assertHasErrors(['newName' => 'Já existe um motivo com esse nome.']);
 
@@ -93,7 +87,7 @@ class ClosingPageTest extends TestCase
 
     public function test_nome_vazio_longo_ou_com_caractere_de_controle_e_recusado(): void
     {
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class);
 
         $page->call('create', '  ')->assertHasErrors(['newName' => 'Informe o nome do motivo.']);
         $page->call('create', str_repeat('a', 61))->assertHasErrors(['newName' => 'O nome passa de 60 caracteres.']);
@@ -104,7 +98,7 @@ class ClosingPageTest extends TestCase
     public function test_renomear_muda_o_nome(): void
     {
         $id = $this->reason('Sem resposta')->id;
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class);
 
         $page->call('rename', $id, 'Sumiu')->assertReturned(fn ($v) => $v === true)->assertHasNoErrors();
         $this->assertSame('Sumiu', CloseReason::query()->findOrFail($id)->name);
@@ -115,7 +109,7 @@ class ClosingPageTest extends TestCase
 
     public function test_desativar_o_ultimo_ativo_e_recusado(): void
     {
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class);
         $page->call('setActive', $this->reason('Resolvido')->id, false)->call('setActive', $this->reason('Sem resposta')->id, false);
 
         $last = $this->reason('Cliente pediu');
@@ -127,7 +121,7 @@ class ClosingPageTest extends TestCase
     public function test_reativar_volta_ao_encerrar(): void
     {
         $reason = $this->reason('Sem resposta');
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class);
 
         $page->call('setActive', $reason->id, false);
         $this->assertNotContains($reason->id, CloseReason::query()->active()->pluck('id')->all());
@@ -138,7 +132,7 @@ class ClosingPageTest extends TestCase
 
     public function test_mover_troca_a_ordem_e_no_limite_nao_faz_nada(): void
     {
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class);
         $names = fn (): array => CloseReason::query()->ordered()->pluck('name')->all();
 
         $page->call('move', $this->reason('Resolvido')->id, 'up');
@@ -181,7 +175,7 @@ class ClosingPageTest extends TestCase
         $ticket = Ticket::factory()->create();
         $ticket->forceFill(['close_reason_id' => $used->id])->save();
         $free = $this->reason('Cliente pediu');
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class);
         $page->call('remove', $used->id)->assertHasErrors('remove.'.$used->id);
         // assertHasErrors corta a mensagem no ":" (a lê como regra:parâmetro); por isso a comparação é direta.
         $this->assertSame('Não dá para apagar: o motivo já foi usado em chamados. Desative-o para tirá-lo do Encerrar.', $page->errors()->first('remove.'.$used->id));
@@ -218,7 +212,7 @@ class ClosingPageTest extends TestCase
     public function test_pede_resumo_vem_do_interruptor_e_nao_inverte_no_servidor(): void
     {
         $reason = $this->reason('Sem resposta');
-        $page = Livewire::actingAs($this->admin())->test(Closing::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Closing::class);
 
         $page->call('toggleSummary', $reason->id, true)->call('toggleSummary', $reason->id, true);
         $this->assertTrue($reason->fresh()?->requires_summary);

@@ -4,7 +4,6 @@ namespace Tests\Feature\Bot;
 
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -37,7 +36,7 @@ class WorkflowTemplatesTest extends TestCase
         parent::setUp();
 
         Queue::fake();
-        $this->user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $this->user = User::factory()->supervisor()->create();
         $this->vendas = Sector::factory()->create(['name' => 'Vendas', 'menu_order' => 1]);
         Sector::factory()->create(['name' => 'Suporte', 'menu_order' => 2]);
         $this->ticket = Ticket::factory()->create([

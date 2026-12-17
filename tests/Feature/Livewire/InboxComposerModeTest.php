@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Ticket;
@@ -25,7 +24,7 @@ class InboxComposerModeTest extends TestCase
 
     public function test_rodape_tem_o_seletor_de_modo_com_rascunho_sem_atalho(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $ticket = $this->ticketFor($me);
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)
@@ -36,7 +35,7 @@ class InboxComposerModeTest extends TestCase
 
     public function test_trocar_de_ticket_nao_leva_o_texto_do_campo_para_o_outro(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $a = $this->ticketFor($me);
         $b = $this->ticketFor($me);
 
@@ -50,7 +49,7 @@ class InboxComposerModeTest extends TestCase
 
     public function test_quem_nao_pode_responder_nao_ve_o_seletor(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::PENDENTE]);
 
         Livewire::actingAs($me)->test(Inbox::class)->call('select', $ticket->id)

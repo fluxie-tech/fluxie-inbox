@@ -115,7 +115,7 @@ class InstallTest extends TestCase
 
     public function test_com_admin_vai_para_o_login(): void
     {
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
 
         Livewire::test(Install::class)->assertRedirect('/login');
     }
@@ -130,7 +130,7 @@ class InstallTest extends TestCase
     public function test_admin_criado_entre_a_tela_e_o_salvar_e_recusado(): void
     {
         $componente = $this->preencher();
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
 
         $componente->call('save')->assertHasErrors('code');
 

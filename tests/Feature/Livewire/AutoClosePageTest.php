@@ -20,23 +20,18 @@ class AutoClosePageTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     public function test_pagina_do_encerramento_automatico_so_abre_para_admin(): void
     {
         foreach ([UserRole::ATENDENTE, UserRole::SUPERVISOR] as $role) {
             $this->actingAs(User::factory()->create(['role' => $role]))->get('/configuracoes/encerramento-automatico')->assertForbidden();
         }
 
-        $this->actingAs($this->admin())->get('/configuracoes/encerramento-automatico')->assertOk()->assertSeeLivewire(AutoClose::class);
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/encerramento-automatico')->assertOk()->assertSeeLivewire(AutoClose::class);
     }
 
     public function test_abre_com_os_padroes(): void
     {
-        Livewire::actingAs($this->admin())->test(AutoClose::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
             ->assertSet('enabled', true)
             ->assertSet('idleHours', 24)
             ->assertSet('idleMinutes', 0)
@@ -52,7 +47,7 @@ class AutoClosePageTest extends TestCase
 
     public function test_salva_e_mostra_a_previa_com_nome_e_protocolo(): void
     {
-        Livewire::actingAs($this->admin())->test(AutoClose::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
             ->set('enabled', false)
             ->set('idleHours', 2)
             ->set('idleMinutes', 30)
@@ -78,7 +73,7 @@ class AutoClosePageTest extends TestCase
 
     public function test_salva_a_janela_de_reabertura_mesmo_com_o_encerramento_desligado(): void
     {
-        Livewire::actingAs($this->admin())->test(AutoClose::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
             ->set('enabled', false)
             ->set('reopenHours', 48)
             ->call('save')
@@ -90,7 +85,7 @@ class AutoClosePageTest extends TestCase
     #[DataProvider('janelasInvalidas')]
     public function test_janela_de_reabertura_fora_da_faixa_da_erro_e_nao_grava(mixed $value): void
     {
-        Livewire::actingAs($this->admin())->test(AutoClose::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
             ->set('reopenHours', $value)
             ->call('save')
             ->assertHasErrors(['reopenHours']);
@@ -107,7 +102,7 @@ class AutoClosePageTest extends TestCase
 
     public function test_tempo_fora_da_faixa_e_texto_longo_sao_recusados(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(AutoClose::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
             ->set('idleHours', 0)->set('idleMinutes', 14)
             ->set('afterWarnHours', 168)->set('afterWarnMinutes', 1)
             ->set('warnMessage', str_repeat('a', 501))
@@ -124,7 +119,7 @@ class AutoClosePageTest extends TestCase
 
     public function test_quem_nao_e_admin_nao_salva_nem_forjando_a_chamada(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        $this->actingAs(User::factory()->supervisor()->create());
         $forged = new AutoClose;
         $forged->enabled = false;
 
@@ -138,7 +133,7 @@ class AutoClosePageTest extends TestCase
 
     public function test_campo_de_tempo_vazio_da_erro_de_faixa_e_nao_grava(): void
     {
-        $this->actingAs($this->admin());
+        $this->actingAs(User::factory()->admin()->create());
 
         // Chamada direta: o `set` do teste do Livewire manda cada valor numa requisição e perde o vazio.
         foreach (['idleHours' => 'idleMinutes', 'idleMinutes' => 'idleMinutes', 'afterWarnHours' => 'afterWarnMinutes', 'afterWarnMinutes' => 'afterWarnMinutes'] as $field => $error) {
@@ -161,7 +156,7 @@ class AutoClosePageTest extends TestCase
 
     public function test_limites_exatos_das_faixas(): void
     {
-        $page = Livewire::actingAs($this->admin())->test(AutoClose::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class);
         $page->set('idleHours', 0)->set('idleMinutes', 15)->call('save')->assertHasNoErrors();
         $this->assertSame(15, AutoCloseSettings::idleMinutes());
 
@@ -182,7 +177,7 @@ class AutoClosePageTest extends TestCase
     #[DataProvider('textosDeMensagem')]
     public function test_contador_e_previa_acompanham_o_texto_digitado_com_as_quebras_de_linha(string $campo): void
     {
-        Livewire::actingAs($this->admin())->test(AutoClose::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
             ->set($campo, "Olá, {{nome}}!\nÁgua é vida")
             ->assertSee('26 / '.AutoCloseSettings::MAX_MESSAGE)
             ->assertSee("Olá, Maria!\nÁgua é vida", false);
@@ -193,7 +188,7 @@ class AutoClosePageTest extends TestCase
         $tickets = Ticket::query()->count();
         $contacts = Contact::query()->count();
 
-        Livewire::actingAs($this->admin())->test(AutoClose::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
             ->set('farewellMessage', '')
             ->assertSee('Encerramos o atendimento 2026-000123 por falta de resposta.');
 
@@ -203,7 +198,7 @@ class AutoClosePageTest extends TestCase
 
     public function test_texto_so_e_obrigatorio_com_a_chave_ligada_e_desligada_grava_o_padrao(): void
     {
-        $page = Livewire::actingAs($this->admin())->test(AutoClose::class)
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(AutoClose::class)
             ->set('warnEnabled', false)->set('warnMessage', '')
             ->set('farewellEnabled', false)->set('farewellMessage', '')
             ->call('save')->assertHasNoErrors();

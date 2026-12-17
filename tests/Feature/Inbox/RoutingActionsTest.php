@@ -8,7 +8,6 @@ use App\Actions\Inbox\TransferTicket;
 use App\Enums\ClosedReason;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\BotSession;
 use App\Models\Channel;
 use App\Models\Sector;
@@ -40,7 +39,7 @@ class RoutingActionsTest extends TestCase
 
     private function attendant(Sector $sector): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $user->sectors()->attach($sector);
 
         return $user;

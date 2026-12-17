@@ -32,7 +32,7 @@ class HistoryAccessTest extends TestCase
         $this->channel = Channel::factory()->create();
         $this->mine = Sector::factory()->create();
         $this->other = Sector::factory()->create();
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
         $this->agent->sectors()->attach($this->mine);
     }
 
@@ -82,7 +82,7 @@ class HistoryAccessTest extends TestCase
     public function test_usuario_inativo_nao_ve_nada(): void
     {
         $this->closed();
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR, 'active' => false]);
+        $supervisor = User::factory()->supervisor()->create(['active' => false]);
         $this->agent->forceFill(['active' => false])->save();
 
         $this->assertSame([], $this->historyIds($supervisor));
@@ -102,7 +102,7 @@ class HistoryAccessTest extends TestCase
         $open = Ticket::factory()->create(['channel_id' => $this->channel->id, 'status' => TicketStatus::AGUARDANDO, 'sector_id' => $this->mine->id]);
         $closed = $this->closed();
         $foreign = $this->closed(['sector_id' => $this->other->id]);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
 
         $this->assertEqualsCanonicalizing([$open->id, $closed->id], Ticket::query()->readableBy($this->agent)->pluck('id')->all());
         $this->assertEqualsCanonicalizing([$open->id, $closed->id, $foreign->id], Ticket::query()->readableBy($supervisor)->pluck('id')->all());

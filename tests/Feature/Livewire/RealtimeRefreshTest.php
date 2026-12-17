@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Inbox;
 use App\Livewire\Inbox\Queue;
@@ -36,7 +35,7 @@ class RealtimeRefreshTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->admin = User::factory()->admin()->create();
     }
 
     private function ticket(): Ticket

@@ -22,13 +22,13 @@ class ContactsIndexTest extends TestCase
 
     private function page(): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Index::class);
+        return Livewire::actingAs(User::factory()->create())->test(Index::class);
     }
 
     public function test_visitante_vai_para_o_login_e_atendente_entra(): void
     {
         $this->get('/contatos')->assertRedirect('/login');
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/contatos')->assertOk();
+        $this->actingAs(User::factory()->create())->get('/contatos')->assertOk();
     }
 
     public function test_busca_por_nome_telefone_email_e_empresa(): void

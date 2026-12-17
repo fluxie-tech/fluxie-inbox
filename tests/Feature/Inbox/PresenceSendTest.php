@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Enums\DeliveryStatus;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\GoOfflineJob;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
@@ -58,7 +57,7 @@ class PresenceSendTest extends TestCase
             ->for(Contact::factory()->create(['wa_id' => self::PEER]))
             ->for($this->channel)
             ->create(['status' => TicketStatus::EM_ATENDIMENTO]);
-        $this->author = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->author = User::factory()->create();
         $this->ticket->update(['assigned_user_id' => $this->author->id]);
     }
 

@@ -6,7 +6,6 @@ use App\Actions\Inbox\HandOverTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\ChannelStatusChanged;
 use App\Events\MessageCreated;
 use App\Events\TicketQueued;
@@ -89,7 +88,7 @@ class DisparosTest extends TestCase
     {
         Notification::fake();
         $dono = User::factory()->create();
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $outro = User::factory()->create();
         Ticket::factory()->create([
             'status' => TicketStatus::EM_ATENDIMENTO,
@@ -111,8 +110,7 @@ class DisparosTest extends TestCase
     public function test_reatribuir_avisa_o_novo_responsavel_e_nao_o_autor(): void
     {
         Notification::fake();
-        Event::fake([TicketUpdated::class]);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $novo = User::factory()->create();
         $ticket = Ticket::factory()->create(['status' => TicketStatus::EM_ATENDIMENTO]);
 

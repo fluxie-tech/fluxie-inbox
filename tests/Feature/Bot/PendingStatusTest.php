@@ -5,7 +5,6 @@ namespace Tests\Feature\Bot;
 use App\Actions\Inbox\ClaimTicket;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -47,7 +46,7 @@ class PendingStatusTest extends TestCase
 
     private function attendant(?Sector $sector = null, bool $canTransfer = false): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE, 'can_transfer' => $canTransfer]);
+        $user = User::factory()->create(['can_transfer' => $canTransfer]);
 
         if ($sector !== null) {
             $user->sectors()->attach($sector);
@@ -96,7 +95,7 @@ class PendingStatusTest extends TestCase
             $this->assertTrue($user->can('view', $ticket));
         }
 
-        $inactive = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => false]);
+        $inactive = User::factory()->create(['active' => false]);
         $this->assertFalse(Ticket::query()->visibleTo($inactive)->whereKey($ticket->id)->exists());
     }
 

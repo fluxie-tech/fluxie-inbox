@@ -6,7 +6,6 @@ use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Ticket;
@@ -317,7 +316,7 @@ class MessageViewTest extends TestCase
 
     public function test_reenviar_segue_a_regra_do_servico_e_nao_depende_de_responder(): void
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $failed = ['direction' => MessageDirection::OUT, 'origin' => MessageOrigin::PAINEL, 'author_user_id' => $me->id, 'delivery_status' => DeliveryStatus::FAILED, 'wa_message_id' => null];
 
         $kind = fn (string $code, bool $readonly = false, array $extra = []) => $this->viewOf($extra + $failed + ['failure_code' => $code], viewer: $me, replies: false, readonly: $readonly)->resend;
@@ -333,7 +332,7 @@ class MessageViewTest extends TestCase
     /** @return array{0: User, 1: Ticket} */
     private function mine(): array
     {
-        $me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $me = User::factory()->create();
         $ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->create()->id,
             'status' => TicketStatus::EM_ATENDIMENTO,

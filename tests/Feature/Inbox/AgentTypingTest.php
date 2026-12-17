@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\AgentTyping;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
@@ -43,7 +42,7 @@ class AgentTypingTest extends TestCase
         Event::fake([AgentTyping::class]);
         $this->withoutDefer(); // o aviso ao WAHA roda depois da resposta
 
-        $this->agent = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->agent = User::factory()->create();
         $this->ticket = Ticket::factory()
             ->for(Contact::factory()->create(['wa_id' => '5516997524950@c.us']))
             ->for(Channel::factory()->connected()->create(['waha_session' => 'main']))

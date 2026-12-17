@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Console\Commands\PurgeMediaCommand;
-use App\Enums\UserRole;
 use App\Livewire\Settings\Retention;
 use App\Models\Message;
 use App\Models\Ticket;
@@ -31,11 +30,6 @@ class RetentionPageTest extends TestCase
         return $message;
     }
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -46,8 +40,8 @@ class RetentionPageTest extends TestCase
 
     public function test_so_admin_entra(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/configuracoes/retencao')->assertForbidden();
-        $this->actingAs($this->admin())->get('/configuracoes/retencao')->assertOk();
+        $this->actingAs(User::factory()->supervisor()->create())->get('/configuracoes/retencao')->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->get('/configuracoes/retencao')->assertOk();
     }
 
     public function test_mostra_prazo_espaco_usado_e_o_que_ja_venceu(): void
@@ -56,7 +50,7 @@ class RetentionPageTest extends TestCase
         $this->attachment('outbound/velho.pdf', 3_000_000, 120);
         Message::factory()->for($this->ticket)->create(['type' => 'media', 'media_path' => null, 'media_size' => 9_000_000]);
 
-        $page = Livewire::actingAs($this->admin())->test(Retention::class);
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Retention::class);
 
         $this->assertSame([90, 2, 5_000_000, 1], [$page->viewData('days'), $page->viewData('files'), $page->viewData('bytes'), $page->viewData('expired')]);
         // A consequência por extenso usa o prazo real do expurgo, não um número escrito à mão.
@@ -71,7 +65,7 @@ class RetentionPageTest extends TestCase
         $new = $this->attachment('outbound/novo.jpg', 2_000_000, 5);
         $old = $this->attachment('outbound/velho.pdf', 3_000_000, 120);
 
-        $page = Livewire::actingAs($this->admin())->test(Retention::class)->call('purgeNow');
+        $page = Livewire::actingAs(User::factory()->admin()->create())->test(Retention::class)->call('purgeNow');
 
         $this->assertNotSame('', $page->get('result'));
 
@@ -86,7 +80,7 @@ class RetentionPageTest extends TestCase
         Queue::fake();
         $old = $this->attachment('outbound/velho.pdf', 3_000_000, 120);
 
-        Livewire::actingAs($this->admin())->test(Retention::class)->call('purgeNow');
+        Livewire::actingAs(User::factory()->admin()->create())->test(Retention::class)->call('purgeNow');
 
         Queue::assertPushed(QueuedCommand::class);
         $this->assertSame('outbound/velho.pdf', $old->fresh()?->media_path);
@@ -94,6 +88,6 @@ class RetentionPageTest extends TestCase
 
     public function test_quem_nao_e_admin_nao_executa(): void
     {
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Retention::class)->assertForbidden();
+        Livewire::actingAs(User::factory()->supervisor()->create())->test(Retention::class)->assertForbidden();
     }
 }

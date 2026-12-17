@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -32,7 +31,7 @@ class ContactCardMessageTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->me = User::factory()->admin()->create();
         $this->ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
         $this->card = Message::factory()->for($this->ticket)->create(['type' => 'contact', 'body' => self::BODY, 'wa_message_id' => 'W1']);
     }

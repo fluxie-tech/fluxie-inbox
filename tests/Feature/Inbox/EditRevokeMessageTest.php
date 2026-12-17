@@ -5,7 +5,6 @@ namespace Tests\Feature\Inbox;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -51,7 +50,7 @@ class EditRevokeMessageTest extends TestCase
         Http::fake(fn () => Http::response([], $this->wahaStatus));
 
         $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-        $this->author = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->author = User::factory()->create();
         $this->ticket = Ticket::factory()
             ->for(Contact::factory()->create(['wa_id' => self::PEER]))
             ->for($this->channel)
@@ -160,7 +159,7 @@ class EditRevokeMessageTest extends TestCase
 
     public function test_editar_mensagem_de_outro_atendente_ou_do_cliente_e_recusado(): void
     {
-        $other = User::factory()->create(['role' => UserRole::ADMIN]);
+        $other = User::factory()->admin()->create();
         $client = Message::factory()->for($this->ticket)->create(['wa_message_id' => 'CLI1']);
 
         $this->refuses(fn () => $this->edit('x', $this->mine, $other));

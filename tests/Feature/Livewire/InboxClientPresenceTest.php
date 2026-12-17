@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Queue;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -27,7 +26,7 @@ class InboxClientPresenceTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->me = User::factory()->admin()->create();
         $this->channel = Channel::factory()->connected()->create();
     }
 
@@ -56,7 +55,7 @@ class InboxClientPresenceTest extends TestCase
 
     public function test_ticket_que_o_usuario_nao_ve_nao_entra_no_seed(): void
     {
-        $attendant = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $attendant = User::factory()->create();
         $hidden = $this->ticket($this->me);
         Cache::put('client-presence:'.$hidden->id, 'gravando', 60);
 

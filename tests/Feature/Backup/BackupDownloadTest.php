@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,14 +24,9 @@ class BackupDownloadTest extends TestCase
         Storage::disk('backups')->put('lixo.txt', 'segredo');
     }
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     public function test_admin_baixa_o_arquivo_com_o_conteudo_e_o_nome(): void
     {
-        $response = $this->actingAs($this->admin())->get(route('configuracoes.backups.baixar', self::NAME));
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('configuracoes.backups.baixar', self::NAME));
 
         $response->assertOk()->assertDownload(self::NAME);
         $this->assertSame('conteudo-do-dump', $response->streamedContent());
@@ -45,7 +39,7 @@ class BackupDownloadTest extends TestCase
         $name = 'fluxie-2026-11-16-0300-diario.dump';
         Storage::disk('backups')->put($name, 'dump-fluxie');
 
-        $response = $this->actingAs($this->admin())->get(route('configuracoes.backups.baixar', $name));
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('configuracoes.backups.baixar', $name));
 
         $response->assertOk()->assertDownload($name);
         $this->assertSame('dump-fluxie', $response->streamedContent());
@@ -56,7 +50,7 @@ class BackupDownloadTest extends TestCase
         $name = 'fluxie-2026-11-16-0300-antes-v0.0.0-teste.1.dump';
         Storage::disk('backups')->put($name, 'dump-versao');
 
-        $response = $this->actingAs($this->admin())->get(route('configuracoes.backups.baixar', $name));
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('configuracoes.backups.baixar', $name));
 
         $response->assertOk()->assertDownload($name);
         $this->assertSame('dump-versao', $response->streamedContent());
@@ -64,7 +58,7 @@ class BackupDownloadTest extends TestCase
 
     public function test_nome_forjado_da_404(): void
     {
-        $admin = $this->actingAs($this->admin());
+        $admin = $this->actingAs(User::factory()->admin()->create());
 
         foreach (['..', '.env', 'lixo.txt', 'dimetal-2026-01-01-0000-diario.dump', 'dimetal-2026-11-12-0215-diario.dump.bak', 'fluxie-2026-01-01-0300-diario.dump.bak'] as $name) {
             $admin->get('/configuracoes/backups/'.$name)->assertNotFound();
@@ -77,13 +71,13 @@ class BackupDownloadTest extends TestCase
     public function test_supervisor_e_visitante_nao_baixam(): void
     {
         $this->get('/configuracoes/backups/'.self::NAME)->assertRedirect('/login');
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))
+        $this->actingAs(User::factory()->supervisor()->create())
             ->get('/configuracoes/backups/'.self::NAME)->assertForbidden();
     }
 
     public function test_download_grava_a_auditoria_e_nome_forjado_nao_grava(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get(route('configuracoes.backups.baixar', self::NAME))->assertOk();
         $this->actingAs($admin)->get('/configuracoes/backups/lixo.txt')->assertNotFound();
@@ -97,7 +91,7 @@ class BackupDownloadTest extends TestCase
     public function test_download_vai_para_o_log_com_usuario_e_arquivo(): void
     {
         Log::spy();
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get(route('configuracoes.backups.baixar', self::NAME))->assertOk();
 

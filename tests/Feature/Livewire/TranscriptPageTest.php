@@ -5,7 +5,6 @@ namespace Tests\Feature\Livewire;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\TranscriptPage;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -36,7 +35,7 @@ class TranscriptPageTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->me = User::factory()->admin()->create();
         $this->ticket = Ticket::factory()->create(['channel_id' => Channel::factory()->create()->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $this->me->id]);
         $this->t = CarbonImmutable::now()->startOfSecond()->subHour();
     }
@@ -80,7 +79,7 @@ class TranscriptPageTest extends TestCase
         $cartao = $this->msg(1, ['type' => 'contact', 'body' => 'Contato: Maria Souza (+55 16 99999-0001)', 'wa_message_id' => 'W1']);
         $from = $this->msg(2);
 
-        $outro = User::factory()->create(['role' => UserRole::ADMIN]);
+        $outro = User::factory()->admin()->create();
         $this->page($cartao, null, ['oldest' => false], $outro)->call('deleteNote', $nota->id)->assertForbidden();
         $this->assertNotNull(TicketNote::query()->find($nota->id));
 
@@ -97,7 +96,7 @@ class TranscriptPageTest extends TestCase
     public function test_autor_que_nao_le_mais_o_ticket_nao_apaga_a_nota(): void
     {
         $setor = Sector::factory()->create();
-        $autor = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $autor = User::factory()->create();
         $autor->sectors()->attach($setor);
         $this->ticket->update(['assigned_user_id' => $autor->id, 'sector_id' => $setor->id]);
         $nota = TicketNote::factory()->for($this->ticket)->create(['user_id' => $autor->id]);
@@ -116,7 +115,7 @@ class TranscriptPageTest extends TestCase
         TicketNote::factory()->for($this->ticket)->create(['body' => 'nota-secreta']);
         $this->ticketEvent($this->ticket, 'claimed', $this->t->addMinute(), User::factory()->create(['name' => 'Ana Secreta']));
         $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
-        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agente = User::factory()->create();
 
         $this->page(null, null, ['oldest' => true], $agente)->assertDontSee('segredo')->assertDontSee('nota-secreta')->assertDontSee('Ana Secreta');
     }
@@ -124,7 +123,7 @@ class TranscriptPageTest extends TestCase
     public function test_usuario_sem_leitura_nao_cadastra_o_contato_do_cartao(): void
     {
         $cartao = $this->msg(1, ['type' => 'contact', 'body' => 'Contato: Maria Souza (+55 16 99999-0001)', 'wa_message_id' => 'W1']);
-        $agente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $agente = User::factory()->create();
         $pagina = $this->page(null, null, ['oldest' => true], $agente);
         $this->ticket->update(['sector_id' => Sector::factory()->create()->id]);
 

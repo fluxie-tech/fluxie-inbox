@@ -35,9 +35,9 @@ class SystemLogPageTest extends TestCase
     public function test_so_admin_entra(): void
     {
         $this->get('/auditoria/sistema')->assertRedirect('/login');
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/auditoria/sistema')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/auditoria/sistema')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->get('/auditoria/sistema')->assertOk();
+        $this->actingAs(User::factory()->supervisor()->create())->get('/auditoria/sistema')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/auditoria/sistema')->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->get('/auditoria/sistema')->assertOk();
     }
 
     public function test_lista_do_mais_novo_ao_mais_velho_com_quem_o_que_o_ip_e_a_hora_de_sao_paulo(): void
@@ -106,13 +106,13 @@ class SystemLogPageTest extends TestCase
     {
         $this->page()->assertSeeHtml('href="'.route('auditoria').'"')->assertSeeHtml('aria-current="page"');
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(TicketsAudit::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(TicketsAudit::class)
             ->assertSeeHtml('href="'.route('auditoria.sistema').'"')->assertSeeHtml('aria-current="page"');
     }
 
     public function test_as_abas_ficam_dentro_do_cabecalho_nas_duas_paginas(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
 
         foreach (['/auditoria', '/auditoria/sistema'] as $url) {
             $dom = new \DOMDocument;

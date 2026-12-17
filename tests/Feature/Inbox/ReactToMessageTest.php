@@ -3,7 +3,6 @@
 namespace Tests\Feature\Inbox;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Message;
@@ -43,7 +42,7 @@ class ReactToMessageTest extends TestCase
         Http::fake(fn () => Http::response([], $this->wahaStatus));
 
         $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-        $this->author = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->author = User::factory()->create();
         $ticket = Ticket::factory()
             ->for(Contact::factory()->create(['wa_id' => self::PEER]))
             ->for($this->channel)

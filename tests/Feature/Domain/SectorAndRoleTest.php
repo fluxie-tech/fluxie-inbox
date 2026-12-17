@@ -52,9 +52,9 @@ class SectorAndRoleTest extends TestCase
 
     public function test_gate_admin_separa_admin_de_supervisor_e_atendente(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        $atendente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $admin = User::factory()->admin()->create();
+        $supervisor = User::factory()->supervisor()->create();
+        $atendente = User::factory()->create();
 
         $this->assertTrue(Gate::forUser($admin)->allows('admin'));
         $this->assertFalse(Gate::forUser($supervisor)->allows('admin'));
@@ -66,7 +66,7 @@ class SectorAndRoleTest extends TestCase
     {
         $comercial = Sector::factory()->create(['name' => 'Comercial']);
         $vendas = Sector::factory()->create(['name' => 'Vendas']);
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
 
         $user->sectors()->attach([$comercial->id, $vendas->id]);
 

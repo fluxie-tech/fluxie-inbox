@@ -5,7 +5,6 @@ namespace Tests\Feature\Reports;
 use App\Actions\Inbox\ReopenTicket;
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Reports\Index;
 use App\Models\BusinessHour;
 use App\Models\Channel;
@@ -308,7 +307,7 @@ class AttendanceReportTest extends TestCase
         $this->ticket($this->a, '12:00', null, TicketStatus::AGUARDANDO, null, ['opened_at' => CarbonImmutable::parse('2026-10-30 12:00:00')]);
         $this->ticket($this->a, '12:00', null, TicketStatus::AGUARDANDO, null, ['opened_at' => CarbonImmutable::parse('2026-10-30 02:00:00')]);
 
-        $opened = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('period', 'hoje')->viewData('data')['opened'];
+        $opened = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', 'hoje')->viewData('data')['opened'];
 
         $this->assertSame(1, $opened, 'só o ticket aberto às 09h de Brasília é de hoje');
     }
@@ -343,7 +342,7 @@ class AttendanceReportTest extends TestCase
             $this->answered(23, 1);
         }
 
-        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->set('period', $period)->viewData('notes');
+        $notes = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->set('period', $period)->viewData('notes');
 
         $this->assertSame(["+100 % sobre {$label}", "+25 % sobre {$label}", "−50 pontos sobre {$label}"], [$notes['opened']['text'], $notes['median']['text'], $notes['sla']['text']]);
         $this->assertSame(['up', 'up', 'down'], [$notes['opened']['direction'], $notes['median']['direction'], $notes['sla']['direction']]);
@@ -353,7 +352,7 @@ class AttendanceReportTest extends TestCase
     {
         $this->answered(24, 5);
 
-        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+        $notes = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes');
 
         $this->assertSame([null, null, null], [$notes['opened'], $notes['median'], $notes['sla']]);
     }
@@ -363,7 +362,7 @@ class AttendanceReportTest extends TestCase
         $this->answered(24, 5);
         $this->ticket($this->a, '09:00', null, TicketStatus::AGUARDANDO, null, ['opened_at' => now()->subDays(8)]);
 
-        $notes = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+        $notes = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes');
 
         $this->assertSame(['igual aos 7 dias anteriores', null, null], [$notes['opened']['text'], $notes['median'], $notes['sla']]);
         $this->assertNull($notes['opened']['direction']);
@@ -374,12 +373,12 @@ class AttendanceReportTest extends TestCase
         $this->answered(24, 5);
         $this->answered(192, 5, ClosedReason::IMPORTADO->value);
 
-        $this->assertNull(Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes')['opened']);
+        $this->assertNull(Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes')['opened']);
     }
 
     private function notesFor(): array
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->viewData('notes');
+        return Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->viewData('notes');
     }
 
     public function test_queda_usa_o_sinal_de_menos_de_verdade(): void
@@ -420,7 +419,7 @@ class AttendanceReportTest extends TestCase
         $this->answered(0, 5);
         Ticket::query()->update(['opened_at' => CarbonImmutable::parse('2026-10-23 03:00:00'), 'first_wait_started_at' => CarbonImmutable::parse('2026-10-23 03:00:00'), 'first_human_reply_at' => CarbonImmutable::parse('2026-10-23 03:05:00')]);
 
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
 
         $this->assertSame(1, $page->viewData('data')['opened']);
         $this->assertSame([null, null, null], array_values($page->viewData('notes')));
@@ -428,8 +427,8 @@ class AttendanceReportTest extends TestCase
 
     public function test_so_supervisor_e_admin_abrem_a_pagina(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/relatorios')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->get('/relatorios')->assertOk();
+        $this->actingAs(User::factory()->create())->get('/relatorios')->assertForbidden();
+        $this->actingAs(User::factory()->supervisor()->create())->get('/relatorios')->assertOk();
     }
 
     public function test_a_pagina_mostra_os_numeros_e_troca_de_periodo(): void
@@ -437,7 +436,7 @@ class AttendanceReportTest extends TestCase
         $this->seedTickets();
         $this->ticket($this->a, '09:00', '09:03', TicketStatus::ENCERRADO, $this->ana, ['opened_at' => now()->subDays(10), 'first_human_reply_at' => now()->subDays(10)->addMinutes(3)]);
 
-        $page = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class);
+        $page = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class);
 
         $page->assertSet('period', '7')->assertSee('Comercial')->assertSee('Ana')->assertSee('5 min 0 s')->assertSee('66,7%');
         $page->set('period', '30')->assertSee('6');

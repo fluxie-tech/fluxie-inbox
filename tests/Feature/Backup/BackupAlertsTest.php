@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Backup;
 
-use App\Enums\UserRole;
 use App\Livewire\Alerts\Bell;
 use App\Models\Setting;
 use App\Models\User;
@@ -21,10 +20,10 @@ class BackupAlertsTest extends TestCase
 
     public function test_admins_so_admin_ativo(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN, 'active' => true]);
-        User::factory()->create(['role' => UserRole::ADMIN, 'active' => false]);
-        User::factory()->create(['role' => UserRole::SUPERVISOR]);
-        User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $admin = User::factory()->admin()->create(['active' => true]);
+        User::factory()->admin()->create(['active' => false]);
+        User::factory()->supervisor()->create();
+        User::factory()->create();
 
         $ids = app(AlertRecipients::class)->admins()->pluck('id')->all();
 
@@ -74,7 +73,7 @@ class BackupAlertsTest extends TestCase
 
     public function test_bell_mostra_backup_que_nao_rodou(): void
     {
-        $eu = User::factory()->create(['role' => UserRole::ADMIN]);
+        $eu = User::factory()->admin()->create();
         $eu->notify(new BackupSkipped);
 
         $this->actingAs($eu);
@@ -86,7 +85,7 @@ class BackupAlertsTest extends TestCase
 
     public function test_bell_mostra_backup_falhou_e_atrasado(): void
     {
-        $eu = User::factory()->create(['role' => UserRole::ADMIN]);
+        $eu = User::factory()->admin()->create();
         $eu->notify(new BackupFailed);
         $eu->notify(new BackupStale);
 

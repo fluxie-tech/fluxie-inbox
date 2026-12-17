@@ -3,7 +3,6 @@
 namespace Tests\Feature\Domain;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\History\Index as HistoryIndex;
 use App\Models\Sector;
 use App\Models\Ticket;
@@ -67,7 +66,7 @@ class SectorSoftDeleteTest extends TestCase
         $sector->delete();
         $unused->delete();
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(HistoryIndex::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(HistoryIndex::class)
             ->assertSee('Setor Fechado')
             ->assertDontSee('Setor Sem Uso');
     }

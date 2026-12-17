@@ -83,7 +83,7 @@ class PaletteActionsTest extends TestCase
     public function test_usuario_inativo_nao_ve_nova_conversa(): void
     {
         $active = $this->user(UserRole::ATENDENTE);
-        $inactive = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => false]);
+        $inactive = User::factory()->create(['active' => false]);
 
         $this->assertContains('Nova conversa', $this->labels($active));
         $this->assertNotContains('Nova conversa', $this->labels($inactive));

@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\MessageDirection;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Jobs\SendTicketMessageJob;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
@@ -49,7 +48,7 @@ class InboxAttachmentsTest extends TestCase
         RateLimiter::clear('send-message:1');
 
         CompanySettings::save(['signatureEnabled' => false]);
-        $this->me = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->me = User::factory()->create();
         $this->ticket = Ticket::factory()->create([
             'channel_id' => Channel::factory()->connected()->create()->id,
             'contact_id' => Contact::factory()->create()->id,

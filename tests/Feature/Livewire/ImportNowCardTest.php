@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
-use App\Enums\UserRole;
 use App\Jobs\ImportHistoryJob;
 use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
@@ -29,7 +28,7 @@ class ImportNowCardTest extends TestCase
 
     private function card(Channel $channel): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(ChannelCard::class, ['channel' => $channel]);
+        return Livewire::actingAs(User::factory()->admin()->create())->test(ChannelCard::class, ['channel' => $channel]);
     }
 
     public function test_importar_agora_despacha_o_job_e_grava_os_dias(): void

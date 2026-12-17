@@ -4,7 +4,6 @@ namespace Tests\Feature\Update;
 
 use App\Enums\AuditAction;
 use App\Enums\UpdateStatus;
-use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\SystemUpdate;
 use App\Models\User;
@@ -66,7 +65,7 @@ class UpdateWatchTest extends TestCase
 
     public function test_concluir_marca_como_lido_o_aviso_da_versao_instalada(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $notices = $this->bellNotices($admin, '0.2.0', '0.3.0');
         $this->update->update(['to_version' => 'v0.2.0']);
         $this->at(UpdateStatus::Reiniciando, 1);
@@ -80,7 +79,7 @@ class UpdateWatchTest extends TestCase
 
     public function test_devolver_nao_marca_o_aviso(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $notices = $this->bellNotices($admin, '0.2.0');
         $this->at(UpdateStatus::Reiniciando, 11);
 
@@ -91,7 +90,7 @@ class UpdateWatchTest extends TestCase
 
     public function test_reiniciando_com_a_versao_destino_conclui_audita_e_avisa(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $this->at(UpdateStatus::Reiniciando, 1);
         config(['fluxie.version' => '0.2.0']);
 
@@ -124,7 +123,7 @@ class UpdateWatchTest extends TestCase
 
     public function test_reiniciando_ha_mais_de_10_minutos_com_a_versao_origem_devolve(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $this->at(UpdateStatus::Reiniciando, 11);
 
         $update = $this->watch();
@@ -167,7 +166,7 @@ class UpdateWatchTest extends TestCase
 
     public function test_devolucao_que_falha_fica_falhou_com_o_link_da_recuperacao_e_avisa(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $this->at(UpdateStatus::Aplicando, 6);
         $this->world['service_patch'] = [500, ['message' => 'quebrou']];
 
@@ -180,7 +179,7 @@ class UpdateWatchTest extends TestCase
 
     public function test_alerta_sai_uma_vez_so_em_duas_rodadas(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $this->at(UpdateStatus::Reiniciando, 1);
         config(['fluxie.version' => '0.2.0']);
 
@@ -192,7 +191,7 @@ class UpdateWatchTest extends TestCase
 
     public function test_avisa_tambem_o_estado_final_fechado_por_outro_caminho(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $this->update->moveTo(UpdateStatus::Falhou, 'pré-voo falhou');
 
         $this->watch();
@@ -202,7 +201,7 @@ class UpdateWatchTest extends TestCase
 
     public function test_envio_que_falha_nao_marca_e_tenta_de_novo_no_proximo_minuto(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $this->update->moveTo(UpdateStatus::Falhou, 'x');
         Notification::shouldReceive('send')->once()->andThrow(new RuntimeException('fila fora'));
 
@@ -299,7 +298,7 @@ class UpdateWatchTest extends TestCase
     public function test_broadcast_que_falha_nao_duplica_o_alerta_no_sino(): void
     {
         Notification::swap(new ChannelManager(app())); // envio de verdade: o sino é a linha no banco
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $this->update->moveTo(UpdateStatus::Falhou, 'x');
         Event::listen(BroadcastNotificationCreated::class, fn () => throw new RuntimeException('reverb fora'));
 
@@ -312,7 +311,7 @@ class UpdateWatchTest extends TestCase
     public function test_revertida_que_vira_falhou_avisa_de_novo_no_sino_uma_vez(): void
     {
         Notification::swap(new ChannelManager(app())); // envio de verdade: o sino é a linha no banco
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $admin = User::factory()->admin()->create();
         $this->update->moveTo(UpdateStatus::Revertida, 'devolvida pelo vigia');
         $this->watch();
 

@@ -19,7 +19,6 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -67,13 +66,6 @@ abstract class TestCase extends BaseTestCase
     {
         Setting::forget(SetupState::CONCLUDED);
         Cache::forget(SetupState::CONCLUDED);
-    }
-
-    protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
-    {
-        if (! Features::enabled($feature)) {
-            $this->markTestSkipped($message ?? "Fortify feature [{$feature}] is not enabled.");
-        }
     }
 
     /** Com `Queue::fake()`: só o broadcast pode estar na fila; qualquer outro job derruba o teste, com a classe na mensagem. */

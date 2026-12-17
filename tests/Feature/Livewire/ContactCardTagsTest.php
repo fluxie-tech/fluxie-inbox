@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Actions\Contacts\ContactTags;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Events\TicketUpdated;
 use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Inbox\Queue as QueueComponent;
@@ -39,7 +38,7 @@ class ContactCardTagsTest extends TestCase
     /** @param  array<string, mixed>  $props */
     private function card(array $props = []): Testable
     {
-        return Livewire::actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))
+        return Livewire::actingAs(User::factory()->create())
             ->test(ContactCard::class, ['contactId' => $this->contact->id, ...$props]);
     }
 
@@ -217,7 +216,7 @@ class ContactCardTagsTest extends TestCase
 
     public function test_a_fila_se_atualiza_quando_o_painel_avisa_que_as_etiquetas_mudaram(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         $this->ticketOf($this->contact, TicketStatus::AGUARDANDO);
         $tag = Tag::factory()->contato()->create(['name' => 'Revenda']);
 

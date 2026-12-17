@@ -24,7 +24,7 @@ class ApplySegmentTest extends TestCase
 
     public function test_distribuidora_cria_setores_etiquetas_e_atendimento_padrao_publicado(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->admin()->create();
 
         app(ApplySegment::class)(ApplySegment::DISTRIBUIDORA, $admin);
 
@@ -38,7 +38,7 @@ class ApplySegmentTest extends TestCase
 
     public function test_em_branco_nao_cria_nada_e_grava_as_marcas(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->admin()->create();
 
         app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
 
@@ -53,7 +53,7 @@ class ApplySegmentTest extends TestCase
 
     public function test_segunda_chamada_nao_duplica(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->admin()->create();
 
         app(ApplySegment::class)(ApplySegment::DISTRIBUIDORA, $admin);
         app(ApplySegment::class)(ApplySegment::DISTRIBUIDORA, $admin);
@@ -66,7 +66,7 @@ class ApplySegmentTest extends TestCase
 
     public function test_falha_no_meio_desfaz_tudo(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->admin()->create();
         $real = app(WorkflowPublisher::class);
         $this->mock(WorkflowPublisher::class, function ($mock) use ($real): void {
             $mock->shouldReceive('create')->andReturnUsing(fn (...$args) => $real->create(...$args));
@@ -90,6 +90,6 @@ class ApplySegmentTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        app(ApplySegment::class)('outro', User::factory()->create(['role' => 'admin']));
+        app(ApplySegment::class)('outro', User::factory()->admin()->create());
     }
 }

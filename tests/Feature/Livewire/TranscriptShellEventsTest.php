@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Transcript;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -31,7 +30,7 @@ class TranscriptShellEventsTest extends TestCase
         parent::setUp();
 
         Queue::fake();
-        $this->me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->me = User::factory()->admin()->create();
         $this->ticket = $this->newTicket();
     }
 

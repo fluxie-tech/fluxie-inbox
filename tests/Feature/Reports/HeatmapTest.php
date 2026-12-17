@@ -4,7 +4,6 @@ namespace Tests\Feature\Reports;
 
 use App\Enums\ClosedReason;
 use App\Enums\MessageDirection;
-use App\Enums\UserRole;
 use App\Livewire\Reports\Index;
 use App\Models\BusinessHour;
 use App\Models\Channel;
@@ -134,7 +133,7 @@ class HeatmapTest extends TestCase
         $this->message('2026-10-27 13:00:00');
         $this->message('2026-10-27 13:30:00');
 
-        $html = Livewire::actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]))->test(Index::class)->html();
+        $html = Livewire::actingAs(User::factory()->supervisor()->create())->test(Index::class)->html();
 
         $this->assertStringContainsString('Mensagens recebidas por hora', $html);
         $this->assertStringContainsString('title="ter 10h: 2 mensagens"', $html);

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Bot;
 
-use App\Enums\UserRole;
 use App\Models\Sector;
 use App\Models\User;
 use App\Services\Bot\Simulation\BotSimulator;
@@ -108,7 +107,7 @@ class SegmentTemplatesTest extends TestCase
 
     public function test_o_rascunho_do_modelo_nao_grava_posicao_nem_o_nome_do_setor(): void
     {
-        $user = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $user = User::factory()->supervisor()->create();
 
         foreach ($this->segments() as $key) {
             $draft = app(WorkflowPublisher::class)->create('Teste', $user, $key)->draft;

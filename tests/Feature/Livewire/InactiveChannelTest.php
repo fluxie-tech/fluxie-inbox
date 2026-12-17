@@ -7,7 +7,6 @@ use App\Enums\DeliveryStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -42,7 +41,7 @@ class InactiveChannelTest extends TestCase
     /** @return array{0: User, 1: Ticket} */
     private function mineOnInactiveChannel(): array
     {
-        $me = User::factory()->create(['role' => UserRole::ADMIN]);
+        $me = User::factory()->admin()->create();
         $channel = Channel::factory()->connected()->create(['active' => false]);
         $ticket = Ticket::factory()->create([
             'channel_id' => $channel->id,

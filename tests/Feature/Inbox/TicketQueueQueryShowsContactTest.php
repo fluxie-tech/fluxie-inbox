@@ -4,7 +4,6 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\ClosedReason;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Contact;
 use App\Models\Sector;
@@ -34,7 +33,7 @@ class TicketQueueQueryShowsContactTest extends TestCase
     private function atendente(): User
     {
         if ($this->atendente === null) {
-            $this->atendente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+            $this->atendente = User::factory()->create();
             $this->atendente->sectors()->attach($this->sector());
         }
 

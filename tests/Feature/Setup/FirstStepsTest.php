@@ -3,7 +3,6 @@
 namespace Tests\Feature\Setup;
 
 use App\Enums\ChannelStatus;
-use App\Enums\UserRole;
 use App\Livewire\Setup\FirstSteps;
 use App\Models\Channel;
 use App\Models\Setting;
@@ -30,26 +29,21 @@ class FirstStepsTest extends TestCase
         $this->startFreshInstall();
     }
 
-    private function admin(): User
-    {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
-    }
-
     public function test_atendente_nao_abre(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->get('/primeiros-passos')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/primeiros-passos')->assertForbidden();
     }
 
     public function test_concluida_responde_404(): void
     {
         SetupState::markConcluded();
 
-        $this->actingAs($this->admin())->get('/primeiros-passos')->assertNotFound();
+        $this->actingAs(User::factory()->admin()->create())->get('/primeiros-passos')->assertNotFound();
     }
 
     public function test_tela_limpa_sem_a_navegacao_e_com_o_sair(): void
     {
-        $html = (string) $this->actingAs($this->admin())->get('/primeiros-passos')->assertOk()->getContent();
+        $html = (string) $this->actingAs(User::factory()->admin()->create())->get('/primeiros-passos')->assertOk()->getContent();
 
         $this->assertStringNotContainsString(route('inbox'), $html);
         $this->assertStringNotContainsString(route('contatos'), $html);
@@ -63,7 +57,7 @@ class FirstStepsTest extends TestCase
         $channel = Channel::factory()->create(['waha_session' => 'principal']);
         Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
-        $this->actingAs($this->admin())->get('/primeiros-passos')->assertOk()->assertSee($texto);
+        $this->actingAs(User::factory()->admin()->create())->get('/primeiros-passos')->assertOk()->assertSee($texto);
     }
 
     #[DataProvider('passos')]
@@ -73,7 +67,7 @@ class FirstStepsTest extends TestCase
         $channel = Channel::factory()->create(['waha_session' => 'principal']);
         Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
-        $this->actingAs($this->admin())->get('/primeiros-passos')->assertOk()->assertSee('Primeiros passos · '.$texto.' · ', false);
+        $this->actingAs(User::factory()->admin()->create())->get('/primeiros-passos')->assertOk()->assertSee('Primeiros passos · '.$texto.' · ', false);
     }
 
     /** @return array<string, array{string, string}> */
@@ -92,7 +86,7 @@ class FirstStepsTest extends TestCase
         $channel = Channel::factory()->create(['name' => 'principal', 'waha_session' => 'principal', 'status' => ChannelStatus::STOPPED]);
         Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
             ->assertSee('principal')
             ->assertDontSee('Sessão')
             ->assertSee('Aguardando conexão')
@@ -105,7 +99,7 @@ class FirstStepsTest extends TestCase
         $channel = Channel::factory()->create(['name' => 'Canal do assistente', 'waha_session' => 'sessao-um', 'status' => ChannelStatus::SCAN_QR_CODE]);
         Setting::put(SetupState::CHANNEL_KEY, $channel->id, 'int');
 
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
             ->assertSee('Canal do assistente')
             ->assertSee('sessao-um')
             ->assertSee('Aguardando QR')
@@ -122,7 +116,7 @@ class FirstStepsTest extends TestCase
         $message = null;
 
         try {
-            Livewire::actingAs($this->admin())->test(FirstSteps::class)->call('createChannel');
+            Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->call('createChannel');
         } catch (\RuntimeException $e) {
             $message = $e->getMessage();
         }
@@ -134,7 +128,7 @@ class FirstStepsTest extends TestCase
 
     public function test_empresa_grava_nome_e_avanca(): void
     {
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
             ->set('name', 'Dimetal')
             ->call('saveCompany')
             ->assertHasNoErrors()
@@ -146,11 +140,11 @@ class FirstStepsTest extends TestCase
 
     public function test_nome_comeca_vazio_na_instalacao_nova_e_vem_preenchido_se_ja_salvo(): void
     {
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)->assertSet('name', '');
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->assertSet('name', '');
 
         Setting::put('company.name', 'Dimetal');
 
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)->assertSet('name', 'Dimetal');
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->assertSet('name', 'Dimetal');
     }
 
     public function test_volta_no_passo_em_que_parou(): void
@@ -160,7 +154,7 @@ class FirstStepsTest extends TestCase
         Setting::put('setup.canal', $channel->id, 'int');
         Channel::factory()->create(['name' => 'Outro canal', 'waha_session' => 'outro']);
 
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
             ->assertSee('Canal do assistente')
             ->assertDontSee('Outro canal');
     }
@@ -170,12 +164,12 @@ class FirstStepsTest extends TestCase
         SetupState::setStep('canal');
         Channel::factory()->create(['name' => 'Canal alheio', 'waha_session' => 'alheio']);
 
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)->assertDontSee('Canal alheio');
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->assertDontSee('Canal alheio');
     }
 
     public function test_nome_vazio_ou_grande_demais_e_recusado_e_o_passo_fica(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(FirstSteps::class);
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class);
 
         $component->set('name', '')->call('saveCompany')->assertHasErrors('name');
         $this->assertSame(1, substr_count($component->html(), 'Informe o nome da empresa.'));
@@ -186,7 +180,7 @@ class FirstStepsTest extends TestCase
 
     public function test_sessao_invalida_e_recusada(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
 
         $component = Livewire::actingAs($admin)->test(FirstSteps::class)->set('sessionName', 'com espaço')->call('createChannel')->assertHasErrors('sessionName');
@@ -197,7 +191,7 @@ class FirstStepsTest extends TestCase
 
     public function test_criar_canal_duas_vezes_cria_um_so(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
 
         $component = Livewire::actingAs($admin)->test(FirstSteps::class)->call('createChannel');
@@ -208,14 +202,14 @@ class FirstStepsTest extends TestCase
 
     public function test_criar_canal_fora_do_passo_do_canal_nao_cria(): void
     {
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)->call('createChannel');
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->call('createChannel');
 
         $this->assertSame(0, Channel::count());
     }
 
     public function test_escolher_segmento_fora_do_passo_do_segmento_nao_faz_nada(): void
     {
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)->call('chooseSegment', ApplySegment::DISTRIBUIDORA);
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->call('chooseSegment', ApplySegment::DISTRIBUIDORA);
 
         $this->assertNull(SetupState::segment());
         $this->assertSame('empresa', SetupState::step());
@@ -223,7 +217,7 @@ class FirstStepsTest extends TestCase
 
     public function test_status_depois_de_concluida_nao_faz_nada(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
         $component = Livewire::actingAs($admin)->test(FirstSteps::class)->call('createChannel');
         $channel = Channel::firstOrFail();
@@ -235,7 +229,7 @@ class FirstStepsTest extends TestCase
 
     public function test_distribuidora_no_assistente_avanca_para_o_canal(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         SetupState::setStep('segmento');
 
         Livewire::actingAs($admin)->test(FirstSteps::class)->call('chooseSegment', ApplySegment::DISTRIBUIDORA)->assertRedirect(route('primeiros-passos'));
@@ -246,7 +240,7 @@ class FirstStepsTest extends TestCase
 
     public function test_criar_canal_na_distribuidora_ativa_o_atendimento_padrao(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         app(ApplySegment::class)(ApplySegment::DISTRIBUIDORA, $admin);
 
         Livewire::actingAs($admin)->test(FirstSteps::class)->call('createChannel')->assertHasNoErrors();
@@ -257,7 +251,7 @@ class FirstStepsTest extends TestCase
 
     public function test_canal_conectado_conclui_e_vai_para_a_fila(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
         $component = Livewire::actingAs($admin)->test(FirstSteps::class)->call('createChannel');
 
@@ -271,7 +265,7 @@ class FirstStepsTest extends TestCase
     public function test_logo_enviada_no_assistente_vira_a_da_empresa_e_remover_volta_ao_monograma(): void
     {
         Storage::fake(config()->string('media.disk'));
-        $component = Livewire::actingAs($this->admin())->test(FirstSteps::class)
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)
             ->set('photo', UploadedFile::fake()->image('logo.png', 400, 400))
             ->call('saveLogo')
             ->assertHasNoErrors();
@@ -287,7 +281,7 @@ class FirstStepsTest extends TestCase
 
     public function test_salvar_a_logo_sem_escolher_imagem_da_erro_e_nao_grava(): void
     {
-        $component = Livewire::actingAs($this->admin())->test(FirstSteps::class)->call('saveLogo')->assertHasErrors('photo');
+        $component = Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->call('saveLogo')->assertHasErrors('photo');
 
         $this->assertSame('Escolha uma imagem.', $component->errors()->first('photo'));
         $this->assertNull(CompanySettings::logoPath());
@@ -296,7 +290,7 @@ class FirstStepsTest extends TestCase
     public function test_logo_depois_de_concluida_responde_404_e_nao_grava(): void
     {
         Storage::fake(config()->string('media.disk'));
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         $upload = Livewire::actingAs($admin)->test(FirstSteps::class)->set('photo', UploadedFile::fake()->image('logo.png', 400, 400));
         $remove = Livewire::actingAs($admin)->test(FirstSteps::class);
         SetupState::markConcluded();
@@ -309,7 +303,7 @@ class FirstStepsTest extends TestCase
 
     public function test_segmento_desconhecido_da_erro_e_o_passo_fica(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         SetupState::setStep('segmento');
         $component = Livewire::actingAs($admin)->test(FirstSteps::class)->call('chooseSegment', 'padaria')->assertNoRedirect();
 
@@ -320,7 +314,7 @@ class FirstStepsTest extends TestCase
 
     public function test_status_de_outro_canal_nao_conclui_o_assistente(): void
     {
-        $admin = $this->admin();
+        $admin = User::factory()->admin()->create();
         app(ApplySegment::class)(ApplySegment::EM_BRANCO, $admin);
         $component = Livewire::actingAs($admin)->test(FirstSteps::class)->call('createChannel');
         Channel::query()->where('waha_session', 'principal')->firstOrFail()->update(['status' => ChannelStatus::WORKING]);
@@ -334,7 +328,7 @@ class FirstStepsTest extends TestCase
 
     public function test_pular_conclui_sem_canal(): void
     {
-        Livewire::actingAs($this->admin())->test(FirstSteps::class)->call('skip')->assertRedirect(route('inbox'));
+        Livewire::actingAs(User::factory()->admin()->create())->test(FirstSteps::class)->call('skip')->assertRedirect(route('inbox'));
 
         $this->assertTrue(SetupState::concluded());
         $this->assertSame(0, Channel::count());

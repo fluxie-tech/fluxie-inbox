@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Update;
 
-use App\Enums\UserRole;
 use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\NewVersionAvailable;
@@ -47,8 +46,8 @@ class ReleaseFeedTest extends TestCase
 
     public function test_avisa_os_admins_uma_vez_por_versao(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
-        User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $admin = User::factory()->admin()->create();
+        User::factory()->create();
         Http::fake([self::LATEST => Http::response($this->release('v0.2.0'))]);
 
         app(ReleaseFeed::class)->refresh();
@@ -66,7 +65,7 @@ class ReleaseFeedTest extends TestCase
 
     public function test_versao_nova_depois_da_avisada_avisa_de_novo(): void
     {
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
         Http::fakeSequence()->push($this->release('v0.2.0'))->push($this->release('v0.3.0'));
 
         app(ReleaseFeed::class)->refresh();
@@ -77,7 +76,7 @@ class ReleaseFeedTest extends TestCase
 
     public function test_nao_avisa_versao_igual_ou_menor(): void
     {
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
         Http::fake([self::LATEST => Http::response($this->release('v0.1.0'))]);
 
         app(ReleaseFeed::class)->refresh();
@@ -90,7 +89,7 @@ class ReleaseFeedTest extends TestCase
     public function test_instalacao_de_desenvolvimento_registra_mas_nao_avisa(): void
     {
         config(['fluxie.version' => null, 'fluxie.build' => 'sha-abc123']);
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
         Http::fake([self::LATEST => Http::response($this->release('v9.0.0'))]);
 
         app(ReleaseFeed::class)->refresh();
@@ -102,7 +101,7 @@ class ReleaseFeedTest extends TestCase
 
     public function test_pre_release_e_ignorada_por_padrao_e_aceita_com_a_opcao(): void
     {
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
         $list = [
             $this->release('v0.3.0-rc.1', ['prerelease' => true]),
             $this->release('v0.9.0', ['draft' => true]),
@@ -122,7 +121,7 @@ class ReleaseFeedTest extends TestCase
 
     public function test_release_sem_o_asset_do_compose_e_ignorada(): void
     {
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
         Http::fake([self::LATEST => Http::response($this->release('v0.2.0', [], false))]);
 
         app(ReleaseFeed::class)->refresh();
@@ -134,7 +133,7 @@ class ReleaseFeedTest extends TestCase
 
     public function test_falha_de_rede_grava_o_erro_sem_alerta_e_sem_excecao(): void
     {
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
         Http::fake(fn () => throw new ConnectionException('cURL error 6: could not resolve host'));
 
         app(ReleaseFeed::class)->refresh();
@@ -172,7 +171,7 @@ class ReleaseFeedTest extends TestCase
 
     public function test_falha_ao_notificar_nao_escapa_e_nao_marca_como_avisada(): void
     {
-        User::factory()->create(['role' => UserRole::ADMIN]);
+        User::factory()->admin()->create();
         Http::fake([self::LATEST => Http::response($this->release('v0.2.0'))]);
         Notification::shouldReceive('send')->once()->andThrow(new \RuntimeException('broadcast fora do ar'));
 

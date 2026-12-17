@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Livewire;
 
-use App\Enums\UserRole;
 use App\Livewire\Settings\ChannelCard;
 use App\Models\Channel;
 use App\Models\User;
@@ -30,7 +29,7 @@ class ChannelCardDesativadoTest extends TestCase
         Http::fake(['*' => Http::response(['status' => 'STARTING', 'code' => 'ABCD-1234'], 201)]);
         $channel = Channel::factory()->create(['waha_session' => 'main', 'active' => true]);
 
-        $aba = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))
+        $aba = Livewire::actingAs(User::factory()->admin()->create())
             ->test(ChannelCard::class, ['channel' => $channel])
             ->set('pairingPhone', '5511999998888');
         $channel->update(['active' => false]);

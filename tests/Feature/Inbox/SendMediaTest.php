@@ -364,7 +364,7 @@ class SendMediaTest extends TestCase
     public function test_rota_de_midia_serve_a_copia_local_sem_chamar_o_waha(): void
     {
         Http::preventStrayRequests();
-        $viewer = User::factory()->create(['role' => UserRole::ADMIN]);
+        $viewer = User::factory()->admin()->create();
         $image = $this->send('foto.jpg', self::JPEG);
         $sheet = $this->send('tabela.xls', "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".str_repeat("\x00", 600));
 

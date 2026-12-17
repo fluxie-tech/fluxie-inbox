@@ -4,7 +4,6 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\ChannelStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Contacts\ContactCard;
 use App\Livewire\Contacts\Index as ContactsIndex;
 use App\Livewire\History\Index as History;
@@ -56,7 +55,7 @@ class MorphKeysTest extends TestCase
 
     private function agent(): User
     {
-        return User::factory()->create(['role' => UserRole::ADMIN]);
+        return User::factory()->admin()->create();
     }
 
     private function ticket(TicketStatus $status, array $override = []): Ticket

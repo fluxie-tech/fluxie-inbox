@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -13,7 +12,7 @@ class RestartOverlayTest extends TestCase
 
     public function test_telas_logadas_trazem_o_aviso_de_reinicio(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $this->actingAs(User::factory()->admin()->create());
 
         foreach (['inbox', 'configuracoes.sistema'] as $rota) {
             $this->get(route($rota))
@@ -25,7 +24,7 @@ class RestartOverlayTest extends TestCase
     /** O texto do aviso é anunciado por uma região de leitura que já existe na página, não pelo próprio aviso (que nasce escondido). */
     public function test_aviso_e_anunciado_por_uma_regiao_de_leitura_sempre_presente(): void
     {
-        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $this->actingAs(User::factory()->admin()->create());
 
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8"?>'.$this->get(route('inbox'))->assertOk()->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);

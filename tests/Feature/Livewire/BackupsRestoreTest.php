@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Actions\Backup\DispatchRestore;
-use App\Enums\UserRole;
 use App\Jobs\RestoreDatabaseJob;
 use App\Livewire\Settings\Backups;
 use App\Models\AuditLog;
@@ -67,7 +66,7 @@ class BackupsRestoreTest extends TestCase
             fn (string $path, string $name) => new DumpInfo($name, CarbonImmutable::parse('2026-11-12 05:15:00', 'UTC'), 'fluxie', '18.6', '18.5', 'zstd', 269, 1_500_000),
         )->byDefault();
 
-        $this->user = User::factory()->create(['role' => UserRole::ADMIN, 'name' => 'Jessé', 'email' => 'jotasx@example.com']);
+        $this->user = User::factory()->admin()->create(['name' => 'Jessé', 'email' => 'jotasx@example.com']);
     }
 
     private function page(): Testable
@@ -335,7 +334,7 @@ class BackupsRestoreTest extends TestCase
 
     public function test_so_admin(): void
     {
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
 
         Livewire::actingAs($supervisor)->test(Backups::class)->assertForbidden();
     }

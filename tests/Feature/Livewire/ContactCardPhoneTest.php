@@ -33,7 +33,7 @@ class ContactCardPhoneTest extends TestCase
         $this->contact = Contact::factory()->create(['wa_id' => '5516911111111@c.us']);
     }
 
-    private function card(UserRole $role, bool $compact = false, bool $readonly = false): Testable
+    private function card(UserRole $role, bool $readonly = false): Testable
     {
         return Livewire::actingAs(User::factory()->create(['role' => $role]))
             ->test(ContactPhone::class, ['contactId' => $this->contact->id, 'readonly' => $readonly]);
@@ -52,12 +52,18 @@ class ContactCardPhoneTest extends TestCase
         return ['administrador, ficha cheia' => [UserRole::ADMIN, false], 'supervisor, ficha cheia' => [UserRole::SUPERVISOR, false], 'supervisor, ficha compacta' => [UserRole::SUPERVISOR, true]];
     }
 
-    #[DataProvider('quemCorrige')]
-    public function test_admin_e_supervisor_veem_e_corrigem(UserRole $role, bool $compact): void
+    /** @return array<string, list<UserRole>> */
+    public static function quemCorrigeONumero(): array
+    {
+        return ['administrador' => [UserRole::ADMIN], 'supervisor' => [UserRole::SUPERVISOR]];
+    }
+
+    #[DataProvider('quemCorrigeONumero')]
+    public function test_admin_e_supervisor_veem_e_corrigem(UserRole $role): void
     {
         $this->fakeCheck(['numberExists' => true, 'chatId' => '5516922222222@c.us']);
 
-        $this->card($role, $compact)
+        $this->card($role)
             ->assertSee('Número do WhatsApp')
             ->assertSee('Corrigir')
             ->call('startPhone')

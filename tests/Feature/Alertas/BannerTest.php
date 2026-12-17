@@ -144,7 +144,7 @@ class BannerTest extends TestCase
     public function test_selo_do_atendente_segue_a_regra_da_faixa(): void
     {
         $setor = Sector::factory()->create();
-        $atendente = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $atendente = User::factory()->create();
         $atendente->sectors()->attach($setor);
         $outro = User::factory()->create();
         Ticket::factory()->create([
@@ -185,7 +185,7 @@ class BannerTest extends TestCase
         $eu->sectors()->attach($setor);
         $colega = User::factory()->create();
         $colega->sectors()->attach($setor);
-        $supervisor = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+        $supervisor = User::factory()->supervisor()->create();
         $estourado = (['sector_id' => $setor->id, 'status' => TicketStatus::EM_ATENDIMENTO, 'waiting_since' => now()->subHour(), 'sla_due_at' => now()->subMinutes(5)]);
         $doColega = Ticket::factory()->create([...$estourado, 'assigned_user_id' => $colega->id]);
 

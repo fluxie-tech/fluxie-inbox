@@ -11,7 +11,6 @@ use App\Enums\ClosedReason;
 use App\Enums\MessageDirection;
 use App\Enums\SectorStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\Sector;
@@ -45,15 +44,15 @@ class UndoTicketChangeTest extends TestCase
         $this->channel = Channel::factory()->create();
         $this->vendas = Sector::factory()->create();
         $this->financeiro = Sector::factory()->create();
-        $this->owner = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->owner = User::factory()->create();
         $this->owner->sectors()->attach([$this->vendas->id, $this->financeiro->id]);
-        $this->other = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $this->other = User::factory()->create();
         $this->other->sectors()->attach([$this->vendas->id, $this->financeiro->id]);
     }
 
     private function third(): User
     {
-        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $user = User::factory()->create();
         $user->sectors()->attach($this->vendas->id);
 
         return $user;

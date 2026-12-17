@@ -3,7 +3,6 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Livewire\Inbox\Inbox;
 use App\Models\Channel;
 use App\Models\Contact;
@@ -34,7 +33,7 @@ class InboxGoBackTest extends TestCase
         $second = $this->ticket('2026-000802');
         $second->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now()]);
 
-        $screen = Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
+        $screen = Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)
             ->call('select', $first->id)->assertDontSee('Voltar ao ticket anterior')
             ->call('select', $second->id)->assertSee('Voltar ao ticket anterior (2026-000801)');
 
@@ -48,14 +47,14 @@ class InboxGoBackTest extends TestCase
         $first = $this->ticket('2026-000801');
         $second = $this->ticket('2026-000802');
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)
             ->call('select', $first->id)->call('select', $second->id)
             ->assertSet('previousTicketId', null)->assertDontSee('Voltar ao ticket anterior');
     }
 
     public function test_link_com_ticket_mostra_o_aviso_e_o_rascunho_da_nova_conversa(): void
     {
-        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $user = User::factory()->admin()->create();
         $ticket = $this->ticket('2026-000812');
         $ticket->update(['status' => TicketStatus::EM_ATENDIMENTO, 'assigned_user_id' => $user->id]);
         session()->flash('inbox-notice', 'Já existe uma conversa aberta.');
@@ -78,7 +77,7 @@ class InboxGoBackTest extends TestCase
         ]);
 
         Livewire::withQueryParams(['ticket' => $ticket->id])
-            ->actingAs(User::factory()->create(['role' => UserRole::ATENDENTE]))->test(Inbox::class)
+            ->actingAs(User::factory()->create())->test(Inbox::class)
             ->assertSet('ticketId', null);
     }
 
@@ -89,7 +88,7 @@ class InboxGoBackTest extends TestCase
         $first = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $contact->id, 'status' => TicketStatus::ENCERRADO, 'closed_at' => now()->subDay()]);
         $second = Ticket::factory()->create(['channel_id' => $channel->id, 'contact_id' => $contact->id, 'status' => TicketStatus::AGUARDANDO]);
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)
             ->call('select', $second->id)->assertDontSee('Outros tickets deste contato')->assertSee((string) $first->protocol);
     }
 
@@ -97,13 +96,13 @@ class InboxGoBackTest extends TestCase
     {
         $first = $this->ticket('2026-000801');
 
-        Livewire::actingAs(User::factory()->create(['role' => UserRole::ADMIN]))->test(Inbox::class)
+        Livewire::actingAs(User::factory()->admin()->create())->test(Inbox::class)
             ->call('select', $first->id)->call('select', $first->id)->assertSet('previousTicketId', null);
     }
 
     public function test_anterior_que_perdeu_o_acesso_nao_volta(): void
     {
-        $attendant = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $attendant = User::factory()->create();
         $first = $this->ticket('2026-000801');
         $second = $this->ticket('2026-000802');
         $second->update(['status' => TicketStatus::ENCERRADO, 'closed_at' => now(), 'assigned_user_id' => $attendant->id]);
@@ -119,7 +118,7 @@ class InboxGoBackTest extends TestCase
 
     public function test_anterior_forjado_pelo_cliente_nao_abre_ticket_sem_acesso(): void
     {
-        $attendant = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $attendant = User::factory()->create();
         $mine = $this->ticket('2026-000802');
         $hidden = $this->ticket('2026-000803');
         $hidden->update(['status' => TicketStatus::EM_ATENDIMENTO, 'sector_id' => Sector::factory()->create()->id, 'assigned_user_id' => User::factory()->create()->id]);
