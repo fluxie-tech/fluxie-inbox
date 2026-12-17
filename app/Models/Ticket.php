@@ -48,9 +48,6 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $close_summary
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- *
- * @SuppressWarnings("PHPMD.CouplingBetweenObjects") o acoplamento vem dos tipos do Eloquent (relações, builders, casts)
- * @SuppressWarnings("PHPMD.TooManyPublicMethods") um método por relação e escopo do ticket, de propósito
  */
 #[Fillable([
     'protocol',

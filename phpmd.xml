@@ -5,28 +5,17 @@
          xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 http://pmd.sf.net/ruleset_xml_schema.xsd">
     <description>Complexidade e tamanho de código: limites padrão do PHPMD, os mesmos usados pelo mercado.</description>
 
-    <!-- Complexidade -->
+    <!-- Complexidade e tamanho por método: mantém cada método legível. -->
     <rule ref="rulesets/codesize.xml/CyclomaticComplexity"/>
     <rule ref="rulesets/codesize.xml/NPathComplexity"/>
-    <rule ref="rulesets/codesize.xml/ExcessiveClassComplexity"/>
-
-    <!-- Tamanho de método, classe e assinatura -->
     <rule ref="rulesets/codesize.xml/ExcessiveMethodLength"/>
-    <rule ref="rulesets/codesize.xml/ExcessiveClassLength"/>
     <rule ref="rulesets/codesize.xml/ExcessiveParameterList"/>
-    <rule ref="rulesets/codesize.xml/ExcessivePublicCount"/>
-    <rule ref="rulesets/codesize.xml/TooManyFields"/>
-    <rule ref="rulesets/codesize.xml/TooManyMethods"/>
+    <rule ref="rulesets/codesize.xml/ExcessiveClassLength"/>
 
-    <!-- O padrão é 10. WahaClient é um cliente de API com um método por endpoint do WAHA. -->
-    <rule ref="rulesets/codesize.xml/TooManyPublicMethods">
-        <properties>
-            <property name="maximum" value="15"/>
-        </properties>
-    </rule>
-
-    <!-- Acoplamento: limite padrão 13. -->
-    <rule ref="rulesets/design.xml/CouplingBetweenObjects"/>
+    <!-- Fora de propósito: as contagens por classe (TooManyFields, TooManyMethods, TooManyPublicMethods, ExcessivePublicCount,
+         ExcessiveClassComplexity) e o CouplingBetweenObjects. Num componente Livewire cada interação é um método público e cada
+         estado da tela é uma propriedade; os limites empurravam o código para traits de um só hospedeiro, fachadas de repasse e
+         classes de uma linha, que deixam o código mais difícil de ler. -->
 
     <!-- Código morto -->
     <rule ref="rulesets/unusedcode.xml"/>

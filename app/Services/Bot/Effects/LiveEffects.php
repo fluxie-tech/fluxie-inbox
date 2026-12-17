@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\DB;
 /**
  * O bot de verdade: grava, envia e muda o ticket. Cada assunto fica num colaborador que recebe o mesmo `Ticket`, para que o
  * `refresh()` do `exclusive` valha para todos.
- *
- * @SuppressWarnings("PHPMD.TooManyPublicMethods") a interface tem um método por tipo de efeito, de propósito
  */
 final class LiveEffects implements BotEffects
 {

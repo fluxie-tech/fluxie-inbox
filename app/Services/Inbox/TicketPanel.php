@@ -25,8 +25,6 @@ use Illuminate\Validation\Rule;
  * As ações da conversa: os painéis transferir (setor e pessoa) e encerrar (regras de validação, mensagens, listas de opções e a ação de
  * cada um) e o "Não fecha sozinho", que não é painel.
  * Quem autoriza, valida e fecha o painel é a tela; aqui ficam as regras e o que acontece depois de validar.
- *
- * @SuppressWarnings("PHPMD.CouplingBetweenObjects") fachada das ações da conversa: uma dependência por ação.
  */
 final class TicketPanel
 {
