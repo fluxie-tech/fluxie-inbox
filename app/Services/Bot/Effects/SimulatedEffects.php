@@ -14,8 +14,6 @@ use Closure;
 
 /**
  * O bot do simulador: não grava nem envia nada, só registra o que faria na conversa de teste.
- *
- * @SuppressWarnings("PHPMD.TooManyPublicMethods") a interface tem um método por tipo de efeito, de propósito
  */
 final class SimulatedEffects implements BotEffects
 {

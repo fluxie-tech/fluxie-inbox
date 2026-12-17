@@ -21,8 +21,6 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Tudo o que a Fila lê do banco para se desenhar: a lista aberta, as abas, os encerrados recentes, a presença do cliente e as etiquetas.
- *
- * @SuppressWarnings("PHPMD.CouplingBetweenObjects") a Fila junta tickets, mensagens, etiquetas, canais e as ordens num só retrato
  */
 final class TicketQueueQuery
 {

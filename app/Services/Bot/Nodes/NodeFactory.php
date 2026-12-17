@@ -6,8 +6,6 @@ use App\Services\Bot\Flow\NodeType;
 
 /**
  * O mapa do tipo do bloco para a classe dele.
- *
- * @SuppressWarnings("PHPMD.CouplingBetweenObjects") um mapa do tipo do bloco para a classe dele: o acoplamento é a função da classe
  */
 final class NodeFactory
 {

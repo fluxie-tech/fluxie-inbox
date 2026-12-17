@@ -15,8 +15,6 @@ use Carbon\CarbonInterface;
  * Transforma um evento `message`/`message.any` do WAHA em contato + ticket + mensagem.
  *
  * Idempotente: o mesmo `wa_message_id` no mesmo canal nunca gera segunda linha.
- *
- * @SuppressWarnings("PHPMD.CouplingBetweenObjects") a ingestão é o ponto onde contato, ticket, mensagem e as filas se encontram
  */
 class IngestMessage
 {
