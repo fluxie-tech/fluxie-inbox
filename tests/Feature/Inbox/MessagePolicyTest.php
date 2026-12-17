@@ -78,6 +78,16 @@ class MessagePolicyTest extends TestCase
         }
     }
 
+    public function test_so_a_saida_do_painel_e_do_autor_se_edita_e_se_apaga(): void
+    {
+        foreach ([[MessageDirection::IN, MessageOrigin::PAINEL], [MessageDirection::OUT, MessageOrigin::BOT], [MessageDirection::OUT, MessageOrigin::FORA_DO_PAINEL]] as [$direction, $origin]) {
+            $message = $this->message($this->mine(['direction' => $direction, 'origin' => $origin]));
+
+            $this->assertFalse($this->me->can('edit', $message), $direction->value.' '.$origin->value);
+            $this->assertFalse($this->me->can('revoke', $message), $direction->value.' '.$origin->value);
+        }
+    }
+
     public function test_mensagem_de_outro_atendente_nao_se_edita_nem_se_apaga(): void
     {
         $other = User::factory()->create(['role' => UserRole::ADMIN]);

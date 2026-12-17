@@ -10,6 +10,7 @@ use App\Models\Sector;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
+use App\Settings\AutoCloseSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -157,6 +158,17 @@ class TicketPolicyTest extends TestCase
         }
 
         $this->assertSame($expected, $user->can('reopen', $ticket));
+    }
+
+    public function test_reopen_com_janela_zero_fica_desligado_mesmo_para_encerrado_agora(): void
+    {
+        $this->freezeSecond(); // sem isto o instante do encerramento já ficou para trás e a janela 0 negaria por outro motivo
+        AutoCloseSettings::save(['reopen_hours' => 0]);
+        $user = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->ticket(TicketStatus::ENCERRADO);
+        $ticket->forceFill(['closed_at' => now(), 'closed_reason' => ClosedReason::MANUAL])->save();
+
+        $this->assertFalse($user->can('reopen', $ticket));
     }
 
     public function test_close_pelo_responsavel_ou_supervisor(): void

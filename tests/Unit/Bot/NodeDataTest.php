@@ -27,6 +27,14 @@ class NodeDataTest extends TestCase
         $this->assertSame('x', (new NodeData(['k' => ['a']]))->string('k', 'x'));
     }
 
+    public function test_int_usa_o_padrao_sem_numero_e_trunca_o_que_e_numero(): void
+    {
+        $this->assertSame(0, (new NodeData)->int('k'));
+        $this->assertSame(7, (new NodeData(['k' => 'x']))->int('k', 7));
+        $this->assertSame(2, (new NodeData(['k' => '2.9']))->int('k'));
+        $this->assertIsInt((new NodeData(['k' => 1.0E+25]))->int('k'));
+    }
+
     public function test_list_devolve_lista_reindexada(): void
     {
         $this->assertSame([1, 2], (new NodeData(['k' => ['a' => 1, 'b' => 2]]))->list('k'));

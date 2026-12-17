@@ -157,6 +157,23 @@ class SendMediaTest extends TestCase
         $this->assertCount(1, Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/startTyping')));
     }
 
+    public function test_audio_sozinho_nao_manda_digitando(): void
+    {
+        $this->fakeWaha();
+
+        app(SendTicketMessage::class)->deliver($this->send('voz.mp3', self::MP3));
+
+        $this->assertCount(0, Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/api/startTyping')));
+    }
+
+    public function test_a_copia_local_fica_em_outbound_ano_mes_com_nome_uuid_e_extensao(): void
+    {
+        $this->freezeTime(); // o ano/mês do caminho e o da conferência são o mesmo instante, mesmo na virada do mês
+        $message = $this->send('orcamento.pdf', self::PDF);
+
+        $this->assertMatchesRegularExpression('#^outbound/'.now()->format('Y/m').'/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.pdf$#', (string) $message->media_path);
+    }
+
     public function test_tres_arquivos_saem_na_ordem_em_que_foram_criados(): void
     {
         $this->fakeWaha();
