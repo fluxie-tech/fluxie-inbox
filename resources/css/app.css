@@ -709,7 +709,6 @@ html:root { --livewire-progress-bar-color: var(--color-accent); }
 :root { view-transition-name: none; }
 ::view-transition { pointer-events: none; }
 .vt-talk-list { view-transition-name: talk-list; view-transition-group: contain; }
-::view-transition-group-children(talk-list) { overflow: clip; }
 ::view-transition-group(*) { animation-duration: var(--duration-fast); animation-timing-function: var(--ease-out); }
 /* Bolha nova: só tem o lado novo, sobe 8 px com opacidade de 0 a 1. */
 ::view-transition-new(*):only-child { animation: vt-bolha-nova var(--duration-fast) var(--ease-out) both; }
