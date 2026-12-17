@@ -5,6 +5,7 @@ namespace Tests\Feature\Backup\Restore;
 use App\Services\Backup\Restore\AdminDatabase;
 use App\Services\Backup\Restore\SwapFailed;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterval;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -252,6 +253,35 @@ class AdminDatabaseTest extends TestCase
         }
     }
 
+    public function test_swap_recusa_nome_invalido_em_qualquer_posicao_sem_tocar_em_nada(): void
+    {
+        $a = $this->make($this->admin->active().'_t'.$this->suffix());
+        $b = $this->make($this->admin->active().'_t'.$this->suffix());
+        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        [$oidA, $oidB] = [$this->oid($a), $this->oid($b)];
+
+        foreach ([['Invalido', $b, $archive], [$a, 'Invalido', $archive], [$a, $b, 'Invalido']] as [$active, $incoming, $arch]) {
+            try {
+                $this->admin->swap($active, $incoming, $arch);
+                $this->fail('devia recusar o nome inválido');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Nome de banco inválido.', $e->getMessage());
+            }
+        }
+
+        $this->assertSame($oidA, $this->oid($a));
+        $this->assertSame($oidB, $this->oid($b));
+        $this->assertNull($this->oid($archive));
+    }
+
+    public function test_query_aceita_linha_que_ja_vem_como_array(): void
+    {
+        $stub = Mockery::mock($this->admin->connection());
+        $stub->shouldReceive('select')->andReturn([['total' => 3, 'nome' => 'x'], (object) ['total' => 4]]);
+
+        $this->assertSame([['total' => 3, 'nome' => 'x'], ['total' => 4]], $this->admin->query($stub, 'select 1'));
+    }
+
     public function test_swap_que_falha_no_primeiro_renome_nao_muda_nada(): void
     {
         $a = $this->make($this->admin->active().'_t'.$this->suffix());
@@ -270,9 +300,29 @@ class AdminDatabaseTest extends TestCase
 
         // A causa real (erro do Postgres) vai para o log: a mensagem da tela é genérica.
         Exceptions::assertReported(QueryException::class);
+        // Nada foi renomeado: o desfazer só reabre as conexões e não tenta devolver nome nenhum (cada tentativa à toa seria um erro a mais no log).
+        Exceptions::assertReportedCount(1);
         $this->assertSame($oidA, $this->oid($a));
         $this->assertSame($oidB, $this->oid($b));
         $this->assertTrue((bool) $this->admin->connection()->selectOne('select datallowconn from pg_database where datname = ?', [$a])->datallowconn);
+    }
+
+    public function test_swap_bloqueia_novas_conexoes_antes_de_renomear_e_libera_no_fim(): void
+    {
+        $a = $this->make($this->admin->active().'_t'.$this->suffix());
+        $b = $this->make($this->admin->active().'_t'.$this->suffix());
+        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        $this->created[] = $archive;
+        $sent = [];
+
+        $this->adminWithFailures([], $sent)->swap($a, $b, $archive);
+
+        $this->assertSame([
+            'ALTER DATABASE "'.$a.'" WITH ALLOW_CONNECTIONS false',
+            'ALTER DATABASE "'.$a.'" RENAME TO "'.$archive.'"',
+            'ALTER DATABASE "'.$b.'" RENAME TO "'.$a.'"',
+            'ALTER DATABASE "'.$a.'" WITH ALLOW_CONNECTIONS true',
+        ], $sent);
     }
 
     public function test_swap_que_falha_no_segundo_renome_volta_ao_estado_anterior(): void
@@ -397,9 +447,11 @@ class AdminDatabaseTest extends TestCase
             $this->fail('devia lançar SwapFailed');
         } catch (SwapFailed $e) {
             $this->assertSame('Não foi possível trocar o banco; o banco anterior continua ativo.', $e->getMessage());
+            $this->assertSame(0, $e->getCode());
         }
 
         Sleep::assertSleptTimes(4); // 5 tentativas, 4 esperas
+        Sleep::assertSlept(fn (CarbonInterval $duration): bool => (int) $duration->totalMicroseconds === 500_000, 4);
         $this->assertSame($oidA, $this->oid($a));
         $this->assertNull($this->oid($archive));
     }

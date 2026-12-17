@@ -97,3 +97,14 @@ Nota: `BackupReview.php:39` e `RestoreSource.php:34, 76, 115` deixaram de ser eq
 
 ## Onda 4 (rodada 50025840965, 17/12)
 
+## Onda 6 (rodada 50069658790, 17/12)
+
+- AdminDatabase.php:66 CastString: sem `strict_types` o retorno `string` do closure converte o escalar sozinho, então a saída é idêntica; o PHPStan max reprova sem o cast (`bool|float|int|string` não é `string`), então não dá para simplificar (mesma razão de DatabaseDumper.php:71).
+- AdminDatabase.php:181 UnwrapStrReplace (`_` sem escape no LIKE): o LIKE é só um pré-filtro; sem o escape ele casa um superconjunto dos bancos, e `StoredDatabase::fromRow` descarta o que não bate com a regex exata `^<ativo>_<tipo>_\d{12}$` (com `preg_quote`), então a lista devolvida é a mesma.
+- AdminDatabase.php:235 CastString (`$values[(string) $column]`): o PHP normaliza a chave de array, `"5"` e `5` são a mesma chave; o resultado é idêntico.
+- SideDatabase.php:94 DecrementInteger (`?? 0` vira `?? -1`): só o sinal importa depois, e `-1 > 0` e `0 > 0` são ambos falsos; nenhuma contagem distingue.
+- SideDatabase.php:95 DecrementInteger (`: 0` vira `: -1`): mesma razão, `$found > 0` é falso nos dois.
+- SideDatabase.php:108 CastString e SideDatabase.php:130 CastString (`(string) $name`): sem `strict_types` o retorno `string` do closure converte o escalar sozinho, saída idêntica; o PHPStan max reprova sem o cast.
+- SideDatabase.php:116 DecrementInteger (`?? 0` vira `?? -1`): `(int) -1 < 1` e `(int) 0 < 1` são ambos verdadeiros e recusam o banco do mesmo jeito, com a mesma mensagem.
+
+Simplificados no código (sem mutante a matar): `AdminDatabase::rename` sem o valor padrão de `$terminate` (as duas chamadas passam o argumento; o padrão nunca era usado), `SideDatabase.php:50` sem o `(int)` em `sprintf('%d', ...)` (o `%d` já converte `null` e inteiro do mesmo jeito) e sem o `array_values` em `SideDatabase.php:108` e `:130` (o resultado só vai para `!== []`, `implode` e `array_slice`, que olham a ordem e não as chaves).

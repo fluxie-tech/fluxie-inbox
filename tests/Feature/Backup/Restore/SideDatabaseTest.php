@@ -6,12 +6,15 @@ use App\Services\Backup\Restore\AdminDatabase;
 use App\Services\Backup\Restore\RestoreRejected;
 use App\Services\Backup\Restore\SideDatabase;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Connection;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Process\PendingProcess;
+use Illuminate\Process\ProcessResult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimeout;
 use Symfony\Component\Process\Process as SymfonyProcess;
@@ -158,6 +161,69 @@ class SideDatabaseTest extends TestCase
         }
     }
 
+    public function test_restore_registra_no_log_o_codigo_e_o_stderr_aparado_sem_a_senha(): void
+    {
+        $this->useSecretPassword();
+        Log::spy();
+        Process::fake(fn (PendingProcess $process) => Process::result('', '  pg_restore: erro com a senha '.self::PASSWORD."  \n", 3));
+
+        try {
+            $this->side->restore($this->database, '/tmp/arquivo.dump');
+            $this->fail('devia lançar RestoreRejected');
+        } catch (RestoreRejected $e) {
+            $this->assertSame('O pg_restore falhou (código 3). O detalhe está no log do app.', $e->getMessage());
+        }
+
+        Log::shouldHaveReceived('warning')->with('pg_restore falhou na restauração do banco', ['exit' => 3, 'stderr' => 'pg_restore: erro com a senha ***'])->once();
+    }
+
+    public function test_restore_sem_codigo_de_saida_registra_zero(): void
+    {
+        Log::spy();
+        $result = Mockery::mock(ProcessResult::class);
+        $result->shouldReceive('failed')->andReturn(true);
+        $result->shouldReceive('exitCode')->andReturn(null);
+        $result->shouldReceive('errorOutput')->andReturn('');
+        Process::fake(fn (PendingProcess $process) => $result);
+
+        try {
+            $this->side->restore($this->database, '/tmp/arquivo.dump');
+            $this->fail('devia lançar RestoreRejected');
+        } catch (RestoreRejected $e) {
+            $this->assertStringContainsString('(código 0)', $e->getMessage());
+        }
+
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => $context === ['exit' => 0, 'stderr' => ''])->once();
+    }
+
+    public function test_restore_com_timeout_diz_quantos_minutos_foram(): void
+    {
+        config(['backup.restore.staging_timeout' => 3600]);
+        Process::fake(function (PendingProcess $process) {
+            throw new ProcessTimedOutException(new SymfonyTimeout(new SymfonyProcess((array) $process->command), SymfonyTimeout::TYPE_GENERAL), new FakeProcessResult);
+        });
+
+        try {
+            $this->side->restore($this->database, '/tmp/arquivo.dump');
+            $this->fail('devia lançar RestoreRejected');
+        } catch (RestoreRejected $e) {
+            $this->assertSame('O pg_restore passou de 60 minutos e foi interrompido.', $e->getMessage());
+        }
+    }
+
+    public function test_restore_usa_o_sslmode_da_conexao_ou_prefer_quando_vazio(): void
+    {
+        Process::fake(fn (PendingProcess $process) => Process::result('', '', 0));
+
+        foreach (['require' => 'require', '' => 'prefer'] as $configured => $expected) {
+            $side = new SideDatabase($this->adminWith(['sslmode' => (string) $configured]));
+
+            $side->restore($this->database, '/tmp/arquivo.dump');
+
+            Process::assertRan(fn (PendingProcess $process): bool => ($process->environment['PGSSLMODE'] ?? null) === $expected);
+        }
+    }
+
     public function test_restore_recusa_nome_de_banco_invalido(): void
     {
         Process::fake();
@@ -279,6 +345,159 @@ class SideDatabaseTest extends TestCase
         $this->expectExceptionMessage('Este backup foi feito numa versão mais nova (0.4.0). Atualize o sistema para essa versão antes de restaurar.');
 
         $this->side->verify($this->database, '0.4.0');
+    }
+
+    public function test_verify_recusa_nome_de_banco_invalido(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->side->verify('a; drop database x');
+    }
+
+    public function test_verify_que_recusa_tambem_fecha_a_conexao_com_o_banco_novo(): void
+    {
+        $this->schema(admin: false);
+
+        try {
+            $this->side->verify($this->database);
+            $this->fail('devia lançar RestoreRejected');
+        } catch (RestoreRejected) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->assertArrayNotHasKey('pgsql_side', DB::getConnections());
+    }
+
+    public function test_verify_aceita_backup_de_versao_conhecida_mesmo_com_versao_informada(): void
+    {
+        $this->schema();
+
+        $this->side->verify($this->database, '0.4.0');
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_verify_lista_as_tabelas_que_faltam_na_mensagem(): void
+    {
+        $this->schema(withTickets: false);
+
+        try {
+            $this->side->verify($this->database);
+            $this->fail('devia lançar RestoreRejected');
+        } catch (RestoreRejected $e) {
+            $this->assertSame('O banco restaurado não tem as tabelas esperadas: tickets.', $e->getMessage());
+        }
+    }
+
+    public function test_verify_lista_so_as_tres_primeiras_migracoes_desconhecidas(): void
+    {
+        $this->schema(migration: '2099_01_01_000001_a');
+        $db = $this->admin->connectionTo($this->database, 'pgsql_side');
+
+        foreach (['b', 'c', 'd'] as $i => $name) {
+            $db->insert('insert into migrations (migration, batch) values (?, 1)', ['2099_01_01_00000'.($i + 2).'_'.$name]);
+        }
+
+        try {
+            $this->side->verify($this->database);
+            $this->fail('devia lançar RestoreRejected');
+        } catch (RestoreRejected $e) {
+            $this->assertSame('O backup é de uma versão mais nova do sistema (migrações desconhecidas: 2099_01_01_000001_a, 2099_01_01_000002_b, 2099_01_01_000003_c).', $e->getMessage());
+        }
+    }
+
+    public function test_verify_sem_linha_na_contagem_de_objetos_nao_recusa_o_banco(): void
+    {
+        $this->schema();
+
+        $this->sideAnswering(['pg_proc' => []])->verify($this->database);
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_verify_com_contagem_de_objetos_nao_numerica_ou_fracionada_nao_recusa_o_banco(): void
+    {
+        $this->schema();
+
+        foreach ([[['total' => 'abc']], [['total' => '0.5']]] as $rows) {
+            $this->sideAnswering(['pg_proc' => $rows])->verify($this->database);
+        }
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_verify_recusa_quando_a_contagem_de_admins_nao_vem_ou_nao_e_inteira(): void
+    {
+        $this->schema();
+
+        foreach ([[], [['total' => 'abc']], [['total' => '1e999']], [['total' => '0']]] as $rows) {
+            try {
+                $this->sideAnswering(['count(*) as total from users' => $rows])->verify($this->database);
+                $this->fail('devia lançar RestoreRejected');
+            } catch (RestoreRejected $e) {
+                $this->assertStringContainsString('administrador ativo', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_verify_ignora_nome_de_tabela_que_nao_e_escalar(): void
+    {
+        $this->schema();
+        $tables = array_map(fn (string $name): array => ['table_name' => $name], ['users', 'tickets', 'messages', 'settings', 'migrations']);
+
+        $this->sideAnswering(['information_schema.tables' => [...$tables, ['table_name' => ['x']]]])->verify($this->database);
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_verify_trata_nome_de_migracao_que_nao_e_escalar_como_desconhecido(): void
+    {
+        $this->schema();
+
+        $this->expectException(RestoreRejected::class);
+        $this->expectExceptionMessage('(migrações desconhecidas: )');
+
+        $this->sideAnswering(['select migration from migrations' => [['migration' => ['x']]]])->verify($this->database);
+    }
+
+    /** @param  array<string, string>  $override */
+    private function adminWith(array $override): AdminDatabase
+    {
+        return new class($override) extends AdminDatabase
+        {
+            /** @param  array<string, string>  $override */
+            public function __construct(private readonly array $override) {}
+
+            public function settings(): array
+            {
+                return [...parent::settings(), ...$this->override];
+            }
+        };
+    }
+
+    /**
+     * Um SideDatabase cujas consultas de verificação que casam com o trecho do SQL respondem as linhas combinadas; o resto vai ao Postgres.
+     *
+     * @param  array<string, list<array<string, mixed>>>  $answers
+     */
+    private function sideAnswering(array $answers): SideDatabase
+    {
+        return new SideDatabase(new class($answers) extends AdminDatabase
+        {
+            /** @param  array<string, list<array<string, mixed>>>  $answers */
+            public function __construct(private readonly array $answers) {}
+
+            public function query(Connection $db, string $sql, array $bindings = []): array
+            {
+                foreach ($this->answers as $part => $rows) {
+                    if (str_contains($sql, $part)) {
+                        return $rows;
+                    }
+                }
+
+                return parent::query($db, $sql, $bindings);
+            }
+        });
     }
 
     public function test_verify_recusa_tabela_faltando(): void
