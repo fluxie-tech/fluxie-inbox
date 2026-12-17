@@ -7,7 +7,6 @@ use App\Enums\TicketStatus;
 use App\Models\BusinessHour;
 use App\Models\Channel;
 use App\Models\Contact;
-use App\Models\Message;
 use App\Models\Sector;
 use App\Models\Setting;
 use App\Models\Ticket;
@@ -19,10 +18,12 @@ use App\Services\Bot\WorkflowTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
 class WorkflowTemplatesTest extends TestCase
 {
+    use BuildsBotFlows;
     use RefreshDatabase;
 
     private User $user;
@@ -44,12 +45,6 @@ class WorkflowTemplatesTest extends TestCase
             'contact_id' => Contact::factory()->create(['name' => 'Maria'])->id,
             'status' => TicketStatus::PENDENTE,
         ]);
-    }
-
-    /** @return list<string> */
-    private function botTexts(): array
-    {
-        return Message::query()->where('ticket_id', $this->ticket->id)->where('origin', 'bot')->orderBy('id')->pluck('body')->all();
     }
 
     /** @return array<string, mixed> */

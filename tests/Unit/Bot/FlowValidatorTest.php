@@ -10,29 +10,30 @@ use App\Services\Bot\Flow\WaitBudget;
 use App\Services\Bot\Vars;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Concerns\BuildsBotFlows;
 
 class FlowValidatorTest extends TestCase
 {
+    use BuildsBotFlows;
+
     /**
-     * @param  list<array{string, string, array<string, mixed>}>  $nodes  [id, tipo, dados]
-     * @param  list<array{string, string, string}>  $edges  [de, porta, para]
+     * Início → um bloco → Transferir, ligados pela porta `out`.
+     *
+     * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function graph(array $nodes, array $edges): array
+    private function withNode(string $id, string $type, array $data): array
     {
-        return [
-            'nodes' => array_map(fn (array $n): array => ['id' => $n[0], 'type' => $n[1], 'x' => 0, 'y' => 0, 'data' => $n[2]], $nodes),
-            'edges' => array_map(fn (array $e): array => ['from' => $e[0], 'port' => $e[1], 'to' => $e[2]], $edges),
-        ];
+        return $this->graph(
+            [['i', 'inicio', []], [$id, $type, $data], ['t', 'transferir', []]],
+            [['i', 'out', $id], [$id, 'out', 't']],
+        );
     }
 
     /** @return array<string, mixed> */
     private function minimal(): array
     {
-        return $this->graph(
-            [['i', 'inicio', []], ['m', 'mensagem', ['texto' => 'Oi']], ['t', 'transferir', []]],
-            [['i', 'out', 'm'], ['m', 'out', 't']],
-        );
+        return $this->withNode('m', 'mensagem', ['texto' => 'Oi']);
     }
 
     /** @param  list<string>  $errors */
@@ -72,10 +73,7 @@ class FlowValidatorTest extends TestCase
 
     public function test_nota_exige_texto_de_ate_mil_caracteres(): void
     {
-        $with = fn (string $text): array => $this->graph(
-            [['i', 'inicio', []], ['n', 'nota', ['texto' => $text]], ['t', 'transferir', []]],
-            [['i', 'out', 'n'], ['n', 'out', 't']],
-        );
+        $with = fn (string $text): array => $this->withNode('n', 'nota', ['texto' => $text]);
 
         $this->assertSame([], (new FlowValidator)->validate($with('Pedido {{pedido}}')));
         $this->assertHasError((new FlowValidator)->validate($with('  ')), 'n: escreva o texto.');
@@ -252,20 +250,14 @@ class FlowValidatorTest extends TestCase
 
     public function test_campos_obrigatorios_dos_blocos(): void
     {
-        $graph = $this->graph(
-            [['i', 'inicio', []], ['m', 'mensagem', ['texto' => '  ']], ['t', 'transferir', []]],
-            [['i', 'out', 'm'], ['m', 'out', 't']],
-        );
+        $graph = $this->withNode('m', 'mensagem', ['texto' => '  ']);
 
         $this->assertHasError((new FlowValidator)->validate($graph), 'm: escreva o texto');
     }
 
     public function test_midia_exige_o_arquivo(): void
     {
-        $graph = $this->graph(
-            [['i', 'inicio', []], ['m', 'midia', ['path' => ' ']], ['t', 'transferir', []]],
-            [['i', 'out', 'm'], ['m', 'out', 't']],
-        );
+        $graph = $this->withNode('m', 'midia', ['path' => ' ']);
 
         $this->assertHasError((new FlowValidator)->validate($graph), 'm: escolha o arquivo');
     }
@@ -274,10 +266,7 @@ class FlowValidatorTest extends TestCase
     #[DataProvider('systemVariables')]
     public function test_pergunta_nao_guarda_em_variavel_do_sistema(string $name): void
     {
-        $graph = $this->graph(
-            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => $name, 'validacao' => 'texto']], ['t', 'transferir', []]],
-            [['i', 'out', 'p'], ['p', 'out', 't']],
-        );
+        $graph = $this->withNode('p', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => $name, 'validacao' => 'texto']);
 
         $this->assertHasError((new FlowValidator)->validate($graph), "p: \"{$name}\" já é uma variável do sistema");
     }
@@ -291,10 +280,7 @@ class FlowValidatorTest extends TestCase
     public function test_midia_so_da_pasta_bot(): void
     {
         foreach (['.env', 'backups/fluxie.dump', 'bot/../segredo.txt'] as $path) {
-            $graph = $this->graph(
-                [['i', 'inicio', []], ['m', 'midia', ['path' => $path]], ['t', 'transferir', []]],
-                [['i', 'out', 'm'], ['m', 'out', 't']],
-            );
+            $graph = $this->withNode('m', 'midia', ['path' => $path]);
 
             $this->assertHasError((new FlowValidator)->validate($graph), 'm: o arquivo precisa estar na pasta bot/');
         }
@@ -319,18 +305,12 @@ class FlowValidatorTest extends TestCase
     public function test_pergunta_so_guarda_em_variavel_que_o_bot_resolve(): void
     {
         foreach (['CPF', 'meu cpf', 'endereço', '_interna', 'a-b'] as $name) {
-            $graph = $this->graph(
-                [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Qual?', 'variavel' => $name, 'validacao' => 'texto']], ['t', 'transferir', []]],
-                [['i', 'out', 'p'], ['p', 'out', 't']],
-            );
+            $graph = $this->withNode('p', 'pergunta', ['texto' => 'Qual?', 'variavel' => $name, 'validacao' => 'texto']);
 
             $this->assertHasError((new FlowValidator)->validate($graph), 'p: o nome da variável');
         }
 
-        $ok = $this->graph(
-            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Qual?', 'variavel' => 'cpf_2', 'validacao' => 'texto']], ['t', 'transferir', []]],
-            [['i', 'out', 'p'], ['p', 'out', 't']],
-        );
+        $ok = $this->withNode('p', 'pergunta', ['texto' => 'Qual?', 'variavel' => 'cpf_2', 'validacao' => 'texto']);
 
         $this->assertSame([], array_filter((new FlowValidator)->validate($ok), fn (string $e): bool => str_contains($e, 'o nome da variável')));
     }
@@ -355,10 +335,7 @@ class FlowValidatorTest extends TestCase
 
     public function test_nota_conta_caracteres_e_nao_bytes(): void
     {
-        $graph = $this->graph(
-            [['i', 'inicio', []], ['n', 'nota', ['texto' => str_repeat('ã', 600)]], ['t', 'transferir', []]],
-            [['i', 'out', 'n'], ['n', 'out', 't']],
-        );
+        $graph = $this->withNode('n', 'nota', ['texto' => str_repeat('ã', 600)]);
 
         $this->assertSame([], (new FlowValidator)->validate($graph));
     }
@@ -366,10 +343,7 @@ class FlowValidatorTest extends TestCase
     public function test_midia_da_pasta_bot_e_valida_mesmo_com_espacos_nas_pontas(): void
     {
         foreach (['bot/foto.png', ' bot/foto.png '] as $path) {
-            $graph = $this->graph(
-                [['i', 'inicio', []], ['m', 'midia', ['path' => $path]], ['t', 'transferir', []]],
-                [['i', 'out', 'm'], ['m', 'out', 't']],
-            );
+            $graph = $this->withNode('m', 'midia', ['path' => $path]);
 
             $this->assertSame([], (new FlowValidator)->validate($graph), $path);
         }
@@ -377,10 +351,7 @@ class FlowValidatorTest extends TestCase
 
     public function test_pergunta_sem_variavel_so_pede_o_nome(): void
     {
-        $graph = $this->graph(
-            [['i', 'inicio', []], ['p', 'pergunta', ['texto' => 'Qual?', 'variavel' => '  ', 'validacao' => 'texto']], ['t', 'transferir', []]],
-            [['i', 'out', 'p'], ['p', 'out', 't']],
-        );
+        $graph = $this->withNode('p', 'pergunta', ['texto' => 'Qual?', 'variavel' => '  ', 'validacao' => 'texto']);
 
         $this->assertSame(['p: informe o nome da variável que guarda a resposta.'], (new FlowValidator)->validate($graph));
     }

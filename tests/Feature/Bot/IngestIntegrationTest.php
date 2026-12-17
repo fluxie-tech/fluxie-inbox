@@ -453,7 +453,6 @@ class IngestIntegrationTest extends TestCase
         app(BotEntry::class)->handle($message);
 
         Queue::assertNotPushed(AdvanceBotSessionJob::class);
-        $this->assertInstanceOf(BotEngine::class, app(BotEngine::class));
         Queue::assertNotPushed(SendTicketMessageJob::class);
     }
 }

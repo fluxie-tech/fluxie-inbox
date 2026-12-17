@@ -20,10 +20,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
 class BotSimulatorTest extends TestCase
 {
+    use BuildsBotFlows;
     use RefreshDatabase;
 
     private Sector $vendas;
@@ -33,19 +35,6 @@ class BotSimulatorTest extends TestCase
         parent::setUp();
 
         $this->vendas = Sector::factory()->create(['name' => 'Vendas', 'menu_order' => 1]);
-    }
-
-    /**
-     * @param  list<array{string, string, array<string, mixed>}>  $nodes
-     * @param  list<array{string, string, string}>  $edges  [de, porta, para]
-     * @return array<string, mixed>
-     */
-    private function graph(array $nodes, array $edges): array
-    {
-        return [
-            'nodes' => array_map(fn (array $n): array => ['id' => $n[0], 'type' => $n[1], 'x' => 0, 'y' => 0, 'data' => $n[2]], $nodes),
-            'edges' => array_map(fn (array $e): array => ['from' => $e[0], 'port' => $e[1], 'to' => $e[2]], $edges),
-        ];
     }
 
     /** @return list<string> */

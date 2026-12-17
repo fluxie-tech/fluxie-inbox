@@ -38,11 +38,6 @@ class Maintenance
         };
     }
 
-    public function ready(): bool
-    {
-        return $this->problem() === null;
-    }
-
     /** O driver do cache `$store` (o padrão se vazio) é o `database`. */
     private function usesDatabase(mixed $store): bool
     {

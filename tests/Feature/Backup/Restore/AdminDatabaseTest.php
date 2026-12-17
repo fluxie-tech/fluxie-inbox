@@ -66,6 +66,17 @@ class AdminDatabaseTest extends TestCase
         return $name;
     }
 
+    /** Dois bancos ativos de teste e o nome de arquivo do primeiro (ainda não criado; o tearDown apaga se o swap criar). @return array{string, string, string} */
+    private function pair(): array
+    {
+        $a = $this->make($this->admin->active().'_t'.$this->suffix());
+        $b = $this->make($this->admin->active().'_t'.$this->suffix());
+        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        $this->created[] = $archive;
+
+        return [$a, $b, $archive];
+    }
+
     private function oid(string $name): ?int
     {
         $row = $this->admin->connection()->selectOne('select oid from pg_database where datname = ?', [$name]);
@@ -207,10 +218,7 @@ class AdminDatabaseTest extends TestCase
 
     public function test_swap_troca_os_bancos_pelo_oid_e_guarda_o_antigo(): void
     {
-        $a = $this->make($this->admin->active().'_t'.$this->suffix());
-        $b = $this->make($this->admin->active().'_t'.$this->suffix());
-        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
-        $this->created[] = $archive;
+        [$a, $b, $archive] = $this->pair();
         [$oidA, $oidB] = [$this->oid($a), $this->oid($b)];
 
         $open = $this->openPdo($a);
@@ -233,10 +241,7 @@ class AdminDatabaseTest extends TestCase
     public function test_swap_derruba_tambem_as_conexoes_abertas_no_banco_novo(): void
     {
         // Achado na prova real: a conexão que o `verify` deixa aberta no banco novo impedia o renome dele.
-        $a = $this->make($this->admin->active().'_t'.$this->suffix());
-        $b = $this->make($this->admin->active().'_t'.$this->suffix());
-        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
-        $this->created[] = $archive;
+        [$a, $b, $archive] = $this->pair();
         $oidB = $this->oid($b);
 
         $openOnNew = $this->openPdo($b);
@@ -255,9 +260,7 @@ class AdminDatabaseTest extends TestCase
 
     public function test_swap_recusa_nome_invalido_em_qualquer_posicao_sem_tocar_em_nada(): void
     {
-        $a = $this->make($this->admin->active().'_t'.$this->suffix());
-        $b = $this->make($this->admin->active().'_t'.$this->suffix());
-        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        [$a, $b, $archive] = $this->pair();
         [$oidA, $oidB] = [$this->oid($a), $this->oid($b)];
 
         foreach ([['Invalido', $b, $archive], [$a, 'Invalido', $archive], [$a, $b, 'Invalido']] as [$active, $incoming, $arch]) {
@@ -309,10 +312,7 @@ class AdminDatabaseTest extends TestCase
 
     public function test_swap_bloqueia_novas_conexoes_antes_de_renomear_e_libera_no_fim(): void
     {
-        $a = $this->make($this->admin->active().'_t'.$this->suffix());
-        $b = $this->make($this->admin->active().'_t'.$this->suffix());
-        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
-        $this->created[] = $archive;
+        [$a, $b, $archive] = $this->pair();
         $sent = [];
 
         $this->adminWithFailures([], $sent)->swap($a, $b, $archive);
@@ -416,10 +416,7 @@ class AdminDatabaseTest extends TestCase
     public function test_renome_que_encontra_sessao_no_banco_espera_e_tenta_de_novo(): void
     {
         Sleep::fake();
-        $a = $this->make($this->admin->active().'_t'.$this->suffix());
-        $b = $this->make($this->admin->active().'_t'.$this->suffix());
-        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
-        $this->created[] = $archive;
+        [$a, $b, $archive] = $this->pair();
         $oidB = $this->oid($b);
         $sent = [];
         $admin = $this->adminWithFailures(['RENAME TO "'.$archive.'"' => ['times' => 1, 'message' => 'database is being accessed by other users']], $sent);
@@ -435,9 +432,7 @@ class AdminDatabaseTest extends TestCase
     {
         Sleep::fake();
         Exceptions::fake();
-        $a = $this->make($this->admin->active().'_t'.$this->suffix());
-        $b = $this->make($this->admin->active().'_t'.$this->suffix());
-        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        [$a, $b, $archive] = $this->pair();
         $oidA = $this->oid($a);
         $sent = [];
         $admin = $this->adminWithFailures(['RENAME TO "'.$archive.'"' => ['times' => 99, 'message' => 'database is being accessed by other users']], $sent);
@@ -459,9 +454,7 @@ class AdminDatabaseTest extends TestCase
     public function test_falha_no_ultimo_passo_desfaz_os_dois_renomes(): void
     {
         Exceptions::fake();
-        $a = $this->make($this->admin->active().'_t'.$this->suffix());
-        $b = $this->make($this->admin->active().'_t'.$this->suffix());
-        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
+        [$a, $b, $archive] = $this->pair();
         [$oidA, $oidB] = [$this->oid($a), $this->oid($b)];
         $sent = [];
         // Só a primeira vez falha: o desfazer envia o mesmo comando e precisa passar.
@@ -484,10 +477,7 @@ class AdminDatabaseTest extends TestCase
     public function test_passo_do_desfazer_que_falha_e_registrado_e_os_outros_continuam(): void
     {
         Exceptions::fake();
-        $a = $this->make($this->admin->active().'_t'.$this->suffix());
-        $b = $this->make($this->admin->active().'_t'.$this->suffix());
-        $archive = AdminDatabase::archiveName($a, CarbonImmutable::now());
-        $this->created[] = $archive;
+        [$a, $b, $archive] = $this->pair();
         $sent = [];
         $admin = $this->adminWithFailures([
             'WITH ALLOW_CONNECTIONS true' => ['times' => 1, 'message' => 'falha no último passo'],

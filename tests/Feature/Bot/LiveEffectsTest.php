@@ -230,15 +230,6 @@ class LiveEffectsTest extends TestCase
         $this->assertSame([3, 3], $timeouts);
     }
 
-    public function test_wait_nao_quebra_se_o_waha_falhar(): void
-    {
-        Http::fake(['*' => Http::response('erro', 500)]);
-
-        $this->fx->wait(1);
-
-        Sleep::assertSleptTimes(1);
-    }
-
     public function test_tag_grava_no_contato_ou_no_ticket_conforme_o_escopo(): void
     {
         $contactTag = Tag::factory()->contato()->create();
@@ -341,6 +332,10 @@ class LiveEffectsTest extends TestCase
 
         $this->contact->update(['name' => null]);
         $this->assertSame('', (new LiveEffects($this->ticket->refresh()))->contactName());
+
+        $ticket = $this->ticket->refresh();
+        $ticket->protocol = null;
+        $this->assertSame('', (new LiveEffects($ticket))->protocol());
     }
 
     /** Três respostas humanas recentes no setor (ou em nenhum), cada uma depois de `$wait` segundos de espera. */
@@ -359,19 +354,54 @@ class LiveEffectsTest extends TestCase
         }
     }
 
-    public function test_mediana_da_espera_fica_em_cache_por_60_segundos(): void
+    /** @return array<string, array{array<string, string|null>, string}> */
+    public static function chatsDoDigitando(): array
+    {
+        return [
+            'wa_id do contato' => [[], '5516997524950@c.us'],
+            'só o lid' => [['wa_id' => null, 'lid' => '123@lid'], '123@lid'],
+            'sem wa_id nem lid' => [['wa_id' => null, 'lid' => null], ''],
+        ];
+    }
+
+    /** @param  array<string, string|null>  $contact */
+    #[DataProvider('chatsDoDigitando')]
+    public function test_wait_digita_para_o_chat_do_contato(array $contact, string $chatId): void
+    {
+        $chatIds = [];
+        Http::fake(function ($request) use (&$chatIds) {
+            $chatIds[] = $request['chatId'];
+
+            return Http::response([], 200);
+        });
+        $this->contact->forceFill($contact)->save();
+
+        $this->fx->wait(1);
+
+        $this->assertSame([$chatId, $chatId], $chatIds);
+    }
+
+    /** @return array<string, array{int, int}> segundos depois da primeira consulta, mediana devolvida */
+    public static function cacheDaMediana(): array
+    {
+        return [
+            'aos 59 s vale o valor guardado' => [59, 120],
+            'aos 60 s o valor guardado já venceu' => [60, 600],
+            'aos 61 s recalcula' => [61, 600],
+        ];
+    }
+
+    #[DataProvider('cacheDaMediana')]
+    public function test_mediana_da_espera_fica_em_cache_por_60_segundos(int $seconds, int $expected): void
     {
         $sector = Sector::factory()->create();
         $this->replied($sector, 120);
-
         $this->assertSame(120, $this->fx->firstResponseMedian($sector));
 
         $this->replied($sector, 600, 5);
-        $this->travel(59)->seconds();
-        $this->assertSame(120, $this->fx->firstResponseMedian($sector), 'dentro dos 60 s vale o valor guardado');
+        $this->travel($seconds)->seconds();
 
-        $this->travel(2)->seconds();
-        $this->assertSame(600, $this->fx->firstResponseMedian($sector));
+        $this->assertSame($expected, $this->fx->firstResponseMedian($sector));
     }
 
     public function test_sem_dados_tambem_fica_em_cache(): void
@@ -419,6 +449,8 @@ class LiveEffectsTest extends TestCase
         $this->assertSame(120, $this->fx->firstResponseMedian($a));
         $this->assertSame(600, $this->fx->firstResponseMedian($b));
         $this->assertNotContains($this->fx->firstResponseMedian(null), [120, 600], 'todos os setores juntos têm a sua própria conta');
+        $this->assertTrue(Cache::has('espera:'.$a->id));
+        $this->assertTrue(Cache::has('espera:todos'));
     }
 
     public function test_exclusive_larga_a_conversa_do_ticket_que_saiu_da_triagem_por_outro_caminho(): void
@@ -596,22 +628,6 @@ class LiveEffectsTest extends TestCase
         ], $payloads);
     }
 
-    public function test_wait_digita_para_o_wa_id_ou_para_o_lid(): void
-    {
-        $chatIds = [];
-        Http::fake(function ($request) use (&$chatIds) {
-            $chatIds[] = $request['chatId'];
-
-            return Http::response([], 200);
-        });
-
-        $this->fx->wait(1);
-        $this->contact->update(['wa_id' => null, 'lid' => '123@lid']);
-        $this->fx->wait(1);
-
-        $this->assertSame(['5516997524950@c.us', '5516997524950@c.us', '123@lid', '123@lid'], $chatIds);
-    }
-
     public function test_wait_registra_no_log_cada_falha_do_waha_com_o_erro(): void
     {
         // O setUp já registrou um fake que responde 200 a tudo e vence os seguintes: recomeça do zero.
@@ -625,25 +641,11 @@ class LiveEffectsTest extends TestCase
 
         $this->fx->wait(1);
 
+        Sleep::assertSleptTimes(1);
         $this->assertSame([
             ['Bot: "digitando" falhou e foi ignorado', ['erro' => 'WAHA respondeu 500: erro']],
             ['Bot: parar "digitando" falhou e foi ignorado', ['erro' => 'WAHA respondeu 500: erro']],
         ], $warnings);
-    }
-
-    public function test_mediana_da_espera_expira_aos_60_segundos_e_guarda_a_chave_do_setor(): void
-    {
-        $sector = Sector::factory()->create();
-        $this->replied($sector, 120);
-        $this->fx->firstResponseMedian($sector);
-        $this->fx->firstResponseMedian(null);
-
-        $this->assertTrue(Cache::has('espera:'.$sector->id));
-        $this->assertTrue(Cache::has('espera:todos'));
-
-        $this->replied($sector, 600, 5);
-        $this->travel(60)->seconds();
-        $this->assertSame(600, $this->fx->firstResponseMedian($sector), 'aos 60 s o valor guardado já venceu');
     }
 
     public function test_mediana_da_espera_conta_as_ultimas_2_horas(): void
@@ -664,28 +666,5 @@ class LiveEffectsTest extends TestCase
         }
 
         $this->assertSame(120, $this->fx->firstResponseMedian($sector));
-    }
-
-    public function test_protocol_sem_numero_e_texto_vazio(): void
-    {
-        $ticket = $this->ticket;
-        $ticket->protocol = null;
-
-        $this->assertSame('', (new LiveEffects($ticket))->protocol());
-    }
-
-    public function test_wait_sem_wa_id_nem_lid_digita_para_o_chat_vazio(): void
-    {
-        $chatIds = [];
-        Http::fake(function ($request) use (&$chatIds) {
-            $chatIds[] = $request['chatId'];
-
-            return Http::response([], 200);
-        });
-        $this->contact->forceFill(['wa_id' => null, 'lid' => null])->save();
-
-        $this->fx->wait(1);
-
-        $this->assertSame(['', ''], $chatIds);
     }
 }

@@ -14,7 +14,6 @@ use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
-use App\Models\User;
 use App\Services\Inbox\ImportHistory;
 use App\Services\Inbox\IngestMode;
 use App\Services\Inbox\RecoverMessages;
@@ -26,10 +25,12 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\ArrangesImportChannel;
 use Tests\TestCase;
 
 class ImportHistoryTest extends TestCase
 {
+    use ArrangesImportChannel;
     use RefreshDatabase;
 
     private const A = '5516997524950@c.us';
@@ -40,17 +41,11 @@ class ImportHistoryTest extends TestCase
 
     private const D = '5516983330000@c.us';
 
-    private Channel $channel;
-
     protected function setUp(): void
     {
         parent::setUp();
 
-        config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
-        $this->travelTo(now()->startOfSecond());
-        Queue::fake();
-        User::factory()->create();
-        $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main', 'backfill_days' => 5]);
+        $this->arrangeImportChannel(5);
     }
 
     /** @param  array<string, mixed>  $extra */

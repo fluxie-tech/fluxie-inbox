@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Bot;
 
-use App\Enums\MessageOrigin;
 use App\Enums\NoteOrigin;
 use App\Enums\TicketStatus;
 use App\Events\TicketQueued;
@@ -28,11 +27,13 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
 /** Os blocos e validações da fatia 4a, pelo motor real. */
 class EngineBlocksTest extends TestCase
 {
+    use BuildsBotFlows;
     use RefreshDatabase;
 
     private Ticket $ticket;
@@ -56,10 +57,7 @@ class EngineBlocksTest extends TestCase
      */
     private function start(array $nodes, array $edges): BotSession
     {
-        $version = WorkflowVersion::factory()->create(['graph' => [
-            'nodes' => array_map(fn (array $n): array => ['id' => $n[0], 'type' => $n[1], 'x' => 0, 'y' => 0, 'data' => $n[2]], $nodes),
-            'edges' => array_map(fn (array $e): array => ['from' => $e[0], 'port' => $e[1], 'to' => $e[2]], $edges),
-        ]]);
+        $version = $this->version($nodes, $edges);
 
         return app(BotEngine::class)->startIfPending($this->ticket, $version);
     }
@@ -68,12 +66,6 @@ class EngineBlocksTest extends TestCase
     {
         $message = Message::factory()->create(['ticket_id' => $this->ticket->id, 'type' => 'text', 'body' => $text]);
         app(BotEngine::class)->receive($session->fresh() ?? $session, $message);
-    }
-
-    /** @return list<string> */
-    private function botTexts(): array
-    {
-        return Message::query()->where('ticket_id', $this->ticket->id)->where('origin', MessageOrigin::BOT->value)->orderBy('id')->pluck('body')->all();
     }
 
     /** @return array{list<array{string, string, array<string, mixed>}>, list<array{string, string, string}>} */
@@ -308,71 +300,60 @@ class EngineBlocksTest extends TestCase
         return [$nodes, $edges];
     }
 
-    public function test_condicao_etiqueta_do_contato_olha_o_contato(): void
+    /** @return array<string, array{string, string}> */
+    public static function condicoes(): array
     {
-        $tag = Tag::factory()->contato()->create();
-        $this->ticket->contact()->firstOrFail()->tags()->attach($tag);
-
-        $this->start(...$this->branchOnTag($tag->id));
-
-        $this->assertSame(['SIM'], $this->botTexts());
+        return [
+            'etiqueta do contato: contato tem' => ['etiqueta_contato_com', 'SIM'],
+            'etiqueta do contato: contato não tem' => ['etiqueta_contato_sem', 'NAO'],
+            'etiqueta da conversa olha o ticket e não o contato' => ['etiqueta_ticket', 'SIM'],
+            'etiqueta apagada ou sem escolha' => ['etiqueta_apagada', 'NAO'],
+            'nome do contato preenchido' => ['nome_com', 'SIM'],
+            'nome do contato vazio' => ['nome_sem', 'NAO'],
+            'retorno sem ticket anterior' => ['retorno_sem', 'NAO'],
+            'retorno com ticket anterior do contato' => ['retorno_com', 'SIM'],
+        ];
     }
 
-    public function test_condicao_etiqueta_do_contato_sem_a_etiqueta_vai_por_nao(): void
+    /** Monta o cenário de cada condição e devolve o fluxo que a consulta. */
+    private function conditionFlow(string $case): array
     {
-        $tag = Tag::factory()->contato()->create();
+        $contact = $this->ticket->contact()->firstOrFail();
 
-        $this->start(...$this->branchOnTag($tag->id));
+        switch ($case) {
+            case 'etiqueta_contato_com':
+                $tag = Tag::factory()->contato()->create();
+                $contact->tags()->attach($tag);
 
-        $this->assertSame(['NAO'], $this->botTexts());
+                return $this->branchOnTag($tag->id);
+            case 'etiqueta_contato_sem':
+                return $this->branchOnTag(Tag::factory()->contato()->create()->id);
+            case 'etiqueta_ticket':
+                $tag = Tag::factory()->create();
+                $contact->tags()->attach(Tag::factory()->contato()->create());
+                $this->ticket->tags()->attach($tag);
+
+                return $this->branchOnTag($tag->id);
+            case 'etiqueta_apagada':
+                return $this->branchOnTag(99999);
+            case 'nome_sem':
+                $contact->forceFill(['name' => ''])->save();
+
+                return $this->branch('nome');
+            case 'retorno_com':
+                Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'contact_id' => $this->ticket->contact_id, 'status' => TicketStatus::ENCERRADO]);
+
+                return $this->branch('retorno');
+            default:
+                return $this->branch(str_starts_with($case, 'nome') ? 'nome' : 'retorno');
+        }
     }
 
-    public function test_condicao_etiqueta_da_conversa_olha_o_ticket_e_nao_o_contato(): void
+    #[DataProvider('condicoes')]
+    public function test_condicao_segue_pelo_ramo_certo(string $case, string $expected): void
     {
-        $tag = Tag::factory()->create();
-        $this->ticket->contact()->firstOrFail()->tags()->attach(Tag::factory()->contato()->create());
-        $this->ticket->tags()->attach($tag);
+        $this->start(...$this->conditionFlow($case));
 
-        $this->start(...$this->branchOnTag($tag->id));
-
-        $this->assertSame(['SIM'], $this->botTexts());
-    }
-
-    public function test_condicao_etiqueta_apagada_ou_sem_escolha_vai_por_nao(): void
-    {
-        $this->start(...$this->branchOnTag(99999));
-
-        $this->assertSame(['NAO'], $this->botTexts());
-    }
-
-    public function test_condicao_nome_segue_pelo_nome_do_contato(): void
-    {
-        $this->start(...$this->branch('nome'));
-        $this->assertSame(['SIM'], $this->botTexts());
-    }
-
-    public function test_condicao_nome_sem_nome_vai_por_nao(): void
-    {
-        $this->ticket->contact()->firstOrFail()->forceFill(['name' => ''])->save();
-
-        $this->start(...$this->branch('nome'));
-
-        $this->assertSame(['NAO'], $this->botTexts());
-    }
-
-    public function test_condicao_retorno_sem_ticket_anterior_vai_por_nao(): void
-    {
-        $this->start(...$this->branch('retorno'));
-
-        $this->assertSame(['NAO'], $this->botTexts());
-    }
-
-    public function test_condicao_retorno_com_ticket_anterior_do_contato_vai_por_sim(): void
-    {
-        Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'contact_id' => $this->ticket->contact_id, 'status' => TicketStatus::ENCERRADO]);
-
-        $this->start(...$this->branch('retorno'));
-
-        $this->assertSame(['SIM'], $this->botTexts());
+        $this->assertSame([$expected], $this->botTexts());
     }
 }

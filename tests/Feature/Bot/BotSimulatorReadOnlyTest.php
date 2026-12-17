@@ -19,10 +19,12 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
 class BotSimulatorReadOnlyTest extends TestCase
 {
+    use BuildsBotFlows;
     use RefreshDatabase;
 
     /** @return list<int> contagens das tabelas que o bot de verdade mexe */
@@ -42,30 +44,27 @@ class BotSimulatorReadOnlyTest extends TestCase
         config(['media.disk' => 'media']);
         Storage::disk('local')->put('bot/catalogo.pdf', '%PDF');
 
-        $graph = [
-            'nodes' => array_map(fn (array $n): array => ['id' => $n[0], 'type' => $n[1], 'x' => 0, 'y' => 0, 'data' => $n[2]], [
-                ['i', 'inicio', []],
-                ['m', 'mensagem', ['texto' => 'Oi {{nome}}, resposta {{espera}}']],
-                ['md', 'midia', ['path' => 'bot/catalogo.pdf', 'legenda' => 'Catálogo']],
-                ['e', 'esperar', ['segundos' => 2]],
-                ['mn', 'menu', ['texto' => 'Escolha', 'opcoes' => ['Comprar', 'Sair']]],
-                ['ms', 'menu_setores', ['texto' => 'Setor?']],
-                ['p', 'pergunta', ['texto' => 'CNPJ?', 'variavel' => 'cnpj', 'validacao' => 'cnpj']],
-                ['p2', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => 'nome_digitado']],
-                ['sc', 'salvar_contato', ['campo' => 'name', 'variavel' => 'nome_digitado']],
-                ['tg', 'etiquetar', ['tag_id' => $tag->id]],
-                ['nt', 'nota', ['texto' => 'CNPJ {{cnpj}}']],
-                ['c', 'condicao', ['kind' => 'horario']],
-                ['tr', 'transferir', ['setor_id' => $sector->id, 'atribuir_a' => $agent->id]],
-                ['en', 'encerrar', []],
-            ]),
-            'edges' => array_map(fn (array $e): array => ['from' => $e[0], 'port' => $e[1], 'to' => $e[2]], [
-                ['i', 'out', 'm'], ['m', 'out', 'md'], ['md', 'out', 'e'], ['e', 'out', 'mn'],
-                ['mn', 'opt:1', 'ms'], ['mn', 'opt:2', 'en'], ['ms', 'setor', 'p'], ['p', 'out', 'p2'],
-                ['p2', 'out', 'sc'], ['sc', 'out', 'tg'], ['tg', 'out', 'nt'], ['nt', 'out', 'c'],
-                ['c', 'true', 'tr'], ['c', 'false', 'en'],
-            ]),
-        ];
+        $graph = $this->graph([
+            ['i', 'inicio', []],
+            ['m', 'mensagem', ['texto' => 'Oi {{nome}}, resposta {{espera}}']],
+            ['md', 'midia', ['path' => 'bot/catalogo.pdf', 'legenda' => 'Catálogo']],
+            ['e', 'esperar', ['segundos' => 2]],
+            ['mn', 'menu', ['texto' => 'Escolha', 'opcoes' => ['Comprar', 'Sair']]],
+            ['ms', 'menu_setores', ['texto' => 'Setor?']],
+            ['p', 'pergunta', ['texto' => 'CNPJ?', 'variavel' => 'cnpj', 'validacao' => 'cnpj']],
+            ['p2', 'pergunta', ['texto' => 'Seu nome?', 'variavel' => 'nome_digitado']],
+            ['sc', 'salvar_contato', ['campo' => 'name', 'variavel' => 'nome_digitado']],
+            ['tg', 'etiquetar', ['tag_id' => $tag->id]],
+            ['nt', 'nota', ['texto' => 'CNPJ {{cnpj}}']],
+            ['c', 'condicao', ['kind' => 'horario']],
+            ['tr', 'transferir', ['setor_id' => $sector->id, 'atribuir_a' => $agent->id]],
+            ['en', 'encerrar', []],
+        ], [
+            ['i', 'out', 'm'], ['m', 'out', 'md'], ['md', 'out', 'e'], ['e', 'out', 'mn'],
+            ['mn', 'opt:1', 'ms'], ['mn', 'opt:2', 'en'], ['ms', 'setor', 'p'], ['p', 'out', 'p2'],
+            ['p2', 'out', 'sc'], ['sc', 'out', 'tg'], ['tg', 'out', 'nt'], ['nt', 'out', 'c'],
+            ['c', 'true', 'tr'], ['c', 'false', 'en'],
+        ]);
 
         $before = $this->counts();
         $writes = [];
