@@ -107,11 +107,17 @@ Plano: docs/specs/cobertura-100-plano.md · Spec: docs/specs/cobertura-100.md
 
 ### Próxima etapa — mutação e ramos (depois da PR #259 e da limpeza da main) — decisão do dono 16/12
 Ordem: os mais lentos primeiro; depois revisar os outros com tempo alto de teste.
-1. [ ] Ramos — fatias lentas: baixar `ramos-tempo-3/10/19` (rodada 49842339025, ou a próxima) e achar os testes que somam o tempo; depois as fatias 4 e 11
-2. [ ] Ramos — testes lentos sob Xdebug (lista acima): para cada um, decidir entre deixar mais leve (volume menor que prove o mesmo), tirar do `ramos` quando não passa por código protegido, ou fatia própria
+1. [x] Ramos — fatias lentas (3/10/19 estouraram 80 min na rodada 49842339025). Não eram testes lentos: o `setUp` de cada teste crescia
+   ao longo do processo (1 s → 30–55 s), por posição e não por teste. Causa: o Xdebug decide se mede uma função na primeira vez que ela
+   roda e não revê; o PHPUnit só liga o filtro de cobertura depois de montar a suíte, e o data provider `amostrasDeSenha` do
+   PasswordDefaultsTest roda `Arr::` do Laravel antes disso. Reproduzido em contêiner com Xdebug 3.5.3 (sem Xdebug, e com pcov, fica plano)
+   e isolado por bissecção. Correção: `tests/xdebug-filtro.php` (bootstrap do job ramos) liga o mesmo filtro do `<source>` antes de
+   montar a suíte; cobertura idêntica (638 linhas, 919 caminhos, mesmas contagens) e o `setUp` volta a ~0,7 s. Branch fix/ramos-filtro-xdebug.
+   As tabelas de "classes mais lentas" por fatia daquela rodada não valem: o tempo dependia da posição.
+2. [ ] (remedir depois da correção do item 1; os tempos antigos dependiam da posição) Ramos — testes lentos sob Xdebug (lista acima): para cada um, decidir entre deixar mais leve (volume menor que prove o mesmo), tirar do `ramos` quando não passa por código protegido, ou fatia própria
 3. [ ] Ramos — divisão das fatias pesada pelo tempo medido (`fatia.sh` lendo os tempos do log de eventos) em vez de tamanho do arquivo; meta: nenhuma fatia acima de ~30 min
 4. [ ] Revisar os demais testes com tempo alto na suíte normal (mesmo log de eventos), não só sob Xdebug
-5. [ ] Mutação — resultado da rodada 49842339025: escapados fora da lista e timeouts contra a rodada anterior
+5. [ ] Mutação — resultado da rodada 49842339025 (3325 mutantes, MSI coberto 96,12 %): 129 escapados, 7 timeouts, 22 erros e 1 erro de sintaxe; escapados fora da lista e timeouts contra a rodada anterior; erros e erro de sintaxe também entram na triagem
 6. [ ] Mutação — triar um a um os mutantes em timeout (laço infinito/lentidão causada pelo mutante = morte legítima; teste lento escondendo escapado → teste ou lista de equivalentes)
 7. [ ] Rodada semanal completa verde; registrar Covered MSI e ramos no CONSTRAINTS "Medido" (PR com `regua-aprovada`)
 8. [ ] Limpeza: worktrees chatbot-I1/K4/B7, branches `wt/*` e bancos de teste extras

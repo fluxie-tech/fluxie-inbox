@@ -275,7 +275,7 @@ jobs:
           mapfile -t files < <(find tests -name '*Test.php' | bash .github/scripts/fatia.sh 24 "$SHARD")
           echo "Fatia $SHARD: ${#files[@]} arquivos"
           mkdir -p storage/logs/ramos-tempo
-          php -d memory_limit=2G vendor/bin/phpunit -c phpunit.ramos.xml --path-coverage \
+          php -d memory_limit=2G vendor/bin/phpunit -c phpunit.ramos.xml --bootstrap tests/xdebug-filtro.php --path-coverage \
             --log-events-verbose-text "storage/logs/ramos-tempo/$SHARD.txt" \
             --coverage-php "storage/logs/ramos-cov/$SHARD.cov" "${files[@]}"
 
