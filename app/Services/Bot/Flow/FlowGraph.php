@@ -3,7 +3,7 @@
 namespace App\Services\Bot\Flow;
 
 /**
- * O grafo de um workflow: `nodes` (id, type, x, y, data) e `edges` (from, port, to). É dado não confiável: tudo que o
+ * O grafo de um workflow: `nodes` (id, type, data; a posição x/y é do editor e o motor não a lê) e `edges` (from, port, to). É dado não confiável: tudo que o
  * motor lê passa por aqui, e o que não casa com o formato é ignorado.
  */
 final class FlowGraph
@@ -41,7 +41,7 @@ final class FlowGraph
             if (is_array($node) && is_string($node['id'] ?? null) && is_string($node['type'] ?? null)) {
                 /** @var array<string, mixed> $data */
                 $data = is_array($node['data'] ?? null) ? $node['data'] : [];
-                $nodes[$node['id']] = ['id' => $node['id'], 'type' => $node['type'], 'x' => $node['x'] ?? 0, 'y' => $node['y'] ?? 0, 'data' => $data];
+                $nodes[$node['id']] = ['type' => $node['type'], 'data' => $data];
             }
         }
 
