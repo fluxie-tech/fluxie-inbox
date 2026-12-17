@@ -169,4 +169,38 @@ class TicketPolicyTest extends TestCase
         $this->assertTrue($sup->can('close', $t));
         $this->assertFalse(User::factory()->create(['role' => UserRole::ATENDENTE])->can('close', $t));
     }
+
+    /** Inativo não assume conversa da fila, mesmo podendo atender o setor. */
+    public function test_claim_nega_usuario_inativo(): void
+    {
+        $inativo = User::factory()->create(['role' => UserRole::ATENDENTE, 'active' => false]);
+
+        $this->assertFalse($inativo->can('claim', $this->ticket(TicketStatus::AGUARDANDO)));
+    }
+
+    /** Canal apagado com a conversa aberta: o ticket em memória fica sem canal e a resposta é negada, sem erro. */
+    public function test_reply_nega_quando_o_canal_foi_apagado(): void
+    {
+        $dono = User::factory()->create(['role' => UserRole::ATENDENTE]);
+        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $dono);
+        Channel::query()->whereKey($ticket->channel_id)->delete();
+
+        $this->assertFalse($dono->can('reply', $ticket));
+    }
+
+    /** Supervisor inativo não toma conversa de ninguém. */
+    public function test_takeover_nega_supervisor_inativo(): void
+    {
+        $inativo = User::factory()->create(['role' => UserRole::SUPERVISOR, 'active' => false]);
+
+        $this->assertFalse($inativo->can('takeover', $this->ticket(TicketStatus::EM_ATENDIMENTO, User::factory()->create())));
+    }
+
+    /** Só se toma conversa em atendimento: encerrada continua com o responsável, e nem supervisor a toma. */
+    public function test_takeover_nega_conversa_encerrada_mesmo_com_responsavel(): void
+    {
+        $sup = User::factory()->create(['role' => UserRole::SUPERVISOR]);
+
+        $this->assertFalse($sup->can('takeover', $this->ticket(TicketStatus::ENCERRADO, User::factory()->create())));
+    }
 }
