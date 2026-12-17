@@ -7,12 +7,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\LocksAdminDatabases;
+use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
 
 /** Postgres de verdade, com bancos descartáveis derivados do nome do banco de teste (a suíte paralela dá um a cada processo). */
 class PurgeOldDatabasesCommandTest extends TestCase
 {
     use LocksAdminDatabases;
+    use UsesOwnActiveDatabase;
 
     private AdminDatabase $admin;
 
@@ -23,6 +25,7 @@ class PurgeOldDatabasesCommandTest extends TestCase
     {
         parent::setUp();
 
+        $this->useOwnActiveDatabase();
         config(['app.display_timezone' => 'America/Sao_Paulo']);
         $this->admin = new AdminDatabase;
         $this->lockAdminDatabases();

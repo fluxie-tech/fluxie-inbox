@@ -16,6 +16,7 @@ use Mockery;
 use PDO;
 use PDOException;
 use Tests\Concerns\LocksAdminDatabases;
+use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
 use Throwable;
 
@@ -23,6 +24,7 @@ use Throwable;
 class AdminDatabaseTest extends TestCase
 {
     use LocksAdminDatabases;
+    use UsesOwnActiveDatabase;
 
     /** @var list<string> */
     private array $created = [];
@@ -33,6 +35,7 @@ class AdminDatabaseTest extends TestCase
     {
         parent::setUp();
 
+        $this->useOwnActiveDatabase();
         config(['app.display_timezone' => 'America/Sao_Paulo']);
         $this->admin = new AdminDatabase;
         $this->lockAdminDatabases();
