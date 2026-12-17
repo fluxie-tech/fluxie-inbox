@@ -15,10 +15,13 @@ use Illuminate\Support\Facades\Process;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimeout;
 use Symfony\Component\Process\Process as SymfonyProcess;
+use Tests\Concerns\UsesOwnActiveDatabase;
 use Tests\TestCase;
 
 class SideDatabaseTest extends TestCase
 {
+    use UsesOwnActiveDatabase;
+
     private const PASSWORD = 'S3nh@Secreta';
 
     private AdminDatabase $admin;
@@ -33,10 +36,11 @@ class SideDatabaseTest extends TestCase
     {
         parent::setUp();
 
+        $this->useOwnActiveDatabase();
         $this->realPassword = config('database.connections.pgsql.password');
         $this->admin = new AdminDatabase;
         $this->side = new SideDatabase($this->admin);
-        // O nome do banco ativo já é único por processo da suíte paralela; a data no futuro evita esbarrar em outro teste.
+        // O banco ativo é só desta thread (useOwnActiveDatabase); a data no futuro evita esbarrar em outro teste da mesma thread.
         $this->database = AdminDatabase::stagingName($this->admin->active(), CarbonImmutable::now()->addYears(5));
     }
 
