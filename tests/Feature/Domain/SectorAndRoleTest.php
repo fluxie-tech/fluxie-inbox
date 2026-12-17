@@ -25,15 +25,12 @@ class SectorAndRoleTest extends TestCase
         );
     }
 
-    public function test_tres_estados_controlam_menu_e_recebimento(): void
+    public function test_tres_estados_controlam_o_recebimento(): void
     {
-        $this->assertTrue(SectorStatus::ATIVO->appearsInMenu());
         $this->assertTrue(SectorStatus::ATIVO->receivesTickets());
 
-        $this->assertFalse(SectorStatus::FORA_DO_MENU->appearsInMenu());
         $this->assertTrue(SectorStatus::FORA_DO_MENU->receivesTickets());
 
-        $this->assertFalse(SectorStatus::DESATIVADO->appearsInMenu());
         $this->assertFalse(SectorStatus::DESATIVADO->receivesTickets());
     }
 

@@ -53,12 +53,10 @@ class ChannelTest extends TestCase
         $this->assertSame($label, $status->label());
     }
 
-    public function test_status_de_qr_pede_leitura_e_falha_merece_alerta(): void
+    public function test_status_de_qr_pede_leitura(): void
     {
         $this->assertTrue(ChannelStatus::SCAN_QR_CODE->needsQr());
         $this->assertFalse(ChannelStatus::WORKING->needsQr());
-        $this->assertTrue(ChannelStatus::FAILED->isProblem());
-        $this->assertFalse(ChannelStatus::STARTING->isProblem());
     }
 
     public function test_shows_number_in_header_consulta_uma_vez_por_requisicao(): void

@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Concerns\ReadsBladeViews;
 
 /**
  * Guarda do `flux:switch`: o `ui-switch` do Flux só dispara `change` e `input` quando o interruptor é ligado pelo teclado (Espaço e
@@ -11,6 +12,8 @@ use PHPUnit\Framework\TestCase;
  */
 class FluxSwitchBindingTest extends TestCase
 {
+    use ReadsBladeViews;
+
     public function test_o_scanner_acusa_wire_click_no_flux_switch(): void
     {
         $blade = <<<'BLADE'
@@ -64,22 +67,5 @@ class FluxSwitchBindingTest extends TestCase
         }
 
         return $linhas;
-    }
-
-    /** @return array<string, string> caminho relativo a resources/views => conteúdo */
-    private static function views(): array
-    {
-        $raiz = dirname(__DIR__, 2).'/resources/views';
-        $views = [];
-
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($raiz, \FilesystemIterator::SKIP_DOTS)) as $arquivo) {
-            if (str_ends_with($arquivo->getFilename(), '.blade.php')) {
-                $views[str_replace('\\', '/', substr($arquivo->getPathname(), strlen($raiz) + 1))] = (string) file_get_contents($arquivo->getPathname());
-            }
-        }
-
-        ksort($views);
-
-        return $views;
     }
 }

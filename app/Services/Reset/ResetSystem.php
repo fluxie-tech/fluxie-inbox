@@ -25,10 +25,6 @@ class ResetSystem
 
     private const STARTED_HOURS = 24;
 
-    public const SESSIONS = WahaSessions::SESSIONS;
-
-    public const LOCK = ResetGuard::LOCK;
-
     public function __construct(
         private readonly Maintenance $maintenance,
         private readonly AdminDatabase $admin,

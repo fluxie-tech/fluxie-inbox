@@ -5,7 +5,7 @@ namespace App\Models;
 use App\Enums\QueueDensity;
 use App\Enums\QueueSort;
 use App\Enums\UserRole;
-use App\Models\Concerns\HasAvatar;
+use App\Services\Media\AvatarStorage;
 use App\Support\AlertSettings;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -42,20 +42,41 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property string|null $avatar_path
+ * @property string|null $avatar_version
  */
 #[Fillable(['name', 'email', 'password', 'role', 'active'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasAvatar, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /** @var array<string, mixed> */
     protected $attributes = ['queue_density' => QueueDensity::CONFORTAVEL->value, 'queue_sort' => QueueSort::URGENTE->value, 'keyboard_shortcuts' => true];
 
-    protected function avatarPrefix(): string
+    public function avatarUrl(): ?string
     {
-        return 'avatars/users';
+        return $this->avatar_path === null ? null : route('avatar', [$this->getTable(), $this->getKey(), 'v' => $this->avatar_version]);
+    }
+
+    /** Foto no disco de mídia: grava o objeto novo, aponta as colunas para ele e só então apaga o antigo. */
+    public function setAvatar(string $webp): void
+    {
+        $storage = app(AvatarStorage::class);
+        $old = $this->avatar_path;
+        $stored = $storage->store('avatars/users', $webp);
+
+        $this->forceFill(['avatar_path' => $stored['path'], 'avatar_version' => $stored['version']])->save();
+        $storage->delete($old);
+    }
+
+    public function clearAvatar(): void
+    {
+        $old = $this->avatar_path;
+
+        $this->forceFill(['avatar_path' => null, 'avatar_version' => null])->save();
+        app(AvatarStorage::class)->delete($old);
     }
 
     /**
