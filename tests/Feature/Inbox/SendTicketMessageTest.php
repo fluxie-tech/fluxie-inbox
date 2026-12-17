@@ -19,6 +19,7 @@ use App\Services\Inbox\SendFailure;
 use App\Services\Inbox\SendTicketMessage;
 use App\Services\Waha\WahaRequestException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -59,6 +60,20 @@ class SendTicketMessageTest extends TestCase
     private function send(string $text = 'Segue o orcamento'): Message
     {
         return app(SendTicketMessage::class)($this->ticket, $this->author, $text);
+    }
+
+    public function test_o_envio_consulta_o_canal_um_numero_fixo_de_vezes(): void
+    {
+        Http::fake(['*/api/*' => Http::response(['id' => self::SENT_ID], 201)]);
+        $message = app(OutgoingMessages::class)->create($this->ticket, $this->author, 'oi');
+        $consultas = 0;
+        DB::listen(function ($query) use (&$consultas): void {
+            $consultas += preg_match('/from "channels"/', $query->sql);
+        });
+
+        app(SendTicketMessage::class)->deliver($message);
+
+        $this->assertSame(1, $consultas);
     }
 
     public function test_create_grava_a_linha_sem_chamar_o_waha(): void
