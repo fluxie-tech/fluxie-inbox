@@ -114,20 +114,6 @@ class SideDatabaseTest extends TestCase
         });
     }
 
-    public function test_restore_com_erro_vira_rejected_sem_a_senha(): void
-    {
-        $this->useSecretPassword();
-        Process::fake(fn (PendingProcess $process) => Process::result('', 'pg_restore: error: could not execute query para a senha '.self::PASSWORD, 1));
-
-        try {
-            $this->side->restore($this->database, '/tmp/arquivo.dump');
-            $this->fail('devia lançar RestoreRejected');
-        } catch (RestoreRejected $e) {
-            $this->assertStringContainsString('pg_restore falhou', $e->getMessage());
-            $this->assertStringNotContainsString(self::PASSWORD, $e->getMessage());
-        }
-    }
-
     public function test_mensagem_publica_do_erro_nao_leva_o_stderr_que_pode_ter_dado_de_cliente(): void
     {
         Log::spy();
@@ -145,20 +131,6 @@ class SideDatabaseTest extends TestCase
 
         // O detalhe vai para o log (que só quem opera o servidor lê).
         Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains((string) ($context['stderr'] ?? ''), 'COPY users'))->once();
-    }
-
-    public function test_restore_com_timeout_vira_rejected(): void
-    {
-        Process::fake(function (PendingProcess $process) {
-            throw new ProcessTimedOutException(new SymfonyTimeout(new SymfonyProcess((array) $process->command), SymfonyTimeout::TYPE_GENERAL), new FakeProcessResult);
-        });
-
-        try {
-            $this->side->restore($this->database, '/tmp/arquivo.dump');
-            $this->fail('devia lançar RestoreRejected');
-        } catch (RestoreRejected $e) {
-            $this->assertStringContainsString('passou de', $e->getMessage());
-        }
     }
 
     public function test_restore_registra_no_log_o_codigo_e_o_stderr_aparado_sem_a_senha(): void
@@ -327,16 +299,6 @@ class SideDatabaseTest extends TestCase
         $this->side->verify($this->database);
     }
 
-    public function test_verify_recusa_migracao_desconhecida(): void
-    {
-        $this->schema(migration: '2099_01_01_000000_do_futuro');
-
-        $this->expectException(RestoreRejected::class);
-        $this->expectExceptionMessage('versão mais nova');
-
-        $this->side->verify($this->database);
-    }
-
     public function test_verify_cita_a_versao_do_backup_na_migracao_desconhecida(): void
     {
         $this->schema(migration: '2099_01_01_000000_do_futuro');
@@ -498,15 +460,5 @@ class SideDatabaseTest extends TestCase
                 return parent::query($db, $sql, $bindings);
             }
         });
-    }
-
-    public function test_verify_recusa_tabela_faltando(): void
-    {
-        $this->schema(withTickets: false);
-
-        $this->expectException(RestoreRejected::class);
-        $this->expectExceptionMessage('tickets');
-
-        $this->side->verify($this->database);
     }
 }

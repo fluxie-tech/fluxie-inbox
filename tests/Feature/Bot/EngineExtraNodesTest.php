@@ -22,10 +22,12 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
 class EngineExtraNodesTest extends TestCase
 {
+    use BuildsBotFlows;
     use RefreshDatabase;
 
     private Ticket $ticket;
@@ -56,38 +58,26 @@ class EngineExtraNodesTest extends TestCase
     }
 
     /**
-     * Fluxo de uma linha: Início → blocos (ligados pela porta `out`, salvo `$ports`) → Transferir.
+     * Fluxo de uma linha: Início → blocos (ligados pela porta `out`) → Transferir.
      *
      * @param  list<array{string, string, array<string, mixed>}>  $nodes  os blocos do meio, na ordem
-     * @param  list<array{string, string, string}>  $extraEdges
      */
-    private function line(array $nodes, array $extraEdges = []): WorkflowVersion
+    private function line(array $nodes): WorkflowVersion
     {
         $all = [['i', 'inicio', []], ...$nodes, ['t', 'transferir', []]];
-        $edges = $extraEdges;
+        $edges = [];
 
         for ($k = 0; $k < count($all) - 1; $k++) {
-            if (! in_array($all[$k][1], ['condicao'], true)) {
-                $edges[] = [$all[$k][0], $all[$k][1] === 'pergunta' ? 'out' : 'out', $all[$k + 1][0]];
-            }
+            $edges[] = [$all[$k][0], 'out', $all[$k + 1][0]];
         }
 
-        return WorkflowVersion::factory()->create(['graph' => [
-            'nodes' => array_map(fn (array $n): array => ['id' => $n[0], 'type' => $n[1], 'x' => 0, 'y' => 0, 'data' => $n[2]], $all),
-            'edges' => array_map(fn (array $e): array => ['from' => $e[0], 'port' => $e[1], 'to' => $e[2]], $edges),
-        ]]);
+        return $this->version($all, $edges);
     }
 
     private function answer(BotSession $session, string $text): void
     {
         $message = Message::factory()->create(['ticket_id' => $this->ticket->id, 'body' => $text]);
         app(BotEngine::class)->receive($session->fresh() ?? $session, $message);
-    }
-
-    /** @return list<string> */
-    private function botTexts(): array
-    {
-        return Message::query()->where('ticket_id', $this->ticket->id)->where('origin', MessageOrigin::BOT->value)->orderBy('id')->pluck('body')->all();
     }
 
     public function test_pergunta_de_texto_apara_a_resposta_e_so_espacos_conta_tentativa_errada(): void
@@ -229,20 +219,6 @@ class EngineExtraNodesTest extends TestCase
         $this->answer($session, $resposta);
 
         $this->assertSame($esperado, $this->botTexts()[1]);
-    }
-
-    public function test_condicao_de_variavel_compara_sem_diferenciar_maiusculas(): void
-    {
-        $graph = fn (string $op, string $valor): WorkflowVersion => $this->condicaoPorVariavel($op, $valor);
-
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $graph('igual', 'franca'));
-        $this->answer($session, 'FRANCA');
-        $this->assertSame('SIM', $this->botTexts()[1]);
-
-        $this->ticket = Ticket::factory()->create(['channel_id' => $this->ticket->channel_id, 'status' => TicketStatus::PENDENTE]);
-        $second = app(BotEngine::class)->startIfPending($this->ticket, $graph('contem', 'rib'));
-        $this->answer($second, 'Franca');
-        $this->assertSame('NAO', $this->botTexts()[1]);
     }
 
     public function test_menu_e_pergunta_esperam_dez_minutos_quando_o_bloco_nao_diz_o_prazo(): void

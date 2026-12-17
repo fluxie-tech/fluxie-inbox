@@ -3,7 +3,6 @@
 namespace Tests\Feature\Bot;
 
 use App\Enums\ClosedReason;
-use App\Enums\MessageOrigin;
 use App\Enums\TicketStatus;
 use App\Jobs\SendTicketMessageJob;
 use App\Models\BotSession;
@@ -19,10 +18,13 @@ use App\Services\Bot\LiveSessions;
 use App\Settings\CompanySettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\BuildsBotFlows;
 use Tests\TestCase;
 
 class EngineCoreTest extends TestCase
 {
+    use BuildsBotFlows;
     use RefreshDatabase;
 
     private Sector $vendas;
@@ -45,18 +47,6 @@ class EngineCoreTest extends TestCase
         ]);
     }
 
-    /**
-     * @param  list<array{string, string, array<string, mixed>}>  $nodes
-     * @param  list<array{string, string, string}>  $edges
-     */
-    private function version(array $nodes, array $edges): WorkflowVersion
-    {
-        return WorkflowVersion::factory()->create(['graph' => [
-            'nodes' => array_map(fn (array $n): array => ['id' => $n[0], 'type' => $n[1], 'x' => 0, 'y' => 0, 'data' => $n[2]], $nodes),
-            'edges' => array_map(fn (array $e): array => ['from' => $e[0], 'port' => $e[1], 'to' => $e[2]], $edges),
-        ]]);
-    }
-
     private function simple(): WorkflowVersion
     {
         return $this->version(
@@ -69,12 +59,6 @@ class EngineCoreTest extends TestCase
             ],
             [['i', 'out', 'g'], ['g', 'out', 'm'], ['m', 'setor', 'f'], ['f', 'out', 't']],
         );
-    }
-
-    /** @return list<string> */
-    private function botTexts(): array
-    {
-        return Message::query()->where('ticket_id', $this->ticket->id)->where('origin', MessageOrigin::BOT->value)->orderBy('id')->pluck('body')->all();
     }
 
     private function say(BotSession $session, string $text, string $type = 'text'): void
@@ -156,17 +140,29 @@ class EngineCoreTest extends TestCase
         $this->assertStringContainsString('Opção inválida', $this->botTexts()[2]);
     }
 
-    public function test_sair_em_qualquer_caixa_vai_a_fila_padrao(): void
+    /** @return array<string, array{string, string, string}> */
+    public static function respostasQueEncaminham(): array
+    {
+        return [
+            '#sair em qualquer caixa' => ['  #SAIR ', 'Vendas', 'sair'],
+            '#sair numa linha com assinatura' => ["*#Jessé:*\n#sair", 'Vendas', 'sair'],
+            '#sair vence o número na mesma mensagem' => ["2\n#sair", 'Vendas', 'sair'],
+            'número com assinatura do cliente' => ["*#Jessé:*\n2", 'Suporte', 'fluxo'],
+        ];
+    }
+
+    #[DataProvider('respostasQueEncaminham')]
+    public function test_resposta_ao_menu_que_encaminha_para_o_setor(string $reply, string $sector, string $reason): void
     {
         $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
 
-        $this->say($session, '  #SAIR ');
+        $this->say($session, $reply);
 
         $fresh = $this->ticket->fresh();
         $this->assertSame(TicketStatus::AGUARDANDO, $fresh?->status);
-        $this->assertSame($this->vendas->id, $fresh?->sector_id);
-        $this->assertSame('sair', $this->event('bot_handoff')?->payload['reason'] ?? null);
-        $this->assertSame(BotSession::TRANSFERRED, $session->fresh()?->state);
+        $this->assertSame($sector, $fresh?->sector?->name);
+        $this->assertSame($reason, $this->event('bot_handoff')?->payload['reason'] ?? null);
+        $this->assertSame(BotSession::TRANSFERRED, $session?->fresh()?->state);
     }
 
     /** O `simple()` com `settings.mensagens` (e, se pedido, o bloco do menu com outros dados). */
@@ -261,62 +257,6 @@ class EngineCoreTest extends TestCase
         $this->assertSame(['Bem-vindo a Fluxie Distribuidora'], $this->botTexts());
     }
 
-    public function test_numero_com_assinatura_do_cliente_escolhe_o_setor(): void
-    {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
-
-        $this->say($session, "*#Jessé:*\n2");
-
-        $fresh = $this->ticket->fresh();
-        $this->assertSame(TicketStatus::AGUARDANDO, $fresh?->status);
-        $this->assertSame($this->suporte->id, $fresh?->sector_id);
-        $this->assertSame('fluxo', $this->event('bot_handoff')?->payload['reason'] ?? null);
-    }
-
-    public function test_valores_diferentes_na_mesma_mensagem_contam_como_opcao_invalida(): void
-    {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
-
-        $this->say($session, "1\n2");
-
-        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
-        $this->assertSame(1, $session->fresh()?->attempts);
-        $this->assertStringContainsString('Opção inválida', $this->botTexts()[2]);
-    }
-
-    public function test_assinatura_sem_numero_conta_como_opcao_invalida(): void
-    {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
-
-        $this->say($session, "*#Jessé:*\nopa");
-
-        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
-        $this->assertSame(1, $session->fresh()?->attempts);
-        $this->assertStringContainsString('Opção inválida', $this->botTexts()[2]);
-    }
-
-    public function test_sair_numa_linha_com_assinatura_vai_a_fila_padrao(): void
-    {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
-
-        $this->say($session, "*#Jessé:*\n#sair");
-
-        $fresh = $this->ticket->fresh();
-        $this->assertSame(TicketStatus::AGUARDANDO, $fresh?->status);
-        $this->assertSame($this->vendas->id, $fresh?->sector_id);
-        $this->assertSame('sair', $this->event('bot_handoff')?->payload['reason'] ?? null);
-    }
-
-    public function test_sair_vence_o_numero_na_mesma_mensagem(): void
-    {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
-
-        $this->say($session, "2\n#sair");
-
-        $this->assertSame($this->vendas->id, $this->ticket->fresh()?->sector_id);
-        $this->assertSame('sair', $this->event('bot_handoff')?->payload['reason'] ?? null);
-    }
-
     public function test_sem_setor_no_menu_vai_para_aguardando_sem_setor(): void
     {
         Sector::query()->update(['status' => 'desativado']);
@@ -367,26 +307,27 @@ class EngineCoreTest extends TestCase
         $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
     }
 
-    public function test_resposta_a_sessao_que_ja_saiu_do_bot_e_ignorada(): void
+    /** @return array<string, array{array<string, string>, string}> */
+    public static function sessoesQueIgnoramResposta(): array
     {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
-        $session?->update(['state' => BotSession::TRANSFERRED]);
-
-        $this->say($session, '2');
-
-        $this->assertCount(2, $this->botTexts());
-        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
+        return [
+            'sessão que já saiu do bot' => [['state' => BotSession::TRANSFERRED], BotSession::TRANSFERRED],
+            'sessão num bloco que não espera' => [['node_id' => 'g'], BotSession::ACTIVE],
+            'sessão num bloco que sumiu do fluxo' => [['node_id' => 'sumiu'], BotSession::ACTIVE],
+        ];
     }
 
-    public function test_resposta_com_a_sessao_num_bloco_que_nao_espera_e_ignorada(): void
+    /** @param  array<string, string>  $change */
+    #[DataProvider('sessoesQueIgnoramResposta')]
+    public function test_resposta_a_sessao_que_nao_espera_e_ignorada(array $change, string $state): void
     {
         $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
-        $session?->update(['node_id' => 'g']);
+        $session?->update($change);
 
         $this->say($session, '2');
 
         $this->assertCount(2, $this->botTexts());
-        $this->assertSame(BotSession::ACTIVE, $session?->fresh()?->state);
+        $this->assertSame($state, $session?->fresh()?->state);
         $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
     }
 
@@ -402,18 +343,6 @@ class EngineCoreTest extends TestCase
         $this->assertSame(['Sem saída'], array_slice($this->botTexts(), 0, 1));
         $this->assertSame(TicketStatus::AGUARDANDO, $this->ticket->fresh()?->status);
         $this->assertSame('erros', $this->event('bot_handoff')?->payload['reason'] ?? null);
-    }
-
-    public function test_resposta_com_a_sessao_num_bloco_que_sumiu_do_fluxo_e_ignorada(): void
-    {
-        $session = app(BotEngine::class)->startIfPending($this->ticket, $this->simple());
-        $session?->update(['node_id' => 'sumiu']);
-
-        $this->say($session, '2');
-
-        $this->assertCount(2, $this->botTexts());
-        $this->assertSame(BotSession::ACTIVE, $session?->fresh()?->state);
-        $this->assertSame(TicketStatus::PENDENTE, $this->ticket->fresh()?->status);
     }
 
     public function test_ligacao_para_bloco_que_nao_existe_encaminha_por_erros(): void

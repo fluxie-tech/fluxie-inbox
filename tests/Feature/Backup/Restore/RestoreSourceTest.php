@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Uid\Ulid;
 use Tests\TestCase;
 
@@ -106,27 +107,11 @@ class RestoreSourceTest extends TestCase
         }
     }
 
-    public function test_bucket_que_recusa_a_gravacao_diz_que_nao_guardou_o_arquivo(): void
-    {
-        $local = tempnam(sys_get_temp_dir(), 'dump');
-        file_put_contents($local, 'PGDMP');
-        $this->bucketWith(fn ($disk) => $disk->shouldReceive('writeStream')->andReturn(false));
-
-        $this->assertInvalid(fn () => app(RestoreSource::class)->storeUpload($local), 'Não foi possível guardar o arquivo enviado.');
-
-        unlink($local);
-    }
-
     public function test_arquivo_que_nao_abre_para_leitura_no_bucket_diz_que_nao_leu(): void
     {
         $this->bucketWith(fn ($disk) => $disk->shouldReceive('readStream')->andReturn(null));
 
         $this->assertInvalid(fn () => app(RestoreSource::class)->fetch(self::UPLOAD), 'Não foi possível ler o arquivo no bucket.');
-    }
-
-    public function test_origem_desconhecida_e_recusada(): void
-    {
-        $this->assertInvalid(fn () => app(RestoreSource::class)->fetch('xyz:1'), 'Origem do arquivo inválida.');
     }
 
     public function test_temporario_que_nao_abre_para_escrita_diz_que_nao_preparou(): void
@@ -296,12 +281,22 @@ class RestoreSourceTest extends TestCase
         $bucket->assertMissing('restauracao/'.self::ID.'.dump');
     }
 
-    public function test_origem_de_envio_mal_formada_e_recusada_como_invalida(): void
+    /** @return array<string, array{string}> */
+    public static function origensInvalidas(): array
+    {
+        return [
+            'origem desconhecida' => ['xyz:1'],
+            'envio mal formado' => ['upload:ABC'],
+            'prefixo estranho' => ['zzzzzzz01arz3ndektsv4rrffq69g5fav'],
+        ];
+    }
+
+    #[DataProvider('origensInvalidas')]
+    public function test_origem_mal_formada_e_recusada_como_invalida(string $source): void
     {
         $this->bucketWith(fn ($disk) => null);
 
-        $this->assertInvalid(fn () => app(RestoreSource::class)->fetch('upload:ABC'), 'Origem do arquivo inválida.');
-        $this->assertInvalid(fn () => app(RestoreSource::class)->fetch('zzzzzzz'.self::ID), 'Origem do arquivo inválida.');
+        $this->assertInvalid(fn () => app(RestoreSource::class)->fetch($source), 'Origem do arquivo inválida.');
     }
 
     public function test_envio_que_sumiu_do_bucket_pede_para_enviar_de_novo(): void

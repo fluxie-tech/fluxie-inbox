@@ -135,10 +135,10 @@ class AdminDatabase
 
         try {
             $admin->statement('ALTER DATABASE "'.$active.'" WITH ALLOW_CONNECTIONS false');
-            $this->rename($active, $archive, terminate: true);
+            $this->rename($active, $archive);
             $renamedActive = true;
             // O banco novo também é derrubado de sessões abertas (por exemplo a de uma verificação): o Postgres não renomeia banco em uso.
-            $this->rename($incoming, $active, terminate: true);
+            $this->rename($incoming, $active);
             $renamedIncoming = true;
             $admin->statement('ALTER DATABASE "'.$active.'" WITH ALLOW_CONNECTIONS true');
         } catch (Throwable $e) {
@@ -251,12 +251,10 @@ class AdminDatabase
     }
 
     /** Renomeia, repetindo se o Postgres ainda achar uma sessão no banco (por exemplo uma tarefa do autovacuum). */
-    private function rename(string $from, string $to, bool $terminate): void
+    private function rename(string $from, string $to): void
     {
         for ($attempt = 1; ; $attempt++) {
-            if ($terminate) {
-                $this->connection()->select('select pg_terminate_backend(pid) from pg_stat_activity where datname = ? and pid <> pg_backend_pid()', [$from]);
-            }
+            $this->connection()->select('select pg_terminate_backend(pid) from pg_stat_activity where datname = ? and pid <> pg_backend_pid()', [$from]);
 
             try {
                 $this->connection()->statement('ALTER DATABASE "'.$from.'" RENAME TO "'.$to.'"');

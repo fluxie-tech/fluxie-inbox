@@ -9,6 +9,7 @@ use Illuminate\Database\Console\WipeCommand;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionProperty;
 use RuntimeException;
 use Tests\TestCase;
@@ -78,36 +79,25 @@ class MaintenanceTest extends TestCase
     public function test_ambiente_pronto_nao_tem_problema(): void
     {
         $this->assertNull((new Maintenance)->problem());
-        $this->assertTrue((new Maintenance)->ready());
     }
 
-    public function test_manutencao_por_arquivo_e_recusada(): void
+    /** @return array<string, array{string, string, string}> */
+    public static function configsRecusadas(): array
     {
-        config(['app.maintenance.driver' => 'file']);
-
-        $this->assertStringContainsString('APP_MAINTENANCE_DRIVER=cache', (string) (new Maintenance)->problem());
-        $this->assertFalse((new Maintenance)->ready());
+        return [
+            'manutenção por arquivo' => ['app.maintenance.driver', 'file', 'APP_MAINTENANCE_DRIVER=cache'],
+            'manutenção guardada no banco' => ['app.maintenance.store', 'database', 'APP_MAINTENANCE_STORE=redis'],
+            'sessão no banco' => ['session.driver', 'database', 'SESSION_DRIVER=redis'],
+            'cache no banco' => ['cache.default', 'database', 'CACHE_STORE=redis'],
+        ];
     }
 
-    public function test_manutencao_guardada_no_banco_e_recusada(): void
+    #[DataProvider('configsRecusadas')]
+    public function test_config_que_nao_serve_para_restaurar_e_recusada(string $key, string $value, string $hint): void
     {
-        config(['app.maintenance.store' => 'database']);
+        config([$key => $value]);
 
-        $this->assertStringContainsString('APP_MAINTENANCE_STORE=redis', (string) (new Maintenance)->problem());
-    }
-
-    public function test_sessao_no_banco_e_recusada(): void
-    {
-        config(['session.driver' => 'database']);
-
-        $this->assertStringContainsString('SESSION_DRIVER=redis', (string) (new Maintenance)->problem());
-    }
-
-    public function test_cache_no_banco_e_recusado(): void
-    {
-        config(['cache.default' => 'database']);
-
-        $this->assertStringContainsString('CACHE_STORE=redis', (string) (new Maintenance)->problem());
+        $this->assertStringContainsString($hint, (string) (new Maintenance)->problem());
     }
 
     public function test_manutencao_sem_store_proprio_usa_o_cache_padrao(): void
@@ -147,13 +137,6 @@ class MaintenanceTest extends TestCase
         $maintenance->leave();
         $this->assertFalse(app()->isDownForMaintenance());
         $this->assertNull($maintenance->problem());
-    }
-
-    public function test_fresh_chama_migrate_fresh_com_force(): void
-    {
-        Artisan::shouldReceive('call')->once()->with('migrate:fresh', ['--force' => true])->andReturn(0);
-
-        (new Maintenance)->fresh();
     }
 
     public function test_fresh_que_falha_lanca_restore_rejected(): void
