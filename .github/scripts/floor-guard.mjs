@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
 const approved = process.argv.includes('--constraints-approved'); // rótulo regua-aprovada na PR, posto pelo dono
+const testsApproved = process.argv.includes('--tests-approved'); // rótulo testes-aprovados na PR, posto pelo dono
 const base = (() => {
   const i = process.argv.indexOf('--base');
   return i > -1 ? process.argv[i + 1] : 'origin/main';
@@ -183,12 +184,13 @@ for (let i = findings.length - 1; i >= 0; i--) {
   }
 }
 
-const CONSTRAINT_RULES = ['rule-removed', 'threshold-removed', 'threshold-loosened', 'threshold-changed', 'new-exception'];
-if (approved) {
-  const ack = findings.filter((f) => CONSTRAINT_RULES.includes(f.rule));
-  for (const f of ack) console.log('floor-guard: aviso (régua alterada com aprovação do dono): [' + f.rule + '] ' + f.where);
-  findings.splice(0, findings.length, ...findings.filter((f) => !CONSTRAINT_RULES.includes(f.rule)));
-}
+const waive = (rules, why) => {
+  for (const f of findings.filter((f) => rules.includes(f.rule))) console.log(`floor-guard: aviso (${why}): [${f.rule}] ${f.where}`);
+  findings.splice(0, findings.length, ...findings.filter((f) => !rules.includes(f.rule)));
+};
+if (approved) waive(['rule-removed', 'threshold-removed', 'threshold-loosened', 'threshold-changed', 'new-exception'], 'régua alterada com aprovação do dono');
+// Teste pulado (test-made-easier) fica de fora: continua bloqueando mesmo com o rótulo.
+if (testsApproved) waive(['test-deleted', 'assertion-removed'], 'testes alterados com aprovação do dono');
 if (findings.length === 0) { console.log('floor-guard: clean'); process.exit(0); }
 console.error('floor-guard: ' + findings.length + ' floor violation(s):');
 for (const f of findings) console.error(`  [${f.rule}] ${f.where}`);
