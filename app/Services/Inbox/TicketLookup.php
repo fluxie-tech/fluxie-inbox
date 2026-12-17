@@ -41,16 +41,6 @@ final class TicketLookup
             : Ticket::query()->readableBy($user)->select(['id', 'protocol'])->find($previousTicketId);
     }
 
-    /**
-     * Vindo da janela "Nova conversa" com um ticket que já existia: o aviso e, se pode responder, o texto digitado.
-     *
-     * @return array{notice: ?string, draft: ?string}
-     */
-    public function handoff(User $user, Ticket $ticket): array
-    {
-        return ConversationHandoff::pull($user, $ticket);
-    }
-
     /** O ticket de um aviso de presença: nasce da conversa do gravador, não da seleção atual (ver `ComposesMessages`). */
     public function visibleOrFail(User $user, int $ticketId): Ticket
     {

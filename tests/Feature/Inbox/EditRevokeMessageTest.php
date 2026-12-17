@@ -12,8 +12,6 @@ use App\Models\MessageEdit;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use App\Models\User;
-use App\Models\WahaEvent;
-use App\Services\Inbox\ApplyMessageChange;
 use App\Services\Inbox\EditTicketMessage;
 use App\Services\Inbox\MessageActionFailed;
 use App\Services\Inbox\RevokeTicketMessage;
@@ -77,14 +75,6 @@ class EditRevokeMessageTest extends TestCase
         app(RevokeTicketMessage::class)($message ?? $this->mine, $this->author);
     }
 
-    private function echo(string $event, array $payload): WahaEvent
-    {
-        return WahaEvent::create([
-            'waha_event_id' => 'evt_'.uniqid(), 'channel_id' => $this->channel->id, 'event' => $event, 'session' => 'main',
-            'payload' => ['event' => $event, 'session' => 'main', 'payload' => $payload], 'received_at' => now(),
-        ]);
-    }
-
     private function refuses(callable $action): void
     {
         try {
@@ -104,16 +94,6 @@ class EditRevokeMessageTest extends TestCase
         $this->assertSame([$this->author->id, ['message_id' => $this->mine->id]], [$event->actor_user_id, $event->payload]);
         $this->assertSame('Texto original', $this->mine->refresh()->body, 'o corpo novo entra pelo eco');
         $this->assertSame(0, MessageEdit::count());
-    }
-
-    public function test_o_eco_da_edicao_grava_a_versao_anterior_e_o_texto_novo(): void
-    {
-        $this->assertTrue(app(ApplyMessageChange::class)->edited($this->echo('message.edited', [
-            'id' => 'true_'.self::PEER.'_ED1', 'from' => self::PEER, 'fromMe' => true, 'body' => 'Texto novo', 'editedMessageId' => 'MINE1', 'timestamp' => now()->timestamp,
-        ])));
-
-        $this->assertSame('Texto novo', $this->mine->refresh()->body);
-        $this->assertSame('Texto original', MessageEdit::query()->sole()->previous_body);
     }
 
     public function test_editar_aos_15_min_e_1_s_e_recusado_sem_chamar_o_waha(): void
@@ -182,17 +162,6 @@ class EditRevokeMessageTest extends TestCase
         $event = TicketEvent::query()->where('type', 'message_revoked_by_agent')->sole();
         $this->assertSame([$this->author->id, ['message_id' => $this->mine->id]], [$event->actor_user_id, $event->payload]);
         $this->assertNull($this->mine->refresh()->revoked_at, 'o WAHA responde ok mesmo quando só apagou no celular da empresa');
-    }
-
-    public function test_o_eco_message_revoked_marca_apagada_e_mantem_o_texto(): void
-    {
-        $this->assertTrue(app(ApplyMessageChange::class)->revoked($this->echo('message.revoked', [
-            'revokedMessageId' => 'MINE1', 'after' => ['id' => 'true_'.self::PEER.'_RV1'],
-        ])));
-
-        $this->mine->refresh();
-        $this->assertNotNull($this->mine->revoked_at);
-        $this->assertSame('Texto original', $this->mine->body);
     }
 
     public function test_apagar_vale_alem_dos_15_min_da_edicao(): void

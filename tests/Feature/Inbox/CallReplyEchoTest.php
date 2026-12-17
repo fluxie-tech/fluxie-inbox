@@ -14,6 +14,7 @@ use App\Services\Inbox\RecoverMessages;
 use App\Settings\CallSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CallReplyEchoTest extends TestCase
@@ -144,16 +145,16 @@ class CallReplyEchoTest extends TestCase
         $this->assertSame(0, Ticket::query()->count());
     }
 
-    public function test_eco_relido_pela_recuperacao_com_source_app_e_ignorado(): void
+    /** @return array<string, array{string}> */
+    public static function modosDeRecuperacao(): array
     {
-        $this->assertNull($this->echo(CallSettings::message(), source: 'app', mode: 'recovered'));
-        $this->assertSame(0, Message::query()->count());
-        $this->assertSame(0, Ticket::query()->count());
+        return ['relido pela recuperação' => ['recovered'], 'importado' => ['imported']];
     }
 
-    public function test_eco_importado_com_source_app_e_ignorado(): void
+    #[DataProvider('modosDeRecuperacao')]
+    public function test_eco_com_source_app_e_ignorado_na_recuperacao_e_na_importacao(string $mode): void
     {
-        $this->assertNull($this->echo(CallSettings::message(), source: 'app', mode: 'imported'));
+        $this->assertNull($this->echo(CallSettings::message(), source: 'app', mode: $mode));
         $this->assertSame(0, Message::query()->count());
         $this->assertSame(0, Ticket::query()->count());
     }

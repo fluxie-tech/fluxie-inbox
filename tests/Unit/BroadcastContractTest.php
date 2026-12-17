@@ -29,6 +29,7 @@ use Tests\TestCase;
  * Contrato dos eventos de broadcast com quem os ouve (`resources/js` e os `#[On('echo-...')]` dos componentes Livewire):
  * nome, fila e, onde nenhum outro teste confere, canal e payload. Renomear um deles sem mexer no ouvinte deixa a tela muda, sem erro nenhum.
  * `null` em canal/payload: já conferidos no teste do próprio evento (BroadcastTest, ContactUpdatedTest, AgentTypingTest, ClientPresenceTest).
+ * As linhas com canal e payload são a única conferência desses dois (o BroadcastTest não os repete).
  */
 class BroadcastContractTest extends TestCase
 {

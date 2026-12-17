@@ -16,6 +16,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class RoutingActionsTest extends TestCase
@@ -76,52 +77,45 @@ class RoutingActionsTest extends TestCase
         ], Arr::except($event->payload, 'before'));
     }
 
-    public function test_nota_zero_segue_gravada_na_transferencia(): void
+    /** @return array<string, array{string, ?string}> */
+    public static function notasDeTransferencia(): array
+    {
+        return ['"0" segue gravada' => ['0', '0'], 'só espaços fica fora do payload' => ['   ', null]];
+    }
+
+    #[DataProvider('notasDeTransferencia')]
+    public function test_nota_da_transferencia_so_some_quando_e_vazia(string $note, ?string $gravada): void
     {
         $owner = $this->attendant($this->vendas);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
 
-        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, '0'));
+        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, $note));
 
-        $this->assertSame('0', $ticket->events()->where('type', 'transferred')->sole()->payload['note']);
+        $payload = $ticket->events()->where('type', 'transferred')->sole()->payload;
+        $this->assertSame($gravada !== null, array_key_exists('note', $payload));
+        $this->assertSame($gravada, $payload['note'] ?? null);
     }
 
-    public function test_nota_so_com_espacos_fica_fora_do_payload_da_transferencia(): void
+    /** @return array<string, array{SectorStatus, string}> status ao criar e o que acontece com o setor depois de o modelo ser carregado */
+    public static function setoresQueNaoRecebem(): array
     {
-        $owner = $this->attendant($this->vendas);
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $owner);
-
-        $this->assertTrue((new TransferTicket)($ticket, $owner, $this->financeiro, '   '));
-
-        $this->assertArrayNotHasKey('note', $ticket->events()->where('type', 'transferred')->sole()->payload);
+        return [
+            'já desativado' => [SectorStatus::DESATIVADO, 'nada'],
+            'apagado depois de carregado' => [SectorStatus::ATIVO, 'apagar'],
+            'desativado depois de carregado' => [SectorStatus::ATIVO, 'desativar'],
+        ];
     }
 
-    public function test_transferir_para_setor_desativado_e_recusado(): void
+    #[DataProvider('setoresQueNaoRecebem')]
+    public function test_transferir_para_setor_que_nao_recebe_e_recusado(SectorStatus $status, string $depois): void
     {
-        $closed = Sector::factory()->create(['name' => 'Antigo', 'status' => SectorStatus::DESATIVADO]);
+        $stale = Sector::factory()->create(['name' => 'Antigo', 'status' => $status]);
         $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
-
-        $this->assertFalse((new TransferTicket)($ticket, User::factory()->create(), $closed));
-        $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
-        $this->assertSame(0, $ticket->events()->count());
-    }
-
-    public function test_transferir_para_setor_apagado_depois_de_carregado_e_recusado(): void
-    {
-        $stale = Sector::factory()->create(['name' => 'Antigo']);
-        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
-        Sector::query()->whereKey($stale->id)->delete();
-
-        $this->assertFalse((new TransferTicket)($ticket, User::factory()->create(), $stale));
-        $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);
-        $this->assertSame(0, $ticket->events()->count());
-    }
-
-    public function test_transferir_para_setor_desativado_depois_de_carregado_e_recusado(): void
-    {
-        $stale = Sector::factory()->create(['name' => 'Antigo']);
-        $ticket = $this->ticket(TicketStatus::AGUARDANDO, $this->vendas);
-        Sector::query()->whereKey($stale->id)->update(['status' => SectorStatus::DESATIVADO]);
+        match ($depois) {
+            'apagar' => Sector::query()->whereKey($stale->id)->delete(),
+            'desativar' => Sector::query()->whereKey($stale->id)->update(['status' => SectorStatus::DESATIVADO]),
+            default => null,
+        };
 
         $this->assertFalse((new TransferTicket)($ticket, User::factory()->create(), $stale));
         $this->assertSame($this->vendas->id, $ticket->fresh()?->sector_id);

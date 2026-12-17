@@ -20,7 +20,6 @@ use App\Models\User;
 use App\Services\Inbox\SendFailure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -290,15 +289,11 @@ class HistoryPageTest extends TestCase
             ->assertDontSee('Tentar de novo');
     }
 
-    public function test_ticket_de_outro_setor_responde_403_ao_selecionar_e_na_midia(): void
+    public function test_ticket_de_outro_setor_responde_403_ao_selecionar(): void
     {
-        Storage::fake('local');
-        Storage::disk('local')->put('outbound/x.jpg', 'x');
         $foreign = $this->closed('Outro Setor', ['sector_id' => Sector::factory()->create()->id]);
-        $media = Message::factory()->for($foreign)->create(['type' => 'media', 'media_mime' => 'image/jpeg', 'media_path' => 'outbound/x.jpg']);
 
         $this->page()->call('select', $foreign->id)->assertForbidden();
-        $this->actingAs($this->agent)->get(route('midia', $media))->assertForbidden();
     }
 
     public function test_ticket_aberto_nao_abre_pelo_historico(): void

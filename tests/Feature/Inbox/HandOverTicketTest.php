@@ -18,6 +18,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class HandOverTicketTest extends TestCase
@@ -262,25 +263,24 @@ class HandOverTicketTest extends TestCase
         $this->assertSame(TicketStatus::ENCERRADO, $ticket->fresh()?->status);
     }
 
-    public function test_nota_zero_segue_gravada_na_entrega(): void
+    /** @return array<string, array{string, ?string}> */
+    public static function notasDeEntrega(): array
     {
-        $before = $this->attendant($this->vendas);
-        $after = $this->attendant($this->vendas);
-        $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $before);
-
-        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $after, '0'));
-
-        $this->assertSame('0', $ticket->events()->where('type', 'reassigned')->sole()->payload['note']);
+        return ['"0" segue gravada' => ['0', '0'], 'só espaços fica fora do payload' => ['   ', null]];
     }
 
-    public function test_nota_so_com_espacos_fica_fora_do_payload_do_reassigned(): void
+    #[DataProvider('notasDeEntrega')]
+    public function test_nota_da_entrega_so_some_quando_e_vazia(string $note, ?string $gravada): void
     {
         $before = $this->attendant($this->vendas);
         $after = $this->attendant($this->vendas);
         $ticket = $this->ticket(TicketStatus::EM_ATENDIMENTO, $this->vendas, $before);
 
-        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $after, '   '));
+        $this->assertTrue((new HandOverTicket)($ticket, $this->supervisor, null, $after, $note));
 
-        $this->assertSame(['from_user' => $before->id, 'to_user' => $after->id], Arr::except($ticket->events()->where('type', 'reassigned')->sole()->payload, 'before'));
+        $this->assertSame(
+            ['from_user' => $before->id, 'to_user' => $after->id] + ($gravada === null ? [] : ['note' => $gravada]),
+            Arr::except($ticket->events()->where('type', 'reassigned')->sole()->payload, 'before'),
+        );
     }
 }

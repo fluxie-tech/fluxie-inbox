@@ -23,6 +23,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AfterHoursReplyTest extends TestCase
@@ -126,19 +127,23 @@ class AfterHoursReplyTest extends TestCase
         $this->assertSame(1, $reply->ticket->events()->where('type', 'after_hours_reply')->count());
     }
 
-    public function test_mensagem_ao_vivo_que_chegou_10_min_atrasada_recebe_a_resposta(): void
+    /** @return array<string, array{int, int}> */
+    public static function atrasosDaMensagemAoVivo(): array
     {
-        // Escrita com o número offline e reentregue agora pelo webhook: o cliente está esperando.
-        $this->ingest($this->inbound('false_5516997524950@c.us_L1', ['timestamp' => now()->subMinutes(10)->timestamp]));
-
-        $this->assertSame(1, $this->botMessages());
+        return [
+            '10 min: o cliente ainda espera' => [10, 1],
+            '40 min: passou da tolerância de 30 min' => [40, 0],
+            '1 h: histórico reprocessado, não cliente esperando' => [60, 0],
+        ];
     }
 
-    public function test_mensagem_ao_vivo_com_40_min_de_atraso_nao_recebe_resposta(): void
+    #[DataProvider('atrasosDaMensagemAoVivo')]
+    public function test_mensagem_ao_vivo_so_recebe_a_resposta_dentro_da_tolerancia_de_atraso(int $minutosDeAtraso, int $respostas): void
     {
-        $this->ingest($this->inbound('false_5516997524950@c.us_L2', ['timestamp' => now()->subMinutes(40)->timestamp]));
+        // Escrita com o número offline e reentregue agora pelo webhook.
+        $this->ingest($this->inbound('false_5516997524950@c.us_L1', ['timestamp' => now()->subMinutes($minutosDeAtraso)->timestamp]));
 
-        $this->assertSame(0, $this->botMessages());
+        $this->assertSame($respostas, $this->botMessages());
     }
 
     public function test_cinco_mensagens_seguidas_recebem_uma_unica_resposta(): void
@@ -229,93 +234,52 @@ class AfterHoursReplyTest extends TestCase
         $this->assertSame(0, $this->botMessages());
     }
 
-    public function test_mesmo_fechamento_nao_repete(): void
+    /** @return array<string, array{string, int}> */
+    public static function segundasMensagens(): array
+    {
+        return ['mesmo fechamento (7h do dia seguinte)' => ['2026-10-31 07:00', 1], 'próximo fechamento (13h, almoço)' => ['2026-10-31 13:00', 2]];
+    }
+
+    #[DataProvider('segundasMensagens')]
+    public function test_aviso_so_repete_no_proximo_fechamento(string $quando, int $respostas): void
     {
         $this->ingest($this->inbound());
-        $this->at('2026-10-31 07:00');
+        $this->at($quando);
         $this->ingest($this->inbound('false_5516997524950@c.us_A2'));
 
-        $this->assertSame(1, $this->botMessages());
+        $this->assertSame($respostas, $this->botMessages());
     }
 
-    public function test_proximo_fechamento_avisa_de_novo(): void
+    /** @return array<string, array{TicketStatus, MessageOrigin, string, bool, bool, int}> status, origem, hora local, auto_reply, falhou, mensagens do robô no fim */
+    public static function mensagemAnterior(): array
     {
-        $this->ingest($this->inbound());
-        $this->at('2026-10-31 13:00');
-        $this->ingest($this->inbound('false_5516997524950@c.us_A2'));
+        $atendimento = TicketStatus::EM_ATENDIMENTO;
+        $aguardando = TicketStatus::AGUARDANDO;
 
-        $this->assertSame(2, $this->botMessages());
+        return [
+            'humana pelo painel há menos de 5 min segura' => [$atendimento, MessageOrigin::PAINEL, '2026-10-30 21:57', false, false, 0],
+            'humana pelo celular há menos de 5 min segura' => [$atendimento, MessageOrigin::FORA_DO_PAINEL, '2026-10-30 21:58', false, false, 0],
+            'humana há mais de 5 min não segura' => [$atendimento, MessageOrigin::PAINEL, '2026-10-30 21:54', false, false, 1],
+            'humana que falhou no envio não segura' => [$atendimento, MessageOrigin::PAINEL, '2026-10-30 21:57', false, true, 1],
+            'fluxo que já falou neste fechamento segura' => [$aguardando, MessageOrigin::BOT, '2026-10-30 21:50', false, false, 1],
+            'fluxo que falou no expediente não segura' => [$aguardando, MessageOrigin::BOT, '2026-10-30 17:00', false, false, 2],
+            'aviso do encerramento automático não conta como avisado' => [$aguardando, MessageOrigin::BOT, '2026-10-30 21:00', true, false, 2],
+            'fala do fluxo segundos depois da mensagem do cliente é o mesmo fechamento' => [$aguardando, MessageOrigin::BOT, '2026-10-30 22:00:10', false, false, 1],
+        ];
     }
 
-    public function test_resposta_humana_ha_menos_de_5_min_segura_o_aviso(): void
+    #[DataProvider('mensagemAnterior')]
+    public function test_mensagem_anterior_da_equipe_ou_do_fluxo_decide_se_o_aviso_sai(TicketStatus $status, MessageOrigin $origin, string $quando, bool $autoReply, bool $falhou, int $mensagensDoRobo): void
     {
-        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
-        $this->outgoing($ticket, MessageOrigin::PAINEL, '2026-10-30 21:57');
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(0, $this->botMessages());
-    }
-
-    public function test_resposta_pelo_celular_ha_menos_de_5_min_segura_o_aviso(): void
-    {
-        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
-        $this->outgoing($ticket, MessageOrigin::FORA_DO_PAINEL, '2026-10-30 21:58');
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(0, $this->botMessages());
-    }
-
-    public function test_resposta_humana_ha_mais_de_5_min_nao_segura(): void
-    {
-        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
-        $this->outgoing($ticket, MessageOrigin::PAINEL, '2026-10-30 21:54');
+        $ticket = $this->openTicket($status);
+        $this->outgoing($ticket, $origin, $quando, $autoReply);
+        if ($falhou) {
+            Message::query()->where('ticket_id', $ticket->id)->update(['delivery_status' => DeliveryStatus::FAILED->value]);
+        }
 
         $this->ingest($this->inbound());
 
-        $this->assertSame(1, $this->botMessages());
-    }
-
-    public function test_fluxo_que_ja_falou_neste_fechamento_segura_o_aviso(): void
-    {
-        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
-        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 21:50');
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(1, $this->botMessages());
-    }
-
-    public function test_fluxo_que_falou_no_expediente_nao_segura(): void
-    {
-        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
-        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 17:00');
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(2, $this->botMessages());
-    }
-
-    public function test_aviso_do_encerramento_automatico_nao_conta_como_avisado(): void
-    {
-        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
-        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 21:00', autoReply: true);
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(2, $this->botMessages());
-    }
-
-    public function test_resposta_humana_que_falhou_no_envio_nao_segura_o_aviso(): void
-    {
-        $ticket = $this->openTicket(TicketStatus::EM_ATENDIMENTO);
-        $this->outgoing($ticket, MessageOrigin::PAINEL, '2026-10-30 21:57');
-        Message::query()->where('ticket_id', $ticket->id)->update(['delivery_status' => DeliveryStatus::FAILED->value]);
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(1, $this->botMessages());
+        $this->assertSame($mensagensDoRobo, $this->botMessages());
     }
 
     public function test_aviso_gravado_segundos_depois_da_mensagem_do_cliente_conta_como_mesmo_fechamento(): void
@@ -328,16 +292,6 @@ class AfterHoursReplyTest extends TestCase
         $this->assertSame(0, $this->botMessages());
     }
 
-    public function test_fala_do_fluxo_gravada_segundos_depois_da_mensagem_do_cliente_conta_como_mesmo_fechamento(): void
-    {
-        $ticket = $this->openTicket(TicketStatus::AGUARDANDO);
-        $this->outgoing($ticket, MessageOrigin::BOT, '2026-10-30 22:00:10');
-
-        $this->ingest($this->inbound());
-
-        $this->assertSame(1, $this->botMessages());
-    }
-
     public function test_duas_mensagens_seguidas_em_atendimento_geram_um_aviso(): void
     {
         $this->openTicket(TicketStatus::EM_ATENDIMENTO, humanAt: CarbonImmutable::now()->subDay());
@@ -346,14 +300,6 @@ class AfterHoursReplyTest extends TestCase
         $this->ingest($this->inbound('false_5516997524950@c.us_A2'));
 
         $this->assertSame(1, $this->botMessages());
-    }
-
-    public function test_mensagem_antiga_do_historico_nao_dispara_resposta(): void
-    {
-        // Mais velha que a tolerância de 30 min das mensagens ao vivo: é histórico reprocessado, não cliente esperando.
-        $this->ingest($this->inbound(extra: ['timestamp' => now()->subHour()->timestamp]));
-
-        $this->assertSame(0, $this->botMessages());
     }
 
     public function test_mensagem_enviada_pelo_celular_nao_dispara_resposta(): void

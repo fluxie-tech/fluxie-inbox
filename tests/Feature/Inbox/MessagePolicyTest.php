@@ -11,6 +11,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Policies\MessagePolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** Quem pode responder, reagir, editar e apagar cada mensagem. Tudo exige poder responder ao ticket. */
@@ -112,12 +113,18 @@ class MessagePolicyTest extends TestCase
         $this->assertTrue($this->me->can('revoke', $outside));
     }
 
-    public function test_apagar_para_todos_vale_ate_2_dias(): void
+    /** @return array<string, array{int, bool}> */
+    public static function idadesParaApagar(): array
+    {
+        return ['no limite da janela' => [Message::REVOKE_WINDOW_HOURS, true], '47 h' => [47, true], '49 h' => [49, false]];
+    }
+
+    #[DataProvider('idadesParaApagar')]
+    public function test_apagar_para_todos_vale_ate_2_dias(int $horas, bool $pode): void
     {
         $this->travelTo(now()->startOfSecond());
-        $this->assertTrue($this->me->can('revoke', $this->message($this->mine(['sent_at' => now()->subHours(Message::REVOKE_WINDOW_HOURS)]))));
-        $this->assertTrue($this->me->can('revoke', $this->message($this->mine(['sent_at' => now()->subHours(47)]))));
-        $this->assertFalse($this->me->can('revoke', $this->message($this->mine(['sent_at' => now()->subHours(49)]))));
+
+        $this->assertSame($pode, $this->me->can('revoke', $this->message($this->mine(['sent_at' => now()->subHours($horas)]))));
     }
 
     public function test_rotulo_do_prazo_em_dias_ou_horas(): void

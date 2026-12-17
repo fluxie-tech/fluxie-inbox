@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Inbox;
 
-use App\Actions\Inbox\OpenTicketForAgent;
+use App\Actions\Inbox\MarkTicketSeenByAgent;
 use App\Actions\Inbox\TakeoverTicket;
 use App\Enums\TicketStatus;
 use App\Livewire\Inbox\Concerns\ActsOnMessages;
@@ -14,6 +14,7 @@ use App\Livewire\Inbox\Concerns\TogglesTicketOptions;
 use App\Livewire\Inbox\Concerns\UndoesTicketChange;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Inbox\ConversationHandoff;
 use App\Services\Inbox\ReplyClaim;
 use App\Services\Inbox\ResendTicketMessage;
 use App\Services\Inbox\TicketLookup;
@@ -77,7 +78,7 @@ class Inbox extends Component
             $this->open($ticket);
 
             // Vindo da janela "Nova conversa" com um ticket que já existia: o aviso e, se pode responder, o texto digitado.
-            $handoff = $this->lookup()->handoff($this->user(), $ticket);
+            $handoff = ConversationHandoff::pull($this->user(), $ticket);
             $this->notice = $handoff['notice'];
             $this->draft = $handoff['draft'] ?? $this->draft;
         }
@@ -96,8 +97,8 @@ class Inbox extends Component
     {
         $this->slide = 'forward';
 
-        // O "(N)" do título da aba (menu) não ouve o visto desta aba: o websocket não o devolve a quem o gerou.
-        if (app(OpenTicketForAgent::class)($ticket, $this->user())) {
+        // O "(N)" do título da aba (menu) não ouve o visto desta aba: o websocket não o devolve a quem o gerou. Encerrado não marca visto.
+        if (app(MarkTicketSeenByAgent::class)($ticket, $this->user())) {
             $this->dispatch('ticket-seen');
         }
 
@@ -206,7 +207,7 @@ class Inbox extends Component
     /** Se o ticket já foi encerrado por outra pessoa, põe o aviso e devolve verdadeiro. */
     private function closedNotice(Ticket $ticket): bool
     {
-        $closed = $this->ticketPanel()->alreadyClosed($ticket);
+        $closed = $ticket->isClosed();
 
         if ($closed) {
             $this->notice = self::ALREADY_CLOSED;

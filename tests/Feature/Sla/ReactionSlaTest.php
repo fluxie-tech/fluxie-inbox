@@ -81,39 +81,29 @@ class ReactionSlaTest extends TestCase
         Event::assertDispatched(TicketUpdated::class);
     }
 
-    public function test_reacao_do_cliente_nao_muda_o_ticket(): void
+    /** @return array<string, array{string, bool, MessageDirection, TicketStatus, array<string, mixed>}> texto, fromMe, direção da mensagem reagida, status do ticket, campos trocados no payload */
+    public static function reacoesQueNaoRespondem(): array
     {
-        $this->target();
+        $em = TicketStatus::EM_ATENDIMENTO;
+        $in = MessageDirection::IN;
 
-        $this->react('👍', false);
-
-        $this->assertStillWaiting();
+        return [
+            'reação do cliente' => ['👍', false, $in, $em, []],
+            'reação retirada' => ['', true, $in, $em, []],
+            'reação a mensagem nossa' => ['👍', true, MessageDirection::OUT, $em, []],
+            'ticket encerrado' => ['👍', true, $in, TicketStatus::ENCERRADO, []],
+            'sem timestamp' => ['👍', true, $in, $em, ['timestamp' => null]],
+        ];
     }
 
-    public function test_reacao_retirada_nao_muda_o_ticket(): void
+    /** @param  array<string, mixed>  $extra */
+    #[DataProvider('reacoesQueNaoRespondem')]
+    public function test_reacao_que_nao_e_resposta_do_atendente_nao_muda_o_ticket(string $text, bool $fromMe, MessageDirection $direction, TicketStatus $status, array $extra): void
     {
-        $this->target();
+        $this->ticket->update(['status' => $status]);
+        $this->target($direction);
 
-        $this->react('');
-
-        $this->assertStillWaiting();
-    }
-
-    public function test_reacao_a_mensagem_nossa_nao_muda_o_ticket(): void
-    {
-        $this->target(MessageDirection::OUT);
-
-        $this->react('👍');
-
-        $this->assertStillWaiting();
-    }
-
-    public function test_ticket_encerrado_nao_muda(): void
-    {
-        $this->ticket->update(['status' => TicketStatus::ENCERRADO]);
-        $this->target();
-
-        $this->react('👍');
+        $this->react($text, $fromMe, $extra);
 
         $this->assertStillWaiting();
     }
@@ -141,15 +131,6 @@ class ReactionSlaTest extends TestCase
         $this->target();
 
         $this->react('👍', true, ['timestamp' => $timestamp]);
-
-        $this->assertStillWaiting();
-    }
-
-    public function test_reacao_sem_timestamp_nao_responde(): void
-    {
-        $this->target();
-
-        $this->react('👍', true, ['timestamp' => null]);
 
         $this->assertStillWaiting();
     }

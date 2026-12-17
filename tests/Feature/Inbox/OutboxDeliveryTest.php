@@ -4,12 +4,7 @@ namespace Tests\Feature\Inbox;
 
 use App\Enums\ChannelStatus;
 use App\Enums\DeliveryStatus;
-use App\Enums\TicketStatus;
-use App\Models\Channel;
-use App\Models\Contact;
 use App\Models\Message;
-use App\Models\Ticket;
-use App\Models\User;
 use App\Models\WahaEvent;
 use App\Services\Inbox\IngestMessage;
 use App\Services\Inbox\OutgoingMessages;
@@ -19,34 +14,19 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Sleep;
+use Tests\Concerns\ArrangesOutbox;
 use Tests\TestCase;
 
 class OutboxDeliveryTest extends TestCase
 {
+    use ArrangesOutbox;
     use RefreshDatabase;
-
-    private const PEER = '5516997524950@c.us';
-
-    private Channel $channel;
-
-    private Ticket $ticket;
-
-    private User $author;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        config(['services.waha.url' => 'http://waha.test:3000', 'services.waha.key' => 'test-key']);
-        Sleep::fake();
-        Queue::fake();
-        Http::preventStrayRequests();
-
-        $this->channel = Channel::factory()->connected()->create(['waha_session' => 'main']);
-        $this->ticket = Ticket::factory()->for(Contact::factory()->create(['wa_id' => self::PEER]))->for($this->channel)->create(['status' => TicketStatus::EM_ATENDIMENTO]);
-        $this->author = User::factory()->create();
+        $this->arrangeOutbox();
     }
 
     private function create(string $text = 'oi'): Message

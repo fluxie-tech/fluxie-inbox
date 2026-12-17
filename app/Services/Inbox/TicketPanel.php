@@ -4,8 +4,6 @@ namespace App\Services\Inbox;
 
 use App\Actions\Inbox\CloseTicket;
 use App\Actions\Inbox\HandOverTicket;
-use App\Actions\Inbox\MuteSlaAlarm;
-use App\Actions\Inbox\PauseAutoClose;
 use App\Actions\Inbox\TransferTicket;
 use App\Enums\ClosedReason;
 use App\Enums\SectorStatus;
@@ -23,7 +21,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * As ações da conversa: os painéis transferir (setor e pessoa) e encerrar (regras de validação, mensagens, listas de opções e a ação de
- * cada um) e o "Não fecha sozinho", que não é painel.
+ * cada um).
  * Quem autoriza, valida e fecha o painel é a tela; aqui ficam as regras e o que acontece depois de validar.
  */
 final class TicketPanel
@@ -128,18 +126,6 @@ final class TicketPanel
         return is_int($id) ? $id : null;
     }
 
-    /** Leva o "Não fecha sozinho" ao estado que estava na tela de quem clicou; falso se já estava nele. */
-    public function setAutoClosePause(Ticket $ticket, User $by, bool $paused): bool
-    {
-        return (new PauseAutoClose)($ticket, $by, $paused);
-    }
-
-    /** Silencia ou religa o alarme do SLA ao estado que estava na tela de quem clicou; falso se já estava nele ou não pode. */
-    public function setSlaAlarmMuted(Ticket $ticket, User $by, bool $muted): bool
-    {
-        return (new MuteSlaAlarm)($ticket, $by, $muted);
-    }
-
     /** @return Collection<int, CloseReason> */
     public function closeReasons(): Collection
     {
@@ -192,12 +178,6 @@ final class TicketPanel
             'canTransferToPerson' => $can('transferToPerson'),
             'canTakeover' => $can('takeover'),
         ];
-    }
-
-    /** Outra pessoa encerrou enquanto o painel estava aberto. */
-    public function alreadyClosed(Ticket $ticket): bool
-    {
-        return $ticket->status === TicketStatus::ENCERRADO;
     }
 
     /** @return Collection<int, Sector> */

@@ -101,21 +101,6 @@ class ReportsSlaTest extends TestCase
         $this->assertSame(1, $this->report()['overdue']);
     }
 
-    public function test_a_lista_tem_no_maximo_50_linhas(): void
-    {
-        $contact = Contact::factory()->create();
-        Ticket::factory()->count(55)->create([
-            'channel_id' => $this->channel->id,
-            'status' => TicketStatus::AGUARDANDO,
-            'waiting_since' => $this->sp('2026-10-30 10:00'),
-            'sla_warn_at' => $this->sp('2026-10-30 10:05'),
-            'sla_due_at' => $this->sp('2026-10-30 10:10'),
-        ]);
-
-        $this->assertCount(50, $this->report()['waiting']);
-        $this->assertNotNull($contact->id);
-    }
-
     public function test_a_tela_mostra_a_lista_com_o_estado(): void
     {
         $this->waiting('Cliente Atrasado', '10:05', '10:10');

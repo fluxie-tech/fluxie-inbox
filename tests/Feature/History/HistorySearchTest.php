@@ -147,14 +147,6 @@ class HistorySearchTest extends TestCase
         $this->assertSame([$match->id], $this->ids(filters: ['closeReasonId' => $this->reasonId('Resolvido')]));
     }
 
-    public function test_filtra_pelo_id_do_motivo(): void
-    {
-        $match = $this->closed(['close_reason_id' => $this->reasonId('Sem resposta')]);
-        $this->closed(['close_reason_id' => $this->reasonId('Resolvido')]);
-
-        $this->assertSame([$match->id], $this->ids(filters: ['closeReasonId' => $this->reasonId('Sem resposta')]));
-    }
-
     public function test_filtro_de_atendente_e_ignorado_para_atendente(): void
     {
         $sector = Sector::factory()->create();
